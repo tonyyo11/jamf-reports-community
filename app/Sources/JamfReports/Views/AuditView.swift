@@ -246,6 +246,7 @@ struct AuditView: View {
     @State private var doctorReport: DoctorReport?
     /// The save the confirmation dialog asks about; set by the Config Doctor row's button.
     @State private var pendingTreatAsShared: PendingTreatAsShared?
+    @State private var pendingStopTreatingAsShared: PendingStopTreatingAsShared?
 
     /// `selectedTab` lets a preview open the Hygiene tab.
     init(selectedTab: Int = 0) { _selectedTab = State(initialValue: selectedTab) }
@@ -459,6 +460,18 @@ struct AuditView: View {
         } message: { pending in
             Text(Self.halfCopyMessage)
         }
+        .confirmationDialog(
+            L("Stop treating this workspace as shared on this Mac?"),
+            isPresented: stopTreatingAsSharedConfirmation, titleVisibility: .visible,
+            presenting: pendingStopTreatingAsShared
+        ) { pending in
+            Button(L("Stop treating as shared"), role: .destructive) {
+                runStopTreatingAsShared(pending)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { pending in
+            Text(Self.stopTreatingAsSharedMessage(pending.plan))
+        }
     }
 
     private var header: some View {
@@ -595,6 +608,8 @@ struct AuditView: View {
             pendingTreatAsShared = PendingTreatAsShared(profile: profile, shown: shown)
         case .moveHalfCopiedBackups(let profile, let found):
             pendingHalfCopies = PendingHalfCopies(profile: profile, found: found)
+        case .stopTreatingAsShared(let profile, let plan):
+            pendingStopTreatingAsShared = PendingStopTreatingAsShared(profile: profile, plan: plan)
         }
     }
 
@@ -674,6 +689,8 @@ struct AuditView: View {
     private func answerSharedConfig(
         success: String,
         changed: String = L("Not confirmed: the value changed since this row was shown"),
+        unreadable: String = L("Not confirmed: config.yaml cannot be read now. The Config Doctor row says why."),
+        failed: @escaping (String) -> String = { L("Could not confirm · \($0)") },
         _ answer: @escaping @Sendable () throws -> Void
     ) {
         Task {
@@ -687,17 +704,14 @@ struct AuditView: View {
                     message: L("Nothing to do: this Mac already pins this workspace"),
                     style: .warning)
             } catch SharedConfigPin.ConfirmError.configUnreadable {
-                workspace.toast = Toast(
-                    message: L("Not confirmed: config.yaml cannot be read now. The Config Doctor row says why."),
-                    style: .warning)
+                workspace.toast = Toast(message: unreadable, style: .warning)
             } catch SharedConfigPin.ConfirmError.reviewChanged(let key) {
                 workspace.toast = Toast(
                     message: L("Not confirmed: \(key.rawValue) changed since this row was shown"),
                     style: .warning)
             } catch {
                 workspace.toast = Toast(
-                    message: L("Could not confirm · \(error.localizedDescription)"),
-                    style: .danger)
+                    message: failed(error.localizedDescription), style: .danger)
             }
             // A confirmed product or Protect login changes what the tabs and cards show.
             workspace.refreshEnvironmentProducts()
@@ -730,9 +744,9 @@ struct AuditView: View {
     }
 
     /// The dialog's text, from the lists the row showed: what is held, what stays in use for a
-    /// review, and the two facts that do not change (it stays pinned, nothing is written).
+    /// review, then every consequence of the pin (`ConfigDoctorService.treatAsSharedConsequences`).
     nonisolated static func treatAsSharedMessage(_ shown: SharedConfigPin.TreatAsShared) -> String {
-        var lines = [L("This stays pinned on this Mac: there is no way back from the app. config.yaml is not changed and nothing is confirmed.")]
+        var lines: [String] = []
         if !shown.held.isEmpty {
             lines.append(L("Held until you Confirm: \(shown.held.map(\.key.rawValue).joined(separator: ", "))"))
         }
@@ -743,7 +757,20 @@ struct AuditView: View {
             lines.append(L("Nothing in config.yaml is held now."))
         }
         lines.append(L("A later change to a pinned value waits for your Confirm."))
-        return lines.joined(separator: "\n\n")
+        return (lines + ConfigDoctorService.treatAsSharedConsequences()).joined(separator: "\n\n")
+    }
+
+    /// The stop confirmation's text: what is released from config.yaml, then what changes with it.
+    nonisolated static func stopTreatingAsSharedMessage(
+        _ plan: SharedConfigPin.StopTreatingAsShared
+    ) -> String {
+        let released = plan.released.isEmpty
+            ? L("No value is waiting for a Confirm.")
+            : L("Waiting for your Confirm now; each takes effect from config.yaml, in the app, in scheduled runs and in the command line:")
+                + " " + plan.released.map(\.key.rawValue).joined(separator: ", ")
+        return ([L("Stopping releases this Mac's pin. config.yaml and other Macs are not changed."),
+                 released] + ConfigDoctorService.stopTreatingAsSharedEffects())
+            .joined(separator: "\n\n")
     }
 
     private var treatAsSharedConfirmation: Binding<Bool> {
@@ -768,6 +795,31 @@ struct AuditView: View {
     struct PendingTreatAsShared: Equatable {
         let profile: String
         let shown: SharedConfigPin.TreatAsShared
+    }
+
+    private var stopTreatingAsSharedConfirmation: Binding<Bool> {
+        Binding(
+            get: { pendingStopTreatingAsShared != nil },
+            set: { if !$0 { pendingStopTreatingAsShared = nil } })
+    }
+
+    /// The stop confirmation's button: removes the pin for the workspace the row was built for,
+    /// only while what it would release is still what the row listed.
+    private func runStopTreatingAsShared(_ pending: PendingStopTreatingAsShared) {
+        answerSharedConfig(
+            success: L("This Mac no longer pins this workspace"),
+            changed: L("Not stopped: what would be released changed since this row was shown. Check the row, then try again"),
+            unreadable: L("Not stopped: config.yaml cannot be read now. The Config Doctor row says why."),
+            failed: { L("Could not stop · \($0)") }
+        ) {
+            try SharedConfigPin.stopTreatingAsShared(profile: pending.profile, shown: pending.plan)
+        }
+    }
+
+    /// What the stop confirmation was opened for.
+    struct PendingStopTreatingAsShared: Equatable {
+        let profile: String
+        let plan: SharedConfigPin.StopTreatingAsShared
     }
 
     private var accountNameReduceConfirmation: Binding<Bool> {
@@ -2434,6 +2486,7 @@ private struct DoctorRowView: View {
         case .reduceAccountNames: L("Remove account names…")
         case .treatAsShared: L("Treat as shared…")
         case .moveHalfCopiedBackups: L("Move them to the merged folder…")
+        case .stopTreatingAsShared: L("Stop treating as shared…")
         }
     }
 
@@ -2640,13 +2693,23 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
 #Preview("Config Doctor, treat as shared, nothing held, and the pinned-here row") {
     let workspace = URL(fileURLWithPath: "/workspace")
     let shown = SharedConfigPin.TreatAsShared(held: [], review: [])
+    let logo = SharedConfigPin.Drift(
+        key: .brandingLogoPath, pinned: "", current: "/Library/Branding/logo.png",
+        pinnedIsNote: true)
     return Card(padding: 0) {
         VStack(alignment: .leading, spacing: 0) {
             DoctorRowView(
                 row: ConfigDoctorService.treatAsSharedRow(
                     shown, profile: "team-reports", workspace: workspace),
                 onAction: { _ in })
-            DoctorRowView(row: ConfigDoctorService.pinnedHereRow(), onAction: { _ in })
+            DoctorRowView(
+                row: ConfigDoctorService.pinnedHereRow(
+                    profile: "team-reports",
+                    release: SharedConfigPin.StopTreatingAsShared(
+                        released: [logo],
+                        pin: SharedConfigPin.current(fromYAML: "", profile: nil)!),
+                    workspace: workspace),
+                onAction: { _ in })
         }
     }
     .padding(.horizontal, Theme.Metrics.pagePadH)
@@ -2671,6 +2734,20 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
         .preferredColorScheme(.dark)
 }
 
+#Preview("Config Doctor, stop treating as shared, the confirmation's text") {
+    let released = SharedConfigPin.StopTreatingAsShared(
+        released: [SharedConfigPin.Drift(
+            key: .brandingLogoPath, pinned: "", current: "/Library/Branding/logo.png",
+            pinnedIsNote: true)],
+        pin: SharedConfigPin.current(fromYAML: "", profile: nil)!)
+    return Text(AuditView.stopTreatingAsSharedMessage(released))
+        .font(.callout)
+        .padding(20)
+        .frame(width: 440, alignment: .leading)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
 #Preview("Config Doctor, treat as shared, German text") {
     let row = DoctorRow(
         id: "shared_config.treat_as_shared", severity: .pass,
@@ -2684,9 +2761,8 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
             + "Zurückgehalten, bis Sie bestätigen:\n\nbranding.logo_path\n"
             + "  in config.yaml: \"/Library/Branding/logo.png\"\n"
             + "  Ziel:    /Library/Branding/logo.png (außerhalb dieses Arbeitsbereichs)",
-        hint: "Nach dem Speichern bleibt die Fixierung auf diesem Mac bestehen. config.yaml wird "
-            + "nicht geändert und nichts wird bestätigt; ein geänderter Wert wartet auf Ihre "
-            + "Bestätigung.",
+        hint: "Die Fixierung bleibt auf diesem Mac bestehen, bis Sie die Behandlung als geteilt "
+            + "beenden. Ein geänderter Wert wartet auf Ihre Bestätigung.",
         action: .treatAsShared(
             profile: "team-reports", SharedConfigPin.TreatAsShared(held: [], review: [])))
     return Card(padding: 0) { DoctorRowView(row: row, onAction: { _ in }) }

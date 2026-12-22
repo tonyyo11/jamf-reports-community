@@ -909,6 +909,16 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         case notShownWhole(Key)
         /// This Mac already holds a pin for the workspace, so there is no first pin to save.
         case alreadyPinned
+        /// This Mac holds no pin for the workspace, so there is none to stop.
+        case notPinned
+        /// This Mac's pin cannot be read, so what stopping would release cannot be listed.
+        case pinUnreadable
+        /// The app sees this folder as shared, so a pin there comes back at the next look.
+        case seenAsShared
+        /// `shared_workspace.enabled` in config.yaml no longer says what this Mac pinned (it was
+        /// true): a peer can switch it off to make the folder look local, so stopping would
+        /// release every value held since, with the change itself unconfirmed.
+        case sharedSwitchChanged
 
         var errorDescription: String? {
             switch self {
@@ -923,6 +933,16 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 "\(key.rawValue) has a value that cannot be shown whole; retype it in the app."
             case .alreadyPinned:
                 "this Mac already pins this workspace; nothing was changed."
+            case .notPinned:
+                "this Mac holds no pin for this workspace; nothing was changed."
+            case .pinUnreadable:
+                "this Mac's pin for this workspace cannot be read, so it was not stopped; "
+                    + "Config Doctor says why."
+            case .seenAsShared:
+                "the app sees this folder as shared, so its pin stays."
+            case .sharedSwitchChanged:
+                "shared_workspace.enabled in config.yaml changed since this Mac pinned the "
+                    + "workspace; Confirm that change or put it back first, so it is not stopped."
             }
         }
     }
@@ -1003,8 +1023,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
 
     /// Saves the first pin for a workspace that looks local, so every run, screen and report on
     /// this Mac holds what a first sight holds from now on. It writes this Mac's pin only:
-    /// config.yaml is not touched, nothing is confirmed, and the pin stays (there is no way back
-    /// from the app). Refused when what would be held differs from `shown`.
+    /// config.yaml is not touched, nothing is confirmed, and the pin stays until
+    /// `stopTreatingAsShared`. Refused when what would be held differs from `shown`.
     static func treatAsShared(
         profile: String, shown: TreatAsShared, appSupport: URL = AppSupport.directory()
     ) throws {
@@ -1015,6 +1035,78 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         if let workspace = ProfileService.workspaceURL(for: profile) {
             invalidateOverrides(for: workspace)
         }
+    }
+
+    /// What "Stop treating this workspace as shared on this Mac" would release: the values
+    /// config.yaml holds that wait for a Confirm and would take effect on the next run. `pin` is
+    /// the stored pin as it was shown, so one that changes before the removal is refused.
+    struct StopTreatingAsShared: Sendable, Equatable {
+        let released: [Drift]
+        let pin: SharedConfigPin
+    }
+
+    /// What stopping would release, for a preview: nothing is changed. Nil when this Mac holds
+    /// no pin. Throws `pinUnreadable` for a pin that cannot be read, `seenAsShared` for a folder
+    /// the app sees as shared (its pin would come back at the next look), `configUnreadable`
+    /// when config.yaml cannot be read, since what resumes could not be listed, `notShownWhole`
+    /// for a value that cannot be shown whole (it would be released without being read) and
+    /// `sharedSwitchChanged` while a peer's switch-off of `shared_workspace.enabled` is unconfirmed.
+    static func previewStopTreatingAsShared(
+        profile: String, appSupport: URL = AppSupport.directory()
+    ) throws -> StopTreatingAsShared? {
+        guard let workspace = ProfileService.workspaceURL(for: profile) else { return nil }
+        let pin: SharedConfigPin
+        switch read(profile: profile, appSupport: appSupport) {
+        case .absent: return nil
+        case .unreadable: throw ConfirmError.pinUnreadable
+        case .pin(let stored): pin = stored
+        }
+        let switchState = ConfigLoader.sharedWorkspaceSwitch(workspace: workspace)
+        if switchState == .unreadable { throw ConfirmError.configUnreadable }
+        if appliesTo(
+            sharedEnabled: switchState.map { $0 != .disabled },
+            onSharedStorage: CloudStorage.isSharedStorage(workspace), pinExists: false) {
+            throw ConfirmError.seenAsShared
+        }
+        let now = check(profile: profile, appSupport: appSupport, persist: false)
+        if now.unreadableConfig != nil { throw ConfirmError.configUnreadable }
+        if pin.sharedEnabled == "true", now.drifts.contains(where: { $0.key == .sharedEnabled }) {
+            throw ConfirmError.sharedSwitchChanged
+        }
+        if let hidden = now.drifts.first(where: { !canBeShownWhole($0.current) }) {
+            throw ConfirmError.notShownWhole(hidden.key)
+        }
+        var released = now.drifts
+        // A file whose `profiles` names no product leaves the pinned one in force, so `diff`
+        // lists no drift for it; stopping drops the pin, and this Mac then follows the file's own
+        // product. It is listed here as what resumes.
+        if !pin.product.isEmpty,
+           sharedCurrent(profile: profile, workspace: workspace, appSupport: appSupport)
+            .readable?.product.isEmpty == true {
+            released.append(Drift(
+                key: .product, pinned: Key.product.text(of: pin), current: "", currentToken: ""))
+        }
+        return StopTreatingAsShared(released: released, pin: pin)
+    }
+
+    /// Removes this Mac's pin for a workspace the app does not see as shared, so config.yaml is
+    /// read as it is again: held values take effect, backups and pruning treat the folder as
+    /// local. It changes this Mac's pin only. Refused when what it would release differs from
+    /// `shown`.
+    static func stopTreatingAsShared(
+        profile: String, shown: StopTreatingAsShared, appSupport: URL = AppSupport.directory()
+    ) throws {
+        guard let current = try previewStopTreatingAsShared(
+            profile: profile, appSupport: appSupport) else { throw ConfirmError.notPinned }
+        guard current == shown else { throw ConfirmError.changedSinceShown }
+        guard let url = storeURL(workspace: profile, appSupport: appSupport),
+              let workspace = ProfileService.workspaceURL(for: profile)
+        else { throw ConfirmError.notPinned }
+        try FileManager.default.removeItem(at: url)
+        productCache.withLock { _ = $0.removeValue(forKey: url.path) }
+        invalidateOverrides(for: workspace)
+        AppLogger.collect.info(
+            "SharedConfigPin: pin stopped, \(shown.released.count) held values released")
     }
 
     /// `check`'s first-sight branch with the "is it shared" question answered yes, unsaved.

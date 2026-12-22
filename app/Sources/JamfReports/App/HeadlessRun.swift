@@ -1123,15 +1123,20 @@ private func checkLine(_ text: String, to stream: FileHandle = .standardOutput) 
 }
 
 /// `jamf-reports treat-as-shared`: lists what this Mac's first pin for a workspace that looks
-/// local would hold, and saves it only with `apply`. Nothing in config.yaml changes.
+/// local would hold, and saves it only with `apply`. With `undo` it lists what removing that pin
+/// would release, and removes it only with `apply`. Nothing in config.yaml changes.
 func runTreatAsShared(
-    profile: String, apply: Bool, appSupport: URL = AppSupport.directory()
+    profile: String, apply: Bool, undo: Bool = false, appSupport: URL = AppSupport.directory()
 ) -> Int32 {
     guard ProfileService.isValid(profile), let workspace = ProfileService.workspaceURL(for: profile)
     else {
         checkLine("[error] No workspace for profile '\(ConfigSchema.displayText(profile))'",
                   to: .standardError)
         return 1
+    }
+    if undo {
+        return runStopTreatingAsShared(
+            profile: profile, workspace: workspace, apply: apply, appSupport: appSupport)
     }
     let shown: SharedConfigPin.TreatAsShared?
     do {
@@ -1158,7 +1163,8 @@ func runTreatAsShared(
         .joined(separator: "\n\n"))
     guard apply else {
         checkLine("Nothing was saved. Run again with --apply to pin this workspace on this Mac: "
-            + "config.yaml is not changed, nothing is confirmed, and the pin stays.")
+            + "config.yaml is not changed, nothing is confirmed, and the pin stays until "
+            + "`treat-as-shared --undo`.")
         return 0
     }
     do {
@@ -1173,6 +1179,63 @@ func runTreatAsShared(
     }
     checkLine("[ok] \(ConfigSchema.displayText(profile)) is pinned on this Mac. Held values "
         + "wait for a Confirm in Config Doctor.")
+    return 0
+}
+
+/// The `--undo` half of `treat-as-shared`: lists what removing this Mac's pin releases, and
+/// removes it only with `apply`, and only while that list is still what would be released.
+private func runStopTreatingAsShared(
+    profile: String, workspace: URL, apply: Bool, appSupport: URL
+) -> Int32 {
+    let name = ConfigSchema.displayText(profile)
+    let plan: SharedConfigPin.StopTreatingAsShared?
+    do {
+        plan = try SharedConfigPin.previewStopTreatingAsShared(
+            profile: profile, appSupport: appSupport)
+    } catch SharedConfigPin.ConfirmError.configUnreadable {
+        checkLine("[error] config.yaml cannot be read, so what stopping would release cannot be "
+            + "listed and nothing was changed. `jamf-reports check --profile \(profile)` says why.",
+            to: .standardError)
+        return 1
+    } catch {
+        checkLine("[error] The pin for \(name) was not stopped: \(error.englishDescription)",
+                  to: .standardError)
+        return 1
+    }
+    guard let plan else {
+        checkLine("[ok] This Mac holds no pin for \(name); nothing to stop.")
+        return 0
+    }
+    checkLine(ConfigDoctorService.stopTreatingAsSharedLines(plan, workspace: workspace)
+        .joined(separator: "\n\n"))
+    // A one-shot --apply would release values nobody read first, so values that wait for a
+    // Confirm are reviewed in Config Doctor (the row lists them whole, the dialog asks).
+    if !plan.released.isEmpty {
+        let keys = plan.released.map(\.key.rawValue).joined(separator: ", ")
+        checkLine("\(apply ? "[error] " : "")Not stopped: \(keys) would take effect with no "
+            + "Confirm. Review them in Config Doctor, Confirm each or put config.yaml back, then "
+            + "run this again; --apply stops a pin only when nothing waits for a Confirm.",
+            to: apply ? .standardError : .standardOutput)
+        return apply ? 1 : 0
+    }
+    guard apply else {
+        checkLine("Nothing was changed. Run again with --undo --apply to stop treating this "
+            + "workspace as shared on this Mac: config.yaml is not changed.")
+        return 0
+    }
+    do {
+        try SharedConfigPin.stopTreatingAsShared(
+            profile: profile, shown: plan, appSupport: appSupport)
+    } catch SharedConfigPin.ConfirmError.changedSinceShown {
+        checkLine("[error] What would be released changed while this ran; nothing was changed. "
+            + "Run it again.", to: .standardError)
+        return 1
+    } catch {
+        checkLine("[error] The pin for \(name) was not stopped: \(error.englishDescription)",
+                  to: .standardError)
+        return 1
+    }
+    checkLine("[ok] \(name) is no longer pinned on this Mac.")
     return 0
 }
 

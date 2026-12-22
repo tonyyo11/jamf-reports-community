@@ -41,17 +41,25 @@ extension ConfigDoctorService {
               !CloudStorage.isSharedStorage(workspace),
               ConfigLoader.sharedWorkspaceSwitch(workspace: workspace) != .enabled
         else { return [] }
-        return [pinnedHereRow()]
+        let release = try? SharedConfigPin.previewStopTreatingAsShared(
+            profile: profile, appSupport: appSupport)
+        return [pinnedHereRow(profile: profile, release: release, workspace: workspace)]
     }
 
-    /// The row for a pin on a folder the app does not see as shared.
-    static func pinnedHereRow() -> DoctorRow {
+    /// The row for a pin on a folder the app does not see as shared, with the button that stops
+    /// treating it as shared and the list of what that releases. No button without `release`.
+    static func pinnedHereRow(
+        profile: String, release: SharedConfigPin.StopTreatingAsShared?, workspace: URL
+    ) -> DoctorRow {
         DoctorRow(
             id: "shared_config.pinned_here",
             severity: .pass,
             title: L("Pinned on this Mac, though the folder is not seen as shared"),
-            detail: L("This Mac pins this workspace's config.yaml, so a changed value that matters waits for your Confirm. The app does not see the folder as shared: the pin came from treating it as shared, or from a time it looked shared. It stays pinned on this Mac."),
-            hint: nil)
+            detail: ([L("This Mac pins this workspace's config.yaml, so a changed value that matters waits for your Confirm. The app does not see the folder as shared: the pin came from treating it as shared, or from a time it looked shared. It stays pinned on this Mac until you stop treating it as shared here.")]
+                + (release.map { stopTreatingAsSharedLines($0, workspace: workspace) } ?? []))
+                .joined(separator: "\n\n"),
+            hint: nil,
+            action: release.map { DoctorAction.stopTreatingAsShared(profile: profile, $0) })
     }
 
     /// The row for a workspace this Mac does not pin and the app does not see as shared.
@@ -64,7 +72,7 @@ extension ConfigDoctorService {
             title: L("Optional: treat this workspace as shared on this Mac"),
             detail: ([L("The app does not see this folder as shared, so a change to config.yaml by someone else takes effect on the next run. If other people write to it in a way the app cannot detect (File Sharing from this Mac, a sync tool that leaves no marker), treat it as shared: this Mac then keeps its own copy of the values that matter and asks you to Confirm a change before using it.")]
                 + treatAsSharedLines(shown, workspace: workspace)).joined(separator: "\n\n"),
-            hint: L("It stays pinned on this Mac once saved. config.yaml is not changed and nothing is confirmed; a changed value waits for your Confirm."),
+            hint: L("It stays pinned on this Mac until you stop treating it as shared. A changed value waits for your Confirm."),
             action: .treatAsShared(profile: profile, shown))
     }
 
@@ -73,11 +81,7 @@ extension ConfigDoctorService {
     static func treatAsSharedLines(
         _ shown: SharedConfigPin.TreatAsShared, workspace: URL
     ) -> [String] {
-        let held = shown.held.map {
-            ([$0.key.rawValue, L("  in config.yaml: \(sharedConfigValue($0.current))")]
-                + landsLine(of: $0.key, current: $0.current, workspace: workspace))
-                .joined(separator: "\n")
-        }
+        let held = shown.held.map { heldItem($0, workspace: workspace) }
         let review = shown.review.map { reviewText($0, workspace: workspace) }
         var lines: [String] = []
         if !held.isEmpty {
@@ -88,7 +92,54 @@ extension ConfigDoctorService {
             lines.append(L("Kept in use, and listed once for you to review:"))
             lines += review
         }
-        return lines.isEmpty ? [L("Nothing in config.yaml is held now.")] : lines
+        return (lines.isEmpty ? [L("Nothing in config.yaml is held now.")] : lines)
+            + treatAsSharedConsequences()
+    }
+
+    /// One held key as its row lists it: the key, its value in config.yaml, where a folder lands.
+    private static func heldItem(_ drift: SharedConfigPin.Drift, workspace: URL?) -> String {
+        ([drift.key.rawValue, L("  in config.yaml: \(sharedConfigValue(drift.current))")]
+            + landsLine(of: drift.key, current: drift.current, workspace: workspace))
+            .joined(separator: "\n")
+    }
+
+    /// Everything a pin changes on this Mac besides the held values, said wherever a person is
+    /// asked to accept it: the row, the confirmation and the command's printed plan. Each line
+    /// is true only while the code it names holds (`SharedConfigTreatAsSharedTests` drives them).
+    static func treatAsSharedConsequences() -> [String] {
+        [
+            L("On this Mac only: other Macs and config.yaml are not changed, and nothing is confirmed."),
+            L("Scheduled runs and the command line on this Mac follow the same pin as the app: a held value uses its safe value there too."),
+            L("A Jamf Pro workspace's Jamf Pro backup is held back until you allow it in Backups, because it can hold LDAP, SMTP and API-client secrets. Scheduled backups that already ran here continue for a few more runs while you decide."),
+            L("The Jamf Protect backup is skipped until you allow it in Backups, where Jamf Protect is connected."),
+            L("Backup pruning deletes only backups this Mac wrote; other Macs' backups are kept."),
+            L("Removing account names from saved snapshots is refused for this workspace."),
+            L("To undo this, stop treating it as shared in Config Doctor, or run jamf-reports treat-as-shared --undo."),
+        ]
+    }
+
+    /// What stopping releases, then what changes with it, for the row, the confirmation and the
+    /// command's printed plan.
+    static func stopTreatingAsSharedLines(
+        _ plan: SharedConfigPin.StopTreatingAsShared, workspace: URL
+    ) -> [String] {
+        var lines = [L("Stopping releases this Mac's pin. config.yaml and other Macs are not changed.")]
+        if plan.released.isEmpty {
+            lines.append(L("No value is waiting for a Confirm."))
+        } else {
+            lines.append(L("Waiting for your Confirm now; each takes effect from config.yaml, in the app, in scheduled runs and in the command line:"))
+            lines += plan.released.map { heldItem($0, workspace: workspace) }
+        }
+        return lines + stopTreatingAsSharedEffects()
+    }
+
+    /// What changes once the pin is gone, whatever was waiting.
+    static func stopTreatingAsSharedEffects() -> [String] {
+        [
+            L("Backups run here as for a local workspace: the Jamf Pro and Jamf Protect backups run without asking, and pruning deletes the oldest scheduled backups beyond your keep count, whoever wrote them."),
+            L("Removing account names from saved snapshots is allowed again where the folders involved are local."),
+            L("Only stop if no other Mac or person writes to this folder: a later change to config.yaml by anyone then takes effect with no Confirm."),
+        ]
     }
 
     private static func driftRows(_ check: SharedConfigPin.Check) -> [DoctorRow] {
