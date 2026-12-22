@@ -94,7 +94,8 @@ struct TrendsView: View {
             benchmarkLabel: workspaceStore.complianceBenchmarkLabel,
             edrAgentName: workspaceStore.edrAgentName,
             complianceIsProxy: complianceIsProxy,
-            staleDays: workspaceStore.configState.staleRule.days)
+            staleDays: workspaceStore.configState.staleRule.days,
+            agentNames: workspaceStore.agentMetrics.compactMap(\.agentName))
     }
 
     /// The hero chart's values for the shown metric and range: the demo workspace's series in

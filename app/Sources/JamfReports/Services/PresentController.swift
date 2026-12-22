@@ -269,7 +269,8 @@ extension PresentSettings {
             labels: MetricLabelInputs(
                 benchmarkLabel: workspace.complianceBenchmarkLabel,
                 edrAgentName: workspace.edrAgentName, complianceIsProxy: false,
-                staleDays: workspace.configState.staleRule.days),
+                staleDays: workspace.configState.staleRule.days,
+                agentNames: workspace.agentMetrics.compactMap(\.agentName)),
             story: workspace.chartStory, staleRule: workspace.configState.staleRule,
             percentFormat: workspace.percentFormat,
             aiSupported: ModelAvailability.platformSupported,
