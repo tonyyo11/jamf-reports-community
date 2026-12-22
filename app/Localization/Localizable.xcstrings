@@ -95186,6 +95186,46 @@
         }
       }
     },
+    "Jamf School returned 0 devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf School hat 0 Geräte zurückgegeben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf School devolvió 0 dispositivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf School a renvoyé 0 appareil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf School ha restituito 0 dispositivi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Schoolが返したデバイスは0台でした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Jamf School retornou 0 dispositivos"
+          }
+        }
+      }
+    },
     "Jamf School uses its own workspace. Add one later with Settings › Add connection, or Add workspace or product in the sidebar's workspace menu." : {
       "localizations" : {
         "de" : {
@@ -104398,6 +104438,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Proteção de dados móvel"
+          }
+        }
+      }
+    },
+    "Mobile device list not saved: lost-mode text not removed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste der mobilen Geräte nicht gespeichert: Text des Verloren-Modus nicht entfernt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista de dispositivos móviles no guardada: no se quitó el texto del modo perdido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste des appareils mobiles non enregistrée : le texte du mode perdu n’a pas été retiré"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elenco dei dispositivi mobili non salvato: testo della modalità smarrito non rimosso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モバイルデバイスの一覧は保存されませんでした：紛失モードのテキストを削除できませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista de dispositivos móveis não salva: o texto do modo perdido não foi removido"
           }
         }
       }
@@ -133850,6 +133930,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Correspondência do Protect: %lld de 1 computador do Protect"
+          }
+        }
+      }
+    },
+    "Protect not backed up: config.yaml does not decode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect nicht gesichert: config.yaml lässt sich nicht dekodieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect sin copia de seguridad: config.yaml no se puede decodificar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect non sauvegardé : config.yaml ne peut pas être décodé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect non incluso nel backup: impossibile decodificare config.yaml"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protectはバックアップされませんでした：config.yamlをデコードできません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect sem backup: não foi possível decodificar o config.yaml"
           }
         }
       }
@@ -169778,6 +169898,46 @@
         }
       }
     },
+    "This run could not write its run log." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Lauf konnte sein Laufprotokoll nicht schreiben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta ejecución no pudo escribir su registro de ejecución."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette exécution n’a pas pu écrire son journal d’exécution."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa esecuzione non ha potuto scrivere il proprio log di esecuzione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この実行は実行ログを書き込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta execução não conseguiu gravar o log da execução."
+          }
+        }
+      }
+    },
     "This schedule cannot be edited here." : {
       "localizations" : {
         "de" : {
@@ -190700,6 +190860,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "o jamf-cli não tem verificação de conexão para este login"
+          }
+        }
+      }
+    },
+    "jamf-cli has no profile for this workspace, so scheduled runs skip it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli hat kein Profil für diesen Arbeitsbereich, daher überspringen geplante Läufe ihn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli no tiene ningún perfil para este espacio de trabajo, así que las ejecuciones programadas lo omiten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli n’a aucun profil pour cet espace de travail ; les exécutions planifiées l’ignorent donc"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli non ha alcun profilo per questo spazio di lavoro, quindi le esecuzioni pianificate lo saltano"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cliにこのワークスペースのプロファイルがないため、スケジュール実行ではスキップされます"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O jamf-cli não tem perfil para este espaço de trabalho, então as execuções agendadas o ignoram"
           }
         }
       }

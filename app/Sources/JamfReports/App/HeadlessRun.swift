@@ -240,7 +240,7 @@ private func skippedForMissingProfile(_ profile: String, missing: Set<String>) a
     AppLogger.schedule.warning("\(line, privacy: .private)")
     await AttentionLog.recording(profile: profile) {
         AttentionLog.raise(.jamfCLIProfileMissing,
-            "jamf-cli has no profile for this workspace, so scheduled runs skip it")
+            LK("jamf-cli has no profile for this workspace, so scheduled runs skip it"))
     }
     return true
 }

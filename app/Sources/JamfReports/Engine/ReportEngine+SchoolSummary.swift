@@ -87,7 +87,7 @@ extension ReportEngine {
             let msg = "[warn] Jamf School returned 0 devices — summary not written"
             AppLogger.collect.warning("\(msg, privacy: .private)")
             onLine(.init(timestamp: Date(), level: .warn, text: msg))
-            AttentionLog.raise(.schoolZeroDevices, "Jamf School returned 0 devices")
+            AttentionLog.raise(.schoolZeroDevices, LK("Jamf School returned 0 devices"))
             return .nothingToSummarize
         }
         AttentionLog.clear(.schoolZeroDevices)

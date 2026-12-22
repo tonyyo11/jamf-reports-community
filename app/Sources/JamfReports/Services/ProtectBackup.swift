@@ -320,7 +320,7 @@ extension CLIBridge {
                          text: "[warn] Jamf Protect not backed up: \(reason): \(detail). "
                              + "The Jamf Pro backup is unaffected."))
             AttentionLog.raise(
-                .protectBackupSkipped, "Protect not backed up: config.yaml does not decode")
+                .protectBackupSkipped, LK("Protect not backed up: config.yaml does not decode"))
             return BackupProductResult(state: .skipped, reason: reason)
         }
         let config = read.config
