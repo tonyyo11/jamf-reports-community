@@ -779,6 +779,32 @@ final class ProtectOnlyCollectTests: XCTestCase {
             ws, root: root, appSupport: support, confirmedOnly: false))
     }
 
+    /// What this Mac pinned as Jamf Pro is not listed as Protect-only because a peer's file now
+    /// names a Protect login: the listing asks the pin for Protect-only, not for any product.
+    func testAListingDoesNotKeepAWorkspaceThisMacPinnedAsJamfPro() throws {
+        let name = "pinned-pro"
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ProtectOnlyPro-\(UUID().uuidString)", isDirectory: true)
+        let workspace = root.appendingPathComponent(name, isDirectory: true)
+        let support = root.appendingPathComponent(".support", isDirectory: true)
+        for folder in [root.appendingPathComponent(".stfolder"), workspace, support] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        let config = workspace.appendingPathComponent("config.yaml")
+        try "profiles:\n  jamf_pro: \(name)\n".write(to: config, atomically: true, encoding: .utf8)
+        _ = SharedConfigPin.check(profile: name, appSupport: support)
+        XCTAssertEqual(SharedConfigPin.pinnedProduct(profile: name, appSupport: support), .jamfPro)
+        try "profiles:\n  protect: \(name)\n  jamf_pro: other\n".write(
+            to: config, atomically: true, encoding: .utf8)
+        XCTAssertFalse(ProfileService.isProtectOnlyWorkspace(
+            name, root: root, appSupport: support, confirmedOnly: false))
+    }
+
     /// A shared root holding one Protect-only workspace this Mac created, so a pin holds its
     /// product.
     private func pinnedProtectOnlyRoot(_ name: String) throws -> (root: URL, support: URL) {
