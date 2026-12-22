@@ -1721,7 +1721,8 @@ struct CoreDashboard: Sendable {
         // Mac off "Jamf binary missing". The Management Health tab has said any left-out rows.
         let found = ManagementReport.Interventions(
             merged: ManagementReport.merged(
-                computers: computers, compliance: managementCompliance(), now: now, onLine: nil),
+                computers: computers, compliance: managementCompliance(),
+                complianceDate: managementComplianceDate(), now: now, onLine: nil),
             health: nil)
         struct Entry {
             let name: String
@@ -1761,8 +1762,9 @@ struct CoreDashboard: Sendable {
             }
             let gap = binaryMissing ? nil : ContactGap.of(
                 checkIn: dates.checkIn, checkInDays: facts.checkInDays,
-                inventory: dates.inventory, contact: dates.contact,
-                staleDays: config.staleRule.days, gapDays: gapDays, now: now)
+                checkInDaysAsOf: facts.checkInDaysAsOf, inventory: dates.inventory,
+                contact: dates.contact, staleDays: config.staleRule.days, gapDays: gapDays,
+                now: now)
             let overdue = age.map { $0 > .days(overdueRule.days) } ?? false
             guard gap != nil || overdue || binaryMissing else { return nil }
             let general = item["general"] as? [String: Any]
@@ -4221,6 +4223,14 @@ struct CoreDashboard: Sendable {
         SnapshotManifest.verify(snapshot: url, data: data)
         snapshotData.data.withLock { $0[url] = data }
         return (url, data)
+    }
+
+    /// The day of the `device-compliance` file this run picked (`managementCompliance()` reads it),
+    /// which its day counts are true on; nil with none or no date. The pick is the run's own, not
+    /// a fresh listing, so the date is the one of the rows read.
+    func managementComplianceDate() -> Date? {
+        guard let url = (try? latestSnapshot(names: Self.complianceKinds))?.url else { return nil }
+        return FileManager.snapshotDate(of: url, now: now)
     }
 
     /// The newest file of `names` is there but a read refused it. A sheet fed by a scan says so

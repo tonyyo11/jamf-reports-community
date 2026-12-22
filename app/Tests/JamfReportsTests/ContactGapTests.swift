@@ -9,11 +9,12 @@ final class ContactGapTests: XCTestCase {
     private func ago(_ days: Double) -> Date { now.addingTimeInterval(-days * 86_400) }
 
     private func gap(
-        checkIn: Date?, checkInDays: Int? = nil, inventory: Date?, contact: Date?,
-        staleDays: Int = 30, gapDays: Int = 14
+        checkIn: Date?, checkInDays: Int? = nil, asOf: Date? = nil, inventory: Date?,
+        contact: Date?, staleDays: Int = 30, gapDays: Int = 14
     ) -> ContactGap? {
-        ContactGap.of(checkIn: checkIn, checkInDays: checkInDays, inventory: inventory,
-                      contact: contact, staleDays: staleDays, gapDays: gapDays, now: now)
+        ContactGap.of(checkIn: checkIn, checkInDays: checkInDays, checkInDaysAsOf: asOf,
+                      inventory: inventory, contact: contact, staleDays: staleDays,
+                      gapDays: gapDays, now: now)
     }
 
     func testAJamfBinarySilentWhileContactIsCurrent() {
@@ -189,5 +190,172 @@ final class ContactGapTests: XCTestCase {
         XCTAssertEqual(first.inventoryDate, ago(30))
         XCTAssertEqual(first.contactDate, ago(2))
         XCTAssertTrue(first.carriesDates)
+    }
+
+    // MARK: - A count is as old as the snapshot it came from
+
+    /// `days_since_contact` was true the day `device-compliance` was collected. A Mac with
+    /// contact yesterday and a count of 10 on a snapshot ten days old last checked in 20 days ago,
+    /// 19 days behind its contact; counted back from today the same 10 reads 9, which hides it.
+    func testACountIsAgedFromTheSnapshotItCameFrom() {
+        let contact = ago(1)
+        func gapFor(asOf: Date?) -> ContactGap? {
+            gap(checkIn: nil, checkInDays: 10, asOf: asOf, inventory: contact, contact: contact)
+        }
+        XCTAssertEqual(gapFor(asOf: ago(10)), .binarySilent)
+        XCTAssertNil(gapFor(asOf: nil), "no snapshot date: the count is aged from now, as before")
+        XCTAssertNil(gapFor(asOf: ago(5)), "14 days behind is exactly the gap")
+        XCTAssertEqual(gapFor(asOf: ago(6)), .binarySilent)
+    }
+
+    /// With no snapshot date, or a snapshot of now, the answer is the one `of` gave before.
+    func testAnAsOfOfNowOrNothingIsTheCountAgedFromNow() {
+        let contact = ago(20)
+        for days in [0, 5, 20, 34, 35, 36, 90] {
+            let fromNow = gap(checkIn: nil, checkInDays: days, asOf: now, inventory: contact,
+                              contact: contact)
+            XCTAssertEqual(
+                fromNow, gap(checkIn: nil, checkInDays: days, inventory: contact, contact: contact),
+                "count \(days)")
+            XCTAssertEqual(fromNow, days > 34 ? .binarySilent : nil, "count \(days)")
+        }
+    }
+
+    func testAnAsOfAfterNowShortensTheLag() {
+        let contact = ago(20)
+        let later = now.addingTimeInterval(2 * 86_400)
+        XCTAssertEqual(gap(checkIn: nil, checkInDays: 35, inventory: contact, contact: contact),
+                       .binarySilent, "35 - 20 days is 15")
+        XCTAssertNil(gap(checkIn: nil, checkInDays: 35, asOf: later, inventory: contact,
+                         contact: contact), "35 - 22 days is 13")
+    }
+
+    /// Whether Last Contact is current is a fact about now: an old snapshot does not make a Mac
+    /// that is silent on every channel a gap.
+    func testTheContactIsStillJudgedAtNow() {
+        let contact = ago(31)
+        XCTAssertNil(gap(checkIn: nil, checkInDays: 99, asOf: ago(40), inventory: contact,
+                         contact: contact))
+    }
+
+    func testACountAtTheEndsOfIntIsAnAnswerWithAnAsOfToo() {
+        let later = now.addingTimeInterval(2 * 86_400)
+        for contact in [ago(1), later] {
+            for asOf in [ago(10), later] {
+                func gapFor(_ days: Int) -> ContactGap? {
+                    gap(checkIn: nil, checkInDays: days, asOf: asOf, inventory: contact,
+                        contact: contact)
+                }
+                XCTAssertNil(gapFor(Int.min))
+                XCTAssertEqual(gapFor(Int.max), .binarySilent)
+            }
+        }
+    }
+
+    func testARecordAgesItsCountFromTheSnapshotItCameFrom() {
+        let contact = ago(1)
+        var counted = record("5", checkIn: nil, inventory: contact, contact: contact)
+        counted.daysSinceContact = 10
+        let rule = StaleRule(days: 30)
+        XCTAssertNil(counted.contactGap(rule: rule, gapDays: 14, now: now))
+        counted.checkInDaysAsOf = ago(10)
+        XCTAssertEqual(counted.contactGap(rule: rule, gapDays: 14, now: now), .binarySilent)
+    }
+
+    /// The date the count is true on is the compliance file's; a count worked out from the row's
+    /// own check-in date has the date to read instead.
+    func testAComplianceRowStampsTheSnapshotDateOnItsCountOnly() {
+        let snapshot = ago(10)
+        func row(_ extra: [String: Any]) -> DeviceInventoryRecord {
+            DeviceInventoryService.recordFromCompliance(
+                ["name": "Mac-1", "serial": "SER1"].merging(extra) { $1 },
+                source: "device-compliance.json", now: now, complianceDate: snapshot)
+        }
+        let reported = row(["days_since_contact": "10"])
+        XCTAssertEqual(reported.daysSinceContact, 10)
+        XCTAssertEqual(reported.checkInDaysAsOf, snapshot)
+        let dated = row(["last_contact": ISO8601DateFormatter().string(from: ago(3))])
+        XCTAssertEqual(dated.daysSinceContact, 3)
+        XCTAssertNotNil(dated.checkInDate)
+        XCTAssertNil(dated.checkInDaysAsOf, "a count worked out from a date is not the file's")
+        let unknown = DeviceInventoryService.recordFromCompliance(
+            ["name": "Mac-1", "serial": "SER1", "days_since_contact": "10"],
+            source: "device-compliance.json", now: now)
+        XCTAssertNil(unknown.checkInDaysAsOf, "no snapshot date: aged from the judge's now")
+    }
+
+    /// The date follows the count the merge keeps, in either order. Equal counts keep the later
+    /// check-in: a count with no date is as of the judge's now, later than any snapshot.
+    func testMergingKeepsTheAsOfOfTheCountItKeeps() {
+        func counted(_ days: Int?, asOf: Date?) -> DeviceInventoryRecord {
+            var counted = record("1", checkIn: nil, inventory: nil, contact: nil)
+            counted.daysSinceContact = days
+            counted.checkInDaysAsOf = asOf
+            return counted
+        }
+        typealias Pair = (DeviceInventoryRecord, DeviceInventoryRecord)
+        func merged(_ pair: Pair) -> DeviceInventoryRecord {
+            var first = pair.0
+            first.merge(pair.1)
+            return first
+        }
+        let low = counted(3, asOf: ago(10)), high = counted(9, asOf: ago(2))
+        for pair in [(low, high), (high, low)] {
+            XCTAssertEqual(merged(pair).daysSinceContact, 3)
+            XCTAssertEqual(merged(pair).checkInDaysAsOf, ago(10))
+        }
+        let early = counted(5, asOf: ago(10)), late = counted(5, asOf: ago(2))
+        let open = counted(5, asOf: nil)
+        for pair in [(early, late), (late, early)] {
+            XCTAssertEqual(merged(pair).checkInDaysAsOf, ago(2))
+        }
+        for pair in [(early, open), (open, early)] {
+            XCTAssertNil(merged(pair).checkInDaysAsOf)
+        }
+        let none = counted(nil, asOf: nil)
+        for pair in [(low, none), (none, low)] {
+            XCTAssertEqual(merged(pair).daysSinceContact, 3)
+            XCTAssertEqual(merged(pair).checkInDaysAsOf, ago(10))
+        }
+    }
+
+    /// Site B, through the loader: the Devices list, the Health Audit card and the Needs
+    /// attention counts read this record. `device-compliance` is ten days older than `computers`.
+    func testTheLoaderAgesACountFromItsComplianceSnapshot() throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("jrc-gapasof-\(UUID().uuidString)", isDirectory: true)
+        let profile = "gapasof"
+        let data = root.appendingPathComponent(profile, isDirectory: true)
+            .appendingPathComponent("jamf-cli-data", isDirectory: true)
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        func iso(daysAgo days: Double) -> String {
+            ISO8601DateFormatter().string(from: Date().addingTimeInterval(-days * 86_400 - 3_600))
+        }
+        let today = GoldenFleetClock.anchorNoon()
+        let older = GoldenFleetClock.timestamp(
+            dayOffset: -10, hour: 12, minute: 0, relativeTo: today)
+        try GoldenFleetWorkspace.writeJSON(
+            [["id": "8",
+              "general": ["name": "Mac-8", "reportDate": iso(daysAgo: 2),
+                          "lastContact": iso(daysAgo: 1)],
+              "hardware": ["serialNumber": "SER8"]]],
+            to: data.appendingPathComponent(
+                "computers/computers_\(GoldenFleetClock.stamp(today)).json"))
+        try GoldenFleetWorkspace.writeJSON(
+            [["name": "Mac-8", "serial": "SER8", "days_since_contact": "10"]],
+            to: data.appendingPathComponent(
+                "device-compliance/device-compliance_\(GoldenFleetClock.stamp(older)).json"))
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+
+        let mac = try XCTUnwrap(snapshot.devices.first { $0.serial == "SER8" })
+        XCTAssertEqual(mac.daysSinceContact, 10)
+        XCTAssertNil(mac.checkInDate, "set up: the check-in is known only as a count")
+        let groups = snapshot.contactGaps(staleDays: snapshot.staleDays, now: Date())
+        XCTAssertEqual(groups[.binarySilent]?.map(\.serial), ["SER8"])
     }
 }

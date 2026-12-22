@@ -22,13 +22,16 @@ enum ManagementReport {
     /// Macs the shares count, so it is left out of `records`. A Mac whose rows disagree about its
     /// management facts keeps none (it stays in the managed population and is in no share). A row
     /// that fits more than one Mac is left out, as in the Devices load, and the run's log
-    /// (`onLine`) and the app log say how many (counts only).
+    /// (`onLine`) and the app log say how many (counts only). `complianceDate` is the day of the
+    /// `compliance` snapshot, which a check-in day count is true on (`ContactGap`); nil when the
+    /// caller reads no count's age.
     static func merged(
-        computers: [[String: Any]], compliance: [[String: Any]], now: Date,
+        computers: [[String: Any]], compliance: [[String: Any]], complianceDate: Date?, now: Date,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> Merged {
         let merger = DeviceInventoryService.records(
-            computerRows: computers, complianceRows: compliance, snapshotDate: now)
+            computerRows: computers, complianceRows: compliance, snapshotDate: now,
+            complianceDate: complianceDate)
         for line in DeviceInventoryService.leftOutWarnings(merger.leftOutRows) {
             AppLogger.event(.report, .notice, "management health: \(line)")
             onLine?(.init(
@@ -75,7 +78,9 @@ enum ManagementReport {
     ) -> ManagementHealth? {
         guard !computers.isEmpty else { return nil }
         return health(
-            merged: merged(computers: computers, compliance: compliance, now: now, onLine: onLine),
+            merged: merged(
+                computers: computers, compliance: compliance, complianceDate: nil, now: now,
+                onLine: onLine),
             rule: rule,
             warningDays: warningDays, now: now, serverVersion: serverVersion, sections: sections,
             diskLevels: diskLevels)
@@ -190,11 +195,12 @@ enum ManagementReport {
         }
 
         /// What the follow-up list reads of a raw row: its dates, the count of days since the
-        /// check-in that `device-compliance` gives a Mac whose row has no check-in of its own,
-        /// and whether the Jamf binary is missing.
+        /// check-in that `device-compliance` gives a Mac whose row has no check-in of its own and
+        /// the day that count is true on, and whether the Jamf binary is missing.
         struct RowFacts {
             let dates: ComputerDates
             let checkInDays: Int?
+            let checkInDaysAsOf: Date?
             let binaryMissing: Bool
         }
 
@@ -208,7 +214,7 @@ enum ManagementReport {
             var dates = ComputerDates(item: item)
             guard let id = owners[ManagementReport.rowKey(dates)], let record = records[id] else {
                 return RowFacts(
-                    dates: dates, checkInDays: nil,
+                    dates: dates, checkInDays: nil, checkInDaysAsOf: nil,
                     binaryMissing: BinaryMissing.isMissing(computer: item))
             }
             // A row that dates its own check-in is aged from that date, as before; the count
@@ -219,6 +225,7 @@ enum ManagementReport {
             dates.contact = record.contactDate
             return RowFacts(
                 dates: dates, checkInDays: ownCheckIn ? nil : record.daysSinceContact,
+                checkInDaysAsOf: ownCheckIn ? nil : record.checkInDaysAsOf,
                 binaryMissing: record.isBinaryMissing && BinaryMissing.isMissing(computer: item))
         }
 

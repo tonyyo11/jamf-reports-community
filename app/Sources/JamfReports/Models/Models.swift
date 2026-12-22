@@ -549,6 +549,11 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
     var lastContact: String
     var lastInventory: String
     var daysSinceContact: Int?
+    /// The day `daysSinceContact` was true, when its source says: the snapshot day of a count read
+    /// from `device-compliance` (`days_since_contact`). Nil: the count is as of whoever judges it
+    /// (`ContactGap.of`); a count worked out from a date is in that case, since a Mac with the
+    /// date is read by it. `StaleRule` reads the count as it is.
+    var checkInDaysAsOf: Date? = nil
     var stale: Bool
     var fileVault: String
     var sip: String
@@ -641,7 +646,9 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
         managedState = firstNonEmpty(managedState, other.managedState)
         lastContact = newestDateLabel(lastContact, other.lastContact)
         lastInventory = newestDateLabel(lastInventory, other.lastInventory)
-        daysSinceContact = minKnown(daysSinceContact, other.daysSinceContact)
+        let kept = Self.keptCount((daysSinceContact, checkInDaysAsOf),
+                                  (other.daysSinceContact, other.checkInDaysAsOf))
+        (daysSinceContact, checkInDaysAsOf) = (kept.days, kept.asOf)
         stale = stale || other.stale
         fileVault = firstNonEmpty(fileVault, other.fileVault)
         sip = firstNonEmpty(sip, other.sip)
@@ -664,6 +671,18 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
                 if !acc.contains(item) { acc.append(item) }
             }
             .joined(separator: " + ")
+    }
+
+    /// The smaller of two counts of days since the check-in, with the day it was true on. Equal
+    /// counts keep the later check-in: no day is as of the judge's now, later than any snapshot.
+    private static func keptCount(
+        _ mine: (days: Int?, asOf: Date?), _ theirs: (days: Int?, asOf: Date?)
+    ) -> (days: Int?, asOf: Date?) {
+        guard let first = mine.days else { return theirs }
+        guard let second = theirs.days else { return mine }
+        if second != first { return second < first ? theirs : mine }
+        let (mineAt, theirsAt) = (mine.asOf ?? .distantFuture, theirs.asOf ?? .distantFuture)
+        return theirsAt > mineAt ? theirs : mine
     }
 
     /// One fact of two merged rows. A row without it takes the other's, equal values stand, and
@@ -739,8 +758,9 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
     func contactGap(rule: StaleRule, gapDays: Int, now: Date) -> ContactGap? {
         guard !isBinaryMissing else { return nil }
         return ContactGap.of(
-            checkIn: checkInDate, checkInDays: daysSinceContact, inventory: inventoryDate,
-            contact: contactDate, staleDays: rule.days, gapDays: gapDays, now: now)
+            checkIn: checkInDate, checkInDays: daysSinceContact, checkInDaysAsOf: checkInDaysAsOf,
+            inventory: inventoryDate, contact: contactDate, staleDays: rule.days,
+            gapDays: gapDays, now: now)
     }
 }
 
@@ -1024,15 +1044,6 @@ private func firstNonEmpty(_ lhs: String, _ rhs: String) -> String {
 private func firstNonEmpty(_ lhs: String?, _ rhs: String?) -> String? {
     let trimmed = lhs?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     return trimmed.isEmpty ? rhs : lhs
-}
-
-private func minKnown(_ lhs: Int?, _ rhs: Int?) -> Int? {
-    switch (lhs, rhs) {
-    case (.some(let a), .some(let b)): min(a, b)
-    case (.some(let a), .none): a
-    case (.none, .some(let b)): b
-    case (.none, .none): nil
-    }
 }
 
 /// The label whose date is later; a readable date beats text that is not one.

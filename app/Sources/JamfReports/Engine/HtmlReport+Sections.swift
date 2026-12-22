@@ -214,7 +214,8 @@ extension HtmlReport {
         guard !facts.binaryMissing else { return nil }
         let dates = facts.dates
         return ContactGap.of(
-            checkIn: dates.checkIn, checkInDays: facts.checkInDays, inventory: dates.inventory,
+            checkIn: dates.checkIn, checkInDays: facts.checkInDays,
+            checkInDaysAsOf: facts.checkInDaysAsOf, inventory: dates.inventory,
             contact: dates.contact, staleDays: config.staleRule.days,
             gapDays: config.contactGapDays, now: now)
     }

@@ -79,7 +79,8 @@ final class DeviceInventoryPerFileTests: XCTestCase {
 
         let merger = DeviceInventoryService.records(
             computerRows: try rows(computers), complianceRows: try rows(compliance),
-            snapshotDate: Date(), staleThresholdDays: snapshot.staleDays,
+            snapshotDate: Date(), complianceDate: FileManager.snapshotDate(of: compliance),
+            staleThresholdDays: snapshot.staleDays,
             computersSource: computers.lastPathComponent,
             complianceSource: compliance.lastPathComponent)
         // `load` sorts by risk and restates stale under the config's rule: the same two steps.

@@ -162,7 +162,10 @@ Overview, Computers, Offline Outreach tiers and age columns, Fleet Drift, the wo
 current (within `stale_device_days`) while its Last Check-in lags Last Contact by more than
 `thresholds.contact_gap_days` (default 14, 1-365: "Jamf binary silent", MDM reaches the Mac but the
 binary does not) or, with check-in current, its Last Inventory does ("Inventory not updating"). A
-Mac with no Last Contact is left out. It shows as an app-computed Health Audit card
+Mac with no Last Contact is left out. A check-in that is only a `device-compliance` day count is
+measured from the day that snapshot was collected (`DeviceInventoryRecord.checkInDaysAsOf`; nil,
+counted from now, when the file has no readable date), since the count was true then; `StaleRule`
+reads the count as it is. It shows as an app-computed Health Audit card
 (`ContactGapSection`, hidden when no Mac has a Last Contact), a Computers filter and the three dates
 in the detail panel, a detail table on the workbook's Check-in Health sheet, and Needs attention
 lines in the HTML report, whose intervention list holds those Macs with a Reason column (2.10).

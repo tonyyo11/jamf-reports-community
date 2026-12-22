@@ -255,6 +255,7 @@ extension HtmlReport {
         /// `device-compliance` as the workbook and the summary read it: the newest snapshot of
         /// either spelling (`CoreDashboard.newestComplianceSnapshot`), a list or a `results`
         /// envelope. A file there that is neither is said in the run's log, not read as no rows.
+        var complianceDate: Date?
         func complianceRows() -> [[String: Any]] {
             guard let url = CoreDashboard.newestComplianceSnapshot(dataDir: dataDir) else {
                 return []
@@ -267,11 +268,12 @@ extension HtmlReport {
                 return []
             }
             guard !found.isEmpty else { return [] }
+            complianceDate = FileManager.snapshotDate(of: url)
             sources.append(.init(
                 label: "Device compliance",
                 kind: CoreDashboard.spelling(of: url, in: CoreDashboard.complianceKinds)
                     ?? CoreDashboard.complianceKinds[0],
-                date: FileManager.snapshotDate(of: url)))
+                date: complianceDate))
             return found
         }
 
@@ -389,8 +391,8 @@ extension HtmlReport {
         let warningDays = config.thresholds?.resolvedCertWarningDays
             ?? ManagementHealth.defaultWarningDays
         let merged = ManagementReport.merged(
-            computers: inputs.computers, compliance: inputs.deviceCompliance, now: now,
-            onLine: onLine)
+            computers: inputs.computers, compliance: inputs.deviceCompliance,
+            complianceDate: complianceDate, now: now, onLine: onLine)
         inputs.management = ManagementReport.health(
             merged: merged, rule: config.staleRule, warningDays: warningDays,
             now: now, serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),

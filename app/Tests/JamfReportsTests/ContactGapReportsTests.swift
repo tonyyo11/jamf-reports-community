@@ -52,15 +52,22 @@ final class ContactGapReportsTests: XCTestCase {
 
     private let both = "thresholds:\n  stale_basis: [check_in, inventory]\n"
 
+    /// Local noon `days` before the computers snapshot's day.
+    private func noon(daysBefore days: Int) -> Date {
+        GoldenFleetClock.timestamp(
+            dayOffset: -days, hour: 12, minute: 0, relativeTo: GoldenFleetClock.anchorNoon())
+    }
+
     private func dashboard(
-        _ yaml: String, computers: [[String: Any]]?, moreCompliance: [[String: Any]] = []
+        _ yaml: String, computers: [[String: Any]]?, moreCompliance: [[String: Any]] = [],
+        complianceDaysOld: Int = 0
     ) throws -> CoreDashboard {
         let root = GoldenFleetWorkspace.freshRoot()
         roots.append(root)
         let dataDir = root.appendingPathComponent("data", isDirectory: true)
         let anchor = GoldenFleetClock.anchorNoon()
         try GoldenFleetWorkspace.writeSnapshot(
-            kind: "device-compliance", dataDir: dataDir, at: anchor,
+            kind: "device-compliance", dataDir: dataDir, at: noon(daysBefore: complianceDaysOld),
             rows: compliance + moreCompliance)
         if let computers {
             try GoldenFleetWorkspace.writeSnapshot(
@@ -256,7 +263,8 @@ final class ContactGapReportsTests: XCTestCase {
     // MARK: - HTML report
 
     private func htmlReport(
-        _ yaml: String, computers: [[String: Any]], compliance: [[String: Any]] = []
+        _ yaml: String, computers: [[String: Any]], compliance: [[String: Any]] = [],
+        complianceDaysOld: Int = 0
     ) throws -> HtmlReport {
         let root = GoldenFleetWorkspace.freshRoot()
         roots.append(root)
@@ -265,8 +273,8 @@ final class ContactGapReportsTests: XCTestCase {
             kind: "computers", dataDir: dataDir, at: GoldenFleetClock.anchorNoon(), rows: computers)
         if !compliance.isEmpty {
             try GoldenFleetWorkspace.writeSnapshot(
-                kind: "device-compliance", dataDir: dataDir, at: GoldenFleetClock.anchorNoon(),
-                rows: compliance)
+                kind: "device-compliance", dataDir: dataDir,
+                at: noon(daysBefore: complianceDaysOld), rows: compliance)
         }
         return HtmlReport(config: try ConfigLoader.loadFromString(yaml), dataDir: dataDir)
     }
@@ -348,5 +356,39 @@ final class ContactGapReportsTests: XCTestCase {
             listed.compactMap { ($0.item["general"] as? [String: Any])?["name"] as? String },
             ["Mac-7"])
         XCTAssertEqual(listed.first?.gap, .binarySilent)
+    }
+
+    // MARK: - A count from an older snapshot
+
+    /// Mac-8 has no check-in date. `device-compliance` was collected ten days before the
+    /// computers list and said the check-in was 10 days old then: 20 days ago, 19 days behind
+    /// yesterday's contact. Counted back from today the 10 reads 9 days behind, which is no gap.
+    private var olderCountMacs: [[String: Any]] {
+        [computer(8, checkIn: nil, inventory: 2, contact: 1)]
+    }
+
+    func testTheNeedsAttentionGapAgesACountFromItsOlderSnapshot() throws {
+        let macs = olderCountMacs
+        let report = try htmlReport(
+            "", computers: macs, compliance: [complianceRow(8, days: 10)], complianceDaysOld: 10)
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertEqual(inputs.contactGapCounts, [.binarySilent: 1])
+        XCTAssertEqual(
+            report.contactGap(of: macs[0], now: Date(), interventions: inputs.interventions),
+            .binarySilent)
+        let listed = report.interventionMacs(
+            macs, now: Date(), interventions: inputs.interventions)
+        XCTAssertEqual(listed.first?.gap, .binarySilent)
+    }
+
+    /// The Check-in Health list names the Mac for its gap, not only as overdue (a count of 10 is
+    /// more than its 7 days either way).
+    func testCheckInHealthAgesACountFromItsOlderSnapshot() throws {
+        let dash = try dashboard(
+            "", computers: computers + olderCountMacs,
+            moreCompliance: [complianceRow(8, days: 10)], complianceDaysOld: 10)
+        try dash.writeCheckinHealth()
+        XCTAssertEqual(try detail(dash).first { $0["Name"] == "Mac-8" }?["Reason"],
+                       "Jamf binary silent")
     }
 }
