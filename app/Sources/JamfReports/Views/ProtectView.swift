@@ -1532,6 +1532,16 @@ func barFill(_ track: CGFloat, _ share: Double?) -> CGFloat {
 #Preview("Protect: data folder unreadable") {
     pagePreview(ProtectView(demoSnapshot: .failed(.folderNotUsed)))
 }
+/// Nothing collected yet: the empty state (the demo workspace has Protect connected).
+#Preview("Protect: nothing collected yet") {
+    pagePreview(ProtectView(demoSnapshot: .empty))
+}
+/// One kind did not read: its banner above the sections that did.
+#Preview("Protect: one kind unreadable") {
+    var snapshot = DemoData.protectSnapshot
+    snapshot.unreadableKinds = ["protect-alerts"]
+    return pagePreview(ProtectView(demoSnapshot: snapshot))
+}
 
 /// The demo part under the Security host, dark, at the minimum page width.
 @MainActor
