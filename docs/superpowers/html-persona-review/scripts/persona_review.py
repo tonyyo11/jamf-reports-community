@@ -1500,6 +1500,15 @@ def selftest_score(d, run, man):
         *score, *pair, "--origin", other, "--transcript", str(d / "origin.jsonl"), str(run)
     )
     assert code == 0, err
+    # a served host with letters: ASCII case is the same host, a long s is another one
+    local = "http://localhost:8766"
+    for host, want in (("LOCALHOST", 0), ("localho\u017ft", 2)):
+        call = seat("mcp__Claude_Browser__javascript_tool", text=f"fetch('HTTP://{host}:8766/a')")
+        (d / "case.jsonl").write_text(seat("Write", file_path=own) + "\n" + call, encoding="utf-8")
+        code, _, err = cli(
+            *score, *pair, "--origin", local, "--transcript", str(d / "case.jsonl"), str(run)
+        )
+        assert code == want and ("names the address" in err) == bool(want), (host, err)
     # JSON nested past the interpreter's limit is refused like any other bad JSON, not a traceback
     (d / "deep.jsonl").write_text("[" * 200_000)
     code, _, err = cli(*score, *pair, "--transcript", str(d / "deep.jsonl"), str(run))
