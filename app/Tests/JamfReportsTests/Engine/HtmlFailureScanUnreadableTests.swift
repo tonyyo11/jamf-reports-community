@@ -149,4 +149,94 @@ final class HtmlFailureScanUnreadableTests: XCTestCase {
             items.contains("The patch failure scan could not be read, so its failures are not "
                 + "counted."), "\(items)")
     }
+
+    /// An update scan the Updates screen's decoder refuses is not "no update failures" here
+    /// either: a summary with no failure list, a list of the wrong type, no `total`, flat rows
+    /// with no envelope and an empty list (the workbook calls it no scan). None of them leaves a
+    /// row in the report.
+    func testAnUpdateScanTheUpdatesDecoderRefusesIsSaidNotListedAsNone() throws {
+        let documents = [
+            #"[{"total": 3, "status_summary": []}]"#,
+            #"[{"total": 0, "error_devices": "x"}]"#,
+            #"[{"error_devices": null, "failed_plans": null}]"#,
+            #"[{"device": "Mac-9", "serial": "S9"}]"#,
+            "[]",
+        ]
+        for text in documents {
+            let report = try report(["update-device-failures": text])
+            let inputs = report.loadInputs(for: [.recentFailures])
+            XCTAssertEqual(inputs.unreadableFailureScans, ["update"], text)
+            XCTAssertTrue(inputs.updateFailures.isEmpty, text)
+        }
+    }
+
+    /// The committed update scan the other tests build reports from is a scan in the Updates
+    /// decoder's terms, so the gate does not turn a fixture-built report into "could not be read".
+    func testTheCommittedUpdateScanFixtureIsAScan() throws {
+        let fixture = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent(
+                "Fixtures/jamf-cli-data/update-device-failures/update-device-failures.json")
+        let object = try JSONSerialization.jsonObject(with: Data(contentsOf: fixture))
+        XCTAssertTrue(CoreDashboard.isUpdateScan(object))
+    }
+
+    /// The control: a scan in the shape jamf-cli writes is read, not said unreadable, and an
+    /// envelope with no failures is a clean scan.
+    func testAnUpdateScanInTheShapeJamfCLIWritesIsReadNotSaidUnreadable() throws {
+        let row = #"{"name": "Mac-1", "serial": "S1", "device_type": "Mac", "os_version": "15.1", "#
+            + #""username": "u", "status": "failed", "product_key": "k", "updated": "2026-12-20"}"#
+        let scan = #"[{"total": 1, "status_summary": [], "error_devices": [\#(row)], "#
+            + #""failed_plans": null}]"#
+        let scanned = try report(["update-device-failures": scan])
+        let inputs = scanned.loadInputs(for: [.recentFailures])
+        XCTAssertTrue(inputs.unreadableFailureScans.isEmpty, "\(inputs.unreadableFailureScans)")
+        XCTAssertEqual(inputs.updateFailures.count, 1)
+        let clean = try report(["update-device-failures":
+            #"[{"total": 0, "error_devices": null, "failed_plans": null}]"#])
+        XCTAssertTrue(clean.loadInputs(for: [.recentFailures]).unreadableFailureScans.isEmpty)
+    }
+
+    private static let updateRow = #"{"name": "Mac-1", "serial": "S1", "device_type": "Mac", "#
+        + #""os_version": "15.1", "username": "u", "status": "failed", "product_key": "k", "#
+        + #""updated": "2026-12-20"}"#
+    private static let updateEnvelope = #"[{"total": 1, "status_summary": [], "#
+        + #""error_devices": [\#(updateRow)], "failed_plans": null}]"#
+
+    /// The source a scan in the underscore or the legacy folder is listed under carries the first
+    /// kind, the one the collection tiers know: with the folder's own spelling it has no tier, and
+    /// a weekly scan ten days old would be judged by the cache limit and listed as stale.
+    func testAnUnderscoreScanIsListedUnderTheKindTheTiersKnow() throws {
+        let scans = [
+            ("patch_device_failures", #"[{"device": "Mac-9", "serial": "S9", "policy": "Edge"}]"#,
+             "Patch device failures", "patch-device-failures"),
+            ("update_device_failures", Self.updateEnvelope,
+             "Update device failures", "update-device-failures"),
+            ("patch-failures", #"[{"device": "Mac-9", "serial": "S9", "policy": "Edge"}]"#,
+             "Patch device failures", "patch-device-failures"),
+            ("update-failures", Self.updateEnvelope,
+             "Update device failures", "update-device-failures"),
+        ]
+        for (folder, text, label, kind) in scans {
+            var scanned = try report([folder: text])
+            scanned.now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-30T12:00:00Z"))
+            let sources = scanned.loadInputs(for: [.recentFailures]).sources
+            let source = try XCTUnwrap(sources.first { $0.label == label }, folder)
+            XCTAssertEqual(source.kind, kind, folder)
+            XCTAssertTrue(scanned.staleSources(in: sources).isEmpty, "\(folder) is stale")
+        }
+    }
+
+    /// The legacy `update-failures` folder is held to the same shape: an envelope is read, and
+    /// flat rows are no scan. Nothing passes a flat row through as a failure.
+    func testTheLegacyUpdateFolderIsReadByTheSameRules() throws {
+        let flat = try report(["update-failures": #"[{"device": "Mac-9", "serial": "S9"}]"#])
+            .loadInputs(for: [.recentFailures])
+        XCTAssertEqual(flat.unreadableFailureScans, ["update"])
+        XCTAssertTrue(flat.updateFailures.isEmpty)
+        let scan = try report(["update-failures": Self.updateEnvelope])
+            .loadInputs(for: [.recentFailures])
+        XCTAssertTrue(scan.unreadableFailureScans.isEmpty)
+        XCTAssertEqual(scan.updateFailures.count, 1)
+    }
 }

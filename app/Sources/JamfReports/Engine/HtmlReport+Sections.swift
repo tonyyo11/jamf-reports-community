@@ -92,13 +92,11 @@ extension HtmlReport {
 
     /// The `update-device-failures` snapshot is one envelope (`[{error_devices, failed_plans,
     /// ...}]`, either list `null` when empty), not a list of failures. This returns its
-    /// failure rows; an element carrying neither list is already a row and passes through.
+    /// failure rows. The reader has already refused a document that is not a scan
+    /// (`CoreDashboard.isUpdateScan`), flat rows included, so every element carries its lists.
     static func updateFailureRows(from snapshot: [[String: Any]]) -> [[String: Any]] {
-        snapshot.flatMap { element -> [[String: Any]] in
-            guard element["error_devices"] != nil || element["failed_plans"] != nil else {
-                return [element]
-            }
-            return (element["error_devices"] as? [[String: Any]] ?? [])
+        snapshot.flatMap { element in
+            (element["error_devices"] as? [[String: Any]] ?? [])
                 + (element["failed_plans"] as? [[String: Any]] ?? [])
         }
     }
