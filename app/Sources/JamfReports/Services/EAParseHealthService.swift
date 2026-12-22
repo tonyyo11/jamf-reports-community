@@ -202,6 +202,8 @@ struct EAParseHealthService {
         let currentPct: Double
         /// `currentPct − previousPct`, in percentage points.
         var deltaPP: Double { currentPct - previousPct }
+        /// `eaName` for a screen or an accessibility label.
+        var displayName: String { ConfigSchema.displayText(eaName) }
     }
 
     /// Outcome of `coverageDriftOutcome` — distinguishes "computed a real
