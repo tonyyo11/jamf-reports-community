@@ -1710,6 +1710,8 @@ struct AuditView: View {
                 AuditRows.platformStamp(dataDir: $0, snapshot: platformDate)
             }
         }.value
+        // A switch cancels this task but not its awaits: a stale load must not set the flags.
+        guard !superseded() else { return }
         let scanned = commandHealth.isDetected
         var failedCommandTotal: Int?
         if let current = auditSnapshots.first,
