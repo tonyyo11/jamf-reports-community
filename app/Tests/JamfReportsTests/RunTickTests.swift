@@ -262,11 +262,12 @@ final class RunTickTests: XCTestCase {
     /// A policy a suite left in the shared defaults must not run managed schedules in a tick.
     func testATestProcessTickIgnoresAStoredManagedPolicy() {
         let key = AutomationPolicy.storageKey
-        let saved = UserDefaults.standard.string(forKey: key)
+        let defaults = AppSupport.defaults
+        let saved = defaults.string(forKey: key)
         var managed = AutomationPolicy()
         managed.isManaged = true
-        UserDefaults.standard.set(managed.serialize(), forKey: key)
-        addTeardownBlock { UserDefaults.standard.set(saved, forKey: key) }
+        defaults.set(managed.serialize(), forKey: key)
+        addTeardownBlock { defaults.set(saved, forKey: key) }
 
         XCTAssertTrue(AutomationPolicy.current().isManaged)
         XCTAssertFalse(TickEnvironment().policy().isManaged)

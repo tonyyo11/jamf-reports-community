@@ -60,7 +60,7 @@ enum ScheduleImport {
     @discardableResult
     static func runIfNeeded(
         store: ScheduleStore = ScheduleStore(),
-        defaults: UserDefaults = .standard,
+        defaults: UserDefaults = AppSupport.defaults,
         key: String = defaultsKey,
         installed: () -> (schedules: [Schedule], unparseable: [String])
             = { LaunchAgentService.installedLegacy() }

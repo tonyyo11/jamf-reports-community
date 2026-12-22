@@ -170,8 +170,10 @@ struct Schedules: AsyncParsableCommand {
             // is idempotent and picks it up now instead of the next launch.
             WorkspaceStore.bootstrapTickerHeadless()
             print("saved \(record.label)")
+            let status = LoginItemsCall.run { SMAppServiceRegistrar().status }
             CLIRun.write(
-                Self.statusLine(SMAppServiceRegistrar().status) + "\n", to: .standardError)
+                (status.map(Self.statusLine) ?? "[warn] the background item did not answer")
+                    + "\n", to: .standardError)
         }
 
         /// A wake is expected only from a registered, approved item.

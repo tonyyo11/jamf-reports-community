@@ -210,7 +210,7 @@ struct EnvironmentCard: View {
             await MainActor.run {
                 let policy = AutomationPolicy.current().replacingWorkspace(
                     from, with: to, keepTargetExcluded: keepTarget)
-                UserDefaults.standard.set(policy.serialize(), forKey: AutomationPolicy.storageKey)
+                AppSupport.defaults.set(policy.serialize(), forKey: AutomationPolicy.storageKey)
             }
             await store.applyAutomationPolicy()
         }

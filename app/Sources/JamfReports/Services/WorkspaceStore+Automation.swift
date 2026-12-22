@@ -323,20 +323,30 @@ extension WorkspaceStore {
     /// and no root view: without this, a host driven only by `jamf-reports`
     /// would never import its legacy plists and never register the background
     /// item, so its schedules would sit in the store and never fire.
-    nonisolated static func bootstrapTickerHeadless() {
+    nonisolated static func bootstrapTickerHeadless(
+        registrar: any TickerRegistrar = SMAppServiceRegistrar(),
+        waitingUpTo seconds: TimeInterval = LoginItemsCall.limit
+    ) {
         importLegacySchedulesIfNeeded()
         guard currentWantsTicker() else { return }
-        let registrar = SMAppServiceRegistrar()
-        // requiresApproval means the operator already made a Login Items
-        // choice — the GUI banner is where that gets surfaced, not here.
-        guard registrar.status != .requiresApproval else { return }
-        do {
-            try registrar.register()
-        } catch {
-            fputs(
-                "[warn] could not register the background item: "
-                    + "\(error.englishDescription)\n",
-                stderr)
+        // Runs before most commands, so a Login Items call that never answers must not hold
+        // them all: stop waiting and let the command go on.
+        let answered: Void? = LoginItemsCall.run(within: seconds) {
+            // requiresApproval means the operator already made a Login Items
+            // choice — the GUI banner is where that gets surfaced, not here.
+            guard registrar.status != .requiresApproval else { return }
+            do {
+                try registrar.register()
+            } catch {
+                fputs(
+                    "[warn] could not register the background item: "
+                        + "\(error.englishDescription)\n",
+                    stderr)
+            }
+        }
+        if answered == nil {
+            fputs("[warn] the background item did not answer in \(Int(seconds)) s; "
+                + "going on without it\n", stderr)
         }
     }
 
@@ -368,6 +378,10 @@ extension WorkspaceStore {
         legacyImportTask = importing
         await importing.value
         if legacyImportTask == importing { legacyImportTask = nil }
+        // The hold on the "Automation is off" card is for the registration: a slow import must
+        // not use its limit up. Restarted only while this call is the one operation counted,
+        // so a step that is stuck cannot be held longer by the applies that follow it.
+        if policyOperationsInFlight == 1 { policyOperationsSince = Date() }
         let step = queueRegistration(.apply)
         if await Self.finished(step, within: policyOperationHoldLimit) {
             endTickerOperation()
@@ -571,8 +585,13 @@ extension WorkspaceStore {
                     wantsTicker: wantsTicker)
         }.value
         // A later request or a profile switch overtook this read: what it found is for
-        // something else, and the newer request publishes its own.
-        guard request == healthRequests, profile == self.profile else { return }
+        // something else, and the newer request publishes its own. The foreground and periodic
+        // checks remediate on what is published once this returns, and the newer pass has not
+        // published its freshness yet, so this call reads it for them.
+        guard request == healthRequests, profile == self.profile else {
+            if readsFreshness { await refreshDataFreshness() }
+            return
+        }
         tickerStatus = evaluated.status
         self.schedules = Self.withLastRuns(
             self.schedules, evaluated.lastRuns, splitDay: evaluated.tickState.splitDay,
@@ -1195,10 +1214,10 @@ extension WorkspaceStore {
         return code == 0 || code == TickRunner.queuedExitCode
     }
 
-    /// Post ONE overdue digest per day when any schedule is overdue AND the
-    /// workspace's `notify:` webhook is usable. Reuses the attention-styled
-    /// `sendFailed` path (an overdue run is a run-health failure). Skips entirely
-    /// when the config can't be loaded or the webhook is off.
+    /// Post ONE overdue digest per day (and one "Automation is off" card, on its own stamp)
+    /// when any schedule is overdue AND the workspace's `notify:` webhook is usable. Reuses
+    /// the attention-styled `sendFailed` path (an overdue run is a run-health failure). Skips
+    /// entirely when the config can't be loaded or the webhook is off.
     private func maybeNotifyOverdue(issues: [AutomationHealthIssue], profile: String) async {
         let overdue = issues.filter { $0.kind == .overdue || $0.kind == .tickerDisabled }
         guard !overdue.isEmpty else { return }
@@ -1223,15 +1242,16 @@ extension WorkspaceStore {
               let workspace = ProfileService.workspaceURL(for: profile) else { return }
         // Persisted day marker (not an in-memory static): survives relaunch and
         // is visible to a headless process, so the digest fires at most once per
-        // calendar day across both.
+        // calendar day across both. The "Automation is off" card claims its own day: the tick
+        // never sends it, and an overdue digest earlier in the day must not keep it back.
         let today = Self.dayKeyFormatter.string(from: Date())
-        let marker = DayMarker(name: "overdue-notify")
+        let tickerDisabled = overdue.contains { $0.kind == .tickerDisabled }
+        let marker = DayMarker(name: tickerDisabled ? "ticker-off-notify" : "overdue-notify")
         guard !marker.isStamped(today, in: workspace) else { return }
 
         let facts = Self.overdueFacts(
             detail: notify.resolvedDetail, profile: profile, overdue: overdue
         )
-        let tickerDisabled = overdue.contains { $0.kind == .tickerDisabled }
         let title = tickerDisabled
             ? "Automation is off — background item disabled"
             : "Scheduled run overdue — \(overdue.count) schedule"

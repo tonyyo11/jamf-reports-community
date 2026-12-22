@@ -11,6 +11,29 @@ enum TickerStatus: String, Sendable, Equatable {
     var isRunning: Bool { self == .enabled }
 }
 
+/// A Login Items call from a command line run. `SMAppService` has no timeout and its calls
+/// cannot be cancelled, so the call goes on a thread of its own and the caller stops waiting
+/// after `seconds`; a call that never answers is left on its thread, which does not keep the
+/// process from exiting.
+enum LoginItemsCall {
+    static let limit: TimeInterval = 20
+
+    /// `body`'s result, or nil when it had not answered in time.
+    static func run<T: Sendable>(
+        within seconds: TimeInterval = limit, _ body: @escaping @Sendable () -> T
+    ) -> T? {
+        let result = Mutex<T?>(nil)
+        let answered = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let value = body()
+            result.withLock { $0 = value }
+            answered.signal()
+        }
+        guard answered.wait(timeout: .now() + seconds) == .success else { return nil }
+        return result.withLock { $0 }
+    }
+}
+
 /// Seam over `SMAppService` so the tick loop, `WorkspaceStore` and the health
 /// inputs run against a stub; the real calls are exercised only by a beta.
 protocol TickerRegistrar: Sendable {

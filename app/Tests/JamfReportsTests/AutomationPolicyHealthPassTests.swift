@@ -24,7 +24,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
             .write(to: workspace.appendingPathComponent("config.yaml"),
                    atomically: true, encoding: .utf8)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
-        let defaults = UserDefaults.standard
+        let defaults = AppSupport.defaults
         let savedImport = defaults.object(forKey: ScheduleImport.defaultsKey)
         let savedPolicy = defaults.object(forKey: AutomationPolicy.storageKey)
         defaults.set(true, forKey: ScheduleImport.defaultsKey)
@@ -77,8 +77,9 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         await store.refreshAutomationHealth()
     }
 
+    /// The day the "Automation is off" card claimed; the overdue digest has its own stamp.
     private var stampedDay: String? {
-        DayMarker(name: "overdue-notify").lastStampedDay(in: workspace)
+        DayMarker(name: "ticker-off-notify").lastStampedDay(in: workspace)
     }
 
     /// The registration is held, so the item still reads as not registered: a pass now is
@@ -187,7 +188,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
     private func writeManagedPolicy() {
         var policy = AutomationPolicy()
         policy.isManaged = true
-        UserDefaults.standard.set(policy.serialize(), forKey: AutomationPolicy.storageKey)
+        AppSupport.defaults.set(policy.serialize(), forKey: AutomationPolicy.storageKey)
     }
 
     private var issueKinds: [AutomationHealthIssue.Kind] {
@@ -331,18 +332,33 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertTrue(WebhookCapture.posted.isEmpty)
     }
 
-    /// Documents the limit the controller left for its own design: one stamp covers both
-    /// cards, so an overdue digest earlier in the day keeps this card back.
-    func testARealOffIsNotSentOnADayAnOverdueDigestAlreadyClaimed() async throws {
+    /// The two cards claim their own day (d9786078 pinned one shared stamp as a limit): an
+    /// overdue digest earlier today does not keep a real off back, and the off card's stamp
+    /// leaves the digest's untouched.
+    func testARealOffIsSentOnADayAnOverdueDigestAlreadyClaimed() async throws {
         DayMarker(name: "overdue-notify").stamp(day: today, in: workspace)
         let registrar = StubTickerRegistrar(status: .requiresApproval)
         let store = makeStore(registrar: registrar)
 
         await store.refreshAutomationHealth()
 
-        XCTAssertEqual(issueKinds, [.tickerDisabled], "the banner still shows it")
-        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+        XCTAssertEqual(issueKinds, [.tickerDisabled])
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertEqual(stampedDay, today)
         XCTAssertEqual(registrar.registerCalls, 0)
+    }
+
+    /// The other way round: the digest is not kept back by the off card's day.
+    func testAnOverdueDigestIsSentOnADayTheOffCardAlreadyWent() async throws {
+        DayMarker(name: "ticker-off-notify").stamp(day: today, in: workspace)
+        let store = makeStore(registrar: StubTickerRegistrar(status: .enabled))
+        store.schedules = [dailyScheduleFiringAtTen(profile: "alpha")]
+
+        await store.refreshAutomationHealth(now: Date().addingTimeInterval(3 * 86_400))
+
+        XCTAssertEqual(issueKinds, [.overdue])
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertEqual(DayMarker(name: "overdue-notify").lastStampedDay(in: workspace), today)
     }
 
     /// A screen wrote the policy and its debounced apply was cancelled: no call ever runs.
@@ -575,7 +591,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
 
         await store.refreshAutomationHealth()
         XCTAssertEqual(store.policyOperationsInFlight, 1, "the pass handed over")
-        UserDefaults.standard.removeObject(forKey: AutomationPolicy.storageKey)
+        AppSupport.defaults.removeObject(forKey: AutomationPolicy.storageKey)
         held.release.set()
         try await waitUntil { store.policyOperationsInFlight == 0 }
         await store.refreshAutomationHealth()
@@ -597,7 +613,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
 
         let applying = Task { @MainActor in await store.applyAutomationPolicy() }
         try await waitUntil { store.tickerQueue != held.task }
-        UserDefaults.standard.removeObject(forKey: AutomationPolicy.storageKey)
+        AppSupport.defaults.removeObject(forKey: AutomationPolicy.storageKey)
         held.release.set()
         await applying.value
 
@@ -634,6 +650,33 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         try await waitUntil { store.policyOperationsInFlight == 0 }
         try await waitUntil { AutomationHealthModel.shared.issues.isEmpty }
         XCTAssertEqual(registrar.registerCalls, 1)
+        await applying.value
+    }
+
+    /// The hold on the "Automation is off" card is for the registration, not the legacy import
+    /// before it: a slow import must not use the limit up and let a pass send the card while the
+    /// registration is still out.
+    func testASlowImportDoesNotUseUpTheHoldOnTheCard() async throws {
+        let importGate = RegistrationGate()
+        let gate = RegistrationGate()
+        let registrar = SettlingRegistrar(gate: gate)
+        let store = makeStore(registrar: registrar)
+        addTeardownBlock { importGate.release(); gate.release() }
+        store.importLegacySchedules = { importGate.holdHere() }
+        // Long enough that a pass on a busy machine still falls inside the hold, short enough to
+        // be used up by the import.
+        store.policyOperationHoldLimit = 2
+        let applying = Task { @MainActor in await store.applyAutomationPolicy() }
+        try await waitUntil { importGate.hasStarted }
+        try await Task.sleep(for: .milliseconds(2300))
+        importGate.release()
+        try await waitUntil { gate.hasStarted }
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(store.policyOperationsInFlight, 1, "the registration is still out")
+        XCTAssertTrue(WebhookCapture.posted.isEmpty, "the card waits for the registration")
+        gate.release()
         await applying.value
     }
 
@@ -725,6 +768,26 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertTrue(attempted, "the remediation that follows the pass acts on a fresh result")
     }
 
+    /// The foreground and periodic checks remediate on what is published, and the pass that
+    /// overtook this one has not published its own freshness when this call returns, so the call
+    /// reads it itself.
+    func testAnOvertakenPassStillReadsFreshnessBeforeItReturns() async throws {
+        try StateFileStore(directory: WorkspacePaths.stateDir(for: "alpha"))
+            .record(.landed, report: "overview", at: Date())
+        let gate = RegistrationGate()
+        let store = makeStore(registrar: StatusGateRegistrar(gate: gate))
+        AutomationHealthModel.shared.freshnessIssues = []
+        addTeardownBlock { AutomationHealthModel.shared.freshnessIssues = [] }
+        let pass = Task { @MainActor in await store.refreshAutomationHealth() }
+        try await waitUntil { gate.hasStarted }
+        store.healthRequests += 1
+        gate.release()
+
+        await pass.value
+
+        XCTAssertFalse(AutomationHealthModel.shared.freshnessIssues.isEmpty)
+    }
+
     /// The pass that follows a registration reads the clock again: the first pass's value is
     /// from before the registration, and here a day nobody has reached.
     func testTheCheckAfterAHandOverTakesAFreshClock() async throws {
@@ -794,6 +857,22 @@ private final class SettlingRegistrar: TickerRegistrar, @unchecked Sendable {
         lock.withLock { current = .enabled }
     }
 
+    func unregister() throws {}
+    func openLoginItems() {}
+}
+
+/// Reads as enabled once the gate lets the status read go.
+private final class StatusGateRegistrar: TickerRegistrar, @unchecked Sendable {
+    private let gate: RegistrationGate
+
+    init(gate: RegistrationGate) { self.gate = gate }
+
+    var status: TickerStatus {
+        gate.holdHere()
+        return .enabled
+    }
+
+    func register() throws {}
     func unregister() throws {}
     func openLoginItems() {}
 }

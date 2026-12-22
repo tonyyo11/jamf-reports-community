@@ -302,7 +302,7 @@ final class StaleHealthReadTests: XCTestCase {
     /// screen started a health pass. A row that stops qualifying must not keep an old date.
     func testASameWorkspaceReloadDatesTheScheduleRowsAgain() async throws {
         try useTemporaryRoot(creating: ["alpha"])
-        let defaults = UserDefaults.standard
+        let defaults = AppSupport.defaults
         let savedImport = defaults.object(forKey: ScheduleImport.defaultsKey)
         defaults.set(true, forKey: ScheduleImport.defaultsKey)
         addTeardownBlock { defaults.set(savedImport, forKey: ScheduleImport.defaultsKey) }
