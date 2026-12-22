@@ -42,6 +42,17 @@ final class OutreachJudgedAtTests: XCTestCase {
             .write(to: folder.appendingPathComponent("computers_20250101T120000.json"))
     }
 
+    /// A check-in at this wall-clock time on this Mac, written as the UTC instant Jamf reports.
+    /// The snapshot's file name carries local time with no zone, so a fixture that wrote the
+    /// check-in in UTC would age a Mac by another number of days in another time zone.
+    private func checkIn(day: Int, month: Int = 1, year: Int = 2025, hour: Int) throws -> String {
+        let date = try XCTUnwrap(Calendar.current.date(from: DateComponents(
+            year: year, month: month, day: day, hour: hour)))
+        let formatter = ISO8601DateFormatter()
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        return formatter.string(from: date)
+    }
+
     private func names(_ snapshot: StaleDeviceService.Snapshot, in tier: StaleDeviceService.Tier)
         -> [String] {
         (snapshot.devicesByTier[tier] ?? []).map(\.displayName).sorted()
@@ -49,8 +60,8 @@ final class OutreachJudgedAtTests: XCTestCase {
 
     func testAMacWhoseCheckInIsAfterTheSnapshotIsInNoTierAndOthersAgeAtTheSnapshot() throws {
         try installComputers([
-            "Recent": "2024-12-30T09:00:00Z",
-            "Ahead": "2025-01-03T09:00:00Z",
+            "Recent": try checkIn(day: 30, month: 12, year: 2024, hour: 9),
+            "Ahead": try checkIn(day: 3, hour: 9),
         ])
         let snapshot = StaleDeviceService.snapshot(
             profile: profile, demoMode: false, staleDays: 30)
@@ -69,7 +80,7 @@ final class OutreachJudgedAtTests: XCTestCase {
     /// The Days Since column and the copied CSV age a Mac at the screen's clock; it is the
     /// snapshot's date for a live tenant and the demo's own date in demo mode.
     func testTheScreenClockIsTheSnapshotDateSoTheCellAndTheCSVAgreeWithTheTiers() throws {
-        try installComputers(["Recent": "2024-12-30T09:00:00Z"])
+        try installComputers(["Recent": try checkIn(day: 30, month: 12, year: 2024, hour: 9)])
         let snapshot = StaleDeviceService.snapshot(
             profile: profile, demoMode: false, staleDays: 30)
         let judged = try XCTUnwrap(snapshot.judgedAt)
