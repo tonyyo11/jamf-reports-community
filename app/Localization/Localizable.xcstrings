@@ -113792,6 +113792,46 @@
         }
       }
     },
+    "No per-device DDM scan has been collected yet, so Reported and Declaration failures show a dash." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde noch kein DDM-Scan pro Gerät erfasst, daher zeigen Gemeldet und Deklarationsfehler einen Strich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no se ha recopilado ningún análisis de DDM por dispositivo, por lo que Informados y Fallos de declaraciones muestran un guion."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune analyse DDM par appareil n’a encore été collectée, donc Signalés et Échecs de déclarations affichent un tiret."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è ancora stata raccolta alcuna scansione DDM per dispositivo, quindi Segnalati ed Errori delle dichiarazioni mostrano un trattino."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスごとのDDMスキャンがまだ収集されていないため、「報告済み」と「宣言の失敗」には「—」が表示されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não foi coletada nenhuma verificação de DDM por dispositivo, então Informado e Falhas de declaração mostram um traço."
+          }
+        }
+      }
+    },
     "No policy data yet" : {
       "localizations" : {
         "de" : {

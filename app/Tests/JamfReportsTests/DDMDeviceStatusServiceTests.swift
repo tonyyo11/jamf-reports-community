@@ -184,17 +184,40 @@ final class DDMDeviceStatusServiceTests: XCTestCase {
         XCTAssertEqual(DDMDeviceStatusService.fleetDDMCounts(dataDir: bare)?.total, 0)
     }
 
-    /// The header's Reported and failure figures: none for a scan that could not be read.
+    /// The header's Reported and failure figures: none for a scan that could not be read or was
+    /// never collected, with a sentence for the second (the first has its banner).
     func testTheHeaderShowsNoScanFiguresForAnUnreadableScan() {
         let none = DDMBlueprintView.deviceCounts(.unreadable)
         XCTAssertNil(none.reported)
         XCTAssertNil(none.failing)
+        let absent = DDMBlueprintView.deviceCounts(.empty)
+        XCTAssertNil(absent.reported, "no scan is not zero Macs reported")
+        XCTAssertNil(absent.failing, "no scan is not zero failures")
+        XCTAssertNotNil(DDMBlueprintView.deviceScanNote(.empty))
+        XCTAssertNil(DDMBlueprintView.deviceScanNote(.unreadable))
         let read = DDMDeviceStatusService.Snapshot(
             records: [rec("1"), rec("2", reported: false)], isDetected: true, readFailed: false,
             snapshotDate: nil, sourceDates: [:])
         let counts = DDMBlueprintView.deviceCounts(read)
         XCTAssertEqual(counts.reported, 1)
         XCTAssertEqual(counts.failing, 0)
+        XCTAssertNil(DDMBlueprintView.deviceScanNote(read))
+    }
+
+    /// A scan that ran and found nothing is a result, so its zeros stand.
+    func testAScanThatFoundNothingStillShowsItsZeros() {
+        let none = DDMDeviceStatusService.Snapshot(
+            records: [], isDetected: true, readFailed: false, snapshotDate: nil, sourceDates: [:])
+        XCTAssertEqual(DDMBlueprintView.deviceCounts(none).reported, 0)
+        XCTAssertEqual(DDMBlueprintView.deviceCounts(none).failing, 0)
+    }
+
+    /// A damaged per-device file is repaired by collecting again, so its card offers Data Sources;
+    /// a blueprint failure the app cannot repair by collecting offers nothing.
+    func testTheUnreadableCardOffersDataSourcesOnlyWhereCollectingHelps() {
+        XCTAssertEqual(DDMBlueprintView.unreadableRemedy(for: nil), .sources)
+        XCTAssertEqual(DDMBlueprintView.unreadableRemedy(for: .damaged("x.json")), .sources)
+        XCTAssertNil(DDMBlueprintView.unreadableRemedy(for: .folderNotUsed))
     }
 
     func testABlueprintsDeclarationsCollapseIntoOneGroupAtItsFirstPlace() {

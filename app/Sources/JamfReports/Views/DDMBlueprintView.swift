@@ -141,6 +141,9 @@ struct DDMBlueprintView: View {
                     retry: { reloads += 1 })
             }
             headerStrip
+            if let note = Self.deviceScanNote(deviceSnapshot) {
+                Text(note).font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
+            }
             if !workspace.demoMode, let line = DeviceScanCoverage.line(scanProgress?.ddm) {
                 Text(line).font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
             }
@@ -327,13 +330,27 @@ struct DDMBlueprintView: View {
         }
     }
 
-    /// The scan's two figures, or neither when its file could not be read: a damaged scan beside
-    /// readable Platform data is not zero Macs reported and no failures.
+    /// The scan's two figures, or neither when its file could not be read or no scan has been
+    /// collected: a damaged or missing scan beside readable Platform data is not zero Macs
+    /// reported and no failures.
     nonisolated static func deviceCounts(
         _ snapshot: DDMDeviceStatusService.Snapshot
     ) -> (reported: Int?, failing: Int?) {
-        snapshot.readFailed
+        snapshot.readFailed || !snapshot.isDetected
             ? (nil, nil) : (snapshot.ddmReportedCount, snapshot.failingDeclarationCount)
+    }
+
+    /// Why the two figures are dashes when no scan has been collected; an unreadable scan has its
+    /// own banner.
+    nonisolated static func deviceScanNote(_ snapshot: DDMDeviceStatusService.Snapshot) -> String? {
+        snapshot.isDetected || snapshot.readFailed ? nil
+            : L("No per-device DDM scan has been collected yet, so Reported and Declaration failures show a dash.")
+    }
+
+    /// The screen the card offers beside Retry. A blueprint failure keeps its own rule; the card for
+    /// the per-device read says a snapshot file may be damaged, which collecting again repairs.
+    nonisolated static func unreadableRemedy(for failure: PostureReadFailure?) -> Tab? {
+        failure.map(\.remedyTab) ?? .sources
     }
 
     private var headerStrip: some View {
@@ -832,7 +849,7 @@ private struct DDMUnreadableCard: View {
             title: L("Couldn't read DDM data"),
             text: failure.map(DDMBlueprintService.text(for:))
                 ?? L("The data folder is not used or a snapshot file is damaged, so no DDM status could be shown. See Settings → Logging for the collect warning."),
-            remedy: failure?.remedyTab, retry: retry)
+            remedy: DDMBlueprintView.unreadableRemedy(for: failure), retry: retry)
     }
 }
 
@@ -858,6 +875,12 @@ private struct DDMUnreadableCard: View {
 /// Reported and Declaration failures, not zeros in the success colour.
 #Preview("DDM Blueprints: device scan unreadable") {
     pagePreview(DDMBlueprintView(demoDeviceSnapshot: .unreadable))
+}
+
+/// No per-device scan has been collected and the Platform data reads: dashes with the sentence
+/// that says why.
+#Preview("DDM Blueprints: no device scan yet") {
+    pagePreview(DDMBlueprintView(demoDeviceSnapshot: .empty))
 }
 
 #Preview("DDM Blueprints: unmanaged left out") {
