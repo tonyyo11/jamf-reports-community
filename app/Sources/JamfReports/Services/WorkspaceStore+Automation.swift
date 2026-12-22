@@ -1592,9 +1592,8 @@ extension WorkspaceStore {
     /// Fixed words, no path: the log is kept in the workspace folder, which can be shared
     /// storage. The day stamp stays on this Mac, as the failure cards' does: in the workspace it
     /// would be one stamp for every Mac that shares it, and a peer could plant one to silence
-    /// this Mac's only visible notice. The stamp waits for the status file Run History lists by,
-    /// so a record that could not be opened or written leaves no stamp and the next pass tries
-    /// again.
+    /// this Mac's only visible notice. The stamp waits for the record's line to be written, so a
+    /// record that could not be opened or written leaves no stamp and the next pass tries again.
     nonisolated private static func recordSkippedCatchUp(
         profile: String, cause: SharedConfigPin.AutomaticRunPin.NotHeld, now: Date
     ) {
@@ -1612,7 +1611,7 @@ extension WorkspaceStore {
                 in: logs, keep: keptAppRefreshRuns - 1, label: appRefreshRunLabel,
                 sparing: recorder.logURL)
         }
-        recorder.record(
+        let written = recorder.recordWritten(
             """
             [error] catch-up: not collected today: \(cause.summary). A shared workspace's \
             webhook and Protect login wait for a first look at its settings, so the daily \
@@ -1620,7 +1619,9 @@ extension WorkspaceStore {
             day's catch-up.
             """)
         recorder.finish(outcome: .failed, exitCode: 1)
-        guard FileManager.default.fileExists(atPath: recorder.statusURL.path) else { return }
+        // Not the status file's existence: an earlier day's refresh left one, and nothing clears
+        // it, so after the first day it would stamp a day whose record was never written.
+        guard written else { return }
         catchUpHeldMarker.stamp(day: day, in: stamps)
     }
 
