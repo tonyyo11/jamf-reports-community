@@ -430,6 +430,21 @@ final class SharedConfigProductPinTests: XCTestCase {
                        "a null block is an absent one")
     }
 
+    /// With a product pinned, a `profiles` that is not a mapping is no product change to confirm,
+    /// so no Confirm empties the pin and a product named afterwards is still held against it.
+    func testAProfilesValueThatIsNotAMappingLeavesAPinnedProductAlone() throws {
+        try write(shapes[0].pro)
+        _ = check()
+        XCTAssertEqual(try storedPin().product, "jamf_pro")
+
+        try write(shared + "profiles: oops\n")
+        try confirmShown()
+        XCTAssertEqual(try storedPin().product, "jamf_pro", "nothing emptied the pin")
+
+        try write(shapes[0].school)
+        XCTAssertEqual(check().drifts.map(\.key), [.product], "a later product is still a change")
+    }
+
     func testAFileTheFullDecodeRejectsStillHasAPinnedProduct() throws {
         let yaml = "profiles:\n  jamf_school: ws\ncustom_eas:\n  - name: A\n    column: B\n"
             + "    type: boolean\n    true_value: true\n"
