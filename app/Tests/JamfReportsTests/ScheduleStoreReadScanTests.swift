@@ -5,7 +5,8 @@ import XCTest
 /// (registering or unregistering the background item, a write, a merge plan, the tick) reads
 /// through `ScheduleStore.read()`, which throws. The sites below read through `loadOrEmpty()`
 /// or `loadSchedules`, which list nothing for an unreadable file: each is a screen or a figure
-/// built from the list, never a decision to remove or skip anything. A count must equal its
+/// built from the list, never a decision to remove or skip anything. A screen that counts or
+/// words the list reads through `loadScheduleList`, whose reason it shows. A count must equal its
 /// allowance: a new site decides which side it is on, and is listed here with its reason.
 final class ScheduleStoreReadScanTests: XCTestCase {
     private static let sources = URL(fileURLWithPath: #filePath)
@@ -42,9 +43,11 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         "Services/ScheduleStore.swift": 1,
         // Groups the schedules by workspace for a screen.
         "Services/ProfileService.swift": 1,
-        // `loadSchedules` itself (the list the app and the CLI show), its three callers in the
-        // store, and the demo cleanup, which has nothing to remove from a list it cannot read.
-        "Services/WorkspaceStore.swift": 5,
+        // The demo cleanup, which has nothing to remove from a list it cannot read. The
+        // store's own screens (its launch, a reload, a profile switch) read `loadScheduleList`,
+        // which says why a list is missing, so the Schedules screen and the sidebar do not count
+        // zero for a file nobody could read.
+        "Services/WorkspaceStore.swift": 1,
         // Whether a backup schedule has run on this Mac: `ProBackup.plan` keeps Jamf Pro backups
         // on synced storage for a workspace that relied on them. An unreadable store counts as
         // no history, which holds the run and says so (`scheduleListUnreadable`) and never runs

@@ -146,11 +146,19 @@ struct ScheduleStore: Sendable {
     /// `read()` with the failure logged, nil when it fails: for a caller that goes on without
     /// an answer and must not mistake it for an empty store.
     func readLogged() -> [ScheduleRecord]? {
+        let read = loadWithReason()
+        return read.unreadable == nil ? read.records : nil
+    }
+
+    /// What a screen lists, and why when the file cannot be read (in the app's language): no
+    /// records is then "unknown", which the screen says instead of counting zero. The failure is
+    /// logged. Not for a decision.
+    func loadWithReason() -> (records: [ScheduleRecord], unreadable: String?) {
         do {
-            return try read()
+            return (try read(), nil)
         } catch {
             AppLogger.schedule.error("\(error.englishDescription, privacy: .private)")
-            return nil
+            return ([], error.localizedDescription)
         }
     }
 

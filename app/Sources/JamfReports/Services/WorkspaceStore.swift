@@ -16,6 +16,10 @@ final class WorkspaceStore {
     private(set) var connections: [Connection] = []
     @ObservationIgnored let connectionStore: ConnectionStore
     var schedules: [Schedule]
+    /// Why the hand-built schedules are missing from `schedules` (`schedules.json` cannot be
+    /// read, in the app's language); nil when the list is complete. Set wherever `schedules` is
+    /// loaded, so a screen's count and its reason come from the same read.
+    var handBuiltUnreadable: String?
     var customEAs: [CustomEA]
     var demoMode: Bool {
         didSet { if demoMode != oldValue { clearPlatformLens() } }
@@ -610,9 +614,12 @@ final class WorkspaceStore {
         self.profile = isDemo ? DemoData.org.profile : (start?.name ?? DemoData.org.profile)
         self.profiles = isDemo ? DemoData.cliProfiles : realProfiles
         self.connections = isDemo ? [] : connectionStore.load()
-        self.schedules = isDemo ? DemoData.scheduledRuns
-            : Self.loadSchedules(baseProfile: ManagedAutomation.managedBaseProfile(
+        let list: (schedules: [Schedule], handBuiltUnreadable: String?) = isDemo
+            ? (DemoData.scheduledRuns, nil)
+            : Self.loadScheduleList(baseProfile: ManagedAutomation.managedBaseProfile(
                 profiles: realProfiles, policy: AutomationPolicy.current()))
+        self.schedules = list.schedules
+        self.handBuiltUnreadable = list.handBuiltUnreadable
         self.customEAs = DemoData.customEAs
         self.selectedScoreCards = Self.loadPersistedScoreCards() ?? Self.defaultScoreCards
         self.overviewLayout = OverviewLayout.parse(
@@ -639,10 +646,22 @@ final class WorkspaceStore {
         store: ScheduleStore = ScheduleStore(),
         baseProfile: String?
     ) -> [Schedule] {
+        loadScheduleList(policy: policy, store: store, baseProfile: baseProfile).schedules
+    }
+
+    /// `loadSchedules` and why the hand-built part is missing when `schedules.json` cannot be
+    /// read: the managed schedules still list, and a screen says the rest are unknown instead of
+    /// counting none. The two come from one read, so a list and its reason never disagree.
+    nonisolated static func loadScheduleList(
+        policy: AutomationPolicy = AutomationPolicy.current(),
+        store: ScheduleStore = ScheduleStore(),
+        baseProfile: String?
+    ) -> (schedules: [Schedule], handBuiltUnreadable: String?) {
         let managed = ManagedAutomation.desiredSchedules(for: policy, baseProfile: baseProfile)
-        let handBuilt = store.loadOrEmpty().map { $0.toSchedule() }
+        let read = store.loadWithReason()
+        let handBuilt = read.records.map { $0.toSchedule() }
             .sorted { ($0.launchAgentLabel ?? "") < ($1.launchAgentLabel ?? "") }
-        return managed + handBuilt
+        return (managed + handBuilt, read.unreadable)
     }
 
     // MARK: Profile switching
@@ -704,8 +723,9 @@ final class WorkspaceStore {
         }
         if !demoMode {
             splitCollectRows = []
-            schedules = Self.loadSchedules(baseProfile: id)
-                .filter { $0.isMulti || $0.profile == id }
+            let list = Self.loadScheduleList(baseProfile: id)
+            schedules = list.schedules.filter { $0.isMulti || $0.profile == id }
+            handBuiltUnreadable = list.handBuiltUnreadable
             Task {
                 await loadConfigReportingError()
                 await refreshAuthStatus()
@@ -757,6 +777,7 @@ final class WorkspaceStore {
             profile = DemoData.org.profile
             profiles = DemoData.cliProfiles
             schedules = DemoData.scheduledRuns
+            handBuiltUnreadable = nil
             if !wasDemo {
                 // As `setDemoMode(true)`: the live workspace's rows, config and health strip
                 // would otherwise label the demo until the next load.
@@ -769,8 +790,10 @@ final class WorkspaceStore {
             refreshToolStatus()
             profiles = real
             connections = connectionStore.load()
-            schedules = Self.loadSchedules(baseProfile: ManagedAutomation.managedBaseProfile(
+            let list = Self.loadScheduleList(baseProfile: ManagedAutomation.managedBaseProfile(
                 profiles: real, policy: AutomationPolicy.current()))
+            schedules = list.schedules
+            handBuiltUnreadable = list.handBuiltUnreadable
             var switched = false
             if let next = Self.activeProfile(keeping: profile, in: real), next != profile {
                 profile = next
@@ -827,6 +850,7 @@ final class WorkspaceStore {
             profile = DemoData.org.profile
             profiles = DemoData.cliProfiles
             schedules = DemoData.scheduledRuns
+            handBuiltUnreadable = nil
             // The health strip reads a shared model that only the refresh
             // passes reset. Without this, the live tenant's failing kinds and
             // overdue schedules stayed on screen through the whole demo.
