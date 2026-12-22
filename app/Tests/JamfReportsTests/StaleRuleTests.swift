@@ -24,6 +24,26 @@ final class StaleRuleTests: XCTestCase {
         XCTAssertEqual(rule([.checkIn]).applied(computers: nil).basis, [.checkIn])
     }
 
+    // MARK: - Bounds
+
+    /// A typed day count is held to 3650 either way, so the bands' `6 * days` cannot overflow.
+    func testADayCountIsHeldToTenYearsEitherWay() {
+        XCTAssertEqual(StaleRule(days: Int.max).days, 3650)
+        XCTAssertEqual(StaleRule(days: 3651).days, 3650)
+        XCTAssertEqual(StaleRule(days: 3650).days, 3650)
+        XCTAssertEqual(StaleRule(days: 0).days, 0)
+        XCTAssertEqual(StaleRule(days: -5).days, -5, "a small bad value is used as written")
+        XCTAssertEqual(StaleRule(days: Int.min).days, -3650)
+        XCTAssertEqual(rule([.checkIn]).with(days: Int.max).days, 3650)
+    }
+
+    func testTheBandsOfTheLongestRuleDoNotOverflow() {
+        let longest = StaleRule(days: Int.max)
+        XCTAssertEqual(longest.bounds(of: .oldest).over, 6 * 3650)
+        XCTAssertEqual(longest.band(forDays: 6 * 3650 + 1), .oldest)
+        XCTAssertEqual(StaleRule(days: Int.min).bounds(of: .oldest).over, -6 * 3650)
+    }
+
     // MARK: - Words and ordering
 
     func testBasisWordsAreReadIgnoringCaseAndSeparators() {

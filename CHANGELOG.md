@@ -731,6 +731,7 @@ versions in this repository map to git tags.
 - A snapshot from an older version of the app, whose file name writes the date with dashes (`computers_2026-12-01T120000.json`), is now read as the baseline the Mac changes are compared with. Before, the baseline had no date recorded, so the Mac part of the daily summary could be dropped when unmanaged devices are left out and no compliance file is there, and a too-large version of such a snapshot was named after its folder in the log.
 - When a workspace on a local disk has a `config.yaml` that cannot be read, the Backups screen, Config Doctor and the run log now say the workspace is treated as shared until the file reads, as the app does, instead of calling it a shared workspace, and Config Doctor no longer asks you to move Jamf Pro backups off a shared folder for it.
 - A shared workspace whose `config.yaml` stops naming a Jamf product no longer shows a product change in Config Doctor: this Mac keeps the product it pinned, so a Confirm can no longer empty it and let the next product a peer names pass as a first sight.
+- A `thresholds.stale_device_days` above 3650 (ten years) is read as 3650 by every screen and report, and Config Doctor names it and the value the app uses; a negative value works as it did, down to -3650.
 
 ## [2.12.0] - 2026-11-23
 

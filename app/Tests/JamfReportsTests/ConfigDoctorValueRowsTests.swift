@@ -503,6 +503,14 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
                                 + "  critical_disk_percent: 90\n  stale_device_days: 30\n"), [])
     }
 
+    func testAStaleThresholdPastTenYearsIsStatedWithTheValueTheAppUses() throws {
+        let found = try rows("thresholds:\n  stale_device_days: 100000\n")
+        XCTAssertEqual(titles(found), ["thresholds.stale_device_days"])
+        XCTAssertEqual(detail(found, "thresholds.stale_device_days"),
+                       "100000 is more than 3650 days. The app uses 3650.")
+        XCTAssertEqual(try rows("thresholds:\n  stale_device_days: 3650\n"), [])
+    }
+
     func testACustomEAKeyThatDoesNotApplyToItsTypeIsNamed() throws {
         let found = try rows("""
         custom_eas:

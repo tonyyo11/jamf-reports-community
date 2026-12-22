@@ -288,6 +288,12 @@ extension ConfigDoctorService {
                             L("\(typed) is not above 0. The app uses it as written, so \(effect)."),
                             L("Set a number above 0, or remove the key for the default."))
         }
+        if let typed = limits.staleDeviceDays, typed > StaleRule.maxDays {
+            rows.append(valueRow(
+                "thresholds.stale_device_days",
+                L("\(typed) is more than \(StaleRule.maxDays) days. The app uses \(StaleRule.maxDays)."),
+                L("Set a number of days up to \(StaleRule.maxDays), or remove the key for the default.")))
+        }
         rows += staleBasisRows(limits)
         let (warn, crit) = (limits.resolvedWarningDisk, limits.resolvedCriticalDisk)
         if limits.warningDiskPercent != nil || limits.criticalDiskPercent != nil, warn > crit {
