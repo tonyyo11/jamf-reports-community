@@ -16,7 +16,7 @@ final class NullListDecodeScanTests: XCTestCase {
         "Engine/ChangeFilterResolver.swift": (1, "patch-device-failures is written by the app, with `[]` for a clean scan, so `null` is a damaged file, not a scan with no failures"),
         "Engine/BackupDiffModel.swift": (1, "own rule: a non-array shows the raw output, not \"no changes\""),
         "Engine/DeviceScanDecoders.swift": (1, "a field inside an object, not a top-level list"),
-        "Engine/CoreDashboard.swift": (1, "loadLatestTyped's own decode, which takes `ReportEngine.listBytes`: `null` is no rows except for a kind whose empty list is never `null` (the app-written kinds and the audits)"),
+        "Engine/CoreDashboard.swift": (2, "loadLatestTyped's own decode, which takes `ReportEngine.listBytes`: `null` is no rows except for a kind whose empty list is never `null` (the app-written kinds and the audits) (1); isUpdateScan's decode of the update-failures envelope, from a tree `JSONSerialization.isValidJSONObject` accepted, which a `null` file is not (1)"),
         "Engine/DeviceScanPasses.swift": (1, "the scan's earlier rows, written by the app from an encoder, which prints `[]`"),
         "Engine/JamfCLIDecoder.swift": (4, "a field of an object (1); the two salvage slices the app trimmed and closed itself (2); LenientElement.rows(in:)'s own decode, where `rows(at:)` applies the helper for jamf-cli lists and the `rows(in:)` callers read app-written or already normalized data (1)"),
         "Engine/PatchFailureDrift.swift": (1, "patch-device-failures is written by the app, with `[]` for a clean scan, so `null` is a damaged file; read as no rows it would show every failure clearing at once"),
