@@ -119,8 +119,11 @@ extension Workbook {
     /// Finder's `.DS_Store`), at most `ReportLibrary.maxFolderEntriesRead`, links not followed.
     /// A person's own folder of that name, with anything else in it, is never swapped out.
     static func holdsOnlyCSVFiles(_ folder: URL) -> Bool {
+        // A listing that fails is not an empty folder.
+        var unreadable = false
         guard let entries = FileManager.default.enumerator(
-            at: folder, includingPropertiesForKeys: nil, options: [.skipsSubdirectoryDescendants])
+            at: folder, includingPropertiesForKeys: nil, options: [.skipsSubdirectoryDescendants],
+            errorHandler: { _, _ in unreadable = true; return false })
         else { return false }
         var read = 0
         for case let url as URL in entries {
@@ -131,7 +134,7 @@ extension Workbook {
                   lstat(url.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
                   name == ".DS_Store" || name.lowercased().hasSuffix(".csv") else { return false }
         }
-        return true
+        return !unreadable
     }
 
     /// Creates `name` (0600) in the folder open as `directory`, exclusively and never through a

@@ -1708,6 +1708,7 @@ try await ReportEngine.generateHTML(
         outFile: String,
         template: any ReportTemplate = FullInstanceTemplate(),
         written: RunArtifacts? = nil,
+        copiesLatest: Bool = true,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
         // PDF generation reads only cached jamf-cli JSON snapshots; no live API calls.
@@ -1764,7 +1765,8 @@ try await ReportEngine.generatePDF(
             onLine(.init(timestamp: Date(), level: .ok,
                          text: "[ok] PDF report written: \(outputURL.lastPathComponent)"))
             await RunArtifacts.record(
-                [outputURL], in: written, config: config, profile: profile, onLine: onLine)
+                [outputURL], in: written, config: config, profile: profile,
+                copiesLatest: copiesLatest, onLine: onLine)
             await tightenOnSuccess(0, profile: profile)
             return 0
         } catch {
@@ -1779,6 +1781,7 @@ try await ReportEngine.generatePDF(
         profile: String,
         outFile: String?,
         written: RunArtifacts? = nil,
+        copiesLatest: Bool = true,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
         // Epic #103 parity with generatePDF: the engine createDirectory()s at
@@ -1821,7 +1824,8 @@ try await ReportEngine.inventoryCSV(
             onLine(.init(timestamp: Date(), level: .ok,
                          text: "[ok] inventory CSV written: \(outputURL.lastPathComponent)"))
             await RunArtifacts.record(
-                [outputURL], in: written, config: config, profile: profile, onLine: onLine)
+                [outputURL], in: written, config: config, profile: profile,
+                copiesLatest: copiesLatest, onLine: onLine)
             await tightenOnSuccess(0, profile: profile)
             return 0
         } catch {

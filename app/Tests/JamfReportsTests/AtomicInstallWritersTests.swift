@@ -245,6 +245,20 @@ final class AtomicInstallWritersTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: kept, encoding: .utf8), "old")
     }
 
+    /// Two Macs on a share can recover the same name within one second.
+    func testASecondRecoveryInTheSameSecondKeepsTheFirst() throws {
+        let final = root.appendingPathComponent("state.json")
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var kept: [URL] = []
+        for text in ["first", "second"] {
+            let aside = AtomicInstall.stagedURL(for: final)
+            try Data(text.utf8).write(to: aside)
+            kept.append(AtomicInstall.recover(aside, of: final, now: now))
+        }
+        XCTAssertEqual(
+            try kept.map { try String(contentsOf: $0, encoding: .utf8) }, ["first", "second"])
+    }
+
     /// A rewrite stages its bytes under the file's OLD mtime and swaps; the name then holds the
     /// original, also old by mtime. The swap changes the ctime, so a peer's sweep leaves both.
     func testTheStagingSweepJudgesAgeByCtimeNotMtime() throws {

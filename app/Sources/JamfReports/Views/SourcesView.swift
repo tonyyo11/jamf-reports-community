@@ -1122,12 +1122,12 @@ struct SourcesView: View {
               let dataDir = WorkspacePathGuard.validate(configured, under: root) else { return [:] }
         var dates: [String: Date] = [:]
         for kind in kinds {
+            // One pick across the old and new folder names, so a stamped file under one beats
+            // a later file time under another: the pickers' own rule (regular files only, no
+            // manifest, conflict copy or `.partial`, the stamp in the name before the file time).
             let names = [kind] + (legacyCacheNames[kind] ?? [])
-            if let newest = names.flatMap({
-                cacheDates(for: $0, dataDir: dataDir, root: root)
-            }).max() {
-                dates[kind] = newest
-            }
+            let files = names.flatMap { cacheFiles(for: $0, dataDir: dataDir, root: root) }
+            dates[kind] = FileManager.newestSnapshotDate(among: files)
         }
         return dates
     }
@@ -1256,9 +1256,9 @@ struct SourcesView: View {
     }
 
     /// JSON snapshots, and the jamf-cli dashboard's page, the one kind saved as HTML.
-    private nonisolated static func cacheDates(
+    private nonisolated static func cacheFiles(
         for cacheName: String, dataDir: URL, root: URL
-    ) -> [Date] {
+    ) -> [URL] {
         let directory = dataDir.appendingPathComponent(cacheName, isDirectory: true)
         var candidates: [URL] = []
         if let validatedDirectory = WorkspacePathGuard.validate(directory, under: root),
@@ -1283,15 +1283,12 @@ struct SourcesView: View {
             )
         }
 
-        let files = candidates.compactMap { candidate -> URL? in
+        return candidates.compactMap { candidate -> URL? in
             guard ["json", "html"].contains(candidate.pathExtension.lowercased()) else {
                 return nil
             }
             return WorkspacePathGuard.validate(candidate, under: root)
         }
-        // The pickers' own rule: regular files only, no manifest, conflict copy or `.partial`,
-        // the stamp in the name before the file time.
-        return FileManager.newestSnapshotDate(among: files).map { [$0] } ?? []
     }
 }
 

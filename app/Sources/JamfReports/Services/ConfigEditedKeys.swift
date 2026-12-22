@@ -72,6 +72,7 @@ enum ConfigEditedKeys {
                 criticalThreshold: "2", currentVersions: ["x"], warningDays: "3")
         }
         state.complianceBenchmarks = ["x"]
+        state.latestCopy = true
         // Written only when on, since off is the absent key.
         state.excludeUnmanaged = true
         return state

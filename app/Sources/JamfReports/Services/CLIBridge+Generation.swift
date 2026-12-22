@@ -157,13 +157,14 @@ final class RunArtifacts: Sendable {
     /// report file the app writes is in a manifest.
     static func record(
         _ files: [URL], in run: RunArtifacts?, config: ReportConfig, profile: String,
-        onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
+        copiesLatest: Bool = true, onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) async {
         if let run {
             run.add(files, config: config)
         } else {
             await ReportEngine.sealRun(
-                artifacts: files, config: config, profile: profile, onLine: onLine)
+                artifacts: files, config: config, profile: profile, copiesLatest: copiesLatest,
+                onLine: onLine)
         }
     }
 }

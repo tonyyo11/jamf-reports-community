@@ -134,12 +134,14 @@ enum AtomicInstall {
 
     /// The old entry renamed aside could not go back: give it a name the staging sweep never
     /// matches, `<name>.recovered-<stamp>`, and log where it is, so it is not removed a day later.
+    /// An earlier recovery of the same second is not written over: the stamp moves on.
     @discardableResult
     static func recover(_ aside: URL, of final: URL, now: Date = Date()) -> URL {
         let stamp = Int(now.timeIntervalSince1970)
-        let recovered = final.deletingLastPathComponent().appendingPathComponent(
-            "\(final.lastPathComponent).recovered-\(stamp)")
-        let kept = rename(aside.path, recovered.path) == 0 ? recovered : aside
+        let kept = (stamp..<stamp + 10).lazy
+            .map { final.deletingLastPathComponent().appendingPathComponent(
+                "\(final.lastPathComponent).recovered-\($0)") }
+            .first { (try? installExclusive(aside, at: $0)) != nil } ?? aside
         AppLogger.collect.error(
             "AtomicInstall: \(final.lastPathComponent, privacy: .private) could not be put back; the earlier copy is at \(kept.path, privacy: .private)")
         return kept

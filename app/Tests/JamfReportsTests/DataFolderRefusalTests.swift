@@ -122,6 +122,25 @@ final class DataFolderRefusalTests: XCTestCase {
         XCTAssertEqual(inventory.generatedDate, stamp)
     }
 
+    /// Across a kind's old and new folder names the stamp in a name still beats a file time:
+    /// the Data Sources date is the one the inventory's picker would take.
+    func testAStampedSnapshotBeatsAnUnstampedOneUnderAnOlderFolderName() throws {
+        let workspace = try workspace(dataDir: "jamf-cli-data")
+        let older = workspace.appendingPathComponent("jamf-cli-data/computers-list")
+        try FileManager.default.createDirectory(at: older, withIntermediateDirectories: true)
+        let unstamped = older.appendingPathComponent("computers-list.json")
+        try Data("[]".utf8).write(to: unstamped)
+        let stamp = try XCTUnwrap(CloudStorage.snapshotTimestamp(stem: "computers_20261101T060000"))
+        try FileManager.default.setAttributes(
+            [.modificationDate: stamp.addingTimeInterval(10 * 86_400)],
+            ofItemAtPath: unstamped.path)
+
+        XCTAssertEqual(
+            SourcesView.newestSnapshots(kinds: ["computers"], profile: profile)["computers"], stamp)
+        XCTAssertEqual(
+            DeviceInventoryService.load(profile: profile, demoMode: false).generatedDate, stamp)
+    }
+
     /// The same workspace with the default data folder reads the Mac, so the test above is
     /// about the refusal, not a broken fixture.
     func testTheDefaultDataFolderStillReads() throws {

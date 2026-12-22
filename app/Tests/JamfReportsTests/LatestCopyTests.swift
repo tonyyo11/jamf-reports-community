@@ -109,7 +109,7 @@ final class LatestCopyTests: XCTestCase {
             ("_2026-10-04_091500.xlsx", "_2026-10-04_091500.xlsx"),
         ]
         for (name, fixed) in cases {
-            XCTAssertEqual(ReportEngine.latestCopyName(of: name), fixed, name)
+            XCTAssertEqual(ReportEngine.latestCopyName(of: name, profile: "prod"), fixed, name)
         }
     }
 
@@ -192,7 +192,8 @@ final class LatestCopyTests: XCTestCase {
                 for: .xlsx, profile: profile, schoolMode: false, prefix: "acme"), tag: "prefix")
         _ = await seal(run, try config("file_prefix: acme\nlatest_copy: true"))
         XCTAssertEqual(
-            ReportEngine.latestCopyName(of: "acme_report_latest-copy_\(stamp()).xlsx"),
+            ReportEngine.latestCopyName(
+                of: "acme_report_latest-copy_\(stamp()).xlsx", profile: profile),
             "acme_report_latest-copy.xlsx", "the stamp the writers give is the one stripped")
         XCTAssertEqual(try names(in: latest), [
             "acme_report_latest-copy.html", "acme_report_latest-copy.pdf",
@@ -230,7 +231,491 @@ final class LatestCopyTests: XCTestCase {
         }
         XCTAssertEqual(
             try FileManager.default.contentsOfDirectory(atPath: latest.path)
-                .filter { $0.hasPrefix(".") }, [], "no staging entry is left behind")
+                .filter { $0.hasPrefix(".") && $0 != ReportEngine.latestListName }, [],
+            "no staging entry is left behind")
+    }
+
+    // MARK: - Only what the app put there
+
+    private func latestWarnings(_ lines: Lines) -> [String] {
+        lines.all.filter { $0.hasPrefix(ReportEngine.latestCopyFailureMarker) }
+    }
+
+    /// Run `body` with the Trash standing in for a folder of this test, and return what went in.
+    private func trashing(_ body: () async throws -> Void) async throws -> [String] {
+        let bin = root.appendingPathComponent("bin", isDirectory: true)
+        try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+        let move: @Sendable (URL) throws -> Void = { url in
+            try FileManager.default.moveItem(
+                at: url,
+                to: bin.appendingPathComponent("\(UUID().uuidString) \(url.lastPathComponent)"))
+        }
+        try await ReportEngine.$latestTrash.withValue(move, operation: body)
+        return try FileManager.default.contentsOfDirectory(atPath: bin.path)
+    }
+
+    func testAHandMadeFolderAtALatestNameIsKept() async throws {
+        let folder = latest.appendingPathComponent("jamf_report_latest-copy_csv")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("mine".utf8).write(to: folder.appendingPathComponent("Devices.csv"))
+
+        let lines = await seal(try layOutRun(tag: "run"), try config())
+
+        XCTAssertEqual(
+            try String(contentsOf: folder.appendingPathComponent("Devices.csv"), encoding: .utf8),
+            "mine")
+        XCTAssertEqual(try names(in: folder), ["Devices.csv"])
+        XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
+    }
+
+    func testAHandMadeFileAtALatestNameIsKept() async throws {
+        try FileManager.default.createDirectory(at: latest, withIntermediateDirectories: true)
+        let typed = latest.appendingPathComponent("jamf_report_latest-copy.html")
+        try Data("mine".utf8).write(to: typed)
+
+        let lines = await seal(try layOutRun(tag: "run"), try config())
+
+        XCTAssertEqual(try String(contentsOf: typed, encoding: .utf8), "mine")
+        XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
+    }
+
+    func testAFileAPersonAddedToTheCopiedFolderKeepsTheFolder() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let folder = latest.appendingPathComponent("jamf_report_latest-copy_csv")
+        try Data("mine".utf8).write(to: folder.appendingPathComponent("notes.csv"))
+
+        let lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+
+        XCTAssertEqual(
+            try names(in: folder), ["Devices.csv", "Overview.csv", "notes.csv"])
+        XCTAssertEqual(
+            try String(contentsOf: folder.appendingPathComponent("Devices.csv"), encoding: .utf8),
+            "d-one\n")
+        XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
+    }
+
+    func testAReplacedCopyGoesToTheTrash() async throws {
+        let trashed = try await trashing {
+            _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+            _ = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+        XCTAssertEqual(trashed.count, 4, "\(trashed)")
+        XCTAssertTrue(trashed.allSatisfy { $0.contains("(replaced)") }, "\(trashed)")
+    }
+
+    func testWithoutATrashTheOldCopyIsStillReplaced() async throws {
+        let refuse: @Sendable (URL) throws -> Void = { _ in throw POSIXError(.ENOTSUP) }
+        try await ReportEngine.$latestTrash.withValue(refuse) {
+            _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+            _ = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+        XCTAssertEqual(
+            try String(contentsOf: latest.appendingPathComponent("jamf_report_latest-copy.html"),
+                       encoding: .utf8), "two html")
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: latest.path)
+                .filter { $0.hasPrefix(".") && $0 != ReportEngine.latestListName }, [])
+        XCTAssertEqual(try names(in: latest).count, 4, "no replaced copy is left beside them")
+    }
+
+    /// The name a replaced copy takes on its way to the Trash may already be a person's file.
+    func testAPersonsFileAtTheReplacedNameIsKept() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let mine = latest.appendingPathComponent("jamf_report_latest-copy (replaced).html")
+        try Data("mine".utf8).write(to: mine)
+
+        _ = try await trashing {
+            _ = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        XCTAssertEqual(try String(contentsOf: mine, encoding: .utf8), "mine")
+    }
+
+    /// A run that stops between moving an entry aside and checking it may leave a person's file
+    /// under that name, so the sweep of staging leftovers must never take it.
+    func testAnEntryLeftAsideIsNeverSwept() throws {
+        try FileManager.default.createDirectory(at: latest, withIntermediateDirectories: true)
+        let aside = ReportEngine.asideURL(for: latest.appendingPathComponent("mine.html"))
+        try Data("mine".utf8).write(to: aside)
+
+        // The sweep ages an entry by its status-change time, so the clock moves instead.
+        AtomicInstall.removeStaleStaging(
+            in: latest, now: Date(timeIntervalSinceNow: 30 * 86_400), scope: .workspace)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: aside.path))
+    }
+
+    func testAnEditedCopyIsKeptAndTheOthersAreReplaced() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let html = latest.appendingPathComponent("jamf_report_latest-copy.html")
+        let csv = latest.appendingPathComponent("jamf_report_latest-copy_csv/Devices.csv")
+        try Data("mine".utf8).write(to: html)
+        try Data("mine".utf8).write(to: csv)
+
+        var lines = Lines()
+        _ = try await trashing {
+            lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        XCTAssertEqual(try String(contentsOf: html, encoding: .utf8), "mine")
+        XCTAssertEqual(try String(contentsOf: csv, encoding: .utf8), "mine")
+        XCTAssertEqual(latestWarnings(lines).count, 2, "\(lines.all)")
+        XCTAssertEqual(
+            try String(contentsOf: latest.appendingPathComponent("jamf_report_latest-copy.pdf"),
+                       encoding: .utf8), "two pdf")
+    }
+
+    func testAnUnreadableListReplacesNothing() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        try Data("not json".utf8).write(
+            to: latest.appendingPathComponent(ReportEngine.latestListName))
+
+        let lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+
+        XCTAssertEqual(
+            try String(contentsOf: latest.appendingPathComponent("jamf_report_latest-copy.html"),
+                       encoding: .utf8), "one html")
+        let warnings = latestWarnings(lines)
+        XCTAssertEqual(warnings.count, 4, "\(lines.all)")
+        XCTAssertTrue(
+            warnings.allSatisfy { $0.contains("list of copies cannot be read (") }, "\(warnings)")
+    }
+
+    func testAListThatCannotBeSavedIsSaidSo() async throws {
+        try FileManager.default.createDirectory(
+            at: latest.appendingPathComponent(ReportEngine.latestListName),
+            withIntermediateDirectories: true)
+
+        let lines = await seal(try layOutRun(tag: "run"), try config())
+
+        XCTAssertEqual(try names(in: latest).count, 4)
+        XCTAssertTrue(
+            latestWarnings(lines).contains { $0.contains("list of copies was not saved") },
+            "\(lines.all)")
+    }
+
+    func testFinderFilesDoNotKeepTheCopiedFolder() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let folder = latest.appendingPathComponent("jamf_report_latest-copy_csv")
+        for name in [".DS_Store", "._Devices.csv"] {
+            try Data("finder".utf8).write(to: folder.appendingPathComponent(name))
+        }
+
+        var lines = Lines()
+        _ = try await trashing {
+            lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        XCTAssertEqual(latestWarnings(lines), [])
+        XCTAssertEqual(
+            try String(contentsOf: folder.appendingPathComponent("Devices.csv"), encoding: .utf8),
+            "d-two\n")
+    }
+
+    /// A copy that cannot be read is not thereby a person's file: the warning says what failed.
+    func testACopyThatCannotBeReadIsKeptAndTheReadFailureIsNamed() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let html = latest.appendingPathComponent("jamf_report_latest-copy.html")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: html.path)
+
+        var lines = Lines()
+        _ = try await trashing {
+            lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: html.path))
+        let warnings = latestWarnings(lines)
+        XCTAssertEqual(warnings.count, 1, "\(lines.all)")
+        XCTAssertFalse(warnings.contains { $0.contains("not the copy the app made") },
+                       "\(warnings)")
+    }
+
+    /// With stamps off some writers (Generate HTML and PDF) still stamp their names, so the
+    /// stamp is told from the name itself, never from the setting.
+    func testStampedNamesStillLoseTheirStampWhenStampsAreOff() async throws {
+        _ = await seal(try layOutRun(tag: "a"),
+                       try config("timestamp_outputs: false\nlatest_copy: true"))
+        XCTAssertEqual(try names(in: latest), [
+            "jamf_report_latest-copy.html", "jamf_report_latest-copy.pdf",
+            "jamf_report_latest-copy.xlsx", "jamf_report_latest-copy_csv",
+        ])
+    }
+
+    func testAFolderThatCannotBeListedIsNotTakenForAnEmptyOne() throws {
+        let folder = root.appendingPathComponent("locked", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: folder.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        }
+        XCTAssertFalse(Workbook.holdsOnlyCSVFiles(folder))
+    }
+
+    func testAnEmptyCSVFolderDoesNotReplaceTheCopy() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let second = try layOutRun(day: 1, tag: "two")
+        for name in try names(in: second.csvFolder) {
+            try FileManager.default.removeItem(at: second.csvFolder.appendingPathComponent(name))
+        }
+
+        var lines = Lines()
+        _ = try await trashing { lines = await seal(second, try config()) }
+
+        XCTAssertEqual(
+            try names(in: latest.appendingPathComponent("jamf_report_latest-copy_csv")),
+            ["Devices.csv", "Overview.csv"])
+        XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
+    }
+
+    /// A person's file is judged where it lies, so a run that stops never leaves it moved. A
+    /// locked file cannot be renamed, so only a check in place can say what it is.
+    func testAHandMadeFileIsNeverMoved() async throws {
+        try FileManager.default.createDirectory(at: latest, withIntermediateDirectories: true)
+        let typed = latest.appendingPathComponent("jamf_report_latest-copy.html")
+        try Data("mine".utf8).write(to: typed)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: typed.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: typed.path)
+        }
+
+        let lines = await seal(try layOutRun(tag: "run"), try config())
+
+        XCTAssertTrue(
+            latestWarnings(lines).contains { $0.contains("not the copy the app made") },
+            "\(lines.all)")
+    }
+
+    func testADotUnderscoreFolderKeepsTheCopiedFolder() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let mine = latest.appendingPathComponent("jamf_report_latest-copy_csv/._mine")
+        try FileManager.default.createDirectory(at: mine, withIntermediateDirectories: true)
+
+        var lines = Lines()
+        _ = try await trashing {
+            lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: mine.path))
+        XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
+    }
+
+    private var list: URL { latest.appendingPathComponent(ReportEngine.latestListName) }
+    private var copiedHTML: URL {
+        latest.appendingPathComponent("jamf_report_latest-copy.html")
+    }
+
+    /// One run over copies the list no longer vouches for: nothing is replaced or removed.
+    private func assertNothingIsReplaced(
+        saying reason: String, file: StaticString = #filePath, line: UInt = #line
+    ) async throws {
+        let lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        XCTAssertEqual(try String(contentsOf: copiedHTML, encoding: .utf8), "one html",
+                       file: file, line: line)
+        XCTAssertEqual(try names(in: latest).count, 4, file: file, line: line)
+        let warnings = latestWarnings(lines).filter { $0.contains(reason) }
+        XCTAssertEqual(warnings.count, 4, "\(lines.all)", file: file, line: line)
+    }
+
+    func testAMissingListMakesNothingOurs() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        try FileManager.default.removeItem(at: list)
+
+        try await assertNothingIsReplaced(saying: "not the copy the app made")
+    }
+
+    /// Two Macs write one list: the later write can drop the other's entries.
+    func testALostUpdateOfTheListKeepsTheCopies() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        try Data("{}".utf8).write(to: list)
+
+        try await assertNothingIsReplaced(saying: "not the copy the app made")
+    }
+
+    /// The entries are all true, so only the size limit refuses them.
+    func testAnOversizedListMakesNothingOurs() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        var entries = try JSONDecoder().decode(
+            [String: String].self, from: try Data(contentsOf: list))
+        entries["padding"] = String(repeating: "0", count: 5 * 1_048_576)
+        try JSONEncoder().encode(entries).write(to: list)
+
+        try await assertNothingIsReplaced(saying: "list of copies cannot be read")
+    }
+
+    func testALinkedListMakesNothingOurs() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let elsewhere = root.appendingPathComponent("list.json")
+        try FileManager.default.moveItem(at: list, to: elsewhere)
+        try FileManager.default.createSymbolicLink(at: list, withDestinationURL: elsewhere)
+
+        try await assertNothingIsReplaced(saying: "list of copies cannot be read")
+    }
+
+    /// An entry that names a place outside `Latest` and its folders is dropped, and a name that
+    /// only holds two dots is kept.
+    func testTheListKeepsOnlyNamesInLatest() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        var entries = try JSONDecoder().decode(
+            [String: String].self, from: try Data(contentsOf: list))
+        let outside = ["../out.html", "..", "/etc/hosts", "a/b/c.csv", "x_csv/..", ""]
+        for name in outside + ["a..b.html"] { entries[name] = "00" }
+        try JSONEncoder().encode(entries).write(to: list)
+
+        _ = await seal(try layOutRun(day: 1, tag: "two"), try config())
+
+        let kept = try JSONDecoder().decode(
+            [String: String].self, from: try Data(contentsOf: list))
+        XCTAssertEqual(outside.filter { kept[$0] != nil }, [])
+        XCTAssertNotNil(kept["a..b.html"])
+        XCTAssertEqual(try String(contentsOf: copiedHTML, encoding: .utf8), "two html")
+    }
+
+    /// Some shares give an entry a new file number when it is renamed. The same content moved
+    /// aside is the same copy: the number decides nothing.
+    func testANewFileNumberAfterTheMoveDoesNotStopTheCopy() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let renumber: @Sendable (URL, URL) -> Void = { _, aside in
+            let twin = aside.appendingPathExtension("twin")
+            try? FileManager.default.copyItem(at: aside, to: twin)
+            try? FileManager.default.removeItem(at: aside)
+            try? FileManager.default.moveItem(at: twin, to: aside)
+        }
+
+        var lines = Lines()
+        try await ReportEngine.$latestMovedAside.withValue(renumber) {
+            lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        XCTAssertEqual(latestWarnings(lines), [])
+        XCTAssertEqual(try String(contentsOf: copiedHTML, encoding: .utf8), "two html")
+        XCTAssertEqual(
+            try String(
+                contentsOf: latest.appendingPathComponent("jamf_report_latest-copy_csv/Devices.csv"),
+                encoding: .utf8), "d-two\n")
+    }
+
+    func testACopyChangedWhileItIsCheckedIsPutBack() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let edit: @Sendable (URL, URL) -> Void = { final, aside in
+            guard final.pathExtension == "html" else { return }
+            try? Data("ONE HTML".utf8).write(to: aside)  // the size of "one html"
+        }
+
+        var lines = Lines()
+        try await ReportEngine.$latestMovedAside.withValue(edit) {
+            lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        XCTAssertEqual(try String(contentsOf: copiedHTML, encoding: .utf8), "ONE HTML")
+        XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
+    }
+
+    func testAFileAddedToTheFolderWhileItIsCheckedPutsItBack() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let folder = latest.appendingPathComponent("jamf_report_latest-copy_csv")
+        let add: @Sendable (URL, URL) -> Void = { final, aside in
+            guard final.lastPathComponent.hasSuffix("_csv") else { return }
+            try? Data("mine".utf8).write(to: aside.appendingPathComponent("notes.csv"))
+        }
+
+        var lines = Lines()
+        try await ReportEngine.$latestMovedAside.withValue(add) {
+            lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        XCTAssertEqual(try names(in: folder), ["Devices.csv", "Overview.csv", "notes.csv"])
+        XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
+    }
+
+    func testACopiedFolderThatCannotBeListedIsKept() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let folder = latest.appendingPathComponent("jamf_report_latest-copy_csv")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: folder.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        }
+
+        let lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        XCTAssertEqual(
+            try String(contentsOf: folder.appendingPathComponent("Devices.csv"), encoding: .utf8),
+            "d-one\n")
+        XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
+    }
+
+    func testTheListDropsAFileTheNewFolderNoLongerHolds() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let second = try layOutRun(day: 1, tag: "two")
+        try FileManager.default.removeItem(
+            at: second.csvFolder.appendingPathComponent("Devices.csv"))
+
+        _ = await seal(second, try config())
+
+        let kept = try JSONDecoder().decode(
+            [String: String].self, from: try Data(contentsOf: list))
+        XCTAssertNil(kept["jamf_report_latest-copy_csv/Devices.csv"])
+        XCTAssertNotNil(kept["jamf_report_latest-copy_csv/Overview.csv"])
+    }
+
+    /// A peer Mac's copy that lands at the free name is not written over, and the one moved
+    /// aside is kept under a name the warning gives.
+    func testAFileThatLandsAtTheNameMeanwhileIsNotWrittenOver() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let arrive: @Sendable (URL, URL) -> Void = { final, _ in
+            guard final.pathExtension == "html" else { return }
+            try? Data("theirs".utf8).write(to: final)
+        }
+
+        var lines = Lines()
+        try await ReportEngine.$latestMovedAside.withValue(arrive) {
+            lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        XCTAssertEqual(try String(contentsOf: copiedHTML, encoding: .utf8), "theirs")
+        let recovered = try names(in: latest).filter { $0.contains(".recovered-") }
+        XCTAssertEqual(recovered.count, 1)
+        XCTAssertTrue(
+            latestWarnings(lines).contains { $0.contains(recovered.first ?? "-") },
+            "\(lines.all)")
+    }
+
+    func testAPanelExportIsNotCopied() async throws {
+        let run = try layOutRun(tag: "panel")
+
+        await ReportEngine.sealRun(
+            artifacts: [run.pdf], config: try config(), profile: profile,
+            copiesLatest: false, onLine: nil)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: latest.path))
+    }
+
+    func testAProfileNamedLikeAStampKeepsItsName() {
+        let profile = "prod_2026-01-01_120000"
+        let name = "jamf_report_\(profile).xlsx"
+        XCTAssertEqual(ReportEngine.latestCopyName(of: name, profile: profile), name)
+        XCTAssertEqual(
+            ReportEngine.latestCopyName(
+                of: "jamf_report_\(profile)_\(stamp()).xlsx", profile: profile), name)
+    }
+
+    /// The seal passes the run's profile to the name rule.
+    func testARunOfAProfileNamedLikeAStampCopiesUnderItsWholeName() async throws {
+        let profile = "lab_2026-01-01_120000"
+        let folder = root.appendingPathComponent(
+            "Jamf-Reports/\(profile)/Generated Reports", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = "jamf_report_\(profile).html"
+        let file = folder.appendingPathComponent(name)
+        try Data("lab".utf8).write(to: file)
+
+        await ReportEngine.sealRun(
+            artifacts: [file], config: try config(), profile: profile, onLine: nil)
+
+        XCTAssertEqual(try names(in: folder.appendingPathComponent("Latest")), [name])
     }
 
     func testAFileOutsideTheReportsFolderIsNotCopied() async throws {
@@ -349,7 +834,8 @@ final class LatestCopyTests: XCTestCase {
         XCTAssertEqual(try names(in: heldCSV), ["notes.txt"], "a person's folder is left whole")
         XCTAssertEqual(
             try FileManager.default.contentsOfDirectory(atPath: latest.path)
-                .filter { $0.hasPrefix(".") }, [], "a failed copy leaves no staging entry")
+                .filter { $0.hasPrefix(".") && $0 != ReportEngine.latestListName }, [],
+            "a failed copy leaves no staging entry")
         XCTAssertFalse(lines.all.contains { $0.contains("[partial]") })
         for file in run.all { XCTAssertTrue(FileManager.default.fileExists(atPath: file.path)) }
     }
@@ -407,12 +893,11 @@ final class LatestCopyTests: XCTestCase {
 final class LatestCopyCallerTests: XCTestCase {
 
     private let profile = "latestcaller"
-    // Swift 6.1 refuses main-actor properties in the nonisolated setUp override.
-    private nonisolated(unsafe) var root: URL!
-    private nonisolated(unsafe) var reports: URL!
+    private var root: URL!
+    private var reports: URL!
     private var latest: URL { reports.appendingPathComponent("Latest", isDirectory: true) }
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-latest-caller-\(UUID().uuidString)", isDirectory: true)
         let workspace = root.appendingPathComponent(profile, isDirectory: true)
@@ -421,9 +906,34 @@ final class LatestCopyCallerTests: XCTestCase {
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
         try? FileManager.default.removeItem(at: root)
+    }
+
+    /// The flag reaches the seal through the export functions the Reports screen's panels call.
+    func testAnExportToAPanelNameIsNotCopiedThroughTheBridge() async throws {
+        try writeConfig("output:\n  latest_copy: true\n")
+        let computers = root.appendingPathComponent(
+            "\(profile)/jamf-cli-data/computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: computers, withIntermediateDirectories: true)
+        try Data(#"[{"id":"1","general":{"name":"Mac"}}]"#.utf8).write(
+            to: computers.appendingPathComponent("computers_20261101T060000.json"))
+        let stem = "jamf_inventory_\(profile)"
+        let out = reports.appendingPathComponent("\(stem)_\(ExportNaming.timestamp()).csv")
+
+        let panel = try await CLIBridge().exportInventoryCSV(
+            profile: profile, outFile: out.path, copiesLatest: false, onLine: { _ in })
+        XCTAssertEqual(panel, 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: latest.path))
+
+        let run = try await CLIBridge().exportInventoryCSV(
+            profile: profile, outFile: out.path, onLine: { _ in })
+        XCTAssertEqual(run, 0)
+        XCTAssertTrue(
+            FileManager.default.fileExists(
+                atPath: latest.appendingPathComponent("\(stem).csv").path),
+            "the same name is copied when the run's own")
     }
 
     private func writeConfig(_ text: String) throws {

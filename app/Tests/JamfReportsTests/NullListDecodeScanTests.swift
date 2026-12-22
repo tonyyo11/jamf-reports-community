@@ -19,6 +19,8 @@ final class NullListDecodeScanTests: XCTestCase {
         "Engine/CoreDashboard.swift": (2, "loadLatestTyped's own decode, which takes `ReportEngine.listBytes`: `null` is no rows except for a kind whose empty list is never `null` (the app-written kinds and the audits) (1); isUpdateScan's decode of the update-failures envelope, from a tree `JSONSerialization.isValidJSONObject` accepted, which a `null` file is not (1)"),
         "Engine/DeviceScanPasses.swift": (1, "the scan's earlier rows, written by the app from an encoder, which prints `[]`"),
         "Engine/JamfCLIDecoder.swift": (4, "a field of an object (1); the two salvage slices the app trimmed and closed itself (2); LenientElement.rows(in:)'s own decode, where `rows(at:)` applies the helper for jamf-cli lists and the `rows(in:)` callers read app-written or already normalized data (1)"),
+        "Engine/ReportEngine+LatestCopy.swift": (1, "Latest's list of copies, a dictionary the app "
+            + "writes: `null` is an unreadable list, so nothing there is replaced"),
         "Engine/PatchFailureDrift.swift": (1, "patch-device-failures is written by the app, with `[]` for a clean scan, so `null` is a damaged file; read as no rows it would show every failure clearing at once"),
         "Engine/ReportEngine.swift": (3, "the patch release walk: an empty title list writes an empty patch-release-dates file and drops the carried patch-version-dates rows, so a `null` patch-status keeps skipping the walk (1); the daily summary's device-compliance and inventory-summary, where a `null` list leaves the stale count and OS share unknown, as before, and `[]` stays a measured zero (2)"),
         "Models/ChangeLog.swift": (1, "one object per line of the app's own change log"),
