@@ -325,7 +325,8 @@ final class TemplatedEngineTests: XCTestCase {
             dataDir: tmpDir,
             outputURL: outURL,
             workspace: WorkspaceID("test"),
-            template: ComplianceTemplate()
+            template: ComplianceTemplate(),
+            limits: .patient
         )
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: outURL.path),

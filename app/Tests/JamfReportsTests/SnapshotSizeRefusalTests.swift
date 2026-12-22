@@ -345,7 +345,8 @@ final class SnapshotSizeRefusalTests: XCTestCase {
         XCTAssertEqual(BoundedFile.allSizeRefusals.map(\.kind), ["ea-results"])
         let out = data.appendingPathComponent("report.pdf")
         try await ReportEngine.generatePDF(
-            config: ReportConfig(), dataDir: data, outputURL: out, workspace: WorkspaceID("test"))
+            config: ReportConfig(), dataDir: data, outputURL: out, workspace: WorkspaceID("test"),
+            limits: .patient)
         XCTAssertEqual(BoundedFile.allSizeRefusals, [])
     }
 

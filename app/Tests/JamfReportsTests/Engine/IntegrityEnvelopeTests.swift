@@ -188,7 +188,7 @@ final class IntegrityEnvelopeTests: XCTestCase {
         let lines = DigestLines()
         try await ReportEngine.generatePDF(
             config: ReportConfig(), dataDir: dir, outputURL: out, workspace: WorkspaceID("t"),
-            locateJamfCLI: { nil }, onLine: { lines.add($0.text) })
+            limits: .patient, locateJamfCLI: { nil }, onLine: { lines.add($0.text) })
 
         let digestLines = lines.texts.filter { $0.hasPrefix("[ok] sha256: ") }
         XCTAssertEqual(digestLines.count, 1, "\(lines.texts)")

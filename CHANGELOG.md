@@ -829,6 +829,7 @@ versions in this repository map to git tags.
 - A Jamf Protect-only workspace this Mac set up stays in the workspace list when another Mac changes its `config.yaml` to one the app refuses (another Jamf Pro login, both Jamf Pro and Jamf School) or cannot read. Before, it dropped out of the list. A run of it is held or refused as before.
 - The question shown when you choose a synced folder for a workspace, and Config Doctor's note that everyone with folder access can read raw fleet data, now name the folder in your language (such as "a cloud-sync folder"). Before, that part stayed in English.
 - The record this Mac keeps of a shared workspace's confirmed settings is now saved so that only you can read it from its first byte, and two looks at a new workspace at the same time no longer write over each other's first record. Stop treating this workspace as shared removes only the record you were shown; if it changed since, it stays and the app says so.
+- A PDF export that ran past its time limit could crash the app a little later: the print finished after the export had already given up and reported back to something that was gone. The export still fails with a timeout, the late finish is now handled, the temporary print file is removed whenever the print ends, and a file that cannot be removed is logged.
 
 ## [2.12.0] - 2026-11-23
 

@@ -4,6 +4,13 @@ import XCTest
 
 // MARK: - PDFExporterTests
 
+extension PDFExporter.PrintLimits {
+    /// For tests that print through WebKit itself: the app's limits sit well above what a quiet
+    /// Mac needs, and a loaded one has run a small report past them (164 s against 120 s), so
+    /// a slow print is not a failure of what the test checks.
+    static let patient = PDFExporter.PrintLimits(load: .seconds(300), print: .seconds(300))
+}
+
 /// Tests for PDFExporter HTML-to-PDF conversion via WKWebView.createPDF.
 ///
 /// All tests run on the main actor because WKWebView is main-thread-only.
@@ -30,7 +37,7 @@ final class PDFExporterTests: XCTestCase {
         let html = "<html><body><h1>Hello, Compliance</h1></body></html>"
         let dest = outputDir.appendingPathComponent("simple.pdf")
 
-        try await PDFExporter.export(htmlString: html, to: dest)
+        try await PDFExporter.export(htmlString: html, to: dest, limits: .patient)
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: dest.path),
                       "PDF file should exist at \(dest.path)")
@@ -44,7 +51,7 @@ final class PDFExporterTests: XCTestCase {
     func testExportEmptyHTMLStringProducesFile() async throws {
         let dest = outputDir.appendingPathComponent("empty.pdf")
 
-        try await PDFExporter.export(htmlString: "", to: dest)
+        try await PDFExporter.export(htmlString: "", to: dest, limits: .patient)
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: dest.path),
                       "PDF file should exist even for empty HTML")
@@ -66,7 +73,7 @@ final class PDFExporterTests: XCTestCase {
         """
         let dest = outputDir.appendingPathComponent("sized.pdf")
 
-        try await PDFExporter.export(htmlString: html, to: dest)
+        try await PDFExporter.export(htmlString: html, to: dest, limits: .patient)
 
         let size = (try? FileManager.default.attributesOfItem(atPath: dest.path)[.size] as? Int) ?? 0
         XCTAssertGreaterThan(size, 1024, "PDF must be larger than 1 KB, got \(size) bytes")
@@ -80,7 +87,7 @@ final class PDFExporterTests: XCTestCase {
             .appendingPathComponent("report.pdf")
         let html = "<html><body>Nested</body></html>"
 
-        try await PDFExporter.export(htmlString: html, to: nested)
+        try await PDFExporter.export(htmlString: html, to: nested, limits: .patient)
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: nested.path),
                       "File should exist after creating intermediate directories")
@@ -177,11 +184,115 @@ final class PDFExporterTests: XCTestCase {
         XCTAssertEqual(seen.size, CGSize(width: 100, height: 200))
     }
 
+    // MARK: - Print callback
+
+    private let paper = CGSize(width: 612, height: 792)
+
+    /// AppKit keeps the print delegate unretained and messages it when the operation ends, however
+    /// late. A print that ends after its timeout must still reach a live delegate (a freed one is
+    /// a crash some time after the export failed), which then lets go of itself and removes the
+    /// file the print wrote after the export had cleaned up. The probe ends the print only once
+    /// the export has thrown, so "late" does not depend on how fast the Mac runs.
+    func testAPrintThatEndsAfterItsTimeoutReachesALiveDelegateAndLeavesNoFile() async throws {
+        let probe = LatePrintProbe(endsOnRelease: true, success: true, writesFile: true)
+        do {
+            _ = try await PDFExporter.printToPDF(
+                "<p>x</p>", paper, limits: .init(load: .seconds(300), print: .milliseconds(50)),
+                printStep: probe.step)
+            XCTFail("a print that outlasted its limit returned a PDF")
+        } catch PDFExporter.PDFExportError.timeout {}
+        probe.release()
+        let messaged = await eventually { probe.messaged }
+        XCTAssertTrue(messaged, "the probe never sent its message")
+        XCTAssertEqual(probe.delegateAliveWhenTheOperationEnded, true,
+                       "the delegate was freed before the operation messaged it")
+        let url = try XCTUnwrap(probe.printURL)
+        let settled = await eventually {
+            probe.delegate == nil && !FileManager.default.fileExists(atPath: url.path)
+        }
+        XCTAssertTrue(settled)
+        XCTAssertNil(probe.delegate, "the delegate is still held after the one message it waits for")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path),
+                       "the print's late file was left in the temp folder")
+    }
+
+    /// A print that ends in time hands back the file it wrote, and the delegate lets go of itself.
+    func testAPrintThatEndsInTimeReturnsItsFile() async throws {
+        let probe = LatePrintProbe(endsOnRelease: false, success: true, writesFile: true)
+        let data = try await PDFExporter.printToPDF(
+            "<p>x</p>", paper, limits: .init(load: .seconds(300), print: .seconds(20)),
+            printStep: probe.step)
+        XCTAssertEqual(data, LatePrintProbe.bytes)
+        let url = try XCTUnwrap(probe.printURL)
+        let settled = await eventually { probe.delegate == nil }
+        XCTAssertTrue(settled)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    /// A message that comes twice (two hops queued before the first runs) finds the caller already
+    /// resumed: one result, no second resume, and the delegate still lets go of itself.
+    func testASecondMessageFromTheOperationChangesNothing() async throws {
+        let probe = LatePrintProbe(
+            endsOnRelease: false, success: true, writesFile: true, messages: 2)
+        let data = try await PDFExporter.printToPDF(
+            "<p>x</p>", paper, limits: .init(load: .seconds(300), print: .seconds(20)),
+            printStep: probe.step)
+        XCTAssertEqual(data, LatePrintProbe.bytes)
+        let settled = await eventually { probe.delegate == nil }
+        XCTAssertTrue(settled)
+    }
+
+    /// An operation that reports failure fails the export as a render failure.
+    func testAPrintThatReportsFailureFailsTheExport() async throws {
+        let probe = LatePrintProbe(endsOnRelease: false, success: false, writesFile: false)
+        do {
+            _ = try await PDFExporter.printToPDF(
+                "<p>x</p>", paper, limits: .init(load: .seconds(300), print: .seconds(20)),
+                printStep: probe.step)
+            XCTFail("a print that reported failure returned a PDF")
+        } catch let error as PDFExporter.PDFExportError {
+            guard case .renderFailed = error else { return XCTFail("\(error)") }
+        }
+    }
+
+    private func printFileRemovalLines() -> Int {
+        LogBuffer.shared.snapshot(minLevel: .debug, limit: 2000)
+            .filter { $0.message.hasPrefix("PDF print file not removed") }.count
+    }
+
+    /// The print file holds the report's data: a file that is already gone is the normal case and
+    /// says nothing, but one that cannot be removed is logged, without its folder.
+    func testAPrintFileThatCannotBeRemovedIsLoggedAndOneThatIsGoneIsNot() throws {
+        let folder = outputDir.appendingPathComponent("locked", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("print.pdf")
+        try Data("%PDF-".utf8).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+        defer {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        }
+        try XCTSkipIf(FileManager.default.isWritableFile(atPath: folder.path),
+                      "a folder that stays writable cannot refuse the removal")
+
+        let before = printFileRemovalLines()
+        PDFExporter.removePrintFile(file)
+        XCTAssertEqual(printFileRemovalLines(), before + 1)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        let line = LogBuffer.shared.snapshot(minLevel: .debug, limit: 2000).last {
+            $0.message.hasPrefix("PDF print file not removed")
+        }?.message ?? ""
+        XCTAssertFalse(line.contains(folder.path), line)
+
+        PDFExporter.removePrintFile(outputDir.appendingPathComponent("never-existed.pdf"))
+        XCTAssertEqual(printFileRemovalLines(), before + 1)
+    }
+
     // MARK: - Pagination
 
     private func exportedDocument(_ html: String, name: String) async throws -> PDFDocument {
         let dest = outputDir.appendingPathComponent(name)
-        try await PDFExporter.export(htmlString: html, to: dest)
+        try await PDFExporter.export(htmlString: html, to: dest, limits: .patient)
         return try XCTUnwrap(PDFDocument(url: dest), "no readable PDF at \(dest.path)")
     }
 
@@ -324,6 +435,62 @@ final class PDFExporterTests: XCTestCase {
         XCTAssertGreaterThan(colour.redComponent, 0.8)
         XCTAssertLessThan(colour.greenComponent, 0.3, "the background did not print")
     }
+}
+
+/// Stands in for WebKit's print: the operation "ends" when the test releases it (or at once), as
+/// AppKit would message the delegate it keeps unretained, so only `weak` references to it are
+/// kept here.
+@MainActor
+private final class LatePrintProbe {
+    static let bytes = Data("%PDF-1.7\nprobe".utf8)
+
+    private let endsOnRelease: Bool
+    private let success: Bool
+    private let writesFile: Bool
+    private let messages: Int
+    private let gate = AsyncStream.makeStream(of: Void.self)
+    private(set) weak var delegate: PrintDelegate?
+    private(set) var printURL: URL?
+    private(set) var delegateAliveWhenTheOperationEnded: Bool?
+    private(set) var messaged = false
+
+    init(endsOnRelease: Bool, success: Bool, writesFile: Bool, messages: Int = 1) {
+        self.endsOnRelease = endsOnRelease
+        self.success = success
+        self.writesFile = writesFile
+        self.messages = messages
+    }
+
+    var step: PDFExporter.PrintStep {
+        { [self] operation, _, delegate in
+            self.delegate = delegate
+            printURL = operation.printInfo.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] as? URL
+            Task { @MainActor in
+                if endsOnRelease { for await _ in gate.stream { break } }
+                delegateAliveWhenTheOperationEnded = self.delegate != nil
+                if writesFile, let printURL { try? Self.bytes.write(to: printURL) }
+                for _ in 0..<messages {
+                    self.delegate?.printOperationDidRun(operation, success: success, contextInfo: nil)
+                }
+                messaged = true
+            }
+        }
+    }
+
+    func release() { gate.continuation.yield() }
+}
+
+/// Polls until `condition` holds and says whether it did. Once the export has returned only
+/// main-actor hops remain, so the limit is far above what they need and short enough that a
+/// regression fails in seconds.
+@MainActor
+private func eventually(_ condition: @MainActor () -> Bool) async -> Bool {
+    let deadline = ContinuousClock.now + .seconds(10)
+    while !condition() {
+        if ContinuousClock.now >= deadline { return false }
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+    return true
 }
 
 /// What the injected render step saw, read back after `export` returns.
