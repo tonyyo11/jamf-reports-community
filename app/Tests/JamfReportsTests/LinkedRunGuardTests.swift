@@ -188,6 +188,83 @@ final class LinkedRunGuardTests: XCTestCase {
         XCTAssertEqual(issues.map(\.reason), ["linked", "linked"])
     }
 
+    /// The record says it once, even when the run's own copy of the line reaches it too.
+    func testTheRunRecordSaysALinkedFolderOnce() throws {
+        for plant in [{ try self.linkedRoot() }, { _ = try self.linkedWorkspace() }] {
+            try plant()
+            let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: "ws"))
+            let label = CLIRunSignals.cliLabel(
+                workspace: try XCTUnwrap(WorkspaceID("ws")), kind: .collect)
+            let recorder = try XCTUnwrap(
+                ScheduledRunRecorder(workspace: workspace, label: label))
+            CLIBridge.sayLinkedRun(profile: "ws") { recorder.record($0.text) }
+            recorder.finish(outcome: .ok, exitCode: 0)
+
+            let text = try String(contentsOf: recorder.logURL, encoding: .utf8)
+            let said = text.components(separatedBy: "\n").filter { $0.contains("folder is a link") }
+            XCTAssertEqual(said.count, 1, text)
+            XCTAssertTrue(said.allSatisfy { $0.hasPrefix("[warn] ") && !$0.contains("/") }, text)
+            try fileManager.removeItem(at: home.appendingPathComponent("Library"))
+        }
+    }
+
+    private final class Clock: @unchecked Sendable {
+        var now: Date
+        init(_ now: Date) { self.now = now }
+    }
+
+    /// Five wakes of the real tick for a daily schedule whose workspaces folder is a link: one
+    /// run, its record, and no overdue row.
+    func testFiveWakesRunALinkedWorkspaceOnceAndRecordIt() async throws {
+        try linkedRoot()
+        addTeardownBlock { TimedProcessBox.reopen() }
+        let label = "\(LaunchAgentWriter.labelPrefix).ws.daily"
+        // The record is stamped with the real time, so the schedule fires just before it.
+        let start = Date()
+        let fire = Calendar.current.dateComponents(
+            [.hour, .minute], from: start.addingTimeInterval(-600))
+        let daily = Schedule(
+            name: "daily", profile: "ws",
+            schedule: String(format: "Daily %02d:%02d", fire.hour ?? 0, fire.minute ?? 0),
+            cadence: "custom",
+            mode: .jamfCLIOnly, next: "", last: "", lastStatus: .ok, artifacts: [],
+            enabled: true, launchAgentLabel: label)
+        let store = ScheduleStore(url: home.appendingPathComponent("schedules.json"))
+        try store.save([try XCTUnwrap(ScheduleRecord(schedule: daily))])
+        let clock = Clock(start)
+        // Overdue is judged only for a fire after the workspace existed.
+        let folder = try XCTUnwrap(ProfileService.workspaceURL(for: "ws")).resolvingSymlinksInPath()
+        try fileManager.setAttributes(
+            [.creationDate: clock.now.addingTimeInterval(-86_400)], ofItemAtPath: folder.path)
+        let environment = TickEnvironment(
+            lock: TickLock(url: home.appendingPathComponent(".tick.lock")),
+            blockedURL: home.appendingPathComponent(".tick.blocked"),
+            stateURL: home.appendingPathComponent("tick-state.json"),
+            markerDir: home.appendingPathComponent("run-now"), scheduleStore: store,
+            profiles: { [JamfCLIProfile(name: "ws", url: "", schedules: 0, status: .ok)] },
+            policy: { AutomationPolicy() }, clock: { clock.now },
+            summaryIsMissing: { _, _, _ in false })
+
+        for _ in 0..<5 {
+            _ = await runTick(arguments: ["--tick"], environment: environment)
+            clock.now.addTimeInterval(1)
+        }
+
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: "ws"))
+        let reports = try fileManager.subpathsOfDirectory(atPath: workspace.path)
+            .filter { $0.hasSuffix(".xlsx") }
+        XCTAssertEqual(reports.count, 1, "\(reports)")
+        let records = RunHistoryService.list(profile: "ws")
+        XCTAssertEqual(records.count, 1, "\(records.map(\.logURL.lastPathComponent))")
+        // Later the same day, past the grace a late run is given.
+        let later = clock.now.addingTimeInterval(6 * 3600)
+        let inputs = LaunchAgentService.healthInputs(
+            schedules: [daily], statusProfile: nil, now: later,
+            tickState: TickState.load(url: environment.stateURL))
+        let kinds = AutomationHealth.evaluate(inputs: inputs, now: later).map(\.kind)
+        XCTAssertFalse(kinds.contains(.overdue), "\(kinds)")
+    }
+
     func testALocalFolderHasNoLinkedRowOrWarning() throws {
         let real = try folder("local/Jamf-Reports")
         try makeWorkspace(at: folder("local/Jamf-Reports/ws"))

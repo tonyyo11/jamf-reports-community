@@ -125,14 +125,15 @@ final class ScheduledRunRecorder: Sendable {
     /// Hidden in each line, since every Mac on a shared workspace reads the record. A login added
     /// during a run is hidden from the next run.
     private let logins: RunRecordLogins
+    /// The `[warn]` line of a run through a linked folder, written once when the record opens.
+    private let linkLine: String?
 
-    /// Returns nil when the label is not a valid LaunchAgent label, when the workspace is a link
-    /// into shared storage, when the automation directories cannot be created, or when the log
-    /// file cannot be opened — the run proceeds without recording rather than failing.
+    /// Returns nil when the label is not a valid LaunchAgent label, when the automation
+    /// directories cannot be created, or when the log file cannot be opened — the run proceeds
+    /// without recording rather than failing. A linked workspace records like any other (a run
+    /// with no record reads overdue), and the record opens with the line that says so.
     init?(
-        workspace: URL, label: String, now: Date = Date(),
-        logins: RunRecordLogins? = nil,
-        isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
+        workspace: URL, label: String, now: Date = Date(), logins: RunRecordLogins? = nil
     ) {
         // Reject labels that fail the LaunchAgent validation so a
         // caller-side omission cannot write to an attacker-influenced path.
@@ -140,16 +141,7 @@ final class ScheduledRunRecorder: Sendable {
         self.started = now
         self.label = label
         self.logins = logins ?? RunRecordLogins(workspace: workspace)
-
-        // First, before any folder is made or re-moded: the run's own workspace setup refuses a
-        // linked workspace too, but it runs after this record is opened.
-        do {
-            try WorkspacePaths.rejectLinkedWorkspace(
-                workspace, operation: "run log", isSharedStorage: isSharedStorage)
-        } catch {
-            Self.warnUnrecorded("the workspace folder is a link that sits in shared storage")
-            return nil
-        }
+        self.linkLine = WorkspacePaths.linkedRunWarning(workspace: workspace).map { "[warn] \($0)" }
 
         // A symlinked automation/ or logs/ would send run logs wherever a peer pointed it.
         guard let automationDir = WorkspacePaths.confinedFolderOrWarn(
@@ -182,6 +174,7 @@ final class ScheduledRunRecorder: Sendable {
         state.withLock { $0.handle = fh }
         Self.markRunInProgress(fh, label: label)
         record("[info] run started \(ISO8601Time.string(now)) for \(label)")
+        linkLine.map(append)
     }
 
     /// For a main-actor caller: config.yaml is read off the actor, since it may be a file a
@@ -202,6 +195,12 @@ final class ScheduledRunRecorder: Sendable {
     /// closed by `finish`), emits one `AppLogger.schedule.warning` per recorder
     /// instance so the loss is visible in Console.app.
     func record(_ text: String) {
+        // The run says it again through its own log stream; the record has it from the start.
+        guard text != linkLine else { return }
+        append(text)
+    }
+
+    private func append(_ text: String) {
         // One record is one line: jamf-cli error text rides in some lines, and a
         // newline inside it would forge a second entry for the reversed tail scan.
         let flat = text.replacingOccurrences(of: #"\p{Cc}"#, with: " ", options: .regularExpression)
