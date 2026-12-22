@@ -685,6 +685,46 @@ final class SharedConfigFirstSightTests: XCTestCase {
                        [Key.protectProfile.rawValue, Key.notifyURL.rawValue])
     }
 
+    /// A skipped catch-up is not silent: Run History shows one failed "Background refresh"
+    /// record a day per workspace, in fixed words (the log lives in the workspace folder, which
+    /// can be shared storage, so no path of this Mac's goes into it).
+    func testASkippedCatchUpLeavesOneRunHistoryRecordADay() async throws {
+        try writeInherited()
+        let locked = root.appendingPathComponent(".locked", isDirectory: true)
+        try fileManager.createDirectory(at: locked, withIntermediateDirectories: true)
+        try fileManager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: locked.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: locked.path)
+        }
+        try XCTSkipIf(fileManager.isWritableFile(atPath: locked.path),
+                      "the folder is writable (running as root?)")
+        var parts = DateComponents()
+        parts.year = 2026; parts.month = 9; parts.day = 8; parts.hour = 10
+        let morning = try XCTUnwrap(Calendar.current.date(from: parts))
+        let ran = CollectRan()
+
+        for hour in 0..<3 {
+            _ = await WorkspaceStore.catchUpOne(
+                profile, appSupport: locked, now: morning.addingTimeInterval(Double(hour) * 3600)
+            ) { _, _ in ran.mark() }
+        }
+        XCTAssertFalse(ran.value)
+        let runs = RunHistoryService.list(profile: profile)
+        XCTAssertEqual(runs.count, 1, "three passes in one day leave one record")
+        let run = try XCTUnwrap(runs.first)
+        XCTAssertEqual(run.name, "Background refresh")
+        XCTAssertEqual(run.status, .fail)
+        let text = RunHistoryService.loadLog(run.logURL).map(\.text).joined(separator: "\n")
+        XCTAssertTrue(text.contains("could not save its first look"), text)
+        XCTAssertFalse(text.contains(locked.path), "the log names no folder of this Mac's")
+
+        _ = await WorkspaceStore.catchUpOne(
+            profile, appSupport: locked, now: morning.addingTimeInterval(86_400)
+        ) { _, _ in ran.mark() }
+        XCTAssertEqual(RunHistoryService.list(profile: profile).count, 2, "the next day adds one")
+    }
+
     /// The answer for each state `check` leaves behind. A config.yaml that cannot be read yet (a
     /// first sync has not delivered it) has no first pin written, and the file can land before
     /// the collect's own check, which would write a person's: so that is not ready either.
@@ -699,7 +739,7 @@ final class SharedConfigFirstSightTests: XCTestCase {
             unreadableConfig: .fileNotFound(workspace.appendingPathComponent("config.yaml")))
         XCTAssertEqual(
             SharedConfigPin.automaticRunPin(after: missing, stored: .absent),
-            Outcome.notSaved(reason: "config.yaml cannot be read"))
+            Outcome.notHeld(.configUnreadable))
         XCTAssertEqual(
             SharedConfigPin.automaticRunPin(after: missing, stored: .unreadable), .ready,
             "a pin file nobody can read fails the collect's own check closed")
@@ -712,7 +752,8 @@ final class SharedConfigFirstSightTests: XCTestCase {
         unsaved.notes = ["[warn] shared config could not be pinned on this Mac: x"]
         XCTAssertEqual(
             SharedConfigPin.automaticRunPin(after: unsaved, stored: .absent),
-            Outcome.notSaved(reason: "[warn] shared config could not be pinned on this Mac: x"))
+            Outcome.notHeld(.couldNotSave(
+                detail: "[warn] shared config could not be pinned on this Mac: x")))
     }
 
     /// A workspace a person already opened has a pin: the catch-up leaves it alone.

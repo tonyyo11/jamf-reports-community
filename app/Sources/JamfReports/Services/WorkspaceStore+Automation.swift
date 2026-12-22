@@ -1530,24 +1530,55 @@ extension WorkspaceStore {
         return false
     }
 
+    nonisolated private static let catchUpHeldMarker = DayMarker(name: "catch-up-first-pin")
+
+    /// Run History's record of a catch-up that did not run because no first pin is held, so the
+    /// skip is not only a log line: one failed "Background refresh" record per workspace per
+    /// local day (the catch-up claims its day in memory only, so a relaunch would repeat it).
+    /// Fixed words, no path: the log is kept in the workspace folder, which can be shared
+    /// storage. A record that could not be written leaves no stamp, so the next pass tries again.
+    nonisolated private static func recordSkippedCatchUp(
+        profile: String, cause: SharedConfigPin.AutomaticRunPin.NotHeld, now: Date
+    ) {
+        let day = SummaryJSONParser.dateFormatter.string(from: now)
+        guard let workspace = ProfileService.workspaceURL(for: profile),
+              !catchUpHeldMarker.isStamped(day, in: workspace) else { return }
+        if let logs = try? WorkspacePaths.runHistoryDir(for: profile) {
+            ScheduledRunRecorder.pruneRunLogs(
+                in: logs, keep: keptAppRefreshRuns - 1, label: appRefreshRunLabel)
+        }
+        guard let recorder = ScheduledRunRecorder(
+            workspace: workspace, label: appRefreshRunLabel, now: now) else { return }
+        recorder.record(
+            """
+            [error] catch-up: not collected today: \(cause.summary). A shared workspace's \
+            webhook and Protect login wait for a first look on this Mac, so the daily catch-up \
+            leaves it alone until that look is saved; it is tried again at the next day's catch-up.
+            """)
+        recorder.finish(outcome: .failed, exitCode: 1)
+        catchUpHeldMarker.stamp(day: day, in: workspace)
+    }
+
     /// True when the collect was refused, which is standing down rather than a failure.
     /// Internal for tests.
     nonisolated static func catchUpOne(
         _ profile: String, openProfile: String? = nil,
-        appSupport: URL = AppSupport.directory(), collect: CatchUpCollector
+        appSupport: URL = AppSupport.directory(), now: Date = Date(),
+        collect: CatchUpCollector
     ) async -> Bool {
         // The app picked this workspace, not a person: a first pin it writes is unattended. The
         // one the person has open keeps their own first sight, which the screen's check or this
         // collect writes, whichever comes first.
         if profile != openProfile,
-           case .notSaved(let reason) = SharedConfigPin.pinForAutomaticRun(
+           case .notHeld(let cause) = SharedConfigPin.pinForAutomaticRun(
                profile: profile, appSupport: appSupport) {
             AppLogger.collect.warning(
                 """
                 Catch-up skipped for \(profile, privacy: .private): no first pin is held \
-                (\(reason, privacy: .private)); the day's pass does not come back to it
+                (\(cause.detail, privacy: .private)); the day's pass does not come back to it
                 """
             )
+            recordSkippedCatchUp(profile: profile, cause: cause, now: now)
             return false
         }
         // An undecodable config.yaml would route a School profile as Jamf Pro: no collect.

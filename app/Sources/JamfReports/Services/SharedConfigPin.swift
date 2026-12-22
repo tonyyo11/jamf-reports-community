@@ -655,9 +655,32 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         /// A pin holds the values, or none applies (a local workspace). A pin file nobody can
         /// read counts: the collect's own check fails closed on it.
         case ready
-        /// No first pin is on disk (it could not be saved, or config.yaml cannot be read yet):
-        /// the collect must not run on this pass.
-        case notSaved(reason: String)
+        /// No first pin is on disk: the collect must not run on this pass.
+        case notHeld(NotHeld)
+
+        enum NotHeld: Equatable, Sendable {
+            /// The first pin could not be written; `detail` is the write error, which can name a
+            /// folder on this Mac, so it goes to the private log and nowhere else.
+            case couldNotSave(detail: String)
+            /// config.yaml cannot be read yet, so no first pin was written.
+            case configUnreadable
+
+            /// Fixed words with no path, fit for a Run History log kept in the workspace folder
+            /// (which can be shared storage).
+            var summary: String {
+                switch self {
+                case .couldNotSave:
+                    "this Mac could not save its first look at the workspace's settings"
+                case .configUnreadable:
+                    "config.yaml could not be read yet"
+                }
+            }
+
+            var detail: String {
+                if case .couldNotSave(let detail) = self { return detail }
+                return summary
+            }
+        }
     }
 
     static func pinForAutomaticRun(
@@ -673,8 +696,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         guard !result.isLocal, case .absent = stored else { return .ready }
         // No first pin is written for a config.yaml nobody can read, and it can become readable
         // before the collect's own check, which would write a person's first pin.
-        if result.unreadableConfig != nil { return .notSaved(reason: "config.yaml cannot be read") }
-        return .notSaved(reason: result.notes.first ?? "no pin on this Mac")
+        if result.unreadableConfig != nil { return .notHeld(.configUnreadable) }
+        return .notHeld(.couldNotSave(detail: result.notes.first ?? "no pin on this Mac"))
     }
 
     /// The origin a process entry has: only the scheduled tick is unattended.
