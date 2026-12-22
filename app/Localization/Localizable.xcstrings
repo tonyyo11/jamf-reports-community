@@ -2432,42 +2432,42 @@
         }
       }
     },
-    "%@ Until it reads, runs on this Mac use the safe value for every shared setting." : {
+    "%@ Until it reads, runs on this Mac that need it stop, and every shared setting uses its safe value." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Bis die Datei gelesen werden kann, verwenden Läufe auf diesem Mac für jede gemeinsame Einstellung den sicheren Wert."
+            "value" : "%@ Bis die Datei gelesen werden kann, werden Läufe auf diesem Mac, die sie benötigen, angehalten, und jede gemeinsame Einstellung verwendet ihren sicheren Wert."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Hasta que se pueda leer, las ejecuciones en este Mac usan el valor seguro de cada ajuste compartido."
+            "value" : "%@ Hasta que se pueda leer, las ejecuciones en este Mac que la necesitan se detienen y cada ajuste compartido usa su valor seguro."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Tant qu’il n’est pas lisible, les exécutions sur ce Mac utilisent la valeur sûre de chaque réglage partagé."
+            "value" : "%@ Tant qu’il n’est pas lisible, les exécutions sur ce Mac qui en ont besoin s’arrêtent et chaque réglage partagé utilise sa valeur sûre."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Finché non sarà leggibile, le esecuzioni su questo Mac usano il valore sicuro per ogni impostazione condivisa."
+            "value" : "%@ Finché non sarà leggibile, le esecuzioni su questo Mac che ne hanno bisogno si interrompono e ogni impostazione condivisa usa il suo valore sicuro."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 読み込めるようになるまで、この Mac での実行では、共有設定のすべてに安全な値が使用されます。"
+            "value" : "%@ 読み込めるようになるまで、この Mac で config.yaml を必要とする実行は停止し、共有設定のすべてに安全な値が使用されます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Até que possa ser lido, as execuções neste Mac usam o valor seguro de cada configuração compartilhada."
+            "value" : "%@ Até que possa ser lido, as execuções neste Mac que precisam dele são interrompidas e cada configuração compartilhada usa o valor seguro."
           }
         }
       }

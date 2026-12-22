@@ -539,10 +539,12 @@ final class ProBackupTests: XCTestCase {
             XCTAssertEqual(outcome.exitCode(passthrough: run.exit), 7, what)
 
             let read = ProBackup.readConfig(profile: ctx.profile)
-            XCTAssertNotNil(
-                ProBackup.syncedStorageChoice(
-                    profile: ctx.profile, config: read.config, decodeFailure: read.failure),
-                "\(what): the Backups card says the choice is held back")
+            let choice = ProBackup.syncedStorageChoice(
+                profile: ctx.profile, config: read.config, decodeFailure: read.failure)
+            XCTAssertNotNil(choice, "\(what): the Backups card says the choice is held back")
+            XCTAssertEqual(
+                choice?.place, BackupMaintenance.unreadableConfigPlace,
+                "\(what): a local disk is treated as shared, not called a shared workspace")
         }
     }
 

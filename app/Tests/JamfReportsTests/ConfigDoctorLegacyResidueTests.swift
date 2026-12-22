@@ -235,6 +235,17 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
                       more.detail)
     }
 
+    func testNoRowAsksToMoveBackupsWhileConfigYamlCannotBeRead() throws {
+        let backups = try folder("backups")
+        try backup("a", in: backups, manifest: #"{"label":"scheduled-1"}"#)
+        XCTAssertEqual(
+            ConfigDoctorService.proBackupResidueRows(
+                backupsDir: backups,
+                choice: ProBackup.SyncedStorageChoice(
+                    place: BackupMaintenance.unreadableConfigPlace, setting: .configUnreadable)),
+            [], "a local disk is only treated as shared; nothing to move until the file reads")
+    }
+
     func testABackupWithNoReadableManifestIsNamed() throws {
         let backups = try folder("backups")
         try backup("a", in: backups, manifest: #"{"label":"scheduled-1"}"#)
