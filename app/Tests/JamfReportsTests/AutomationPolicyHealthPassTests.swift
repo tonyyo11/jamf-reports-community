@@ -819,6 +819,42 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertEqual(issueKinds, [.overdue])
         XCTAssertEqual(WebhookCapture.posted.count, 1)
     }
+
+    /// A Login Items service that never answers the status read. `applyAutomationPolicy` stops
+    /// waiting for its registration step after the hold limit, and the pass it ends with reads
+    /// the status too: that read has its own limit, so the call returns, publishes nothing
+    /// from a read that did not happen, and sends no "Automation is off" card for an item it
+    /// could not read.
+    func testApplyReturnsWhenTheStatusReadNeverAnswers() async throws {
+        let registrar = NeverAnsweringRegistrar(holdsStatus: true)
+        addTeardownBlock { registrar.release() }
+        let store = makeStore(registrar: registrar)
+        store.policyOperationHoldLimit = 0.3
+        store.loginItemsReadLimit = 0.3
+        let began = ContinuousClock.now
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertLessThan(began.duration(to: .now), .seconds(5), "the read is bounded")
+        XCTAssertTrue(WebhookCapture.posted.isEmpty, "an item that was not read is not off")
+        XCTAssertEqual(AutomationHealthModel.shared.issues.map(\.kind), [])
+    }
+
+    /// The same read, on a pass of its own (the launch, the foreground and the periodic checks
+    /// all start one): it ends, and a status that answers is published as before.
+    func testAHealthPassEndsOnAStatusThatNeverAnswersAndReadsOneThatDoes() async throws {
+        let hung = NeverAnsweringRegistrar(holdsStatus: true)
+        addTeardownBlock { hung.release() }
+        let store = makeStore(registrar: hung)
+        store.loginItemsReadLimit = 0.3
+        let began = ContinuousClock.now
+        await store.refreshAutomationHealth()
+        XCTAssertLessThan(began.duration(to: .now), .seconds(5))
+
+        let answering = makeStore(registrar: StubTickerRegistrar(status: .enabled))
+        await answering.refreshAutomationHealth()
+        XCTAssertEqual(answering.tickerStatus, .enabled)
+    }
 }
 
 /// Holds `register()` at a known point until the test lets it go.

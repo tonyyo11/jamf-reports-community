@@ -575,8 +575,15 @@ extension WorkspaceStore {
             status: TickerStatus, issues: [AutomationHealthIssue],
             lastRuns: [String: RunHistoryService.RunSummary], tickState: TickState,
             nextRun: Date?, nextFires: [String: Date?], covered: Bool, wantsTicker: Bool)
-        let evaluated = await Task.detached(priority: .utility) { () -> HealthPass in
-            let status = registrar.status
+        let readLimit = loginItemsReadLimit
+        let evaluated = await Task.detached(priority: .utility) { () -> HealthPass? in
+            // The Login Items service has no timeout: a read that never answers must not hold
+            // this pass, the apply that awaits it or the launch catch-up. A pass that did not
+            // read the status publishes nothing, so an item it could not read is not reported
+            // as off; the next pass reads it again.
+            guard let status = LoginItemsCall.run(within: readLimit, { registrar.status }) else {
+                return nil
+            }
             // With nothing scheduled an unregistered ticker is not a fault.
             let policy = AutomationPolicy.current()
             let stored = ScheduleStore().load()
@@ -599,6 +606,11 @@ extension WorkspaceStore {
                         excluded: policy.excludedWorkspaces.contains(profile)),
                     wantsTicker: wantsTicker)
         }.value
+        guard let evaluated else {
+            AppLogger.schedule.notice("health pass stopped waiting for the Login Items status")
+            if readsFreshness { await refreshDataFreshness() }
+            return
+        }
         // A later request or a profile switch overtook this read: what it found is for
         // something else, and the newer request publishes its own. The foreground and periodic
         // checks remediate on what is published once this returns, and the newer pass has not

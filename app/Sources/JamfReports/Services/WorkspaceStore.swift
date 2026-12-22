@@ -243,6 +243,8 @@ final class WorkspaceStore {
     /// waits for its own step; it is read when that wait starts.
     var policyOperationsSince: Date?
     var policyOperationHoldLimit: TimeInterval = 60
+    /// How long a health pass waits for the Login Items status read before it stops.
+    var loginItemsReadLimit: TimeInterval = LoginItemsCall.limit
     /// What the last registration or unregistration of the background item acted on: whether
     /// the policy and the schedule store wanted it. False until one has answered, so a launch,
     /// a policy a screen wrote and has not applied, and leaving demo mode all read "nothing
