@@ -115,7 +115,9 @@ enum AddSheetPlan {
         // A Protect login is added to the current workspace; the flow refuses it only as a
         // workspace of its own.
         if profile.product == .protect {
-            return ProfileService.isProtectOnlyWorkspace(profile.name)
+            // As the profile list asks it: a workspace this Mac pinned as Protect-only is listed
+            // whatever a peer wrote into its file, so offering its login again would double it.
+            return ProfileService.isProtectOnlyWorkspace(profile.name, confirmedOnly: false)
                 ? .unavailable(L("This Jamf Protect login is an environment of its own."))
                 : .addToCurrent(.protect)
         }
@@ -411,6 +413,17 @@ struct AddSheetDiscovery: Sendable {
         return suggestions.contains { ProfileName.folderKey($0.workspace) == key }
     }
 
+    /// The workspaces the sheet counts: jamf-cli profiles with a folder, and folders with no
+    /// profile. A Protect or Security Cloud login's own folder (made by 2.9.0) is not one, unless
+    /// it is a Protect-only workspace the profile list keeps (`confirmedOnly: false`).
+    static func workspaceNames(listed: [JamfCLIProfile], under root: URL, cliNames: [String])
+        -> [String] {
+        listed.filter {
+            !ProfileService.neverAWorkspace($0, under: root, confirmedOnly: false)
+                && ProfileService.hasWorkspace($0.name, under: root)
+        }.map(\.name) + ProfileService.localOnlyWorkspaces(under: root, cliNames: cliNames)
+    }
+
     /// `probeTwins` asks Jamf Pro for a Platform profile's server when no URL is stored; the
     /// sheet loads without it first, so a slow answer never holds the list.
     static func load(currentWorkspace: String?, probeTwins: Bool = false) -> AddSheetDiscovery {
@@ -422,11 +435,7 @@ struct AddSheetDiscovery: Sendable {
             return AddSheetDiscovery(unassigned: nil, currentProtect: currentRead?.protect)
         }
         let names = listed.map(\.name)
-        // A Protect or Security Cloud login's own folder (made by 2.9.0) is not a workspace.
-        let workspaces = listed.filter {
-            !ProfileService.neverAWorkspace($0, under: root)
-                && ProfileService.hasWorkspace($0.name, under: root)
-        }.map(\.name) + ProfileService.localOnlyWorkspaces(under: root, cliNames: names)
+        let workspaces = workspaceNames(listed: listed, under: root, cliNames: names)
         let slots = Dictionary(
             workspaces.map { ($0, EnvironmentProfiles.read(workspace: $0, under: root)) },
             uniquingKeysWith: { first, _ in first })

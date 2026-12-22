@@ -870,6 +870,7 @@ versions in this repository map to git tags.
 - A workspace whose `config.yaml` cannot be read keeps its own last format even when another workspace whose file cannot be read was shown in between, and Customize's percentage setting shows that workspace's format, not the one of the workspace you just left.
 - A failed save or action on the Security Policy, Score factors, Backups, Profiles not in an environment and Jamf Protect cards, and the note a Protect disconnect leaves, now shows only for the workspace it was made for. Before, it stayed on the card after you switched to another workspace.
 - A backup run, diff or delete that ends after you switched workspaces reports its failure for the workspace it was started in, and the Backups log card describes only the run started for the workspace on screen. The export errors on Reports and Devices no longer follow you to another workspace, and a Jamf Protect connect or disconnect clears the earlier note. Customize shows a workspace's percentage format as soon as you switch to it.
+- The Add sheet and Config Doctor treat a Jamf Protect-only workspace this Mac set up the way the workspace list does: after another Mac changes its `config.yaml`, the sheet no longer offers its login again as one to add, and Config Doctor no longer says the app stops listing a login it still lists.
 
 ## [2.12.0] - 2026-11-23
 

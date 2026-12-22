@@ -14,7 +14,10 @@ extension ConfigDoctorService {
     ) -> [DoctorRow] {
         let environment = EnvironmentProfiles.resolve(config: config, workspace: profile)
         guard let named = environment.protect, named != profile,
-              discovered().contains(where: { $0.name == named && ProfileService.neverAWorkspace($0) }),
+              // As the profile list asks, so a Protect-only workspace it keeps is not called unlisted.
+              discovered().contains(where: {
+                  $0.name == named && ProfileService.neverAWorkspace($0, confirmedOnly: false)
+              }),
               folderExists(named) else { return [] }
         let shown = ConfigSchema.displayText(named)
         return [DoctorRow(
