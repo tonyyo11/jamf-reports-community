@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class ChartsConfigStoreTests: XCTestCase {
 
-    private var root: URL!
+    private nonisolated(unsafe) var root: URL!
     private let profile = "jrc-charts-test"
 
     override func setUpWithError() throws {
