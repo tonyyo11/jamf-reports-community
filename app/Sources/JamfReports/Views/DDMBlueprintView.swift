@@ -884,7 +884,17 @@ private struct DDMUnreadableCard: View {
 #if DEBUG
 /// The card alone, for the state where the per-device read is down too (`.unreadable`).
 #Preview("DDM Blueprints: unreadable, card only") {
-    pagePreview(DDMUnreadableCard(retry: {}).padding(Theme.Metrics.cardPad))
+    pagePreview(DDMUnreadableCard(
+        commands: DDMBlueprintView.unreadableCommands(for: nil, profile: "acme"), retry: {})
+        .padding(Theme.Metrics.cardPad))
+}
+
+/// The note over the header strip when the computers file cannot be read: the two inventory
+/// counts are dashes, and this says why.
+#Preview("DDM Blueprints: inventory unreadable note") {
+    pagePreview(PartialReadBanner(
+        text: DDMBlueprintView.inventoryCountsNote(nil) ?? "", retry: {})
+        .padding(Theme.Metrics.cardPad))
 }
 
 /// The blueprint file is damaged and the declaration file reads: the page, as it draws in the

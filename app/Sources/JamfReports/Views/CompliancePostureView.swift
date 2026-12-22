@@ -941,8 +941,8 @@ struct ControlGapRow: View {
         baselines: DemoData.complianceBaselineResults))
 }
 /// A fleet with no devices and an unreadable config.yaml, on a store that is not the demo's (a
-/// demo store hides the collect banner too): the empty state, with no note about a proxy it does
-/// not draw. An empty profile name is one the writers refuse.
+/// demo store hides the collect banner too): the empty state, with the note that the baselines
+/// are not shown because the file cannot be read. An empty profile name is one the writers refuse.
 #Preview("Compliance Posture: empty fleet, config.yaml not readable") {
     let workspace = WorkspaceStore(demoMode: false)
     workspace.profile = ""
