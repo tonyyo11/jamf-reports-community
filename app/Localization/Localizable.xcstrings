@@ -190600,6 +190600,86 @@
         }
       }
     },
+    "in a folder a sync tool manages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in einem Ordner, den ein Synchronisierungstool verwaltet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en una carpeta que gestiona una herramienta de sincronización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dans un dossier géré par un outil de synchronisation"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in una cartella gestita da uno strumento di sincronizzazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期ツールが管理するフォルダ内"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "em uma pasta gerenciada por uma ferramenta de sincronização"
+          }
+        }
+      }
+    },
+    "in a shared workspace" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in einem geteilten Arbeitsbereich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en un espacio de trabajo compartido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dans un espace de travail partagé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in uno spazio di lavoro condiviso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有ワークスペース内"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "em um espaço de trabalho compartilhado"
+          }
+        }
+      }
+    },
     "in contact" : {
       "localizations" : {
         "de" : {
@@ -202796,6 +202876,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "levou %@"
+          }
+        }
+      }
+    },
+    "treated as shared while config.yaml cannot be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "als geteilt behandelt, solange config.yaml nicht gelesen werden kann"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tratado como compartido mientras no se pueda leer config.yaml"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "traité comme partagé tant que config.yaml est illisible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trattato come condiviso finché config.yaml non è leggibile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlを読み取れない間は共有として扱われている状態"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tratado como compartilhado enquanto config.yaml não puder ser lido"
           }
         }
       }
