@@ -365,10 +365,14 @@ final class ScheduledRunRecorderTests: XCTestCase {
         try FileManager.default.createSymbolicLink(
             at: logs.appendingPathComponent(name), withDestinationURL: outside)
 
-        let recorder = ScheduledRunRecorder(workspace: workspace, label: label, now: now)
-        recorder?.record("a line")
+        let recorder = try XCTUnwrap(
+            ScheduledRunRecorder(workspace: workspace, label: label, now: now))
+        recorder.record("a line")
 
         XCTAssertEqual(try String(contentsOf: outside, encoding: .utf8), "untouched")
+        XCTAssertTrue(
+            try String(contentsOf: recorder.logURL, encoding: .utf8).contains("a line"),
+            "the record is written in its place")
     }
 
     // MARK: - Stale status removal on write failure (Fix 5b)

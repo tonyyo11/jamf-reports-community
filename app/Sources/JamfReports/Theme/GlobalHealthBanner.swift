@@ -240,7 +240,8 @@ struct GlobalHealthBanner: View {
     ) -> Bool {
         !firstSightReview.isEmpty && sharedConfig.isEmpty && !automationFolderRefused
             && !scheduleStoreUnreadable && attention.isEmpty && freshness.isEmpty
-            && automation.isEmpty
+            // A linked-folder note is not in the headline, so it does not move the button.
+            && automation.allSatisfy { $0.kind == .warning }
     }
 
     /// The held keys' detail line, with the values waiting for review counted beside them.

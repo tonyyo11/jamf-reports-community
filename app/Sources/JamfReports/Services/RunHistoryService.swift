@@ -145,6 +145,19 @@ enum RunHistoryService {
                 && ProfileName.name(fromPathComponent: parts[0]).map(ProfileService.isValid) == true
                 && parts[1] == "automation"
                 && parts[2] == "logs"
+        } || roots.contains { isInLinkedWorkspaceLogs(resolved, under: $0) }
+    }
+
+    /// A workspace folder that is a link lists its logs where the link leads, outside `root`.
+    /// Only that link is followed: a linked `automation` or `logs` folder resolves elsewhere.
+    private static func isInLinkedWorkspaceLogs(_ resolved: URL, under root: URL) -> Bool {
+        let folder = resolved.deletingLastPathComponent().path
+        let workspaces = (try? ProfileService.rootEntries(of: root)) ?? []
+        return workspaces.contains { workspace in
+            ProfileName.name(fromPathComponent: workspace.lastPathComponent)
+                .map(ProfileService.isValid) == true
+                && workspace.resolvingSymlinksInPath()
+                    .appendingPathComponent("automation/logs").path == folder
         }
     }
 
