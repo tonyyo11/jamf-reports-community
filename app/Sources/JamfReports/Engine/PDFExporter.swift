@@ -87,8 +87,11 @@ final class PDFExporter {
         limits: PrintLimits = .standard,
         printStep: @escaping PrintStep = PDFExporter.modalPrintStep
     ) async throws -> Data {
-        try await Coordinator(paperSize: paperSize, limits: limits, printStep: printStep)
-            .render(htmlString: htmlString, baseURL: nil)
+        let coordinator = Coordinator(paperSize: paperSize, limits: limits, printStep: printStep)
+        // The coordinator lives until `render` returns; the compiler's lifetime check otherwise
+        // calls the weak capture in `render` always-nil, depending on an unrelated expression.
+        defer { withExtendedLifetime(coordinator) {} }
+        return try await coordinator.render(htmlString: htmlString, baseURL: nil)
     }
 
     /// WebKit reports a print as done when it stalls under load too, so the bytes it left are
