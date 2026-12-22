@@ -82,7 +82,7 @@ struct SchedulesView: View {
     /// With `schedules.json` unreadable the managed schedules list and the hand-built ones are
     /// unknown: a count of what is listed would read as the whole list, so none is given.
     nonisolated static func subtitle(
-        shown: Int, total: Int, enabled: Int, profiles: Int, handBuiltUnreadable: Bool = false
+        shown: Int, total: Int, enabled: Int, profiles: Int, handBuiltUnreadable: Bool
     ) -> String {
         if handBuiltUnreadable {
             return L("Hand-built schedules are not listed: schedules.json could not be read")

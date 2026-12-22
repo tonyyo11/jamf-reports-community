@@ -122,6 +122,9 @@ final class NotifyHeartbeatTests: XCTestCase {
         XCTAssertTrue(WebhookCapture.posted.isEmpty, "\(WebhookCapture.posted)")
         _ = await runTick(arguments: ["--tick"], environment: TickEnvironment(lock: lock))
         XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertFalse(
+            WebhookCapture.posted[0].contains("hand-built"),
+            "a wake that read its schedules says nothing about unread ones")
     }
 
     /// "Background item ran" on a wake that could not read `schedules.json` told the receiver

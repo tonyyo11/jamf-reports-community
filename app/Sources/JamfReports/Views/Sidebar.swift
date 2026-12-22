@@ -264,7 +264,7 @@ struct Sidebar: View {
     /// while the Generated part is visible, since it counts what that part lists.
     nonisolated static func badgeText(
         for item: Tab, trends: Int, reports: Int, schedules: Int, visibility: TabVisibility,
-        schedulesUnreadable: Bool = false
+        schedulesUnreadable: Bool
     ) -> String? {
         let count: Int
         switch item {

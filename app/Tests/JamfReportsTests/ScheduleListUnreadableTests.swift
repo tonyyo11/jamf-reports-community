@@ -82,7 +82,7 @@ final class ScheduleListUnreadableTests: XCTestCase {
     func testTheSubtitleDoesNotCountWhatItCannotRead() {
         XCTAssertEqual(
             SchedulesView.subtitle(
-                shown: 0, total: 0, enabled: 0, profiles: 0, handBuiltUnreadable: true),
+                shown: 2, total: 2, enabled: 2, profiles: 1, handBuiltUnreadable: true),
             "Hand-built schedules are not listed: schedules.json could not be read")
         XCTAssertEqual(
             SchedulesView.subtitle(
@@ -91,10 +91,10 @@ final class ScheduleListUnreadableTests: XCTestCase {
     }
 
     func testTheProfilePillsLeaveTheCountOutWhenTheListIsUnknown() {
-        XCTAssertEqual(SchedulesView.allPillText(count: 0, handBuiltUnreadable: true), "All")
+        XCTAssertEqual(SchedulesView.allPillText(count: 2, handBuiltUnreadable: true), "All")
         XCTAssertEqual(SchedulesView.allPillText(count: 3, handBuiltUnreadable: false), "All · 3")
         XCTAssertEqual(
-            SchedulesView.profilePillText(name: "alpha", count: 0, handBuiltUnreadable: true),
+            SchedulesView.profilePillText(name: "alpha", count: 2, handBuiltUnreadable: true),
             "alpha")
         XCTAssertEqual(
             SchedulesView.profilePillText(name: "alpha", count: 2, handBuiltUnreadable: false),
@@ -103,12 +103,12 @@ final class ScheduleListUnreadableTests: XCTestCase {
 
     func testTheAccessibilityLabelsDoNotCountWhenTheListIsUnknown() {
         XCTAssertEqual(
-            SchedulesView.showAllLabel(count: 0, handBuiltUnreadable: true), "Show all profiles")
+            SchedulesView.showAllLabel(count: 2, handBuiltUnreadable: true), "Show all profiles")
         XCTAssertEqual(
             SchedulesView.showAllLabel(count: 1, handBuiltUnreadable: false),
             "Show all profiles, 1 schedule")
         XCTAssertEqual(
-            SchedulesView.filterLabel(name: "alpha", count: 0, handBuiltUnreadable: true),
+            SchedulesView.filterLabel(name: "alpha", count: 2, handBuiltUnreadable: true),
             "Filter by alpha")
         XCTAssertEqual(
             SchedulesView.filterLabel(name: "alpha", count: 2, handBuiltUnreadable: false),
