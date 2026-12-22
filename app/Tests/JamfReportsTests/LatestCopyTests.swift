@@ -592,6 +592,30 @@ final class LatestCopyTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: copiedHTML, encoding: .utf8), "two html")
     }
 
+    /// Some shares give an entry a new file number when it is renamed. The same content moved
+    /// aside is the same copy: the number decides nothing.
+    func testANewFileNumberAfterTheMoveDoesNotStopTheCopy() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let renumber: @Sendable (URL, URL) -> Void = { _, aside in
+            let twin = aside.appendingPathExtension("twin")
+            try? FileManager.default.copyItem(at: aside, to: twin)
+            try? FileManager.default.removeItem(at: aside)
+            try? FileManager.default.moveItem(at: twin, to: aside)
+        }
+
+        var lines = Lines()
+        try await ReportEngine.$latestMovedAside.withValue(renumber) {
+            lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        XCTAssertEqual(latestWarnings(lines), [])
+        XCTAssertEqual(try String(contentsOf: copiedHTML, encoding: .utf8), "two html")
+        XCTAssertEqual(
+            try String(
+                contentsOf: latest.appendingPathComponent("jamf_report_latest-copy_csv/Devices.csv"),
+                encoding: .utf8), "d-two\n")
+    }
+
     func testACopyChangedWhileItIsCheckedIsPutBack() async throws {
         _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
         let edit: @Sendable (URL, URL) -> Void = { final, aside in

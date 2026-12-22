@@ -250,15 +250,16 @@ extension ReportEngine {
         trash(aside, replacing: final)
     }
 
-    /// The inode, size and modification time of `entry`, and of each entry in it for a folder;
-    /// nil when one of them cannot be read. A rename changes none of these.
+    /// The size and modification time of `entry`, and of each entry in it for a folder; nil
+    /// when one of them cannot be read. A rename changes neither. The file number is left out:
+    /// some shares give a new one on rename, and the list's hash says whose the entry is.
     private static func fileStamps(_ entry: URL) -> [String]? {
         func stamp(_ url: URL, _ name: String) -> String? {
             var info = stat()
             guard lstat(url.path, &info) == 0 else { return nil }
-            let time = info.st_mode & S_IFMT == S_IFDIR ? "" :
-                "\(info.st_size) \(info.st_mtimespec.tv_sec).\(info.st_mtimespec.tv_nsec)"
-            return "\(name) \(info.st_ino) \(time)"
+            guard info.st_mode & S_IFMT != S_IFDIR else { return "\(name)/" }
+            let time = info.st_mtimespec
+            return "\(name) \(info.st_size) \(time.tv_sec).\(time.tv_nsec)"
         }
         var info = stat()
         guard lstat(entry.path, &info) == 0, let own = stamp(entry, "") else { return nil }
