@@ -3,25 +3,23 @@ import XCTest
 
 /// A run through a linked workspaces folder, or a workspace folder linked inside a shared one,
 /// writes where a teammate could point it. The run goes on and says so.
+@MainActor
 final class LinkedRunGuardTests: XCTestCase {
     private final class Lines: @unchecked Sendable { var value: [String] = [] }
 
     private let fileManager = FileManager.default
     private var home: URL!
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    override func setUp() async throws {
         // Home-relative: the storage check reads a `Library/CloudStorage` path as a sync mount.
         home = fileManager.homeDirectoryForCurrentUser
             .appendingPathComponent("jrc-linkedrun-\(UUID().uuidString)", isDirectory: true)
         try fileManager.createDirectory(at: home, withIntermediateDirectories: true)
-        let top = home!
-        addTeardownBlock { try? FileManager.default.removeItem(at: top) }
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
-        try super.tearDownWithError()
+        try? fileManager.removeItem(at: home)
     }
 
     private func folder(_ path: String) throws -> URL {
