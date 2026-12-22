@@ -41,6 +41,41 @@ final class RunHistoryTailRedactionTests: XCTestCase {
             logTailText: "[info] the server said [partial] in its message"))
     }
 
+    private func log(_ name: String) throws -> URL {
+        let logs = root.appendingPathComponent("tailed/automation/logs", isDirectory: true)
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        return logs.appendingPathComponent(name)
+    }
+
+    func testALogThatCannotBeReadSaysSo() throws {
+        let file = try log("locked.log")
+        try Data("[info] started\n".utf8).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+
+        let lines = RunHistoryService.loadLog(file).map(\.text)
+
+        XCTAssertEqual(lines, ["[warn] this log could not be read"])
+    }
+
+    /// The last bytes of a log can start inside a character; the footer on its last line still
+    /// reads.
+    func testATailCutInsideACharacterStillReadsItsFooter() throws {
+        let footer = "[info] exit 0 after 5s outcome=ok\n"
+        for limit in [1024, 2048] {
+            let block = String(repeating: "é", count: limit)
+            var body = block + "\n" + footer
+            if (body.utf8.count - limit) % 2 == 0 { body = block + "a\n" + footer }
+            let file = try log("cut-\(limit).log")
+            try Data(body.utf8).write(to: file)
+
+            let exit = limit == 1024
+                ? RunHistoryService.parseLogTail(from: file).0
+                : LaunchAgentService.parseLogTail(from: file).exitCode
+
+            XCTAssertEqual(exit, 0, "\(limit)")
+        }
+    }
+
     func testTheTailOfALargeLogStartsAtItsFirstWholeLine() throws {
         let logs = root.appendingPathComponent("tailed/automation/logs", isDirectory: true)
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)

@@ -1090,6 +1090,7 @@ enum DiagnosticBundleService {
                 scopeIDs: { seeds[$0]?.scopeIDs ?? [] },
                 serverHosts: { seeds[$0]?.serverHosts ?? [] })
         }
+        if tail.truncated { content = BoundedFile.cutNotice + "\n" + content }
         guard (try? writeText(content, to: staging.appendingPathComponent(arcname))) != nil else {
             return [.skipped(path: arcname, reason: "could not stage log")]
         }
@@ -1146,6 +1147,7 @@ enum DiagnosticBundleService {
             var content = String(decoding: data, as: UTF8.self)
             // Same chain as LogRedactor.redactedForSharing, so shared and bundled logs match.
             if let redactor { content = redactor.redactText(LogRedactor.redact(content)) }
+            if tail.truncated { content = BoundedFile.cutNotice + "\n" + content }
             if (try? writeText(content, to: staging.appendingPathComponent(arcname))) == nil {
                 entries.append(.skipped(path: arcname, reason: "could not stage log"))
                 continue

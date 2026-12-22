@@ -981,7 +981,26 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         let staged = try String(
             contentsOf: staging.appendingPathComponent("legacy-cleanup.log"), encoding: .utf8)
         XCTAssertFalse(staged.contains("SECRETVALUE1234"), String(staged.prefix(80)))
-        XCTAssertTrue(staged.hasPrefix("yyyy"), String(staged.prefix(40)))
+        XCTAssertTrue(
+            staged.hasPrefix("[truncated — showing tail]\nyyyy"), String(staged.prefix(40)))
+    }
+
+    /// A cut tail with no whole line must not read as an empty log.
+    func testARunLogWithNoWholeLineInItsTailSaysItWasCut() throws {
+        let workspace = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace.root) }
+        let staging = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: staging) }
+        try Data(String(repeating: "y", count: 5 * 1024 * 1024 + 64).utf8)
+            .write(to: workspace.sources.logsDir.appendingPathComponent("long.log"))
+
+        _ = try DiagnosticBundleService.stageFiles(
+            sources: workspace.sources, into: staging,
+            redactor: DiagnosticRedactor(), options: .init(), now: Date())
+
+        let staged = try String(
+            contentsOf: staging.appendingPathComponent("logs/long.log"), encoding: .utf8)
+        XCTAssertEqual(staged, "[truncated — showing tail]\n")
     }
 
     /// The log is per Mac: every profile jamf-cli lists is seeded, with its server.

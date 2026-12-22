@@ -81,6 +81,10 @@ enum BoundedFile {
         }
     }
 
+    /// The line a reader puts before a tail `readTail` cut, so a cut log never reads as a short
+    /// or an empty one.
+    static let cutNotice = "[truncated — showing tail]"
+
     /// A tail `readTail` cut starts inside a line. A caller that redacts and shares it drops that
     /// line: a pattern cannot match a key cut in two (`en=<value>` from `token=<value>`).
     static func wholeLines(_ data: Data, truncated: Bool) -> Data {

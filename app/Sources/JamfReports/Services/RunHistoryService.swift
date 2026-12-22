@@ -91,7 +91,7 @@ enum RunHistoryService {
         // judged where the name leads.
         let maxBytes = 5 * 1024 * 1024
         guard let (data, truncated) = try? BoundedFile.readTail(url, limit: maxBytes) else {
-            return []
+            return [.init(timestamp: Date(), level: .warn, text: "[warn] this log could not be read")]
         }
         let whole = BoundedFile.wholeLines(data, truncated: truncated)
         guard let text = String(data: whole, encoding: .utf8) ??
@@ -99,7 +99,7 @@ enum RunHistoryService {
 
         var lines: [CLIBridge.LogLine] = []
         if truncated {
-            lines.append(.init(timestamp: Date(), level: .warn, text: "[truncated — showing tail]"))
+            lines.append(.init(timestamp: Date(), level: .warn, text: BoundedFile.cutNotice))
         }
         // Redact credential patterns before surfacing log lines to clipboard/file
         // exports or the Runs UI. jamf-cli should not echo secrets, but a future
@@ -214,7 +214,8 @@ enum RunHistoryService {
         guard let (data, _) = try? BoundedFile.readTail(url, limit: 1024) else {
             return (nil, nil, "")
         }
-        guard let text = String(data: data, encoding: .utf8) else { return (nil, nil, "") }
+        // Lossy: the cut can land inside a character, and the footer is on the last line.
+        let text = String(decoding: data, as: UTF8.self)
 
         // Exit code and duration come from the footer alone, never from a `\d+s` or an `exit N`
         // elsewhere in the tail: a cadence label in a `[skip] … not due` line once read as a

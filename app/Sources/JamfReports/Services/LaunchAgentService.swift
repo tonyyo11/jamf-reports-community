@@ -1131,7 +1131,8 @@ enum LaunchAgentService {
         guard let (data, _) = try? BoundedFile.readTail(url, limit: 2_048) else {
             return (nil, false, false)
         }
-        guard let text = String(data: data, encoding: .utf8) else { return (nil, false, false) }
+        // Lossy: the cut can land inside a character, and the footer is on the last line.
+        let text = String(decoding: data, as: UTF8.self)
 
         var hasFailureMarker = false
         var hasPartialMarker = false
