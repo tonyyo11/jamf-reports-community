@@ -356,7 +356,8 @@ extension OverviewView {
         guard !workspace.demoMode else { return DemoData.securityAgents }
         return OverviewLiveDataLoader.agents(
             live.agents, overFleet: overviewWholeFleetCount, edrAgentName: workspace.edrAgentName,
-            edrSeries: trendStore.currentPoints(metric: .edrAgent).map(\.value))
+            edrSeries: trendStore.currentPoints(metric: .edrAgent).map(\.value),
+            agentNames: workspace.agentMetrics.compactMap(\.agentName))
     }
 
     var recentRows: [RecentDeviceRow] {

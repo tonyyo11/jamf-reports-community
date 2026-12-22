@@ -192,10 +192,11 @@ struct ScoreFactorsCard: View {
     private func rows(_ factors: [SecurityScoreFactor]) -> some View {
         let scoring = Self.scoringWeight(
             factors, snapshot: snapshot, policy: workspace.securityPolicy)
+        let targets = SecurityScoreFactor.targetLabels(factors)
         return VStack(spacing: 6) {
             ForEach(factors, id: \.key) { factor in
                 ScoreFactorRow(
-                    label: Self.label(of: factor, snapshot: snapshot),
+                    label: Self.label(of: factor, snapshot: snapshot, targetLabels: targets),
                     status: Self.status(of: factor, snapshot: snapshot,
                                         policy: workspace.securityPolicy,
                                         format: percentFormat),
@@ -343,10 +344,13 @@ struct ScoreFactorsCard: View {
     /// The factor's name. With config.yaml or the data folder unread no stale rule was applied,
     /// so the checked-in row names none ("Checked in recently") rather than the default's. An
     /// unread `security` snapshot leaves the rule applied: the check-in share does not read it.
-    static func label(of factor: SecurityScoreFactor, snapshot: ScoreFactorsSnapshot) -> String {
+    static func label(
+        of factor: SecurityScoreFactor, snapshot: ScoreFactorsSnapshot,
+        targetLabels: [String: String] = [:]
+    ) -> String {
         factor.label(
             staleDays: snapshot.staleRuleApplied ? snapshot.staleDays : nil,
-            staleBasis: snapshot.staleBasis)
+            staleBasis: snapshot.staleBasis, targetLabels: targetLabels)
     }
 
     /// Today's share, or why the factor does not score.
@@ -499,9 +503,10 @@ private struct ScoreFactorAddMenu: View {
     let onAdd: (SecurityScoreFactor) -> Void
 
     var body: some View {
-        Menu {
+        let targets = SecurityScoreFactor.targetLabels(options)
+        return Menu {
             ForEach(options, id: \.key) { option in
-                Button(option.label()) { onAdd(option) }
+                Button(option.label(targetLabels: targets)) { onAdd(option) }
             }
         } label: {
             Label("Add factor", systemImage: "plus.circle")

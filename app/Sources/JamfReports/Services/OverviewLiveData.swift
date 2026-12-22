@@ -363,15 +363,20 @@ enum OverviewLiveDataLoader {
     /// every other agent none: no series, no direction.
     static func agents(
         _ agents: [SecurityAgent], overFleet fleet: Int,
-        edrAgentName: String? = nil, edrSeries: [Double] = []
+        edrAgentName: String? = nil, edrSeries: [Double] = [], agentNames: [String]? = nil
     ) -> [SecurityAgent] {
-        agents.map { agent in
+        // Numbered over the configured names, as Trends and the EDR picker number them, so an
+        // agent keeps its label when a name that sorts before it reports no value.
+        let labels = MetricLabelInputs.agentLabels(
+            edrAgentName: edrAgentName, agentNames: agentNames ?? agents.map(\.name))
+        return agents.map { agent in
             SecurityAgent(
                 name: agent.name, installed: agent.installed,
                 pct: SecurityAgentCoverage.percent(installed: agent.installed, fleet: fleet)
                     ?? agent.pct,
                 column: agent.column,
-                trend: agent.name == edrAgentName ? trend(of: edrSeries) : nil)
+                trend: agent.name == edrAgentName ? trend(of: edrSeries) : nil,
+                shownName: labels[agent.name])
         }
     }
 

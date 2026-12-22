@@ -297,7 +297,7 @@ struct SecurityAgent: Identifiable, Sendable {
     let name: String
     /// `name` and `column` come from config.yaml, so a screen shows them capped and cleaned like
     /// any file text; `name` stays as written for identity.
-    var displayName: String { ConfigSchema.displayText(name) }
+    var displayName: String { shownName ?? ConfigSchema.displayText(name) }
     var displayColumn: String { ConfigSchema.displayText(column) }
     let installed: Int
     let pct: Double
@@ -305,6 +305,9 @@ struct SecurityAgent: Identifiable, Sendable {
     /// Direction of the agent's coverage over the summary series; nil when no series exists
     /// to say (only the first configured agent's coverage is recorded day by day).
     let trend: Trend?
+    /// The name numbered against the other agents' (`MetricLabelInputs.agentLabels`), so two
+    /// names that read alike once cut are two different cards; nil shows `name` cut and cleaned.
+    var shownName: String? = nil
 
     /// Below 80% an agent is at risk: its bar reads warn and its card says so in words.
     /// One rule for both, so the bar and the flag agree; no config key sets it.

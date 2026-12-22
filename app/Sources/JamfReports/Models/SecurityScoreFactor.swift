@@ -105,9 +105,21 @@ struct SecurityScoreFactor: Sendable, Hashable {
 
     // MARK: Labels
 
+    /// The text for each mSCP baseline and agent name among `factors`, keyed by the name, with
+    /// names that read alike once cut told apart by " (2)", " (3)" in list order. A screen that
+    /// lists factors passes it to `label` so two cut names are not two identical rows.
+    static func targetLabels(_ factors: [SecurityScoreFactor]) -> [String: String] {
+        ConfigSchema.distinctDisplayTexts(factors.compactMap(\.target))
+    }
+
     /// The factor's name on screens and in reports. `staleDays` names the check-in window and
-    /// `staleBasis` the dates it counts.
-    func label(staleDays: Int? = nil, staleBasis: [StaleBasis] = StaleBasis.default) -> String {
+    /// `staleBasis` the dates it counts; `targetLabels` (see `targetLabels(_:)`) numbers a name
+    /// that reads like another's, and a name it lacks is shown cut and cleaned.
+    func label(
+        staleDays: Int? = nil, staleBasis: [StaleBasis] = StaleBasis.default,
+        targetLabels: [String: String] = [:]
+    ) -> String {
+        let shown: (String) -> String = { targetLabels[$0] ?? ConfigSchema.displayText($0) }
         switch kind {
         case .fileVault: return L("FileVault")
         case .sip: return L("SIP")
@@ -121,9 +133,8 @@ struct SecurityScoreFactor: Sendable, Hashable {
         case .checkedIn:
             return staleDays.map { StaleRule(days: $0, basis: staleBasis).checkedInLabel() }
                 ?? L("Checked in recently")
-        case .mscp: return target.map { L("mSCP: \(ConfigSchema.displayText($0))") }
-            ?? L("mSCP baseline")
-        case .agent: return L("\(target.map(ConfigSchema.displayText) ?? L("Agent")) connected")
+        case .mscp: return target.map { L("mSCP: \(shown($0))") } ?? L("mSCP baseline")
+        case .agent: return L("\(target.map(shown) ?? L("Agent")) connected")
         }
     }
 
