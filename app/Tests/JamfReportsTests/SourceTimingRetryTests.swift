@@ -99,7 +99,8 @@ final class SourceTimingRetryTests: XCTestCase {
         let huge = "no answer to GET /JSSResource/restrictedsoftware after 999999s; "
             + "sending it again in 999999s (retry 1 of 2)"
         let result = parse(Self.request, huge, huge, huge)
-        XCTAssertLessThanOrEqual(result.calls[0].retryWaitMs ?? 0, 24 * 3600 * 1000)
+        XCTAssertEqual(result.calls[0].retryWaitMs, SourceTimingParser.maxWaitMs,
+                       "the wait is read and held at the cap, not left out")
     }
     func testASecondRequestOnTheSamePathGetsTheNoticeNotTheAnsweredFirst() {
         let result = parse(
@@ -116,6 +117,7 @@ final class SourceTimingRetryTests: XCTestCase {
             Self.request, "<-- HTTP/1.0 200 OK (4ms, resp 32 B)", Self.notice1)
         XCTAssertNil(result.calls[0].retry, "the call was answered before the notice")
         XCTAssertEqual(result.droppedLines, 1)
+        XCTAssertNil(result.retriedCalls, "a retry was seen but not tied to a call: not zero")
     }
 
     /// The captured paged read: the request line has `?page=1&page-size=5`, the notice names the
@@ -139,6 +141,24 @@ final class SourceTimingRetryTests: XCTestCase {
             "no answer to GET /api/v1/scripts after 10s; sending it again in 5s (retry 1 of 2)")
         XCTAssertTrue(result.calls.allSatisfy { $0.retry == nil })
         XCTAssertEqual(result.droppedLines, 1, "an unattributed retry is counted as unread")
+        XCTAssertNil(result.retriedCalls, "a retry was seen but not tied to a call: not zero")
+    }
+
+    /// A response that blanks the open paths leaves a request whose address is unknown, and it
+    /// may be the one the notice names, so a new request on that path does not take the notice.
+    func testANoticeWaitsOutAnOpenRequestWhoseAddressIsUnknown() {
+        let result = parse(
+            "--> GET http://jss.example.test/api/v1/a", "--> GET http://jss.example.test/api/v1/b",
+            "<-- HTTP/1.0 200 OK (4ms, resp 32 B)", "--> GET http://jss.example.test/api/v1/a",
+            "no answer to GET /api/v1/a after 10s; sending it again in 5s (retry 1 of 2)")
+        XCTAssertTrue(result.calls.allSatisfy { $0.retry == nil })
+        XCTAssertEqual(result.droppedLines, 1)
+        XCTAssertNil(result.retriedCalls)
+    }
+
+    func testARetryThatMatchedStillCountsWhenNothingIsUnmatched() {
+        let result = parse(Self.request, Self.notice1, "<-- HTTP/1.0 200 OK (6ms, resp 32 B)")
+        XCTAssertEqual(result.retriedCalls, 1)
     }
 
     func testAResponseThatBlanksTheOpenPathsLeavesALaterNoticeUnattached() {

@@ -171,8 +171,11 @@ Cloud's direct commands keep their 60 s whole-request limit. Four things the app
 - A request that never answers still ends with exit 1 and the error `the server did not answer in
   time: ... timeout awaiting response headers after 2m0s`, so `FailureCause.serverTimeoutMarker`
   still matches. A read that answers on a later attempt exits 0.
-- The app runs every child with the defaults: `CLIBridge.jamfCLIAllowedEnvKeys` passes only the
-  proxy variables, so a `JAMF_CLI_TIMEOUT` in the user's shell never reaches it.
+- `CLIBridge.jamfCLIAllowedEnvKeys` passes only the proxy variables, so a `JAMF_CLI_TIMEOUT` in
+  the user's shell never reaches a child. The app sets one thing itself: `JAMF_CLI_TIMEOUT_RETRIES=0`
+  on a child whose own limit is under 375 s (`CLIBridge.limiting(retriesFor:in:)`), so a kill at
+  180 s never lands in the middle of a retry; a collect kind, a backup and a call with no limit keep
+  jamf-cli's two.
 
 The app's limits against 375 s: the 60 min collect kind limit and the 2 h backup limit are far
 above it, and the 60 s probes (`ConnectionCheck`, `JamfCLIProbe`, the token probe, the Security
