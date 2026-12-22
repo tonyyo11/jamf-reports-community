@@ -301,6 +301,20 @@ final class GenerateSheetStateTests: XCTestCase {
         XCTAssertEqual(idle.generate, "Generate")
     }
 
+    /// The footer buttons take their labels from `footerTitles`, once each: a title typed into
+    /// the view brings back the second "Running…". The view cannot be built here, so the source
+    /// is read.
+    func testTheFooterButtonsTakeTheirTitlesFromFooterTitles() throws {
+        let view = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/GenerateSheet.swift")
+        let text = try String(contentsOf: view, encoding: .utf8)
+        for part in ["dismiss", "generate"] {
+            let call = "GenerateSheetState.footerTitles(isRunning: state.isRunning).\(part)"
+            XCTAssertEqual(text.components(separatedBy: call).count - 1, 1, call)
+        }
+    }
+
     func testAnAuditThatExitsZeroEndsWithAnOkLine() {
         let line = GenerateSheetState.auditResultLine(exitCode: 0)
         XCTAssertEqual(line.level, .ok)
