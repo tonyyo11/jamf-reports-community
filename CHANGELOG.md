@@ -335,6 +335,8 @@ versions in this repository map to git tags.
 - Run History shows the log of a workspace whose folder is a link, instead of an empty one.
 - Shared logs hide the whole profile name on a plan line, even one that contains the line's own words.
 - Adding a workspace under a linked workspaces folder now says why it cannot and where to choose another folder.
+- A report saved under another of its names (`computers-list`, `device_compliance`, `inventory_summary`, the patch and update failure scans) is now read from the same file by the daily summary, the workbook, the HTML report and the stale-recount, the newest across the names. Before, the HTML report could show an older failure list as current after a clean scan, and the summary could take a figure from an earlier day; a newest file that cannot be read is now said, not skipped for an older one.
+- The Check-in Health list keeps, for a Mac on two rows, the row that checked in last, as the HTML report's list does; it kept the first.
 - A workspace named like a run marker (partial, warn, error) no longer removes that marker from shared logs.
 - Shared logs, diagnostic bundles and check output hide the organisation in a cloud folder's name and a home folder outside /Users.
 - The diagnostic bundle keeps both of two files whose names are redacted to the same words.

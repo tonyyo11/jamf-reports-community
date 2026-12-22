@@ -264,27 +264,28 @@ extension HtmlReport {
         func scanRows(_ label: String, _ kinds: [String], scan: String) -> [[String: Any]] {
             var unreadable = false
             defer { if unreadable { inputs.unreadableFailureScans.append(scan) } }
-            for kind in kinds {
-                guard let url = newestSnapshotURL(kind: kind) else { continue }
-                guard let data = BoundedFile.readNewestSnapshotLogged(
-                        url, kind: [kind], inside: dataDir),
-                      let object = try? JSONSerialization.jsonObject(
-                        with: data, options: .fragmentsAllowed)
-                else { unreadable = true; continue }
-                // The app writes `[]` for a clean scan, so `null` is a damaged file, not no failures.
-                guard let parsed = object as? [[String: Any]] else { unreadable = true; continue }
-                guard !parsed.isEmpty else { continue }
-                sources.append(
-                    .init(label: label, kind: kind, date: FileManager.snapshotDate(of: url)))
-                return parsed
-            }
-            return []
+            // The newest file of any spelling is the scan, the workbook's pick: an older
+            // spelling's failure list is not today's when today's scan is a clean `[]`.
+            guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir)
+            else { return [] }
+            guard let data = BoundedFile.readNewestSnapshotLogged(
+                    url, kind: kinds, inside: dataDir),
+                  let object = try? JSONSerialization.jsonObject(
+                    with: data, options: .fragmentsAllowed)
+            else { unreadable = true; return [] }
+            // The app writes `[]` for a clean scan, so `null` is a damaged file, not no failures.
+            guard let parsed = object as? [[String: Any]] else { unreadable = true; return [] }
+            guard !parsed.isEmpty else { return [] }
+            sources.append(.init(
+                label: label, kind: CoreDashboard.spelling(of: url, in: kinds) ?? kinds[0],
+                date: FileManager.snapshotDate(of: url)))
+            return parsed
         }
         inputs.patchFailures = scanRows(
-            "Patch device failures", ["patch-device-failures", "patch-failures"], scan: "patch")
+            "Patch device failures", CoreDashboard.patchFailureKinds, scan: "patch")
         inputs.updateFailures = Self.updateFailureRows(
             from: scanRows(
-                "Update device failures", ["update-device-failures", "update-failures"],
+                "Update device failures", CoreDashboard.updateFailureKinds,
                 scan: "update"))
         let auditKinds = ["audit-findings", "audit"]
         inputs.auditFindings = rows("Audit", auditKinds)

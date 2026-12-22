@@ -104,10 +104,9 @@ extension SummaryScopeRun {
     /// with the switch off, which reads nothing.
     static func screen(scope: FleetScope, dataDir: URL, securityTotal: Int?) -> SummaryScopeRun? {
         guard scope.excludesUnmanaged else { return nil }
-        let inventory = ["inventory-summary", "inventory_summary"].lazy
-            .compactMap { try? ReportEngine.loadLatestSnapshotData(kind: $0, dataDir: dataDir) }
-            .compactMap { try? JSONDecoder().decode(
-                [InventorySummaryRow].self, from: $0.nullAsEmptyList) }.first
+        let inventory = newestData(CoreDashboard.inventorySummaryKinds, in: dataDir).flatMap {
+            try? JSONDecoder().decode([InventorySummaryRow].self, from: $0.nullAsEmptyList)
+        }
         return SummaryScopeRun(
             scope: scope, keys: keys(scope: scope, dataDir: dataDir), securityTotal: securityTotal,
             inventory: inventory, overview: overviewRows(dataDir: dataDir))
@@ -160,9 +159,13 @@ extension SummaryScopeRun {
     /// The rows of the newest snapshot of `kinds` of any age, by the pick the workbook makes
     /// (`CoreDashboard.newestSnapshot`); nil when none could be read.
     private static func newestRows(_ kinds: [String], in dataDir: URL) -> [[String: Any]]? {
+        ReportEngine.snapshotRows(newestData(kinds, in: dataDir))
+    }
+
+    /// The bytes of that pick; an unreadable newest file is nil, never an older spelling's file.
+    private static func newestData(_ kinds: [String], in dataDir: URL) -> Data? {
         CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir).flatMap {
-            ReportEngine.snapshotRows(
-                BoundedFile.readNewestSnapshotLogged($0, kind: kinds, inside: dataDir))
+            BoundedFile.readNewestSnapshotLogged($0, kind: kinds, inside: dataDir)
         }
     }
 

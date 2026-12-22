@@ -157,6 +157,7 @@ final class ContactGapReportsTests: XCTestCase {
         let dated = try dashboard(
             "", computers: computers + [placeholder], moreCompliance: [complianceRow(5, days: 2)])
         try dated.writeCheckinHealth()
+        XCTAssertFalse(try detail(dated).isEmpty, "set up: the list is written, with the others")
         XCTAssertNil(try detail(dated).first { $0["Name"] == "Mac-5" })
     }
 
@@ -166,6 +167,26 @@ final class ContactGapReportsTests: XCTestCase {
         let dash = try dashboard("", computers: computers + [twice])
         try dash.writeCheckinHealth()
         XCTAssertEqual(try detail(dash).compactMap { $0["Name"] }, ["Mac-2", "Mac-3", "Mac-4"])
+    }
+
+    /// Of two rows of one Mac the list keeps the one that checked in last, as the HTML report's
+    /// list does: the rows of a Mac share the merged dates, so the choice is made from each row's
+    /// own, and two identical rows could not tell which was kept.
+    func testCheckInHealthKeepsTheRowThatCheckedInLastOfAMacOnTwoRows() throws {
+        func named(_ name: String, checkIn: Double) -> [String: Any] {
+            var row = computer(2, checkIn: checkIn, inventory: checkIn, contact: 1)
+            var general = row["general"] as? [String: Any] ?? [:]
+            general["name"] = name
+            row["general"] = general
+            return row
+        }
+        let rows = [computers[0], named("Mac-2-older", checkIn: 40),
+                    named("Mac-2-newer", checkIn: 25), computers[2], computers[3]]
+        let dash = try dashboard("", computers: rows)
+        try dash.writeCheckinHealth()
+        let names = try detail(dash).compactMap { $0["Name"] }
+        XCTAssertTrue(names.contains("Mac-2-newer"), "\(names)")
+        XCTAssertFalse(names.contains("Mac-2-older"), "\(names)")
     }
 
     func testCheckInHealthListsTheMacsWithTheirThreeDatesAndTheGap() throws {

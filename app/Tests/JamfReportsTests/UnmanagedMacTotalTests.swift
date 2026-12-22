@@ -142,9 +142,27 @@ final class UnmanagedMacTotalTests: XCTestCase {
         let later = FleetScopeWorkspace.day.addingTimeInterval(86_400)
         try fixture.write("computers-list", rows: [], day: later)
         try fixture.write("device_compliance", rows: [], day: later)
-        let after = SummaryScopeRun.screen(
-            scope: Self.on, dataDir: fixture.dataDir, securityTotal: 30)?.keys
-        XCTAssertEqual(after?.macCount ?? 0, 0, "the empty newest lists are the answer")
+        let after = try XCTUnwrap(
+            SummaryScopeRun.screen(
+                scope: Self.on, dataDir: fixture.dataDir, securityTotal: 30)?.keys,
+            "the keys are built, from the empty lists, not left out")
+        XCTAssertEqual(after.macCount, 0, "the empty newest lists are the answer")
+    }
+
+    /// The HTML report reads the same pick: its keys come from the newest list of either
+    /// spelling, an empty one included, as the screens' do.
+    func testTheReportsScopeKeysReadTheNewestSnapshotOfEitherSpellingEvenWhenItIsEmpty() throws {
+        let (older, olderInputs) = try fixture.inputs()
+        let before = try XCTUnwrap(older.makeScopeRun(olderInputs)?.keys)
+        XCTAssertGreaterThan(before.macCount, 0, "set up: the older files list Macs")
+        let later = FleetScopeWorkspace.day.addingTimeInterval(86_400)
+        try fixture.write("computers-list", rows: [], day: later)
+        try fixture.write("device_compliance", rows: [], day: later)
+        let (report, inputs) = try fixture.inputs()
+        let after = try XCTUnwrap(
+            report.makeScopeRun(inputs)?.keys,
+            "the keys are built, from the empty lists, not left out")
+        XCTAssertEqual(after.macCount, 0, "the empty newest lists are the answer")
     }
 
     func testTheSummaryAndTheScreenChooseOneAggregateAndBase() throws {

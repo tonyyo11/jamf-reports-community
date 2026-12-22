@@ -643,7 +643,7 @@ struct CoreDashboard: Sendable {
     // Source: `jamf-cli pro report patch-status --scan-failures --output json`
 
     func writePatchFailures() throws {
-        let names = ["patch-device-failures", "patch_device_failures"]
+        let names = Self.patchFailureKinds
         // The app writes `[]` for a clean scan, so `null` is a damaged file, as is any other
         // shape.
         guard let raw = try loadScan(names: names), raw is [[String: Any]] else {
@@ -653,7 +653,7 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Patch Failures"),
                                       subtitle: snapshotSubtitle(
-                                          names: ["patch-device-failures", "patch_device_failures"],
+                                          names: Self.patchFailureKinds,
                                           generated: ts),
                                       ncols: 8,
                                       scope: wholeFleetSheetNote(["Patch Failures"]))
@@ -756,7 +756,7 @@ struct CoreDashboard: Sendable {
     // Source: `jamf-cli pro report update-status --scan-failures --output json`
 
     func writeUpdateFailures() throws {
-        let names = ["update-device-failures", "update_device_failures"]
+        let names = Self.updateFailureKinds
         guard let raw = try loadScan(names: names), Self.isUpdateScan(raw) else {
             try failUnreadableScan("Update Failures", names: names, ncols: 8)
         }
@@ -764,7 +764,7 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Update Failures"),
                                       subtitle: snapshotSubtitle(
-                                          names: ["update-device-failures", "update_device_failures"],
+                                          names: Self.updateFailureKinds,
                                           generated: ts),
                                       ncols: 8,
                                       scope: wholeFleetSheetNote(["Update Failures"]))
@@ -883,7 +883,7 @@ struct CoreDashboard: Sendable {
     // Shape: [{model, os_version, count}] sorted descending by count.
 
     func writeInventorySummary() throws {
-        let raw = try loadLatestJSON(names: ["inventory-summary", "inventory_summary"])
+        let raw = try loadLatestJSON(names: Self.inventorySummaryKinds)
         let ws = workbook.addSheet("Inventory Summary")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Inventory Summary"),
@@ -1380,7 +1380,7 @@ struct CoreDashboard: Sendable {
     // Source: inventory-summary [{model, os_version, count}], aggregated by model.
 
     func writeHardwareModels() throws {
-        let raw = try loadLatestJSON(names: ["inventory-summary", "inventory_summary"])
+        let raw = try loadLatestJSON(names: Self.inventorySummaryKinds)
         let items = (raw as? [[String: Any]]) ?? []
         guard !items.isEmpty else {
             throw CoreDashboardError.noCachedData(names: ["inventory-summary"])
@@ -1713,13 +1713,14 @@ struct CoreDashboard: Sendable {
         }
         // One row per Mac, as the HTML list has it: two rows of a Mac read the same merged
         // dates, so they would list it twice.
+        // The row that checked in last stays, aged from the row's own dates as the HTML list does:
+        // the rows of one Mac share the merged dates, which would tie them and keep the first.
         let onePerMac = found.onePerMac(computers) { item in
-            let facts = found.facts(of: item)
+            let own = ComputerDates(item: item)
             return overdueRule.age(
                 of: StaleInputs(
-                    checkInDays: facts.checkInDays, checkIn: facts.dates.checkIn,
-                    inventory: facts.dates.inventory, contact: facts.dates.contact,
-                    carriesDates: true),
+                    checkInDays: nil, checkIn: own.checkIn, inventory: own.inventory,
+                    contact: own.contact, carriesDates: true),
                 now: now)
         }.map(\.item)
         let entries: [Entry] = onePerMac.compactMap { item in

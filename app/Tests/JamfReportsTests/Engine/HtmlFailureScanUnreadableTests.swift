@@ -6,7 +6,9 @@ import XCTest
 /// scan, so a saved `null` is not one.
 @MainActor
 final class HtmlFailureScanUnreadableTests: XCTestCase {
-    private func report(_ files: [String: String]) throws -> HtmlReport {
+    private func report(
+        _ files: [String: String], stamps: [String: String] = [:]
+    ) throws -> HtmlReport {
         let dataDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("HtmlScanUnreadable-\(UUID().uuidString)", isDirectory: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: dataDir) }
@@ -14,7 +16,8 @@ final class HtmlFailureScanUnreadableTests: XCTestCase {
             let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try text.write(
-                to: folder.appendingPathComponent("\(kind)_2026-12-20T060000.json"),
+                to: folder.appendingPathComponent(
+                    "\(kind)_\(stamps[kind] ?? "2026-12-20T060000").json"),
                 atomically: true, encoding: .utf8)
         }
         return HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
@@ -76,14 +79,26 @@ final class HtmlFailureScanUnreadableTests: XCTestCase {
         XCTAssertEqual(inputs.unreadableFailureScans, ["update"])
     }
 
-    /// An unreadable file is named even when another file of the same scan holds rows.
-    func testAnUnreadableFileIsNamedBesideRowsFromAnotherOfTheSameScan() throws {
-        let report = try report([
-            "patch-device-failures": "not json",
-            "patch-failures": #"[{"device": "Mac-9", "serial": "S9", "policy": "Edge"}]"#,
-        ])
+    /// The newest file of the scan, whichever spelling, is the answer: when it cannot be read it
+    /// is named and an older spelling's rows are not shown as today's.
+    func testAnUnreadableNewestFileIsNamedAndAnOlderSpellingsRowsAreNotShown() throws {
+        let report = try report(
+            ["patch-device-failures": "not json",
+             "patch_device_failures": #"[{"device": "Mac-9", "serial": "S9", "policy": "Edge"}]"#],
+            stamps: ["patch_device_failures": "2026-12-19T060000"])
         let inputs = report.loadInputs(for: [.recentFailures])
         XCTAssertEqual(inputs.unreadableFailureScans, ["patch"])
+        XCTAssertTrue(inputs.patchFailures.isEmpty)
+    }
+
+    /// An unreadable older file does not shadow the newest spelling's rows.
+    func testAnUnreadableOlderFileDoesNotHideTheNewestSpellingsRows() throws {
+        let report = try report(
+            ["patch-device-failures": "not json",
+             "patch_device_failures": #"[{"device": "Mac-9", "serial": "S9", "policy": "Edge"}]"#],
+            stamps: ["patch-device-failures": "2026-12-19T060000"])
+        let inputs = report.loadInputs(for: [.recentFailures])
+        XCTAssertTrue(inputs.unreadableFailureScans.isEmpty)
         XCTAssertEqual(inputs.patchFailures.count, 1)
     }
 

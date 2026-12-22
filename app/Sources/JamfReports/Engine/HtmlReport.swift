@@ -913,9 +913,13 @@ struct HtmlReport: Sendable {
         return try? JSONSerialization.jsonObject(with: data)
     }
 
-    func loadJSONData(kind: String) -> Data? {
-        newestSnapshotURL(kind: kind).flatMap {
-            BoundedFile.readNewestSnapshotLogged($0, kind: [kind], inside: dataDir)
+    func loadJSONData(kind: String) -> Data? { loadJSONData(kinds: [kind]) }
+
+    /// The newest file of `kinds` (whichever spelling), the one the workbook reads. A newest file
+    /// that cannot be read is the answer: no older spelling's file stands in for it.
+    func loadJSONData(kinds: [String]) -> Data? {
+        CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir).flatMap {
+            BoundedFile.readNewestSnapshotLogged($0, kind: kinds, inside: dataDir)
         }
     }
 

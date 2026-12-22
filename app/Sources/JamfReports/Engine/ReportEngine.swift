@@ -6210,11 +6210,6 @@ struct ReportEngine: Sendable {
         maxCacheAgeHours: Int = 0,
         now: Date = Date()
     ) throws -> URL {
-        let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
-        let fm = FileManager.default
-        guard let files = FileManager.snapshotFolderEntries(in: dir), !files.isEmpty else {
-            throw ReportEngineError.snapshotParseError(kind)
-        }
         // Order and age snapshots by the timestamp encoded in the FILENAME
         // (mtime fallback for non-canonical names), matching newestSnapshotFile
         // and the chart/drift builders. On synced storage (iCloud/SharePoint)
@@ -6228,9 +6223,12 @@ struct ReportEngine: Sendable {
         // here: it carries the SAME filename stamp as its original, so ordering
         // alone resolves the tie by directory-enumeration order and can return
         // the copy — and this picker feeds the day's summary.json.
-        let newest = FileManager.newestSnapshot(
-            among: files.filter { $0.pathExtension == "json" })
-        guard let url = newest else {
+        // The pick is the workbook's and the HTML report's (`CoreDashboard.newestSnapshot`): the
+        // newest file across every spelling the report is saved under and both layouts, so a
+        // kind saved as `computers-list` by one jamf-cli and `computers` by another is one pick.
+        guard let url = CoreDashboard.newestSnapshot(
+            names: CoreDashboard.spellings(of: kind), dataDir: dataDir)
+        else {
             throw ReportEngineError.snapshotParseError(kind)
         }
         try requireWithinCacheAge(url, kind: kind, maxCacheAgeHours: maxCacheAgeHours, now: now)
