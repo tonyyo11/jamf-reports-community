@@ -1494,11 +1494,24 @@ struct CoreDashboard: Sendable {
     // MARK: - Audit Summary
     // Source: `jamf-cli pro audit --output json`
 
+    /// The Platform checks' rows for the Audit Summary tab. No snapshot of them is `rows == nil`
+    /// and the tab's note; one that is there and cannot be read (`null`, truncated) is the same
+    /// note, with the error kept for the tab to throw once it is written, so the run is partial.
+    private func platformAuditRead() -> (rows: [[String: Any]]?, unreadable: Error?) {
+        guard includesPlatformAudit else { return (nil, nil) }
+        do {
+            return (try loadLatestJSON(names: [ReportEngine.platformAuditKind]) as? [[String: Any]],
+                    nil)
+        } catch is SheetSkippable {
+            return (nil, nil)
+        } catch {
+            return (nil, error)
+        }
+    }
+
     func writeAuditSummary() throws {
         let raw = try loadLatestJSON(names: ["audit"])
-        let platform = includesPlatformAudit
-            ? (try? loadLatestJSON(names: [ReportEngine.platformAuditKind])) as? [[String: Any]]
-            : nil
+        let (platform, platformUnreadable) = platformAuditRead()
         // `null` and a truncated file already threw above; an object or a list that is not rows
         // is a file nobody can read, said on the tab, not an audit that found nothing.
         let auditRows = raw as? [[String: Any]]
@@ -1543,6 +1556,7 @@ struct CoreDashboard: Sendable {
                 ws.write(stamp.note, row: row + 1, col: 0, format: .cell)
             }
         }
+        if let platformUnreadable { throw platformUnreadable }
     }
 
     // MARK: - Group Hygiene

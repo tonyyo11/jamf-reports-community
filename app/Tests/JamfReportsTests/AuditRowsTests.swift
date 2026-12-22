@@ -284,16 +284,25 @@ final class PlatformAuditReadTests: XCTestCase {
         return report.loadInputs(for: Set(SectionID.allCases))
     }
 
-    private func auditSheet() throws -> [String] {
+    /// The Audit Summary tab's text and what writing it threw, if anything.
+    private func auditSheetWrite() throws -> (cells: [String], error: Error?) {
         let workbook = Workbook()
         let dash = CoreDashboard(
             config: try config(), dataDir: dataDir, workbook: workbook,
             includesPlatformAudit: AuditRows.includesPlatform(
                 config: try config(), workspace: workspace))
-        try dash.writeAuditSummary()
-        return (workbook.sheet(named: "Audit Summary")?.dedupedCells ?? []).compactMap {
+        var thrown: Error?
+        do { try dash.writeAuditSummary() } catch { thrown = error }
+        let cells = (workbook.sheet(named: "Audit Summary")?.dedupedCells ?? []).compactMap {
             if case let .string(text) = $0.value { return text } else { return nil }
         }
+        return (cells, thrown)
+    }
+
+    private func auditSheet() throws -> [String] {
+        let written = try auditSheetWrite()
+        XCTAssertNil(written.error, "the tab was written without a failure")
+        return written.cells
     }
 
     func testThePairedWorkspaceTakesThePlatformChecks() throws {
@@ -313,18 +322,43 @@ final class PlatformAuditReadTests: XCTestCase {
         XCTAssertFalse(try auditSheet().contains(AuditRows.platformNotReadNote))
     }
 
-    /// The Platform audit's empty answer is `[]`. A saved `null` is a file nobody can read, so it
-    /// is said as not read in the HTML report and the workbook, never as the checks all passing.
-    func testASavedNullIsNotTheChecksAllPassing() throws {
+    private func saveRaw(_ text: String) throws {
         let dir = dataDir.appendingPathComponent(ReportEngine.platformAuditKind, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try Data("null".utf8).write(to: dir.appendingPathComponent(
+        try Data(text.utf8).write(to: dir.appendingPathComponent(
             "\(ReportEngine.platformAuditKind)_20261201T060000.json"))
+    }
+
+    /// The Platform audit's empty answer is `[]`. A saved `null` is a file nobody can read, so it
+    /// is said as not read in the HTML report and the workbook, never as the checks all passing.
+    /// The workbook writes the tab with the note and then fails the sheet, so the run is partial
+    /// (decision log 2026-12-22); no snapshot at all keeps the note and fails nothing.
+    func testASavedNullIsNotTheChecksAllPassing() throws {
+        try saveRaw("null")
         let inputs = try htmlInputs()
         XCTAssertTrue(inputs.platformAuditNotRead)
         XCTAssertNil(inputs.platformAuditStamp)
         XCTAssertEqual(inputs.auditFindings.count, 1)
-        XCTAssertTrue(try auditSheet().contains(AuditRows.platformNotReadNote))
+        let written = try auditSheetWrite()
+        XCTAssertTrue(written.cells.contains(AuditRows.platformNotReadNote))
+        XCTAssertTrue(written.cells.contains("No FileVault"), "the main findings are in the tab")
+        let error = try XCTUnwrap(written.error, "the sheet fails, so the run is partial")
+        XCTAssertFalse(error is SheetSkippable, "\(error)")
+    }
+
+    func testATruncatedSnapshotWritesTheTabThenFailsTheSheet() throws {
+        try saveRaw(#"[{"name": "Empty platform sc"#)
+        let written = try auditSheetWrite()
+        XCTAssertTrue(written.cells.contains(AuditRows.platformNotReadNote))
+        XCTAssertTrue(written.cells.contains("No FileVault"))
+        let error = try XCTUnwrap(written.error)
+        XCTAssertFalse(error is SheetSkippable, "\(error)")
+    }
+
+    func testAMissingSnapshotFailsNothing() throws {
+        let written = try auditSheetWrite()
+        XCTAssertNil(written.error)
+        XCTAssertTrue(written.cells.contains(AuditRows.platformNotReadNote))
     }
 
     func testPlatformRowsJoinTheFindings() throws {
