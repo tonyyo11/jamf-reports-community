@@ -46,6 +46,15 @@ enum BinaryMissing {
         managed(managedState) == false
     }
 
+    /// The managed state of a Mac two sources both describe: unmanaged by either source counts,
+    /// so a Mac the sources disagree on is judged the same whichever row or source came first;
+    /// otherwise the first text that is not blank.
+    static func settled(_ first: String, _ second: String) -> String {
+        if isUnmanaged(first) { return first }
+        if isUnmanaged(second) { return second }
+        return first.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? second : first
+    }
+
     /// The "Needs attention" line, "3 Macs enrolled but never received the Jamf binary."
     static func attentionSentence(count: Int) -> String {
         let macs = count == 1 ? L("1 Mac") : L("\(count) Macs")

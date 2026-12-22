@@ -553,7 +553,8 @@ struct DeviceComplianceRow: Decodable, Sendable {
     /// never inventoried. False without a `computers` match, because only a source that dates
     /// every Mac can say a Mac never checked in. `DeviceInventoryRecord.isBinaryMissing` is the
     /// same rule on the Devices list, so the card and the list agree, and the managed state is read
-    /// as that record reads it: the `computers` text when not blank, else this row's flag. The
+    /// as that record reads it (`BinaryMissing.settled`): unmanaged by either the `computers` text
+    /// or this row's flag, else the first that is not blank. The
     /// never-inventoried state is the row's own: `computers` carries it only for the sheets that
     /// ask for it.
     func isBinaryMissing(computers: ComputerDateIndex?) -> Bool {
@@ -566,10 +567,7 @@ struct DeviceComplianceRow: Decodable, Sendable {
     }
 
     private func managedState(computersText: String) -> String {
-        if !computersText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return computersText
-        }
-        return managed.map { $0 ? "true" : "false" } ?? ""
+        BinaryMissing.settled(computersText, managed.map { $0 ? "true" : "false" } ?? "")
     }
 
     /// Whether the Mac is in contact under `rule` (`StaleRule.isActive`): the verdict the

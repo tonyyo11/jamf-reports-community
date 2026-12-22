@@ -168,6 +168,30 @@ final class ContactGapReportsTests: XCTestCase {
         XCTAssertNil(try detail(dated).first { $0["Name"] == "Mac-5" })
     }
 
+    /// The workbook's list reads "Jamf binary missing" on the merged Mac, like the Devices list,
+    /// Outreach and the HTML list: a row with no managed flag of its own that only
+    /// `device-compliance` calls unmanaged, and one the row calls managed that compliance calls
+    /// unmanaged, are both missing it when they never checked in.
+    func testCheckInHealthCallsAMacMissingTheBinaryWhenEitherSourceSaysUnmanaged() throws {
+        let bare = computer(5, checkIn: nil, inventory: nil, contact: nil)
+        var managed = computer(6, checkIn: nil, inventory: 3, contact: nil)
+        var general = managed["general"] as? [String: Any] ?? [:]
+        general["remoteManagement"] = ["managed": true]
+        managed["general"] = general
+        func unmanaged(_ id: Int) -> [String: Any] {
+            ["name": "Mac-\(id)", "serial": "SER\(id)", "managed": false]
+        }
+        let dash = try dashboard(
+            "", computers: computers + [bare, managed],
+            moreCompliance: [unmanaged(5), unmanaged(6)])
+        try dash.writeCheckinHealth()
+        let reasons = Dictionary(uniqueKeysWithValues: try detail(dash).compactMap { entry in
+            entry["Name"].map { ($0, entry["Reason"] ?? "") }
+        })
+        XCTAssertEqual(reasons["Mac-5"], "Jamf binary missing")
+        XCTAssertEqual(reasons["Mac-6"], "Jamf binary missing")
+    }
+
     /// A Mac on two rows is listed once, as in the HTML report's list.
     func testCheckInHealthListsAMacOnTwoRowsOnce() throws {
         let twice = computer(2, checkIn: 25, inventory: 25, contact: 1)

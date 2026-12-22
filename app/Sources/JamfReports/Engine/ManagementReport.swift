@@ -206,12 +206,11 @@ enum ManagementReport {
             let binaryMissing: Bool
         }
 
-        /// The row's Mac as the Management Health card counts it: the merged record's dates when
-        /// a record claims the row, so a check-in only `device-compliance` carries keeps the Mac
-        /// off "Jamf binary missing" and lets its findings list it. The merge can only clear that
-        /// state: the row's own flag still says whether the Mac is unmanaged, so a flag-less row
-        /// that only `device-compliance` calls unmanaged is not binary missing here, as the scope
-        /// counts and the Outreach filter read it (`SummaryScopeRun`).
+        /// The row's Mac as the Management Health card counts it: the merged record's dates and
+        /// managed state when a record claims the row. A check-in only `device-compliance` carries
+        /// keeps the Mac off "Jamf binary missing" and lets its findings list it, and a row with no
+        /// managed flag that only `device-compliance` calls unmanaged is binary missing, as on the
+        /// Devices list and Outreach. A row no record claims is judged on its own.
         func facts(of item: [String: Any]) -> RowFacts {
             var dates = ComputerDates(item: item)
             guard let id = owners[ManagementReport.rowKey(dates)], let record = records[id] else {
@@ -228,7 +227,7 @@ enum ManagementReport {
             return RowFacts(
                 dates: dates, checkInDays: ownCheckIn ? nil : record.daysSinceContact,
                 checkInDaysAsOf: ownCheckIn ? nil : record.checkInDaysAsOf,
-                binaryMissing: record.isBinaryMissing && BinaryMissing.isMissing(computer: item))
+                binaryMissing: record.isBinaryMissing)
         }
 
         init(merged: Merged, health: ManagementHealth?) {

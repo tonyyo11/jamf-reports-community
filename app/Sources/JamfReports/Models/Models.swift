@@ -643,7 +643,7 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
         site = firstNonEmpty(site, other.site)
         ipAddress = firstNonEmpty(ipAddress, other.ipAddress)
         assetTag = firstNonEmpty(assetTag, other.assetTag)
-        managedState = firstNonEmpty(managedState, other.managedState)
+        managedState = BinaryMissing.settled(managedState, other.managedState)
         lastContact = newestDateLabel(lastContact, other.lastContact)
         lastInventory = newestDateLabel(lastInventory, other.lastInventory)
         let kept = Self.keptCount((daysSinceContact, checkInDaysAsOf),
