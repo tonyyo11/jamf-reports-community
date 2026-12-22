@@ -73,8 +73,8 @@ final class ConfigReadClassScanTests: XCTestCase {
                 + "parse row says so."),
         "Services/ConfigService.swift": Site(
             6, "A failed read reads as changed, copies the file again, skips the keyed scrub"
-                + " (the text scrub still runs), lists no omitted key, or gives a form no base:"
-                + " the save still refuses a file that does not load."),
+                + " (the text scrub still runs), lists no omitted key, or gives a form an"
+                + " unreadable base, which refuses its save."),
         "Services/DiagnosticBundleService.swift": Site(
             3, "Seed hosts: none for a file that cannot be read; the bundle's config entry "
                 + "says it was skipped."),

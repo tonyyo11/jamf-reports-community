@@ -331,6 +331,12 @@ struct CustomizeView: View {
             story: chartStory, colourSet: chartColourSet
         )
         let profile = workspace.profile
+        // Before the first read lands, or after a profile switch, the form holds defaults.
+        guard optionBases.isFor(profile) else {
+            saveError = ConfigService.ConfigError.changedOnDisk.localizedDescription
+            loadOptions()
+            return
+        }
         let withWorkbook = htmlWithWorkbook
         let decimals = percentDecimals
         Task {
@@ -402,20 +408,6 @@ extension CustomizeView {
         return error.localizedDescription
     }
 
-    /// Writes this screen's options, charts first. Each write's note reaches `noting` as soon
-    /// as it is made, so a failed later write does not lose an earlier write's note. A failure
-    /// after the charts were written throws `PartialApply`; one at the first write, where nothing
-    /// was saved, throws as it is.
-    nonisolated static func writeOptions(
-        _ chartOptions: ChartsOptions, withWorkbook: Bool, percentDecimals: Int,
-        profile: String, noting: (ProfileSaveNote) -> Void
-    ) throws {
-        var unchecked = OptionBases()
-        try writeOptions(
-            chartOptions, withWorkbook: withWorkbook, percentDecimals: percentDecimals,
-            profile: profile, bases: &unchecked, noting: noting)
-    }
-
     /// The three blocks Apply writes, as the screen read them. Each write is refused once its
     /// block differs, and adopts what it wrote, so a later write in the same Apply and the next
     /// Apply compare against the file as this screen left it.
@@ -423,16 +415,26 @@ extension CustomizeView {
         var charts: ConfigBlockBase?
         var html: ConfigBlockBase?
         var display: ConfigBlockBase?
+        var profile: String?
+
+        /// Whether these were read for `profile`: before the first read lands, or after a profile
+        /// switch, the screen holds defaults and Apply must not write them.
+        func isFor(_ profile: String) -> Bool { self.profile == profile }
 
         static func read(profile: String) -> OptionBases {
             OptionBases(
                 charts: ConfigService.blockBase(key: "charts", profile: profile),
                 html: ConfigService.blockBase(key: "html", profile: profile),
-                display: ConfigService.blockBase(key: "display", profile: profile))
+                display: ConfigService.blockBase(key: "display", profile: profile),
+                profile: profile)
         }
     }
 
-    /// `bases` is updated after each write that lands, also when a later one throws.
+    /// Writes this screen's options, charts first. Each write's note reaches `noting` as soon
+    /// as it is made, so a failed later write does not lose an earlier write's note. A failure
+    /// after the charts were written throws `PartialApply`; one at the first write, where nothing
+    /// was saved, throws as it is. `bases` is updated after each write that lands, also when a
+    /// later one throws.
     nonisolated static func writeOptions(
         _ chartOptions: ChartsOptions, withWorkbook: Bool, percentDecimals: Int,
         profile: String, bases: inout OptionBases, noting: (ProfileSaveNote) -> Void

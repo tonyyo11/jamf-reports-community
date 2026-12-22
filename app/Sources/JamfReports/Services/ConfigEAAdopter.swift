@@ -55,7 +55,8 @@ enum ConfigEAAdopter {
             profile: profile,
             state: state,
             existingDocument: loaded.document,
-            workspaceRoot: workspaceRoot
+            workspaceRoot: workspaceRoot,
+            ifUnchangedSince: loaded.stamp
         ).report
         // A block left as typed (not a list) received nothing.
         return (

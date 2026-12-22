@@ -1099,7 +1099,9 @@ struct SettingsView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("AI Insights")
-        .task(id: workspace.profile) { loadAIConfig() }
+        // The demo flag is part of the id: leaving demo mode reloads the real file, whose base
+        // the first save needs.
+        .task(id: "\(workspace.demoMode)|\(workspace.profile)") { loadAIConfig() }
     }
 
     private func loadAIConfig() {

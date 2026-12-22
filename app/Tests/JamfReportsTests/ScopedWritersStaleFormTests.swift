@@ -82,8 +82,10 @@ final class ScopedWritersStaleFormTests: XCTestCase {
         let url = try workspaceFile(containing: original)
         var bases: [String: ConfigBlockBase?] = [:]
         for key in ["notify", "charts", "html", "display", "ai"] {
-            bases[key] = ConfigService.blockBase(key: key, profile: profile)
-            XCTAssertNotNil(bases[key] ?? nil, key)
+            let base = ConfigService.blockBase(key: key, profile: profile)
+            XCTAssertTrue(base.readable, key)
+            XCTAssertNotNil(base.value, "\(key): the fixture holds the block")
+            bases[key] = base
         }
         for entry in writers(bases) {
             try original.write(to: url, atomically: true, encoding: .utf8)
@@ -107,7 +109,7 @@ final class ScopedWritersStaleFormTests: XCTestCase {
             detail: "full", profile: profile, ifBlockUnchangedFrom: base)
         let text = try String(contentsOf: url, encoding: .utf8)
         XCTAssertTrue(text.contains("retention:\n  enabled: true"), text)
-        XCTAssertTrue(text.contains("enabled: false"), text)
+        XCTAssertTrue(try block("notify", in: text).contains("enabled: false"), text)
     }
 
     func testTheBlockASaveReturnsIsTheBaseForTheNextOne() throws {
@@ -160,6 +162,25 @@ final class ScopedWritersStaleFormTests: XCTestCase {
             .write(to: url, atomically: true, encoding: .utf8)
         XCTAssertNoThrow(try NotifyConfigWriter.save(
             enabled: false, provider: "teams", url: "", detail: "full", profile: profile))
+        let text = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertTrue(try block("notify", in: text).contains("enabled: false"), text)
+        XCTAssertFalse(text.contains("example.invalid/theirs"), "this write is the file's now")
+    }
+
+    /// A save that changes nothing still hands back the block as the file holds it, so the next
+    /// save from the same form is compared with the file, not with nil.
+    func testASaveThatChangesNothingHandsBackTheBlockAsTheNextBase() throws {
+        _ = try workspaceFile(containing: original)
+        let base = ConfigService.blockBase(key: "notify", profile: profile)
+        let same = try NotifyConfigWriter.save(
+            enabled: true, provider: "teams", url: "https://example.invalid/mine",
+            detail: "full", profile: profile, ifBlockUnchangedFrom: base)
+        XCTAssertEqual(same.block, base.value, "nothing changed, so the block is the base's")
+        XCTAssertNotNil(same.block)
+        XCTAssertNoThrow(try NotifyConfigWriter.save(
+            enabled: false, provider: "teams", url: "https://example.invalid/mine",
+            detail: "full", profile: profile,
+            ifBlockUnchangedFrom: ConfigBlockBase(value: same.block)))
     }
 
     /// Customize writes three blocks in one Apply. A block a peer changed stops the Apply there:
@@ -173,8 +194,14 @@ final class ScopedWritersStaleFormTests: XCTestCase {
         try peer.write(to: url, atomically: true, encoding: .utf8)
         XCTAssertThrowsError(try CustomizeView.writeOptions(
             ChartsOptions(savePNGs: false, perMajorCharts: false), withWorkbook: false,
-            percentDecimals: 0, profile: profile, bases: &bases, noting: { _ in })) {
-            self.assertChangedOnDisk($0)
+            percentDecimals: 0, profile: profile, bases: &bases, noting: { _ in })) { error in
+            // The charts block was written first, so the refusal at the html block arrives as a
+            // partial apply that says nothing of the html or display settings was kept.
+            guard let partial = error as? CustomizeView.PartialApply else {
+                return XCTFail("expected PartialApply, got \(error)")
+            }
+            XCTAssertFalse(partial.htmlKept)
+            self.assertChangedOnDisk(partial.underlying)
         }
         let text = try String(contentsOf: url, encoding: .utf8)
         XCTAssertTrue(text.contains("with_workbook: true"), "the peer's html block is kept")
@@ -195,6 +222,56 @@ final class ScopedWritersStaleFormTests: XCTestCase {
         XCTAssertNoThrow(try CustomizeView.writeOptions(
             ChartsOptions(savePNGs: true, perMajorCharts: false), withWorkbook: false,
             percentDecimals: 1, profile: profile, bases: &bases, noting: { _ in }))
+    }
+
+    /// A form that opens on a file that does not load shows defaults. A save once a peer has
+    /// fixed the file must not put those defaults over the block the file holds: the base of
+    /// such a read refuses, even though the block itself never changed.
+    func testAFileThatDoesNotLoadWhenTheFormReadGivesABaseThatRefuses() throws {
+        let broken = "thresholds: not-a-mapping\n" + original
+        let url = try workspaceFile(containing: broken)
+        let base = ConfigService.blockBase(key: "notify", profile: profile)
+        XCTAssertEqual(base.readable, false)
+        // Repaired with no notify block: an absent block equals the unreadable base's nil, so
+        // only the unreadable flag refuses this save.
+        let repaired = "retention:\n  enabled: false\n"
+        try repaired.write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try NotifyConfigWriter.save(
+            enabled: false, provider: "teams", url: "", detail: "full", profile: profile,
+            ifBlockUnchangedFrom: base)) { self.assertChangedOnDisk($0) }
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), repaired)
+    }
+
+    func testAFileThatIsNotYAMLWhenTheFormReadGivesABaseThatRefuses() throws {
+        let url = try workspaceFile(containing: "display: [unclosed\n")
+        let base = ConfigService.blockBase(key: "display", profile: profile)
+        XCTAssertEqual(base.readable, false)
+        let repaired = "retention:\n  enabled: false\n"
+        try repaired.write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try DisplayConfigWriter.save(
+            percentDecimals: 0, profile: profile, ifBlockUnchangedFrom: base)) {
+            self.assertChangedOnDisk($0)
+        }
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), repaired)
+    }
+
+    func testAFileThatStillDoesNotLoadAtSaveSaysSoNotThatItChanged() throws {
+        _ = try workspaceFile(containing: "thresholds: not-a-mapping\n" + original)
+        let base = ConfigService.blockBase(key: "notify", profile: profile)
+        XCTAssertThrowsError(try NotifyConfigWriter.save(
+            enabled: false, provider: "teams", url: "", detail: "full", profile: profile,
+            ifBlockUnchangedFrom: base)) {
+            guard case ConfigService.ConfigError.doesNotLoad = $0 else {
+                return XCTFail("expected doesNotLoad, got \($0)")
+            }
+        }
+    }
+
+    func testCustomizeBasesBelongToTheProfileTheyWereReadFor() throws {
+        _ = try workspaceFile(containing: original)
+        XCTAssertTrue(CustomizeView.OptionBases.read(profile: profile).isFor(profile))
+        XCTAssertFalse(CustomizeView.OptionBases.read(profile: profile).isFor("another"))
+        XCTAssertFalse(CustomizeView.OptionBases().isFor(profile), "nothing read yet")
     }
 
     /// The text of top-level block `key` in `text`, through its last indented line.

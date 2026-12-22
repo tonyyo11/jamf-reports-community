@@ -1315,7 +1315,10 @@ final class WorkspaceStore {
     /// Nil removes the list, so the default factors apply.
     @discardableResult
     func saveScoreFactors(_ factors: [SecurityScoreFactor]?) throws -> ConfigSaveReport {
-        try saveSecuritySetting(.scoreFactors(factors), requireLoadable: true) {
+        try saveSecuritySetting(
+            .scoreFactors(factors), requireLoadable: true,
+            held: .init(list: securityPolicy.scoreFactors)
+        ) {
             $0.scoreFactors = factors
         }
     }
@@ -1335,6 +1338,7 @@ final class WorkspaceStore {
     /// level pickers write one key and are not built from a read, so they are not asked.
     private func saveSecuritySetting(
         _ setting: SecurityPolicyConfigWriter.Setting, requireLoadable: Bool = false,
+        held: SecurityPolicyConfigWriter.HeldScoreFactors? = nil,
         adopt: (inout SecurityControlPolicy) -> Void
     ) throws -> ConfigSaveReport {
         guard !demoMode else { return ConfigSaveReport() }
@@ -1343,8 +1347,17 @@ final class WorkspaceStore {
         // that had already changed on disk keeps the old stamp, so that Save still refuses.
         let loadedWasCurrent = (try? ConfigService.configURL(for: profile))
             .map { _loadedStamp?.matches($0) ?? false } ?? false
-        let written = try SecurityPolicyConfigWriter.save(
-            setting, profile: profile, requireLoadable: requireLoadable)
+        let written: (stamp: ConfigFileStamp, report: ConfigSaveReport)
+        do {
+            written = try SecurityPolicyConfigWriter.save(
+                setting, profile: profile, requireLoadable: requireLoadable,
+                ifFactorsUnchangedFrom: held)
+        } catch ConfigService.ConfigError.changedOnDisk {
+            // The list changed since this store read it: take the file's, so the card shows it.
+            securityPolicy = SecurityPolicyConfigLoader.load(profile: profile)
+            securityPolicyIssues = SecurityPolicyConfigLoader.issues(profile: profile)
+            throw ConfigService.ConfigError.changedOnDisk
+        }
         noteConfigWritten()
         if loadedWasCurrent { _loadedStamp = written.stamp }
         adopt(&securityPolicy)

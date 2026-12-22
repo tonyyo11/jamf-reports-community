@@ -312,6 +312,9 @@ struct ConfigFileStamp: Equatable, Sendable {
 /// with the form's older values (`ConfigService.saveBlock`, `ConfigError.changedOnDisk`).
 struct ConfigBlockBase: Equatable, Sendable {
     var value: YAMLCodec.YAMLValue?
+    /// False when the file could not be read, parsed or loaded: the form built its values from
+    /// defaults then, so no later save may stand on this base.
+    var readable = true
 }
 
 enum ConfigService {
@@ -554,7 +557,9 @@ enum ConfigService {
         guard case .mapping(var root) = document.root else { throw ConfigError.invalidTopLevel }
         // The text read above is what this write builds on: a form built from an older block
         // would put its values over a peer's change, so nothing is written.
-        if let base, root.value(for: key) != base.value { throw ConfigError.changedOnDisk }
+        if let base, !base.readable || root.value(for: key) != base.value {
+            throw ConfigError.changedOnDisk
+        }
         if let profilesSlot, let slots = root.value(for: "profiles")?.mapping {
             let named = slots.value(for: profilesSlot)?.stringValue?
                 .trimmingCharacters(in: .whitespaces)
@@ -582,18 +587,23 @@ enum ConfigService {
 
     /// The block `key` as config.yaml holds it now, for a form to hand back to `saveBlock` as the
     /// base it was built from. Read before the form's own load, so a change between the two reads
-    /// makes the save refuse and not pass. Nil when the file cannot be read or parsed: the save
-    /// then runs as before, and `requireLoads` still refuses a file that does not load.
+    /// makes the save refuse and not pass. A file that cannot be read or does not load gives an
+    /// unreadable base: the form's values are defaults then, and a save once a peer has fixed the
+    /// file would put them over the real block.
     static func blockBase(
         key: String, profile: String, workspaceRoot: URL? = nil
-    ) -> ConfigBlockBase? {
-        guard let url = try? configURL(for: profile, workspaceRoot: workspaceRoot) else { return nil }
+    ) -> ConfigBlockBase {
+        let unreadable = ConfigBlockBase(value: nil, readable: false)
+        guard let url = try? configURL(for: profile, workspaceRoot: workspaceRoot) else {
+            return unreadable
+        }
         guard FileManager.default.fileExists(atPath: url.path) else {
             return ConfigBlockBase(value: nil)
         }
         guard let text = try? ConfigLoader.readText(at: url, followSymlinks: false),
+              (try? requireLoads(text)) != nil,
               let document = try? YAMLCodec.decode(text),
-              case .mapping(let root) = document.root else { return nil }
+              case .mapping(let root) = document.root else { return unreadable }
         return ConfigBlockBase(value: root.value(for: key))
     }
 
