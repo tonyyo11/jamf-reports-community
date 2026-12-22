@@ -58,15 +58,13 @@ final class UnreadableKindFolderClassTests: XCTestCase {
         XCTAssertFalse(MDMCommandHealthService.load(dataDir: try dataDir()).readFailed)
     }
 
-    /// The picker `newestIsPlanted` is the check eleven readers share; it must say yes for a plain
-    /// file and for a link, and no for a kind nobody collected.
-    func testNewestIsPlantedCoversAPlainFileAndALink() throws {
+    /// `newestIsPlanted` is the check the Protect, enrollment and mobile readers share; it must say
+    /// yes for a plain file and no for a kind nobody collected. A linked kind folder is refused
+    /// earlier, by `WorkspacePaths.confinedFolder`, so it says yes with or without this check.
+    func testNewestIsPlantedCoversAPlainFile() throws {
         let plain = try dataDir()
         try plantPlainFile(plain, kind: "protect-computers")
         XCTAssertTrue(ServerHealth.newestIsPlanted(dataDir: plain, kind: "protect-computers"))
-        let linked = try dataDir()
-        try plantLink(linked, kind: "protect-computers")
-        XCTAssertTrue(ServerHealth.newestIsPlanted(dataDir: linked, kind: "protect-computers"))
         XCTAssertFalse(ServerHealth.newestIsPlanted(
             dataDir: try dataDir(), kind: "protect-computers"))
     }

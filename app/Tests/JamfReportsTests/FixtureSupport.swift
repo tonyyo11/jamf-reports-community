@@ -10,7 +10,9 @@ import XCTest
 func utcText(
     ofLocal year: Int, _ month: Int, _ day: Int, hour: Int = 0, minute: Int = 0
 ) throws -> String {
-    let date = try XCTUnwrap(Calendar.current.date(from: DateComponents(
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .current
+    let date = try XCTUnwrap(calendar.date(from: DateComponents(
         year: year, month: month, day: day, hour: hour, minute: minute)))
     let formatter = ISO8601DateFormatter()
     formatter.timeZone = TimeZone(identifier: "UTC")

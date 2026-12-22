@@ -34,10 +34,10 @@ final class SummaryAgeTests: XCTestCase {
     }()
 
     @discardableResult
-    private func writeSummary(daysAgo: Int, writtenAt: Date = Date()) throws -> URL {
+    private func writeSummary(daysAgo: Int, writtenAt: Date = Date(), named: String? = nil) throws -> URL {
         let date = Calendar.current.date(byAdding: .day, value: -daysAgo, to: Date())
             ?? Date()
-        let name = "summary_\(Self.day.string(from: date)).json"
+        let name = named ?? "summary_\(Self.day.string(from: date)).json"
         let url = folder.appendingPathComponent(name)
         try Data("{}".utf8).write(to: url)
         try FileManager.default.setAttributes([.modificationDate: writtenAt], ofItemAtPath: url.path)
@@ -47,6 +47,15 @@ final class SummaryAgeTests: XCTestCase {
     func testASummaryWrittenOnItsOwnDayKeepsItsFileTime() throws {
         let written = Date().addingTimeInterval(-3600)
         try writeSummary(daysAgo: 0, writtenAt: written)
+        let age = try XCTUnwrap(TrendStore.readLatestSnapshotMTime(profile: profile))
+        XCTAssertEqual(age.timeIntervalSince1970, written.timeIntervalSince1970, accuracy: 2)
+    }
+
+    /// A name that has the shape of a summary but names a day that does not exist has no day to
+    /// clamp to, so its file time stands.
+    func testASummaryNamedForADayThatDoesNotExistKeepsItsFileTime() throws {
+        let written = Date().addingTimeInterval(-3600)
+        try writeSummary(daysAgo: 0, writtenAt: written, named: "summary_2026-02-31.json")
         let age = try XCTUnwrap(TrendStore.readLatestSnapshotMTime(profile: profile))
         XCTAssertEqual(age.timeIntervalSince1970, written.timeIntervalSince1970, accuracy: 2)
     }

@@ -187,6 +187,14 @@ final class SecurityScoreSurfacesTests: XCTestCase {
         XCTAssertEqual(
             part(silent, share: 100).unreportedNote(label: "SIP", format: .standard),
             "100 of 101 Macs did not report SIP, so 100.0% is of the 1 that were counted")
+        // The workbook's score rows carry this text, and a workbook stays English: under the
+        // English-only scope nothing in it is marked as catalog text.
+        let forWorkbook = Localization.$isPseudo.withValue(true) {
+            Localization.english {
+                part(silent, share: 100).unreportedNote(label: "SIP", format: .standard)
+            }
+        }
+        XCTAssertFalse(try XCTUnwrap(forWorkbook).contains("\u{27E6}"), forWorkbook ?? "")
         for kind in [SecurityScoreFactor.Kind.osCurrent, .xprotectCurrent, .secureBoot,
                      .bootstrapToken, .checkedIn] {
             let judged = SecurityScore.Part(
@@ -203,7 +211,6 @@ final class SecurityScoreSurfacesTests: XCTestCase {
             label: "FileVault", format: .standard)
         XCTAssertEqual(
             counted, "100 of 120 Macs did not report FileVault, so 75.0% is of the 4 that were counted")
-        XCTAssertFalse(try XCTUnwrap(counted).hasSuffix("that did"), "20 Macs reported, not 4")
         let half = SecurityScoreMeasure(passing: 5, evaluated: 5, notReported: 5, macs: 10)
         XCTAssertNil(
             part(half, share: 100).unreportedNote(label: "SIP", format: .standard),
