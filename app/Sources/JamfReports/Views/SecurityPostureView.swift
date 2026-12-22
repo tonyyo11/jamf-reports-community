@@ -865,7 +865,7 @@ struct ScoreBreakdownList: View {
                     Text(Self.points(score.points(of: part)))
                         .gridColumnAlignment(.trailing)
                 }
-                if let note = Self.unreportedNote(part, label: label, format: percentFormat) {
+                if let note = part.unreportedNote(label: label, format: percentFormat) {
                     GridRow {
                         Text(note)
                             .font(.caption)
@@ -883,23 +883,6 @@ struct ScoreBreakdownList: View {
     }
 
     static func percent(_ share: Double, format: PercentFormat) -> String { format.text(share) }
-
-    /// Over half the Macs left out: the share is of the few that reported, and a bare 100% over
-    /// a fleet that mostly said nothing would read as a pass (the Scoring card's rule). It names
-    /// the control and the share, so it reads right without the row beside it (VoiceOver reads
-    /// the grid as one string).
-    static func unreportedNote(
-        _ part: SecurityScore.Part, label: String, format: PercentFormat
-    ) -> String? {
-        let measure = part.measure
-        guard measure.mostlyUnreported else { return nil }
-        let (left, macs, reported) = (measure.notReported, measure.macs, measure.evaluated)
-        let share = percent(part.share, format: format)
-        if part.factor.kind.judgesEachMac {
-            return L("\(left) of \(macs) Macs could not be judged for \(label), so \(share) is of the \(reported) that were judged")
-        }
-        return L("\(left) of \(macs) Macs did not report \(label), so \(share) is of the \(reported) that did")
-    }
 
     static func points(_ value: Double) -> String { String(format: "%.1f pts", value) }
 }
