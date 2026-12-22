@@ -108,6 +108,37 @@ follow-up message goes to the Agent tool. The controller still verifies the conc
 loop: it rules on each finding, and reads the diff and the gate's counts instead of taking the
 agents' reports.
 
+## What a change must pass
+
+Decide by what the change does, not by which file it is in. A change that fits two of these takes
+the heavier one, and its merge message says which path it took.
+
+- **Heavy path:** a failing test first, an Opus `security-reviewer` read of the diff, and the full
+  gate. It covers redaction of a log, bundle, export or `check` output; anything sent off the Mac
+  (webhook cards, AI model input, update checks); a write into a workspace on shared storage, link
+  guards and permission tightening; consent, pins, first-sight holds and acknowledgement; logins,
+  profiles and credentials; building a jamf-cli command line or starting any child process; a file
+  path built from config or tenant data; and the build, signing and release scripts.
+- **Full gate, no security read:** every other change under `app/` or `.github/`.
+- **Short slot:** a diff wholly outside `app/`, `.github/` and the build scripts. Rebase, run the
+  changed files' own self-test, run the CHANGELOG and string catalog union checks, check that no
+  local path, machine name or secret is in the diff or the commit messages, then merge. Where CI
+  runs a changed file, the slot also runs CI's own command for it.
+
+The full gate is the host test suite, a macOS 15 toolchain run, `format-diff`, `class-sweep`,
+`verify`, the two union checks, `app/scripts/check-test-only-symbols.zsh` and the same check of the
+diff and messages.
+
+## Sharing a gate run
+
+Two branches next in line may share one full gate when they change no file in common except
+`CHANGELOG.md` (compare `git diff --name-only` of each against its merge base with `development`).
+The first is rebased onto `development` and the second onto the first's rebased tip. The suites,
+`format-diff` and `verify` run once, on the combined tip. Each then merges its own piece in order
+with `--no-ff`, each merge message naming the combined tip. If the combined run fails, the pair is
+dissolved: the first reruns alone and the second goes back in the queue. Only the controller pairs
+branches, and never one on the heavy path whose security read is still open.
+
 ## Plugins in the loop
 
 Each plugin owns one stage; where two overlap, one is chosen and the other is not used for that
