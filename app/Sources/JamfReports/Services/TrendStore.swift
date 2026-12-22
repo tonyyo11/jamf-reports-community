@@ -335,11 +335,11 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         return try? WorkspacePaths.confinedFolder(["snapshots", "summaries"], under: workspace)
     }
 
-    /// Scan the summaries directory for the newest `summary_*.json` mtime.
-    /// We read the filesystem timestamp rather than parsing each file's
-    /// embedded date because the user-visible "stale" signal is when the
-    /// last *run* happened, which `contentModificationDate` captures
-    /// directly (even if the summary's logical date string lags).
+    /// When the newest `summary_*.json` was written. The user-visible "stale" signal is when the
+    /// last *run* happened, which the file time captures (even if the summary's logical date
+    /// lags), but a resync or a backfill rewrites an old summary and moves its file time to now,
+    /// which hid the stale line for a workspace that had not collected in days. A summary is
+    /// written on the day its name carries, so the time is read no later than that day's end.
     nonisolated static func readLatestSnapshotMTime(profile: String) -> Date? {
         guard let summariesDir = (try? WorkspacePaths.summariesDir(for: profile))
             ?? fallbackSummariesDir(for: profile) else {
@@ -354,7 +354,13 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         return files
             .filter { CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent) }
             .compactMap { url -> Date? in
-                (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                guard let written = (try? url.resourceValues(
+                    forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                else { return nil }
+                guard let day = CloudStorage.summaryDate(of: url),
+                      let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: day)
+                else { return written }
+                return min(written, dayEnd)
             }
             .max()
     }
