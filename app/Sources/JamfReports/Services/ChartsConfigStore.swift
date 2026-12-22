@@ -77,11 +77,12 @@ enum ChartsConfigWriter {
 
     @discardableResult
     static func save(
-        _ options: ChartsOptions, profile: String
-    ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
+        _ options: ChartsOptions, profile: String, ifBlockUnchangedFrom base: ConfigBlockBase? = nil
+    ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport, block: YAMLCodec.YAMLValue?) {
         guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }
         return try ConfigService.saveBlock(
-            key: "charts", profile: profile, verifyText: ConfigService.requireLoads
+            key: "charts", profile: profile, verifyText: ConfigService.requireLoads,
+            ifBlockUnchangedFrom: base
         ) {
             apply(options, to: &$0)
         }

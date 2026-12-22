@@ -33,6 +33,9 @@ struct SettingsView: View {
     // AI Insights (macOS 27+, opt-in). Loaded/saved via AIConfigLoader/Writer,
     // not the Config-tab managed-key surface.
     @State private var aiConfig: AIConfig = AIConfig()
+    /// The `ai:` block the panel was built from: a save over a block another Mac changed since is
+    /// refused, not written with these older values.
+    @State private var aiBase: ConfigBlockBase?
     @State private var aiSaveMessage: String? = nil
     /// What a save did not keep (a backup was made), shown while its profile is live.
     @State private var aiSaveNote: ProfileSaveNote?
@@ -1096,13 +1099,18 @@ struct SettingsView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("AI Insights")
-        .task(id: workspace.profile) {
-            // A config.yaml under a demo profile's name is not the demo's.
-            aiConfig = workspace.demoMode
-                ? AIConfig() : AIConfigLoader.load(profile: workspace.profile)
-            aiSaveMessage = nil
-            aiSaveNote = nil
-        }
+        .task(id: workspace.profile) { loadAIConfig() }
+    }
+
+    private func loadAIConfig() {
+        // A config.yaml under a demo profile's name is not the demo's. The base is read first,
+        // so a change between the two reads makes the next save refuse.
+        aiBase = workspace.demoMode
+            ? nil : ConfigService.blockBase(key: "ai", profile: workspace.profile)
+        aiConfig = workspace.demoMode
+            ? AIConfig() : AIConfigLoader.load(profile: workspace.profile)
+        aiSaveMessage = nil
+        aiSaveNote = nil
     }
 
     /// `ai.include_in_reports`: off, the insight cards stay on and reports keep to the figures.
@@ -1136,10 +1144,14 @@ struct SettingsView: View {
         guard !workspace.demoMode else { return }
         do {
             let profile = workspace.profile
-            let written = try AIConfigWriter.save(aiConfig, profile: profile)
+            let written = try AIConfigWriter.save(
+                aiConfig, profile: profile, ifBlockUnchangedFrom: aiBase)
+            aiBase = ConfigBlockBase(value: written.block)
             aiSaveMessage = nil
             if let saved = written.report.note(for: profile) { aiSaveNote = saved }
         } catch {
+            // The block changed since this panel read it: show the file, and say nothing was saved.
+            if case ConfigService.ConfigError.changedOnDisk = error { loadAIConfig() }
             aiSaveMessage = L("Couldn't save AI settings: \(error.localizedDescription)")
         }
     }

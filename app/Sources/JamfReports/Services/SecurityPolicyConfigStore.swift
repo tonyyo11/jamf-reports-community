@@ -378,13 +378,14 @@ enum SecurityPolicyConfigWriter {
         guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }
         let verify: ((String) throws -> Void)? = requireLoadable ? { try requireLoads($0) } : nil
         do {
-            return try ConfigService.saveBlock(
+            let saved = try ConfigService.saveBlock(
                 key: blockKey, profile: profile, verifyText: verify
             ) { root in
                 var block = lastValue(of: blockKey, in: root)?.mapping ?? .init(entries: [])
                 apply(setting, to: &block)
                 assign(.mapping(block), to: blockKey, in: &root)
             }
+            return (saved.stamp, saved.report)
         } catch let error as ConfigLoader.LoadError where requireLoadable {
             // The read itself refused the file (a hard link, too large, not UTF-8): the same
             // "does not load" answer, in the card's wording, not the loader's English with a path.

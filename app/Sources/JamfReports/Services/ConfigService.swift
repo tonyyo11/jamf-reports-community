@@ -306,6 +306,14 @@ struct ConfigFileStamp: Equatable, Sendable {
     }
 }
 
+/// What a scoped form was built from: one top-level block as config.yaml held it when the form
+/// read it (`value` nil when the block was absent). A scoped save that writes the whole block
+/// from the form's values hands it back, so a block another Mac changed since is not overwritten
+/// with the form's older values (`ConfigService.saveBlock`, `ConfigError.changedOnDisk`).
+struct ConfigBlockBase: Equatable, Sendable {
+    var value: YAMLCodec.YAMLValue?
+}
+
 enum ConfigService {
     enum ConfigError: Error, LocalizedError {
         case invalidProfile(String)
@@ -516,11 +524,17 @@ enum ConfigService {
     /// `profilesBlock` instead, or writes nothing when that slot already names `slotValue`.
     /// `verifyText` is asked about the text this call read, before anything is decoded or
     /// changed, so a check on the file and the write that follows are about the same bytes.
+    /// `ifBlockUnchangedFrom`: the block a form was built from (`blockBase`), for a writer that
+    /// puts the form's values over the whole block. When the block in the text this call read
+    /// differs, nothing is written and `changedOnDisk` is thrown; another block changing does
+    /// not matter, since every other line is kept as typed. Returns the block as it stands
+    /// after the call, which is the next base.
     static func saveBlock(
         key: String, profile: String, workspaceRoot: URL? = nil, profilesSlot: String? = nil,
         slotValue: String? = nil, verifyText: ((String) throws -> Void)? = nil,
+        ifBlockUnchangedFrom base: ConfigBlockBase? = nil,
         apply: (inout YAMLCodec.YAMLMapping) -> Void
-    ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
+    ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport, block: YAMLCodec.YAMLValue?) {
         let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
         try rejectLinkedWorkspacesFolder(for: "config block save", under: workspaceRoot)
         try rejectSymlinkDestination(url)
@@ -538,13 +552,16 @@ enum ConfigService {
             try rejectCredentialKeys(in: document.root)
         }
         guard case .mapping(var root) = document.root else { throw ConfigError.invalidTopLevel }
+        // The text read above is what this write builds on: a form built from an older block
+        // would put its values over a peer's change, so nothing is written.
+        if let base, root.value(for: key) != base.value { throw ConfigError.changedOnDisk }
         if let profilesSlot, let slots = root.value(for: "profiles")?.mapping {
             let named = slots.value(for: profilesSlot)?.stringValue?
                 .trimmingCharacters(in: .whitespaces)
             guard let slotValue, named == slotValue.trimmingCharacters(in: .whitespaces) else {
                 throw ConfigError.profilesBlock(slot: profilesSlot)
             }
-            return (stamp, ConfigSaveReport())
+            return (stamp, ConfigSaveReport(), root.value(for: key))
         }
         let before = root.value(for: key)
         if let before, before.mapping == nil, before != .scalar(.null) {
@@ -554,13 +571,30 @@ enum ConfigService {
         let removed = dropRetiredKeys(from: &root, inBlocks: [key])
         let empty = YAMLCodec.YAMLMapping(entries: [])
         guard (root.value(for: key)?.mapping ?? empty) != (before?.mapping ?? empty) else {
-            return (stamp, ConfigSaveReport())
+            return (stamp, ConfigSaveReport(), before)
         }
         document.root = .mapping(root)
         var report = ConfigSaveReport(removedRetiredKeys: removed)
         try backUpDropped(from: document, rewriting: [key], at: url, into: &report)
         let encoded = try YAMLCodec.encode(document, replacingTopLevelKeys: [key])
-        return (try replace(url, with: encoded), report)
+        return (try replace(url, with: encoded), report, root.value(for: key))
+    }
+
+    /// The block `key` as config.yaml holds it now, for a form to hand back to `saveBlock` as the
+    /// base it was built from. Read before the form's own load, so a change between the two reads
+    /// makes the save refuse and not pass. Nil when the file cannot be read or parsed: the save
+    /// then runs as before, and `requireLoads` still refuses a file that does not load.
+    static func blockBase(
+        key: String, profile: String, workspaceRoot: URL? = nil
+    ) -> ConfigBlockBase? {
+        guard let url = try? configURL(for: profile, workspaceRoot: workspaceRoot) else { return nil }
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return ConfigBlockBase(value: nil)
+        }
+        guard let text = try? ConfigLoader.readText(at: url, followSymlinks: false),
+              let document = try? YAMLCodec.decode(text),
+              case .mapping(let root) = document.root else { return nil }
+        return ConfigBlockBase(value: root.value(for: key))
     }
 
     /// Sets `jamf_cli.profile` on `root` and keeps every other key in the block: the binding's

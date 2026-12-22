@@ -20,6 +20,10 @@ struct NotificationsCard: View {
     @State private var notifyURL = ""
     @State private var notifyDetail: NotifyConfig.Detail = .full
     @State private var notifyHeartbeat = false
+    /// The `notify:` block the form was built from, and the profile it was read for: a save over
+    /// a block another Mac changed since is refused, not written with these older values.
+    @State private var notifyBase: ConfigBlockBase?
+    @State private var notifyBaseProfile: String?
     @State private var notifySaveMessage: String?
     /// What a save did not keep (a backup was made), shown while its profile is live.
     @State private var notifySaveNote: ProfileSaveNote?
@@ -146,6 +150,9 @@ struct NotificationsCard: View {
     }
 
     private func loadNotifyConfig() {
+        // Read first, so a change between the two reads makes the next save refuse.
+        notifyBase = ConfigService.blockBase(key: "notify", profile: profile)
+        notifyBaseProfile = profile
         let config = NotifyConfigLoader.load(profile: profile)
         notifyEnabled = config.isEnabled
         notifyProvider = config.resolvedProvider
@@ -170,18 +177,31 @@ struct NotificationsCard: View {
 
     private func save(_ edit: PendingNotifySave) {
         do {
+            // A debounced save can land after a profile switch, whose base is the other one's.
+            let forThisProfile = notifyBaseProfile == edit.profile
             let written = try NotifyConfigWriter.save(
                 enabled: edit.enabled,
                 provider: edit.provider,
                 url: edit.url,
                 detail: edit.detail,
                 heartbeat: edit.heartbeat,
-                profile: edit.profile
+                profile: edit.profile,
+                ifBlockUnchangedFrom: forThisProfile ? notifyBase : nil
             )
+            if forThisProfile { notifyBase = ConfigBlockBase(value: written.block) }
             notifySaveMessage = nil
             // A debounced save can land after a profile switch; its note keeps its own profile.
             if let saved = written.report.note(for: edit.profile) { notifySaveNote = saved }
         } catch {
+            // The block changed since this card read it: show the file, so the next edit is
+            // made on what is there now, and say nothing was saved.
+            if case ConfigService.ConfigError.changedOnDisk = error, edit.profile == profile {
+                // An edit typed before the reload must not land on what was just read.
+                notifyURLSaveTask?.cancel()
+                notifyURLSaveTask = nil
+                pendingNotifySave = nil
+                loadNotifyConfig()
+            }
             notifySaveMessage = L("Couldn't save notification settings: \(error.localizedDescription)")
         }
     }

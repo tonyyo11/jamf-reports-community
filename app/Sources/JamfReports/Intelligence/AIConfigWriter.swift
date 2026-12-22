@@ -35,14 +35,16 @@ enum AIConfigWriter {
 
     @discardableResult
     static func save(
-        _ config: AIConfig, profile: String, defaults: UserDefaults = .standard
-    ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
+        _ config: AIConfig, profile: String, defaults: UserDefaults = .standard,
+        ifBlockUnchangedFrom base: ConfigBlockBase? = nil
+    ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport, block: YAMLCodec.YAMLValue?) {
         guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }
         if config.isEnabled, AIPolicy.current(defaults: defaults) == .off {
             throw WriteError.turnedOffByPolicy
         }
         return try ConfigService.saveBlock(
-            key: "ai", profile: profile, verifyText: ConfigService.requireLoads
+            key: "ai", profile: profile, verifyText: ConfigService.requireLoads,
+            ifBlockUnchangedFrom: base
         ) {
             apply(config, to: &$0)
         }

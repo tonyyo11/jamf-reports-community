@@ -50,11 +50,12 @@ enum HTMLReportConfigWriter {
 
     @discardableResult
     static func save(
-        withWorkbook: Bool, profile: String
-    ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
+        withWorkbook: Bool, profile: String, ifBlockUnchangedFrom base: ConfigBlockBase? = nil
+    ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport, block: YAMLCodec.YAMLValue?) {
         guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }
         return try ConfigService.saveBlock(
-            key: "html", profile: profile, verifyText: ConfigService.requireLoads
+            key: "html", profile: profile, verifyText: ConfigService.requireLoads,
+            ifBlockUnchangedFrom: base
         ) {
             apply(withWorkbook: withWorkbook, to: &$0)
         }

@@ -153,6 +153,6 @@ enum CollectSkipConfigWriter {
             apply(key, list: list, to: &root)
         }
         if peerChanged { throw WriteError.changedOnAnotherMac }
-        return (result, written)
+        return ((result.stamp, result.report), written)
     }
 }
