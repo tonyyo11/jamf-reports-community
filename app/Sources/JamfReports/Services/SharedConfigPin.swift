@@ -648,9 +648,23 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// workspace): writes the first pin of a shared workspace this Mac has none for as an
     /// unattended first sight, before anything in the collect reads it, since nobody on this
     /// Mac chose that workspace. Nothing for a local workspace or one that already has a pin.
-    /// Not the process origin: a person's action in the same process stays a person's.
-    static func pinForAutomaticRun(profile: String, appSupport: URL = AppSupport.directory()) {
-        _ = check(profile: profile, appSupport: appSupport, origin: .unattended)
+    /// Not the process origin: a person's action in the same process stays a person's. The hold
+    /// exists only once the pin is on disk: the collect's own check runs as a person's, so with
+    /// no pin saved it would write a person's first pin and take the values in unreviewed.
+    enum AutomaticRunPin: Equatable, Sendable {
+        /// A pin holds the values, or none applies (a local workspace, a config nobody can read).
+        case ready
+        /// The first pin could not be saved: the collect must not run on this pass.
+        case notSaved(reason: String)
+    }
+
+    static func pinForAutomaticRun(
+        profile: String, appSupport: URL = AppSupport.directory()
+    ) -> AutomaticRunPin {
+        let result = check(profile: profile, appSupport: appSupport, origin: .unattended)
+        guard !result.isLocal, result.unreadableConfig == nil,
+              case .absent = read(profile: profile, appSupport: appSupport) else { return .ready }
+        return .notSaved(reason: result.notes.first ?? "no pin on this Mac")
     }
 
     /// The origin a process entry has: only the scheduled tick is unattended.

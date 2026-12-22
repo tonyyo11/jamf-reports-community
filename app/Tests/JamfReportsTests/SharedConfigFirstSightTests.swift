@@ -655,6 +655,36 @@ final class SharedConfigFirstSightTests: XCTestCase {
                        [Key.protectProfile.rawValue, Key.notifyURL.rawValue])
     }
 
+    /// The hold the catch-up writes is the only thing between a teammate's webhook and Protect
+    /// login and the collect that reads them: the collect runs in the app, whose first sights
+    /// are a person's, so a first pin that could not be saved leaves it nothing to hold. The
+    /// workspace waits for a pass that can save the pin, and that pass still holds the values.
+    func testACatchUpCollectStandsDownWhenItsFirstPinCannotBeSaved() async throws {
+        try writeInherited()
+        // Not `appSupport`: `AppSupport.directory()` sets its folder back to writable.
+        let locked = root.appendingPathComponent(".locked", isDirectory: true)
+        try fileManager.createDirectory(at: locked, withIntermediateDirectories: true)
+        try fileManager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: locked.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: locked.path)
+        }
+        try XCTSkipIf(fileManager.isWritableFile(atPath: locked.path),
+                      "the folder is writable (running as root?)")
+        let ran = CollectRan()
+        let refused = await WorkspaceStore.catchUpOne(profile, appSupport: locked) { _, _ in
+            ran.mark()
+        }
+        XCTAssertFalse(refused, "a pin that cannot be saved is not a stand-down of the whole sweep")
+        XCTAssertFalse(ran.value, "the collect must not read values nothing holds")
+        XCTAssertNil(SharedConfigPin.load(profile: profile, appSupport: locked))
+
+        _ = await WorkspaceStore.catchUpOne(profile) { _, _ in ran.mark() }
+        XCTAssertTrue(ran.value, "once the pin can be saved the collect runs")
+        XCTAssertEqual(try storedPin().heldAtUnattendedFirstSight,
+                       [Key.protectProfile.rawValue, Key.notifyURL.rawValue])
+    }
+
     /// A workspace a person already opened has a pin: the catch-up leaves it alone.
     func testACatchUpCollectLeavesAnExistingPinAlone() async throws {
         try writeInherited()
@@ -679,6 +709,13 @@ final class SharedConfigFirstSightTests: XCTestCase {
         """)
         _ = ProfileAuthMethod.skipsProAuthProbe(profile: profile, configFile: nil)
         XCTAssertNil(SharedConfigPin.load(profile: profile, appSupport: appSupport))
+    }
+
+    private final class CollectRan: @unchecked Sendable {
+        private let lock = NSLock()
+        private var ran = false
+        func mark() { lock.lock(); ran = true; lock.unlock() }
+        var value: Bool { lock.lock(); defer { lock.unlock() }; return ran }
     }
 
     private final class PinSeen: @unchecked Sendable {

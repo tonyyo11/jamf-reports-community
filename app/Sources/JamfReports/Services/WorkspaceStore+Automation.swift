@@ -1533,12 +1533,23 @@ extension WorkspaceStore {
     /// True when the collect was refused, which is standing down rather than a failure.
     /// Internal for tests.
     nonisolated static func catchUpOne(
-        _ profile: String, openProfile: String? = nil, collect: CatchUpCollector
+        _ profile: String, openProfile: String? = nil,
+        appSupport: URL = AppSupport.directory(), collect: CatchUpCollector
     ) async -> Bool {
         // The app picked this workspace, not a person: a first pin it writes is unattended. The
         // one the person has open keeps their own first sight, which the screen's check or this
         // collect writes, whichever comes first.
-        if profile != openProfile { SharedConfigPin.pinForAutomaticRun(profile: profile) }
+        if profile != openProfile,
+           case .notSaved(let reason) = SharedConfigPin.pinForAutomaticRun(
+               profile: profile, appSupport: appSupport) {
+            AppLogger.collect.warning(
+                """
+                Catch-up skipped for \(profile, privacy: .private): the first pin could not be \
+                saved (\(reason, privacy: .private))
+                """
+            )
+            return false
+        }
         // An undecodable config.yaml would route a School profile as Jamf Pro: no collect.
         let config: ReportConfig?
         do { config = try routingConfig(profile: profile) } catch {
