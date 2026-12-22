@@ -315,14 +315,20 @@ enum ProfileService {
     ) -> Bool {
         let root = root ?? workspacesRoot()
         guard hasWorkspace(name, under: root) else { return false }
-        // Listing without a confirmation reads the file's own shape: a Mac has to be able to open
-        // a workspace whose product it has not confirmed, to confirm it.
-        let environment = EnvironmentProfiles.read(
-            workspace: name, under: root, appSupport: appSupport, pinned: confirmedOnly)
-        guard environment.protect == name, environment.isProtectOnly else { return false }
-        return !confirmedOnly
-            || environment.isConfirmedProtectOnly(
-                workspace: name, appSupport: appSupport, persist: false)
+        func ownProtectOnly(_ environment: EnvironmentProfiles) -> Bool {
+            environment.protect == name && environment.isProtectOnly
+        }
+        let held = EnvironmentProfiles.read(workspace: name, under: root, appSupport: appSupport)
+        if confirmedOnly {
+            return ownProtectOnly(held)
+                && held.isConfirmedProtectOnly(
+                    workspace: name, appSupport: appSupport, persist: false)
+        }
+        // A listing also counts the file's own shape: a Mac has to be able to open a workspace
+        // whose product it has not confirmed, to confirm it. What this Mac pinned counts too, or
+        // a peer adding a Jamf Pro login would hide a workspace every run still treats as Protect.
+        return ownProtectOnly(held) || ownProtectOnly(EnvironmentProfiles.read(
+            workspace: name, under: root, appSupport: appSupport, pinned: false))
     }
 
     /// A Protect or Security Cloud login is never a workspace, except a Protect login that is

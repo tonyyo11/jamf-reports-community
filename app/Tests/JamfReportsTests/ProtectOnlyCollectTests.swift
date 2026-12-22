@@ -572,6 +572,36 @@ final class ProtectOnlyCollectTests: XCTestCase {
         XCTAssertFalse(ProfileService.neverAWorkspace(created, under: root, appSupport: support))
     }
 
+    /// A listing keeps a workspace this Mac pinned as Protect-only when a peer adds a Jamf Pro
+    /// login to its config.yaml: the file's shape alone says Jamf Pro, and a Protect login that
+    /// is not a Protect-only workspace is never listed, so the workspace would vanish from the
+    /// app while every run still treats it as Protect-only.
+    func testAListingKeepsAPinnedProtectOnlyWorkspaceAfterAPeerAddsAJamfProLogin() throws {
+        let root = try makeRoot()
+        // The sync tool's marker makes the folder shared, so a pin exists to hold the product.
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent(".stfolder"), withIntermediateDirectories: true)
+        let support = root.appendingPathComponent(".support", isDirectory: true)
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        let name = "created"
+        try OnboardingFlow.createProtectOnlyEnvironment(login: name, appSupport: support)
+        XCTAssertEqual(
+            SharedConfigPin.pinnedProduct(profile: name, appSupport: support), .protectOnly,
+            "the pin holds the product this Mac created")
+        try "profiles:\n  protect: \(name)\n  jamf_pro: \(name)\n".write(
+            to: root.appendingPathComponent(name).appendingPathComponent("config.yaml"),
+            atomically: true, encoding: .utf8)
+        var login = JamfCLIProfile(name: name, url: "", schedules: 0, status: .idle)
+        login.product = .protect
+
+        XCTAssertTrue(ProfileService.isProtectOnlyWorkspace(
+            name, root: root, appSupport: support, confirmedOnly: false))
+        XCTAssertFalse(ProfileService.neverAWorkspace(
+            login, under: root, appSupport: support, confirmedOnly: false))
+        XCTAssertTrue(ProfileService.isProtectOnlyWorkspace(name, root: root, appSupport: support),
+                      "and the confirmed check still follows the pin")
+    }
+
     /// S5: the refusal comes from config.yaml, not from a `config list` probe.
     func testSchoolRefusesProCommandsFromConfigAloneAndBackupKeepsItsOwnSentence() async throws {
         for text in ["profiles:\n  jamf_school: \(ws)\n", "school_cli:\n  enabled: true\n  profile: \(ws)\n"] {
