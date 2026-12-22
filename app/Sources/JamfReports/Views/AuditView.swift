@@ -206,6 +206,8 @@ struct AuditView: View {
     @State private var mobileFindingList: [AuditFinding] = []
     /// The profile's load and a scope reload both read the mobile findings: the later one paints.
     @State private var mobileReads = ReadSequence()
+    /// The cached load runs from the task and from several refreshes; the latest paints.
+    @State private var cachedReads = ReadSequence()
     /// A saved-scope change that arrived while the load ran: read once the load lands.
     @State private var scopeReloads = PendingReload()
     @State private var mobileScopeNote: FleetScopeNote?
@@ -1605,6 +1607,7 @@ struct AuditView: View {
 
     private func loadCached() async {
         let key = loadKey
+        let ticket = cachedReads.begin()
         if workspace.demoMode {
             // The demo's own findings, groups and run dates. The dates replace a
             // live run's, which otherwise stayed on the header through the demo.
@@ -1667,12 +1670,14 @@ struct AuditView: View {
         mobileListUnreadable = false
         hasPreviousAudit = false
         let loadProfile = workspace.profile
-        // A switch cancels this task but not its awaits: drop what arrives for the old profile.
+        // A switch cancels this task but not its awaits, and a later load can finish first: drop
+        // what arrives for the old profile or from a load that a newer one replaced.
         func superseded() -> Bool {
             Task.isCancelled || loadProfile != workspace.profile || workspace.demoMode
+                || !cachedReads.isLatest(ticket)
         }
         guard let integrity = await ScreenLoad.paint(
-            stillCurrent: { loadProfile == workspace.profile && !workspace.demoMode },
+            stillCurrent: { !superseded() },
             read: { (DuplicateSerialService.load(profile: loadProfile),
                      MDMCommandHealthService.load(profile: loadProfile),
                      DeviceScanPasses.roundProgress(profile: loadProfile)) }
@@ -1801,11 +1806,11 @@ struct AuditView: View {
         guard !superseded() else { return }
         serverHealth = health
         if let card = await ScreenLoad.paint(
-            stillCurrent: { profile == workspace.profile && !workspace.demoMode },
+            stillCurrent: { !superseded() },
             read: { DeploymentHealthCard.load(profile: profile) }
         ) { deploymentCard = card }
         if let settings = await ScreenLoad.paint(
-            stillCurrent: { profile == workspace.profile && !workspace.demoMode },
+            stillCurrent: { !superseded() },
             read: { () -> ManagementSettings? in
                 guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return nil }
                 return ManagementSettings.load(dataDir: dataDir, maxCacheAgeHours: maxAge)

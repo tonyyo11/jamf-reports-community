@@ -95,6 +95,9 @@ final class ReadSequenceTests: XCTestCase {
             .appendingPathComponent("Sources/JamfReports/Views", isDirectory: true)
         for (file, function, checks) in [
             ("AuditView.swift", "func loadMobileFindings", 1),
+            // Every paint asks `superseded()`, which asks the ticket once, in one place.
+            ("AuditView.swift", "private func loadCached", 1),
+            ("OverviewView+Layout.swift", "func loadLiveSectionsOffMain", 2),
             ("RunsView.swift", "func reload()", 1),
             ("Sidebar.swift", "func loadBadgeCounts", 2),
             ("EnvironmentCard.swift", "func reloadPendingMerge", 1),
