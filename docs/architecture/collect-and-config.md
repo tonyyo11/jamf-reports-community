@@ -436,9 +436,11 @@ save through it: a folder path that goes through a link that sits in or leads to
 any claim, journal or file is written, with the save's folder advice and the merge's own ending
 (`ConfigError.mergeDescription`: "nothing was changed ... merge again", or for a Resume with steps done
 "this step did not run ... resume the merge"; the save's "nothing was saved ... save again" is unchanged). A fresh merge writes nothing and leaves no journal; a Resume
-whose journal has no step done is refused the same way (`RunError.notStarted`, no Resume offered); a
-Resume whose journal has steps done stops before its next step as a failed step (`RunError.step`, so the
-sheet keeps its Resume) with the journal and the files as they are, and goes on once the link is fixed.
+whose journal has no step done and none begun on this Mac is refused the same way
+(`RunError.notStarted`, no Resume offered); a Resume whose journal has steps done, or has begun (this
+Mac recorded the start and the journal file is written), stops before its next step as a failed step
+(`RunError.step`, so the sheet keeps its Resume) with the journal and the files as they are, and goes
+on once the link is fixed.
 Start over is not gated: it moves the two journal files into `_merged` under the same folder. The plan
 is journaled whole in two files (`WorkspaceMergeJournal`):
 `<target>/automation/.merge-plan.json`, written once when a merge starts, compact and read up to

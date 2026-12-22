@@ -46991,6 +46991,46 @@
         }
       }
     },
+    "Backup folders in neither this workspace nor the moved folder: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup-Ordner, die weder in diesem Arbeitsbereich noch im verschobenen Ordner liegen: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpetas de copia de seguridad que no están ni en este espacio de trabajo ni en la carpeta movida: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossiers de sauvegarde ni dans cet espace de travail ni dans le dossier déplacé : %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartelle di backup che non sono né in questo spazio di lavoro né nella cartella spostata: %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースにも移動したフォルダにもないバックアップフォルダ: %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pastas de backup que não estão nem neste espaço de trabalho nem na pasta movida: %lld"
+          }
+        }
+      }
+    },
     "Backup folders left in the moved folder: %lld" : {
       "localizations" : {
         "de" : {
@@ -47027,6 +47067,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pastas de backup que ficaram na pasta movida: %lld"
+          }
+        }
+      }
+    },
+    "Backup folders that could not be checked: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup-Ordner, die nicht geprüft werden konnten: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpetas de copia de seguridad que no se pudieron comprobar: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossiers de sauvegarde qui n’ont pas pu être vérifiés : %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartelle di backup che non è stato possibile controllare: %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認できなかったバックアップフォルダ: %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pastas de backup que não puderam ser verificadas: %lld"
           }
         }
       }

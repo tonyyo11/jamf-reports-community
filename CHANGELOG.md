@@ -799,6 +799,7 @@ versions in this repository map to git tags.
 - A PDF report's run log now lists the snapshots it was refused, as the HTML report's and the workbook's do.
 - The HTML report now says a patch or update failure scan could not be read when its folder is a link or a plain file, as the workbook does, instead of listing no failures.
 - The patch release dates and the mobile update-error scan are read from the newest saved file, including a link planted at the newest name, which is now named as not read instead of an older file standing in for it; the update scan also takes the newest file across its spellings, as the workbook does.
+- The note a finished workspace merge shows for backup folders an earlier version of the app planned no longer counts a folder as left in the moved folder when it is gone from there: those are listed apart, folders that could not be checked are counted instead of hiding the note, and the log no longer says this workspace holds a folder where a file or a link that leads nowhere sits at that name.
 
 ## [2.12.0] - 2026-11-23
 
