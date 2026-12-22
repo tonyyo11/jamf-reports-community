@@ -37,26 +37,58 @@ final class PDFExporter {
 
     // MARK: - Public API
 
+    /// How long each phase of an export may take before it fails with `.timeout`.
+    struct PrintLimits: Sendable {
+        var load: Duration
+        var print: Duration
+
+        static let standard = PrintLimits(load: .seconds(10), print: .seconds(120))
+    }
+
+    /// Starts `operation` for `window` and arranges for `delegate` to be messaged when it ends.
+    /// WebKit's print runs modally for a window; a test supplies a step of its own.
+    typealias PrintStep = @MainActor (NSPrintOperation, NSWindow, PrintDelegate) -> Void
+
+    static let modalPrintStep: PrintStep = { operation, window, delegate in
+        operation.runModal(
+            for: window, delegate: delegate,
+            didRun: #selector(PrintDelegate.printOperationDidRun(_:success:contextInfo:)),
+            contextInfo: nil)
+    }
+
     /// Export an HTML string to a PDF file at `outputURL`.
     ///
     /// - Parameters:
     ///   - htmlString: Complete HTML document content.
     ///   - outputURL: Destination file URL. Parent directory is created if absent.
     ///   - paperSize: PDF page size in points. Defaults to US Letter (8.5×11 in at 72 dpi).
-    ///   - render: Prints the HTML to PDF bytes. WebKit unless a test supplies bytes; whatever it
-    ///     returns goes through `writePDF`, so a refused print creates nothing.
+    ///   - limits: How long WebKit may take to load the HTML and to print it.
+    ///   - render: Prints the HTML to PDF bytes. WebKit (under `limits`) unless a test supplies
+    ///     bytes; whatever it returns goes through `writePDF`, so a refused print creates nothing.
     static func export(
         htmlString: String,
         to outputURL: URL,
         paperSize: CGSize = CGSize(width: 612, height: 792),
-        render: (String, CGSize) async throws -> Data = PDFExporter.printToPDF
+        limits: PrintLimits = .standard,
+        render: ((String, CGSize) async throws -> Data)? = nil
     ) async throws {
-        let data = try await render(htmlString, paperSize)
+        let data: Data
+        if let render {
+            data = try await render(htmlString, paperSize)
+        } else {
+            data = try await printToPDF(htmlString, paperSize, limits: limits)
+        }
         try writePDF(data: data, to: outputURL)
     }
 
-    private static func printToPDF(_ htmlString: String, _ paperSize: CGSize) async throws -> Data {
-        try await Coordinator(paperSize: paperSize).render(htmlString: htmlString, baseURL: nil)
+    static func printToPDF(
+        _ htmlString: String,
+        _ paperSize: CGSize,
+        limits: PrintLimits = .standard,
+        printStep: @escaping PrintStep = PDFExporter.modalPrintStep
+    ) async throws -> Data {
+        try await Coordinator(paperSize: paperSize, limits: limits, printStep: printStep)
+            .render(htmlString: htmlString, baseURL: nil)
     }
 
     /// WebKit reports a print as done when it stalls under load too, so the bytes it left are
@@ -74,6 +106,20 @@ final class PDFExporter {
 
     // MARK: - Helpers
 
+    /// The print file holds the report's data, so a removal that fails for any reason other than
+    /// the file being gone (the common case once `finish` has removed it) is logged. The line
+    /// carries no folder.
+    static func removePrintFile(_ url: URL) {
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch let error as CocoaError
+            where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+            return
+        } catch {
+            AppLogger.event(.report, .notice, "PDF print file not removed: \(error.englishDescription)")
+        }
+    }
+
     /// The one place a PDF reaches the destination: nothing is created or replaced unless the
     /// bytes pass `requirePDF`.
     static func writePDF(data: Data, to outputURL: URL) throws {
@@ -84,6 +130,41 @@ final class PDFExporter {
             withIntermediateDirectories: true
         )
         try data.write(to: outputURL, options: .atomic)
+    }
+}
+
+// MARK: - PrintDelegate
+
+/// What AppKit messages when a print operation ends. AppKit keeps its delegate unretained, and
+/// the operation can end long after the export gave up on it (a timeout), so this object holds
+/// itself until that one message. If the message never comes, this code keeps this object, its
+/// closure (which reaches the coordinator only weakly) and a file URL; the operation, and the
+/// print view and window it holds, are AppKit's, and a file it wrote stays in the temp folder.
+@MainActor
+final class PrintDelegate: NSObject {
+    private let printURL: URL
+    private let ended: @MainActor (Bool) -> Void
+    private var heldUntilRun: PrintDelegate?
+
+    init(printURL: URL, ended: @escaping @MainActor (Bool) -> Void) {
+        self.printURL = printURL
+        self.ended = ended
+        super.init()
+        heldUntilRun = self
+    }
+
+    /// AppKit calls this on the print operation's own thread, not the main one.
+    @objc nonisolated func printOperationDidRun(
+        _ operation: NSPrintOperation,
+        success: Bool,
+        contextInfo: UnsafeMutableRawPointer?
+    ) {
+        Task { @MainActor in
+            heldUntilRun = nil
+            ended(success)
+            // A print that ends after its timeout still writes its file.
+            PDFExporter.removePrintFile(printURL)
+        }
     }
 }
 
@@ -99,10 +180,10 @@ private final class Coordinator: NSObject, WKNavigationDelegate {
 
     /// Margin on every side of a page: half an inch.
     static let pageMargin: CGFloat = 36
-    static let loadTimeout: Duration = .seconds(10)
-    static let printTimeout: Duration = .seconds(120)
 
     private let paperSize: CGSize
+    private let limits: PDFExporter.PrintLimits
+    private let printStep: PDFExporter.PrintStep
     private let printURL = FileManager.default.temporaryDirectory
         .appendingPathComponent("jamf_report_print_\(UUID().uuidString).pdf")
     private var webView: WKWebView?
@@ -111,8 +192,14 @@ private final class Coordinator: NSObject, WKNavigationDelegate {
     private var continuation: CheckedContinuation<Data, Error>?
     private var timeoutTask: Task<Void, Never>?
 
-    init(paperSize: CGSize) {
+    init(
+        paperSize: CGSize,
+        limits: PDFExporter.PrintLimits,
+        printStep: @escaping PDFExporter.PrintStep
+    ) {
         self.paperSize = paperSize
+        self.limits = limits
+        self.printStep = printStep
     }
 
     /// Load `htmlString` and print it to PDF data.
@@ -151,7 +238,7 @@ private final class Coordinator: NSObject, WKNavigationDelegate {
             self.webView = wv
             self.window = window
 
-            self.arm(Self.loadTimeout)
+            self.arm(limits.load)
             wv.loadHTMLString(htmlString, baseURL: baseURL)
         }
     }
@@ -175,7 +262,7 @@ private final class Coordinator: NSObject, WKNavigationDelegate {
         webView?.navigationDelegate = nil
         webView = nil
         window = nil
-        try? FileManager.default.removeItem(at: printURL)
+        PDFExporter.removePrintFile(printURL)
         continuation.resume(with: result)
     }
 
@@ -191,16 +278,8 @@ private final class Coordinator: NSObject, WKNavigationDelegate {
         return info
     }
 
-    /// AppKit calls this on the print operation's own thread, not the main one.
-    @objc private nonisolated func printOperationDidRun(
-        _ operation: NSPrintOperation,
-        success: Bool,
-        contextInfo: UnsafeMutableRawPointer?
-    ) {
-        Task { @MainActor [weak self] in self?.printFinished(success: success) }
-    }
-
     private func printFinished(success: Bool) {
+        guard continuation != nil else { return }
         guard success else {
             finish(.failure(PDFExporter.PDFExportError.renderFailed(
                 "the print operation did not complete")))
@@ -241,13 +320,16 @@ private final class Coordinator: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard continuation != nil, let window else { return }
-        arm(Self.printTimeout)
+        arm(limits.print)
         let operation = webView.printOperation(with: printInfo())
         operation.showsPrintPanel = false
         operation.showsProgressPanel = false
-        operation.runModal(
-            for: window, delegate: self,
-            didRun: #selector(printOperationDidRun(_:success:contextInfo:)), contextInfo: nil)
+        // The coordinator is gone once a timeout resumes the caller, so the operation's
+        // message goes to the delegate, which does not need the coordinator to be alive.
+        let delegate = PrintDelegate(printURL: printURL) { [weak self] success in
+            self?.printFinished(success: success)
+        }
+        printStep(operation, window, delegate)
     }
 
     func webView(
