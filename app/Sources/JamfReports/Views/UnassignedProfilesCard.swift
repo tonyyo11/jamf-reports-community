@@ -53,7 +53,8 @@ struct UnassignedProfilesCard: View {
     var acceptsSecurityCloud = false
     var demo = false
     var onChanged: () -> Void = {}
-    @State private var attachError: String?
+    /// A failed attach, shown while the workspace it was made for is the card's.
+    @State private var attachError: ProfileSaveNote?
 
     var body: some View {
         Card(padding: 18) {
@@ -69,8 +70,8 @@ struct UnassignedProfilesCard: View {
                     .font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(rows) { row in rowView(row) }
-                if let attachError {
-                    Text(attachError).font(.caption).foregroundStyle(Theme.Colors.warn)
+                if let line = attachError?.line(for: workspace) {
+                    Text(line).font(.caption).foregroundStyle(Theme.Colors.warn)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 WrappingRow {
@@ -120,7 +121,10 @@ struct UnassignedProfilesCard: View {
                 }.value
                 onChanged()
             } catch {
-                attachError = L("Could not add \(ConfigSchema.displayText(name)): \(error.localizedDescription)")
+                let shown = ConfigSchema.displayText(name)
+                attachError = ProfileSaveNote(
+                    profile: target,
+                    line: L("Could not add \(shown): \(error.localizedDescription)"))
             }
         }
     }

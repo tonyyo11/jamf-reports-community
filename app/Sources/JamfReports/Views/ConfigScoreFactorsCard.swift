@@ -132,7 +132,8 @@ struct ScoreFactorsCard: View {
     @State private var read = ScoreFactorsSnapshot()
     /// The profile `read` was read for.
     @State private var loadedProfile: String?
-    @State private var saveFailure: String?
+    /// A failed save, shown while the profile it was made for is live.
+    @State private var saveFailure: ProfileSaveNote?
     /// What a save did not keep (a backup was made), shown while its profile is live.
     @State private var saveNote: ProfileSaveNote?
 
@@ -176,8 +177,12 @@ struct ScoreFactorsCard: View {
                 rows(factors)
                 ScoreFactorAddMenu(
                     options: addOptions(factors), onAdd: { save(factors + [$0]) })
-                EDRAgentPickerRow(names: agentNames, onFailure: { saveFailure = $0 },
-                                  onSaved: noting)
+                EDRAgentPickerRow(
+                    names: agentNames,
+                    onFailure: {
+                        saveFailure = ProfileSaveNote(profile: workspace.profile, line: $0)
+                    },
+                    onSaved: noting)
             }
             .disabled(!Self.editsEnabled(
                 snapshot: snapshot, demo: workspace.demoMode,
@@ -220,8 +225,8 @@ struct ScoreFactorsCard: View {
         } else if snapshot.unread == nil {
             ScopeFootnote(note: snapshot.scopeNote)
         }
-        if let saveFailure {
-            Text(saveFailure)
+        if let line = saveFailure?.line(for: workspace.profile) {
+            Text(line)
                 .font(.caption)
                 .foregroundStyle(Theme.Colors.danger)
         }
@@ -244,11 +249,22 @@ struct ScoreFactorsCard: View {
 
     /// Nil removes the list, so the workspace scores the defaults again.
     private func save(_ factors: [SecurityScoreFactor]?) {
+        Self.save(factors, in: workspace, failure: $saveFailure, note: $saveNote)
+    }
+
+    static func save(
+        _ factors: [SecurityScoreFactor]?, in workspace: WorkspaceStore,
+        failure: Binding<ProfileSaveNote?>, note: Binding<ProfileSaveNote?>
+    ) {
         guard !workspace.demoMode else { return }
         do {
-            noting(try workspace.saveScoreFactors(factors))
+            let report = try workspace.saveScoreFactors(factors)
+            failure.wrappedValue = nil
+            if let saved = report.note(for: workspace.profile) { note.wrappedValue = saved }
         } catch {
-            saveFailure = L("Couldn't save the score factors: \(error.localizedDescription)")
+            failure.wrappedValue = ProfileSaveNote(
+                profile: workspace.profile,
+                line: L("Couldn't save the score factors: \(error.localizedDescription)"))
         }
     }
 

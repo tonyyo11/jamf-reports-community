@@ -16,10 +16,13 @@ struct SecurityPolicyCard: View {
     @State private var saveNote: ProfileSaveNote?
 
     /// Each failure is its own value, so a second identical failure still redraws the pickers
-    /// back onto the saved policy.
+    /// back onto the saved policy. It belongs to the profile it was made for.
     struct SaveFailure: Equatable {
         let id = UUID()
+        let profile: String
         let message: String
+
+        func line(for live: String) -> String? { live == profile ? message : nil }
     }
 
     var body: some View {
@@ -51,8 +54,8 @@ struct SecurityPolicyCard: View {
 
     @ViewBuilder
     private var statusLines: some View {
-        if let saveFailure {
-            Text(saveFailure.message)
+        if let line = saveFailure?.line(for: workspace.profile) {
+            Text(line)
                 .font(.caption)
                 .foregroundStyle(Theme.Colors.danger)
                 .fixedSize(horizontal: false, vertical: true)
@@ -241,6 +244,7 @@ struct SecurityPolicyCard: View {
             if let saved = report.note(for: profile) { note.wrappedValue = saved }
         } catch {
             failure.wrappedValue = SaveFailure(
+                profile: profile,
                 message: L("Couldn't save the security policy: \(error.localizedDescription)"))
         }
     }

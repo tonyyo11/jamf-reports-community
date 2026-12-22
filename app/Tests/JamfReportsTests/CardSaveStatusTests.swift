@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import JamfReports
 
@@ -260,6 +261,53 @@ final class CardSaveStatusTests: XCTestCase {
         let load = try body(of: "private func loadNotifyConfig()", in: text)
         XCTAssertFalse(load.contains("notifySaveRefusals"), "a reload clears no refusal")
         XCTAssertTrue(text.contains("workspace.notifySaveRefusals[profile]"))
+    }
+
+    // MARK: Cards: a save failure belongs to its profile
+
+    private func binding<Value>(_ box: Box<Value?>) -> Binding<Value?> {
+        Binding(get: { box.value }, set: { box.value = $0 })
+    }
+
+    private final class Box<Value> {
+        var value: Value
+        init(_ value: Value) { self.value = value }
+    }
+
+    func testASecurityPolicyFailureIsReadOnlyForTheProfileItWasMadeFor() throws {
+        let failure = Box<SecurityPolicyCard.SaveFailure?>(nil)
+        let note = Box<ProfileSaveNote?>(nil)
+        SecurityPolicyCard.persist(binding(failure), note: binding(note), profile: "a") {
+            throw Refused()
+        }
+        let stored = try XCTUnwrap(failure.value)
+        XCTAssertEqual(stored.line(for: "a"), "Couldn't save the security policy: refused")
+        XCTAssertNil(stored.line(for: "b"))
+    }
+
+    func testAScoreFactorsFailureIsReadOnlyForTheProfileItWasMadeFor() throws {
+        try write("output: \"not a mapping\"\n")
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = profile
+        let failure = Box<ProfileSaveNote?>(nil)
+        let note = Box<ProfileSaveNote?>(nil)
+        ScoreFactorsCard.save(
+            SecurityScoreFactor.nativeDefaults, in: store,
+            failure: binding(failure), note: binding(note))
+        let line = try XCTUnwrap(failure.value?.line(for: profile))
+        XCTAssertTrue(line.hasPrefix("Couldn't save the score factors"), line)
+        XCTAssertNil(failure.value?.line(for: "another-profile"))
+    }
+
+    func testABackupChoiceFailureIsReadOnlyForTheProfileItWasMadeFor() throws {
+        let target = root.appendingPathComponent("elsewhere.yaml")
+        try "protect:\n  backup_on_synced_storage: false\n".write(
+            to: target, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(at: configURL(), withDestinationURL: target)
+        let note = try XCTUnwrap(BackupsView.saveBackupChoice(.protect, on: true, profile: profile))
+        XCTAssertTrue(
+            try XCTUnwrap(note.line(for: profile)).hasPrefix("Couldn't save the backup setting"))
+        XCTAssertNil(note.line(for: "another-profile"))
     }
 
     // MARK: Source text

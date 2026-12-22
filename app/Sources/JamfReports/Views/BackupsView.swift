@@ -25,7 +25,8 @@ struct BackupsView: View {
     @State private var isRunningBackup = false
     @State private var isRunningDiff = false
     @State private var showingDiff = false
-    @State private var errorMessage: String?
+    /// The latest failure, shown while the profile it was made for is live.
+    @State private var errorNote: ProfileSaveNote?
     @State private var pendingDelete: BackupRecord?
     @State private var showDeleteConfirm = false
     /// Set when Protect is connected and the backups folder is on storage other Macs reach.
@@ -236,11 +237,11 @@ struct BackupsView: View {
 
     @ViewBuilder
     private var errorBanner: some View {
-        if let errorMessage {
+        if let line = errorNote?.line(for: workspace.profile) {
             InlineBanner(
                 icon: "exclamationmark.triangle.fill", tone: .warn, action: runHistoryAction
             ) {
-                Text(errorMessage)
+                Text(line)
                     .font(.footnote)
                     .foregroundStyle(Theme.Text.secondary)
             }
@@ -370,10 +371,8 @@ struct BackupsView: View {
 
     private func setBackupChoice(_ choice: BackupChoiceConfigWriter.Choice, on: Bool) {
         guard !workspace.demoMode else { return }
-        do {
-            try BackupChoiceConfigWriter.save(choice, on: on, profile: workspace.profile)
-        } catch {
-            errorMessage = L("Couldn't save the backup setting: \(error.localizedDescription)")
+        if let failure = Self.saveBackupChoice(choice, on: on, profile: workspace.profile) {
+            errorNote = failure
         }
         Task {
             await refreshSyncedChoice()
@@ -732,13 +731,28 @@ struct BackupsView: View {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
+    /// The failure a save of a backup choice leaves, for the profile it was made for; nil when
+    /// it saved.
+    static func saveBackupChoice(
+        _ choice: BackupChoiceConfigWriter.Choice, on: Bool, profile: String
+    ) -> ProfileSaveNote? {
+        do {
+            try BackupChoiceConfigWriter.save(choice, on: on, profile: profile)
+            return nil
+        } catch {
+            return ProfileSaveNote(
+                profile: profile,
+                line: L("Couldn't save the backup setting: \(error.localizedDescription)"))
+        }
+    }
+
     private func runBackup() {
         guard !workspace.demoMode else { return }
         let profile = workspace.profile
         let label = backupLabel.trimmingCharacters(in: .whitespacesAndNewlines)
         backupOutput.removeAll()
         backupReading = nil
-        errorMessage = nil
+        errorNote = nil
         isRunningBackup = true
         let honesty = CollectHonestyWatcher()
         Task {
@@ -753,7 +767,8 @@ struct BackupsView: View {
             } catch {
                 backupReading = .exit(-1)
                 isRunningBackup = false
-                errorMessage = L("Backup failed: \(error.localizedDescription)")
+                errorNote = ProfileSaveNote(
+                    profile: profile, line: L("Backup failed: \(error.localizedDescription)"))
                 return
             }
             backupReading = .of(exit: run.exit, honesty: honesty)
@@ -762,7 +777,9 @@ struct BackupsView: View {
                 backupLabel = ""
                 await reload()
             } else {
-                errorMessage = run.failureText(operation: L("Backup for \(profile)"))
+                errorNote = ProfileSaveNote(
+                    profile: profile,
+                    line: run.failureText(operation: L("Backup for \(profile)")))
             }
         }
     }
@@ -785,14 +802,15 @@ struct BackupsView: View {
         diffMode = .summary
         diffExitCode = nil
         diffIncludesProtect = backup.includesProtectFiles || latest.includesProtectFiles
-        errorMessage = nil
+        errorNote = nil
         showingDiff = true
         isRunningDiff = true
+        let profile = workspace.profile
         Task {
             let result: (exitCode: Int32, payload: Data)
             do {
                 result = try await bridge.diffBackups(
-                    profile: workspace.profile,
+                    profile: profile,
                     left: backup.url,
                     right: latest.url
                 ) { line in
@@ -801,14 +819,17 @@ struct BackupsView: View {
             } catch {
                 diffExitCode = -1
                 isRunningDiff = false
-                errorMessage = L("Backup diff failed: \(error.localizedDescription)")
+                errorNote = ProfileSaveNote(
+                    profile: profile, line: L("Backup diff failed: \(error.localizedDescription)"))
                 return
             }
             applyDiffPayload(result.payload)
             diffExitCode = result.exitCode
             isRunningDiff = false
             if result.exitCode != 0 {
-                errorMessage = CLIBridge.explainExit(result.exitCode, operation: L("Backup diff"))
+                errorNote = ProfileSaveNote(
+                    profile: profile,
+                    line: CLIBridge.explainExit(result.exitCode, operation: L("Backup diff")))
             }
         }
     }
@@ -837,6 +858,7 @@ struct BackupsView: View {
     @MainActor
     private func deleteBackup(_ backup: BackupRecord) async {
         guard !workspace.demoMode else { return }
+        let profile = workspace.profile
         // A backup folder can hold thousands of files on synced or SMB storage.
         let url = backup.url
         let failure: String? = await Task.detached {
@@ -847,7 +869,7 @@ struct BackupsView: View {
                 return error.localizedDescription
             }
         }.value
-        if let failure { errorMessage = failure }
+        if let failure { errorNote = ProfileSaveNote(profile: profile, line: failure) }
         await reload()
     }
 
