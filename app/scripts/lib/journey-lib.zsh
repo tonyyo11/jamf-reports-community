@@ -187,6 +187,16 @@ expect_nothing_written() {
   [[ -z "${found}" ]] || jt_fail "a report file was written: ${found}"
 }
 
+# Needs attention: the items a run leaves in the workspace's `automation/` status file (the app
+# record). The engine never creates that folder, so a row that checks attention makes it first.
+jt_stage_automation() { mkdir -p "${WS}/automation" }
+
+jt_attention_text() { cat -- "${WS}"/automation/*_status.json(N) 2>/dev/null }
+
+expect_attention() {
+  jt_attention_text | grep -Eq -- "$1" || jt_fail "Needs attention has no item matching: $1"
+}
+
 # The bytes of a file as they were when `jt_remember` read them.
 jt_remember() { JT_REMEMBERED[$1]="$(shasum -a 256 -- "$1" | cut -d' ' -f1)" }
 

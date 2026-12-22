@@ -12,6 +12,8 @@ jt_row() { JT_ROWS+=("$1"); JT_TITLE[$1]="$2" }
 JT_KNOWN_RED=(
   E4 "schedules add keeps the old store as schedules.json.broken-<stamp> and says nothing about it; the schedule-list round of the sortable lane"
   B4 "a saved null reads as no rows for a listing with no capture of null (NullListSnapshotTests)"
+  B8 "a refused newest snapshot that is not over the size limit (a link, a folder) is named in the log and the report but raises no Needs attention item, because ReportEngine.reportSizeRefusals raises snapshotTooLarge only; the rollup lane"
+  F5 "a Protect-only workbook also gets Compliance Posture, Patch Velocity and OS Currency, which are Jamf Pro tabs; Cover is left out of the check because it lists the tabs written; the jamf-cli lane"
 )
 
 # One stamped file per kind, from the fixtures the unit tests already use (synthetic).
@@ -281,6 +283,35 @@ row_B3() {
   jt_computers_refused
 }
 
+# A refused snapshot is a skip with a `[warn]` in the log and a note in the report, and the run
+# ends 0, because a file over the limit can be over it on every run. So the admin has to be told
+# somewhere other than the log: Needs attention. B7 is the control (a size refusal raises it); B8
+# is the same for a link, which the rollup lane's report text names but Needs attention does not.
+jt_row B7 "newest computers snapshot is over the read limit: Needs attention names the kind"
+row_B7() {
+  jt_new B7
+  jt_stage_automation
+  jt_stage_base computers
+  jt_put computers 3 "${JT_FIXTURES}/${JT_BASE[computers]}"
+  jt_put_oversized computers 1
+  W
+  expect_exit 0
+  expect_attention '"code" *: *"snapshotTooLarge"'
+  expect_attention '"message" *: *"[^"]*computers'
+}
+
+jt_row B8 "newest computers snapshot is a link: Needs attention names the kind"
+row_B8() {
+  jt_new B8
+  jt_stage_automation
+  jt_stage_base computers
+  jt_put computers 3 "${JT_FIXTURES}/${JT_BASE[computers]}"
+  jt_put_link computers 1 "${JT_FIXTURES}/${JT_BASE[computers]}"
+  W
+  expect_exit 0
+  expect_attention '"message" *: *"[^"]*computers'
+}
+
 # NullListSnapshotTests: a listing reader of a command with no capture of `null` reads a saved
 # null as no rows, until a registry of the commands captured printing it replaces that default
 # (Jamf Pro's computer list printed [], so none is registered). Ruling 2: a null where a list
@@ -435,6 +466,23 @@ row_F2() {
   expect_sheet "Protect Computers"
   expect_no_sheet "Fleet Overview"
   expect_no_log '\[partial\]'
+}
+
+# A Protect-only workspace writes only that product's tabs (a workspace adapts to the product it
+# has). F2 is the control for the Protect tabs; this is the other half. The Cover is not checked:
+# it lists the tabs written, and no ruling says a Protect-only workbook has none.
+jt_row F5 "Protect-only workspace, clean: no Jamf Pro tab is written"
+row_F5() {
+  jt_new F5
+  jt_config "${JT_PROTECT_CONFIG}"
+  jt_put protect-alerts 1 "${JT_FIXTURES}/protect-alerts/alerts_happy.json"
+  jt_put protect-computers 1 "${JT_FIXTURES}/protect-computers/computers_happy.json"
+  W
+  expect_exit 0
+  expect_workbook
+  expect_no_sheet "Compliance Posture"
+  expect_no_sheet "Patch Velocity"
+  expect_no_sheet "OS Currency"
 }
 
 jt_row F3 "Protect-only workspace, newest Protect alerts snapshot is a link: refused and left out, the older one not used"

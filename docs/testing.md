@@ -69,6 +69,18 @@ a jamf-cli that is not installed (G2) is skipped on a Mac that has one. CI runs 
 Swift tests, on the binary the build made. The fixtures it adds are under `app/Tests/JourneyTable/`
 and are synthetic; most kinds come from the fixtures the unit tests already use.
 
+### What the table does not cover
+
+- `CLIBridge.reportExit` (`CLIBridge.swift:548,696`, the GUI's mapping of a run's exit to a toast):
+  changing it turns no row red. Unit tests cover it. The CLI's own exits are the rows' `expect_exit`.
+- The inventory CSV export has no CLI command; `NullListSnapshotTests` covers it through
+  `CLIBridge.exportInventoryCSV`.
+- D1's warning about a link into shared storage: the attribute cannot be staged from a script.
+- A tenant. Rows stage cached snapshots; none runs a live jamf-cli collect, and the one that needs
+  jamf-cli absent (G2) is skipped on a Mac that has it.
+- Needs attention beyond the status file a CLI `generate` writes into an existing `automation/`
+  folder (B7, B8); how the app shows the items is the GUI's.
+
 ## What the harness guarantees
 
 - A test never launches jamf-cli: under XCTest in a debug build the locator and the Homebrew
