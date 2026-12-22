@@ -68,7 +68,8 @@ final class ScheduleStoreReadScanTests: XCTestCase {
     /// result (`let aside = try ...`, `noteSetAside(try ...)` on the Schedules screen, or `_ =`
     /// with a reason where there is no screen to tell).
     private static let bareWrites = try! NSRegularExpression(
-        pattern: #"(?<!= )(?<!noteSetAside\()try (ScheduleStore\(\)|store)\.(upsert|remove)\("#)
+        pattern: #"(?<!= )(?<!noteSetAside\()try[?!]? "#
+            + #"(ScheduleStore\([^)]*\)|store)\.(upsert|remove)\("#)
 
     func testTheScanSeesABareWriteAndNotABoundOne() {
         func hits(_ line: String) -> Int {
@@ -77,6 +78,8 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         }
         XCTAssertEqual(hits("do { try ScheduleStore().upsert(record) } catch {"), 1)
         XCTAssertEqual(hits("    try store.remove(label: label)"), 1)
+        XCTAssertEqual(hits("try? ScheduleStore(url: url).upsert(record)"), 1)
+        XCTAssertEqual(hits("try! store.remove(label: label)"), 1)
         XCTAssertEqual(hits("let aside = try ScheduleStore().upsert(record)"), 0)
         XCTAssertEqual(hits("_ = try store.upsert(record)"), 0)
         XCTAssertEqual(hits("do { noteSetAside(try ScheduleStore().upsert(record)) } catch {"), 0)

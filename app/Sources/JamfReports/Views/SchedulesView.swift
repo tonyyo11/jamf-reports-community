@@ -171,9 +171,11 @@ struct SchedulesView: View {
         }
         .alert(
             setAsideNotice == nil ? L("Write Error") : L("Schedule list replaced"),
-            isPresented: $showWriteError
+            isPresented: Binding(
+                get: { showWriteError },
+                set: { showWriteError = $0; if !$0 { setAsideNotice = nil } })
         ) {
-            Button("OK", role: .cancel) { setAsideNotice = nil }
+            Button("OK", role: .cancel) {}
         } message: {
             Text(setAsideNotice ?? writeError ?? L("Unknown error"))
         }

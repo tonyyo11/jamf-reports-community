@@ -167542,6 +167542,46 @@
         }
       }
     },
+    "The old schedule list was not valid data; it is kept as %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die alte Zeitplanliste enthielt keine gültigen Daten; sie ist als %@ aufbewahrt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lista de programaciones anterior no contenía datos válidos; se conservó como %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’ancienne liste des planifications ne contenait pas de données valides ; elle est conservée sous le nom %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il vecchio elenco delle pianificazioni non conteneva dati validi; è stato conservato come %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のスケジュール一覧のデータが有効でなかったため、%@ として保管されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A lista de agendamentos anterior não continha dados válidos; ela foi mantida como %@."
+          }
+        }
+      }
+    },
     "The pass that removes them from snapshots saved before 2.12 is off until %@ is true or false." : {
       "localizations" : {
         "de" : {

@@ -142,7 +142,7 @@ final class ScheduleStoreTests: XCTestCase {
     func testTheDigestWarnsOnlyForAListThatCannotBeRead() throws {
         let url = try tempDir().appendingPathComponent("schedules.json")
         XCTAssertNil(overdueDigestListWarning(store: ScheduleStore(url: url)), "no file")
-        try ScheduleStore(url: url).upsert(try XCTUnwrap(ScheduleRecord(schedule: sample())))
+        _ = try ScheduleStore(url: url).upsert(try XCTUnwrap(ScheduleRecord(schedule: sample())))
         XCTAssertNil(overdueDigestListWarning(store: ScheduleStore(url: url)), "reads")
         try Data("not json".utf8).write(to: url)
         let warning = try XCTUnwrap(overdueDigestListWarning(store: ScheduleStore(url: url)))
@@ -154,7 +154,7 @@ final class ScheduleStoreTests: XCTestCase {
         let url = try tempDir().appendingPathComponent("schedules.json")
         let store = ScheduleStore(url: url)
         let record = try XCTUnwrap(ScheduleRecord(schedule: sample()))
-        try store.upsert(record)
+        _ = try store.upsert(record)
         let before = try Data(contentsOf: url)
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
         addTeardownBlock {
@@ -217,21 +217,61 @@ final class ScheduleStoreTests: XCTestCase {
         let dir = try tempDir()
         let url = dir.appendingPathComponent("schedules.json")
         try Data("not json".utf8).write(to: url)
-        let moved = try ScheduleStore(url: url).remove(label: "none")
-        XCTAssertTrue(try XCTUnwrap(moved).lastPathComponent.hasPrefix("schedules.json.broken-"))
+        let moved = try XCTUnwrap(ScheduleStore(url: url).remove(label: "none"))
+        XCTAssertTrue(moved.lastPathComponent.hasPrefix("schedules.json.broken-"))
+        XCTAssertEqual(try Data(contentsOf: moved), Data("not json".utf8), "kept as it was")
         XCTAssertEqual(try ScheduleStore(url: url).read(), [])
+    }
+
+    /// The caller of a write sees only its throw: when the save fails after the file was moved,
+    /// the error says where the old list is.
+    func testASaveThatFailsAfterASetAsideNamesTheFileItMoved() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        try Data("not json".utf8).write(to: url)
+        let huge = try XCTUnwrap(ScheduleRecord(
+            schedule: sample(name: String(repeating: "x", count: ScheduleStore.readLimit))))
+
+        XCTAssertThrowsError(try ScheduleStore(url: url).upsert(huge)) { error in
+            let failure = error as? ScheduleStore.SaveFailedAfterSetAside
+            XCTAssertEqual(failure?.underlying as? ScheduleStore.WriteFailure, .tooLarge)
+            let kept = failure?.setAside.lastPathComponent ?? ""
+            XCTAssertTrue(kept.hasPrefix("schedules.json.broken-"), kept)
+            XCTAssertEqual(
+                error.englishDescription,
+                "The schedule list is larger than the app reads, so it was not saved. "
+                    + "Remove schedules you do not use. "
+                    + "The old schedule list was not valid data; it is kept as \(kept).")
+            XCTAssertFalse(error.englishDescription.contains(dir.path), "no folder")
+        }
+        let aside = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+            .filter { $0.hasPrefix("schedules.json.broken-") }
+        XCTAssertEqual(aside.count, 1)
+        XCTAssertEqual(
+            try Data(contentsOf: dir.appendingPathComponent(try XCTUnwrap(aside.first))),
+            Data("not json".utf8))
+    }
+
+    /// A refused save with nothing set aside throws the plain failure, not the wrapper.
+    func testASaveThatFailsOnAReadableStoreThrowsThePlainFailure() throws {
+        let store = ScheduleStore(url: try tempDir().appendingPathComponent("schedules.json"))
+        let huge = try XCTUnwrap(ScheduleRecord(
+            schedule: sample(name: String(repeating: "x", count: ScheduleStore.readLimit))))
+        XCTAssertThrowsError(try store.upsert(huge)) {
+            XCTAssertEqual($0 as? ScheduleStore.WriteFailure, .tooLarge)
+        }
     }
 
     func testUpsertReplacesByLabelAndRemoveDeletes() throws {
         let url = try tempDir().appendingPathComponent("schedules.json")
         let store = ScheduleStore(url: url)
         var a = try XCTUnwrap(ScheduleRecord(schedule: sample()))
-        try store.upsert(a)
+        _ = try store.upsert(a)
         a.enabled = false
-        try store.upsert(a)
+        _ = try store.upsert(a)
         XCTAssertEqual(try store.read().count, 1)
         XCTAssertEqual(try store.read().first?.enabled, false)
-        try store.remove(label: a.label)
+        _ = try store.remove(label: a.label)
         XCTAssertEqual(try store.read(), [])
         let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
         XCTAssertEqual((attrs[.posixPermissions] as? NSNumber)?.int16Value, 0o600)

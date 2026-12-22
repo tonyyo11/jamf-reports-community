@@ -134,6 +134,17 @@ struct ScheduleStore: Sendable {
         }
     }
 
+    /// A write that set a file aside and then could not save: the old list is in that file, and the
+    /// caller sees only this throw, so the text says where it is.
+    struct SaveFailedAfterSetAside: LocalizedError {
+        let setAside: URL
+        let underlying: Error
+
+        var errorDescription: String? {
+            L("\(underlying.localizedDescription) \(ScheduleStore.keptAsNotice(setAside))")
+        }
+    }
+
     static var defaultURL: URL { AppSupport.directory().appendingPathComponent("schedules.json") }
     let url: URL
 
@@ -223,23 +234,35 @@ struct ScheduleStore: Sendable {
     }
 
     /// Writes `record`. The result is the file the write set aside (see `readForUpdate`): a
-    /// caller that talks to the user says so with `setAsideNotice`, and
-    /// `ScheduleStoreReadScanTests` fails on one in `Sources` that drops it.
-    @discardableResult
+    /// caller that talks to the user says so with `setAsideNotice`. The compiler warns on a
+    /// dropped result, and `ScheduleStoreReadScanTests` fails on a bare call in `Sources`.
     func upsert(_ record: ScheduleRecord) throws -> URL? {
         let start = try readForUpdate()
         var records = start.records.filter { $0.label != record.label }
         records.append(record)
-        try save(records.sorted { $0.label < $1.label })
+        try save(records.sorted { $0.label < $1.label }, setAside: start.setAside)
         return start.setAside
     }
 
     /// Removes `label`; the result is as for `upsert`.
-    @discardableResult
     func remove(label: String) throws -> URL? {
         let start = try readForUpdate()
-        try save(start.records.filter { $0.label != label })
+        try save(start.records.filter { $0.label != label }, setAside: start.setAside)
         return start.setAside
+    }
+
+    /// `save` for a write that began with `readForUpdate`: a failure after a file was set aside
+    /// says where the old list is.
+    private func save(_ records: [ScheduleRecord], setAside: URL?) throws {
+        do { try save(records) } catch {
+            guard let setAside else { throw error }
+            throw SaveFailedAfterSetAside(setAside: setAside, underlying: error)
+        }
+    }
+
+    /// What a failed save adds when it left an unusable file set aside. No folder.
+    static func keptAsNotice(_ aside: URL) -> String {
+        L("The old schedule list was not valid data; it is kept as \(aside.lastPathComponent).")
     }
 
     /// What a write that set the file aside tells the user. The name carries no folder.
