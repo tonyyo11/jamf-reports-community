@@ -303,7 +303,7 @@ final class RefusedSectionOmissionTests: XCTestCase {
         if pdf {
             try await ReportEngine.generatePDF(
                 config: ReportConfig(), dataDir: folder, outputURL: out, workspace: workspace,
-                locateJamfCLI: { nil }, onLine: lines.add)
+                limits: .patient, locateJamfCLI: { nil }, onLine: lines.add)
             return ("", lines.all)
         }
         try await ReportEngine.generateHTML(
@@ -324,8 +324,8 @@ final class RefusedSectionOmissionTests: XCTestCase {
         try refusedFolder("patch-status")
         try await ReportEngine.generatePDF(
             config: ReportConfig(), dataDir: data, outputURL: root.appendingPathComponent("a.pdf"),
-            workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
-            onLine: { _ in })
+            workspace: try WorkspaceID(validating: "refused"), limits: .patient,
+            locateJamfCLI: { nil }, onLine: { _ in })
         let afterPDF = try await cleanRun(pdf: false)
         XCTAssertFalse(afterPDF.report.contains("was not read"), "a refusal of an earlier run")
         XCTAssertTrue(afterPDF.report.contains(
@@ -344,8 +344,8 @@ final class RefusedSectionOmissionTests: XCTestCase {
         try await ReportEngine.generatePDF(
             config: ReportConfig(), dataDir: data,
             outputURL: root.appendingPathComponent("refused.pdf"),
-            workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
-            onLine: lines.add)
+            workspace: try WorkspaceID(validating: "refused"), limits: .patient,
+            locateJamfCLI: { nil }, onLine: lines.add)
         XCTAssertTrue(
             lines.all.contains(
                 "[warn] the security snapshot was not read: not a regular file: its data is "
