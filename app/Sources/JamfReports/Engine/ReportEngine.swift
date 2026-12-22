@@ -1857,11 +1857,8 @@ struct ReportEngine: Sendable {
             guard slices.contains(where: { $0.count > 0 }) else { continue }
 
             let baseline = idx < baselines.count ? baselines[idx] : nil
-            var footer = "Total systems: \(ExportText.count(result.totalDevices))"
-            if let rc = baseline?.ruleCount {
-                let rules = ExportText.counted(rc, "auditable rule", "auditable rules")
-                footer += " · Baseline: \(rules)"
-            }
+            let footer = ExportText.complianceDonutFooter(
+                total: result.totalDevices, ruleCount: baseline?.ruleCount)
 
             // Per spec: all six legend rows rendered ("No Data: N (P%)", "Pass (0): N (P%)", …).
             let shownName = ConfigSchema.displayText(result.name)
@@ -1894,10 +1891,7 @@ struct ReportEngine: Sendable {
         // The trend leaves No Data out (no area to stack it in); say how many, so its total
         // is not read against the donut's.
         let noData = points.last?.counts.noData ?? 0
-        let note = noData > 0
-            ? "Not shown: \(ExportText.counted(noData, "Mac", "Macs")) with no compliance data"
-                + " on the last day."
-            : nil
+        let note = ExportText.bandTrendNoDataNote(noData)
         if let png = ChartRenderer.stackedAreaChart(
             series: stackSeries, title: trendTitle, yLabel: "Macs", footnote: note,
             asOf: points.map(\.date).max()) {

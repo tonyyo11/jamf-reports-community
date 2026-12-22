@@ -66,24 +66,35 @@ final class AuditNotReadHtmlTests: NullListSnapshotCase {
             "no audit findings in the snapshot")
     }
 
-    /// The workbook's Audit Summary tab: a `null` or truncated newest audit throws (a partial run);
-    /// an object, a scalar or a list that is not rows is said as not read on the tab, not left as
-    /// an empty tab. A clean `[]` carries no note.
+    /// The workbook's Audit Summary tab: a `null` or truncated newest audit throws at once (a
+    /// partial run); an object, a scalar or a list that is not rows is said as not read on the tab
+    /// and then fails the sheet, so the run is partial too. A clean `[]` carries no note and fails
+    /// nothing.
     func testAnAuditThatIsNotRowsIsSaidNotReadOnTheAuditSummaryTab() throws {
-        func cells(_ text: String) throws -> [String] {
+        func written(_ text: String) throws -> (cells: [String], error: Error?) {
             try save("audit", text)
             let workbook = Workbook()
-            try CoreDashboard(
-                config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: workbook
-            ).writeAuditSummary()
-            return (workbook.sheet(named: "Audit Summary")?.dedupedCells ?? []).compactMap {
+            var thrown: Error?
+            do {
+                try CoreDashboard(
+                    config: try ConfigLoader.loadFromString(""), dataDir: dataDir,
+                    workbook: workbook
+                ).writeAuditSummary()
+            } catch { thrown = error }
+            let cells = (workbook.sheet(named: "Audit Summary")?.dedupedCells ?? []).compactMap {
                 if case let .string(text) = $0.value { return text } else { return nil }
             }
+            return (cells, thrown)
         }
         for text in [#"{"a": 1}"#, "42", "[1, 2]"] {
-            XCTAssertTrue(try cells(text).contains(AuditRows.auditNotReadNote), text)
+            let result = try written(text)
+            XCTAssertTrue(result.cells.contains(AuditRows.auditNotReadNote), text)
+            XCTAssertEqual(
+                (result.error as? UnreadableScanError)?.names, ["audit"], text)
         }
-        XCTAssertFalse(try cells("[]").contains(AuditRows.auditNotReadNote))
+        let clean = try written("[]")
+        XCTAssertFalse(clean.cells.contains(AuditRows.auditNotReadNote))
+        XCTAssertNil(clean.error)
     }
 
     /// Needs attention names an unread audit, as it names an unread failure scan: a reader who

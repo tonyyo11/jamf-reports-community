@@ -182,11 +182,9 @@ extension TrendsView {
 
         // Built inside the English scope, so the takeaway is English like the rest of the image.
         let hero = Localization.english { heroModel }
-        let pts = hero.points
         let m = metric
 
-        let (label, subtitle) = Self.exportTitles(
-            points: pts, label: { metricLabel(m) }, takeaway: { hero.exportTakeawayText })
+        let (label, subtitle) = Self.exportTitles(of: hero, label: { metricLabel(m) })
         let exportResult = DashboardChartExport.run(
             title: label,
             subtitle: subtitle,
@@ -210,6 +208,14 @@ extension TrendsView {
             axisLabel: axisLabel, definitionChanges: hero.definitionChanges,
             gapBreaks: hero.gapBreaks, alertLevels: hero.alertLevels,
             shadesAlerts: hero.shadesAlerts, labelsLineEnd: hero.labelsLineEnd)
+    }
+
+    /// The title and subtitle for the hero's export: its points and the takeaway that groups
+    /// counts, not the screen's.
+    static func exportTitles(
+        of hero: TrendsHeroModel, label: () -> String
+    ) -> (title: String, subtitle: String?) {
+        exportTitles(points: hero.points, label: label, takeaway: { hero.exportTakeawayText })
     }
 
     /// The exported image's title and subtitle. The image is output, so both are English, as

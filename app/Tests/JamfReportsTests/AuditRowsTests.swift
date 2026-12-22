@@ -248,6 +248,7 @@ final class PlatformAuditReadTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        BoundedFile.resetSizeRefusals()
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
         try? FileManager.default.removeItem(at: root)
         try super.tearDownWithError()
@@ -284,16 +285,25 @@ final class PlatformAuditReadTests: XCTestCase {
         return report.loadInputs(for: Set(SectionID.allCases))
     }
 
-    private func auditSheet() throws -> [String] {
+    /// The Audit Summary tab's text and what writing it threw, if anything.
+    private func auditSheetWrite() throws -> (cells: [String], error: Error?) {
         let workbook = Workbook()
         let dash = CoreDashboard(
             config: try config(), dataDir: dataDir, workbook: workbook,
             includesPlatformAudit: AuditRows.includesPlatform(
                 config: try config(), workspace: workspace))
-        try dash.writeAuditSummary()
-        return (workbook.sheet(named: "Audit Summary")?.dedupedCells ?? []).compactMap {
+        var thrown: Error?
+        do { try dash.writeAuditSummary() } catch { thrown = error }
+        let cells = (workbook.sheet(named: "Audit Summary")?.dedupedCells ?? []).compactMap {
             if case let .string(text) = $0.value { return text } else { return nil }
         }
+        return (cells, thrown)
+    }
+
+    private func auditSheet() throws -> [String] {
+        let written = try auditSheetWrite()
+        XCTAssertNil(written.error, "the tab was written without a failure")
+        return written.cells
     }
 
     func testThePairedWorkspaceTakesThePlatformChecks() throws {
@@ -313,18 +323,140 @@ final class PlatformAuditReadTests: XCTestCase {
         XCTAssertFalse(try auditSheet().contains(AuditRows.platformNotReadNote))
     }
 
-    /// The Platform audit's empty answer is `[]`. A saved `null` is a file nobody can read, so it
-    /// is said as not read in the HTML report and the workbook, never as the checks all passing.
-    func testASavedNullIsNotTheChecksAllPassing() throws {
+    private func saveRaw(_ text: String) throws {
         let dir = dataDir.appendingPathComponent(ReportEngine.platformAuditKind, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try Data("null".utf8).write(to: dir.appendingPathComponent(
+        try Data(text.utf8).write(to: dir.appendingPathComponent(
             "\(ReportEngine.platformAuditKind)_20261201T060000.json"))
+    }
+
+    /// The Platform audit's empty answer is `[]`. A saved `null` is a file nobody can read, so it
+    /// is said as not read in the HTML report and the workbook, never as the checks all passing.
+    /// The workbook writes the tab with the note and then fails the sheet, so the run is partial
+    /// (decision log 2026-12-22); no snapshot at all keeps the note and fails nothing.
+    func testASavedNullIsNotTheChecksAllPassing() throws {
+        try saveRaw("null")
         let inputs = try htmlInputs()
         XCTAssertTrue(inputs.platformAuditNotRead)
         XCTAssertNil(inputs.platformAuditStamp)
         XCTAssertEqual(inputs.auditFindings.count, 1)
-        XCTAssertTrue(try auditSheet().contains(AuditRows.platformNotReadNote))
+        let written = try auditSheetWrite()
+        XCTAssertTrue(written.cells.contains(AuditRows.platformNotReadNote))
+        XCTAssertTrue(written.cells.contains("No FileVault"), "the main findings are in the tab")
+        let error = try XCTUnwrap(written.error, "the sheet fails, so the run is partial")
+        XCTAssertTrue(error is SnapshotHoldsNullError, "\(error)")
+        XCTAssertFalse(error is SheetSkippable, "\(error)")
+    }
+
+    func testATruncatedSnapshotWritesTheTabThenFailsTheSheet() throws {
+        try saveRaw(#"[{"name": "Empty platform sc"#)
+        let written = try auditSheetWrite()
+        XCTAssertTrue(written.cells.contains(AuditRows.platformNotReadNote))
+        XCTAssertTrue(written.cells.contains("No FileVault"))
+        let error = try XCTUnwrap(written.error)
+        XCTAssertTrue(error is UnreadableScanError, "\(error)")
+        XCTAssertFalse(error is SheetSkippable, "\(error)")
+        XCTAssertTrue("\(error.localizedDescription)".contains(ReportEngine.platformAuditKind),
+                      "the failure names the Platform audit")
+    }
+
+    /// A newest file the loader refuses (here: no read permission) is there, not absent: the
+    /// same tab, then the same failure, never the quiet note of a Platform audit nobody collected.
+    func testARefusedSnapshotWritesTheTabThenFailsTheSheet() throws {
+        try snapshot(ReportEngine.platformAuditKind, [["name": "x"]])
+        let file = dataDir.appendingPathComponent(ReportEngine.platformAuditKind)
+            .appendingPathComponent("\(ReportEngine.platformAuditKind)_20261201T060000.json")
+        try withoutReadPermission(file) {
+            let written = try auditSheetWrite()
+            XCTAssertTrue(written.cells.contains(AuditRows.platformNotReadNote))
+            XCTAssertTrue(written.cells.contains("No FileVault"))
+            let error = try XCTUnwrap(written.error)
+            XCTAssertEqual(
+                (error as? UnreadableScanError)?.names, [ReportEngine.platformAuditKind])
+        }
+    }
+
+    /// Mode 0 refuses the read for everyone but root, which this test cannot stand in for.
+    private func withoutReadPermission(_ file: URL, _ body: () throws -> Void) throws {
+        try XCTSkipIf(geteuid() == 0, "root reads a file with mode 0")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        defer {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o644], ofItemAtPath: file.path)
+        }
+        try body()
+    }
+
+    /// Anything the loader returns that is not the Platform audit's records (an error object, a
+    /// list of strings, a bare string) is a file nobody can read: the tab and the failure of a
+    /// truncated one. An envelope with its records under `results` is read, as the HTML report
+    /// reads it, and its findings join the tab.
+    func testAFileThatIsNoListOfRecordsWritesTheTabThenFailsTheSheet() throws {
+        for text in ["{}", #"{"error": "forbidden"}"#, #"["x"]"#, #""x""#, "[1, 2]"] {
+            try saveRaw(text)
+            let written = try auditSheetWrite()
+            XCTAssertTrue(written.cells.contains(AuditRows.platformNotReadNote), text)
+            XCTAssertTrue(written.cells.contains("No FileVault"), text)
+            let error = try XCTUnwrap(written.error, text)
+            XCTAssertEqual(
+                (error as? UnreadableScanError)?.names, [ReportEngine.platformAuditKind], text)
+        }
+    }
+
+    func testAResultsEnvelopeIsReadAsTheHtmlReportReadsIt() throws {
+        try saveRaw(#"{"results": [{"category": "platform", "name": "Empty platform scope","#
+            + #" "severity": "WARNING", "affected": 1, "recommendation": "r"}]}"#)
+        let written = try auditSheetWrite()
+        XCTAssertNil(written.error)
+        XCTAssertTrue(written.cells.contains("platform"))
+        XCTAssertFalse(written.cells.contains(AuditRows.platformNotReadNote))
+        XCTAssertEqual(try htmlInputs().auditFindings.count, 2)
+    }
+
+    private var mainAuditFile: URL {
+        dataDir.appendingPathComponent("audit").appendingPathComponent("audit_20261201T060000.json")
+    }
+
+    /// The main audit is held to the rule the Platform checks are: a newest file that is there and
+    /// cannot be read fails the sheet and says which scan, never the quiet skip of an audit nobody
+    /// ran. A refused file leaves no tab (a `null` one does not either); an object leaves the tab
+    /// with its note first.
+    func testARefusedMainAuditFailsTheSheetAndNamesIt() throws {
+        try withoutReadPermission(mainAuditFile) {
+            let written = try auditSheetWrite()
+            let error = try XCTUnwrap(written.error)
+            XCTAssertEqual((error as? UnreadableScanError)?.names, ["audit"])
+            XCTAssertFalse(error is SheetSkippable, "\(error)")
+            XCTAssertTrue(written.cells.isEmpty)
+        }
+    }
+
+    func testAnObjectShapedMainAuditWritesTheNoteThenFailsTheSheet() throws {
+        try Data("{}".utf8).write(to: mainAuditFile)
+        let written = try auditSheetWrite()
+        XCTAssertTrue(written.cells.contains(AuditRows.auditNotReadNote))
+        let error = try XCTUnwrap(written.error)
+        XCTAssertEqual((error as? UnreadableScanError)?.names, ["audit"])
+    }
+
+    /// Through the registry, as a run drives it: the sheet is a failure, not written and not
+    /// skipped, which is what makes the run partial.
+    func testTheRegistryRecordsAnUnreadableAuditAsAFailedSheet() throws {
+        try saveRaw("{}")
+        let dash = CoreDashboard(
+            config: try config(), dataDir: dataDir, workbook: Workbook(),
+            includesPlatformAudit: true)
+        let result = SheetRegistry(plan: dash.sheetPlan).writeSelected(
+            template: CustomTemplate(includedSheets: [.auditSummary]), onLine: { _ in })
+        XCTAssertEqual(result.failures.map(\.sheet), ["Audit Summary"])
+        XCTAssertTrue(result.failures.first?.error.contains("UnreadableScanError") ?? false)
+        XCTAssertTrue(result.written.isEmpty)
+    }
+
+    func testAMissingSnapshotFailsNothing() throws {
+        let written = try auditSheetWrite()
+        XCTAssertNil(written.error)
+        XCTAssertTrue(written.cells.contains(AuditRows.platformNotReadNote))
     }
 
     func testPlatformRowsJoinTheFindings() throws {

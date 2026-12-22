@@ -203,12 +203,19 @@ final class ContactGapReportsTests: XCTestCase {
 
     // MARK: - HTML report
 
-    private func htmlReport(_ yaml: String, computers: [[String: Any]]) throws -> HtmlReport {
+    private func htmlReport(
+        _ yaml: String, computers: [[String: Any]], compliance: [[String: Any]] = []
+    ) throws -> HtmlReport {
         let root = GoldenFleetWorkspace.freshRoot()
         roots.append(root)
         let dataDir = root.appendingPathComponent("jamf-cli-data", isDirectory: true)
         try GoldenFleetWorkspace.writeSnapshot(
             kind: "computers", dataDir: dataDir, at: GoldenFleetClock.anchorNoon(), rows: computers)
+        if !compliance.isEmpty {
+            try GoldenFleetWorkspace.writeSnapshot(
+                kind: "device-compliance", dataDir: dataDir, at: GoldenFleetClock.anchorNoon(),
+                rows: compliance)
+        }
         return HtmlReport(config: try ConfigLoader.loadFromString(yaml), dataDir: dataDir)
     }
 
@@ -253,5 +260,41 @@ final class ContactGapReportsTests: XCTestCase {
         XCTAssertEqual(try counts(14), [.binarySilent: 1, .inventoryStale: 1])
         XCTAssertEqual(try counts(30), [.inventoryStale: 1])
         XCTAssertEqual(try counts(45), [:])
+    }
+
+    // MARK: - A check-in that is only a count
+
+    /// Mac-6 and Mac-7 have no check-in date in `computers`; `device-compliance` says it was 2 and
+    /// 30 days ago. Contact was yesterday, so the count puts Mac-6 a day behind it and Mac-7 29.
+    private var countOnlyMacs: [[String: Any]] {
+        [computer(6, checkIn: nil, inventory: 2, contact: 1),
+         computer(7, checkIn: nil, inventory: 2, contact: 1)]
+    }
+
+    private var countOnlyCompliance: [[String: Any]] {
+        [complianceRow(6, days: 2), complianceRow(7, days: 30)]
+    }
+
+    func testCheckInHealthDatesACheckInThatIsOnlyACount() throws {
+        let dash = try dashboard(
+            "", computers: computers + countOnlyMacs, moreCompliance: countOnlyCompliance)
+        try dash.writeCheckinHealth()
+        let rows = try detail(dash)
+        XCTAssertNil(rows.first { $0["Name"] == "Mac-6" }, "a check-in 2 days ago is no gap")
+        XCTAssertEqual(rows.first { $0["Name"] == "Mac-7" }?["Reason"], "Jamf binary silent")
+    }
+
+    func testTheNeedsAttentionGapDatesACheckInThatIsOnlyACount() throws {
+        let macs = [computers[0]] + countOnlyMacs
+        let report = try htmlReport(
+            "", computers: macs, compliance: [complianceRow(1, days: 2)] + countOnlyCompliance)
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertEqual(inputs.contactGapCounts, [.binarySilent: 1])
+        let listed = report.interventionMacs(
+            macs, now: Date(), interventions: inputs.interventions)
+        XCTAssertEqual(
+            listed.compactMap { ($0.item["general"] as? [String: Any])?["name"] as? String },
+            ["Mac-7"])
+        XCTAssertEqual(listed.first?.gap, .binarySilent)
     }
 }

@@ -329,6 +329,9 @@ final class TrendsHeroModelTests: XCTestCase {
         XCTAssertEqual(hero.exportTakeawayText?.contains("1,000"), true,
                        hero.exportTakeawayText ?? "nil")
         XCTAssertEqual(model().takeawayText, model().exportTakeawayText, "a percent has no digits")
+        let titles = TrendsView.exportTitles(of: hero, label: { "Stale" })
+        XCTAssertEqual(titles.subtitle?.contains("1,000"), true, titles.subtitle ?? "nil")
+        XCTAssertEqual(titles.subtitle?.contains("1000"), false, "the image is not the screen's")
     }
 
     /// The PNG export builds its model inside its English scope, so the title and subtitle

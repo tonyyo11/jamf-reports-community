@@ -202,8 +202,14 @@ extension HtmlReport {
         var parts: [String] = []
         var shown: Set<SectionID> = []
         for id in group.members where wanted.contains(id) {
-            if dashboardEmbedded, let reason = Self.dashboardDuplicateReason(id) {
-                omissions.append(.init(title: id.title, reason: reason))
+            // The dashboard repeats the audit only where the app read it: an audit it could not
+            // read goes on to the section, which says so. The Platform checks are not in the
+            // dashboard, so the duplicate reason names them when they were not read.
+            let unreadAudit = id == .auditEvidence && inputs.auditNotRead
+            if dashboardEmbedded, !unreadAudit, let reason = Self.dashboardDuplicateReason(id) {
+                let platform = id == .auditEvidence && inputs.platformAuditNotRead
+                    ? "; the Platform API checks were not read" : ""
+                omissions.append(.init(title: id.title, reason: reason + platform))
                 continue
             }
             let block = detailBlock(id, inputs: inputs)

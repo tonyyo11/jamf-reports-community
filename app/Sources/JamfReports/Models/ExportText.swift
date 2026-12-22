@@ -25,4 +25,24 @@ enum ExportText {
         if first == last { return "\(from) · 1 snapshot" }
         return "\(from) → \(day.string(from: last)) · \(counted(n, "snapshot", "snapshots"))"
     }
+
+    /// The footer of an mSCP baseline's donut: the Macs it covers and, when the baseline names
+    /// its rules, how many.
+    static func complianceDonutFooter(total: Int, ruleCount: Int?) -> String {
+        var footer = "Total systems: \(count(total))"
+        if let ruleCount {
+            footer += " · Baseline: \(counted(ruleCount, "auditable rule", "auditable rules"))"
+        }
+        return footer
+    }
+
+    /// The footer of a fleet compliance donut in the workbook.
+    static func fleetBandsFooter(total: Int) -> String { "Total devices: \(count(total))" }
+
+    /// The band trend's note on the Macs it leaves out (no area to stack them in); nil when none.
+    static func bandTrendNoDataNote(_ noData: Int) -> String? {
+        guard noData > 0 else { return nil }
+        let macs = counted(noData, "Mac", "Macs")
+        return "Not shown: \(macs) with no compliance data on the last day."
+    }
 }
