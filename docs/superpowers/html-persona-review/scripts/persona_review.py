@@ -790,7 +790,9 @@ def foreign_addresses(name, inp, origin):
         if not (same or url in ("back", "forward")):
             found.append(url)
     for addr in ADDRESS.findall(json.dumps(inp, ensure_ascii=False)):  # raw: no %XX decoding
-        if addr not in NAMESPACES and not re.fullmatch(re.escape(origin) + r"([/?#].*)?", addr):
+        served = re.escape(origin) + r"([/?#].*)?"
+        # A browser reads the scheme and host in any letter case, as the parsed check above does.
+        if addr not in NAMESPACES and not re.fullmatch(served, addr, re.IGNORECASE | re.ASCII):
             found.append(addr)
     return list(dict.fromkeys(found))
 
@@ -830,7 +832,7 @@ def audit_transcript(path, run_dir, origin=SEAT_ORIGIN):
                     continue
                 if target.parent != run or not SEAT_FILES.fullmatch(target.name):
                     bad.append(f"line {n}: {name} of {clean(target)} is not a seat file in the run")
-                elif name == "Write":
+                elif name == "Write" and target.name.startswith("findings-"):
                     wrote.add(target.name)
             # Only what a call reaches is searched. A browser call is read whole (its script or
             # address is what it ran); a file tool by every field but the text it writes, with
@@ -1477,6 +1479,7 @@ def selftest_score(d, run, man):
     served = [  # the served address, and a namespace name in SVG code, are not other addresses
         seat("mcp__Claude_Browser__navigate", url=SEAT_ORIGIN + "/harness.html?page=copy-1.html"),
         seat("mcp__Claude_Browser__navigate", url="back"),
+        seat("mcp__Claude_Browser__navigate", url=SEAT_ORIGIN.upper() + "/harness.html"),
         seat(
             "mcp__Claude_Browser__javascript_tool",
             text="document.createElementNS('http://www.w3.org/2000/svg','g')",
@@ -1497,6 +1500,15 @@ def selftest_score(d, run, man):
         *score, *pair, "--origin", other, "--transcript", str(d / "origin.jsonl"), str(run)
     )
     assert code == 0, err
+    # a served host with letters: ASCII case is the same host, a long s is another one
+    local = "http://localhost:8766"
+    for host, want in (("LOCALHOST", 0), ("localho\u017ft", 2)):
+        call = seat("mcp__Claude_Browser__javascript_tool", text=f"fetch('HTTP://{host}:8766/a')")
+        (d / "case.jsonl").write_text(seat("Write", file_path=own) + "\n" + call, encoding="utf-8")
+        code, _, err = cli(
+            *score, *pair, "--origin", local, "--transcript", str(d / "case.jsonl"), str(run)
+        )
+        assert code == want and ("names the address" in err) == bool(want), (host, err)
     # JSON nested past the interpreter's limit is refused like any other bad JSON, not a traceback
     (d / "deep.jsonl").write_text("[" * 200_000)
     code, _, err = cli(*score, *pair, "--transcript", str(d / "deep.jsonl"), str(run))
@@ -1578,7 +1590,10 @@ def selftest_shapes(d, run, man):
         "type": "assistant",
         "message": {"content": [{"type": "tool_use", "name": "ToolSearch"}]},
     }
-    for text in ("", json.dumps(nav), json.dumps({"type": "assistant", "message": "text"})):
+    call = {"type": "tool_use", "name": "Write", "input": {"file_path": str(run / "timing.json")}}
+    timed = {"type": "assistant", "message": {"content": [call]}}  # a seat file, not findings
+    shaped = json.dumps({"type": "assistant", "message": "text"})
+    for text in ("", json.dumps(nav), shaped, json.dumps(timed)):
         (d / "empty.jsonl").write_text(text, encoding="utf-8")
         code, _, err = cli(*score, *pair, str(d / "empty.jsonl"), str(run))
         assert code == 2 and "never wrote a findings" in err, text
