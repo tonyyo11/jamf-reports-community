@@ -1,0 +1,189 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// `check`, `check --json` and `treat-as-shared` driven through the entry points a person runs,
+/// against a real workspace folder, so a name the mask was never told about shows up in the text
+/// that reaches the streams. `CheckMaskingClassTests` covers the mask with its seeds handed in;
+/// these cover what `prepare` finds out for itself.
+final class CheckRunMaskingTests: XCTestCase {
+
+    private func workspace(_ name: String, config: String) throws -> URL {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent("JRC-CheckMask-\(UUID().uuidString)", isDirectory: true)
+        let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        let folder = workspaces.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        try config.write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        return folder
+    }
+
+    // MARK: - the other names a config.yaml holds
+
+    /// A `profiles.jamf_pro` that is not the workspace's own name is another tenant's login (the
+    /// workspace is refused for it). `check` prints it on its second line, and the diagnostic
+    /// bundle's seeds never held it.
+    func testCheckHidesAJamfProLoginThatIsNotTheWorkspacesOwnName() throws {
+        _ = try workspace("Fabrikam", config: "profiles:\n  jamf_pro: northwind-prod\n")
+        let shown = try capturingStandardStreams { _ = runCheck(profile: "Fabrikam") }
+        XCTAssertTrue(shown.contains("Jamf Pro profile:"), "the line printed at all: \(shown)")
+        XCTAssertFalse(shown.localizedCaseInsensitiveContains("northwind"), shown)
+    }
+
+    /// The bundle hides the profiles a workspace names besides its own and the prefix its report
+    /// files start with; `check` is pasted into the same issues.
+    func testAPreparedMaskHidesTheOtherLoginsAndThePrefixTheBundleHides() throws {
+        _ = try workspace("Fabrikam", config: """
+            profiles:
+              jamf_pro: Fabrikam
+              protect: northwind-protect
+            output:
+              file_prefix: contosocorp
+            """)
+        let masker = CheckMasker.prepared(for: "Fabrikam")
+        let shown = masker.mask(
+            "'northwind-protect' is not in jamf-cli's profiles; wrote "
+                + "contosocorp_report_Fabrikam_2026.xlsx")
+        XCTAssertFalse(shown.localizedCaseInsensitiveContains("northwind"), shown)
+        XCTAssertFalse(shown.localizedCaseInsensitiveContains("contosocorp"), shown)
+        XCTAssertTrue(shown.contains("Fabrikam"), "the run's own name stays: \(shown)")
+    }
+
+    /// The same name seeds the bundle's redactor, so a diagnostic made to debug this workspace
+    /// hides a divergent MDM login too.
+    func testTheBundleSeedsCarryAJamfProLoginThatIsNotTheWorkspacesOwnName() throws {
+        _ = try workspace("Fabrikam", config: "profiles:\n  jamf_pro: northwind-prod\n")
+        XCTAssertTrue(LogRedactor.profileNameForms(of: "Fabrikam").contains("northwind-prod"))
+        _ = try workspace("Contoso", config: "profiles:\n  jamf_pro: Contoso\n")
+        XCTAssertEqual(EnvironmentProfiles.read(workspace: "Contoso").seedLogins(workspace: "Contoso"), [])
+    }
+
+    // MARK: - treat-as-shared shows what it asks a person to review
+
+    /// The preview exists to show the webhook's and the time-stamp authority's hosts and the logins
+    /// config.yaml names, which a person is asked to review. Masking them as a shared log is
+    /// masked would turn that list into placeholders.
+    func testTreatAsSharedShowsTheValuesItAsksAPersonToReview() throws {
+        _ = try workspace("Fabrikam", config: """
+            profiles:
+              jamf_pro: Fabrikam
+              protect: northwind-protect
+            notify:
+              url: "https://hooks.example.com/services/abc"
+            output:
+              timestamp_authority: "https://tsa.example.com/rfc3161"
+            """)
+        var code: Int32 = -1
+        let shown = try capturingStandardStreams {
+            code = runTreatAsShared(
+                profile: "Fabrikam", apply: false,
+                appSupport: AppSupport.directory())
+        }
+        XCTAssertEqual(code, 0, shown)
+        XCTAssertTrue(shown.contains("hooks.example.com"), shown)
+        XCTAssertTrue(shown.contains("tsa.example.com"), shown)
+        XCTAssertTrue(shown.contains("northwind-protect"), shown)
+        XCTAssertFalse(shown.contains("services/abc"), "the webhook's path is its secret: \(shown)")
+    }
+
+    // MARK: - a command the output suggests
+
+    /// A config.yaml that is a link cannot be read, so `treat-as-shared` points at `check`; the
+    /// name goes in as one shell word, as the app's own screens write it.
+    func testASuggestedCheckCommandQuotesAProfileNameThatNeedsIt() throws {
+        let folder = try workspace("My Org", config: "profiles:\n  jamf_pro: My Org\n")
+        let elsewhere = folder.deletingLastPathComponent().appendingPathComponent("elsewhere.yaml")
+        let config = folder.appendingPathComponent("config.yaml")
+        try FileManager.default.moveItem(at: config, to: elsewhere)
+        try FileManager.default.createSymbolicLink(at: config, withDestinationURL: elsewhere)
+        var code: Int32 = -1
+        let shown = try capturingStandardStreams {
+            code = runTreatAsShared(
+                profile: "My Org", apply: false, appSupport: AppSupport.directory())
+        }
+        XCTAssertEqual(code, 1, shown)
+        XCTAssertTrue(shown.contains("check --profile 'My Org'"), shown)
+    }
+
+    // MARK: - a name that was typed
+
+    /// A path pasted where a name goes holds the home folder's user name; the refusal that
+    /// `check` prints for it goes through the mask the other lines do.
+    func testTheRefusalOfATypedNameIsMaskedLikeACheckLine() {
+        let refusal = CheckMasker.maskedRefusal(for: "/Users/jdoe.admin/Documents/acme\u{7}")
+        XCTAssertNotNil(refusal)
+        XCTAssertTrue(refusal?.contains("invalid profile") == true, refusal ?? "")
+        XCTAssertFalse(refusal?.contains("jdoe") == true, refusal ?? "")
+        XCTAssertNil(CheckMasker.maskedRefusal(for: "acme"))
+    }
+
+    // MARK: - a finding's id is read by a script
+
+    /// The id's escape is the one a reader can undo: a backslash is written twice, so a name that
+    /// holds the text `\u001b` and a name that holds the control character it stands for come out
+    /// different. (The mask in front of it is not injective: two names that differ only in case
+    /// share a placeholder.)
+    func testAControlCharacterAndTheTextThatLooksLikeItsEscapeStayApart() {
+        let masker = CheckMasker()
+        let control = masker.maskID("ea.Name\u{1B}[2J")
+        let literal = masker.maskID(#"ea.Name\u001b[2J"#)
+        XCTAssertNotEqual(control, literal)
+        XCTAssertEqual(unescaped(control), "ea.Name\u{1B}[2J")
+        XCTAssertEqual(unescaped(literal), #"ea.Name\u001b[2J"#)
+    }
+
+    func testTheEscapeCoversAnIdsFirstPartToo() {
+        let masker = CheckMasker()
+        XCTAssertNotEqual(masker.maskID("shared\u{202E}config.x"), masker.maskID(#"shared\u202econfig.x"#))
+        XCTAssertNotEqual(masker.maskID(#"a\b"#), masker.maskID(#"a\\b"#))
+    }
+
+    func testTheDocumentKeepsTwoDifferentIdsDifferentAfterTheJSONParse() throws {
+        let rows = [
+            DoctorRow(id: "ea.Name\u{1B}[2J", severity: .warn, title: "t", detail: "d", hint: nil),
+            DoctorRow(id: #"ea.Name\u001b[2J"#, severity: .warn, title: "t", detail: "d", hint: nil),
+        ]
+        let text = try CheckJSON.document(
+            profile: "acme", report: DoctorReport(rows: rows), masker: CheckMasker())
+        let parsed = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        let ids = try XCTUnwrap(parsed["findings"] as? [[String: Any]]).compactMap { $0["id"] as? String }
+        XCTAssertEqual(ids.count, 2)
+        XCTAssertEqual(Set(ids).count, 2, "\(ids)")
+        XCTAssertFalse(text.contains("\u{1B}"), "no raw control character reaches the document")
+    }
+
+    /// Undoes the id's escape: `\\` is a backslash, `\uXXXX` is a UTF-16 unit.
+    private func unescaped(_ text: String) -> String {
+        var out = ""
+        var units: [UInt16] = []
+        func flush() {
+            if !units.isEmpty { out += String(decoding: units, as: UTF16.self) }
+            units = []
+        }
+        var rest = Substring(text)
+        while let first = rest.first {
+            if rest.hasPrefix("\\\\") {
+                flush()
+                out.append("\\")
+                rest = rest.dropFirst(2)
+            } else if rest.hasPrefix("\\u"), rest.count >= 6,
+                      let unit = UInt16(rest.dropFirst(2).prefix(4), radix: 16) {
+                units.append(unit)
+                rest = rest.dropFirst(6)
+            } else {
+                flush()
+                out.append(first)
+                rest = rest.dropFirst()
+            }
+        }
+        flush()
+        return out
+    }
+}

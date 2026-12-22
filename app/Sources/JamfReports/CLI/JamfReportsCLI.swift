@@ -77,14 +77,16 @@ struct JamfReportsCLI: AsyncParsableCommand {
 /// redactor per line drew its own, and one home folder read as several); `names` are the other
 /// Macs' names a Doctor row prints. The profile and its workspace name are left readable, since
 /// they are what the person reads `check` for; `prepare` seeds what no profile seed would hide
-/// and the run can still print: the Jamf hosts the app knows, bare or in a URL, and the other
-/// workspaces' names. The text is escaped after it is masked.
+/// and the run can still print: the Jamf hosts the app knows, bare or in a URL, the other
+/// workspaces' names, and what the diagnostic bundle hides of this workspace's config.yaml (the
+/// other jamf-cli logins it names and the prefix its report files start with). The text is
+/// escaped after it is masked.
 final class CheckMasker: @unchecked Sendable {
     static let shared = CheckMasker()
     private let redactor = DiagnosticRedactor()
     private let lock = NSLock()
     private var hosts: [String] = []
-    private var otherWorkspaces: [String] = []
+    private var otherNames: [String] = []
 
     /// A masker for `profile`'s run, for a caller that is not the shared one (the JSON document).
     static func prepared(for profile: String) -> CheckMasker {
@@ -93,32 +95,57 @@ final class CheckMasker: @unchecked Sendable {
         return masker
     }
 
-    /// Takes the hosts and the other workspaces' names a run for `profile` can print. Every
-    /// entry point that prints `check` text calls this first with the profile it checks.
+    /// Takes the hosts and the other names a run for `profile` can print. Every entry point
+    /// that prints `check` text calls this first with the profile it checks.
+    ///
+    /// `showingConfigValues` is for the command whose output is the values config.yaml holds
+    /// (`treat-as-shared` lists the webhook's and the time-stamp authority's hosts and the file
+    /// prefix for a person to review): what config.yaml and this Mac's pin say is then left
+    /// readable, and the other workspaces' names and the servers' hosts are still hidden.
     func prepare(
         profile: String,
-        serverHosts: (String) -> [String] = { CheckMasker.knownHosts(profile: $0) },
-        localWorkspaces: () -> [String] = { LogRedactor.localWorkspaceNameForms() }
+        showingConfigValues: Bool = false,
+        serverHosts: ((String) -> [String])? = nil,
+        localWorkspaces: () -> [String] = { LogRedactor.localWorkspaceNameForms() },
+        configNames: ((String) -> [String])? = nil
     ) {
         let own = Set(
             [profile, ProfileName.pathComponent(profile), ProfileName.labelComponent(profile)]
                 .map { $0.lowercased() })
-        let foundHosts = serverHosts(profile)
-        let foundWorkspaces = localWorkspaces().filter { !own.contains($0.lowercased()) }
+        let foundHosts = serverHosts?(profile)
+            ?? CheckMasker.knownHosts(profile: profile, showingConfigValues: showingConfigValues)
+        let fromConfig = showingConfigValues
+            ? [] : (configNames?(profile) ?? CheckMasker.configNames(profile: profile))
+        let foundNames = (localWorkspaces() + fromConfig).filter { !own.contains($0.lowercased()) }
         lock.lock()
         defer { lock.unlock() }
         hosts = foundHosts
-        otherWorkspaces = foundWorkspaces
+        otherNames = foundNames
     }
 
     /// The Jamf hosts jamf-cli and the connections hold, the timestamp authority and proxy, and
     /// the webhook and timestamp-authority hosts config.yaml and this Mac's pin hold: the shared
-    /// config rows print the last two bare, and the pin's copy can be one config.yaml no longer has.
-    static func knownHosts(profile: String) -> [String] {
+    /// config rows print the last two bare, and the pin's copy can be one config.yaml no longer
+    /// has. With `showingConfigValues` the last two are left out, since the command lists them.
+    static func knownHosts(profile: String, showingConfigValues: Bool = false) -> [String] {
         let workspace = ProfileService.workspaceURL(for: profile)
         let current = workspace.flatMap { SharedConfigPin.current(workspace: $0, profile: profile) }
         let pinned = SharedConfigPin.load(profile: profile, appSupport: AppSupport.directory())
-        return DiagnosticBundleService.serverHosts(profile: profile) + hosts(of: [current, pinned])
+        let fromConfig = hosts(of: [current, pinned])
+        let servers = DiagnosticBundleService.serverHosts(profile: profile)
+        guard showingConfigValues else { return servers + fromConfig }
+        // `serverHosts` carries the time-stamp authority config.yaml names, which the list shows.
+        let listed = Set(
+            fromConfig + DiagnosticBundleService.timestampAuthorityHosts(profile: profile))
+        return servers.filter { !listed.contains($0) }
+    }
+
+    /// What the diagnostic bundle seeds from this workspace beyond its own name: the other
+    /// jamf-cli logins its config.yaml and this Mac's pin name, the MDM login when it is not the
+    /// workspace's own, the prefix its report files start with and the logins its last Source
+    /// timing named. `prepare` takes the run's own name out.
+    static func configNames(profile: String) -> [String] {
+        LogRedactor.workspaceNameSeeds(profiles: [profile], localWorkspaces: { [] })
     }
 
     /// The webhook's and the timestamp authority's host of each pin, with and without a port;
@@ -134,20 +161,44 @@ final class CheckMasker: @unchecked Sendable {
     /// before the generic patterns, since the serial pattern would otherwise cut a Mac named
     /// after its serial in two and leave the first half.
     func mask(_ text: String, names: [String] = []) -> String {
+        CLIRun.terminalSafe(redacted(text, names: names))
+    }
+
+    private func redacted(_ text: String, names: [String]) -> String {
         lock.lock()
         defer { lock.unlock() }
-        return CLIRun.terminalSafe(LogRedactor.redactedForSharing(
-            text, profiles: [], redactor: redactor, otherNames: names + otherWorkspaces,
-            otherHosts: hosts, namesFirst: names))
+        return LogRedactor.redactedForSharing(
+            text, profiles: [], redactor: redactor, otherNames: names + otherNames,
+            otherHosts: hosts, namesFirst: names)
     }
 
     /// A finding's `id`, which a script reads: its first part is a fixed word of this app's
     /// (`shared_config`, `server_health`), not another workspace's name, so only what follows
-    /// the first dot (an EA, agent or baseline name, a Mac's name) goes through the mask.
+    /// the first dot (an EA, agent or baseline name, a Mac's name) goes through the mask. The
+    /// escape is the one a reader can undo (`CLIRun.readableBackEscape`), so a name that holds the
+    /// text `\u001b` and one that holds the control character stay two ids. The mask is not
+    /// injective: two names that differ only in case share a placeholder.
     func maskID(_ id: String, names: [String] = []) -> String {
-        guard let dot = id.firstIndex(of: ".") else { return mask(id, names: names) }
-        return CLIRun.terminalSafe(String(id[..<dot])) + "."
-            + mask(String(id[id.index(after: dot)...]), names: names)
+        guard let dot = id.firstIndex(of: ".") else {
+            return CLIRun.readableBackEscape(redacted(id, names: names))
+        }
+        return CLIRun.readableBackEscape(String(id[..<dot])) + "."
+            + CLIRun.readableBackEscape(
+                redacted(String(id[id.index(after: dot)...]), names: names))
+    }
+
+    /// `requireValidProfile` for a command that prints `check` text: the refusal quotes what was
+    /// typed (a path pasted in place of a name holds the home folder's user name) and, for a case
+    /// variant, the other spelling's folder, so it goes through the mask like every other line.
+    static func requireValidProfile(_ profile: String) {
+        if let refusal = maskedRefusal(for: profile) { CLIRun.fail(refusal) }
+    }
+
+    /// The refusal for `profile` as a `check` command prints it, nil for a name the app takes.
+    static func maskedRefusal(for profile: String) -> String? {
+        guard let refusal = CLIRun.profileRefusal(profile) else { return nil }
+        shared.prepare(profile: profile)
+        return shared.mask(refusal)
     }
 }
 
@@ -220,21 +271,40 @@ enum CLIRun {
     /// and the tag characters written as `\uNNNN` (a surrogate pair above the BMP): a device name
     /// or server error can otherwise clear the screen, retitle the window, set the clipboard,
     /// reorder what the line shows or hide text in it. JSON stays valid JSON for the same value.
+    /// It runs more than once on the way to a line (a row, the mask, the writer), so a backslash
+    /// is left alone and the text `\u001b` reads the same as the character it stands for.
     static func terminalSafe(_ text: String) -> String {
+        escapingControls(in: text, doublingBackslash: false)
+    }
+
+    /// As `terminalSafe`, with a backslash written `\\` first, so a reader can undo it: the text
+    /// `\u001b` and the control character come out as two different strings. For the value a
+    /// script reads back (a finding's `id`); run it once, on the text as it was, since a second
+    /// pass would double the doubled backslashes.
+    static func readableBackEscape(_ text: String) -> String {
+        escapingControls(in: text, doublingBackslash: true)
+    }
+
+    private static func escapingControls(in text: String, doublingBackslash: Bool) -> String {
         var out = String.UnicodeScalarView()
         for scalar in text.unicodeScalars {
-            let value = scalar.value
-            if (value < 0x20 && value != 0x09 && value != 0x0A) || (0x7F...0x9F).contains(value)
-                || value == 0x061C || (0x200B...0x200F).contains(value)
-                || (0x2028...0x202E).contains(value) || (0x2060...0x206F).contains(value)
-                || value == 0x180E || (0xFFF9...0xFFFB).contains(value) || value == 0xFEFF
-                || (0xE0000...0xE007F).contains(value) {
-                out.append(contentsOf: escaped(value).unicodeScalars)
+            if doublingBackslash, scalar.value == 0x5C {
+                out.append(contentsOf: "\\\\".unicodeScalars)
+            } else if needsEscape(scalar.value) {
+                out.append(contentsOf: escaped(scalar.value).unicodeScalars)
             } else {
                 out.append(scalar)
             }
         }
         return String(out)
+    }
+
+    private static func needsEscape(_ value: UInt32) -> Bool {
+        (value < 0x20 && value != 0x09 && value != 0x0A) || (0x7F...0x9F).contains(value)
+            || value == 0x061C || (0x200B...0x200F).contains(value)
+            || (0x2028...0x202E).contains(value) || (0x2060...0x206F).contains(value)
+            || value == 0x180E || (0xFFF9...0xFFFB).contains(value) || value == 0xFEFF
+            || (0xE0000...0xE007F).contains(value)
     }
 
     private static func escaped(_ value: UInt32) -> String {

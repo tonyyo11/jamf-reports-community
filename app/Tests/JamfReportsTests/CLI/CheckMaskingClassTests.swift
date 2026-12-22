@@ -45,16 +45,25 @@ final class CheckMaskingClassTests: XCTestCase {
                          "func runTreatAsShared("] {
             let text = try body(headless, from: function)
             let prepare = try XCTUnwrap(
-                text.range(of: "CheckMasker.shared.prepare(profile: profile)"),
+                text.range(of: "CheckMasker.shared.prepare(profile: profile"),
                 "\(function) never prepares the mask")
             let first = try XCTUnwrap(text.range(of: "checkLine("))
             XCTAssertLessThan(prepare.lowerBound, first.lowerBound,
                               "\(function) prints before it prepares the mask")
         }
-        let command = try source("CLI/UtilityCommands.swift")
-        let run = try body(command, from: "struct Check: AsyncParsableCommand")
+        let utility = try source("CLI/UtilityCommands.swift")
+        let run = try body(utility, from: "struct Check: AsyncParsableCommand")
         XCTAssertTrue(run.contains("masker: CheckMasker.prepared(for: profile)"),
                       "check --json writes a document with a mask nobody prepared")
+        // The refusal of a name the app does not take quotes what was typed, before `runCheck`.
+        for command in ["struct Check: AsyncParsableCommand",
+                        "struct TreatAsSharedCommand: AsyncParsableCommand",
+                        "struct SchoolCheck: AsyncParsableCommand"] {
+            let text = try body(utility, from: command)
+            XCTAssertTrue(text.contains("CheckMasker.requireValidProfile(profile)"),
+                          "\(command) refuses a profile name with text nobody masked")
+            XCTAssertFalse(text.contains("CLIRun.requireValidProfile"), command)
+        }
     }
 
     /// A `data_dir` is from config.yaml, which a peer on a shared workspace can write, and a path
