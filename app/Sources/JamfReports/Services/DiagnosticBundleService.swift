@@ -70,7 +70,7 @@ final class DiagnosticRedactor {
     private let otherHomeRE: NSRegularExpression?
     /// The part of a sync folder's name after its provider, which often holds the organisation
     /// (`OneDrive-Contoso`, `~/OneDrive - Contoso`).
-    private let syncFolderRE: NSRegularExpression
+    private var syncFolderRE: NSRegularExpression
     private let ipv4RE: NSRegularExpression
     private let phoneE164RE: NSRegularExpression
     private let phoneNANPRE: NSRegularExpression
@@ -150,10 +150,7 @@ final class DiagnosticRedactor {
         self.otherHomeRE = home.count < 2 || home.hasPrefix("/Users/") ? nil : Self.mustCompile(
             #"(?<![A-Za-z0-9._-])"# + NSRegularExpression.escapedPattern(for: home)
                 + #"(?![A-Za-z0-9._-])"#)
-        // The name ends at a `/` or before a word that starts lowercase, which is the sentence's.
-        self.syncFolderRE = Self.mustCompile(
-            #"(/Library/CloudStorage/[A-Za-z]+|/OneDrive)( - |-)"#
-                + #"([^/"'\s]+(?: (?:(?:of|and|for|the|de) )?[A-Z0-9(&-][^/"'\s]*)*)"#)
+        self.syncFolderRE = Self.syncFolderExpression(seeded: [])
         // The lookarounds keep a version such as `v1.2.3.4` or `1.2.3.4.5` out of the match.
         self.ipv4RE = Self.mustCompile(
             #"(?<![\w.\-])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}"#
@@ -345,6 +342,19 @@ final class DiagnosticRedactor {
         })
     }
 
+    /// The sync folder rule. The name ends at a `/` or before a word that starts lowercase,
+    /// which is the sentence's; a seeded name there is taken whole, lowercase words and all.
+    private static func syncFolderExpression(seeded: [String]) -> NSRegularExpression {
+        let names = seeded.filter { $0.count >= 2 }.sorted { $0.count > $1.count }
+            .map(NSRegularExpression.escapedPattern(for:))
+        let first = names.isEmpty
+            ? #"[^/"'\s]+"#
+            : "(?:(?i:" + names.joined(separator: "|") + #")(?![^/"'\s])|[^/"'\s]+)"#
+        return mustCompile(
+            #"(/Library/CloudStorage/[A-Za-z]+|/OneDrive)( - |-)("# + first
+                + #"(?: (?:(?:of|and|for|the|de) )?[A-Z0-9(&-][^/"'\s]*)*)"#)
+    }
+
     /// The login rules a run record is written with, for text that did not pass through one.
     func seedLoginRules(_ rules: [RunRecordLogins]) {
         loginRules = rules
@@ -354,6 +364,7 @@ final class DiagnosticRedactor {
     /// label and file names. It is often the organisation's name, so it is removed wherever it
     /// appears, file names included.
     func seedWorkspaceNames(_ names: [String]) {
+        syncFolderRE = Self.syncFolderExpression(seeded: names)
         // A workspace name is often the organisation's, and short ones ("IT") are common.
         workspaceNameRegex = Self.boundedLiteralRegex(names, minLength: 2)
     }

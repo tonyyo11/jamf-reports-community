@@ -40,4 +40,17 @@ final class DiagnosticRedactorPathTests: XCTestCase {
         XCTAssertFalse(text.contains("jdoe"), text)
         XCTAssertTrue(text.contains("kept at ~/Jamf-Reports/acme"), text)
     }
+
+    /// A seeded organisation name in a sync folder goes whole, whatever words it holds.
+    func testASeededNameInASyncFolderIsRemovedWhole() {
+        let redactor = DiagnosticRedactor()
+        redactor.seedWorkspaceNames(["Université de la Ville"])
+
+        let text = redactor.redactText(
+            "/Users/jdoe/Library/CloudStorage/OneDrive-Université de la Ville/Jamf-Reports")
+
+        XCTAssertFalse(text.contains("de la Ville"), text)
+        XCTAssertFalse(text.contains("Universit"), text)
+        XCTAssertTrue(text.hasSuffix("/Jamf-Reports"), text)
+    }
 }
