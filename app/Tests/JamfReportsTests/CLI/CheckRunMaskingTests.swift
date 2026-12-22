@@ -8,17 +8,27 @@ import XCTest
 /// these cover what `prepare` finds out for itself.
 final class CheckRunMaskingTests: XCTestCase {
 
+    /// The workspaces folder of this test: every `workspace(_:config:)` call adds to it, so a
+    /// test with two workspaces has both under the one root the mask reads.
+    private var workspacesRoot: URL?
+
     private func workspace(_ name: String, config: String) throws -> URL {
-        let root = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-            .appendingPathComponent("JRC-CheckMask-\(UUID().uuidString)", isDirectory: true)
-        let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        let workspaces: URL
+        if let existing = workspacesRoot {
+            workspaces = existing
+        } else {
+            let root = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+                .appendingPathComponent("JRC-CheckMask-\(UUID().uuidString)", isDirectory: true)
+            workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+            setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+            addTeardownBlock {
+                unsetenv("JRC_TEST_WORKSPACES_ROOT")
+                try? FileManager.default.removeItem(at: root)
+            }
+            workspacesRoot = workspaces
+        }
         let folder = workspaces.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
-        addTeardownBlock {
-            unsetenv("JRC_TEST_WORKSPACES_ROOT")
-            try? FileManager.default.removeItem(at: root)
-        }
         try config.write(
             to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
         return folder
@@ -125,8 +135,9 @@ final class CheckRunMaskingTests: XCTestCase {
               file_prefix: review
             """)
         let masker = CheckMasker.prepared(for: "Fabrikam")
-        XCTAssertFalse(masker.mask("Protect login drift, prefix review").contains("drift"),
-                       "set up: the seeds hide both words in text")
+        let text = masker.mask("Protect login drift, prefix review")
+        XCTAssertFalse(text.contains("drift") || text.contains("review"),
+                       "set up: the seeds hide both words in text: \(text)")
         XCTAssertEqual(masker.maskID("shared_config.drift"), "shared_config.drift")
         XCTAssertEqual(masker.maskID("shared_config.first_sight_review"),
                        "shared_config.first_sight_review")
@@ -141,6 +152,56 @@ final class CheckRunMaskingTests: XCTestCase {
         XCTAssertFalse(masker.mask("another workspace: drift").contains("drift"),
                        "set up: the other workspace's name is hidden in text")
         XCTAssertEqual(masker.maskID("shared_config.drift"), "shared_config.drift")
+    }
+
+    /// A name that starts with a combining mark, a joiner or a variation selector joins the dot
+    /// before it into one character, which once moved the id's split past the name.
+    func testANameThatJoinsTheDotBeforeItIsStillMasked() throws {
+        _ = try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        _ = try workspace("Globex", config: "profiles:\n  jamf_pro: Globex\n")
+        let masker = CheckMasker.prepared(for: "Fabrikam")
+        for lead in ["\u{301}", "\u{200D}", "\u{FE0F}"] {
+            let part = lead + "Globex"
+            let shown = masker.maskID("custom_ea.\(part).ea_results", parts: [part])
+            XCTAssertFalse(shown.contains("Globex"), "\(lead.unicodeScalars.first!.value): \(shown)")
+            XCTAssertTrue(shown.hasPrefix("custom_ea"), shown)
+            XCTAssertTrue(shown.hasSuffix(".ea_results"), shown)
+        }
+    }
+
+    /// A declared part the search cannot find in the id (its text differs from the id's under
+    /// canonical equivalence) must not leave the id unmasked: everything after the family word
+    /// is hidden as a whole.
+    func testAPartTheSearchCannotFindFailsClosed() throws {
+        _ = try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        _ = try workspace("Globex", config: "profiles:\n  jamf_pro: Globex\n")
+        let masker = CheckMasker.prepared(for: "Fabrikam")
+        let shown = masker.maskID("custom_ea.Globex.ea_results", parts: ["Globe\u{301}x"])
+        XCTAssertTrue(shown.hasPrefix("custom_ea."), shown)
+        XCTAssertFalse(shown.contains("Globex") || shown.contains("ea_results"), shown)
+    }
+
+    /// The title masks the name as the screen shows it (control and format characters stripped),
+    /// so the id hides a name that reads as a hidden one only once those are stripped.
+    func testAPartThatReadsAsAHiddenNameOnceCleanedIsMasked() throws {
+        _ = try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        _ = try workspace("Globex", config: "profiles:\n  jamf_pro: Globex\n")
+        let masker = CheckMasker.prepared(for: "Fabrikam")
+        let part = "Glo\u{200B}bex"
+        let shown = masker.maskID("custom_ea.\(part).ea_results", parts: [part])
+        XCTAssertFalse(shown.contains("Glo") || shown.contains("bex"), shown)
+        XCTAssertTrue(shown.hasPrefix("custom_ea.") && shown.hasSuffix(".ea_results"), shown)
+    }
+
+    /// The first word of an id names the family of finding; it is never one of its parts, so a
+    /// name equal to it hides only the part that is the name.
+    func testTheFamilyWordOfAnIdIsNotAPart() throws {
+        _ = try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        _ = try workspace("compliance", config: "profiles:\n  jamf_pro: compliance\n")
+        let masker = CheckMasker.prepared(for: "Fabrikam")
+        let shown = masker.maskID("compliance.baseline.compliance", parts: ["compliance"])
+        XCTAssertTrue(shown.hasPrefix("compliance.baseline."), shown)
+        XCTAssertFalse(shown.hasSuffix(".compliance"), shown)
     }
 
     /// A row built from a name in a file declares it (`DoctorRow.idParts`): the document masks that

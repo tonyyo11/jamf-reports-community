@@ -187,19 +187,42 @@ final class CheckMasker: @unchecked Sendable {
     /// name that holds the text `\u001b` and one that holds the control character stay two ids.
     /// The mask is not injective: names that differ only in case share a placeholder, a name that
     /// is itself a placeholder equals the one it stands for, and two placeholders can share their
-    /// 32 bits.
+    /// 32 bits. The id's first word names the family of finding and is never a part. A part the
+    /// search cannot find (a combining mark, joiner or variation selector at its start: the search
+    /// matches by canonical equivalence) hides everything after the family word instead.
     func maskID(_ id: String, parts: [String] = [], names: [String] = []) -> String {
-        var rest = Substring(id)
-        var out = ""
+        // Split on scalars: a name that starts with a combining mark would join the dot into one
+        // character and move the split past the name.
+        let scalars = id.unicodeScalars
+        let dot = scalars.firstIndex(of: ".")
+        let family = dot.map { String(scalars[...$0]) } ?? ""
+        var rest = dot.map { Substring(scalars[scalars.index(after: $0)...]) } ?? Substring(id)
         // Longest first, so a part inside another loses the tie at the same position.
         let wanted = parts.filter { !$0.isEmpty }.sorted { $0.count > $1.count }
+        if wanted.contains(where: { rest.range(of: $0) == nil }) {
+            let all = String(rest)
+            return CLIRun.readableBackEscape(family)
+                + CLIRun.readableBackEscape(redacted(all, names: names + [all]))
+        }
+        var out = CLIRun.readableBackEscape(family)
         while let hit = wanted.compactMap({ part in rest.range(of: part).map { (part, $0) } })
             .min(by: { $0.1.lowerBound < $1.1.lowerBound }) {
             out += CLIRun.readableBackEscape(String(rest[..<hit.1.lowerBound]))
-                + CLIRun.readableBackEscape(redacted(hit.0, names: names))
+                + CLIRun.readableBackEscape(maskedPart(hit.0, names: names))
             rest = rest[hit.1.upperBound...]
         }
         return out + CLIRun.readableBackEscape(String(rest))
+    }
+
+    /// A part as the id prints it. The title shows the name cleaned of control and format
+    /// characters (`ConfigSchema.displayText`), so a name that hides only once cleaned
+    /// (`Glo` + a zero-width space + `bex`) is hidden whole here too.
+    private func maskedPart(_ part: String, names: [String]) -> String {
+        let masked = redacted(part, names: names)
+        if masked != part { return masked }
+        let shown = ConfigSchema.displayText(part)
+        return shown != part && redacted(shown, names: names) != shown
+            ? redacted(part, names: names + [part]) : part
     }
 
     /// `requireValidProfile` for a command that prints `check` text: the refusal quotes what was
