@@ -7,7 +7,9 @@ import XCTest
 /// audit, the group analysis) asks on its own, and each such `begin` is counted too. A count
 /// must equal its baseline: above it, put the new site inside one of those holds and add it
 /// here with the hold that covers it; below it, lower the baseline in the same change, so a
-/// removed site cannot come back unnoticed.
+/// removed site cannot come back unnoticed. A read that asks on its own holds the Mac awake for
+/// as long as its call runs, so that call carries a `timeout:` (Backup's is `backupRun`'s own
+/// parameter).
 final class RunActivityCallerScanTests: XCTestCase {
     private static let sources = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -104,6 +106,48 @@ final class RunActivityCallerScanTests: XCTestCase {
         }
         let declaration = "    func holdingForRun<T: Sendable>(\n        limit: Int"
         XCTAssertEqual(try Self.calls(Self.hold, in: declaration), 0)
+    }
+
+    /// The text of the first `runAndCapture(...)` call after `RunActivity.begin("label")`: the
+    /// call a hold of that name covers. Nil when there is no such begin or call.
+    static func callAfter(begin label: String, in source: String) -> String? {
+        guard let begin = source.range(of: "RunActivity.begin(\"\(label)\")"),
+              let call = source.range(
+                of: "runAndCapture(", range: begin.upperBound..<source.endIndex)
+        else { return nil }
+        var depth = 1
+        var end = call.upperBound
+        while end < source.endIndex, depth > 0 {
+            if source[end] == "(" { depth += 1 } else if source[end] == ")" { depth -= 1 }
+            end = source.index(after: end)
+        }
+        return String(source[call.upperBound..<end])
+    }
+
+    func testTheCallScanReadsTheArgumentsOfTheCallAfterABegin() {
+        let bounded = """
+            RunActivity.begin("A")
+            let (code, data) = try await runAndCapture(
+                executable: bin, arguments: args, timeout: ReportEngine.collectKindTimeout,
+                onLine: watcher.forwarding(to: onLine))
+            """
+        let unbounded = bounded.replacingOccurrences(
+            of: " timeout: ReportEngine.collectKindTimeout,", with: "")
+        XCTAssertEqual(Self.callAfter(begin: "A", in: bounded)?.contains("timeout:"), true)
+        XCTAssertEqual(Self.callAfter(begin: "A", in: unbounded)?.contains("timeout:"), false)
+        XCTAssertNil(Self.callAfter(begin: "B", in: bounded))
+    }
+
+    /// The health audit and the group analysis hold the Mac awake around one jamf-cli call each,
+    /// so a hung call would hold it until the app quits. Both calls take the collect timeout.
+    func testTheReadsThatAskForThemselvesBoundTheirJamfCLICall() throws {
+        let source = try String(
+            contentsOf: Self.sources.appendingPathComponent("Services/CLIBridge.swift"),
+            encoding: .utf8)
+        for label in ["Health audit", "Group analysis"] {
+            let call = try XCTUnwrap(Self.callAfter(begin: label, in: source), label)
+            XCTAssertTrue(call.contains("timeout:"), "\(label): its jamf-cli call has no timeout")
+        }
     }
 
     func testEveryCollectIsInsideAHoldThatAsksForAwake() throws {

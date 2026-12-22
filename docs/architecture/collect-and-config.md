@@ -868,10 +868,14 @@ run, as `collect` does for `AuthProbeResult.unconfirmed`, never the re-authentic
 `runAndCapture`; a timeout logs one `[error]` naming the limit, removes the staging folder like any
 failed exit, and returns -2, which `backupOutputIsPrunable` refuses), and `DefaultCLIExecutor`
 (`defaultTimeout`, 60 s, `execute(_:timeout:)` per call; a timeout throws
-`CLIExecutorError.nonZeroExit(code: -2, ...)` naming the limit). Left unbounded by decision: the
-group-hygiene run from its screen, backup diff (local only), the multi-profile command,
-onboarding Validate and the two semaphore waits. The Health Audit's `pro audit` and its Platform
-checks (`CLIBridge.audit`) take `collectKindTimeout`, since the launch sweep runs them unattended.
+`CLIExecutorError.nonZeroExit(code: -2, ...)` naming the limit). Left unbounded by decision: backup
+diff (local only), the multi-profile command, onboarding Validate and the two semaphore waits. The
+Health Audit's `pro audit` and its Platform checks (`CLIBridge.audit`) take `collectKindTimeout`,
+since the launch sweep runs them unattended. Correction (2026-12-22): the group-hygiene run
+(`CLIBridge.groupHygiene`) was listed here as unbounded by decision, which held while it held
+nothing. It now asks the Mac to stay awake as the audit does, so a hung call would have held it
+awake until the app quit; it takes `collectKindTimeout` too, and `RunActivityCallerScanTests`
+fails when a read that asks on its own has a jamf-cli call with no `timeout:`.
 
 **Source timing (3.0).** Data Sources can time up to five of the rows that run as a plain jamf-cli
 command (`CollectSourcesPlan.timeableSources`: `CLICommand.isTimeable` leaves out the Platform API
