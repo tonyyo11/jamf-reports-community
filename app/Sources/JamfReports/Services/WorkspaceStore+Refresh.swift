@@ -638,6 +638,10 @@ extension WorkspaceStore {
             }?.jamfCli?.collectSkip
             guard !SharedConfigPin.collectSkip(configured: typed, profile: activeProfile)
                 .contains("audit") else { return false }
+            // A newest audit that cannot be read is not fresh whatever its date: the screen and
+            // the report say "not read", and only a replacement ends that.
+            if let dataDir = try? WorkspacePaths.dataDir(for: activeProfile),
+               FileManager.newestSnapshotIsNotAList(kind: "audit", in: dataDir) { return true }
             return Self.newestSnapshotAge(profile: activeProfile, kind: "audit")
                 .map { $0 >= threshold } ?? true
         }.value

@@ -373,6 +373,34 @@ final class CollectSkipSwitchTests: XCTestCase {
         }
     }
 
+    /// A newest audit saved a minute ago is fresh only if it can be read. A file that is `null`,
+    /// truncated or not a list is the screen's "not read" and the report's "not read", so the
+    /// sweep asks `pro audit` for a replacement now rather than when the file is two days old.
+    @MainActor
+    func testTheLaunchAuditSweepReplacesAnAuditThatCannotBeRead() async throws {
+        try write("[]", shared: false)
+        let stamp = DateFormatter()
+        stamp.locale = Locale(identifier: "en_US_POSIX")
+        stamp.dateFormat = "yyyyMMdd'T'HHmmss"
+        let dir = workspace.appendingPathComponent("jamf-cli-data/audit", isDirectory: true)
+        try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("audit_\(stamp.string(from: Date())).json")
+        let valid = #"[{"name": "No FileVault", "affected": 3, "category": "security", "#
+            + #""recommendation": "Enable it", "severity": "WARNING"}]"#
+        let calls = CallCount()
+        let cases: [(text: String, refreshes: Bool)] = [
+            ("[]", false), (valid, false),
+            ("null", true), (#"{"a": 1}"#, true), (#"[{"name": "No Fi"#, true), ("42", true)]
+        for (text, refreshes) in cases {
+            try text.write(to: file, atomically: true, encoding: .utf8)
+            let store = WorkspaceStore(demoMode: false)
+            store.profile = profile
+            calls.reset()
+            await store.autoRefreshAuditIfStale(audit: { _ in calls.hit(); return 0 })
+            XCTAssertEqual(calls.value > 0, refreshes, text)
+        }
+    }
+
     func testTheDashboardLeavesProtectOutWhenEveryProtectSourceIsOff() async {
         let lines = SwitchLines()
         let bin = URL(fileURLWithPath: "/nonexistent/stub-cli")
