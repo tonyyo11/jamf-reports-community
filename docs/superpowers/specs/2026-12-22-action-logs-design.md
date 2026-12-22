@@ -1,101 +1,117 @@
 # Action logs (epic #390) — mini-spec
 
-Date: 2026-12-22. Base: `development` at 3525e938. Status: draft for review; nothing is built.
+Date: 2026-12-22. Base: `development` at 3525e938. Status: draft 2, revised after the plan review
+for the 3.0 slice; nothing is built.
 
 ## Overview
 
-jamf-cli 1.40.0 adds `pro action-logs list|get|devices`: the Jamf Pro log of mass actions (delete,
-wipe, lock, unmanage) with a status for each action and each device in it. This spec adds one
-collect kind that reads the list, reduces it to counts before disk, and shows it first as Needs
-Attention items, then as one workbook sheet. Counts only: no requestor, approver, target or
-device name is saved, shown on a card or sent to a webhook. The shapes are recorded in
+jamf-cli 1.40.0 adds `pro action-logs list|get|devices`, the Jamf Pro log of mass actions (delete,
+wipe, lock, unmanage). The 3.0 slice is one opt-in collect kind that reads `list`, reduces it to
+counts before anything is saved, and one workbook sheet. Every state in which the sheet cannot show
+counts is named. No requestor, target or device name, and no id, is read into the snapshot. The
+Needs Attention items, the mass threshold and the webhook line are deferred (Non-Goals). Shapes:
 `docs/architecture/jamf-cli-json-shapes.md` on `dev/jamf-cli-1-40`.
 
 ## Premises checked
 
 | # | Premise | Mark | How |
 |---|---|---|---|
-| P1 | The app has no action-log code. | proven | `rg -n -i 'action-log|actionLog|action_log' app/Sources app/Tests` finds nothing on this branch. |
-| P2 | On a Jamf Pro 11.34.1 NFR server `list` answers one row: id, actionType DELETE, status COMPLETED, target, `statusSummary` with completed, failed, pending and canceled only. | proven | Read-only `-p <NFR profile> pro action-logs list`, 1.40.0. |
-| P3 | The spec has 8 action statuses (PENDING, PROCESSING, COMPLETED, FAILED, MIXED, CANCELED, AWAITING_APPROVAL, NOT_EXECUTED), 7 device outcomes (no MIXED), 4 action types (DELETE, WIPE, LOCK, UNMANAGE), 7 summary counters. | read | `specs/JamfProAPI.yaml` at v1.40.0, `ActionLog*V1`. |
-| P4 | `decidedBy`, `failureReason` (get only) and `deviceSiteId` (device rows) and the three extra counters are Jamf Pro 11.35 additions. The NFR server has none. | read | Spec; absent in the P2 capture. |
-| P5 | The command needs View Event Logs and a full administrator. A restricted NFR profile gives exit 5 `permission_denied` with "Required privilege(s): View Event Logs". The API refuses a site context with 403. | proven / read | The exit 5 was run; the site rule is from the spec. |
-| P6 | A Platform gateway profile refuses every `pro` command, so only a classic Jamf Pro login serves it (exit 8, `FailureCause.notServed`). | read | `--help` on a gateway profile; not run. |
-| P7 | A server-state kind gets the quiet refusal, the 180 s call limit, exit 7 as failure, the Platform skip and reduction before saving. | read | `ReportEngine.serverStateKinds` (`Engine/ReportEngine.swift:2348`) and the restricted-software spec's P7. |
-| P8 | `ReportEngine.minimumJamfCLI` skips a kind on an older binary with a `[skip]` line. | read | `Engine/ReportEngine+ProtectReduce.swift:38`. |
-| P9 | An Attention item holds a short redacted message, a count and a profile, and no device data. | read | `Models/AttentionItem.swift`. |
+| P1 | The app has no action-log code. | proven | `rg -n -i 'action-log\|actionLog\|action_log' app/Sources app/Tests` finds nothing. |
+| P2 | `list` rows are `{id, createdTime, requestor, actionType, target, status}`; `statusSummary` is on `get` only. A Jamf Pro 11.34.1 NFR server holds one row: DELETE, COMPLETED. | proven | Read-only capture, 1.40.0. |
+| P3 | The spec has 8 action statuses (PENDING, PROCESSING, COMPLETED, FAILED, MIXED, CANCELED, AWAITING_APPROVAL, NOT_EXECUTED) and 4 types (DELETE, WIPE, LOCK, UNMANAGE). Only COMPLETED and DELETE were observed. | read | `ActionLog*V1` in jamf-cli's `JamfProAPI.yaml`. Any fixture for the other values is marked unobserved. |
+| P4 | The slice reads three keys only: `actionType`, `status`, `createdTime`. All three print on 11.34.1. `target.deviceCount` and every name are never read. | proven | P2 capture. |
+| P5 | A login without View Event Logs exits 5 with that privilege in the hint; the API also 403s a site context. | proven / read | The exit 5 was run; the site rule is from the spec. |
+| P6 | `serverStateKinds` feeds "collected by default" (`CommandCatalog.usedWhenGrantedArguments`) and `untilFirstLandingKinds`; the opt-in gate keys on `serverHealthOptInKinds` (`ReportEngine+CollectPlan.swift:394`). `serverHealthKinds` is the union of both, so quiet refusal, reduction and the Platform skip reach an opt-in kind. | read | `Engine/ReportEngine.swift:2342-2358`. |
+| P7 | `callTimeout(for:)` gives a server-health kind 180 s unless it is `adeDevicesKind`, which keeps the kind limit. | read | `Engine/ReportEngine.swift:2366-2371`. |
+| P8 | No raw payload is written before the reduction. | open | The build proves it (D2, matrix 21). |
 
 ## Goals
 
-- Tell the admin a mass action failed, is waiting for approval, or has sat pending too long, as
-  counts: "2 mass actions failed in the last 7 days".
-- A workbook sheet, "Action Logs", with the same counts by action type and status.
-- Every non-value state is named. An unread source never shows as 0 or as success.
+- A "Action Logs" sheet: counts by action type and status for the last 30 days, open actions of any age.
+- Every non-count state is named apart (D4); none reads as 0, empty or success.
 
-## Non-Goals
+## Non-Goals (deferred until real FAILED, PENDING or approval rows exist)
 
-- Per-device rows (`devices`), `get`, requestor or approver names, failure reasons. They hold
-  user and device data; v1 reads `list` only (D2).
-- A Trends metric, daily-summary field, HTML section or Overview tile. A webhook card gets a count
-  line only (D3).
-- Acting on an action (approve, cancel). Read only.
+The NFR server stays on Jamf Pro 11.34.1 until 2027-01-09, after the 3.0 release. 11.34.1 has no
+Change Approval, so AWAITING_APPROVAL, NOT_EXECUTED and MIXED, and the 11.35 fields, cannot be
+captured before 3.0 ships, and the items would rest on documentation. That is why they wait. The
+first step of the follow-up is to capture real rows, read-only, after that date; the items are
+designed from them.
+
+- The Needs Attention codes, the mass threshold and the webhook line. Notes for their spec: an item's
+  `count` is sightings, so an action count goes in the message as two whole plural strings; an item
+  must survive a stale, refused or unreadable run unchanged, as site scope does, and a dismissed item
+  must not hide a new failure; a code needs a `destination` case; cards come from daily-summary
+  metrics (`MetricAlertEvaluator.swift:48`), so a webhook line needs a metric first.
+- Per-device rows, `get`, names, `failureReason`, `decidedBy`, config keys, Trends, HTML sections.
 
 ## Decisions
 
-**D1. Collect kind.** One kind, `action-logs`, a row of `collectCommandMatrix`:
-`["-p", profile, "pro", "action-logs", "list", "--all", "--output", "json"]`, sorted newest first,
-kept to the last 30 days by createdTime after the read. It is a server-state kind (P7), gated by
-`minimumJamfCLI["action-logs"] = "1.40.0"` and **opt-in** through `jamf_cli.collect_opt_in`: the
-privilege is broad and the log holds names, so a login that never asked is not probed. The 180 s
-limit is the class the controller's timeout ruling covers (jamf-cli retries a read up to 375 s);
-this kind inherits whichever option is chosen. Exit 5 gives `.missingPermission` ("Not permitted:
-View Event Logs", or "needs a login that is not limited to a site"); exit 8 gives `.notServed`
-and the kind is skipped on a Platform login with that reason.
+**D1. The kind.** `action-logs`, a row of `collectCommandMatrix`: `["-p", profile, "pro",
+"action-logs", "list", "--all", "--output", "json"]`. It goes in `serverHealthOptInKinds` alone, never
+`serverStateKinds` (P6), so it is off until `jamf_cli.collect_opt_in` lists it. Also needed:
+`minimumJamfCLI["action-logs"] = "1.40.0"`, a `CollectionTier` row (inventory, as `api-integrations`),
+`knownCollectKinds`, `ReportEngine+FleetSides`, a `ServerHealthReduction.reduce` case, and an
+`optionalPrivileges` entry naming View Event Logs. The sibling readers of the set each get a case in
+the plan: `CollectSkip` (43, 48), `CollectSkipConfigWriter` (62, 96), `CollectSourcesPlan` (281),
+`CommandCatalog` (163, 179), `ConfigDoctorService+ServerHealth` (36, 79), `+Values` (571),
+`SharedConfigPin` (531), `WorkspaceStore+Automation` (890). The log only grows and `--all` walks
+2000 a page, so `callTimeout(for:)` excludes it as it excludes `adeDevicesKind` (P7): the kind limit,
+not 180 s. With the jamf-cli 1.40 retry seam that child keeps jamf-cli's two retries.
+The Platform skip (`.serverHealthNotOnGateway`) runs before the call, so there is no exit 8 branch.
 
-**D2. Reduction before disk.** The saved snapshot is `{capturedAt, windowDays, byTypeStatus:
-{DELETE: {FAILED: n, …}}, oldestPendingAt, oldestAwaitingApprovalAt, other: n}`. No row, name or id is kept.
-Status and type strings outside the known sets count into `other` and surface as "n not
-recognised", never dropped. A row's own `statusSummary` is not summed: absent counters (11.34 has
-four of seven) are not 0 (P4). Only the action-level `status` is counted.
+**D2. Reduction before disk.** Saved: `{capturedAt, windowDays: 30, byTypeStatus: {DELETE:
+{COMPLETED: n, …}}, notRecognised: n}`. A row is counted by `actionType` and `status` and read no
+further. A terminal status (COMPLETED, FAILED, MIXED, CANCELED, NOT_EXECUTED) counts only inside the
+window, cut by `createdTime` from the run's one `now`; PENDING, PROCESSING and AWAITING_APPROVAL
+count at any age, so the oldest waiting action is never cut. A type or status outside the known sets,
+a terminal row with no readable `createdTime`, or a row that is not an object counts as "not
+recognised"; the other rows still count. A null `deviceCount` or target name changes nothing, since
+neither is read.
 
-**D3. First view.** Three Attention codes, raised with a count and cleared when the next run
-sees none: `actionLogFailed` (FAILED or MIXED in the window), `actionLogAwaitingApproval` (oldest
-over the threshold) and `actionLogPending` (PENDING or PROCESSING over the threshold). The
-message carries counts only. The webhook card repeats the same line and nothing else: no
-requestor, approver, target name or device. A "mass" action is one with `target.deviceCount`
-at or over a threshold; the sheet counts all actions.
+**D3. The sheet.** `SheetID.actionLogs`, tab "Action Logs", beside Management Settings in the Jamf Pro
+templates, written only when the kind is opted in. Rows are the four types and "Not recognised";
+columns are the eight statuses and a total; a header line says "As of <day>, last 30 days; waiting
+actions of any age". Text is English (workbook rule). The CHANGELOG announces the new tab.
 
-**D4. Status map (all eight from day one).**
+**D4. States, named apart.**
 
-| Status | Sheet bucket | Attention |
-|---|---|---|
-| COMPLETED | Completed | no |
-| FAILED, MIXED | Failed (MIXED shown as "Partly failed") | yes, `actionLogFailed` |
-| AWAITING_APPROVAL | Waiting for approval | after the threshold |
-| PENDING, PROCESSING | Pending / In progress | after the threshold |
-| CANCELED, NOT_EXECUTED | Not run | no, counted on the sheet |
-| anything else | Not recognised | no, counted |
+| State | Shown |
+|---|---|
+| Not opted in | No call, no tab; plan text "off until turned on (jamf_cli.collect_opt_in)". |
+| Opted in, jamf-cli under 1.40 or not found | `needsJamfCLI` names the version. |
+| Platform login | `serverHealthNotOnGateway`: "Platform API profile". |
+| Exit 5, no snapshot yet | Advisory "Not permitted: View Event Logs"; Config Doctor `server_health.not_permitted`. |
+| Exit 5 after a snapshot | An ordinary failure with its cause. |
+| Site-limited | From the stored `SiteScope` verdict: the site sentence; unjudged or `unknown`: a sentence naming both causes (privilege, site). An `oauth2` login is not applicable. |
+| Exit 4 (hypothesis: an older server) | "Not set up on this server", quiet. |
+| Empty list | "No action logs in the last 30 days": a measured 0. |
+| Timeout or failure mid-walk | The failure with its cause; the last counts with "(as of <day>)". |
+| Snapshot a link, oversize or undecodable | "Could not be read". |
+| Stale | Counts with the date. |
+| School-only, Protect-only | No call, no tab; the reason "Action logs are a Jamf Pro log" on the Data Sources row, the `collect` plan line, Config Doctor and the HTML appendix; demo mode reads nothing and its control is disabled. A mixed workspace follows its Jamf Pro login. |
 
-**D5. Other workspaces.** A School-only or Protect-only workspace has no Jamf Pro product, so the
-kind is not in its collect plan and the sheet and items do not appear. Where the Management area
-lists sources, the line reads "Action logs are a Jamf Pro log; this workspace has none."
-A mixed workspace follows its Jamf Pro workspace.
+A shared workspace takes its opt-in through `SharedConfigPin.collectOptIn`. GUI strings use `L(...)`
+in seven languages; the sheet, log and CLI text stay English.
 
-**D6. Honesty chain.** Never collected: nothing shown. Landed empty list: "No action logs in the
-last 30 days" (a measured 0). Refused: "Not permitted: View Event Logs". A token profile limited to
-a site (`SiteScope`, an `oauth2` login is not applicable) is named before the call, since the API
-403s a site context. Unreadable snapshot: "Could not be read". Stale: counts with "(as of
-<day>)", and no Attention item is raised from a stale snapshot. A collect failure shows its cause.
+## Review disposition
+
+MUST-FIX 1 and 6 applied (D1, D4); 2 applied for the slice (D2: open actions kept, one `now`); 3, 4
+and 5 deferred with notes (Non-Goals). SHOULD-FIX applied (site wording, surfaces, sheet,
+localization); exit 4 stays a hypothesis. Open questions 1 to 7 take the review's answers.
+
+## Tests
+
+Every row of the review's 24-row matrix that applies: counted and unknown rows (1 to 7), the three
+"no call" reasons (8 to 10), exit 5 before and after a snapshot and the site states (11 to 13), exit 4,
+timeout, unreadable and stale snapshots (14 to 17), School, Protect and mixed workspaces (18, 19),
+shared opt-in (20), pseudo-localization and demo mode (22, 23) and the midnight window (24). Row 21
+puts a made-up requestor, target and device name in a stub list and finds it in no file under the
+workspace or the run's temporary folder (proves P8). Every fixture for a state other than COMPLETED is
+"synthetic, unobserved".
 
 ## Open questions
 
-1. Defaults: window (30 days), pending and approval age (24 h), mass threshold (10 devices). Config
-   keys under `thresholds`, or fixed in v1?
-2. Opt-in (D1) or on when granted like the other server-state kinds?
-3. Does `list --all` stay small on a large server (2000 per page)? Is a createdTime filter
-   available to cut the read, or is the cut after the read?
-4. Do NOT_EXECUTED and CANCELED deserve an item (an approval denied or expired)? v1 says no.
-5. Does 11.35 report the extra counters on `list` rows, and does MIXED appear in practice? Only
-   NFR on 11.34.1 is available; those are read from the spec.
-6. Should a failed WIPE rank above a failed LOCK in the item text?
-7. Does the Platform gateway ever serve this? If it does, D1's skip changes.
+1. Does 11.35 print `list` rows differently? Only 11.34.1 is available; the three keys read are
+   required in the spec, so a missing one counts as "not recognised".
+2. Is the exit 4 on an older server real? Not run.
