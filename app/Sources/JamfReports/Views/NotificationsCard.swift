@@ -13,6 +13,7 @@ import TipKit
 /// hand-built or managed, so both screens render the same card rather than
 /// forcing unmanaged-mode operators to hand-edit `config.yaml`.
 struct NotificationsCard: View {
+    @Environment(WorkspaceStore.self) private var workspace
     let profile: String
 
     @State private var notifyEnabled = false
@@ -24,7 +25,6 @@ struct NotificationsCard: View {
     /// a block another Mac changed since is refused, not written with these older values.
     @State private var notifyBase: ConfigBlockBase?
     @State private var notifyBaseProfile: String?
-    @State private var notifySaveMessage: String?
     /// What a save did not keep (a backup was made), shown while its profile is live.
     @State private var notifySaveNote: ProfileSaveNote?
     @State private var notifyTestResult: String?
@@ -131,8 +131,8 @@ struct NotificationsCard: View {
 
     @ViewBuilder
     private var saveStatus: some View {
-        if let notifySaveMessage {
-            Text(notifySaveMessage)
+        if let refusal = workspace.notifySaveRefusals[profile] {
+            Text(refusal)
                 .font(.caption).foregroundStyle(Theme.Colors.warn)
         }
         if let line = notifySaveNote?.line(for: profile) {
@@ -164,7 +164,6 @@ struct NotificationsCard: View {
         notifyURL = config.resolvedURL
         notifyDetail = config.resolvedDetail
         notifyHeartbeat = config.sendsHeartbeat
-        notifySaveMessage = nil
         notifySaveNote = nil
         notifyTestResult = nil
     }
@@ -181,9 +180,42 @@ struct NotificationsCard: View {
     }
 
     private func save(_ edit: PendingNotifySave) {
+        // A debounced save can land after a profile switch, whose base is the other one's.
+        let forThisProfile = notifyBaseProfile == edit.profile
+        switch Self.write(edit, base: forThisProfile ? notifyBase : nil, in: workspace) {
+        case .landed(let block, let note):
+            if forThisProfile { notifyBase = ConfigBlockBase(value: block) }
+            // A debounced save can land after a profile switch; its note keeps its own profile.
+            if let note { notifySaveNote = note }
+        case .refused(let changedOnDisk):
+            // The block changed since this card read it: show the file, so the next edit is
+            // made on what is there now. The message is the workspace's, so the reload keeps it.
+            if changedOnDisk, edit.profile == profile {
+                // An edit typed before the reload must not land on what was just read.
+                notifyURLSaveTask?.cancel()
+                notifyURLSaveTask = nil
+                pendingNotifySave = nil
+                loadNotifyConfig()
+            }
+        }
+    }
+
+    /// What one `notify:` save did.
+    enum NotifySaveOutcome {
+        case landed(block: YAMLCodec.YAMLValue?, note: ProfileSaveNote?)
+        /// `changedOnDisk`: another Mac changed the block since the form read it.
+        case refused(changedOnDisk: Bool)
+    }
+
+    /// Writes `edit` to its profile's config.yaml. A refusal is kept on the workspace under that
+    /// profile, not in the card: this also runs as the card reloads for another profile or goes
+    /// away, and the card's own state is gone before anyone looks. The next save for that profile
+    /// that lands clears it.
+    @MainActor
+    static func write(
+        _ edit: PendingNotifySave, base: ConfigBlockBase?, in workspace: WorkspaceStore
+    ) -> NotifySaveOutcome {
         do {
-            // A debounced save can land after a profile switch, whose base is the other one's.
-            let forThisProfile = notifyBaseProfile == edit.profile
             let written = try NotifyConfigWriter.save(
                 enabled: edit.enabled,
                 provider: edit.provider,
@@ -191,23 +223,17 @@ struct NotificationsCard: View {
                 detail: edit.detail,
                 heartbeat: edit.heartbeat,
                 profile: edit.profile,
-                ifBlockUnchangedFrom: forThisProfile ? notifyBase : nil
+                ifBlockUnchangedFrom: base
             )
-            if forThisProfile { notifyBase = ConfigBlockBase(value: written.block) }
-            notifySaveMessage = nil
-            // A debounced save can land after a profile switch; its note keeps its own profile.
-            if let saved = written.report.note(for: edit.profile) { notifySaveNote = saved }
+            workspace.notifySaveRefusals[edit.profile] = nil
+            return .landed(block: written.block, note: written.report.note(for: edit.profile))
         } catch {
-            // The block changed since this card read it: show the file, so the next edit is
-            // made on what is there now, and say nothing was saved.
-            if case ConfigService.ConfigError.changedOnDisk = error, edit.profile == profile {
-                // An edit typed before the reload must not land on what was just read.
-                notifyURLSaveTask?.cancel()
-                notifyURLSaveTask = nil
-                pendingNotifySave = nil
-                loadNotifyConfig()
+            workspace.notifySaveRefusals[edit.profile] =
+                L("Couldn't save notification settings: \(error.localizedDescription)")
+            if case ConfigService.ConfigError.changedOnDisk = error {
+                return .refused(changedOnDisk: true)
             }
-            notifySaveMessage = L("Couldn't save notification settings: \(error.localizedDescription)")
+            return .refused(changedOnDisk: false)
         }
     }
 
@@ -263,7 +289,7 @@ struct NotificationsCard: View {
 }
 
 /// One `notify:` edit and the profile whose config.yaml it goes to.
-private struct PendingNotifySave: Sendable {
+struct PendingNotifySave: Sendable {
     let profile: String
     let enabled: Bool
     let provider: String

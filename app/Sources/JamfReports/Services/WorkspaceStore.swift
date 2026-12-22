@@ -489,6 +489,10 @@ final class WorkspaceStore {
     var configState: ConfigState = .defaultState
     /// Non-nil after a save or load error; cleared on success.
     var configError: String?
+    /// A `notify:` save the file refused, by profile. The Notifications card makes some saves as
+    /// it reloads or goes away, so its own state cannot hold the message; the next save for that
+    /// profile that lands clears it.
+    var notifySaveRefusals: [String: String] = [:]
     /// Keys the YAML parser auto-healed on load (orphaned sequence items re-attached).
     /// Non-empty means the on-disk file is still malformed until the user saves from Config.
     var configRepairedKeys: [String] = []

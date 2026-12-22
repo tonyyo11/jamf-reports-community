@@ -22,7 +22,7 @@ struct CustomizeView: View {
     @State private var chartColourSet: ChartColourSet = .standard
 
     @State private var applySaved = false
-    @State private var saveError: String?
+    @State private var saveError: ProfileSaveNote?
     /// What Apply did not keep (a backup was made), shown while its profile is live.
     @State private var saveNote: ProfileSaveNote?
     /// The three blocks the options were read from, which Apply refuses to write over once
@@ -77,7 +77,6 @@ struct CustomizeView: View {
     /// the chart options were never loaded or saved at all. Demo mode has no config.yaml to
     /// read, so it shows the defaults.
     private func loadOptions() {
-        saveNote = nil
         let profile = workspace.profile
         let demo = workspace.demoMode
         // Three reads of config.yaml, which can sit on a synced share: off the main actor.
@@ -104,7 +103,7 @@ struct CustomizeView: View {
     /// A failed Apply, and what a saved one did not keep.
     @ViewBuilder
     private var statusBanners: some View {
-        if let err = saveError {
+        if let err = saveError?.line(for: workspace.profile) {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.red)
@@ -333,7 +332,9 @@ struct CustomizeView: View {
         let profile = workspace.profile
         // Before the first read lands, or after a profile switch, the form holds defaults.
         guard optionBases.isFor(profile) else {
-            saveError = ConfigService.ConfigError.changedOnDisk.localizedDescription
+            saveError = ProfileSaveNote(
+                profile: profile,
+                line: ConfigService.ConfigError.changedOnDisk.localizedDescription)
             loadOptions()
             return
         }
@@ -361,8 +362,8 @@ struct CustomizeView: View {
                 )
                 // What an earlier write in this Apply landed is the file's now.
                 optionBases = bases
-                saveError = Self.bannerText(
-                    error, reason: Self.settle(error, options: chartOptions, in: workspace))
+                saveError = Self.failureBanner(
+                    error, profile: profile, options: chartOptions, in: workspace)
                 // A block changed since the options were read: show the file, so the next
                 // Apply is made on what is there now.
                 if case ConfigService.ConfigError.changedOnDisk = cause { loadOptions() }
@@ -392,6 +393,17 @@ extension CustomizeView {
     /// contradict it.
     static func bannerText(_ error: Error, reason: String) -> String {
         error is PartialApply ? reason : L("Save failed: \(reason)")
+    }
+
+    /// The banner for a failed Apply, for the profile it was made for: a switch to another
+    /// profile before it fails does not show it there. Adopts what a partial one wrote (`settle`).
+    @MainActor
+    static func failureBanner(
+        _ error: Error, profile: String, options: ChartsOptions, in workspace: WorkspaceStore
+    ) -> ProfileSaveNote {
+        ProfileSaveNote(
+            profile: profile,
+            line: bannerText(error, reason: settle(error, options: options, in: workspace)))
     }
 
     /// What the screen takes from a failed Apply: for a partial one, the display format as it

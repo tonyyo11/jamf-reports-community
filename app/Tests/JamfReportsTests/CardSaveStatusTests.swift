@@ -33,6 +33,24 @@ final class CardSaveStatusTests: XCTestCase {
 
     private struct Refused: LocalizedError { var errorDescription: String? { "refused" } }
 
+    // MARK: Customize: a partial save's banner belongs to its profile
+
+    /// Apply made for one profile can fail after the profile was switched; its banner is read
+    /// for that profile only, as the save note is, and does not describe another workspace.
+    func testAPartialApplyBannerIsReadOnlyForTheProfileItWasMadeFor() {
+        let partial = CustomizeView.PartialApply(htmlKept: true, underlying: Refused())
+        let banner = CustomizeView.failureBanner(
+            partial, profile: "a", options: .defaults, in: WorkspaceStore(demoMode: true))
+        XCTAssertEqual(banner.line(for: "a"), partial.errorDescription)
+        XCTAssertNil(banner.line(for: "b"))
+    }
+
+    func testABannerForAnApplyThatSavedNothingLeadsWithSaveFailed() {
+        let banner = CustomizeView.failureBanner(
+            Refused(), profile: "a", options: .defaults, in: WorkspaceStore(demoMode: true))
+        XCTAssertEqual(banner.line(for: "a"), "Save failed: refused")
+    }
+
     // MARK: Customize: a failed read of the number format is not one decimal
 
     /// After a partial Apply the screens adopt the display format as the file holds it now.
@@ -59,5 +77,38 @@ final class CardSaveStatusTests: XCTestCase {
         try FileManager.default.removeItem(at: configURL())
         store.reloadPercentFormat()
         XCTAssertEqual(store.percentFormat, .standard, "no config.yaml is the default, not a failure")
+    }
+
+    // MARK: Notifications: a refused save keeps its message
+
+    private func edit(_ forProfile: String, url: String) -> PendingNotifySave {
+        PendingNotifySave(
+            profile: forProfile, enabled: true, provider: "slack", url: url, detail: "full",
+            heartbeat: false)
+    }
+
+    /// A save made while the card reloads or goes away (a profile switch, leaving the screen) is
+    /// refused after the card's own state is gone, so the workspace keeps the message for that
+    /// profile. Another profile does not show it, and a save that lands clears it.
+    func testARefusedNotifySaveLeavesItsMessageOnTheWorkspaceForItsProfile() throws {
+        try write("notify:\n  enabled: false\n")
+        let store = WorkspaceStore(demoMode: true)
+        let base = ConfigService.blockBase(key: "notify", profile: profile)
+        try write("notify:\n  enabled: false\n  url: https://hooks.example.com/peer\n")
+
+        guard case .refused(let changedOnDisk) = NotificationsCard.write(
+            edit(profile, url: "https://hooks.example.com/mine"), base: base, in: store)
+        else { return XCTFail("a block a peer changed must be refused") }
+        XCTAssertTrue(changedOnDisk)
+        XCTAssertTrue(
+            try XCTUnwrap(store.notifySaveRefusals[profile])
+                .hasPrefix("Couldn't save notification settings"))
+        XCTAssertNil(store.notifySaveRefusals["another-profile"])
+
+        let fresh = ConfigService.blockBase(key: "notify", profile: profile)
+        guard case .landed = NotificationsCard.write(
+            edit(profile, url: "https://hooks.example.com/mine"), base: fresh, in: store)
+        else { return XCTFail("a save on the block as it is must land") }
+        XCTAssertNil(store.notifySaveRefusals[profile])
     }
 }
