@@ -407,6 +407,18 @@ final class ProtectBackupTests: XCTestCase {
             "the Backups screen offers the synced-storage switch")
     }
 
+    /// As the Pro choice: the screen text of the place reaches the choice, not only the log text.
+    func test_theChoiceCarriesTheScreenTextOfItsPlace() throws {
+        let yaml = "shared_workspace:\n  enabled: true\n" + schoolConfig
+        let ctx = try makeContext(config: yaml, protect: .ok)
+        let config = try loadConfig(yaml)
+        let choice = try XCTUnwrap(Localization.$isPseudo.withValue(true) {
+            ProtectBackup.syncedStorageChoice(profile: ctx.profile, config: config)
+        })
+        XCTAssertFalse(choice.place.contains("\u{27E6}"), choice.place)
+        XCTAssertTrue(choice.screenPlace.contains("\u{27E6}"), choice.screenPlace)
+    }
+
     func test_backup_schoolWithoutAProtectProfileIsStillRefused() throws {
         let yaml = "school_cli:\n  enabled: true\nprotect:\n  enabled: true\n  profile: \"\"\n"
         let ctx = try makeContext(config: yaml, protect: .ok)

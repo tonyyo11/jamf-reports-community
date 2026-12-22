@@ -52,6 +52,12 @@ struct ExtensionAttributeService: Sendable {
         /// reported a value, or that `ea-results` leaves out.
         var reportingEAs: Int { coverage.count }
 
+        /// The name the coverage list shows for an attribute, so a row in another list (a
+        /// drift row) reads the same; nil for one the coverage list does not hold.
+        func shownName(of eaName: String) -> String? {
+            coverage.first { $0.eaName == eaName }?.displayName
+        }
+
         struct Coverage: Sendable, Equatable, Identifiable {
             let eaName: String
             let definitionId: String?

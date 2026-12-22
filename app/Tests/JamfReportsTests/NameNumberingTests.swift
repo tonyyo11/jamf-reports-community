@@ -83,5 +83,33 @@ final class NameNumberingTests: XCTestCase {
         XCTAssertEqual(Set(coverage.values), [cut, "\(cut) (2)"])
         XCTAssertEqual(coverage, distribution, "one EA reads the same in both lists")
         XCTAssertEqual(coverage[first], cut, "the numbering follows the sorted names")
+        let drift = EAParseHealthService.CoverageDrift(
+            eaName: second, previousPct: 90, currentPct: 40)
+        XCTAssertEqual(drift.displayName, cut, "a list built apart cannot number")
+        XCTAssertEqual(snapshot.shownName(of: second), "\(cut) (2)", "a drift row reads the list's")
+        XCTAssertNil(snapshot.shownName(of: "not listed"))
+    }
+}
+
+/// The Extension Attributes screen draws a name through `displayName` (or the coverage list's
+/// `shownName(of:)`); the model tests above cannot see a view that went back to `eaName`.
+final class ExtensionAttributesViewNameScanTests: XCTestCase {
+    func testNoSentenceOrLabelOnTheScreenReadsTheRawName() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/ExtensionAttributesView.swift")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        let drawing = try NSRegularExpression(
+            pattern: #"Text\(|\bL\(|accessibility(Label|Value|Hint)|\.help\(|title:|Header"#)
+        let raw = text.components(separatedBy: "\n").enumerated().filter { _, line in
+            // `eaName: L("…")` builds a demo row's name; it draws nothing.
+            line.contains("eaName") && !line.contains("eaName: L(")
+                && drawing.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil
+        }
+        let drawn = raw.map { "\($0.offset + 1): \($0.element)" }
+        XCTAssertTrue(raw.isEmpty, "a name is drawn raw: \(drawn)")
+        let reads = text.components(separatedBy: "displayName").count - 1
+        XCTAssertGreaterThanOrEqual(reads, 9, "the screen reads displayName")
+        XCTAssertTrue(text.contains("snapshot.shownName(of:"), "drift rows read the list's name")
     }
 }

@@ -399,8 +399,9 @@ struct ExtensionAttributesView: View {
     }
 
     private func driftRow(_ drift: EAParseHealthService.CoverageDrift) -> some View {
-        HStack(spacing: 6) {
-            Text(drift.displayName)
+        let name = snapshot.shownName(of: drift.eaName) ?? drift.displayName
+        return HStack(spacing: 6) {
+            Text(name)
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(Theme.Colors.fg)
             Text("—")
@@ -414,7 +415,7 @@ struct ExtensionAttributesView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
-            "\(drift.displayName) coverage dropped from \(percentFormat.numberText(drift.previousPct)) percent to \(percentFormat.numberText(drift.currentPct)) percent"
+            "\(name) coverage dropped from \(percentFormat.numberText(drift.previousPct)) percent to \(percentFormat.numberText(drift.currentPct)) percent"
         )
     }
 

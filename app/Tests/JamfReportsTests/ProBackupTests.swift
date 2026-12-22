@@ -863,6 +863,23 @@ final class ProBackupTests: XCTestCase {
                        "Doctor has its own decode rows")
     }
 
+    /// The Backups card and Doctor say the place in the reader's language: the choice carries the
+    /// screen text beside the English log text, so a build that drops `screenPlace` shows English.
+    func test_theChoiceCarriesTheScreenTextOfItsPlace() throws {
+        let ctx = try makeContext(config: shared)
+        _ = SharedConfigPin.check(profile: ctx.profile)
+        try "thresholds: not-a-mapping\n".write(
+            to: ctx.workspace.appendingPathComponent("config.yaml"),
+            atomically: true, encoding: .utf8)
+        let read = ProBackup.readConfig(profile: ctx.profile)
+        let choice = try XCTUnwrap(Localization.$isPseudo.withValue(true) {
+            ProBackup.syncedStorageChoice(
+                profile: ctx.profile, config: read.config, decodeFailure: read.failure)
+        })
+        XCTAssertFalse(choice.place.contains("\u{27E6}"), choice.place)
+        XCTAssertTrue(choice.screenPlace.contains("\u{27E6}"), choice.screenPlace)
+    }
+
     func test_doctorNamesABackupBlockThatIsNotAMapping() throws {
         for yaml in ["backup: true\n", "backup: \"on\"\n", "backup:\n  - a\n"] {
             let rows = ConfigDoctorService.fileReadBooleanRows(
