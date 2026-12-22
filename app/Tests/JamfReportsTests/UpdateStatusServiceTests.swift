@@ -737,6 +737,24 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertNil(UpdatesView.unreadableScanNote(data), "the Error Devices tile says it")
     }
 
+    /// The note function above is tested alone, so removing the places that draw it would leave
+    /// it green. The screen draws it under the two states that show no tile; the pin reads the
+    /// source, since the view itself is not rendered here (the preview draws it).
+    func testTheUpdatesScreenDrawsTheNoteUnderBothStatesWithNoTile() throws {
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/UpdatesView.swift"),
+            encoding: .utf8)
+        for (state, content) in [("collectedNothing", "noUpdateDataState"),
+                                 ("neverCollected", "emptyState")] {
+            let pinned = #"case \."# + state + #":\s*"# + content
+                + #"\s*UnreadableScanNote\(snapshot: snapshot\)"#
+            XCTAssertNotNil(source.range(of: pinned, options: .regularExpression), state)
+        }
+    }
+
     func testAFailureScanThatCannotBeReadIsNotSaidToBeUnrun() throws {
         let tmp = FileManager.default.temporaryDirectory
         let statusURL = tmp.appendingPathComponent("us-ok-\(UUID().uuidString).json")

@@ -224,13 +224,16 @@ final class WorkbookCapturedShapeTests: XCTestCase {
     }
 
     /// The Updates screen's decoder throws on a failure list of the wrong type, so the tab says
-    /// the scan could not be read rather than "No update failures found."
+    /// the scan could not be read rather than "No update failures found." Each document sits in
+    /// a list with a `total`, so it is the list's type that is refused, not a missing `total`.
     func testAnUpdateScanWithAWronglyTypedFailureListIsSaid() throws {
-        let documents: [[String: Any]] = [
+        let lists: [[String: Any]] = [
             ["error_devices": "x"], ["error_devices": [1, 2]], ["failed_plans": ["a": 1]],
             ["error_devices": NSNull(), "failed_plans": "none"],
         ]
-        for document in documents {
+        XCTAssertTrue(CoreDashboard.isUpdateScan([["total": 0, "error_devices": [Any]()]]))
+        for list in lists {
+            let document: [[String: Any]] = [list.merging(["total": 0]) { current, _ in current }]
             XCTAssertFalse(CoreDashboard.isUpdateScan(document), "\(document)")
             try snapshot("update-device-failures", document)
             let workbook = Workbook()

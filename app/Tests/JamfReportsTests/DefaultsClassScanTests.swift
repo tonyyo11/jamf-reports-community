@@ -86,6 +86,19 @@ final class DefaultsClassScanTests: XCTestCase {
         XCTAssertEqual(try sites(under: "Tests"), Self.allowedInTests)
     }
 
+    /// The test above calls `makeDefaults` with both values, so it passes whatever the app
+    /// passes: with the app on the test branch it would lose the person's settings at every
+    /// launch. This pins the argument `AppSupport.defaults` passes, in the source.
+    func testTheAppAsksWhetherItRunsUnderXCTestForItsPreferences() throws {
+        let source = try String(
+            contentsOf: Self.app.appendingPathComponent(
+                "Sources/JamfReports/Services/AppSupport.swift"),
+            encoding: .utf8)
+        let pinned = #"static let defaults = makeDefaults\(\s*underTest:\s*"#
+            + #"NSClassFromString\("XCTestCase"\) != nil\)"#
+        XCTAssertNotNil(source.range(of: pinned, options: .regularExpression))
+    }
+
     /// The branch the app takes: outside a test the preferences are the standard ones. The
     /// property itself cannot show it, since this process is a test.
     func testTheAppUsesTheStandardPreferencesAndATestProcessItsOwn() {
