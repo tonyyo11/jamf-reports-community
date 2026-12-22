@@ -22,6 +22,8 @@ Tag every finding with file:line and one recommendation:
 - **SHOULD-FIX**: fix before the next release.
 - **CONSIDER**: worth doing, not required.
 
+A review reports at most five CONSIDER entries, and says how many it dropped.
+
 Write one entry per class, not one per site. A class finding lists every sibling site the
 checklist grep finds. A fix that routes one site through a seam (a shared reader, validator,
 timeout, product gate, redactor, escape or calculator) and leaves its siblings unrouted is a
