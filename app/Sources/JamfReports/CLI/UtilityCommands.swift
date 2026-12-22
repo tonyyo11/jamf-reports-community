@@ -268,15 +268,15 @@ struct CheckJSON: Encodable {
     /// only what goes to a terminal, so every string here is masked and goes through
     /// `terminalSafe` as a `check` line does, to a pipe or file as well; its `\uNNNN` text is
     /// still valid JSON. The `id` a script reads (built from EA, agent and baseline names) takes
-    /// the escape that can be undone (`CheckMasker.maskID`). `profile` is the name that was
-    /// typed, which the run is about and every text line shows as it is.
+    /// the escape that can be undone (`CheckMasker.maskID`). `profile` goes through the mask too:
+    /// a name that reads as an address or a host is hidden in the text lines and is here.
     static func document(
         profile: String, report: DoctorReport, masker: CheckMasker
     ) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let payload = CheckJSON(
-            profile: CLIRun.terminalSafe(profile),
+            profile: masker.mask(profile),
             passed: report.failCount == 0,
             counts: .init(
                 pass: report.passCount, suggest: report.suggestCount,

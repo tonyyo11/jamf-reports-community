@@ -86,7 +86,9 @@ final class CheckMasker: @unchecked Sendable {
     private let redactor = DiagnosticRedactor()
     private let lock = NSLock()
     private var hosts: [String] = []
-    private var otherNames: [String] = []
+    private var workspaceNames: [String] = []
+    /// The logins and file prefix this workspace's config.yaml names, which a peer can write.
+    private var loginNames: [String] = []
 
     /// A masker for `profile`'s run, for a caller that is not the shared one (the JSON document).
     static func prepared(for profile: String) -> CheckMasker {
@@ -109,35 +111,44 @@ final class CheckMasker: @unchecked Sendable {
         localWorkspaces: () -> [String] = { LogRedactor.localWorkspaceNameForms() },
         configNames: ((String) -> [String])? = nil
     ) {
+        // The refusal for a typed name prints it cleaned, so the cleaned forms are the profile's
+        // own too: they would otherwise match the folder of a workspace the name is a stray
+        // space or line break away from.
+        let typed = [profile, ConfigSchema.displayText(profile)]
         let own = Set(
-            [profile, ProfileName.pathComponent(profile), ProfileName.labelComponent(profile)]
+            (typed + typed.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                + [ProfileName.pathComponent(profile), ProfileName.labelComponent(profile)])
                 .map { $0.lowercased() })
         let foundHosts = serverHosts?(profile)
             ?? CheckMasker.knownHosts(profile: profile, showingConfigValues: showingConfigValues)
         let fromConfig = showingConfigValues
             ? [] : (configNames?(profile) ?? CheckMasker.configNames(profile: profile))
-        let foundNames = (localWorkspaces() + fromConfig).filter { !own.contains($0.lowercased()) }
+        let foundWorkspaces = localWorkspaces().filter { !own.contains($0.lowercased()) }
+        let foundLogins = fromConfig.filter { !own.contains($0.lowercased()) }
         lock.lock()
         defer { lock.unlock() }
         hosts = foundHosts
-        otherNames = foundNames
+        workspaceNames = foundWorkspaces
+        loginNames = foundLogins
     }
 
     /// The Jamf hosts jamf-cli and the connections hold, the timestamp authority and proxy, and
     /// the webhook and timestamp-authority hosts config.yaml and this Mac's pin hold: the shared
     /// config rows print the last two bare, and the pin's copy can be one config.yaml no longer
-    /// has. With `showingConfigValues` the last two are left out, since the command lists them.
+    /// has. With `showingConfigValues` the webhook and time-stamp authority hosts are left out,
+    /// since the command lists them. A peer can name a server's own host as either, so no
+    /// server host is taken off the list: it stays hidden, and the list shows it as a
+    /// placeholder, which is the safe direction.
     static func knownHosts(profile: String, showingConfigValues: Bool = false) -> [String] {
+        guard !showingConfigValues else {
+            return DiagnosticBundleService.serverHosts(
+                profile: profile, includingTimestampAuthority: false)
+        }
         let workspace = ProfileService.workspaceURL(for: profile)
         let current = workspace.flatMap { SharedConfigPin.current(workspace: $0, profile: profile) }
         let pinned = SharedConfigPin.load(profile: profile, appSupport: AppSupport.directory())
-        let fromConfig = hosts(of: [current, pinned])
-        let servers = DiagnosticBundleService.serverHosts(profile: profile)
-        guard showingConfigValues else { return servers + fromConfig }
-        // `serverHosts` carries the time-stamp authority config.yaml names, which the list shows.
-        let listed = Set(
-            fromConfig + DiagnosticBundleService.timestampAuthorityHosts(profile: profile))
-        return servers.filter { !listed.contains($0) }
+        return DiagnosticBundleService.serverHosts(profile: profile)
+            + hosts(of: [current, pinned])
     }
 
     /// What the diagnostic bundle seeds from this workspace beyond its own name: the other
@@ -164,27 +175,35 @@ final class CheckMasker: @unchecked Sendable {
         CLIRun.terminalSafe(redacted(text, names: names))
     }
 
-    private func redacted(_ text: String, names: [String]) -> String {
+    private func redacted(
+        _ text: String, names: [String], loginNames hidden: Bool = true
+    ) -> String {
         lock.lock()
         defer { lock.unlock() }
         return LogRedactor.redactedForSharing(
-            text, profiles: [], redactor: redactor, otherNames: names + otherNames,
+            text, profiles: [], redactor: redactor,
+            otherNames: names + workspaceNames + (hidden ? loginNames : []),
             otherHosts: hosts, namesFirst: names)
     }
 
     /// A finding's `id`, which a script reads: its first part is a fixed word of this app's
     /// (`shared_config`, `server_health`), not another workspace's name, so only what follows
-    /// the first dot (an EA, agent or baseline name, a Mac's name) goes through the mask. The
-    /// escape is the one a reader can undo (`CLIRun.readableBackEscape`), so a name that holds the
-    /// text `\u001b` and one that holds the control character stay two ids. The mask is not
-    /// injective: two names that differ only in case share a placeholder.
+    /// the first dot (an EA, agent or baseline name, a Mac's name) goes through the mask, and
+    /// without the logins and file prefix config.yaml names: a peer who writes `drift` there
+    /// would otherwise turn `shared_config.drift` into a placeholder for a script that keys on
+    /// it. (An other workspace's folder named like a fixed word still does; ids do not say which
+    /// part is fixed, so that needs them to carry it.) The escape is the one a reader can undo
+    /// (`CLIRun.readableBackEscape`), so a name that holds the text `\u001b` and one that holds
+    /// the control character stay two ids. The mask is not injective: names that differ only
+    /// in case share a placeholder, a name that is itself a placeholder equals the one it
+    /// stands for, and two placeholders can share their 32 bits.
     func maskID(_ id: String, names: [String] = []) -> String {
         guard let dot = id.firstIndex(of: ".") else {
-            return CLIRun.readableBackEscape(redacted(id, names: names))
+            return CLIRun.readableBackEscape(redacted(id, names: names, loginNames: false))
         }
         return CLIRun.readableBackEscape(String(id[..<dot])) + "."
             + CLIRun.readableBackEscape(
-                redacted(String(id[id.index(after: dot)...]), names: names))
+                redacted(String(id[id.index(after: dot)...]), names: names, loginNames: false))
     }
 
     /// `requireValidProfile` for a command that prints `check` text: the refusal quotes what was

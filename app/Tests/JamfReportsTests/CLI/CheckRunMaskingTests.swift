@@ -92,6 +92,67 @@ final class CheckRunMaskingTests: XCTestCase {
         XCTAssertFalse(shown.contains("services/abc"), "the webhook's path is its secret: \(shown)")
     }
 
+    /// A server's own host is hidden in every line of the preview, whatever config.yaml names as
+    /// the webhook or time-stamp authority: a peer who writes it there must not unmask it.
+    func testAServerHostThatConfigNamesAsTheTimestampAuthorityStaysHidden() throws {
+        _ = try workspace("Fabrikam", config: """
+            profiles:
+              jamf_pro: Fabrikam
+            output:
+              timestamp_authority: "https://jss.example-district.org/tsa"
+            """)
+        let store = ConnectionStore()
+        try store.recordMember(profile: "Fabrikam", scopeID: "e1", product: .pro,
+                               region: .us, level: .environment)
+        _ = try store.recordJamfProURL(profile: "Fabrikam", url: "https://jss.example-district.org")
+        var code: Int32 = -1
+        let shown = try capturingStandardStreams {
+            code = runTreatAsShared(
+                profile: "Fabrikam", apply: false, appSupport: AppSupport.directory())
+        }
+        XCTAssertEqual(code, 0, shown)
+        XCTAssertFalse(shown.contains("jss.example-district.org"), shown)
+    }
+
+    /// An id's first part is a fixed word, and a peer who writes it as a login (or a file prefix)
+    /// must not turn the id a script keys on into a placeholder. Text still hides the login.
+    func testAFixedWordOfAnIdSurvivesALoginNamedLikeIt() throws {
+        _ = try workspace("Fabrikam", config: """
+            profiles:
+              jamf_pro: Fabrikam
+              protect: drift
+            output:
+              file_prefix: review
+            """)
+        let masker = CheckMasker.prepared(for: "Fabrikam")
+        XCTAssertFalse(masker.mask("Protect login drift, prefix review").contains("drift"),
+                       "set up: the seeds hide both words in text")
+        XCTAssertEqual(masker.maskID("shared_config.drift"), "shared_config.drift")
+        XCTAssertEqual(masker.maskID("shared_config.first_sight_review"),
+                       "shared_config.first_sight_review")
+    }
+
+    /// The `profile` field is the typed name run through the mask as every text line shows it, so
+    /// a name that reads as an address is not printed raw beside text that hides it.
+    func testTheProfileFieldOfTheJSONDocumentIsMasked() throws {
+        let masker = CheckMasker.prepared(for: "alice@example.com")
+        let json = try CheckJSON.document(
+            profile: "alice@example.com", report: DoctorReport(rows: []), masker: masker)
+        XCTAssertFalse(json.contains("example.com"), json)
+        let plain = try CheckJSON.document(
+            profile: "Fabrikam", report: DoctorReport(rows: []),
+            masker: CheckMasker.prepared(for: "Fabrikam"))
+        XCTAssertTrue(plain.contains("\"profile\" : \"Fabrikam\""), plain)
+    }
+
+    /// The refusal prints a typed name cleaned of its line break, so the workspace of the same
+    /// name is the profile's own and stays readable in what the refusal quotes.
+    func testTheRefusalKeepsTheCleanedFormOfATypedNameReadable() throws {
+        _ = try workspace("Acme", config: "profiles:\n  jamf_pro: Acme\n")
+        let refusal = try XCTUnwrap(CheckMasker.maskedRefusal(for: "Acme\n"))
+        XCTAssertTrue(refusal.contains("Acme"), refusal)
+    }
+
     // MARK: - a command the output suggests
 
     /// A config.yaml that is a link cannot be read, so `treat-as-shared` points at `check`; the
