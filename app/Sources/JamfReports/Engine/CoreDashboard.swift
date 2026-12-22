@@ -1494,15 +1494,19 @@ struct CoreDashboard: Sendable {
     // MARK: - Audit Summary
     // Source: `jamf-cli pro audit --output json`
 
-    /// The Platform checks' rows for the Audit Summary tab. No snapshot of them is `rows == nil`
-    /// and the tab's note. One that is there and cannot be read (`null`, truncated, refused by
-    /// the loader) is the same note, with a non-skippable error kept for the tab to throw once
-    /// it is written, so the run is partial.
+    /// The Platform checks' rows for the Audit Summary tab, read as the HTML report reads them
+    /// (`ReportEngine.recordRows`: a list, or the `results` of an envelope). No snapshot of them
+    /// is `rows == nil` and the tab's note. One that is there and cannot be read (`null`,
+    /// truncated, refused by the loader, not a list of records) is the same note, with a
+    /// non-skippable error kept for the tab to throw once it is written, so the run is partial.
     private func platformAuditRead() -> (rows: [[String: Any]]?, unreadable: Error?) {
         guard includesPlatformAudit else { return (nil, nil) }
         let names = [ReportEngine.platformAuditKind]
         do {
-            return (try loadLatestJSON(names: names) as? [[String: Any]], nil)
+            guard let rows = ReportEngine.recordRows(of: try loadLatestJSON(names: names)) else {
+                return (nil, UnreadableScanError(names: names))
+            }
+            return (rows, nil)
         } catch let error as SnapshotHoldsNullError {
             return (nil, error)
         } catch is SheetSkippable {
@@ -1514,10 +1518,17 @@ struct CoreDashboard: Sendable {
     }
 
     func writeAuditSummary() throws {
-        let raw = try loadLatestJSON(names: ["audit"])
+        let auditNames = ["audit"]
+        let raw: Any
+        // A newest audit the loader refused is there, not absent: failed, never the quiet skip.
+        do { raw = try loadLatestJSON(names: auditNames) } catch is SheetSkippable
+            where newestSnapshotUnreadable(names: auditNames) {
+            throw UnreadableScanError(names: auditNames)
+        }
         let (platform, platformUnreadable) = platformAuditRead()
         // `null` and a truncated file already threw above; an object or a list that is not rows
-        // is a file nobody can read, said on the tab, not an audit that found nothing.
+        // is a file nobody can read, said on the tab and failed once the tab is written, not an
+        // audit that found nothing.
         let auditRows = raw as? [[String: Any]]
         let items = AuditRows.merged(auditRows ?? [], platform: platform ?? [])
 
@@ -1560,6 +1571,7 @@ struct CoreDashboard: Sendable {
                 ws.write(stamp.note, row: row + 1, col: 0, format: .cell)
             }
         }
+        if auditRows == nil { throw UnreadableScanError(names: auditNames) }
         if let platformUnreadable { throw platformUnreadable }
     }
 
