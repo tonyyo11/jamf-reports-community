@@ -414,6 +414,22 @@ final class SharedConfigProductPinTests: XCTestCase {
         XCTAssertEqual(try storedPin().product, "jamf_pro", "the pinned product is kept")
     }
 
+    /// A `profiles` value that is not a mapping names no product, as one that is empty does:
+    /// the legacy keys must not turn it into Jamf Pro, which the pin would then record. A null
+    /// `profiles` is absent, as the decoder reads it.
+    func testAProfilesValueThatIsNotAMappingNamesNoProduct() throws {
+        for yaml in ["profiles: oops\n", "profiles:\n  - ws\n", "profiles: 5\n",
+                     "profiles: true\n"] {
+            let raw = try ConfigLoader.rawMapping(fromYAML: yaml)
+            XCTAssertNil(EnvironmentProfiles.product(fromRaw: raw, workspace: "ws"), yaml)
+            XCTAssertEqual(SharedConfigPin.current(fromYAML: yaml, profile: "ws")?.product, "",
+                           yaml)
+        }
+        let absent = try ConfigLoader.rawMapping(fromYAML: "profiles:\n")
+        XCTAssertEqual(EnvironmentProfiles.product(fromRaw: absent, workspace: "ws"), .jamfPro,
+                       "a null block is an absent one")
+    }
+
     func testAFileTheFullDecodeRejectsStillHasAPinnedProduct() throws {
         let yaml = "profiles:\n  jamf_school: ws\ncustom_eas:\n  - name: A\n    column: B\n"
             + "    type: boolean\n    true_value: true\n"
