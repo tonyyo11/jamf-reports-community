@@ -213,9 +213,10 @@ enum BoundedFile {
         while true {
             errno = 0
             guard let entry = readdir(stream) else { return errno == 0 ? names : nil }
-            let name = withUnsafeBytes(of: entry.pointee.d_name) {
-                String(decoding: $0.prefix(Int(entry.pointee.d_namlen)), as: UTF8.self)
-            }
+            // A name that is not UTF-8 would be acted on as another: the listing is not whole.
+            guard let name = withUnsafeBytes(of: entry.pointee.d_name, {
+                String(bytes: $0.prefix(Int(entry.pointee.d_namlen)), encoding: .utf8)
+            }) else { return nil }
             if name == "." || name == ".." { continue }
             names.append(name)
             guard names.count <= limit else { return nil }

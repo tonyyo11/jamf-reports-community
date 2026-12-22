@@ -705,6 +705,127 @@ final class LatestCopyTests: XCTestCase {
         XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
     }
 
+    /// A volume that keeps extended attributes as `._` files can leave one in the staged folder;
+    /// a list that recorded it must not make the folder a person's for good.
+    func testAListedFinderFileDoesNotKeepTheCopiedFolderForGood() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let folder = latest.appendingPathComponent("jamf_report_latest-copy_csv")
+        try Data("finder".utf8).write(to: folder.appendingPathComponent("._Devices.csv"))
+        var entries = try JSONDecoder().decode(
+            [String: String].self, from: try Data(contentsOf: list))
+        entries["jamf_report_latest-copy_csv/._Devices.csv"] = "00"
+        try JSONEncoder().encode(entries).write(to: list)
+
+        let lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+
+        XCTAssertEqual(latestWarnings(lines), [])
+        XCTAssertEqual(
+            try String(contentsOf: folder.appendingPathComponent("Devices.csv"), encoding: .utf8),
+            "d-two\n")
+    }
+
+    /// Only the files the run copied are installed and listed as the app's.
+    func testAFileAddedToTheStagedFolderIsNotInstalled() async throws {
+        let latest = self.latest
+        let plant: @Sendable () -> Void = {
+            let files = FileManager.default
+            for name in (try? files.contentsOfDirectory(atPath: latest.path)) ?? []
+            where name.hasPrefix(".") && name.contains("_csv.tmp-") {
+                try? Data("theirs".utf8).write(
+                    to: latest.appendingPathComponent(name).appendingPathComponent("added.csv"))
+            }
+        }
+
+        var lines = Lines()
+        try await BoundedFile.$afterCopyOpen.withValue(plant) {
+            lines = await seal(try layOutRun(tag: "run"), try config())
+        }
+
+        XCTAssertFalse(try names(in: latest).contains("jamf_report_latest-copy_csv"),
+                       "\(lines.all)")
+        XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: latest.path)
+                .filter { $0.contains(".tmp-") }, [])
+    }
+
+    func testAFileEditedInTheFolderWhileItIsCheckedPutsItBack() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let edit: @Sendable (URL, URL) -> Void = { final, aside in
+            guard final.lastPathComponent.hasSuffix("_csv") else { return }
+            // The size of "d-one\n".
+            try? Data("D-ONE\n".utf8).write(to: aside.appendingPathComponent("Devices.csv"))
+        }
+
+        var lines = Lines()
+        try await ReportEngine.$latestMovedAside.withValue(edit) {
+            lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        let edited = latest.appendingPathComponent("jamf_report_latest-copy_csv/Devices.csv")
+        XCTAssertEqual(try String(contentsOf: edited, encoding: .utf8), "D-ONE\n")
+        XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
+    }
+
+    /// What was added or changed after the check is not removed with the replaced copy.
+    func testRemovingAReplacedFolderKeepsWhatWasNotChecked() throws {
+        let folder = root.appendingPathComponent("held", isDirectory: true)
+        let aside = folder.appendingPathComponent("aside", isDirectory: true)
+        try FileManager.default.createDirectory(at: aside, withIntermediateDirectories: true)
+        for name in ["kept.csv", "changed.csv"] {
+            try Data("x".utf8).write(to: aside.appendingPathComponent(name))
+        }
+        let descriptor = open(folder.path, O_RDONLY | O_DIRECTORY)
+        defer { close(descriptor) }
+        let stamps = try XCTUnwrap(ReportEngine.fileStamps("aside", in: descriptor))
+        try Data("longer".utf8).write(to: aside.appendingPathComponent("changed.csv"))
+        try Data("late".utf8).write(to: aside.appendingPathComponent("late.csv"))
+
+        XCTAssertNotNil(ReportEngine.removeReplaced("aside", stamps: stamps, in: descriptor))
+
+        XCTAssertEqual(try names(in: aside), ["changed.csv", "late.csv"])
+    }
+
+    func testTheSweepOfAHeldFolderStaysInItWhateverItsPathNames() throws {
+        let folder = root.appendingPathComponent("held", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let stale = AtomicInstall.stagedName(for: "old.html")
+        try Data("x".utf8).write(to: folder.appendingPathComponent(stale))
+        let descriptor = open(folder.path, O_RDONLY | O_DIRECTORY)
+        defer { close(descriptor) }
+        let moved = root.appendingPathComponent("moved", isDirectory: true)
+        try FileManager.default.moveItem(at: folder, to: moved)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("theirs".utf8).write(to: folder.appendingPathComponent(stale))
+
+        AtomicInstall.removeStaleStaging(
+            inFolder: descriptor, now: Date(timeIntervalSinceNow: 30 * 86_400), scope: .workspace)
+
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: moved.appendingPathComponent(stale).path))
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: folder.appendingPathComponent(stale).path))
+    }
+
+    /// Where a volume has no exclusive rename, a name that is taken is still left alone.
+    func testTheRenameFallbackNeverWritesOverAName() throws {
+        let folder = root.appendingPathComponent("held", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("new".utf8).write(to: folder.appendingPathComponent("staged"))
+        try Data("mine".utf8).write(to: folder.appendingPathComponent("taken"))
+        let descriptor = open(folder.path, O_RDONLY | O_DIRECTORY)
+        defer { close(descriptor) }
+
+        XCTAssertThrowsError(
+            try AtomicInstall.renameIfFree("staged", as: "taken", inFolder: descriptor)) {
+            XCTAssertEqual(($0 as? POSIXError)?.code, .EEXIST)
+        }
+        XCTAssertEqual(
+            try String(contentsOf: folder.appendingPathComponent("taken"), encoding: .utf8), "mine")
+        try AtomicInstall.renameIfFree("staged", as: "free", inFolder: descriptor)
+        XCTAssertEqual(try names(in: folder), ["free", "taken"])
+    }
+
     func testAProfileNamedLikeARunTimeStillLosesItsStamp() {
         XCTAssertEqual(
             ReportEngine.latestCopyName(

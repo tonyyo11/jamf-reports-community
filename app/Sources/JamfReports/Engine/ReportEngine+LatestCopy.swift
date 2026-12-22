@@ -11,6 +11,7 @@ import Foundation
 extension ReportEngine {
 
     static let latestCopyFailureMarker = "[warn] latest copy not written: "
+    static let latestLeftoverMarker = "[warn] old latest copy not removed: "
     /// The list in `Latest` of what the app put there, by name and content.
     static let latestListName = ".jamf-reports-latest.json"
 
@@ -94,7 +95,7 @@ extension ReportEngine {
             return
         }
         defer { close(folder) }
-        AtomicInstall.removeStaleStaging(in: latest, now: now, scope: .workspace)
+        AtomicInstall.removeStaleStaging(inFolder: folder, now: now, scope: .workspace)
         // A list that is there and cannot be read fails each name that needs it, with the cause:
         // nothing in `Latest` is then replaced.
         let listed = Result { try readList(folder) }
@@ -120,9 +121,10 @@ extension ReportEngine {
     }
 
     private static func warnLatest(
-        _ reason: String, onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
+        _ reason: String, marker: String = latestCopyFailureMarker,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) {
-        let message = latestCopyFailureMarker + reason.replacingOccurrences(of: "\n", with: " ")
+        let message = marker + reason.replacingOccurrences(of: "\n", with: " ")
         AppLogger.report.warning("\(message, privacy: .private)")
         if let onLine {
             onLine(.init(timestamp: Date(), level: .warn, text: message))
@@ -164,15 +166,18 @@ extension ReportEngine {
                 onLine: onLine)
         }
         let staged = AtomicInstall.stagedName(for: name)
+        // A failed copy removes its own file.
+        try BoundedFile.copy(
+            from: source, toName: staged, inFolder: folder, inside: root, keepingMode: true)
+        let made = stampEntry(staged, in: folder)
         do {
-            try BoundedFile.copy(
-                from: source, toName: staged, inFolder: folder, inside: root, keepingMode: true)
             let hash = try contentHash(staged, in: folder)
             try replaceOurs(
                 staged, as: name, in: latest, folder: folder, listed: listed, onLine: onLine)
             return [name: hash]
         } catch {
-            AtomicInstall.discard(staged, inFolder: folder)
+            // Only the file this run made: another may have taken its name.
+            if made != nil, stampEntry(staged, in: folder) == made { unlinkat(folder, staged, 0) }
             throw error
         }
     }
@@ -186,23 +191,39 @@ extension ReportEngine {
         guard Workbook.holdsOnlyCSVFiles(source) else { throw LatestCopyError.notAFolderOfCSVFiles }
         let staging = AtomicInstall.stagedName(for: name)
         guard mkdirat(folder, staging, 0o700) == 0 else { throw posixFailure() }
-        var installed = false
-        defer { if !installed { AtomicInstall.discard(staging, inFolder: folder) } }
         let directory = openFolder(staging, in: folder)
-        guard directory >= 0 else { throw posixFailure() }
-        defer { close(directory) }
-        try copyCSVFiles(of: source, into: directory, root: root)
+        guard directory >= 0 else {
+            let failure = posixFailure()
+            unlinkat(folder, staging, AT_REMOVEDIR)
+            throw failure
+        }
+        var installed = false
+        defer {
+            // Emptied through the descriptor, so only the folder made here is: one put at its
+            // name by someone else stays, unless it is empty.
+            if !installed {
+                for child in childNames(inFolder: directory) ?? [] { unlinkat(directory, child, 0) }
+                unlinkat(folder, staging, AT_REMOVEDIR)
+            }
+            close(directory)
+        }
+        let copied = try copyCSVFiles(of: source, into: directory, root: root)
         // A staging folder swapped for another before this point is refused.
         var held = stat(), named = stat()
         guard fstat(directory, &held) == 0,
               fstatat(folder, staging, &named, AT_SYMLINK_NOFOLLOW) == 0,
               held.st_ino == named.st_ino, held.st_dev == named.st_dev
         else { throw LatestCopyError.stagingFolderChanged }
-        var entries: [String: String] = [:]
-        guard let staged = childNames(inFolder: directory) else {
+        // Only the files copied here are installed and listed; a volume's own `._` files are not
+        // the run's.
+        guard let there = childNames(inFolder: directory) else {
             throw LatestCopyError.unreadableFolder
         }
-        for child in staged {
+        guard Set(there.filter { !isMetadata($0) }) == Set(copied) else {
+            throw LatestCopyError.stagingFolderChanged
+        }
+        var entries: [String: String] = [:]
+        for child in copied {
             entries["\(name)/\(child)"] = try contentHash(child, in: directory)
         }
         try replaceOurs(
@@ -233,43 +254,56 @@ extension ReportEngine {
         }
         let aside = asideName(for: name)
         try AtomicInstall.installExclusive(name, as: aside, inFolder: folder)
+        let moved: [String: Stamp]
         do {
             latestMovedAside?(
                 latest.appendingPathComponent(name), latest.appendingPathComponent(aside))
-            // Compared by stamp, not hashed again: each copy is read once.
-            guard let seen, fileStamps(aside, in: folder) == seen else {
-                throw LatestCopyError.changedWhileChecked
-            }
+            // Compared by size and time, not hashed again: each copy is read once.
+            guard let seen, let now = fileStamps(aside, in: folder),
+                  now.mapValues(\.content) == seen.mapValues(\.content)
+            else { throw LatestCopyError.changedWhileChecked }
+            moved = now
             try AtomicInstall.installExclusive(staged, as: name, inFolder: folder)
         } catch {
             try putBack(aside, at: name, in: folder)
             throw error
         }
-        if !removeReplaced(aside, holding: seen?.keys.filter { !$0.isEmpty } ?? [], in: folder) {
-            warnLatest("\(name): the copy it replaced is still there as \(aside)", onLine: onLine)
+        if let why = removeReplaced(aside, stamps: moved, in: folder) {
+            warnLatest("\(aside): \(why)", marker: latestLeftoverMarker, onLine: onLine)
         }
     }
 
-    /// The size and modification time of `entry` (key ""), and of each entry in it for a folder;
-    /// nil when one of them cannot be read. A rename changes neither. The file number is left
-    /// out: some shares give a new one on rename, and the list's hash says whose the entry is.
-    private static func fileStamps(_ entry: String, in folder: Int32) -> [String: String]? {
-        func stamp(_ info: stat) -> String {
-            guard info.st_mode & S_IFMT != S_IFDIR else { return "folder" }
-            let time = info.st_mtimespec
-            return "\(info.st_size) \(time.tv_sec).\(time.tv_nsec)"
-        }
+    /// What tells one entry from another: its size and modification time (`folder` for a
+    /// folder), and its file number. A rename keeps the first; some shares give a new number.
+    struct Stamp: Equatable {
+        let content: String
+        let inode: ino_t
+    }
+
+    static func stampEntry(_ name: String, in folder: Int32) -> Stamp? {
         var info = stat()
-        guard fstatat(folder, entry, &info, AT_SYMLINK_NOFOLLOW) == 0 else { return nil }
-        var stamps = ["": stamp(info)]
-        guard info.st_mode & S_IFMT == S_IFDIR else { return stamps }
+        guard fstatat(folder, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { return nil }
+        guard info.st_mode & S_IFMT != S_IFDIR else {
+            return Stamp(content: "folder", inode: info.st_ino)
+        }
+        let time = info.st_mtimespec
+        return Stamp(
+            content: "\(info.st_size) \(time.tv_sec).\(time.tv_nsec)", inode: info.st_ino)
+    }
+
+    /// The stamp of `entry` (key ""), and of each entry in it for a folder; nil when one of
+    /// them cannot be read.
+    static func fileStamps(_ entry: String, in folder: Int32) -> [String: Stamp]? {
+        guard let own = stampEntry(entry, in: folder) else { return nil }
+        var stamps = ["": own]
+        guard own.content == "folder" else { return stamps }
         let directory = openFolder(entry, in: folder)
         guard directory >= 0 else { return nil }
         defer { close(directory) }
         guard let children = childNames(inFolder: directory) else { return nil }
         for child in children {
-            guard fstatat(directory, child, &info, AT_SYMLINK_NOFOLLOW) == 0 else { return nil }
-            stamps[child] = stamp(info)
+            guard let stamp = stampEntry(child, in: directory) else { return nil }
+            stamps[child] = stamp
         }
         return stamps
     }
@@ -295,22 +329,39 @@ extension ReportEngine {
         POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
 
-    /// Removes the replaced copy: for a folder the files the check read, then the folder, which
-    /// stays when anything else is in it. False when it is still there.
-    private static func removeReplaced(
-        _ aside: String, holding files: [String], in folder: Int32
-    ) -> Bool {
-        var info = stat()
-        guard fstatat(folder, aside, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
-            return errno == ENOENT
+    /// Removes the replaced copy, each entry only while it is still what was moved aside: a
+    /// folder's files, then the folder, which stays when anything else is in it. Returns why
+    /// some of it is still there, nil when it is gone.
+    static func removeReplaced(
+        _ aside: String, stamps: [String: Stamp], in folder: Int32
+    ) -> String? {
+        var kept: String?
+        func failed() -> String { String(cString: strerror(errno)) }
+        func remove(_ name: String, in directory: Int32, if stamped: Stamp, flag: Int32 = 0) {
+            guard let now = stampEntry(name, in: directory) else {
+                if errno != ENOENT { kept = failed() }
+                return
+            }
+            guard now == stamped else {
+                kept = "it changed after it was checked"
+                return
+            }
+            if unlinkat(directory, name, flag) != 0 { kept = failed() }
         }
-        guard info.st_mode & S_IFMT == S_IFDIR else { return unlinkat(folder, aside, 0) == 0 }
+        guard let own = stamps[""] else { return "it could not be read" }
+        guard own.content == "folder" else {
+            remove(aside, in: folder, if: own)
+            return kept
+        }
+        guard stampEntry(aside, in: folder) == own else { return "it changed after it was checked" }
         let directory = openFolder(aside, in: folder)
-        if directory >= 0 {
-            for file in files { unlinkat(directory, file, 0) }
-            close(directory)
+        guard directory >= 0 else { return failed() }
+        defer { close(directory) }
+        for (name, stamped) in stamps where !name.isEmpty {
+            remove(name, in: directory, if: stamped)
         }
-        return unlinkat(folder, aside, AT_REMOVEDIR) == 0
+        if kept == nil, unlinkat(folder, aside, AT_REMOVEDIR) != 0 { kept = failed() }
+        return kept
     }
 
     /// Whether what is at `name` is what the app put there: a file with the listed content, or
@@ -327,7 +378,8 @@ extension ReportEngine {
         }
         let prefix = "\(name)/"
         let recorded = Set(listed.keys.filter { $0.hasPrefix(prefix) }
-            .map { String($0.dropFirst(prefix.count)) })
+            .map { String($0.dropFirst(prefix.count)) }
+            .filter { !isMetadata($0) })
         guard info.st_mode & S_IFMT == S_IFDIR, !recorded.isEmpty else { return false }
         let directory = openFolder(name, in: folder)
         guard directory >= 0 else { throw LatestCopyError.unreadableFolder }
@@ -337,10 +389,8 @@ extension ReportEngine {
         }
         var present: Set<String> = []
         for child in children {
-            // Finder and SMB leave these files beside others; a folder of that name is not one.
-            if child == ".DS_Store" || child.hasPrefix("._"), isPlainFile(child, in: directory) {
-                continue
-            }
+            // A folder of such a name is not one of them.
+            if isMetadata(child), isPlainFile(child, in: directory) { continue }
             guard let expected = listed[prefix + child],
                   try contentHash(child, in: directory) == expected else { return false }
             present.insert(child)
@@ -353,6 +403,12 @@ extension ReportEngine {
     /// with `errno` set when it cannot be opened.
     private static func openFolder(_ name: String, in folder: Int32) -> Int32 {
         openat(folder, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+    }
+
+    /// Finder and SMB leave these files beside others, so they say nothing about whose a
+    /// folder is.
+    private static func isMetadata(_ name: String) -> Bool {
+        name == ".DS_Store" || name.hasPrefix("._")
     }
 
     private static func isPlainFile(_ name: String, in folder: Int32) -> Bool {
@@ -437,7 +493,9 @@ extension ReportEngine {
     /// finds none is not an empty export, so the last copy stays. The listing is capped as
     /// `holdsOnlyCSVFiles` and the Reports list cap theirs, and each file is read through
     /// `BoundedFile.copy`, which refuses a link.
-    private static func copyCSVFiles(of source: URL, into directory: Int32, root: URL) throws {
+    private static func copyCSVFiles(
+        of source: URL, into directory: Int32, root: URL
+    ) throws -> [String] {
         let files = (childNames(source) ?? [])
             .filter { !$0.hasPrefix(".") && $0.lowercased().hasSuffix(".csv") }
         guard !files.isEmpty else { throw LatestCopyError.noCSVRead }
@@ -446,6 +504,7 @@ extension ReportEngine {
                 from: source.appendingPathComponent(name), toName: name, inFolder: directory,
                 inside: root, keepingMode: true)
         }
+        return files
     }
 
     private enum LatestCopyError: Error, LocalizedError {
