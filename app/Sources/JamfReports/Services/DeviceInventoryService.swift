@@ -38,6 +38,7 @@ enum DeviceInventoryService {
         warnings.append(contentsOf: linkedFolderWarnings(config: config, root: root))
         var sourceFiles: [String] = []
         var newestSourceDate: Date?
+        var computersDate: Date?
         var unreadable: [String: String] = [:]
         // Nil for a file that is absent or unreadable, `[]` for one that read and held no rows:
         // the keys tell a missing source from an empty one (`UnmanagedKeys.make`).
@@ -64,7 +65,10 @@ enum DeviceInventoryService {
             }
             computersSource = computers.lastPathComponent
             sourceFiles.append(displayPath(computers, root: root))
-            newestSourceDate = maxDate(newestSourceDate, FileManager.snapshotDate(of: computers))
+            let fileDate = FileManager.snapshotDate(of: computers)
+            // Dates the rows only when they read: a file that did not describes none of them.
+            if computerRows != nil { computersDate = fileDate }
+            newestSourceDate = maxDate(newestSourceDate, fileDate)
         }
 
         if let compliance = latestCachedJSON(
@@ -141,6 +145,7 @@ enum DeviceInventoryService {
             warnings: warnings,
             generatedAt: formattedDate(newestSourceDate),
             generatedDate: newestSourceDate,
+            computersDate: computersDate,
             isDemo: false,
             securityPolicy: policy,
             staleDays: config.staleDeviceDays,

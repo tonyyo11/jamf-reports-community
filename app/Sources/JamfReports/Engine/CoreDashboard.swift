@@ -4233,13 +4233,28 @@ struct CoreDashboard: Sendable {
         return FileManager.snapshotDate(of: url, now: now)
     }
 
-    /// The newest file of `names` is there but a read refused it. A sheet fed by a scan says so
-    /// rather than leaving the tab out, which reads as a scan nobody collected.
+    /// The newest file of `names` is there but a read refused it, or a kind folder of `names` is
+    /// a link, a plain file or cannot be listed (the picker then picks nothing). A sheet fed by a
+    /// scan says so rather than leaving the tab out, which reads as a scan nobody collected.
     func newestSnapshotUnreadable(names: [String]) -> Bool {
         // The file this run picked, not a fresh listing: a newer file landing since would hide
         // the one that failed.
-        guard let url = snapshotData.urls.withLock({ $0[names] }) else { return false }
+        guard let url = snapshotData.urls.withLock({ $0[names] }) else {
+            return names.contains {
+                FileManager.isUnreadableSnapshotFolder(
+                    dataDir.appendingPathComponent($0, isDirectory: true))
+            }
+        }
         return snapshotData.failed.withLock { $0.contains(url) }
+    }
+
+    /// The day of the file this run read for `names` (its memoized pick); nil when it read none,
+    /// or its read failed, so a caller that hands the rows on never dates them by a file it did
+    /// not read.
+    func newestSnapshotDay(names: [String]) -> Date? {
+        guard let url = snapshotData.urls.withLock({ $0[names] }),
+              !snapshotData.failed.withLock({ $0.contains(url) }) else { return nil }
+        return FileManager.snapshotDate(of: url, now: now)
     }
 
     /// Every JSON file under `dataDir` that could be the snapshot of one of `names`: the

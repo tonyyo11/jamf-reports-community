@@ -853,6 +853,7 @@ versions in this repository map to git tags.
 - A newest snapshot that is cut off or is not a list of rows is now named as not read in the report, its Needs attention line and the run log, where it read as no data. The same goes for the merged patch release dates.
 - A snapshot saved with an upper-case extension (`computers_20261201T060000.JSON`) is read by every report, chart and screen like any other snapshot, not skipped as if nothing was collected.
 - The stale-device history no longer reuses a measurement taken from a different file that has the same name and size, such as a copy that replaced one in another folder; it measures the file that is there.
+- The enrollment check now judges the device list against the day of the Mac inventory the screen or report actually read, so a newer inventory file that arrives while a report is being built can no longer make older rows look current. A Mac inventory that could not be read (too large, or in an unusable folder) is now reported as unread: the check no longer lists Macs as assigned but never enrolled, or says nothing was collected, and the Computers filter for Macs with no prestage says it cannot tell instead of listing none.
 
 ## [2.12.0] - 2026-11-23
 
