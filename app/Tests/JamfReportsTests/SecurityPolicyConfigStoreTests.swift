@@ -555,6 +555,74 @@ final class SecurityPolicyWorkspaceStoreTests: XCTestCase {
         }
     }
 
+    /// The card edits a copy of the factor list the store read. A peer that changed the list
+    /// since is not overwritten with the card's older one: nothing is written, and the store
+    /// takes the file's list so the card shows it.
+    func testASaveOfTheFactorsRefusesAListAPeerChangedSinceTheStoreRead() async throws {
+        try await withPolicyWorkspacesRoot {
+            let url = try writePolicyConfig("""
+            security_policy:
+              score_factors:
+                - factor: filevault
+                  weight: 30
+            """, profile: "policy-store-stale")
+            let store = policyTestStore(demo: false, profile: "policy-store-stale")
+            try await store.loadConfig()
+            let peer = """
+            security_policy:
+              score_factors:
+                - factor: filevault
+                  weight: 50
+            """
+            try peer.write(to: url, atomically: true, encoding: .utf8)
+            var factors = try XCTUnwrap(store.securityPolicy.scoreFactors)
+            factors.append(SecurityScoreFactor(.sip, weight: 25))
+
+            XCTAssertThrowsError(try store.saveScoreFactors(factors)) {
+                guard case ConfigService.ConfigError.changedOnDisk = $0 else {
+                    return XCTFail("expected changedOnDisk, got \($0)")
+                }
+            }
+
+            XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), peer)
+            XCTAssertEqual(store.securityPolicy.scoreFactors,
+                           [SecurityScoreFactor(.fileVault, weight: 50)],
+                           "the card now shows the peer's list")
+            XCTAssertNoThrow(try store.saveScoreFactors(store.securityPolicy.scoreFactors))
+        }
+    }
+
+    func testAPeerEditToAnotherSettingDoesNotStopTheFactorsSave() async throws {
+        try await withPolicyWorkspacesRoot {
+            let url = try writePolicyConfig("""
+            security_policy:
+              score_factors:
+                - factor: filevault
+                  weight: 30
+            """, profile: "policy-store-stale-b")
+            let store = policyTestStore(demo: false, profile: "policy-store-stale-b")
+            try await store.loadConfig()
+            try """
+            security_policy:
+              controls:
+                sip: warning
+              score_factors:
+                - factor: filevault
+                  weight: 30
+            """.write(to: url, atomically: true, encoding: .utf8)
+            var factors = try XCTUnwrap(store.securityPolicy.scoreFactors)
+            factors.append(SecurityScoreFactor(.sip, weight: 25))
+
+            try store.saveScoreFactors(factors)
+
+            let text = try String(contentsOf: url, encoding: .utf8)
+            XCTAssertTrue(text.contains("sip: warning"), text)
+            XCTAssertEqual(
+                SecurityPolicyConfigLoader.load(profile: "policy-store-stale-b").scoreFactors,
+                factors)
+        }
+    }
+
     /// A save that drops a comment inside the block backs the file up, and the store hands
     /// the report's notes to the card that saved, which shows them as its status line.
     func testASaveThatDropsACommentReturnsTheBackupNote() async throws {

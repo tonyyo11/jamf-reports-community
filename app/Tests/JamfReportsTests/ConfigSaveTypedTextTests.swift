@@ -360,7 +360,7 @@ final class ConfigSaveTypedTextTests: XCTestCase {
 
     private func saveNotify(
         enabled: Bool, root: URL
-    ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
+    ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport, block: YAMLCodec.YAMLValue?) {
         try ConfigService.saveBlock(key: "notify", profile: Self.profile, workspaceRoot: root) {
             NotifyConfigWriter.apply(
                 enabled: enabled, provider: "teams", url: "", detail: "full", to: &$0)

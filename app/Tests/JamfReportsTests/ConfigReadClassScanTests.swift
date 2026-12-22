@@ -72,8 +72,9 @@ final class ConfigReadClassScanTests: XCTestCase {
             4, "Doctor rows for keys and parse notes: none for a file that is not YAML; the "
                 + "parse row says so."),
         "Services/ConfigService.swift": Site(
-            5, "A failed read reads as changed, copies the file again, skips the keyed scrub"
-                + " (the text scrub still runs) or lists no omitted key."),
+            6, "A failed read reads as changed, copies the file again, skips the keyed scrub"
+                + " (the text scrub still runs), lists no omitted key, or gives a form an"
+                + " unreadable base, which refuses its save."),
         "Services/DiagnosticBundleService.swift": Site(
             3, "Seed hosts: none for a file that cannot be read; the bundle's config entry "
                 + "says it was skipped."),

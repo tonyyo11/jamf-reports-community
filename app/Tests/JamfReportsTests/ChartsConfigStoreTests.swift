@@ -50,10 +50,11 @@ final class ChartsConfigStoreTests: XCTestCase {
                 [.posixPermissions: 0o700], ofItemAtPath: folder.path)
         }
         var notes: [ProfileSaveNote] = []
+        var bases = CustomizeView.OptionBases()
 
         XCTAssertThrowsError(try CustomizeView.writeOptions(
             ChartsOptions(savePNGs: false, perMajorCharts: true), withWorkbook: true,
-            percentDecimals: 1, profile: profile) {
+            percentDecimals: 1, profile: profile, bases: &bases) {
                 notes.append($0)
                 try? FileManager.default.setAttributes(
                     [.posixPermissions: 0o500], ofItemAtPath: folder.path)
@@ -76,8 +77,10 @@ final class ChartsConfigStoreTests: XCTestCase {
         let options = ChartsOptions(savePNGs: false, perMajorCharts: true, story: .annotated)
 
         var thrown: Error?
+        var bases = CustomizeView.OptionBases()
         XCTAssertThrowsError(try CustomizeView.writeOptions(
-            options, withWorkbook: true, percentDecimals: 1, profile: profile) { _ in
+            options, withWorkbook: true, percentDecimals: 1, profile: profile,
+            bases: &bases) { _ in
                 try? FileManager.default.setAttributes(
                     [.posixPermissions: 0o500], ofItemAtPath: folder.path)
             }) { thrown = $0 }
@@ -130,10 +133,11 @@ final class ChartsConfigStoreTests: XCTestCase {
         let text = "charts:\n  # team note\n  save_png: true\nhtml: off\n"
         try write(text)
         var notes: [ProfileSaveNote] = []
+        var bases = CustomizeView.OptionBases()
 
         XCTAssertThrowsError(try CustomizeView.writeOptions(
             ChartsOptions(savePNGs: false, perMajorCharts: true), withWorkbook: true,
-            percentDecimals: 1, profile: profile) { notes.append($0) }
+            percentDecimals: 1, profile: profile, bases: &bases) { notes.append($0) }
         ) { error in
             guard case ConfigService.ConfigError.doesNotLoad = error else {
                 return XCTFail("expected doesNotLoad, got \(error)")

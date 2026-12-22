@@ -26,13 +26,14 @@ enum DisplayConfigWriter {
 
     @discardableResult
     static func save(
-        percentDecimals: Int, profile: String
-    ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
+        percentDecimals: Int, profile: String, ifBlockUnchangedFrom base: ConfigBlockBase? = nil
+    ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport, block: YAMLCodec.YAMLValue?) {
         guard ProfileService.isValid(profile) else {
             throw HTMLReportConfigWriter.WriteError.invalidProfile(profile)
         }
         return try ConfigService.saveBlock(
-            key: "display", profile: profile, verifyText: ConfigService.requireLoads
+            key: "display", profile: profile, verifyText: ConfigService.requireLoads,
+            ifBlockUnchangedFrom: base
         ) {
             apply(percentDecimals: percentDecimals, to: &$0)
         }

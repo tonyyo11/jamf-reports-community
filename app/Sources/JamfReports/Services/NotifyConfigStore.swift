@@ -83,12 +83,13 @@ enum NotifyConfigWriter {
     @discardableResult
     static func save(
         enabled: Bool, provider: String, url: String, detail: String, heartbeat: Bool? = nil,
-        profile: String
-    ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
+        profile: String, ifBlockUnchangedFrom base: ConfigBlockBase? = nil
+    ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport, block: YAMLCodec.YAMLValue?) {
         guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }
         let previous = NotifyConfigLoader.load(profile: profile)
         let saved = try ConfigService.saveBlock(
-            key: "notify", profile: profile, verifyText: ConfigService.requireLoads
+            key: "notify", profile: profile, verifyText: ConfigService.requireLoads,
+            ifBlockUnchangedFrom: base
         ) {
             apply(
                 enabled: enabled, provider: provider, url: url, detail: detail,

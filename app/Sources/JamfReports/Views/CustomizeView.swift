@@ -25,6 +25,9 @@ struct CustomizeView: View {
     @State private var saveError: String?
     /// What Apply did not keep (a backup was made), shown while its profile is live.
     @State private var saveNote: ProfileSaveNote?
+    /// The three blocks the options were read from, which Apply refuses to write over once
+    /// another Mac has changed one.
+    @State private var optionBases = OptionBases()
     @State private var showGuide = false
 
     /// The smaller templates `jamf-reports generate --template` accepts; the CLI
@@ -79,13 +82,16 @@ struct CustomizeView: View {
         let demo = workspace.demoMode
         // Three reads of config.yaml, which can sit on a synced share: off the main actor.
         Task {
-            let (charts, html, decimals) = await Task.detached(priority: .userInitiated) {
-                demo ? (ChartsOptions.defaults, false, 1)
-                    : (ChartsConfigLoader.load(profile: profile),
+            // The bases come first in the tuple, so they are read before the values.
+            let (bases, charts, html, decimals) = await Task.detached(priority: .userInitiated) {
+                demo ? (OptionBases(), ChartsOptions.defaults, false, 1)
+                    : (OptionBases.read(profile: profile),
+                       ChartsConfigLoader.load(profile: profile),
                        HTMLReportConfigLoader.withWorkbook(profile: profile),
                        DisplayConfigLoader.percentFormat(profile: profile).decimals)
             }.value
             guard profile == workspace.profile, demo == workspace.demoMode else { return }
+            optionBases = bases
             chartSavePNGs = charts.savePNGs
             chartPerMajor = charts.perMajorCharts
             chartStory = charts.story
@@ -325,16 +331,24 @@ struct CustomizeView: View {
             story: chartStory, colourSet: chartColourSet
         )
         let profile = workspace.profile
+        // Before the first read lands, or after a profile switch, the form holds defaults.
+        guard optionBases.isFor(profile) else {
+            saveError = ConfigService.ConfigError.changedOnDisk.localizedDescription
+            loadOptions()
+            return
+        }
         let withWorkbook = htmlWithWorkbook
         let decimals = percentDecimals
         Task {
+            var bases = optionBases
             do {
                 // Only this screen's options. It edits nothing else, so it
                 // no longer saves the Config tab's unsaved edits along with them.
                 try Self.writeOptions(
                     chartOptions, withWorkbook: withWorkbook, percentDecimals: decimals,
-                    profile: profile
+                    profile: profile, bases: &bases
                 ) { saveNote = $0 }
+                optionBases = bases
                 workspace.reloadPercentFormat()
                 workspace.applyChartOptions(chartOptions)
                 applySaved = true
@@ -345,8 +359,13 @@ struct CustomizeView: View {
                 AppLogger.ui.warning(
                     "CustomizeView: save failed: \(cause.englishDescription, privacy: .private)"
                 )
+                // What an earlier write in this Apply landed is the file's now.
+                optionBases = bases
                 saveError = Self.bannerText(
                     error, reason: Self.settle(error, options: chartOptions, in: workspace))
+                // A block changed since the options were read: show the file, so the next
+                // Apply is made on what is there now.
+                if case ConfigService.ConfigError.changedOnDisk = cause { loadOptions() }
             }
         }
     }
@@ -389,27 +408,56 @@ extension CustomizeView {
         return error.localizedDescription
     }
 
+    /// The three blocks Apply writes, as the screen read them. Each write is refused once its
+    /// block differs, and adopts what it wrote, so a later write in the same Apply and the next
+    /// Apply compare against the file as this screen left it.
+    struct OptionBases: Sendable {
+        var charts: ConfigBlockBase?
+        var html: ConfigBlockBase?
+        var display: ConfigBlockBase?
+        var profile: String?
+
+        /// Whether these were read for `profile`: before the first read lands, or after a profile
+        /// switch, the screen holds defaults and Apply must not write them.
+        func isFor(_ profile: String) -> Bool { self.profile == profile }
+
+        static func read(profile: String) -> OptionBases {
+            OptionBases(
+                charts: ConfigService.blockBase(key: "charts", profile: profile),
+                html: ConfigService.blockBase(key: "html", profile: profile),
+                display: ConfigService.blockBase(key: "display", profile: profile),
+                profile: profile)
+        }
+    }
+
     /// Writes this screen's options, charts first. Each write's note reaches `noting` as soon
     /// as it is made, so a failed later write does not lose an earlier write's note. A failure
     /// after the charts were written throws `PartialApply`; one at the first write, where nothing
-    /// was saved, throws as it is.
+    /// was saved, throws as it is. `bases` is updated after each write that lands, also when a
+    /// later one throws.
     nonisolated static func writeOptions(
         _ chartOptions: ChartsOptions, withWorkbook: Bool, percentDecimals: Int,
-        profile: String, noting: (ProfileSaveNote) -> Void
+        profile: String, bases: inout OptionBases, noting: (ProfileSaveNote) -> Void
     ) throws {
-        let charts = try ChartsConfigWriter.save(chartOptions, profile: profile)
+        let charts = try ChartsConfigWriter.save(
+            chartOptions, profile: profile, ifBlockUnchangedFrom: bases.charts)
+        bases.charts = ConfigBlockBase(value: charts.block)
         var lines = [charts.report.statusLine].compactMap { $0 }
         if let saved = charts.report.note(for: profile) { noting(saved) }
         var htmlKept = false
         do {
-            let html = try HTMLReportConfigWriter.save(withWorkbook: withWorkbook, profile: profile)
+            let html = try HTMLReportConfigWriter.save(
+                withWorkbook: withWorkbook, profile: profile, ifBlockUnchangedFrom: bases.html)
+            bases.html = ConfigBlockBase(value: html.block)
             htmlKept = true
             if let line = html.report.statusLine {
                 lines.append(line)
                 noting(ProfileSaveNote(profile: profile, line: lines.joined(separator: " ")))
             }
             let display = try DisplayConfigWriter.save(
-                percentDecimals: percentDecimals, profile: profile)
+                percentDecimals: percentDecimals, profile: profile,
+                ifBlockUnchangedFrom: bases.display)
+            bases.display = ConfigBlockBase(value: display.block)
             if let line = display.report.statusLine {
                 lines.append(line)
                 noting(ProfileSaveNote(profile: profile, line: lines.joined(separator: " ")))

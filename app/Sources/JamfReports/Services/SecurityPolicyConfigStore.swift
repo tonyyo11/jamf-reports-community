@@ -365,26 +365,50 @@ enum SecurityPolicyConfigWriter {
         }
     }
 
+    /// The factor list the text holds, decoded as the store read it, must be the list the card
+    /// edited. The text loaded already when the caller also asked `requireLoads`.
+    private static func requireFactors(_ held: HeldScoreFactors, in text: String) throws {
+        let config = try ConfigLoader.loadFromString(text, name: "config.yaml")
+        guard config.resolvedSecurityPolicy.scoreFactors == held.list else {
+            throw ConfigService.ConfigError.changedOnDisk
+        }
+    }
+
     private static let blockKey = "security_policy"
     private static let controlsKey = "controls"
     private static let hardwareKey = "filevault_off_hardware_encrypted"
     private static let factorsKey = "score_factors"
     private static let edrAgentKey = "edr_agent"
 
+    /// The `score_factors` list a card built its edit from (nil: the defaults applied).
+    struct HeldScoreFactors: Equatable, Sendable {
+        var list: [SecurityScoreFactor]?
+    }
+
+    /// `held` is for a write that replaces the whole factor list from a card's copy of it: the
+    /// list the file holds in the text this call reads must equal it, else nothing is written
+    /// and `changedOnDisk` is thrown. A level or the EDR agent sets one key from the value just
+    /// picked and holds nothing.
     @discardableResult
     static func save(
-        _ setting: Setting, profile: String, requireLoadable: Bool = false
+        _ setting: Setting, profile: String, requireLoadable: Bool = false,
+        ifFactorsUnchangedFrom held: HeldScoreFactors? = nil
     ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
         guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }
-        let verify: ((String) throws -> Void)? = requireLoadable ? { try requireLoads($0) } : nil
+        let verify: ((String) throws -> Void)? = requireLoadable || held != nil
+            ? { text in
+                if requireLoadable { try requireLoads(text) }
+                if let held { try requireFactors(held, in: text) }
+            } : nil
         do {
-            return try ConfigService.saveBlock(
+            let saved = try ConfigService.saveBlock(
                 key: blockKey, profile: profile, verifyText: verify
             ) { root in
                 var block = lastValue(of: blockKey, in: root)?.mapping ?? .init(entries: [])
                 apply(setting, to: &block)
                 assign(.mapping(block), to: blockKey, in: &root)
             }
+            return (saved.stamp, saved.report)
         } catch let error as ConfigLoader.LoadError where requireLoadable {
             // The read itself refused the file (a hard link, too large, not UTF-8): the same
             // "does not load" answer, in the card's wording, not the loader's English with a path.
