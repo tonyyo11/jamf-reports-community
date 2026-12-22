@@ -2432,46 +2432,6 @@
         }
       }
     },
-    "%@ Until it reads, collects and reports on this Mac stop with an error, and so do most scheduled runs." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Bis die Datei gelesen werden kann, werden Erfassungen und Berichte auf diesem Mac mit einem Fehler beendet, ebenso die meisten geplanten Läufe."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Hasta que se pueda leer, las recopilaciones y los informes de este Mac se detienen con un error, y también la mayoría de las ejecuciones programadas."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Tant qu’il n’est pas lisible, les collectes et les rapports sur ce Mac s’arrêtent avec une erreur, de même que la plupart des exécutions planifiées."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Finché non sarà leggibile, le raccolte e i report su questo Mac si interrompono con un errore, così come la maggior parte delle esecuzioni pianificate."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 読み込めるようになるまで、この Mac での収集とレポートはエラーで停止します。ほとんどのスケジュール実行も同様です。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Até que possa ser lido, as coletas e os relatórios neste Mac são interrompidos com um erro, assim como a maioria das execuções agendadas."
-          }
-        }
-      }
-    },
     "%@ Until it reads, runs on this Mac that need it stop, and every shared setting uses its safe value." : {
       "localizations" : {
         "de" : {
