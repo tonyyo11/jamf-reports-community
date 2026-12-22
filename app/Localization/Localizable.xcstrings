@@ -164952,6 +164952,46 @@
         }
       }
     },
+    "The latest audit snapshot could not be read, so its findings are not listed. Run an audit to replace it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Prüfungs-Snapshot konnte nicht gelesen werden, daher sind seine Befunde nicht aufgeführt. Führen Sie eine Prüfung aus, um ihn zu ersetzen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La última instantánea de auditoría no se pudo leer, así que sus hallazgos no aparecen. Ejecute una auditoría para sustituirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dernier instantané d’audit est illisible : ses constats ne sont pas listés. Lancez un audit pour le remplacer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’ultimo snapshot dell’audit non è leggibile, quindi i suoi rilevamenti non sono elencati. Eseguire un audit per sostituirlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新の監査スナップショットを読み取れなかったため、その検出事項は一覧に表示されません。監査を実行して置き換えてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O snapshot da última auditoria não pôde ser lido, então os achados dele não são listados. Execute uma auditoria para substituí-lo."
+          }
+        }
+      }
+    },
     "The latest backup has no Jamf Pro part: it was skipped. Run History has the reason; Diff compares Jamf Pro backups and skips this one." : {
       "localizations" : {
         "de" : {
@@ -165348,6 +165388,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O resumo diário mais recente ainda não tem números de dispositivos móveis. Uma coleta os grava."
+          }
+        }
+      }
+    },
+    "The latest group analysis could not be read, so its result is not listed. Run Analyze Groups to replace it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die neueste Gruppenanalyse konnte nicht gelesen werden, daher wird ihr Ergebnis nicht aufgeführt. Führen Sie „Gruppen analysieren“ aus, um sie zu ersetzen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El último análisis de grupos no se pudo leer, así que su resultado no aparece. Ejecute «Analizar grupos» para sustituirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dernière analyse des groupes est illisible : son résultat n’est pas listé. Lancez « Analyser les groupes » pour la remplacer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’ultima analisi dei gruppi non è leggibile, quindi il suo risultato non è elencato. Eseguire «Analizza gruppi» per sostituirla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のグループ分析を読み取れなかったため、その結果は一覧に表示されません。「グループを分析」を実行して置き換えてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A última análise de grupos não pôde ser lida, então o resultado dela não é listado. Execute “Analisar grupos” para substituí-la."
           }
         }
       }

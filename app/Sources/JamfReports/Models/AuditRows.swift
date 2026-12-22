@@ -77,10 +77,26 @@ enum AuditRows {
     static let platformNotReadNote =
         "The Platform API checks are not in these findings: their snapshot is missing or could not be read."
 
-    /// Shown where the newest `pro audit` snapshot holds `null`: its empty answer is `[]`, so the
-    /// file is damaged, not an audit that found nothing.
+    /// Shown where the newest `pro audit` snapshot is not a list of findings (it holds `null`,
+    /// whose empty answer is `[]`, or is truncated): damaged, not an audit that found nothing.
     static let auditNotReadNote =
-        "The newest audit snapshot holds null instead of a list, so its findings are not in this report."
+        "The newest audit snapshot is not a list of findings, so its findings are not in this report."
+
+    /// A screen's read of the newest snapshot of a kind.
+    enum Newest<Row> {
+        /// No snapshot of the kind: it has not run.
+        case absent
+        /// A list, empty or not: the command ran and returned these rows.
+        case rows([Row])
+        /// A snapshot is there and is not a list of `Row` (`null`, an object, a scalar, rows of
+        /// another shape): neither "never ran" nor "found nothing".
+        case notRead
+    }
+
+    static func newest<Row: Decodable>(_ data: Data?, of rows: Row.Type) -> Newest<Row> {
+        guard let data else { return .absent }
+        return (try? JSONDecoder().decode([Row].self, from: data)).map(Newest.rows) ?? .notRead
+    }
 
     /// When the `audit-platform` snapshot was saved, and whether a later run of it failed: a
     /// failed run leaves the old snapshot on disk, so its counts would read as current.

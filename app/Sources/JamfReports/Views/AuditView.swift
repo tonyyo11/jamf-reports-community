@@ -226,6 +226,10 @@ struct AuditView: View {
     @State private var resolvedFindings: [AuditFinding] = []
     /// The Platform checks belong in the findings but their snapshot is missing or unreadable.
     @State private var platformChecksNotRead = false
+    /// The newest audit or group analysis snapshot is there and is not a list: not "Never", and
+    /// not an audit that found nothing.
+    @State private var auditNotRead = false
+    @State private var hygieneNotRead = false
     @State private var platformStamp: AuditRows.PlatformStamp?
     /// A previous audit snapshot was read, so the two drift values above mean something.
     @State private var hasPreviousAudit = false
@@ -925,6 +929,9 @@ struct AuditView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            if auditNotRead {
+                UnreadSnapshotBanner(text: L("The latest audit snapshot could not be read, so its findings are not listed. Run an audit to replace it."))
+            }
             if let platformStamp {
                 let date = FileDisplay.date(platformStamp.date)
                 InlineBanner(icon: platformStamp.lastRunFailed ? "exclamationmark.triangle" : "info.circle",
@@ -938,13 +945,16 @@ struct AuditView: View {
                 }
             }
             if findings.isEmpty {
-                EmptyStateView(
-                    systemImage: "shield.checkered",
-                    title: L("No audit findings yet"),
-                    message: L("Run an audit from this screen to scan your Jamf instance configuration.")
-                )
-                .frame(maxWidth: .infinity, minHeight: 300)
-                .padding(20)
+                // An unread audit is not "none yet": its banner above says what happened.
+                if !auditNotRead {
+                    EmptyStateView(
+                        systemImage: "shield.checkered",
+                        title: L("No audit findings yet"),
+                        message: L("Run an audit from this screen to scan your Jamf instance configuration.")
+                    )
+                    .frame(maxWidth: .infinity, minHeight: 300)
+                    .padding(20)
+                }
             } else {
                 auditSummaryStrip
                 aiInsightCard
@@ -1389,7 +1399,9 @@ struct AuditView: View {
 
     private var hygieneContent: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if unusedGroups.isEmpty {
+            if hygieneNotRead {
+                UnreadSnapshotBanner(text: L("The latest group analysis could not be read, so its result is not listed. Run Analyze Groups to replace it."))
+            } else if unusedGroups.isEmpty {
                 EmptyStateView(
                     systemImage: "wand.and.stars",
                     title: L("No unused groups identified"),
@@ -1603,6 +1615,8 @@ struct AuditView: View {
             newFindingKeys = []
             resolvedFindings = []
             platformChecksNotRead = false
+            auditNotRead = false
+            hygieneNotRead = false
             platformStamp = nil
             integritySummary = nil
             duplicateSerials = DemoData.duplicateSerialsSnapshot
@@ -1636,6 +1650,8 @@ struct AuditView: View {
         newFindingKeys = []
         resolvedFindings = []
         platformChecksNotRead = false
+        auditNotRead = false
+        hygieneNotRead = false
         platformStamp = nil
         duplicateSerials = .empty
         commandHealth = .empty
@@ -1697,7 +1713,7 @@ struct AuditView: View {
         let scanned = commandHealth.isDetected
         var failedCommandTotal: Int?
         if let current = auditSnapshots.first,
-           let decodedAll = try? decoder.decode([AuditFinding].self, from: current.data) {
+           case .rows(let decodedAll) = AuditRows.newest(current.data, of: AuditFinding.self) {
             let split = withoutSupersededRows(decodedAll, commandHealthDetected: scanned)
             let decoded = split.shown
             failedCommandTotal = split.failedCommandTotal
@@ -1728,6 +1744,15 @@ struct AuditView: View {
                 platformBefore: decodedFindings(platformSnapshots.dropFirst().first))
             newFindingKeys = drift.new
             resolvedFindings = drift.resolved
+        } else if let current = auditSnapshots.first {
+            // There and not a list (`null`, say): not "Never", and no drift against the older
+            // audit. The Platform checks read above still belong on the screen.
+            auditNotRead = true
+            findings = AuditRows.merged([], platform: platformNow ?? [])
+            platformChecksNotRead = [.snapshot, .unknown].contains(platformSource)
+                && platformNow == nil
+            platformStamp = stamp
+            lastAuditDate = current.modified
         }
 
         commandFindings = commandHealthFindings(
@@ -1791,7 +1816,7 @@ struct AuditView: View {
         )
         guard !superseded() else { return }
         if let latestHygiene = hygieneSnapshots.first,
-           let decoded = try? decoder.decode([UnusedGroup].self, from: latestHygiene.data) {
+           case .rows(let decoded) = AuditRows.newest(latestHygiene.data, of: UnusedGroup.self) {
             let groupsSnapshots = await bridge.cachedJSONSnapshots(
                 profile: loadProfile,
                 type: "groups",
@@ -1799,6 +1824,9 @@ struct AuditView: View {
             )
             guard !superseded() else { return }
             unusedGroups = UnusedGroup.merging(decoded, withGroupCounts: groupsSnapshots.first?.data)
+            lastHygieneDate = latestHygiene.modified
+        } else if let latestHygiene = hygieneSnapshots.first {
+            hygieneNotRead = true
             lastHygieneDate = latestHygiene.modified
         }
         loadedKey = key
@@ -2401,6 +2429,21 @@ func auditActionDestination(for finding: AuditFinding) -> (label: String, tab: T
 
 private func toneColor(_ tone: Pill.Tone) -> Color { StatusMark.color(for: tone) }
 
+/// A newest snapshot that is there and is not a list: said, so the screen is not "Never" or a
+/// result that found nothing.
+private struct UnreadSnapshotBanner: View {
+    let text: String
+
+    var body: some View {
+        InlineBanner(icon: "exclamationmark.triangle", tone: .warn) {
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(Theme.Colors.fg2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 // MARK: - Config Doctor row (EPIC #182)
 
 /// One part of a Config Doctor row with its own Confirm. Monospaced and selectable, since it
@@ -2841,6 +2884,18 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
                     halfCopyPreviewFolders(15), profile: "team-reports"),
                 onAction: { _ in })
         }
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Newest audit and group analysis not read") {
+    VStack(alignment: .leading, spacing: 16) {
+        UnreadSnapshotBanner(text: L("The latest audit snapshot could not be read, so its findings are not listed. Run an audit to replace it."))
+        UnreadSnapshotBanner(text: L("The latest group analysis could not be read, so its result is not listed. Run Analyze Groups to replace it."))
     }
     .padding(.horizontal, Theme.Metrics.pagePadH)
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth)

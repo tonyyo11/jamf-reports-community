@@ -39,7 +39,8 @@ final class NullListDecodeScanTests: XCTestCase {
         "Services/ProfileService.swift": (1, "live `config list` stdout; a failed read fails toward collecting"),
         "Services/ScheduleStore.swift": (1, "an app-written file"),
         "Services/TrendStore+StaleRecount.swift": (2, "an app-written dictionary, not a list (1); the compliance rows of a recount, where a `null` snapshot is passed over for an earlier one and `[]` stays a measured zero (1)"),
-        "Views/AuditView.swift": (5, "reads CLIBridge.cachedJSONSnapshots, which returns a `null` file as its own bytes: the newest snapshot, which no list decode accepts, so it reads as not read"),
+        "Models/AuditRows.swift": (1, "`AuditRows.newest`, the audit screen's one read of the newest audit or group-analysis snapshot: `null` is no list, so it is `.notRead`, never an empty audit"),
+        "Views/AuditView.swift": (3, "reads CLIBridge.cachedJSONSnapshots, which returns a `null` file as its own bytes: the newest snapshot, which no list decode accepts, so it reads as not read (the audit and group analysis go through `AuditRows.newest`; these are the older audit, the Platform audit and the groups list)"),
     ]
 
     private var sources: URL {
