@@ -495,8 +495,12 @@ struct ProtectView: View {
 
     /// "3 of 12 (25%)": the share goes through `PercentFormat`, so a total of 0 prints a dash.
     private func countOfComputers(_ count: Int) -> String {
-        let share = PercentFormat.share(count, of: snapshot.totalComputers)
-        return L("\(count) of \(snapshot.totalComputers) (\(percentFormat.text(share)))")
+        Self.countOfComputers(count, of: snapshot.totalComputers, format: percentFormat)
+    }
+
+    static func countOfComputers(_ count: Int, of total: Int, format: PercentFormat) -> String {
+        let share = PercentFormat.share(count, of: total)
+        return L("\(count) of \(total) (\(format.text(share)))")
     }
 
     /// Tiles with and without a caption share a row, so the grid evens each row's height.
@@ -1525,7 +1529,7 @@ private struct ProtectAlertsSeverityExport: View {
 
 /// The filled part of a share bar: nothing for a share that could not be worked out, else at
 /// least 2 points so a small share still shows.
-private func barFill(_ track: CGFloat, _ share: Double?) -> CGFloat {
+func barFill(_ track: CGFloat, _ share: Double?) -> CGFloat {
     share.map { max(2, track * $0 / 100) } ?? 0
 }
 
