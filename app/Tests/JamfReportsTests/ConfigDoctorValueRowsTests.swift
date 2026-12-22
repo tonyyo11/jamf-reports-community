@@ -20,6 +20,10 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         rows.first { $0.title == title }?.detail
     }
 
+    private func hint(_ rows: [DoctorRow], _ title: String) -> String? {
+        rows.first { $0.title == title }?.hint
+    }
+
     private func titles(_ rows: [DoctorRow]) -> [String] { rows.map(\.title) }
 
     // MARK: - notify.detail fails toward sending less
@@ -513,6 +517,12 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         XCTAssertEqual(titles(below), ["thresholds.stale_device_days"])
         XCTAssertEqual(detail(below, "thresholds.stale_device_days"),
                        "-100000 is outside -3650 to 3650 days. The app uses -3650.")
+        // Both bounds: "up to 3650" alone would read -100000 as already valid.
+        for found in [found, below] {
+            XCTAssertEqual(
+                hint(found, "thresholds.stale_device_days"),
+                "Set a number of days from -3650 to 3650, or remove the key for the default.")
+        }
         XCTAssertEqual(try rows("thresholds:\n  stale_device_days: 3650\n"), [])
         XCTAssertEqual(titles(try rows("thresholds:\n  stale_device_days: -3650\n")),
                        ["thresholds.stale_device_days"], "inside the range: the 0-or-below row")

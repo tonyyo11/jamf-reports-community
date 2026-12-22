@@ -295,7 +295,7 @@ extension ConfigDoctorService {
             rows.append(valueRow(
                 "thresholds.stale_device_days",
                 L("\(typed) is outside \(-StaleRule.maxDays) to \(StaleRule.maxDays) days. The app uses \(used)."),
-                L("Set a number of days up to \(StaleRule.maxDays), or remove the key for the default.")))
+                L("Set a number of days from \(-StaleRule.maxDays) to \(StaleRule.maxDays), or remove the key for the default.")))
         }
         rows += staleBasisRows(limits)
         let (warn, crit) = (limits.resolvedWarningDisk, limits.resolvedCriticalDisk)
