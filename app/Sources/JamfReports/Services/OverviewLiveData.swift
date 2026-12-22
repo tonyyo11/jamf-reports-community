@@ -258,7 +258,7 @@ enum OverviewLiveDataLoader {
         data.failingRules = Array(built.rules.prefix(rulesKept))
         data.failingRuleCount = built.rules.count
         data.failingRuleFailures = built.rules.reduce(0) { $0 + $1.fails }
-        data.failingRulesLabel = baseline.name
+        data.failingRulesLabel = ConfigSchema.displayText(baseline.name)
         data.failingRulesReportingMacs = built.reportingMacs
     }
 
@@ -296,7 +296,8 @@ enum OverviewLiveDataLoader {
                 pct: SecurityAgentCoverage.percent(installed: $0.installed, fleet: known) ?? 0,
                 column: $0.column, trend: nil)
         }
-        data.agentsWithoutValues = coverage.filter { $0.reporting == 0 }.map(\.name)
+        data.agentsWithoutValues = coverage.filter { $0.reporting == 0 }
+            .map { ConfigSchema.displayText($0.name) }
     }
 
     private static func loadRecentActivity(
@@ -431,7 +432,7 @@ enum OverviewLiveDataLoader {
     ) -> (rules: [FailingRule], label: String, reportingMacs: Int) {
         let names = snapshot.benchmarks
         let scoped = names.count > 1 ? snapshot.filtered(to: names[0]) : snapshot
-        let label = names.first ?? L("Compliance Benchmark")
+        let label = names.first.map(ConfigSchema.displayText) ?? L("Compliance Benchmark")
         let rules = scoped.rules.compactMap { rule -> FailingRule? in
             guard let failed = rule.failed, failed > 0 else { return nil }
             // The title, which a benchmark always carries; the ID only when a row lacks one.

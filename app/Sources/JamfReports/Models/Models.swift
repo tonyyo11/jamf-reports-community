@@ -1437,7 +1437,7 @@ struct TrendSeries: Identifiable, Sendable {
             case .sip:           return L("System Integrity Protection")
             case .firewall:      return L("Firewall Enabled")
             case .gatekeeper:    return L("Gatekeeper Enabled")
-            case .agent(let name): return L("\(name) coverage")
+            case .agent(let name): return L("\(ConfigSchema.displayText(name)) coverage")
             case .mobileManaged: return L("Managed mobile devices")
             case .mobileOSCurrent: return L("Mobile devices on current OS")
             case .mobilePasscode: return L("Mobile passcode compliant")

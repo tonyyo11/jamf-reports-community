@@ -550,8 +550,9 @@ final class WorkspaceStore {
     /// should use a generic fallback like "Compliance Benchmark").
     var complianceBenchmarkLabel: String? {
         let label = configState.baselineLabel.trimmingCharacters(in: .whitespaces)
-        if !label.isEmpty { return label }
+        if !label.isEmpty { return ConfigSchema.displayText(label) }
         return configState.complianceBenchmarks.first(where: { !$0.isEmpty })
+            .map(ConfigSchema.displayText)
     }
 
     /// The name of the security agent the score counts as EDR (e.g. "CrowdStrike Falcon"),

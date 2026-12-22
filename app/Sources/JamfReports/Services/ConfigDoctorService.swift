@@ -278,20 +278,21 @@ enum ConfigDoctorService {
             let column = ea.column.trimmingCharacters(in: .whitespaces)
             guard !column.isEmpty else { return nil }
             let id = "custom_ea.\(ea.name).ea_results"
-            let title = L("EA: \(ea.name)")
+            let title = L("EA: \(ConfigSchema.displayText(ea.name))")
+            let shown = ConfigSchema.displayText(column)
             if collected.contains(column.lowercased()) {
                 return DoctorRow(id: id, severity: .pass, title: title,
-                                 detail: L("'\(column)' has collected values."), hint: nil)
+                                 detail: L("'\(shown)' has collected values."), hint: nil)
             }
             if defined.isEmpty || defined.contains(column.lowercased()) {
                 return DoctorRow(
                     id: id, severity: .warn, title: title,
-                    detail: L("No collected values for '\(column)', so this EA has no sheet."),
+                    detail: L("No collected values for '\(shown)', so this EA has no sheet."),
                     hint: L("Run Collect; a defined extension attribute with no value on any Mac stays empty."))
             }
             return DoctorRow(
                 id: id, severity: .warn, title: title,
-                detail: L("'\(column)' is not an extension attribute defined in Jamf Pro, so this EA has no sheet."),
+                detail: L("'\(shown)' is not an extension attribute defined in Jamf Pro, so this EA has no sheet."),
                 hint: L("Fix the custom_eas column to match the extension attribute's name."))
         }
     }
@@ -324,7 +325,8 @@ enum ConfigDoctorService {
             // ConfigLoader parse failure — no type-validity row is reachable here.
             if ea.type == .boolean, nonEmpty(ea.trueValue) == nil {
                 rows.append(DoctorRow(
-                    id: "custom_ea.\(ea.name).true_value", severity: .warn, title: L("EA: \(ea.name)"),
+                    id: "custom_ea.\(ea.name).true_value", severity: .warn,
+                    title: L("EA: \(ConfigSchema.displayText(ea.name))"),
                     detail: L("Boolean EA has no true_value set."),
                     hint: L("Set true_value (the cell value that counts as a pass).")
                 ))
@@ -339,14 +341,16 @@ enum ConfigDoctorService {
             if agent.column.trimmingCharacters(in: .whitespaces).isEmpty {
                 rows.append(DoctorRow(
                     id: "security_agent.\(agent.name).column.structural", severity: .warn,
-                    title: L("Agent: \(agent.name)"), detail: L("No column configured."),
+                    title: L("Agent: \(ConfigSchema.displayText(agent.name))"),
+                    detail: L("No column configured."),
                     hint: L("Set the agent's status column.")
                 ))
             }
             if agent.connectedValue.trimmingCharacters(in: .whitespaces).isEmpty {
                 rows.append(DoctorRow(
                     id: "security_agent.\(agent.name).connected_value.structural", severity: .warn,
-                    title: L("Agent: \(agent.name)"), detail: L("No connected_value set."),
+                    title: L("Agent: \(ConfigSchema.displayText(agent.name))"),
+                    detail: L("No connected_value set."),
                     hint: L("Set connected_value for a precise match.")
                 ))
             }
@@ -368,14 +372,15 @@ enum ConfigDoctorService {
             if seen.contains(column.lowercased()) {
                 return DoctorRow(
                     id: "compliance.baseline.\(baseline.name)", severity: .pass,
-                    title: L("Baseline: \(baseline.name)"),
-                    detail: L("EA '\(column)' seen in cached ea-results."), hint: nil
+                    title: L("Baseline: \(ConfigSchema.displayText(baseline.name))"),
+                    detail: L("EA '\(ConfigSchema.displayText(column))' seen in cached ea-results."),
+                    hint: nil
                 )
             }
             return DoctorRow(
                 id: "compliance.baseline.\(baseline.name)", severity: .warn,
-                title: L("Baseline: \(baseline.name)"),
-                detail: L("Baseline EA '\(column)' not seen in cached ea-results."),
+                title: L("Baseline: \(ConfigSchema.displayText(baseline.name))"),
+                detail: L("Baseline EA '\(ConfigSchema.displayText(column))' not seen in cached ea-results."),
                 hint: L("Collect EA results, or fix the baseline column name.")
             )
         } ?? []
@@ -394,7 +399,7 @@ enum ConfigDoctorService {
 
         for (index, rule) in (alerts.rules ?? []).enumerated() {
             guard let failure = alertRuleFailure(rule) else { continue }
-            let label = rule.metric ?? L("(no metric)")
+            let label = rule.metric.map(ConfigSchema.displayText) ?? L("(no metric)")
             rows.append(DoctorRow(
                 id: "alerts.rule.\(index)", severity: .fail,
                 title: L("Alert rule ignored"),
@@ -428,16 +433,18 @@ enum ConfigDoctorService {
             return L("no metric set — valid keys: \(sampleKeys), … (see config.example.yaml)")
         }
         guard let metric = AlertMetric(rawValue: metricRaw) else {
-            return L("unknown metric '\(metricRaw)' — valid keys: \(sampleKeys), … (see config.example.yaml)")
+            let shown = ConfigSchema.displayText(metricRaw)
+            return L("unknown metric '\(shown)' — valid keys: \(sampleKeys), … (see config.example.yaml)")
         }
         guard let whenRaw = nonEmpty(rule.when) else {
             return L("no 'when' comparison set — valid values: below, above, drops_more_than")
         }
         guard let comparison = AlertRule.Comparison(rawValue: whenRaw) else {
-            return L("unknown 'when' comparison '\(whenRaw)' — valid values: below, above, drops_more_than")
+            let shown = ConfigSchema.displayText(whenRaw)
+            return L("unknown 'when' comparison '\(shown)' — valid values: below, above, drops_more_than")
         }
         guard metric.accepts(comparison) else {
-            return L("'\(metricRaw)' only accepts 'below'")
+            return L("'\(ConfigSchema.displayText(metricRaw))' only accepts 'below'")
         }
         guard let threshold = rule.threshold else {
             return L("no threshold set")

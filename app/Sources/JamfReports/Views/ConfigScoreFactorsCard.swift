@@ -536,7 +536,7 @@ private struct EDRAgentPickerRow: View {
                 }
                 Spacer()
                 Picker("Agent the EDR card shows", selection: binding) {
-                    ForEach(names, id: \.self) { Text($0).tag(Optional($0)) }
+                    ForEach(names, id: \.self) { Text(ConfigSchema.displayText($0)).tag(Optional($0)) }
                 }
                 .labelsHidden()
                 .frame(width: 260)

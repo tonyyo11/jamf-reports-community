@@ -495,16 +495,16 @@ struct TrendsHeroChart: View {
                     select(name)
                 } label: {
                     if name == selected {
-                        Label(name, systemImage: "checkmark")
+                        Label(ConfigSchema.displayText(name), systemImage: "checkmark")
                     } else {
-                        Text(name)
+                        Text(ConfigSchema.displayText(name))
                     }
                 }
             }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "list.bullet.indent").font(.system(size: 10, weight: .semibold))
-                Text(selected ?? L("Baseline"))
+                Text(selected.map(ConfigSchema.displayText) ?? L("Baseline"))
                     .font(.callout.weight(.medium))
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
             }
