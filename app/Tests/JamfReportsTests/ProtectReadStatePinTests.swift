@@ -81,6 +81,31 @@ final class ProtectReadStatePinTests: XCTestCase {
         let snapshot = ProtectDashboardService.load(dataDir: dir)
         XCTAssertEqual(snapshot.unreadableKinds, ["protect-computers"])
         XCTAssertEqual(snapshot.totalComputers, 0, "the older file's row is not shown")
+        XCTAssertNil(snapshot.sourceDates["protect-computers"],
+                     "the older file does not date a kind whose newest was refused")
+    }
+
+    /// The same when the link points outside the kind's folder: refused as a planted entry, with
+    /// no rows, no date and the older file's figures not shown.
+    func testALinkAtTheNewestStampPointingOutsideTheFolderIsRefusedToo() throws {
+        let dir = try dataDir()
+        try collect(except: "protect-computers", in: dir, at: Date().addingTimeInterval(-3600))
+        let older = try write(
+            "protect-computers", in: dir, at: Date().addingTimeInterval(-7200),
+            text: #"[{"uuid": "U-1", "hostName": "mac-1"}]"#)
+        let outside = dir.deletingLastPathComponent()
+            .appendingPathComponent("outside-\(UUID().uuidString).json")
+        try #"[{"uuid": "U-9"}]"#.write(to: outside, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        let stamp = GoldenFleetClock.stamp(Date().addingTimeInterval(-60))
+        try FileManager.default.createSymbolicLink(
+            at: older.deletingLastPathComponent().appendingPathComponent(
+                "protect-computers_\(stamp).json"),
+            withDestinationURL: outside)
+        let snapshot = ProtectDashboardService.load(dataDir: dir)
+        XCTAssertEqual(snapshot.unreadableKinds, ["protect-computers"])
+        XCTAssertEqual(snapshot.totalComputers, 0)
+        XCTAssertNil(snapshot.sourceDates["protect-computers"])
     }
 
     /// A newest file that is regular but damaged is that kind's file: the older good one is not

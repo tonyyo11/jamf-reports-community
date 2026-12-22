@@ -28,7 +28,8 @@ struct SnapshotKindRow: Sendable, Hashable {
     /// so the freshness chip and the snapshot date still say when a damaged file was collected.
     /// A kind folder that is a link or a plain file, an unlistable folder or a link at the
     /// newest stamp is `.notRead(.folderNotUsed)`, never "not collected" (the picker would drop
-    /// it unseen), and an older file does not stand in for it.
+    /// it unseen), and an older file does not stand in for it: no file comes back, so the older
+    /// one does not date the kind either.
     func readNewest<Row: Decodable & Sendable>(
         _ row: Row.Type, in dataDir: URL
     ) -> (file: URL?, read: SnapshotRead<[Row]>) {
@@ -37,7 +38,7 @@ struct SnapshotKindRow: Sendable, Hashable {
             AppLogger.event(
                 .collect, .error,
                 "\(name): the newest entry is a link, a plain file or an unlistable folder")
-            return (file, .notRead(.folderNotUsed))
+            return (nil, .notRead(.folderNotUsed))
         }
         return (file, read(row, file: file))
     }

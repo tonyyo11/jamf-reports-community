@@ -172,7 +172,9 @@ final class SnapshotReadMatrixTests: XCTestCase {
         try eachKind { kind, dir in
             let older = try write(kind, #"[{"uuid": "U-1"}]"#, in: dir, secondsAgo: 7200)
             try link(kind, to: older, in: dir, secondsAgo: 60)
-            XCTAssertEqual(readNewest(kind, in: dir).outcome, .notRead(.folderNotUsed), kind.name)
+            let result = readNewest(kind, in: dir)
+            XCTAssertEqual(result.outcome, .notRead(.folderNotUsed), kind.name)
+            XCTAssertNil(result.file, "\(kind.name): the older file does not date a refused kind")
         }
     }
 
