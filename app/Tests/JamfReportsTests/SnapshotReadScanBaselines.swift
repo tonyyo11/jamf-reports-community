@@ -1,22 +1,23 @@
 // Per-file counts of the snapshot-read entry points that `SnapshotReadSeamScanTests` holds. A
 // count may fall; it may not rise, and a file missing here may not appear. The counts are a
-// snapshot taken 2026-12-22, so a site listed here has not moved onto `SnapshotKindRow` yet; remove
-// an entry when its last site goes.
+// snapshot taken at the rebase onto development (2026-12-22), so a site listed here has not
+// moved onto `SnapshotKindRow` yet; remove an entry when its last site goes.
 enum SnapshotReadScanBaselines {
     static let entryPoints: [String: Int] = [
         "Engine/CoreDashboard.swift": 3,
         "Engine/DeviceScanPasses.swift": 5,
         "Engine/EASheets.swift": 1,
-        "Engine/HtmlReport+FleetScope.swift": 2,
-        "Engine/HtmlReport+Inputs.swift": 5,
-        "Engine/HtmlReport.swift": 4,
+        "Engine/HtmlReport+FleetScope.swift": 3,
+        "Engine/HtmlReport+Inputs.swift": 12,
+        "Engine/HtmlReport+Sections.swift": 1,
+        "Engine/HtmlReport.swift": 6,
         "Engine/JamfCLIDecoder.swift": 5,
         "Engine/PatchVelocityBuilder.swift": 1,
         "Engine/ReportEngine+ADEDevices.swift": 2,
         "Engine/ReportEngine+EnvironmentFinalize.swift": 1,
-        "Engine/ReportEngine+FleetScope.swift": 1,
+        "Engine/ReportEngine+FleetScope.swift": 2,
         "Engine/ReportEngine+FleetSides.swift": 2,
-        "Engine/ReportEngine+ManagementSummary.swift": 1,
+        "Engine/ReportEngine+ManagementSummary.swift": 2,
         "Engine/ReportEngine+SiteScope.swift": 2,
         "Engine/ReportEngine.swift": 7,
         "Engine/SchoolDashboard.swift": 1,
