@@ -468,30 +468,6 @@ final class LatestCopyTests: XCTestCase {
         XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
     }
 
-    /// The flag reaches the seal through the export functions the Reports screen's panels call.
-    func testAnExportToAPanelNameIsNotCopiedThroughTheBridge() async throws {
-        try "output:\n  latest_copy: true\n".write(
-            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
-        let computers = workspace.appendingPathComponent(
-            "jamf-cli-data/computers", isDirectory: true)
-        try FileManager.default.createDirectory(at: computers, withIntermediateDirectories: true)
-        try Data(#"[{"id":"1","general":{"name":"Mac"}}]"#.utf8).write(
-            to: computers.appendingPathComponent("computers_20261101T060000.json"))
-        let out = reports.appendingPathComponent("jamf_inventory_latest-copy_\(stamp()).csv")
-        let copy = latest.appendingPathComponent("jamf_inventory_latest-copy.csv")
-
-        let panel = try await CLIBridge().exportInventoryCSV(
-            profile: profile, outFile: out.path, copiesLatest: false, onLine: { _ in })
-        XCTAssertEqual(panel, 0)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: latest.path))
-
-        let run = try await CLIBridge().exportInventoryCSV(
-            profile: profile, outFile: out.path, onLine: { _ in })
-        XCTAssertEqual(run, 0)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path),
-                      "the same name is copied when the run's own")
-    }
-
     /// A person's file is judged where it lies, so a run that stops never leaves it moved. A
     /// locked file cannot be renamed, so only a check in place can say what it is.
     func testAHandMadeFileIsNeverMoved() async throws {
@@ -917,12 +893,11 @@ final class LatestCopyTests: XCTestCase {
 final class LatestCopyCallerTests: XCTestCase {
 
     private let profile = "latestcaller"
-    // Swift 6.1 refuses main-actor properties in the nonisolated setUp override.
-    private nonisolated(unsafe) var root: URL!
-    private nonisolated(unsafe) var reports: URL!
+    private var root: URL!
+    private var reports: URL!
     private var latest: URL { reports.appendingPathComponent("Latest", isDirectory: true) }
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-latest-caller-\(UUID().uuidString)", isDirectory: true)
         let workspace = root.appendingPathComponent(profile, isDirectory: true)
@@ -931,9 +906,34 @@ final class LatestCopyCallerTests: XCTestCase {
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
         try? FileManager.default.removeItem(at: root)
+    }
+
+    /// The flag reaches the seal through the export functions the Reports screen's panels call.
+    func testAnExportToAPanelNameIsNotCopiedThroughTheBridge() async throws {
+        try writeConfig("output:\n  latest_copy: true\n")
+        let computers = root.appendingPathComponent(
+            "\(profile)/jamf-cli-data/computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: computers, withIntermediateDirectories: true)
+        try Data(#"[{"id":"1","general":{"name":"Mac"}}]"#.utf8).write(
+            to: computers.appendingPathComponent("computers_20261101T060000.json"))
+        let stem = "jamf_inventory_\(profile)"
+        let out = reports.appendingPathComponent("\(stem)_\(ExportNaming.timestamp()).csv")
+
+        let panel = try await CLIBridge().exportInventoryCSV(
+            profile: profile, outFile: out.path, copiesLatest: false, onLine: { _ in })
+        XCTAssertEqual(panel, 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: latest.path))
+
+        let run = try await CLIBridge().exportInventoryCSV(
+            profile: profile, outFile: out.path, onLine: { _ in })
+        XCTAssertEqual(run, 0)
+        XCTAssertTrue(
+            FileManager.default.fileExists(
+                atPath: latest.appendingPathComponent("\(stem).csv").path),
+            "the same name is copied when the run's own")
     }
 
     private func writeConfig(_ text: String) throws {
