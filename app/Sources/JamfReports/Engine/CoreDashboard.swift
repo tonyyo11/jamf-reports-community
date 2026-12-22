@@ -4230,7 +4230,9 @@ struct CoreDashboard: Sendable {
             }
             candidates.append(contentsOf: flat.filter { $0.lastPathComponent.hasPrefix(name + "_") })
         }
-        return candidates
+        // `computers_list_<stamp>.json` carries the prefix of `computers_` and of `computers_list_`.
+        var seen = Set<URL>()
+        return candidates.filter { seen.insert($0).inserted }
     }
 
     /// The newest snapshot of `names` by the one ordering rule (filename stamp first, manifest

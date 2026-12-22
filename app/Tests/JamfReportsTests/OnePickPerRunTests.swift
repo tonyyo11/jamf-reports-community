@@ -111,6 +111,16 @@ final class OnePickPerRunTests: XCTestCase {
             names, ["device-compliance_20261201T060000.json", "device_compliance_20261202T060000.json"])
     }
 
+    /// A flat `computers_list_<stamp>.json` carries two spellings' prefixes and is one snapshot.
+    func testAFlatFileCarryingTwoSpellingsPrefixesIsListedOnce() throws {
+        try Data("[]".utf8).write(
+            to: data.appendingPathComponent("computers_list_20261202T060000.json"))
+        XCTAssertEqual(
+            TrendStore.datedSnapshots(acrossSpellingsOf: "computers", in: data).count, 1)
+        XCTAssertEqual(
+            CoreDashboard.snapshotCandidates(names: CoreDashboard.computersKinds, dataDir: data).count, 1)
+    }
+
     // MARK: - The loops that took the first spelling that read
 
     /// The scope's inventory summary: the newest of the two spellings, as the summary reads it.

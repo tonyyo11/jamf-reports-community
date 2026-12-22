@@ -350,9 +350,10 @@ enum BoundedFile {
     /// one of the report's inputs). A refusal is recorded under a spelling of `names`, so the
     /// tab's skip line and the run log can say why it was left out: the spelling the file's name
     /// carries, else the folder it sits in (any `*.json` in a kind folder can be the newest),
-    /// else the first. The kind is the loader's own word, never a stem a peer chose. Only the
-    /// loaders call this: a read of any other file, or of an older snapshot, records nothing
-    /// under a loader's kind.
+    /// else the first. The kind is the loader's own word, never a stem a peer chose. Only a read of
+    /// the picked newest file calls this (the tab and report loaders, and `loadLatestSnapshot`,
+    /// which the Overview, the score and the collect also read through): a read of any other
+    /// file, or of an older snapshot, records nothing under a loader's kind.
     static func readNewestSnapshotLogged(
         _ url: URL, kind names: [String], inside root: URL
     ) -> Data? {
