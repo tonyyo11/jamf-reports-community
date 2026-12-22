@@ -54,6 +54,26 @@ final class AuditNotReadHtmlTests: NullListSnapshotCase {
             "no audit findings in the snapshot")
     }
 
+    /// The workbook's Audit Summary tab: a `null` or truncated newest audit throws (a partial run);
+    /// an object, a scalar or a list that is not rows is said as not read on the tab, not left as
+    /// an empty tab. A clean `[]` carries no note.
+    func testAnAuditThatIsNotRowsIsSaidNotReadOnTheAuditSummaryTab() throws {
+        func cells(_ text: String) throws -> [String] {
+            try save("audit", text)
+            let workbook = Workbook()
+            try CoreDashboard(
+                config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: workbook
+            ).writeAuditSummary()
+            return (workbook.sheet(named: "Audit Summary")?.dedupedCells ?? []).compactMap {
+                if case let .string(text) = $0.value { return text } else { return nil }
+            }
+        }
+        for text in [#"{"a": 1}"#, "42", "[1, 2]"] {
+            XCTAssertTrue(try cells(text).contains(AuditRows.auditNotReadNote), text)
+        }
+        XCTAssertFalse(try cells("[]").contains(AuditRows.auditNotReadNote))
+    }
+
     /// No audit snapshot at all is not "not read" either: nothing is there to read.
     func testNoAuditSnapshotIsNotUnread() throws {
         let inputs = try report().loadInputs(for: Set(SectionID.allCases))
