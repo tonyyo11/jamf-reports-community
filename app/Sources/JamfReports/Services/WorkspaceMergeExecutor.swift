@@ -404,7 +404,7 @@ enum WorkspaceMergeExecutor {
             AppLogger.event(.collect, .notice,
                 "merge: backup folder \(ConfigSchema.displayText(source.lastPathComponent)) "
                     + "stays in the moved source folder"
-                    + (entry(at: target) == .folder
+                    + ((try? requireNoLinkedAncestor(target)) != nil && entry(at: target) == .folder
                         ? " (this workspace already holds a folder of that name)" : ""))
         case .tail(let tail):
             try await perform(tail, plan: plan, deps: deps)
@@ -742,7 +742,8 @@ enum WorkspaceMergeExecutor {
         var note = OlderBackups()
         for step in steps {
             let target = URL(fileURLWithPath: step.target)
-            guard (try? requireNoLinkedAncestor(target)) != nil,
+            guard belowWorkspace(step.target, of: plan.target) != nil,
+                  (try? requireNoLinkedAncestor(target)) != nil,
                   let staged = AtomicInstall.stagedFolders(for: target) else {
                 note.unchecked += 1
                 continue
@@ -768,6 +769,19 @@ enum WorkspaceMergeExecutor {
 
     private enum Entry { case folder, other, absent, unknown }
 
+    /// The components of `path` below `workspace`'s folder, nil when it is not an absolute path
+    /// inside that folder or is the folder itself. A plan's workspace folders are written with
+    /// the links of the workspaces root resolved and its merged folder is not, so the path is
+    /// read below whichever form of the root it uses.
+    private static func belowWorkspace(_ path: String, of workspace: String) -> [Substring]? {
+        guard path.hasPrefix("/"), let folder = ProfileService.workspaceURL(for: workspace),
+              let below = WorkspaceMergePlan.pathBelowRoot(URL(fileURLWithPath: path))
+        else { return nil }
+        let parts = below.split(separator: "/")
+        return parts.count > 1 && parts[0] == folder.lastPathComponent
+            ? Array(parts.dropFirst()) : nil
+    }
+
     /// What `url` is, looked at without following a link at its last name.
     private static func entry(at url: URL) -> Entry {
         var info = stat()
@@ -783,16 +797,10 @@ enum WorkspaceMergeExecutor {
     private static func movedEntry(
         of step: WorkspaceMergePlan.Step, in plan: WorkspaceMergePlan
     ) -> Entry {
-        // A plan's workspace folders are written with their links resolved and the merged
-        // folder is not, so the step's path is read below whichever form of the root it uses.
-        guard let sourceWS = ProfileService.workspaceURL(for: plan.source),
-              let below = WorkspaceMergePlan.pathBelowRoot(URL(fileURLWithPath: step.source))
-        else { return .unknown }
-        let parts = below.split(separator: "/")
-        guard parts.count > 1, parts[0] == sourceWS.lastPathComponent else { return .unknown }
+        guard let parts = belowWorkspace(step.source, of: plan.source) else { return .unknown }
         let moved = URL(fileURLWithPath: plan.mergedFolder, isDirectory: true)
             .appendingPathComponent("workspace", isDirectory: true)
-            .appendingPathComponent(parts.dropFirst().joined(separator: "/"))
+            .appendingPathComponent(parts.joined(separator: "/"))
         guard (try? requireNoLinkedAncestor(moved)) != nil else { return .unknown }
         return entry(at: moved)
     }

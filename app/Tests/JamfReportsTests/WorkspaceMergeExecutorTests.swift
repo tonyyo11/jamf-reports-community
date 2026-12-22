@@ -692,6 +692,20 @@ extension WorkspaceMergeExecutorTests {
         XCTAssertTrue(notice.contains("already holds a folder of that name"), notice)
     }
 
+    /// A link above the target's name is not followed for the notice either.
+    func testTheOlderBackupNoticeIsSilentWhereTheBackupsFolderIsALink() async throws {
+        let notice = try await olderBackupNotice {
+            let real = url(tgt, "real-backups")
+            try FileManager.default.createDirectory(
+                at: real.appendingPathComponent($0.lastPathComponent),
+                withIntermediateDirectories: true)
+            let backups = $0.deletingLastPathComponent()
+            try FileManager.default.removeItem(at: backups)
+            try FileManager.default.createSymbolicLink(at: backups, withDestinationURL: real)
+        }
+        XCTAssertFalse(notice.contains("holds a folder"), notice)
+    }
+
     func testTheOlderBackupNoticeIsSilentAboutAFileAtThatName() async throws {
         let notice = try await olderBackupNotice { try "x".write(
             to: $0, atomically: true, encoding: .utf8) }

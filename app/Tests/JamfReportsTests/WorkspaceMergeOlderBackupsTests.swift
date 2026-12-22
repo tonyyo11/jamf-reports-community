@@ -150,6 +150,42 @@ final class WorkspaceMergeOlderBackupsTests: XCTestCase {
         XCTAssertEqual(note, .init(left: 1, unchecked: 1))
     }
 
+    /// A target outside the target workspace (another folder under the workspaces root, or an
+    /// empty path, which `requireConfined` lets through) is not listed or looked at.
+    func testATargetOutsideTheTargetWorkspaceIsUnchecked() throws {
+        let finished = try finishedOlderPlan()
+        for outside in [root.appendingPathComponent("_merged/elsewhere").path, ""] {
+            var plan = finished
+            plan.steps[0].target = outside
+            XCTAssertEqual(
+                WorkspaceMergeExecutor.olderBackups(of: plan), .init(left: 1, unchecked: 1),
+                "target \"\(outside)\"")
+        }
+    }
+
+    /// An empty path is the working folder to `URL(fileURLWithPath:)`; a process started inside
+    /// the target's backups folder must not read that as the target.
+    func testAnEmptyTargetIsNotTheWorkingFolder() throws {
+        let finished = try finishedOlderPlan()
+        let backups = url(tgt, "backups")
+        try fm.createDirectory(at: backups, withIntermediateDirectories: true)
+        let before = fm.currentDirectoryPath
+        XCTAssertTrue(fm.changeCurrentDirectoryPath(backups.path))
+        defer { _ = fm.changeCurrentDirectoryPath(before) }
+        var plan = finished
+        plan.steps[0].target = ""
+        XCTAssertEqual(
+            WorkspaceMergeExecutor.olderBackups(of: plan), .init(left: 1, unchecked: 1))
+    }
+
+    /// An empty source cannot be placed in the moved folder.
+    func testAnEmptySourceIsUnchecked() throws {
+        var plan = try finishedOlderPlan()
+        plan.steps[0].source = ""
+        XCTAssertEqual(
+            WorkspaceMergeExecutor.olderBackups(of: plan), .init(left: 1, unchecked: 1))
+    }
+
     /// A path that cannot be looked at (a file where the moved folder's parent should be) is
     /// unknown, not missing.
     func testAMovedFolderThatCannotBeLookedAtIsUncheckedNotMissing() throws {
