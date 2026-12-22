@@ -98,9 +98,12 @@ enum BoundedFile {
     ) throws -> (data: Data, truncated: Bool) {
         guard let redact else { return try readTail(url, limit: limit) }
         let (read, windowCut) = try readTail(url, limit: limit + tailContext)
-        var kept = Data(redact(wholeLines(read, truncated: windowCut)).utf8)
+        // The window's cut first line is read, since it may name the next one, and then dropped.
+        // A cut inside a character leaves continuation bytes no decoder should see.
+        let window = windowCut ? Data(read.drop { $0 & 0xC0 == 0x80 }) : read
+        var kept = wholeLines(Data(redact(window).utf8), truncated: windowCut)
         var truncated = windowCut
-        if (windowCut || read.count > limit), kept.count > limit {
+        if read.count > limit, kept.count > limit {
             kept = wholeLines(Data(kept.suffix(limit)), truncated: true)
             truncated = true
         }

@@ -136,6 +136,43 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         XCTAssertFalse(excerpt.contains(token), String(excerpt.prefix(80)))
     }
 
+    /// The window the redactor reads keeps its cut first line, which may name the next one, and
+    /// that line is dropped from what it returns, even when redaction shrinks the rest.
+    func testTheCutFirstLineOfTheWindowIsReadAndNotKept() throws {
+        let limit = 200
+        let key = "Authorization: Bearer\n", value = token + "\n"
+        // The window starts five bytes into the key line.
+        let size = limit + BoundedFile.tailContext + 5 - key.utf8.count - value.utf8.count
+        let filler = String(repeating: "qqqqqqqqq\n", count: size / 10)
+            + String(repeating: "r", count: max(size % 10 - 1, 0)) + (size % 10 > 0 ? "\n" : "")
+        let file = try log("window.log")
+        try Data(("first line\n" + key + value + filler).utf8).write(to: file)
+
+        let tail = try BoundedFile.redactedTail(file, limit: limit) { read in
+            LogRedactor.redact(String(decoding: read, as: UTF8.self))
+                .replacingOccurrences(of: "qqqqqqqqq\n", with: "")
+        }
+
+        let kept = String(decoding: tail.data, as: UTF8.self)
+        XCTAssertFalse(kept.contains(token), kept)
+        XCTAssertFalse(kept.contains("Authorization"), kept)
+        XCTAssertTrue(tail.truncated)
+    }
+
+    func testAWindowThatStartsInsideACharacterDecodesWhole() throws {
+        let file = try log("accents.log")
+        let filler = "a" + String(repeating: "é", count: 40_000)
+        try Data((filler + "\nlast\n").utf8).write(to: file)
+
+        var decodes = false
+        _ = try BoundedFile.redactedTail(file, limit: 100) { read in
+            decodes = String(data: read, encoding: .utf8) != nil
+            return String(decoding: read, as: UTF8.self)
+        }
+
+        XCTAssertTrue(decodes)
+    }
+
     func testTheTailOfALargeLogStartsAtItsFirstWholeLine() throws {
         let logs = root.appendingPathComponent("tailed/automation/logs", isDirectory: true)
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
