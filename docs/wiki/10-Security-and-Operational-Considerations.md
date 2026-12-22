@@ -314,13 +314,19 @@ Config Doctor's "Treat as shared…" button, on the row titled "Optional: treat 
 with `--apply`). It saves this Mac's first pin: `config.yaml` is not changed and nothing is
 confirmed. What it changes on this Mac is listed before you accept it: held values wait for your
 Confirm in the app, scheduled runs and the command line; the Jamf Pro backup is held back and the
-Jamf Protect backup skipped until you allow them in Backups; backup pruning deletes only backups
-this Mac wrote; removing account names from saved snapshots is refused. The pin stays until you
+Jamf Protect backup skipped until you allow them in Backups (scheduled Jamf Pro backups that already
+ran here continue for up to 3 runs while `config.yaml` makes no choice); backup pruning deletes only
+backups this Mac wrote; account names and purchasing details in snapshots saved before 2.12 are no
+longer removed automatically after a collect (Config Doctor's Remove account names still removes
+them when you choose it, unless `jamf_cli.keep_account_names` is set to anything but `false` or
+another workspace using the same data folder keeps account names). The pin stays until you
 stop: Config Doctor's "Stop treating as shared…" button (or `treat-as-shared --undo`, which lists
 what it releases and, with `--apply`, removes the pin only when no held value would take effect) shows the held values that then take
 effect from `config.yaml`, that backups and pruning treat the folder as local again (pruning then
-deletes the oldest scheduled backups whoever wrote them) and that account names can be removed
-again, and is offered only for a folder the app does not see as shared, since a pin on one that
+deletes the oldest scheduled backups beyond the newest 10 whoever wrote them) and that the next
+collect can remove account names and purchasing details from snapshots saved before 2.12 again, when
+the folders are local, `jamf_cli.keep_account_names` is absent or `false` and no other workspace
+using the same data folder keeps account names (it cannot be undone), and is offered only for a folder the app does not see as shared, since a pin on one that
 it does see would come back at the next look. Each Mac that reaches the folder does this for itself,
 and the pin holds that Mac's values; it does not make runs coordinate between Macs (a
 `shared_workspace.enabled: true` already in the file does that as well).

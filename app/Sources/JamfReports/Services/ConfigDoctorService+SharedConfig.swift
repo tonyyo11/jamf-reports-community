@@ -107,13 +107,14 @@ extension ConfigDoctorService {
     /// asked to accept it: the row, the confirmation and the command's printed plan. Each line
     /// is true only while the code it names holds (`SharedConfigTreatAsSharedTests` drives them).
     static func treatAsSharedConsequences() -> [String] {
-        [
+        let keepNames = SharedConfigPin.Key.keepAccountNames.rawValue
+        return [
             L("On this Mac only: other Macs and config.yaml are not changed, and nothing is confirmed."),
             L("Scheduled runs and the command line on this Mac follow the same pin as the app: a held value uses its safe value there too."),
-            L("A Jamf Pro workspace's Jamf Pro backup is held back until you allow it in Backups, because it can hold LDAP, SMTP and API-client secrets. Scheduled backups that already ran here continue for a few more runs while you decide."),
+            L("A Jamf Pro workspace's Jamf Pro backup is held back until you allow it in Backups, because it can hold LDAP, SMTP and API-client secrets. Where config.yaml makes no choice for it and scheduled backups already ran here, they continue for up to \(BackupMaintenance.graceRunsBeforeAsking) runs while you decide."),
             L("The Jamf Protect backup is skipped until you allow it in Backups, where Jamf Protect is connected."),
             L("Backup pruning deletes only backups this Mac wrote; other Macs' backups are kept."),
-            L("Removing account names from saved snapshots is refused for this workspace."),
+            L("Account names and purchasing details in snapshots saved before 2.12 are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless \(keepNames) is set to anything but false or another workspace using the same data folder keeps account names."),
             L("To undo this, stop treating it as shared in Config Doctor, or run jamf-reports treat-as-shared --undo."),
         ]
     }
@@ -135,9 +136,10 @@ extension ConfigDoctorService {
 
     /// What changes once the pin is gone, whatever was waiting.
     static func stopTreatingAsSharedEffects() -> [String] {
-        [
-            L("Backups run here as for a local workspace: the Jamf Pro and Jamf Protect backups run without asking, and pruning deletes the oldest scheduled backups beyond your keep count, whoever wrote them."),
-            L("Removing account names from saved snapshots is allowed again where the folders involved are local."),
+        let keepNames = SharedConfigPin.Key.keepAccountNames.rawValue
+        return [
+            L("Backups run here as for a local workspace: the Jamf Pro and Jamf Protect backups run without asking, and pruning deletes the oldest scheduled backups beyond the newest \(BackupMaintenance.defaultKeepCount), whoever wrote them."),
+            L("From the next collect on this Mac, account names and purchasing details in snapshots saved before 2.12 can be removed again when the folders involved are local, \(keepNames) is absent or false and no other workspace using the same data folder keeps account names. The removal cannot be undone."),
             L("Only stop if no other Mac or person writes to this folder: a later change to config.yaml by anyone then takes effect with no Confirm."),
         ]
     }

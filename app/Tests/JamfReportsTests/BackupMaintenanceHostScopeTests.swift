@@ -73,6 +73,38 @@ final class BackupMaintenanceHostScopeTests: XCTestCase {
         XCTAssertTrue(left.contains("20260825T050000"), "the newest must survive")
     }
 
+    /// Housekeeping takes no keep count from anywhere (`HeadlessRun`, `jamf-reports backup`),
+    /// so the consent's "newest 10" is `defaultKeepCount`.
+    func testHousekeepingWithoutAKeepCountKeepsTheNewestTen() throws {
+        XCTAssertEqual(BackupMaintenance.defaultKeepCount, 10)
+        for hour in 10...21 {
+            try makeBackup("20260825T\(hour)0000", owner: nil)
+        }
+        BackupMaintenance.performPostSuccessHousekeeping(profile: profile, justFinished: nil)
+        let left = try FileManager.default.contentsOfDirectory(atPath: backupsDir.path).sorted()
+        XCTAssertEqual(left.count, 10)
+        XCTAssertEqual(left.first, "20260825T120000", "the two oldest go")
+    }
+
+    /// The consent says "newest 10" because neither caller of the housekeeping passes a count;
+    /// a caller that reads one from config.yaml makes that sentence wrong.
+    func testNoCallerOfTheHousekeepingPassesAKeepCount() throws {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        var calls = 0
+        for file in ["App/HeadlessRun.swift", "CLI/UtilityCommands.swift"] {
+            let text = try String(
+                contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
+            for call in text.components(separatedBy: "performPostSuccessHousekeeping(").dropFirst() {
+                calls += 1
+                let arguments = call.prefix { $0 != ")" }
+                XCTAssertFalse(arguments.contains("keep:"), "\(file): \(arguments)")
+            }
+        }
+        XCTAssertEqual(calls, 2, "a new caller needs the same check")
+    }
+
     // MARK: - Stamping the folder a run finished
 
     /// A peer's newer scheduled folder, unstamped, beside the one this run made.

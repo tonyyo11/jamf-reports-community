@@ -341,7 +341,7 @@ struct AuditView: View {
         }
     }
 
-    private var page: some View {
+    private var pageContent: some View {
         PageScaffold {
             header
 
@@ -433,6 +433,12 @@ struct AuditView: View {
         } message: {
             Text(exportError ?? L("Unknown error"))
         }
+    }
+
+    /// The confirmations sit apart from `pageContent`: as one chain the preview build's
+    /// type-checker gave up (Xcode 27.3) once the half-copy dialog joined the others.
+    private var page: some View {
+        pageContent
         .confirmationDialog(
             workspace.pendingAccountNameReduce.map(Self.accountNameReduceTitle)
                 ?? L("Remove account names?"),
@@ -2780,6 +2786,7 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
             key: .notifyURL, current: "hooks.example.com (a1b2c3d4)", currentToken: "a1b2c3d4")])
     return Text(AuditView.treatAsSharedMessage(held))
         .font(.callout)
+        .fixedSize(horizontal: false, vertical: true)
         .padding(20)
         .frame(width: 440, alignment: .leading)
         .background(Theme.Colors.winBG)
@@ -2794,6 +2801,7 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
         pin: SharedConfigPin.current(fromYAML: "", profile: nil)!)
     return Text(AuditView.stopTreatingAsSharedMessage(released))
         .font(.callout)
+        .fixedSize(horizontal: false, vertical: true)
         .padding(20)
         .frame(width: 440, alignment: .leading)
         .background(Theme.Colors.winBG)

@@ -237,7 +237,7 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
     private let consequences = [
         "On this Mac only", "Scheduled runs", "Jamf Pro backup is held back",
         "Jamf Protect backup is skipped", "pruning deletes only backups this Mac wrote",
-        "Removing account names", "stop treating it as shared",
+        "no longer removed automatically", "stop treating it as shared",
     ]
 
     func testTheRowTheConfirmationAndThePrintedPlanNameEveryConsequence() throws {
@@ -253,6 +253,33 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
             XCTAssertTrue(dialog.contains(text), "confirmation: \(text)")
         }
         XCTAssertFalse(dialog.contains("no way back"))
+    }
+
+    /// Each sentence of the consent that states a figure or a condition says the one the code
+    /// uses (the account-name pass and the pruning count are tested in
+    /// `AccountNameReduceTests` and `BackupMaintenanceHostScopeTests`).
+    func testTheConsentStatesTheLimitsAndConditionsTheCodeHas() {
+        let treat = ConfigDoctorService.treatAsSharedConsequences().joined(separator: "\n")
+        XCTAssertTrue(treat.contains(
+            "makes no choice for it and scheduled backups already ran here, they continue for up to "
+            + "\(BackupMaintenance.graceRunsBeforeAsking) runs"), treat)
+        XCTAssertFalse(treat.contains("a few more runs"), treat)
+        XCTAssertTrue(treat.contains(
+            "Account names and purchasing details in snapshots saved before 2.12 are no longer "
+            + "removed automatically after a collect on this Mac. Config Doctor's Remove account "
+            + "names still removes them when you choose it, unless jamf_cli.keep_account_names is "
+            + "set to anything but false or another workspace using the same data folder keeps "
+            + "account names."), treat)
+        XCTAssertFalse(treat.contains("is refused for this workspace"), treat)
+
+        let stop = ConfigDoctorService.stopTreatingAsSharedEffects().joined(separator: "\n")
+        XCTAssertTrue(stop.contains("beyond the newest \(BackupMaintenance.defaultKeepCount)"), stop)
+        XCTAssertFalse(stop.contains("keep count"), stop)
+        XCTAssertTrue(stop.contains(
+            "From the next collect on this Mac, account names and purchasing details in "
+            + "snapshots saved before 2.12 can be removed again when the folders involved are "
+            + "local, jamf_cli.keep_account_names is absent or false and no other workspace using "
+            + "the same data folder keeps account names. The removal cannot be undone."), stop)
     }
 
     /// The text above is only true while these hold, so the test drives each one through the
@@ -283,6 +310,18 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
             profile: profile, shown: try XCTUnwrap(preview()), appSupport: appSupport)
         XCTAssertEqual(backupsPlace(), "in a shared workspace")
         XCTAssertEqual(accountNames(), .shared("this Mac pins its shared config"))
+        // The grace the consent states: no choice in config.yaml, scheduled backups already
+        // ran here, so the Jamf Pro backup goes on for the limit and then waits.
+        func proPlan(used: Int) -> ProBackup.Plan {
+            ProBackup.plan(
+                setting: SharedConfigPin.proBackupSetting(
+                    nil, profile: profile, appSupport: appSupport, persist: false),
+                place: backupsPlace(), hasScheduledHistory: { true }, graceRunsUsed: { used })
+        }
+        XCTAssertEqual(proPlan(used: 0), .runWhileAsking(
+            place: "in a shared workspace", runsLeft: BackupMaintenance.graceRunsBeforeAsking))
+        guard case .skip(_, .asking) = proPlan(used: BackupMaintenance.graceRunsBeforeAsking)
+        else { return XCTFail("the grace did not end") }
 
         try SharedConfigPin.stopTreatingAsShared(
             profile: profile, shown: try XCTUnwrap(stopPreview()), appSupport: appSupport)
@@ -448,7 +487,7 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
         let lines = ConfigDoctorService.stopTreatingAsSharedLines(plan, workspace: workspace)
             .joined(separator: "\n")
         for text in ["Stopping releases", "branding.logo_path", "pruning deletes the oldest",
-                     "Removing account names", "no other Mac or person writes"] {
+                     "removed again", "no other Mac or person writes"] {
             XCTAssertTrue(lines.contains(text), text)
             XCTAssertTrue(AuditView.stopTreatingAsSharedMessage(plan).contains(text), text)
         }
