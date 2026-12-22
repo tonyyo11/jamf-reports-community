@@ -165,6 +165,18 @@ final class StaleDeviceServiceTests: XCTestCase {
                 OutreachView.relativeDate(from: stamp, now: now), "3 days ago", stamp)
         }
         XCTAssertEqual(OutreachView.relativeDate(from: "", now: now), "Unknown")
+        // A snapshot a month old: a contact the day before it is "yesterday" only as of the
+        // snapshot, and the hover says which day it counts from.
+        let month = now.addingTimeInterval(31 * 86_400)
+        let help = OutreachView.lastContactHelp(
+            from: "2026-05-17T10:00:00.000Z", now: now, today: month)
+        XCTAssertTrue(help.contains("counted from the snapshot of"), help)
+        XCTAssertEqual(
+            OutreachView.lastContactHelp(from: "2026-05-17T10:00:00.000Z", now: now, today: now),
+            OutreachView.relativeDate(from: "2026-05-17T10:00:00.000Z", now: now),
+            "a snapshot of today needs no note")
+        XCTAssertEqual(
+            OutreachView.lastContactHelp(from: "not a date", now: now, today: month), "Unknown")
         XCTAssertEqual(OutreachView.relativeDate(from: "not a date", now: now), "Unknown")
     }
 
