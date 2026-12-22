@@ -372,8 +372,10 @@ extension HtmlReport {
             // A computers snapshot that is there but does not read as a list is not an empty
             // inventory (`rows` returns [] for both); a saved `null` is the empty list.
             let computersRead = !inputs.computers.isEmpty
-                || newestSnapshotURL(kind: "computers").map { _ in
-                    loadJSONData(kind: "computers").flatMap {
+                || CoreDashboard.newestSnapshot(
+                    names: CoreDashboard.computersKinds, dataDir: dataDir
+                ).map { url in
+                    BoundedFile.readLogged(url, inside: dataDir).flatMap {
                         try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed)
                     }.map { $0 is NSNull || $0 is [Any] } ?? false
                 } ?? true

@@ -260,6 +260,26 @@ final class NullListSnapshotReaderTests: NullListSnapshotCase {
         XCTAssertEqual(try net("null").section, empty.section)
     }
 
+    /// The safety net asks whether the computers list the report read was a list, of the same
+    /// snapshot the report picked: the newest of any spelling. A newest list that is not a list is
+    /// not judged against an older spelling's readable one.
+    func testTheSafetyNetIsNotJudgedWhenTheNewestComputersListOfAnotherSpellingIsUnreadable()
+        throws {
+        let stamp = GoldenFleetClock.stamp(Date())
+        let day = String(stamp.prefix(9))
+        try save(ReportEngine.adeDevicesKind, #"{"instances":1,"rows":[]}"#, stamp: stamp)
+        let stateDir = dataDir.appendingPathComponent("state", isDirectory: true)
+        try FileManager.default.createDirectory(at: stateDir, withIntermediateDirectories: true)
+        try SiteScopeRecord(
+            scope: .whole, collectedAt: Date(), profile: "p", computersCompared: true
+        ).save(stateDir: stateDir)
+        try save("computers", "[]", stamp: day + "000000")
+        try save("computers-list", #"{"not":"a list"}"#, stamp: day + "235959")
+        let report = HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
+        let net = try XCTUnwrap(report.loadInputs(for: [.needsAttention]).safetyNet)
+        XCTAssertNotEqual(net.section, .judged, "an unread newest list is not an empty inventory")
+    }
+
     func testTheInventoryCSVOfANullListIsTheCSVOfAnEmptyOne() async throws {
         let workspaces = root.appendingPathComponent("workspaces", isDirectory: true)
         let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
