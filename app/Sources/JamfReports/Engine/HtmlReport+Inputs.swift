@@ -51,7 +51,8 @@ extension HtmlReport {
         var auditFindings: [[String: Any]] = []
         /// The Platform checks belong in `auditFindings` but their snapshot was not read.
         var platformAuditNotRead = false
-        /// The newest `audit` snapshot holds `null`, not the `[]` an empty audit saves.
+        /// The newest `audit` snapshot is not a list of rows (`null`, truncated, an object): not the
+        /// `[]` an empty audit saves.
         var auditNotRead = false
         /// When the Platform checks were saved, and whether a later run failed.
         var platformAuditStamp: AuditRows.PlatformStamp?

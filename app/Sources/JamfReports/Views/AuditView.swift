@@ -1750,6 +1750,7 @@ struct AuditView: View {
             // There and not a list (`null`, say): not "Never", and no drift against the older
             // audit. The Platform checks read above still belong on the screen.
             auditNotRead = true
+            AppLogger.ui.warning("AuditView: newest audit snapshot is not a list of findings")
             findings = AuditRows.merged([], platform: platformNow ?? [])
             platformChecksNotRead = [.snapshot, .unknown].contains(platformSource)
                 && platformNow == nil
@@ -1829,6 +1830,7 @@ struct AuditView: View {
             lastHygieneDate = latestHygiene.modified
         } else if let latestHygiene = hygieneSnapshots.first {
             hygieneNotRead = true
+            AppLogger.ui.warning("AuditView: newest group analysis is not a list of unused groups")
             lastHygieneDate = latestHygiene.modified
         }
         loadedKey = key

@@ -315,10 +315,9 @@ extension HtmlReport {
                 parts.append(f.plural(p0, "P0 gap"))
             }
             if shown.contains(.auditEvidence) {
-                // The count is a measured zero only for an audit that was read.
-                if !inputs.auditNotRead || !inputs.auditFindings.isEmpty {
-                    parts.append(f.plural(inputs.auditFindings.count, "audit finding"))
-                }
+                // Shown only with findings (a left-out section adds nothing here), so with the
+                // main audit unread the count is the Platform checks' alone, and the line says so.
+                parts.append(f.plural(inputs.auditFindings.count, "audit finding"))
                 if inputs.auditNotRead { parts.append("audit snapshot not read") }
                 if inputs.platformAuditNotRead { parts.append("Platform checks not read") }
             }

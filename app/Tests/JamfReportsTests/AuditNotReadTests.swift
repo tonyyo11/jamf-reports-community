@@ -14,15 +14,14 @@ final class AuditNotReadHtmlTests: NullListSnapshotCase {
         report.groupSummary(.security, shown: [.auditEvidence], inputs: inputs)
     }
 
-    /// Whatever the newest audit file holds, if it is not a list the summary line says it was not
-    /// read, and the section does not say "no audit findings in the snapshot" beside it.
+    /// Whatever the newest audit file holds, if it is not a list the section's omission says it
+    /// was not read, and does not say "no audit findings in the snapshot" beside it.
     func testANewestAuditThatIsNotAListIsNotReadAsZeroFindings() throws {
         for text in ["null", #"[{"name": "No Fi"#, #"{"a": 1}"#, "42"] {
             try save("audit", text)
             let report = try report()
             let inputs = report.loadInputs(for: Set(SectionID.allCases))
             XCTAssertTrue(inputs.auditNotRead, text)
-            XCTAssertEqual(securitySummary(report, inputs), "audit snapshot not read", text)
             XCTAssertEqual(
                 report.buildAuditEvidence(
                     auditFindings: inputs.auditFindings, auditNotRead: inputs.auditNotRead
@@ -31,9 +30,9 @@ final class AuditNotReadHtmlTests: NullListSnapshotCase {
         }
     }
 
-    /// The report as written: the audit section is left out with the reason "not read", and no line
-    /// anywhere says the audit found nothing. (The summary line is only reached when the Platform
-    /// checks have findings: a left-out section adds nothing to its group.)
+    /// The report as written: the audit section is left out with the reason "not read", and the
+    /// old "no audit findings in the snapshot" is not said beside it. (A left-out section adds
+    /// nothing to its group's summary line, which is reached only when Platform findings exist.)
     func testTheWrittenReportSaysTheAuditWasNotRead() async throws {
         let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.html")
         for text in ["null", #"[{"name": "No Fi"#, #"{"a": 1}"#] {
@@ -41,7 +40,6 @@ final class AuditNotReadHtmlTests: NullListSnapshotCase {
             try await report().generate(outputURL: out)
             let html = try String(contentsOf: out, encoding: .utf8)
             XCTAssertTrue(html.contains("the audit snapshot was not read"), text)
-            XCTAssertFalse(html.contains("0 audit findings"), text)
             XCTAssertFalse(html.contains("no audit findings in the snapshot"), text)
         }
     }
@@ -63,7 +61,6 @@ final class AuditNotReadHtmlTests: NullListSnapshotCase {
         let report = try report()
         let inputs = report.loadInputs(for: Set(SectionID.allCases))
         XCTAssertFalse(inputs.auditNotRead)
-        XCTAssertEqual(securitySummary(report, inputs), "0 audit findings")
         XCTAssertEqual(
             report.buildAuditEvidence(auditFindings: inputs.auditFindings).omission,
             "no audit findings in the snapshot")
@@ -89,14 +86,29 @@ final class AuditNotReadHtmlTests: NullListSnapshotCase {
         XCTAssertFalse(try cells("[]").contains(AuditRows.auditNotReadNote))
     }
 
+    /// Needs attention names an unread audit, as it names an unread failure scan: a reader who
+    /// skips the collapsed "Not included" list still learns the security picture is missing.
+    func testNeedsAttentionSaysTheAuditWasNotRead() throws {
+        let report = try report()
+        func sentences() -> [String] {
+            report.attentionItems(report.loadInputs(for: Set(SectionID.allCases)), shown: [])
+                .map(\.text).filter { $0.contains("audit snapshot") }
+        }
+        try save("audit", "null")
+        XCTAssertEqual(
+            sentences(), ["The audit snapshot could not be read, so its findings are not counted."])
+        try save("audit", "[]")
+        XCTAssertTrue(sentences().isEmpty)
+    }
+
     /// No audit snapshot at all is not "not read" either: nothing is there to read.
     func testNoAuditSnapshotIsNotUnread() throws {
         let inputs = try report().loadInputs(for: Set(SectionID.allCases))
         XCTAssertFalse(inputs.auditNotRead)
     }
 
-    /// The Platform checks' findings are counted, and the line still says the main audit was not
-    /// read; a read audit whose Platform checks were not read says that instead.
+    /// The summary line is reached only with findings to show (the Platform checks' findings, when
+    /// the main audit was not read): it counts them and says which half was not read.
     func testTheSummaryLineSaysWhichHalfWasNotRead() throws {
         let report = try report()
         var inputs = HtmlReport.Inputs()
@@ -105,9 +117,10 @@ final class AuditNotReadHtmlTests: NullListSnapshotCase {
         XCTAssertEqual(
             securitySummary(report, inputs), "1 audit finding · audit snapshot not read")
         inputs.auditNotRead = false
-        inputs.auditFindings = []
         inputs.platformAuditNotRead = true
         XCTAssertEqual(
-            securitySummary(report, inputs), "0 audit findings · Platform checks not read")
+            securitySummary(report, inputs), "1 audit finding · Platform checks not read")
+        inputs.platformAuditNotRead = false
+        XCTAssertEqual(securitySummary(report, inputs), "1 audit finding")
     }
 }

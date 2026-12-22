@@ -388,9 +388,12 @@ final class CollectSkipSwitchTests: XCTestCase {
         let valid = #"[{"name": "No FileVault", "affected": 3, "category": "security", "#
             + #""recommendation": "Enable it", "severity": "WARNING"}]"#
         let calls = CallCount()
+        // A list of objects is read here whatever their keys: one that the screen's strict decode
+        // refuses (a changed shape) would otherwise run `pro audit` at every launch.
         let cases: [(text: String, refreshes: Bool)] = [
-            ("[]", false), (valid, false),
-            ("null", true), (#"{"a": 1}"#, true), (#"[{"name": "No Fi"#, true), ("42", true)]
+            ("[]", false), (valid, false), (#"[{"name": 1}]"#, false),
+            ("null", true), (#"{"a": 1}"#, true), (#"[{"name": "No Fi"#, true), ("42", true),
+            ("[1, 2]", true)]
         for (text, refreshes) in cases {
             try text.write(to: file, atomically: true, encoding: .utf8)
             let store = WorkspaceStore(demoMode: false)

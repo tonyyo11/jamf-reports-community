@@ -149,7 +149,8 @@ final class CLIBridgeCachedSnapshotCorruptionTests: XCTestCase {
         [{"name": "No FileVault", "affected": 3, "category": "security",
           "recommendation": "Enable it", "severity": "WARNING"}]
         """#.utf8)
-        try older.write(to: audit.appendingPathComponent("audit_20260101T120000.json"))
+        let olderURL = audit.appendingPathComponent("audit_20260101T120000.json")
+        try older.write(to: olderURL)
         let newer = audit.appendingPathComponent("audit_20260515T120000.json")
         try Data("null".utf8).write(to: newer)
         var snapshots = await CLIBridge().cachedJSONSnapshots(
@@ -162,6 +163,8 @@ final class CLIBridgeCachedSnapshotCorruptionTests: XCTestCase {
         guard case .rows(let rows) = AuditRows.newest(snapshots.first?.data, of: AuditFinding.self)
         else { return XCTFail("a truncated newest audit gives way to the older one") }
         XCTAssertEqual(rows.map(\.name), ["No FileVault"])
+        XCTAssertEqual(snapshots.first?.modified, CloudStorage.snapshotTimestamp(of: olderURL),
+                       "the older audit is shown under its own date")
 
         let groups = try snapshotDir(type: "group-tools-analyze")
         try Data("null".utf8).write(
