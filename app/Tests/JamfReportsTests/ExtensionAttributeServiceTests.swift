@@ -506,6 +506,25 @@ final class ExtensionAttributeServiceTests: XCTestCase {
         }
         return tmp
     }
+
+    /// The Extension Attributes screen shows the name of an attribute as `displayName`, since the
+    /// name comes from Jamf Pro or a peer's config.yaml and may hold control characters.
+    func testAnAttributeNamedWithHiddenCharactersShowsWithoutThem() {
+        let name = "Disk\u{1B}[2J\u{202E}Usage\nsecond line"
+        let hidden = CharacterSet.controlCharacters.union(.newlines)
+        let shown = [
+            ExtensionAttributeService.Snapshot.Coverage(
+                eaName: name, definitionId: nil, populatedDevices: 1, totalDevices: 2).displayName,
+            ExtensionAttributeService.Snapshot.ValueDistribution(
+                eaName: name, top: [], otherCount: 0, distinctValueCount: 0).displayName,
+            EAParseHealthService.CoverageDrift(
+                eaName: name, previousPct: 90, currentPct: 50).displayName,
+        ]
+        for text in shown {
+            XCTAssertTrue(text.hasPrefix("Disk"), text)
+            XCTAssertFalse(text.unicodeScalars.contains { hidden.contains($0) }, text)
+        }
+    }
 }
 
 // MARK: - Snapshot test helpers
@@ -529,24 +548,5 @@ private extension ExtensionAttributeService.Snapshot {
             snapshotDate: snapshotDate,
             sourceDates: sourceDates
         )
-    }
-
-    /// The Extension Attributes screen shows the name of an attribute as `displayName`, since the
-    /// name comes from Jamf Pro or a peer's config.yaml and may hold control characters.
-    func testAnAttributeNamedWithHiddenCharactersShowsWithoutThem() {
-        let name = "Disk\u{1B}[2J\u{202E}Usage\nsecond line"
-        let hidden = CharacterSet.controlCharacters.union(.newlines)
-        let shown = [
-            ExtensionAttributeService.Snapshot.Coverage(
-                eaName: name, definitionId: nil, populatedDevices: 1, totalDevices: 2).displayName,
-            ExtensionAttributeService.Snapshot.ValueDistribution(
-                eaName: name, top: [], otherCount: 0, distinctValueCount: 0).displayName,
-            EAParseHealthService.CoverageDrift(
-                eaName: name, previousPct: 90, currentPct: 50).displayName,
-        ]
-        for text in shown {
-            XCTAssertTrue(text.hasPrefix("Disk"), text)
-            XCTAssertFalse(text.unicodeScalars.contains { hidden.contains($0) }, text)
-        }
     }
 }

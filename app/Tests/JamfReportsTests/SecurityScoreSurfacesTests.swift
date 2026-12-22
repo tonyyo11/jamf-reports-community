@@ -187,6 +187,15 @@ final class SecurityScoreSurfacesTests: XCTestCase {
         XCTAssertEqual(
             part(silent, share: 100).unreportedNote(label: "SIP", format: .standard),
             "100 of 101 Macs did not report SIP, so 100.0% is of the 1 that was counted")
+        let several = SecurityScoreMeasure(passing: 3, evaluated: 3, notReported: 100, macs: 103)
+        XCTAssertEqual(
+            part(several, share: 100).unreportedNote(label: "SIP", format: .standard),
+            "100 of 103 Macs did not report SIP, so 100.0% is of the 3 that were counted")
+        XCTAssertEqual(
+            SecurityScore.Part(
+                factor: SecurityScoreFactor(.osCurrent, weight: 10), measure: several, share: 100)
+                .unreportedNote(label: "OS", format: .standard),
+            "100 of 103 Macs could not be judged for OS, so 100.0% is of the 3 that were judged")
         // The workbook's score rows carry this text, and a workbook stays English: under the
         // English-only scope nothing in it is marked as catalog text.
         let forWorkbook = Localization.$isPseudo.withValue(true) {

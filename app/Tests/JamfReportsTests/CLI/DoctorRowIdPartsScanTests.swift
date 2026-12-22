@@ -32,8 +32,11 @@ final class DoctorRowIdPartsScanTests: XCTestCase {
                 if Self.fixedKeyIds.contains(where: line.contains) { continue }
                 sites += 1
                 let window = lines[number..<min(number + 3, lines.count)].joined(separator: "\n")
-                XCTAssertTrue(window.contains("idParts"),
-                              "\(file):\(number + 1) builds an id from file text without idParts")
+                // What follows `idParts` must name the value the id interpolates, so a
+                // neighbouring row's declaration does not stand in for this one's.
+                let declared = window.range(of: "idParts").map { String(window[$0.upperBound...]) }
+                XCTAssertTrue(declared?.contains(String(line[inner])) == true,
+                              "\(file):\(number + 1) builds an id from file text without declaring it in idParts")
             }
         }
         XCTAssertGreaterThanOrEqual(sites, 10, "the scan matched too few sites to be reading them")
