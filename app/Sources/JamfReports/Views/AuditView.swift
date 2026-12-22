@@ -341,7 +341,7 @@ struct AuditView: View {
         }
     }
 
-    private var page: some View {
+    private var pageContent: some View {
         PageScaffold {
             header
 
@@ -433,6 +433,12 @@ struct AuditView: View {
         } message: {
             Text(exportError ?? L("Unknown error"))
         }
+    }
+
+    /// The confirmations sit apart from `pageContent`: as one chain the preview build's
+    /// type-checker gave up (Xcode 27.3) once the half-copy dialog joined the others.
+    private var page: some View {
+        pageContent
         .confirmationDialog(
             workspace.pendingAccountNameReduce.map(Self.accountNameReduceTitle)
                 ?? L("Remove account names?"),
