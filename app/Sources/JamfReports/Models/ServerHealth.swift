@@ -87,6 +87,10 @@ struct ServerHealth: Sendable, Equatable {
         /// Finished actions older than this are not counted.
         static let windowDays = 30
 
+        /// The sheet's label for the count the window never cuts: an unknown status may be a
+        /// waiting one, so the row says it holds rows of any age.
+        static let notRecognisedLabel = "Not recognised, any age"
+
         /// Action type, then status, then how many.
         let counts: [String: [String: Int]]
         /// Entries of a type or status this build does not know, or with no readable date.

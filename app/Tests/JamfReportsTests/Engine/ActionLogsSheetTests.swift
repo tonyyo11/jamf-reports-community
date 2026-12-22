@@ -99,7 +99,7 @@ final class ActionLogsSheetTests: XCTestCase {
         XCTAssertEqual(number(sheet, row: "Lock", column: "Not executed"), 1)
         XCTAssertEqual(number(sheet, row: "Lock", column: "Pending"), 2)
         XCTAssertEqual(number(sheet, row: "Unmanage", column: "Canceled"), 1)
-        XCTAssertEqual(number(sheet, row: "Not recognised", column: "Total"), 4)
+        XCTAssertEqual(number(sheet, row: "Not recognised, any age", column: "Total"), 4)
     }
 
     // Row 7: an empty list is a sentence, never a grid of zeros.

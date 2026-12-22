@@ -80,7 +80,7 @@ neither is read.
 (`CoreDashboard.swift:164`) and in the Full Instance and Operational templates. When the kind is
 opted in the tab is always written, read through `ServerHealth.loadFact` and `ServerHealth.text(for:)`:
 a non-count state is one sentence, never a zero grid (the neighbour throws `noCachedData`, so its tab
-vanishes). Not opted in: no tab. Rows are the four types and "Not recognised";
+vanishes). Not opted in: no tab. Rows are the four types and "Not recognised, any age";
 columns are the eight statuses and a total; a header line says "As of <day>, last 30 days; waiting
 actions of any age". Text is English (workbook rule). The CHANGELOG announces the new tab.
 

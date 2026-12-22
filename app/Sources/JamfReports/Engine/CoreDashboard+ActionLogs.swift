@@ -62,7 +62,7 @@ extension CoreDashboard {
             ws.write(figure.total(type: type), row: row, col: statuses.count + 1, format: .cell)
             row += 1
         }
-        ws.write("Not recognised", row: row, col: 0, format: .cell)
+        ws.write(ServerHealth.ActionLogs.notRecognisedLabel, row: row, col: 0, format: .cell)
         ws.write(figure.notRecognised, row: row, col: statuses.count + 1, format: .cell)
     }
 
