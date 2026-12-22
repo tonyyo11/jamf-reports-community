@@ -47,6 +47,13 @@ enum WorkspacePermissionHardener {
         guard let workspace = ProfileService.workspaceURL(for: profile) else {
             return SweepResult(touched: 0, failed: 0, enumerated: false)
         }
+        // A workspaces folder linked into shared storage leads where a peer can repoint it, so
+        // nothing is swept, as a config save is refused there. The run goes on.
+        do {
+            try ConfigService.rejectLinkedWorkspacesFolder(for: "permission sweep")
+        } catch {
+            return SweepResult(touched: 0, failed: 0, enumerated: false)
+        }
         // C-13 defense-in-depth: when invoked via the profile entry point, the
         // resolved workspace must remain a child of the workspaces root.
         // Prevents a planted directory symlink at `<workspacesRoot>/<profile>`

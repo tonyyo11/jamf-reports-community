@@ -68,6 +68,21 @@ final class LinkedRunGuardTests: XCTestCase {
         lines.filter { $0.hasPrefix("[warn] ") && $0.contains("folder is a link") }
     }
 
+    /// The permission sweep a run ends with writes wherever the folder leads, so a linked
+    /// workspaces folder is left alone; the run goes on.
+    func testTheSweepLeavesALinkedWorkspacesFolderAlone() throws {
+        try linkedRoot()
+        let config = try XCTUnwrap(ProfileService.workspaceURL(for: "ws"))
+            .appendingPathComponent("config.yaml")
+        try fileManager.setAttributes([.posixPermissions: 0o644], ofItemAtPath: config.path)
+
+        let result = WorkspacePermissionHardener.tighten(profile: "ws")
+
+        XCTAssertFalse(result.enumerated)
+        let attributes = try fileManager.attributesOfItem(atPath: config.path)
+        XCTAssertEqual((attributes[.posixPermissions] as? Int).map { $0 & 0o777 }, 0o644)
+    }
+
     func testBothLinkedFoldersHaveAWarningWithNoPath() throws {
         for plant in [{ try self.linkedRoot() }, { _ = try self.linkedWorkspace() }] {
             try plant()
