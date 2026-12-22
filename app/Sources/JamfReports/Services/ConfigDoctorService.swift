@@ -10,6 +10,10 @@ enum DoctorSeverity: String, Sendable {
 /// One config-validation finding. `hint` carries fix-it guidance; `nil` for `.pass`.
 struct DoctorRow: Identifiable, Sendable, Equatable {
     let id: String
+    /// The text of `id` that came from a name in a file (an EA, agent or baseline name, a config
+    /// key), so output that leaves the app masks those parts and leaves the id's fixed words
+    /// alone (`CheckMasker.maskID`); empty for a row whose id is all fixed words or a number.
+    var idParts: [String] = []
     let severity: DoctorSeverity
     let title: String
     let detail: String
@@ -19,7 +23,7 @@ struct DoctorRow: Identifiable, Sendable, Equatable {
     /// Parts of `detail` that carry a button of their own; empty for every row but one.
     var items: [DoctorRowItem] = []
     /// The other Macs' names the row prints, so output that leaves the app can hide them
-    /// (`CheckMasker`); empty for every row but the shared-workspace ones.
+    /// (`CheckMasker`); empty for every row but the shared-workspace ones and the conflict copies.
     var names: [String] = []
 }
 
@@ -229,17 +233,35 @@ enum ConfigDoctorService {
         L("Fix the YAML at the location above, or restore defaults in Config.")
     }
 
-    /// A profile with no folder is a mistyped name: "restore a copy of the file" would send the
-    /// person after a file that never existed. A folder with no file keeps the repair.
+    /// A profile's folder sits directly under the workspaces folder. When that folder is gone and
+    /// is not the default `~/Jamf-Reports` (a custom root on a volume that is not mounted, or one
+    /// that was deleted), no spelling of the profile would find a workspace, and the app never
+    /// swaps the root for the default (`WorkspaceRootStore.current`). The default being absent is
+    /// a Mac the app has not set up, where a mistyped name is the likelier fault.
+    static func workspacesFolderIsMissing(workspace: URL) -> Bool {
+        let root = workspace.deletingLastPathComponent().standardizedFileURL
+        guard !FileManager.default.fileExists(atPath: root.path) else { return false }
+        return root.path != WorkspaceRootStore.defaultRoot.standardizedFileURL.path
+    }
+
+    /// A profile with no folder is a mistyped name, or a workspaces folder that is not there:
+    /// "restore a copy of the file" would send the person after a file that never existed. A
+    /// folder with no file keeps the repair.
     static func missingWorkspaceText(
         profile: String, error: ConfigLoader.LoadError
     ) -> (detail: String, hint: String)? {
         guard case .fileNotFound(let file) = error else { return nil }
+        let workspace = file.deletingLastPathComponent()
         var isFolder: ObjCBool = false
         guard !FileManager.default.fileExists(
-            atPath: file.deletingLastPathComponent().path, isDirectory: &isFolder) || !isFolder.boolValue
+            atPath: workspace.path, isDirectory: &isFolder) || !isFolder.boolValue
         else { return nil }
-        return (L("No workspace for profile '\(ConfigSchema.displayText(profile))'."),
+        let name = ConfigSchema.displayText(profile)
+        if workspacesFolderIsMissing(workspace: workspace) {
+            return (L("The folder that holds the workspaces is not available, so there is no workspace for profile '\(name)' to read."),
+                    L("Check that the volume it is on is mounted, then run Config Doctor again."))
+        }
+        return (L("No workspace for profile '\(name)'."),
                 L("Check the spelling of the profile name."))
     }
 
@@ -296,20 +318,21 @@ enum ConfigDoctorService {
             let column = ea.column.trimmingCharacters(in: .whitespaces)
             guard !column.isEmpty else { return nil }
             let id = "custom_ea.\(ea.name).ea_results"
+            let idParts = [ea.name]
             let title = L("EA: \(ConfigSchema.displayText(ea.name))")
             let shown = ConfigSchema.displayText(column)
             if collected.contains(column.lowercased()) {
-                return DoctorRow(id: id, severity: .pass, title: title,
+                return DoctorRow(id: id, idParts: idParts, severity: .pass, title: title,
                                  detail: L("'\(shown)' has collected values."), hint: nil)
             }
             if defined.isEmpty || defined.contains(column.lowercased()) {
                 return DoctorRow(
-                    id: id, severity: .warn, title: title,
+                    id: id, idParts: idParts, severity: .warn, title: title,
                     detail: L("No collected values for '\(shown)', so this EA has no sheet."),
                     hint: L("Run Collect; a defined extension attribute with no value on any Mac stays empty."))
             }
             return DoctorRow(
-                id: id, severity: .warn, title: title,
+                id: id, idParts: idParts, severity: .warn, title: title,
                 detail: L("'\(shown)' is not an extension attribute defined in Jamf Pro, so this EA has no sheet."),
                 hint: L("Fix the custom_eas column to match the extension attribute's name."))
         }
@@ -343,7 +366,7 @@ enum ConfigDoctorService {
             // ConfigLoader parse failure — no type-validity row is reachable here.
             if ea.type == .boolean, nonEmpty(ea.trueValue) == nil {
                 rows.append(DoctorRow(
-                    id: "custom_ea.\(ea.name).true_value", severity: .warn,
+                    id: "custom_ea.\(ea.name).true_value", idParts: [ea.name], severity: .warn,
                     title: L("EA: \(ConfigSchema.displayText(ea.name))"),
                     detail: L("Boolean EA has no true_value set."),
                     hint: L("Set true_value (the cell value that counts as a pass).")
@@ -358,7 +381,8 @@ enum ConfigDoctorService {
         for agent in config.securityAgents ?? [] {
             if agent.column.trimmingCharacters(in: .whitespaces).isEmpty {
                 rows.append(DoctorRow(
-                    id: "security_agent.\(agent.name).column.structural", severity: .warn,
+                    id: "security_agent.\(agent.name).column.structural", idParts: [agent.name],
+                    severity: .warn,
                     title: L("Agent: \(ConfigSchema.displayText(agent.name))"),
                     detail: L("No column configured."),
                     hint: L("Set the agent's status column.")
@@ -366,7 +390,8 @@ enum ConfigDoctorService {
             }
             if agent.connectedValue.trimmingCharacters(in: .whitespaces).isEmpty {
                 rows.append(DoctorRow(
-                    id: "security_agent.\(agent.name).connected_value.structural", severity: .warn,
+                    id: "security_agent.\(agent.name).connected_value.structural",
+                    idParts: [agent.name], severity: .warn,
                     title: L("Agent: \(ConfigSchema.displayText(agent.name))"),
                     detail: L("No connected_value set."),
                     hint: L("Set connected_value for a precise match.")
@@ -389,14 +414,16 @@ enum ConfigDoctorService {
             guard !column.isEmpty else { return nil }
             if seen.contains(column.lowercased()) {
                 return DoctorRow(
-                    id: "compliance.baseline.\(baseline.name)", severity: .pass,
+                    id: "compliance.baseline.\(baseline.name)", idParts: [baseline.name],
+                    severity: .pass,
                     title: L("Baseline: \(ConfigSchema.displayText(baseline.name))"),
                     detail: L("EA '\(ConfigSchema.displayText(column))' seen in cached ea-results."),
                     hint: nil
                 )
             }
             return DoctorRow(
-                id: "compliance.baseline.\(baseline.name)", severity: .warn,
+                id: "compliance.baseline.\(baseline.name)", idParts: [baseline.name],
+                    severity: .warn,
                 title: L("Baseline: \(ConfigSchema.displayText(baseline.name))"),
                 detail: L("Baseline EA '\(ConfigSchema.displayText(column))' not seen in cached ea-results."),
                 hint: L("Collect EA results, or fix the baseline column name.")
@@ -1020,7 +1047,8 @@ extension ConfigDoctorService {
             ? L("Values look like raw counts — if this EA holds counts rather than percentages, change its type (percentage expects 0–100).")
             : L("Check the EA type or the source column — bad values become No Data.")
         return DoctorRow(
-            id: "accuracy.parse_health.\(health.column)", severity: .warn,
+            id: "accuracy.parse_health.\(health.column)", idParts: [health.column],
+            severity: .warn,
             title: L("Column parses poorly"),
             detail: detail,
             hint: hint
@@ -1059,7 +1087,8 @@ extension ConfigDoctorService {
         var rows: [DoctorRow] = drops.prefix(coverageDriftCap).map { drop in
             let delta = Int(drop.deltaPP.rounded())
             return DoctorRow(
-                id: "accuracy.coverage_drift.\(drop.eaName)", severity: .warn,
+                id: "accuracy.coverage_drift.\(drop.eaName)", idParts: [drop.eaName],
+                severity: .warn,
                 title: L("EA coverage dropped"),
                 detail: L("'\(ConfigSchema.displayText(drop.eaName))' coverage fell \(delta) points (\(Int(PercentFormat.whole.rounded(drop.previousPct)))% → \(Int(PercentFormat.whole.rounded(drop.currentPct)))%)."),
                 hint: L("Confirm the EA still populates — a drop can silently thin a report.")
@@ -1090,7 +1119,8 @@ extension ConfigDoctorService {
                 // Both columns configured but no device had both rows → nothing to
                 // compare; surface as a benign OK rather than a false alarm.
                 return DoctorRow(
-                    id: "accuracy.cross_check.\(result.baselineName)", severity: .pass,
+                    id: "accuracy.cross_check.\(result.baselineName)", idParts: [result.baselineName],
+                    severity: .pass,
                     title: L("Baseline count vs list: \(ConfigSchema.displayText(result.baselineName))"),
                     detail: L("No devices had both a count and a list value to compare."),
                     hint: nil
@@ -1099,14 +1129,16 @@ extension ConfigDoctorService {
             if rate > 0.05 {
                 let pct = Int((rate * 100).rounded())
                 return DoctorRow(
-                    id: "accuracy.cross_check.\(result.baselineName)", severity: .warn,
+                    id: "accuracy.cross_check.\(result.baselineName)", idParts: [result.baselineName],
+                    severity: .warn,
                     title: L("Baseline count vs list disagree: \(ConfigSchema.displayText(result.baselineName))"),
                     detail: L("\(pct)% of \(result.devicesCompared) compared devices have a failure count that doesn't match their failure list length."),
                     hint: L("One EA is out of date — re-run the mSCP audit so both agree.")
                 )
             }
             return DoctorRow(
-                id: "accuracy.cross_check.\(result.baselineName)", severity: .pass,
+                id: "accuracy.cross_check.\(result.baselineName)", idParts: [result.baselineName],
+                    severity: .pass,
                 title: L("Baseline count vs list agree: \(ConfigSchema.displayText(result.baselineName))"),
                 detail: L("Count and list agree on \(result.devicesCompared) compared devices."),
                 hint: nil
@@ -1455,6 +1487,15 @@ extension ConfigDoctorService {
 
     // MARK: Conflict copies
 
+    /// The Mac Dropbox names in a conflict copy (`name (Fabrikam Mac's conflicted copy …).json`).
+    /// The other providers' markers carry no name that is told apart from the file's own.
+    private static func conflictCopyOwner(_ file: String) -> String? {
+        guard let match = file.range(
+            of: #"(?<=\()[^()]+?(?=['\u2019]s conflicted copy)"#, options: .regularExpression)
+        else { return nil }
+        return String(file[match])
+    }
+
     private static func conflictRows(_ inputs: CloudStorageInputs) -> [DoctorRow] {
         guard !inputs.conflictCopies.isEmpty else { return [] }
         let sample = inputs.conflictCopies.prefix(3).joined(separator: ", ")
@@ -1476,7 +1517,8 @@ extension ConfigDoctorService {
             detail: inputs.conflictCopies.count > 3
                 ? L("Files such as \(sample) (+\(inputs.conflictCopies.count - 3) more). \(cause)")
                 : L("Files such as \(sample). \(cause)"),
-            hint: hint
+            hint: hint,
+            names: inputs.conflictCopies.compactMap(Self.conflictCopyOwner)
         )]
     }
 

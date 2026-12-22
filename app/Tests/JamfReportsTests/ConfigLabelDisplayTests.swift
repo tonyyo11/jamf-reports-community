@@ -56,19 +56,24 @@ final class ConfigLabelDisplayTests: XCTestCase {
 
     /// A word wider than the row followed by 30,000 zero-width characters stays linear: the
     /// piece loop measures a bounded run, and `fitted` a bounded prefix.
-    func testAZeroWidthRunDoesNotMakeTheRowCutQuadratic() {
-        let run = String(repeating: "\u{200B}", count: 30_000)
+    func testAZeroWidthRunDoesNotMakeTheRowCutQuadratic() throws {
         let wide = String(repeating: "W", count: 300)
 
-        let start = Date()
-        let rows = ChartRenderer.noteRows(wide + run, maxWidth: 400)
-        let fitted = ChartRenderer.fitted(wide + run, fontSize: 10, maxWidth: 400)
-        let elapsed = Date().timeIntervalSince(start)
-
-        XCTAssertLessThan(elapsed, 5, "a quadratic cut takes minutes on this input")
-        XCTAssertFalse(rows.isEmpty)
-        XCTAssertTrue(fitted.hasSuffix("…"))
-        XCTAssertLessThanOrEqual(
-            ChartRenderer.textWidth(fitted, fontSize: 10), 400, "the fitted line fits")
+        // A square takes minutes at the large size; ten times the run must cost under about
+        // twenty times as much.
+        try CostGrowth.assertLinear(small: 3_000, large: 30_000, "zero-width run:") { length in
+            let text = wide + String(repeating: "\u{200B}", count: length)
+            var rows: [String] = []
+            var fitted = ""
+            let elapsed = CostGrowth.seconds {
+                rows = ChartRenderer.noteRows(text, maxWidth: 400)
+                fitted = ChartRenderer.fitted(text, fontSize: 10, maxWidth: 400)
+            }
+            XCTAssertFalse(rows.isEmpty)
+            XCTAssertTrue(fitted.hasSuffix("…"))
+            XCTAssertLessThanOrEqual(
+                ChartRenderer.textWidth(fitted, fontSize: 10), 400, "the fitted line fits")
+            return elapsed
+        }
     }
 }

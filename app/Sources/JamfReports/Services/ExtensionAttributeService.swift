@@ -58,6 +58,9 @@ struct ExtensionAttributeService: Sendable {
             let populatedDevices: Int
             let totalDevices: Int
             var id: String { eaName }
+            /// `eaName` for a screen or an accessibility label: the name is from Jamf Pro or a
+            /// peer's config.yaml, and may hold control characters or run long.
+            var displayName: String { ConfigSchema.displayText(eaName) }
         }
 
         /// Bounded per-EA value frequency table. `top` holds the most common
@@ -69,6 +72,8 @@ struct ExtensionAttributeService: Sendable {
             let otherCount: Int
             let distinctValueCount: Int
             var id: String { eaName }
+            /// `eaName` for a screen or an accessibility label.
+            var displayName: String { ConfigSchema.displayText(eaName) }
 
             struct ValueCount: Sendable, Equatable {
                 let value: String

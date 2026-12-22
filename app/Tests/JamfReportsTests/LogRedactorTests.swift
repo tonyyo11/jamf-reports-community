@@ -392,14 +392,19 @@ final class LogRedactorTests: XCTestCase {
         XCTAssertTrue(named.contains("Example-API"))
     }
 
-    func testTheMDMSlotAddsNoSeedAndALongLoginIsDropped() {
+    func testTheMDMSlotAddsNoSeedUnlessItIsAnotherNameAndALongLoginIsDropped() {
         let long = String(repeating: "a", count: 130)
-        let forms = LogRedactor.profileNameForms(
+        let own = LogRedactor.profileNameForms(
             of: "Example",
             environment: EnvironmentProfiles(
-                jamfPro: "OtherMDM", platform: "Example-API", protect: long))
-        XCTAssertFalse(forms.contains("OtherMDM"), "\(forms)")
-        XCTAssertFalse(forms.contains(long), "\(forms)")
-        XCTAssertTrue(forms.contains("Example") && forms.contains("Example-API"), "\(forms)")
+                jamfPro: "Example", platform: "Example-API", protect: long))
+        XCTAssertEqual(own.filter { $0 == "Example" }.count, 3, "\(own)")
+        XCTAssertFalse(own.contains(long), "\(own)")
+        XCTAssertTrue(own.contains("Example-API"), "\(own)")
+        // A `profiles.jamf_pro` that is not the workspace's name is refused, and `check` and the
+        // bundle's config rows still print it.
+        let other = LogRedactor.profileNameForms(
+            of: "Example", environment: EnvironmentProfiles(jamfPro: "OtherMDM"))
+        XCTAssertTrue(other.contains("OtherMDM"), "\(other)")
     }
 }

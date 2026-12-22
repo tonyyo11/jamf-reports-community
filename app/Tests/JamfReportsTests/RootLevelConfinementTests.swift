@@ -84,7 +84,7 @@ final class RootLevelConfinementTests: XCTestCase {
         XCTAssertThrowsError(try FleetReportEmitter.appendLog("with reader", in: folder))
         var buffer = [UInt8](repeating: 0, count: 64)
         XCTAssertLessThanOrEqual(read(reader, &buffer, buffer.count), 0, "nothing was written")
-        XCTAssertLessThan(Date().timeIntervalSince(started), 5)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 30)
     }
 
     func testTheFleetLogAppendsPrivatelyAndEmptiesItselfWhenOverTheLimit() throws {

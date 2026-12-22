@@ -1470,10 +1470,17 @@ struct TrendSeries: Identifiable, Sendable {
             }
         }
 
+        /// The agent a `.agent` metric follows.
+        var agentName: String? {
+            if case .agent(let name) = self { return name }
+            return nil
+        }
+
         /// The label from a view's `MetricLabelInputs`.
         func displayLabel(_ inputs: MetricLabelInputs) -> String {
             displayLabel(benchmarkLabel: inputs.benchmarkLabel, edrAgentName: inputs.edrAgentName,
-                         complianceIsProxy: inputs.complianceIsProxy, staleDays: inputs.staleDays)
+                         complianceIsProxy: inputs.complianceIsProxy, staleDays: inputs.staleDays,
+                         agentNames: inputs.agentNames)
         }
 
         /// Returns the tenant-specific label when one is configured; otherwise
@@ -1483,7 +1490,7 @@ struct TrendSeries: Identifiable, Sendable {
         /// the agent the score counts as EDR (e.g. "CrowdStrike Falcon coverage").
         func displayLabel(
             benchmarkLabel: String?, edrAgentName: String? = nil, complianceIsProxy: Bool = false,
-            staleDays: Int? = nil
+            staleDays: Int? = nil, agentNames: [String] = []
         ) -> String {
             // The workspace's own `stale_device_days`, never a fixed 30.
             if case .stale = self, let days = staleDays { return L("Stale Computers (>\(days)d)") }
@@ -1494,8 +1501,13 @@ struct TrendSeries: Identifiable, Sendable {
             if case .compliance = self, let b = benchmarkLabel, !b.isEmpty {
                 return ConfigSchema.displayText(b)
             }
+            let agents = MetricLabelInputs.agentLabels(
+                edrAgentName: edrAgentName, agentNames: agentNames)
             if case .edrAgent = self, let e = edrAgentName, !e.isEmpty {
-                return L("\(ConfigSchema.displayText(e)) coverage")
+                return L("\(agents[e] ?? ConfigSchema.displayText(e)) coverage")
+            }
+            if case .agent(let name) = self {
+                return L("\(agents[name] ?? ConfigSchema.displayText(name)) coverage")
             }
             return displayLabel
         }
@@ -1735,6 +1747,15 @@ struct MetricLabelInputs: Equatable, Sendable {
     var edrAgentName: String?
     var complianceIsProxy: Bool
     var staleDays: Int?
+    var agentNames: [String] = []
+
+    /// One label per agent name, the EDR agent numbered first and the others in config order, so
+    /// two long names that read alike once cut stay apart and every place that lists agents
+    /// (the metric labels, the EDR picker) numbers the same agent the same way.
+    static func agentLabels(edrAgentName: String?, agentNames: [String]) -> [String: String] {
+        ConfigSchema.distinctDisplayTexts(
+            [edrAgentName].compactMap { $0 }.filter { !$0.isEmpty } + agentNames)
+    }
 }
 
 enum TrendRange: String, CaseIterable, Identifiable, Sendable {

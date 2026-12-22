@@ -103,12 +103,17 @@ struct EnvironmentProfiles: Equatable, Sendable {
     /// Security Cloud logins this Mac pinned, since a file a peer edited may no longer name the
     /// one this Mac uses. A config.yaml that did not load holds none, so the values in its text
     /// are read too (none when it is not UTF-8, over the size limit or a link). A diagnostic
-    /// bundle made to debug that file is the one that must hide them.
+    /// bundle made to debug that file is the one that must hide them. The MDM login is the
+    /// workspace's own name wherever anything runs, so it is a seed only where it is another
+    /// name (`refusal`): `check` and the bundle's config rows still print it.
     func seedLogins(workspace: String) -> [String] {
         seedLoginProducts(workspace: workspace).map(\.login)
+            + [mdm.flatMap { $0 == workspace ? nil : $0 }].compactMap { $0 }
     }
 
-    /// `seedLogins` with the product each login serves, as a run record's placeholder names it.
+    /// The other products' logins with the product each serves, as a run record's placeholder
+    /// names it. A `jamf_pro` login that is not the workspace's own name is not here: that
+    /// workspace is refused, so no run record names it.
     func seedLoginProducts(workspace: String) -> [(login: String, product: String)] {
         let connected: [(String?, String)] = [
             (platform, "PLATFORM"), (protect, "PROTECT"),

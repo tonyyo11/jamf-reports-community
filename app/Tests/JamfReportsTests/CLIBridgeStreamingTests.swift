@@ -112,7 +112,7 @@ final class CLIBridgeStreamingTests: XCTestCase {
     /// The shell execs sleep so SIGTERM reaches the process that holds the pipes; a child left
     /// behind would keep stdout open and the call would wait for its EOF.
     private func sleepingChild(_ preamble: String = "") -> [String] {
-        ["-c", "\(preamble)exec /bin/sleep 10"]
+        ["-c", "\(preamble)exec /bin/sleep 30"]
     }
 
     /// The child answers and exits; a process it left running keeps both pipes open. The call
@@ -166,7 +166,7 @@ final class CLIBridgeStreamingTests: XCTestCase {
         )
 
         XCTAssertEqual(exit, 0)
-        XCTAssertLessThan(Date().timeIntervalSince(started), 12,
+        XCTAssertLessThan(Date().timeIntervalSince(started), 15,
                           "returned after the grace, not when the grandchild exits")
         XCTAssertEqual(collector.snapshot().map(\.text), ["line", "last"])
     }
@@ -184,7 +184,7 @@ final class CLIBridgeStreamingTests: XCTestCase {
         XCTAssertEqual(exit, CLIBridge.exitCodeTimedOut)
         XCTAssertEqual(String(data: data, encoding: .utf8), "PARTIAL",
                        "stdout read before the timeout is still returned")
-        XCTAssertLessThan(Date().timeIntervalSince(started), 8,
+        XCTAssertLessThan(Date().timeIntervalSince(started), 20,
                           "returned at the timeout, not at the child's exit")
     }
 

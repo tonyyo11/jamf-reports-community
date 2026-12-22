@@ -15,12 +15,12 @@ if ! command -v "${jamf_cli}" >/dev/null 2>&1; then
   exit 1
 fi
 
-# `jamf-cli version` starts with "jamf-cli 1.31.1".
-version_text="$("${jamf_cli}" version)"
-first_line="${version_text%%$'\n'*}"
-version="${first_line##* }"
-if [[ -z "${version}" || "${version}" == "${first_line}" ]]; then
-  print -u2 "capture-jamf-cli-catalog: could not read the version from '${jamf_cli} version'"
+# Asks for JSON: the default format follows the user's jamf-cli config, so a bare
+# `jamf-cli version` can print the text banner or JSON.
+version="$("${jamf_cli}" version -o json | /usr/bin/python3 -I -c \
+  'import json, sys; print(json.load(sys.stdin).get("version", ""))' 2>/dev/null || true)"
+if [[ -z "${version}" ]]; then
+  print -u2 "capture-jamf-cli-catalog: could not read the version from '${jamf_cli} version -o json'"
   exit 1
 fi
 

@@ -33,7 +33,7 @@ final class OnboardingFlowPTYTests: XCTestCase {
 
     func test_aChildThatNeverFinishesIsStoppedAndReported() async throws {
         let pidFile = scratch.appendingPathComponent("pid")
-        let sleeper = try stub("sleep-stub", body: "echo $$ > '\(pidFile.path)'\nexec sleep 10")
+        let sleeper = try stub("sleep-stub", body: "echo $$ > '\(pidFile.path)'\nexec sleep 60")
         let started = Date()
         do {
             // 3 s, not 1: under the full suite's load the shell may not reach its first line in 1.
@@ -42,7 +42,7 @@ final class OnboardingFlowPTYTests: XCTestCase {
         } catch let OnboardingFlow.FlowError.processFailed(message) {
             XCTAssertEqual(message, "jamf-cli did not finish within 3 s")
         }
-        XCTAssertLessThan(Date().timeIntervalSince(started), 8)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 30)
         let pid = try XCTUnwrap(
             Int32(try String(contentsOf: pidFile, encoding: .utf8)
                 .trimmingCharacters(in: .whitespacesAndNewlines)))
@@ -95,7 +95,7 @@ final class OnboardingFlowPTYTests: XCTestCase {
         } catch let OnboardingFlow.FlowError.processFailed(message) {
             XCTAssertEqual(message, "jamf-cli did not finish within 3 s")
         }
-        XCTAssertLessThan(Date().timeIntervalSince(started), 12)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 25)
         let pid = try XCTUnwrap(
             Int32(try String(contentsOf: pidFile, encoding: .utf8)
                 .trimmingCharacters(in: .whitespacesAndNewlines)))

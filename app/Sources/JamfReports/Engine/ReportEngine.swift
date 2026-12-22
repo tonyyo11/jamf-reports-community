@@ -4890,6 +4890,7 @@ struct ReportEngine: Sendable {
     ///   - outputURL: Destination `.pdf` file path.
     ///   - workspace: The workspace the report is for (its name heads the report).
     ///   - template: The `ReportTemplate` controlling sections and pagination strategy.
+    ///   - limits: How long WebKit may take to load the HTML and to print it.
     @MainActor
     static func generatePDF(
         config: ReportConfig,
@@ -4897,6 +4898,7 @@ struct ReportEngine: Sendable {
         outputURL: URL,
         workspace: WorkspaceID? = nil,
         template: any ReportTemplate = FullInstanceTemplate(),
+        limits: PDFExporter.PrintLimits = .standard,
         locateJamfCLI: @Sendable () -> URL? = { ExecutableLocator.locate("jamf-cli") },
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) async throws {
@@ -4932,7 +4934,7 @@ struct ReportEngine: Sendable {
             html: htmlContent,
             strategy: template.pdfPagination
         )
-        try await PDFExporter.export(htmlString: paginatedHTML, to: outputURL)
+        try await PDFExporter.export(htmlString: paginatedHTML, to: outputURL, limits: limits)
         // Write SHA-256 manifest alongside the PDF artifact, and log its digest like the
         // other formats do so the Generate sheet lists the file.
         let digest = writeManifestStatic(

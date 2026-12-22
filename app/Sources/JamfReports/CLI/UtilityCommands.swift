@@ -157,7 +157,7 @@ struct Check: AsyncParsableCommand {
     @Flag(help: "Emit machine-readable JSON.") var json = false
 
     func run() async throws {
-        CLIRun.requireValidProfile(profile)
+        CheckMasker.requireValidProfile(profile)
         guard json else { Foundation.exit(runCheck(profile: profile)) }
 
         // JSON mode reports the doctor alone. The plain path's extra lines
@@ -184,7 +184,7 @@ struct TreatAsSharedCommand: AsyncParsableCommand {
     @Flag(help: "Stop treating the workspace as shared on this Mac instead.") var undo = false
 
     func run() async throws {
-        CLIRun.requireValidProfile(profile)
+        CheckMasker.requireValidProfile(profile)
         Foundation.exit(runTreatAsShared(profile: profile, apply: apply, undo: undo))
     }
 }
@@ -265,16 +265,19 @@ struct CheckJSON: Encodable {
     /// Macs' and workspaces' names; this profile's own name stays), since a CI log or an issue
     /// keeps this document too. The encoder escapes only the C0 controls, not a right-to-left
     /// override or a zero-width character in a name from a peer's file, and `CLIRun.write` cleans
-    /// only what goes to a terminal, so every string here, the `id` a script reads included (it
-    /// is built from EA, agent and baseline names), is masked and goes through `terminalSafe` as
-    /// a `check` line does, to a pipe or file as well; its `\uNNNN` text is still valid JSON.
+    /// only what goes to a terminal, so every string here is masked and goes through
+    /// `terminalSafe` as a `check` line does, to a pipe or file as well; its `\uNNNN` text is
+    /// still valid JSON. The `id` a script reads masks only the name a row built it from
+    /// (`DoctorRow.idParts`) and takes the escape that can be undone (`CheckMasker.maskID`).
+    /// `profile` goes through the mask too: a name that reads as an address or a host is hidden
+    /// in the text lines and is here.
     static func document(
         profile: String, report: DoctorReport, masker: CheckMasker
     ) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let payload = CheckJSON(
-            profile: CLIRun.terminalSafe(profile),
+            profile: masker.mask(profile),
             passed: report.failCount == 0,
             counts: .init(
                 pass: report.passCount, suggest: report.suggestCount,
@@ -285,7 +288,8 @@ struct CheckJSON: Encodable {
                 .map { row in
                     func shared(_ text: String) -> String { masker.mask(text, names: row.names) }
                     return Finding(
-                        id: masker.maskID(row.id, names: row.names), severity: row.severity.rawValue,
+                        id: masker.maskID(row.id, parts: row.idParts, names: row.names),
+                        severity: row.severity.rawValue,
                         title: shared(row.title), detail: shared(row.detail),
                         fix: row.hint.map(shared)
                     )
@@ -387,7 +391,7 @@ struct SchoolCheck: AsyncParsableCommand {
     @Option(help: "Workspace profile slug.") var profile: String
 
     func run() async throws {
-        CLIRun.requireValidProfile(profile)
+        CheckMasker.requireValidProfile(profile)
         Foundation.exit(runSchoolCheck(profile: profile))
     }
 }

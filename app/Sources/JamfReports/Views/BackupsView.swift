@@ -329,23 +329,23 @@ struct BackupsView: View {
         let secrets = L("A Jamf Pro backup contains LDAP, SMTP and API-client configuration and scripts that can hold secrets.")
         switch choice.setting {
         case .allowed:
-            return L("Jamf Pro is backed up in this folder, which is \(choice.place). \(secrets)")
+            return L("Jamf Pro is backed up in this folder, which is \(choice.screenPlace). \(secrets)")
         case .declined:
-            return L("Jamf Pro is not backed up: this workspace is \(choice.place). \(secrets)")
+            return L("Jamf Pro is not backed up: this workspace is \(choice.screenPlace). \(secrets)")
         case .awaitingConfirmation:
             return L("Jamf Pro backups are turned on in config.yaml but wait for confirmation on this Mac, so they are skipped for now. Turn the switch on here to confirm. \(secrets)")
         case .configUnreadable:
-            return L("config.yaml could not be read; Jamf Pro is not backed up here (\(choice.place)). Fix the file in Config Doctor, then choose.")
+            return L("config.yaml could not be read; Jamf Pro is not backed up here (\(choice.screenPlace)). Fix the file in Config Doctor, then choose.")
         case .notChosen:
-            return L("Choose whether Jamf Pro is backed up in this folder, which is \(choice.place). \(secrets) Scheduled backups that already ran here continue for \(BackupMaintenance.graceRunsBeforeAsking) runs while you decide, then stop. A new workspace asks before its first backup.")
+            return L("Choose whether Jamf Pro is backed up in this folder, which is \(choice.screenPlace). \(secrets) Scheduled backups that already ran here continue for \(BackupMaintenance.graceRunsBeforeAsking) runs while you decide, then stop. A new workspace asks before its first backup.")
         }
     }
 
     private func protectChoiceSection(_ choice: ProtectBackup.SyncedStorageChoice) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(choice.allowed
-                 ? "Jamf Protect is backed up in this folder, which is \(choice.place). Its backups contain action configurations with request headers and data-forwarding settings."
-                 : "Jamf Protect is not backed up: this workspace is \(choice.place), and a Protect backup contains action configurations with request headers and data-forwarding settings.")
+                 ? "Jamf Protect is backed up in this folder, which is \(choice.screenPlace). Its backups contain action configurations with request headers and data-forwarding settings."
+                 : "Jamf Protect is not backed up: this workspace is \(choice.screenPlace), and a Protect backup contains action configurations with request headers and data-forwarding settings.")
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.secondary)
                 .fixedSize(horizontal: false, vertical: true)

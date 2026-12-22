@@ -134,9 +134,12 @@ final class ConfigNameDisplayClassTests: XCTestCase {
                 XCTAssertFalse(text.contains(needle), "\(file) prints a baseline name as it is: \(needle)")
             }
             // A surface deleted or reformatted would pass the absence checks alone.
+            // The Trends picker labels its names through `distinctDisplayTexts`, which cleans them
+            // as `displayText` does; its four surfaces read the label from the one local helper.
             let cleaned = file.hasSuffix("CompliancePostureView.swift")
                 ? text.components(separatedBy: "result.displayName").count - 1
-                : text.components(separatedBy: "ConfigSchema.displayText").count - 1
+                : (text.components(separatedBy: "label(name)").count - 1)
+                    + (text.components(separatedBy: "map(label)").count - 1)
             XCTAssertGreaterThanOrEqual(
                 cleaned, file.hasSuffix("CompliancePostureView.swift") ? 6 : 4,
                 "\(file) cleans the baseline name where it prints it")

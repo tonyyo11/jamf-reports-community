@@ -202,6 +202,10 @@ extension SourceTimingParser {
                 understood = parseResponse(line.dropFirst(4)).map { response($0) } != nil
             } else if line.hasPrefix("[resp body ") {
                 understood = parseBody(line).map { body($0) } != nil
+            } else if line.hasPrefix("no answer to ") {
+                understood = parseNotice(
+                    line.dropFirst("no answer to ".count), basePaths: basePaths, start: start
+                ).map { notice($0) } == true
             } else if line.hasPrefix("--- waited ") {
                 understood = parseWaited(line).map { wait($0) } != nil
             } else {
@@ -226,6 +230,24 @@ extension SourceTimingParser {
                 pageSize: request.pageSize, retry: request.retry))
             open.append(calls.count - 1)
             if open.count > Self.maxOpen { givenUp.append(open.removeFirst()) }
+        }
+
+        /// jamf-cli 1.40 sends a read again after its `--timeout` without printing another
+        /// request line, so the notice is what says the call was retried and how long it waited.
+        /// It names the method and the path without the query, so it counts for the one open
+        /// request with both. With none, or more than one (parallel reads of one path, or pages
+        /// of one list), no call can be told from the others and it is not attached: false, so
+        /// the line counts as unread and the retry is not silently lost.
+        private mutating func notice(_ notice: Notice) -> Bool {
+            bodyTarget = nil
+            let matches = open.filter {
+                calls[$0].method == notice.method && calls[$0].path == notice.path
+            }
+            guard matches.count == 1, let index = matches.first else { return false }
+            calls[index].retry = min((calls[index].retry ?? 0) + 1, maxRetry)
+            calls[index].retryWaitMs = min(
+                (calls[index].retryWaitMs ?? 0) + notice.silenceMs + notice.pauseMs, maxWaitMs)
+            return true
         }
 
         /// A response line carries no URL, so it is paired with the oldest request only while

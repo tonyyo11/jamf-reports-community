@@ -1140,16 +1140,21 @@ func configRefusalLine(_ error: Error) -> String {
 }
 
 /// The line for a workspace with no config.yaml. A profile with no folder at all is a mistyped
-/// `--profile`, which "restore a copy of the file" would send after a file that never existed.
-/// No path in either line: `check` output is pasted into issues, and the reason is the same one
-/// the screens and the run log give.
+/// `--profile`, which "restore a copy of the file" would send after a file that never existed,
+/// unless the workspaces folder itself is not there (`workspacesFolderIsMissing`): no spelling
+/// finds a workspace then. No path in any line: `check` output is pasted into issues, and the
+/// reason is the same one the screens and the run log give.
 func missingConfigLine(profile: String, workspace: URL) -> String {
     var isFolder: ObjCBool = false
     guard FileManager.default.fileExists(atPath: workspace.path, isDirectory: &isFolder),
           isFolder.boolValue
     else {
-        return "[error] No workspace for profile '\(ConfigSchema.displayText(profile))'; "
-            + "check the spelling of --profile"
+        let name = ConfigSchema.displayText(profile)
+        if ConfigDoctorService.workspacesFolderIsMissing(workspace: workspace) {
+            return "[error] The folder that holds the workspaces is not available, so there is "
+                + "no workspace for profile '\(name)' to check; check that its volume is mounted"
+        }
+        return "[error] No workspace for profile '\(name)'; check the spelling of --profile"
     }
     return configRefusalLine(
         ConfigLoader.LoadError.fileNotFound(workspace.appendingPathComponent("config.yaml")))
@@ -1183,8 +1188,10 @@ func runTreatAsShared(
     profile: String, apply: Bool, undo: Bool = false, appSupport: URL = AppSupport.directory()
 ) -> Int32 {
     // Its lines name the folders and hosts the pin would hold, so the mask knows this run's hosts
-    // and the other workspaces' names before the first one prints.
-    CheckMasker.shared.prepare(profile: profile)
+    // and the other workspaces' names before the first one prints, and leaves what config.yaml
+    // says readable: those values are what the list asks a person to review.
+    CheckMasker.shared.prepare(profile: profile, showingConfigValues: true)
+    let checkCommand = "jamf-reports check \(ProfileName.profileOption(profile))"
     guard ProfileService.isValid(profile), let workspace = ProfileService.workspaceURL(for: profile)
     else {
         checkLine("[error] No workspace for profile '\(ConfigSchema.displayText(profile))'",
@@ -1200,7 +1207,7 @@ func runTreatAsShared(
         shown = try SharedConfigPin.previewTreatAsShared(profile: profile, appSupport: appSupport)
     } catch {
         checkLine("[error] config.yaml cannot be read, so there is nothing to pin. "
-            + "`jamf-reports check --profile \(profile)` says why.", to: .standardError)
+            + "`\(checkCommand)` says why.", to: .standardError)
         return 1
     }
     guard let shown else {
@@ -1209,8 +1216,7 @@ func runTreatAsShared(
         // config.yaml is the file that cannot be read.
         if case .unreadable = SharedConfigPin.read(profile: profile, appSupport: appSupport) {
             checkLine("[error] This Mac's pin for \(ConfigSchema.displayText(profile)) cannot be "
-                + "read, so nothing was changed. `jamf-reports check --profile \(profile)` says "
-                + "why.", to: .standardError)
+                + "read, so nothing was changed. `\(checkCommand)` says why.", to: .standardError)
             return 1
         }
         checkLine("[ok] This Mac already pins \(ConfigSchema.displayText(profile)); nothing to do.")
@@ -1245,13 +1251,14 @@ private func runStopTreatingAsShared(
     profile: String, workspace: URL, apply: Bool, appSupport: URL
 ) -> Int32 {
     let name = ConfigSchema.displayText(profile)
+    let checkCommand = "jamf-reports check \(ProfileName.profileOption(profile))"
     let plan: SharedConfigPin.StopTreatingAsShared?
     do {
         plan = try SharedConfigPin.previewStopTreatingAsShared(
             profile: profile, appSupport: appSupport)
     } catch SharedConfigPin.ConfirmError.configUnreadable {
         checkLine("[error] config.yaml cannot be read, so what stopping would release cannot be "
-            + "listed and nothing was changed. `jamf-reports check --profile \(profile)` says why.",
+            + "listed and nothing was changed. `\(checkCommand)` says why.",
             to: .standardError)
         return 1
     } catch {

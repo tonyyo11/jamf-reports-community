@@ -806,7 +806,7 @@ final class HtmlReportLayoutTests: XCTestCase {
         let out = dataDir.deletingLastPathComponent().appendingPathComponent("r.pdf")
         try await ReportEngine.generatePDF(
             config: config, dataDir: dataDir, outputURL: out, workspace: WorkspaceID("prod"),
-            template: FullInstanceTemplate(), locateJamfCLI: { nil })
+            template: FullInstanceTemplate(), limits: .patient, locateJamfCLI: { nil })
         let document = try XCTUnwrap(PDFDocument(url: out))
         let text = document.string ?? ""
         XCTAssertTrue(text.contains("At a glance"), String(text.prefix(300)))

@@ -104,6 +104,7 @@ versions in this repository map to git tags.
 ### Changed
 - A run now ends partial (exit 7), not clean, when the newest audit or Platform audit snapshot is there but cannot be read: it holds `null`, is cut off, is not a list of findings, or was refused (too large, or no read permission). The Audit Summary tab is still written with the findings that could be read and the note that the audit or the Platform checks were not read, except that a refused main audit leaves no tab. An audit that was never collected still ends clean.
 
+- With jamf-cli 1.40 a collect read that times out is tried again by jamf-cli, up to two more times; short lookups (a device page, per-device scans, server-health and patch-definition reads) are not, so they report a timeout as before. Source timing counts those retries and times a retried call from its first request.
 - A collect, report, backup, health audit, group analysis or scheduled run now asks macOS not to put the Mac to sleep from idleness while it runs, and lets go when it ends (also when it fails or is stopped), so a run that starts while the Mac is awake is no longer cut short by it dozing off. The display may still sleep. This does not wake a sleeping Mac or stop a closed lid from sleeping it; the Scheduling wiki page shows how to schedule a wake with `pmset repeat`. `pmset -g assertions` lists the request while a run is going.
 - A run through a linked folder now says so in the run log, the schedule row and Config Doctor.
 - A run through a linked folder keeps its run record, and says the folder is linked in the run log, the schedule row and Config Doctor.
@@ -336,6 +337,27 @@ versions in this repository map to git tags.
 - A Jamf School device scan, a Security Cloud collect and the token check that could not reach the server were read as a rejected sign-in when jamf-cli reported the network failure only on its error output, so the next run did not try them again until Collect now. They are now an outage and are retried, and a dead run is called a sign-in rejection only when every call ended that way with no more specific cause.
 - Run History shows the log of a workspace whose folder is a link, instead of an empty one.
 - Show in Finder and Open Folder work for the run logs of a workspace whose folder is a link, instead of refusing them as outside the app's folders.
+- `jamf-reports check` and `check --json` now hide the same names the diagnostic bundle hides: the other jamf-cli logins a workspace names and the prefix its report files start with. A `profiles.jamf_pro` that is not the workspace's own name is hidden there, in the bundle and in run records too.
+- `jamf-reports treat-as-shared` shows the webhook and time-stamp authority hosts and the logins it asks you to review as config.yaml has them, not as placeholders. Your Mac user name and the other workspaces' names stay hidden.
+- The `jamf-reports check --profile` command that `treat-as-shared` suggests quotes a profile name that needs it, as the app's screens do.
+- `check`, `check --json`, `school-check` and `treat-as-shared` hide a Mac user name or a host in a profile name they refuse.
+- A finding's `id` in `check --json` keeps a name with a control character apart from one that contains the text of its escape (`\u001b`): a backslash in an id is now written twice.
+- The `profile` field of `jamf-reports check --json` is hidden like the text lines are, and a finding's `id` keeps its fixed words (`shared_config.drift`) when a login or file prefix in config.yaml spells one of them.
+- `jamf-reports check` and `school-check` say the workspaces folder is not available, and Config Doctor says the same, when a custom workspaces folder is on a volume that is not mounted; they told you to check the spelling of `--profile`.
+- Compliance Posture no longer tells you to configure a Compliance extension attribute beside the note that its mSCP baselines could not be read.
+- Extension Attributes shows attribute names without control characters and cut to length, as the other screens do.
+- The note under a score that counts only a few Macs reads "is of the 1 that was counted" or "judged" for one Mac, not "the 1 that were".
+- The shared-folder sentences in the consent dialog and Config Doctor name the kind of folder in your language.
+- The Spanish and Italian messages that say a folder is not used, and the other second-person texts beside them, use the formal register of the rest of the app.
+- A finding's `id` in `check --json` keeps its fixed words (`shared_config.drift`) whichever other workspace on this Mac is named like one. Only the name a finding is about, an extension attribute, security agent or baseline, is hidden in its `id`.
+- Two agents or baselines whose long names start the same no longer read the same once cut to length: the later one gets ` (2)`, in the Trends metric pickers and legend, the Overview cards, Present, the AI summary and the Config score pickers.
+- The German, Italian and Brazilian Portuguese texts about a workspace merge say "Arbeitsbereich", "spazio di lavoro" and "espaço de trabalho" like the rest of the app, and a few more Italian and Spanish lines that spoke to you informally use the formal register.
+- The Backups screen and Config Doctor name where a shared backup folder is ("in a shared workspace", "in a folder a sync tool manages", or a cloud service) in your language, as the other shared-folder sentences do.
+- A finding's `id` in `check --json` hides a name that starts with a combining mark, a zero-width joiner or a variation selector, and a name that matches another workspace only once those are removed, as the finding's title already did.
+- `jamf-reports check` hides the Mac name Dropbox puts in the name of a sync-conflict copy.
+- The Config score's agent picker numbers two look-alike agents ` (2)` in the same order as the Trends and Overview labels, so one agent never has two labels.
+- In `check --json`, the placeholder that hides a name in a finding's `id` is new on every run, so two outputs shared apart cannot be matched to one name; the wiki's Command Line page says so.
+- A few more Italian hints and one Spanish notice that spoke to you informally ("Scrivilo", "Impostalo", "lo confirmes") now use the impersonal Italian and formal Spanish of the rest of the app.
 - Shared logs hide the whole profile name on a plan line, even one that contains the line's own words.
 - Adding a workspace under a linked workspaces folder now says why it cannot and where to choose another folder.
 - A report saved under another of its names (`computers-list`, `device_compliance`, `inventory_summary`, the patch and update failure scans) is now read from the same file by the daily summary, the workbook, the HTML report and the stale-recount, the newest across the names. Before, the HTML report could show an older failure list as current after a clean scan, and the summary could take a figure from an earlier day; a newest file that cannot be read is now said, not skipped for an older one.
@@ -814,6 +836,7 @@ versions in this repository map to git tags.
 - A Jamf Protect-only workspace this Mac set up stays in the workspace list when another Mac changes its `config.yaml` to one the app refuses (another Jamf Pro login, both Jamf Pro and Jamf School) or cannot read. Before, it dropped out of the list. A run of it is held or refused as before.
 - The question shown when you choose a synced folder for a workspace, and Config Doctor's note that everyone with folder access can read raw fleet data, now name the folder in your language (such as "a cloud-sync folder"). Before, that part stayed in English.
 - The record this Mac keeps of a shared workspace's confirmed settings is now saved so that only you can read it from its first byte, and two looks at a new workspace at the same time no longer write over each other's first record. Stop treating this workspace as shared removes only the record you were shown; if it changed since, it stays and the app says so.
+- A PDF export that ran past its time limit could crash the app a little later: the print finished after the export had already given up and reported back to something that was gone. The export still fails with a timeout, the late finish is now handled, the temporary print file is removed whenever the print ends, and a file that cannot be removed is logged.
 
 ## [2.12.0] - 2026-11-23
 

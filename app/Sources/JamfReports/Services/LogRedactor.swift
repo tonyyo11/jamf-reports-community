@@ -346,8 +346,8 @@ enum LogRedactor {
         environment: EnvironmentProfiles? = nil
     ) -> [String] {
         let environment = environment ?? EnvironmentProfiles.read(workspace: profile)
-        // The MDM slot is the workspace's own name wherever anything runs, so it adds no seed;
-        // `isValid` caps a login's length.
+        // The MDM slot adds a seed only when it is not the workspace's own name
+        // (`seedLogins`); `isValid` caps a login's length.
         let logins = environment.seedLogins(workspace: profile).filter {
             $0.count >= 4 && !commonLogWords.contains($0.lowercased()) && ProfileService.isValid($0)
         }

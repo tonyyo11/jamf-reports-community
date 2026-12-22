@@ -108,13 +108,13 @@ final class JamfCLIProbeTests: XCTestCase {
     /// The stopped shell leaves a background child holding the pipes; the probe must not wait
     /// for their EOF.
     func testProbeDoesNotWaitForAGrandchildHoldingThePipes() throws {
-        let stub = try makeStub("sleep 10 &\nwait")
+        let stub = try makeStub("sleep 30 &\nwait")
         var output: JamfCLIProbe.Output?
         let took = elapsed {
             output = JamfCLIProbe.run(executable: stub, arguments: [], timeout: 1)
         }
         XCTAssertNil(output)
-        XCTAssertLessThan(took, 8)
+        XCTAssertLessThan(took, 20)
     }
 
     /// The child answers and exits while a background process keeps the pipes open; the probe

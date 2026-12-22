@@ -205,6 +205,8 @@ final class CheckCommandTerminalTests: XCTestCase {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent("check-missing-\(UUID().uuidString)")
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        // The workspaces folder is there: a profile folder missing from it is a spelling slip.
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
         let absent = root.appendingPathComponent("acmee", isDirectory: true)
         let none = missingConfigLine(profile: "acmee", workspace: absent)
         XCTAssertEqual(

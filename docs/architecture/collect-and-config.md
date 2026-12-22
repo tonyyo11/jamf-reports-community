@@ -724,6 +724,14 @@ after the last failure once two in a row timed out, and `planCollect` and
 `planSchoolCollect` (`timeoutHold:`) skip the kind until then with
 `CollectSkipReason.repeatedTimeouts` unless `force`, because the due check reads the last
 success only and a kind that never landed is otherwise due in every collect of its tier.
+**Retries and short limits (jamf-cli 1.40).** jamf-cli sends a read again after its own 120 s
+`--timeout` (two retries, 375 s for a request that never answers). A call the app stops sooner
+(`serverHealthTimeout`, `deviceCallTimeout`, `patchDefinitionTimeout`, `deviceDetailTimeout`, and
+the 60 s probes) runs with `JAMF_CLI_TIMEOUT_RETRIES=0`, so jamf-cli's own error at 120 s arrives
+first with its cause (`FailureCause.serverTimeoutMarker`); a collect kind and a backup keep the
+two retries. `CLIBridge.limiting(retriesFor:in:)` sets it from the child's limit, in
+`CLIBridge.run`, `runAndCapture` and `JamfCLIProbe`; a user's own `JAMF_CLI_TIMEOUT*` never
+reaches a child.
 **Slow sources last (2.12).** `collectOneKind` and the School loop record each attempt's
 seconds in `<kind>.took` (`StateFileStore.recordDuration`, `lastDuration(for:)`; best effort,
 outside the manifest). `ReportEngine.slowLast` moves the planned sources whose last attempt took

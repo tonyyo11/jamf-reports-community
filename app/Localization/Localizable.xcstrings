@@ -3039,7 +3039,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ usa già il profilo Platform API %@. Modificalo da Origini dati."
+            "value" : "%@ usa già il profilo Platform API %@. Modificarlo da Origini dati."
           }
         },
         "ja" : {
@@ -7760,7 +7760,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non è disponibile per questo workspace"
+            "value" : "%@ non è disponibile per questo spazio di lavoro"
           }
         },
         "ja" : {
@@ -13698,7 +13698,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Può indicare snapshot raccolti senza manifest o un manifest eliminato: esegui di nuovo la Raccolta per confermarlo. Se l’avviso persiste dopo una nuova raccolta, indaga come possibile manomissione."
+            "value" : "%@. Può indicare snapshot raccolti senza manifest o un manifest eliminato: eseguire di nuovo la Raccolta per confermarlo. Se l’avviso persiste dopo una nuova raccolta, indagare come possibile manomissione."
           }
         },
         "ja" : {
@@ -13738,7 +13738,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Possibile manomissione o degrado dei dati: indaga prima di fidarti di questi dati. Attiva “Richiedi manifest dello snapshot” (Config › Output › Cache di jamf-cli) per fermare la generazione dei report se si ripete."
+            "value" : "%@. Possibile manomissione o degrado dei dati: indagare prima di fidarsi di questi dati. Attivare “Richiedi manifest dello snapshot” (Config › Output › Cache di jamf-cli) per fermare la generazione dei report se si ripete."
           }
         },
         "ja" : {
@@ -22715,6 +22715,52 @@
         }
       }
     },
+    "%lld of %lld Macs could not be judged for %@, so %@ is of the %lld that was judged" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Macs konnten für %3$@ nicht beurteilt werden, daher gilt %4$@ für %5$lld Mac, der beurteilt wurde"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Macs could not be judged for %3$@, so %4$@ is of the %5$lld that was judged"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Mac no se pudieron evaluar para %3$@, por lo que %4$@ corresponde al %5$lld que sí se evaluó"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac sur %2$lld n’ont pas pu être évalués pour %3$@ : %4$@ porte donc sur le %5$lld qui l’a été"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld su %2$lld Mac non hanno potuto essere valutati per %3$@, quindi %4$@ riguarda il %5$lld che lo è stato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld台のMacのうち%1$lld台は%3$@を評価できなかったため、%4$@は評価できた%5$lld台のものです"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Macs não puderam ser avaliados para %3$@, então %4$@ é do %5$lld que foi avaliado"
+          }
+        }
+      }
+    },
     "%lld of %lld Macs could not be judged for %@, so %@ is of the %lld that were judged" : {
       "localizations" : {
         "de" : {
@@ -22757,6 +22803,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld de %2$lld Macs não puderam ser avaliados para %3$@, então %4$@ é dos %5$lld que foram avaliados"
+          }
+        }
+      }
+    },
+    "%lld of %lld Macs did not report %@, so %@ is of the %lld that was counted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Macs haben %3$@ nicht gemeldet, daher gilt %4$@ für %5$lld gezählten Mac"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Macs did not report %3$@, so %4$@ is of the %5$lld that was counted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Mac no informaron de %3$@, por lo que %4$@ corresponde al %5$lld que se contó"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac sur %2$lld n’ont pas signalé %3$@ : %4$@ porte donc sur le %5$lld qui a été compté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld su %2$lld Mac non hanno riportato %3$@, quindi %4$@ riguarda il %5$lld conteggiato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld台のMacのうち%1$lld台が%3$@を報告しなかったため、%4$@は集計対象の%5$lld台のものです"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Macs não reportaram %3$@, então %4$@ é do %5$lld que foi contado"
           }
         }
       }
@@ -34113,7 +34205,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un Mac que comparte este espacio de trabajo editó config.yaml, o se editó aquí. Hasta que lo confirmes, cada pantalla, informe y ejecución en este Mac usa el valor seguro de cada clave (carpeta Generated Reports del espacio de trabajo, archivar en lugar de eliminar, sin envío de webhook, sin recopilación de Protect, sin recopilación de Platform API, sin logotipo, el archivo de historial junto al informe, sin marca de tiempo en el informe, nombres de cuenta eliminados de las instantáneas guardadas, el producto que este Mac fijó)."
+            "value" : "Un Mac que comparte este espacio de trabajo editó config.yaml, o se editó aquí. Hasta que lo confirme, cada pantalla, informe y ejecución en este Mac usa el valor seguro de cada clave (carpeta Generated Reports del espacio de trabajo, archivar en lugar de eliminar, sin envío de webhook, sin recopilación de Protect, sin recopilación de Platform API, sin logotipo, el archivo de historial junto al informe, sin marca de tiempo en el informe, nombres de cuenta eliminados de las instantáneas guardadas, el producto que este Mac fijó)."
           }
         },
         "fr" : {
@@ -35999,7 +36091,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Workspace-Zusammenführung in einer früheren Version der App hat Backups in diesen Workspace kopiert und ist auf halbem Weg stehen geblieben; diese versteckten Ordner hat sie hinterlassen. Die Taste verschiebt sie mit allen Dateien in einen neuen Ordner im zusammengeführten Ordner neben Ihren Workspaces, wo Sie sie prüfen und selbst löschen können."
+            "value" : "Eine Zusammenführung von Arbeitsbereichen in einer früheren Version der App hat Backups in diesen Arbeitsbereich kopiert und ist auf halbem Weg stehen geblieben; diese versteckten Ordner hat sie hinterlassen. Die Taste verschiebt sie mit allen Dateien in einen neuen Ordner im zusammengeführten Ordner neben Ihren Arbeitsbereichen, wo Sie sie prüfen und selbst löschen können."
           }
         },
         "es" : {
@@ -36017,7 +36109,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un’unione di workspace di una versione precedente dell’app ha copiato backup in questo workspace e si è fermata a metà; queste cartelle nascoste sono ciò che ha lasciato. Il pulsante le sposta, con tutti i file, in una nuova cartella dentro la cartella unita accanto ai tuoi workspace, dove puoi controllarle ed eliminarle tu stesso."
+            "value" : "Un’unione di spazi di lavoro di una versione precedente dell’app ha copiato backup in questo spazio di lavoro e si è fermata a metà; queste cartelle nascoste sono ciò che ha lasciato. Il pulsante le sposta, con tutti i file, in una nuova cartella dentro la cartella unita accanto ai propri spazi di lavoro, dove è possibile controllarle ed eliminarle manualmente."
           }
         },
         "ja" : {
@@ -36029,7 +36121,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uma mesclagem de workspaces de uma versão anterior do app copiou backups para este workspace e parou no meio; estas pastas ocultas são o que ela deixou. O botão as move, com todos os arquivos, para uma nova pasta dentro da pasta mesclada ao lado dos seus workspaces, onde você pode verificá-las e excluí-las por conta própria."
+            "value" : "Uma mesclagem de espaços de trabalho de uma versão anterior do app copiou backups para este espaço de trabalho e parou no meio; estas pastas ocultas são o que ela deixou. O botão as move, com todos os arquivos, para uma nova pasta dentro da pasta mesclada ao lado dos seus espaços de trabalho, onde você pode verificá-las e excluí-las por conta própria."
           }
         }
       }
@@ -51305,6 +51397,46 @@
         }
       }
     },
+    "Check that the volume it is on is mounted, then run Config Doctor again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen Sie, ob das Volume, auf dem er liegt, eingehängt ist, und führen Sie Config Doctor dann erneut aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compruebe que el volumen en el que está se haya montado y vuelva a ejecutar Config Doctor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez que le volume qui le contient est monté, puis relancez Config Doctor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificare che il volume su cui si trova sia montato, quindi eseguire di nuovo Config Doctor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダがあるボリュームがマウントされていることを確認してから、もう一度 Config Doctor を実行してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifique se o volume em que ela está foi montado e execute o Config Doctor novamente."
+          }
+        }
+      }
+    },
     "Check the EA type or the source column — bad values become No Data." : {
       "localizations" : {
         "de" : {
@@ -59091,7 +59223,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connettiti a Jamf"
+            "value" : "Connetti a Jamf"
           }
         },
         "ja" : {
@@ -63724,7 +63856,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de Jamf Protect: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de Jamf Protect: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -63736,7 +63868,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot di Jamf Protect: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot di Jamf Protect: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -63884,7 +64016,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de blueprints: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de blueprints: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -63896,7 +64028,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot dei blueprint: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot dei blueprint: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -64044,7 +64176,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de referencias de control: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de referencias de control: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -64056,7 +64188,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot dei benchmark di conformità: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot dei benchmark di conformità: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -64204,7 +64336,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de cumplimiento: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de cumplimiento: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -64216,7 +64348,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot di conformità: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot di conformità: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -64364,7 +64496,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de los atributos de extensión: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de los atributos de extensión: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -64376,7 +64508,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot degli attributi di estensione: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot degli attributi di estensione: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -64524,7 +64656,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de grupos: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de grupos: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -64536,7 +64668,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot dei gruppi: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot dei gruppi: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -64684,7 +64816,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de políticas o perfiles: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de políticas o perfiles: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -64696,7 +64828,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot delle policy o dei profili: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot delle policy o dei profili: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -64844,7 +64976,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de seguridad: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de seguridad: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -64856,7 +64988,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot di sicurezza: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot di sicurezza: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -86898,7 +87030,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Torna alla prima schermata e scegli un altro modo per connetterti"
+            "value" : "Tornare alla prima schermata e scegliere un altro modo per connettersi"
           }
         },
         "ja" : {
@@ -103362,7 +103494,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Managed Software Update Plans è disattivato in Jamf Pro; attivalo oppure disattiva questa fonte in Data Sources"
+            "value" : "Managed Software Update Plans è disattivato in Jamf Pro; attivarlo oppure disattivare questa fonte in Data Sources"
           }
         },
         "ja" : {
@@ -121018,7 +121150,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es wird nichts gelöscht. Die Ordner werden in einen neuen Ordner im zusammengeführten Ordner neben Ihren Workspaces verschoben; der führende Punkt wird vom Namen entfernt, damit der Finder sie anzeigt. Ein Ordner, der sich nicht verschieben lässt, bleibt, wo er ist, und die Zeile listet ihn weiter auf."
+            "value" : "Es wird nichts gelöscht. Die Ordner werden in einen neuen Ordner im zusammengeführten Ordner neben Ihren Arbeitsbereichen verschoben; der führende Punkt wird vom Namen entfernt, damit der Finder sie anzeigt. Ein Ordner, der sich nicht verschieben lässt, bleibt, wo er ist, und die Zeile listet ihn weiter auf."
           }
         },
         "es" : {
@@ -121036,7 +121168,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non viene eliminato nulla. Le cartelle vengono spostate in una nuova cartella dentro la cartella unita accanto ai tuoi workspace, senza il punto iniziale nel nome così il Finder le mostra. Una cartella che non può essere spostata resta dove si trova e la riga continua a elencarla."
+            "value" : "Non viene eliminato nulla. Le cartelle vengono spostate in una nuova cartella dentro la cartella unita accanto ai propri spazi di lavoro, senza il punto iniziale nel nome così il Finder le mostra. Una cartella che non può essere spostata resta dove si trova e la riga continua a elencarla."
           }
         },
         "ja" : {
@@ -121048,7 +121180,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada é excluído. As pastas são movidas para uma nova pasta dentro da pasta mesclada ao lado dos seus workspaces, sem o ponto inicial de cada nome para que o Finder as liste. Uma pasta que não puder ser movida fica onde está e a linha continua a listá-la."
+            "value" : "Nada é excluído. As pastas são movidas para uma nova pasta dentro da pasta mesclada ao lado dos seus espaços de trabalho, sem o ponto inicial de cada nome para que o Finder as liste. Uma pasta que não puder ser movida fica onde está e a linha continua a listá-la."
           }
         }
       }
@@ -139643,7 +139775,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rimuovilo dall’elenco; non disattiva nulla."
+            "value" : "Rimuoverlo dall’elenco; non disattiva nulla."
           }
         },
         "ja" : {
@@ -139871,7 +140003,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elimina la lista de config.yaml y puntúa con los factores predeterminados."
+            "value" : "Elimine la lista de config.yaml y puntúe con los factores predeterminados."
           }
         },
         "fr" : {
@@ -151253,7 +151385,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Establece %@ en false, salvo que la política de almacenamiento de tu organización lo permita."
+            "value" : "Establezca %@ en false, salvo que la política de almacenamiento de su organización lo permita."
           }
         },
         "fr" : {
@@ -151265,7 +151397,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Imposta %@ su false, a meno che la policy di archiviazione della tua organizzazione non lo consenta."
+            "value" : "Impostare %@ su false, a meno che la policy di archiviazione della propria organizzazione non lo consenta."
           }
         },
         "ja" : {
@@ -151293,7 +151425,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Establece %@ en true solo si tus propias herramientas leen esos campos."
+            "value" : "Establezca %@ en true solo si sus propias herramientas leen esos campos."
           }
         },
         "fr" : {
@@ -151305,7 +151437,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Imposta %@ su true solo se i tuoi strumenti leggono quei campi."
+            "value" : "Impostare %@ su true solo se i propri strumenti leggono quei campi."
           }
         },
         "ja" : {
@@ -151539,7 +151671,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Indica un número entero de 1 a 100, o quita la clave para usar el valor predeterminado."
+            "value" : "Indique un número entero de 1 a 100, o quite la clave para usar el valor predeterminado."
           }
         },
         "fr" : {
@@ -151671,7 +151803,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostato dal profilo di configurazione della tua organizzazione"
+            "value" : "Impostato dal profilo di configurazione della propria organizzazione"
           }
         },
         "ja" : {
@@ -151951,7 +152083,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostalo su false per rimuoverli dai nuovi snapshot."
+            "value" : "Impostarlo su false per rimuoverli dai nuovi snapshot."
           }
         },
         "ja" : {
@@ -152031,7 +152163,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostalo su plain, guided o annotated, oppure sceglilo in Personalizza › Stile dei grafici."
+            "value" : "Impostarlo su plain, guided o annotated, oppure sceglierlo in Personalizza › Stile dei grafici."
           }
         },
         "ja" : {
@@ -152071,7 +152203,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostalo su standard o colour_blind_safe, oppure sceglilo in Personalizza › Stile dei grafici."
+            "value" : "Impostarlo su standard o colour_blind_safe, oppure sceglierlo in Personalizza › Stile dei grafici."
           }
         },
         "ja" : {
@@ -152579,7 +152711,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pon la advertencia igual o por debajo del valor crítico."
+            "value" : "Ponga la advertencia igual o por debajo del valor crítico."
           }
         },
         "fr" : {
@@ -157554,7 +157686,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è stato possibile creare alcuni fogli. Controlla il log di esecuzione per vedere quali sono falliti."
+            "value" : "Non è stato possibile creare alcuni fogli. Controllare il log di esecuzione per vedere quali sono falliti."
           }
         },
         "ja" : {
@@ -162905,7 +163037,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El perfil MDM ha caducado. Vuelve a inscribir el Mac."
+            "value" : "El perfil MDM ha caducado. Vuelva a inscribir el Mac."
           }
         },
         "fr" : {
@@ -163025,7 +163157,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El Mac no es compatible con MDM. Vuelve a inscribirlo."
+            "value" : "El Mac no es compatible con MDM. Vuelva a inscribirlo."
           }
         },
         "fr" : {
@@ -164751,7 +164883,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La copia no incluye la dirección de la autoridad de marcas de tiempo; vuelve a introducirla después de restaurar."
+            "value" : "La copia no incluye la dirección de la autoridad de marcas de tiempo; vuelva a introducirla después de restaurar."
           }
         },
         "fr" : {
@@ -164791,7 +164923,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La copia no incluye la URL del webhook ni la dirección de la autoridad de marcas de tiempo; vuelve a introducirlas después de restaurar."
+            "value" : "La copia no incluye la URL del webhook ni la dirección de la autoridad de marcas de tiempo; vuelva a introducirlas después de restaurar."
           }
         },
         "fr" : {
@@ -164831,7 +164963,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La copia no incluye la URL del webhook; vuelve a introducirla después de restaurar."
+            "value" : "La copia no incluye la URL del webhook; vuelva a introducirla después de restaurar."
           }
         },
         "fr" : {
@@ -165314,6 +165446,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A etapa final executa generate para o novo perfil e exibe a saída aqui."
+          }
+        }
+      }
+    },
+    "The folder that holds the workspaces is not available, so there is no workspace for profile '%@' to read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner mit den Arbeitsbereichen ist nicht verfügbar, daher kann kein Arbeitsbereich für das Profil „%@“ gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta que contiene los espacios de trabajo no está disponible, así que no se puede leer ningún espacio de trabajo para el perfil «%@»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier qui contient les espaces de travail n’est pas disponible : aucun espace de travail ne peut être lu pour le profil « %@ »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella che contiene gli spazi di lavoro non è disponibile, quindi non è possibile leggere alcuno spazio di lavoro per il profilo «%@»."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースを格納するフォルダが利用できないため、プロファイル「%@」のワークスペースを読み取れません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta que contém os espaços de trabalho não está disponível, então não é possível ler nenhum espaço de trabalho para o perfil “%@”."
           }
         }
       }
@@ -174236,7 +174408,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disattivalo rimuovendolo da collect_opt_in o con il suo interruttore in Origini dati."
+            "value" : "Disattivarlo rimuovendolo da collect_opt_in o con il suo interruttore in Origini dati."
           }
         },
         "ja" : {
@@ -174424,7 +174596,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desactiva fuentes con los interruptores de Data Sources."
+            "value" : "Desactive las fuentes con los interruptores de Fuentes de datos."
           }
         },
         "fr" : {
@@ -174796,7 +174968,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Due profili Platform raggiungono lo stesso Jamf Pro (%@). Aggiungi quello che vuoi dal foglio Aggiungi."
+            "value" : "Due profili Platform raggiungono lo stesso Jamf Pro (%@). Aggiungere quello desiderato dal foglio Aggiungi."
           }
         },
         "ja" : {
@@ -184034,7 +184206,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrivi ogni valore come testo, ad esempio “Pass” (racchiudi un numero tra virgolette), oppure rimuovilo."
+            "value" : "Scrivere ogni valore come testo, ad esempio “Pass” (racchiudere un numero tra virgolette), oppure rimuoverlo."
           }
         },
         "ja" : {
@@ -184074,7 +184246,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrivilo come #RRGGBB."
+            "value" : "Scriverlo come #RRGGBB."
           }
         },
         "ja" : {
@@ -184120,7 +184292,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrivilo come elenco di valori di testo."
+            "value" : "Scriverlo come elenco di valori di testo."
           }
         },
         "ja" : {
@@ -184160,7 +184332,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrivilo come righe key: value con rientro in config.yaml, oppure rimuovilo."
+            "value" : "Scriverlo come righe key: value con rientro in config.yaml, oppure rimuoverlo."
           }
         },
         "ja" : {
@@ -184200,7 +184372,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrivilo come key: value, oppure rimuovilo."
+            "value" : "Scriverlo come key: value, oppure rimuoverlo."
           }
         },
         "ja" : {
@@ -184360,7 +184532,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrivi il nome dell’agente esattamente come in security_agents, oppure sceglilo in Config > Punteggio."
+            "value" : "Scrivere il nome dell’agente esattamente come in security_agents, oppure sceglierlo in Config > Punteggio."
           }
         },
         "ja" : {
@@ -184880,7 +185052,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il profilo jamf-cli attivo non usa auth-method: platform. Connettiti con un’integrazione Jamf Account (Impostazioni › Aggiungi connessione, poi Platform API) oppure passa questo spazio di lavoro a un profilo Platform."
+            "value" : "Il profilo jamf-cli attivo non usa auth-method: platform. Connettersi con un’integrazione Jamf Account (Impostazioni › Aggiungi connessione, poi Platform API) oppure passare questo spazio di lavoro a un profilo Platform."
           }
         },
         "ja" : {
@@ -184920,7 +185092,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il tuo layout lo disattiva"
+            "value" : "Il layout in uso lo disattiva"
           }
         },
         "ja" : {
@@ -184960,7 +185132,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il tuo layout lo disattiva."
+            "value" : "Il layout in uso lo disattiva."
           }
         },
         "ja" : {
@@ -190424,6 +190596,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iPhones"
+          }
+        }
+      }
+    },
+    "in a folder a sync tool manages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in einem Ordner, den ein Synchronisierungstool verwaltet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en una carpeta que gestiona una herramienta de sincronización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dans un dossier géré par un outil de synchronisation"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in una cartella gestita da uno strumento di sincronizzazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期ツールが管理するフォルダ内"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "em uma pasta gerenciada por uma ferramenta de sincronização"
+          }
+        }
+      }
+    },
+    "in a shared workspace" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in einem geteilten Arbeitsbereich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en un espacio de trabajo compartido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dans un espace de travail partagé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in uno spazio di lavoro condiviso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有ワークスペース内"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "em um espaço de trabalho compartilhado"
           }
         }
       }
@@ -202628,6 +202880,46 @@
         }
       }
     },
+    "treated as shared while config.yaml cannot be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "als geteilt behandelt, solange config.yaml nicht gelesen werden kann"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tratado como compartido mientras no se pueda leer config.yaml"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "traité comme partagé tant que config.yaml est illisible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "trattato come condiviso finché config.yaml non è leggibile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlを読み取れない間は共有として扱われている状態"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tratado como compartilhado enquanto config.yaml não puder ser lido"
+          }
+        }
+      }
+    },
     "trending up" : {
       "localizations" : {
         "de" : {
@@ -203642,7 +203934,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "workspace init terminou com exit %d"
+            "value" : "workspace init terminou com o código %d"
           }
         }
       }
