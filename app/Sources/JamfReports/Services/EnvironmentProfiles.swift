@@ -105,10 +105,21 @@ struct EnvironmentProfiles: Equatable, Sendable {
     /// are read too (none when it is not UTF-8, over the size limit or a link). A diagnostic
     /// bundle made to debug that file is the one that must hide them.
     func seedLogins(workspace: String) -> [String] {
-        let typed = pins(of: workspace).flatMap {
-            [$0.protectProfile, $0.platformProfile, $0.securityCloudProfile]
+        seedLoginProducts(workspace: workspace).map(\.login)
+    }
+
+    /// `seedLogins` with the product each login serves, as a run record's placeholder names it.
+    func seedLoginProducts(workspace: String) -> [(login: String, product: String)] {
+        let connected: [(String?, String)] = [
+            (platform, "PLATFORM"), (protect, "PROTECT"),
+            (securityCloud, "SECURITY_CLOUD"), (foreignSchool, "SCHOOL"),
+        ]
+        let typed = pins(of: workspace).flatMap { pin in
+            [(pin.platformProfile, "PLATFORM"), (pin.protectProfile, "PROTECT"),
+             (pin.securityCloudProfile, "SECURITY_CLOUD")]
         }
-        return connectedProfiles + typed.filter { !$0.isEmpty }
+        return connected.compactMap { login, product in login.map { (login: $0, product: product) } }
+            + typed.filter { !$0.0.isEmpty }.map { (login: $0.0, product: $0.1) }
     }
 
     private func pins(of workspace: String) -> [SharedConfigPin] {

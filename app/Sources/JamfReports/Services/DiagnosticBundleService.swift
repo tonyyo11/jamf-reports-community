@@ -58,6 +58,7 @@ final class DiagnosticRedactor {
     private var scopeIDRegex: NSRegularExpression?
     private var serverHostRegex: NSRegularExpression?
     private var workspaceNameRegex: NSRegularExpression?
+    private var loginRules: [RunRecordLogins] = []
 
     private let secretPatterns: [(NSRegularExpression, String)]
     private let hostnameURLRE: NSRegularExpression
@@ -247,7 +248,8 @@ final class DiagnosticRedactor {
         // plan lines go first, so a name a seed also holds gets the one placeholder.
         out = redactPlanLogins(in: out)
         out = redactWorkspaceNames(in: out)
-        return out
+        // What the name seeds leave: a login too short to seed, or one that is a log word.
+        return loginRules.reduce(out) { $1.hiding(inText: $0) }
     }
 
     /// The two run-log lines that print a login, whatever its length or whether anything seeds
@@ -346,6 +348,11 @@ final class DiagnosticRedactor {
     /// Registers the workspace's profile name, as typed and as the app writes it in folder,
     /// label and file names. It is often the organisation's name, so it is removed wherever it
     /// appears, file names included.
+    /// The login rules a run record is written with, for text that did not pass through one.
+    func seedLoginRules(_ rules: [RunRecordLogins]) {
+        loginRules = rules
+    }
+
     func seedWorkspaceNames(_ names: [String]) {
         // A workspace name is often the organisation's, and short ones ("IT") are common.
         workspaceNameRegex = Self.boundedLiteralRegex(names, minLength: 2)
@@ -940,6 +947,7 @@ enum DiagnosticBundleService {
             redactor?.seedWorkspaceNames(
                 [sources.workspaceName, profileSlug]
                     + LogRedactor.workspaceNameSeeds(profiles: [sources.cliProfile]))
+            redactor?.seedLoginRules([RunRecordLogins(profile: sources.cliProfile)])
         }
 
         let entries = try stageFiles(

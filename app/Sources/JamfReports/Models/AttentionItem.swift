@@ -68,13 +68,9 @@ struct AttentionItem: Codable, Sendable, Equatable {
         return item
     }
 
-    /// Redacted as Run History's shared text is, with the connected logins a run record hides,
-    /// any URL removed and the length capped.
+    /// Redacted as Run History's shared text is, any URL removed and the length capped.
     static func sanitized(_ text: String, profile: String) -> String {
-        let shared = LogRedactor.redactedForSharing(text, profile: profile)
-        let hidden = ProfileService.workspaceURL(for: profile)
-            .map { RunRecordLogins(workspace: $0).hiding(in: shared) } ?? shared
-        let flat = hidden
+        let flat = LogRedactor.redactedForSharing(text, profile: profile)
             .replacingOccurrences(
                 of: #"[A-Za-z][A-Za-z0-9+.-]*://\S+"#, with: "<url>", options: .regularExpression)
             .replacingOccurrences(of: #"\p{Cc}"#, with: " ", options: .regularExpression)
