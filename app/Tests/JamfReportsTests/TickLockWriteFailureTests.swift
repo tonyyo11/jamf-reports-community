@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import JamfReports
 
@@ -47,5 +48,30 @@ final class TickLockWriteFailureTests: XCTestCase {
         let text = RunHistoryService.loadLog(run.logURL).map(\.text)
         XCTAssertTrue(
             text.contains { $0.contains("[error] tick: lock file not writable") }, "\(text)")
+    }
+
+    /// A lock folder that stays read-only is the same on every wake: one record for the day,
+    /// not one per wake, and a new one the next day.
+    func testAnUnwritableLockFileRecordsOncePerDayAcrossWakes() async throws {
+        let lock = TickLock(url: readOnlyDir.appendingPathComponent(".tick.lock"))
+        try XCTSkipIf(
+            lock.claim().kind != "writeFailed", "the directory is writable (running as root?)")
+        var parts = DateComponents()
+        parts.year = 2026; parts.month = 9; parts.day = 8; parts.hour = 10
+        let start = try XCTUnwrap(Calendar.current.date(from: parts))
+        let wake = Mutex(start)
+        var env = TickEnvironment(lock: lock)
+        env.clock = { wake.withLock { $0 } }
+
+        for step in 0..<8 {
+            wake.withLock { $0 = start.addingTimeInterval(Double(step) * 300) }
+            let exit = await runTick(arguments: ["--tick"], environment: env)
+            XCTAssertEqual(exit, 1)
+        }
+        XCTAssertEqual(RunHistoryService.list(profile: "alpha").count, 1)
+
+        wake.withLock { $0 = start.addingTimeInterval(86_400) }
+        _ = await runTick(arguments: ["--tick"], environment: env)
+        XCTAssertEqual(RunHistoryService.list(profile: "alpha").count, 2)
     }
 }

@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import JamfReports
 
@@ -36,6 +37,7 @@ final class RunTickTests: XCTestCase {
     }
 
     private func environment(
+        clock: @escaping @Sendable () -> Date? = { nil },
         heartbeatLimit: Duration = .seconds(60),
         perform: @escaping @Sendable (TickScheduler.DueRun) async -> ScheduleRunOutcome,
         exit: @escaping @Sendable (Int32) -> Void = { _ in }
@@ -53,7 +55,8 @@ final class RunTickTests: XCTestCase {
             blockedURL: root.appendingPathComponent(".tick.blocked"),
             stateURL: root.appendingPathComponent("tick-state.json"),
             markerDir: root.appendingPathComponent("run-now"), scheduleStore: store,
-            profiles: { [alpha, beta] }, policy: { AutomationPolicy() }, clock: { [now] in now },
+            profiles: { [alpha, beta] }, policy: { AutomationPolicy() },
+            clock: { [now] in clock() ?? now },
             summaryIsMissing: { _, _, _ in false }, perform: perform,
             heartbeatEvery: .milliseconds(10), heartbeatLimit: heartbeatLimit, exit: exit)
     }
@@ -304,6 +307,51 @@ final class RunTickTests: XCTestCase {
         XCTAssertTrue(text.contains { $0.hasPrefix("[error] tick: schedules.json cannot be read") },
                       "\(text)")
         XCTAssertFalse(text.contains { $0.contains(url.path) }, "no path in the record")
+    }
+
+    /// A store that stays unreadable overnight: the background item wakes every five minutes, and
+    /// each wake finds it unreadable. Run History, the schedules' status pills and the webhook
+    /// are what a repeated failure could fill, so each is read after the wakes.
+    func testAnUnreadableStoreAcrossWakesFillsNothingAndSendsNoCard() async throws {
+        WebhookCapture.start()
+        addTeardownBlock { WebhookCapture.stop() }
+        let wake = Mutex(now)
+        let env = try environment(clock: { wake.withLock { $0 } }, perform: { _ in
+            ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        for name in ["alpha", "beta"] {
+            try Data(("jamf_cli:\n  profile: \(name)\nnotify:\n  enabled: true\n"
+                + "  provider: teams\n  url: \"\(WebhookCapture.webhookURL)\"\n").utf8)
+                .write(to: root.appendingPathComponent("Jamf-Reports/\(name)/config.yaml"))
+        }
+        let url = env.scheduleStore.url
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o600], ofItemAtPath: url.path)
+        }
+
+        for step in 0..<12 {
+            wake.withLock { $0 = now.addingTimeInterval(Double(step) * 300) }
+            let exit = await runTick(arguments: ["--tick"], environment: env)
+            XCTAssertEqual(exit, 0)
+        }
+        for name in ["alpha", "beta"] {
+            XCTAssertEqual(RunHistoryService.list(profile: name).count, 1,
+                           "\(name): one record for the day, not one per wake")
+            XCTAssertEqual(
+                Set(RunHistoryService.newestFinishedRuns(profile: name).keys),
+                [AutomationHealth.tickerLabel], "\(name): no schedule's status is touched")
+        }
+        XCTAssertTrue(WebhookCapture.posted.isEmpty, "\(WebhookCapture.posted)")
+
+        // The next day is a new day: one more record, and no more.
+        for step in 0..<3 {
+            wake.withLock { $0 = now.addingTimeInterval(86_400 + Double(step) * 300) }
+            _ = await runTick(arguments: ["--tick"], environment: env)
+        }
+        XCTAssertEqual(RunHistoryService.list(profile: "alpha").count, 2)
+        XCTAssertTrue(WebhookCapture.posted.isEmpty, "\(WebhookCapture.posted)")
     }
 
     func testAHeldLockExitsQueuedKeepsTheMarkerAndRunsNothing() async throws {
