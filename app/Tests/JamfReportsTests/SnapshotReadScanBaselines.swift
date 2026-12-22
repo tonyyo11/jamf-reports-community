@@ -1,6 +1,6 @@
 // Per-file counts of the snapshot-read entry points that `SnapshotReadSeamScanTests` holds. A
 // count may fall; it may not rise, and a file missing here may not appear. The counts are a
-// snapshot taken at the rebase onto development (2026-12-22), so a site listed here has not
+// snapshot taken at the last rebase onto development (2026-12-22), so a site listed here has not
 // moved onto `SnapshotKindRow` yet; remove an entry when its last site goes.
 enum SnapshotReadScanBaselines {
     static let entryPoints: [String: Int] = [
@@ -10,7 +10,7 @@ enum SnapshotReadScanBaselines {
         "Engine/HtmlReport+FleetScope.swift": 3,
         "Engine/HtmlReport+Inputs.swift": 12,
         "Engine/HtmlReport+Sections.swift": 1,
-        "Engine/HtmlReport.swift": 6,
+        "Engine/HtmlReport.swift": 5,
         "Engine/JamfCLIDecoder.swift": 5,
         "Engine/PatchVelocityBuilder.swift": 1,
         "Engine/ReportEngine+ADEDevices.swift": 2,
@@ -44,7 +44,7 @@ enum SnapshotReadScanBaselines {
         "Services/DuplicateSerialService.swift": 2,
         "Services/EAParseHealthService.swift": 1,
         "Services/ExtensionAttributeService.swift": 5,
-        "Services/FileSystemHelpers.swift": 4,
+        "Services/FileSystemHelpers.swift": 3,
         "Services/FleetDeviceStore.swift": 2,
         "Services/GroupInventoryService.swift": 6,
         "Services/MDMCommandHealthService.swift": 2,
