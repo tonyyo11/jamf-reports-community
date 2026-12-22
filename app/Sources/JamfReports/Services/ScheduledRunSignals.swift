@@ -1120,7 +1120,10 @@ struct CLIRunSignals: Sendable {
     /// Close a `backup` run: the record line, the success card for a complete one, the failure
     /// card for a failed one, and the record's outcome, which it returns for the command's exit
     /// code. `code` is jamf-cli's own, passed through for a failure (`RunOutcome.backup`).
-    func finishBackup(code: Int32, keptNothing: Bool, failureDetail: String?) async -> RunOutcome {
+    func finishBackup(
+        code: Int32, keptNothing: Bool, failureDetail: String?,
+        failureCause: RunFailureCause? = nil
+    ) async -> RunOutcome {
         let outcome = RunOutcome.backup(
             code: code, keptNothing: keptNothing, incomplete: honesty.incomplete)
         let line: String
@@ -1142,7 +1145,7 @@ struct CLIRunSignals: Sendable {
                 config: config, profile: profile, mode: mode, artifact: nil, recorder: recorder,
                 now: startedAt)
         }
-        recorder?.finish(outcome: outcome, exitCode: code)
+        recorder?.finish(outcome: outcome, exitCode: code, failureCause: failureCause)
         if outcome == .failed {
             await ScheduledRunSignals.notifyScheduledRunFailure(
                 config: config, profile: profile, mode: mode,

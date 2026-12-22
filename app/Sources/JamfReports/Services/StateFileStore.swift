@@ -326,20 +326,36 @@ struct StateFileStore: Sendable {
     /// where it can be tested instead.
     ///
     /// Never throws: a state-write failure must not undo a snapshot already on
-    /// disk. The worst case is one redundant fetch next cycle.
+    /// disk. The worst case is one redundant fetch next cycle. A failed write is logged.
     func record(
         _ outcome: KindOutcome, report: String, at date: Date, cause: FailureCause? = nil
     ) {
+        func logged(_ what: String, _ write: () throws -> Void) -> Bool {
+            do {
+                try write()
+                return true
+            } catch {
+                AppLogger.collect.error(
+                    """
+                    state: \(what, privacy: .public) of \(report, privacy: .public) not written: \
+                    \(error.englishDescription, privacy: .private)
+                    """)
+                return false
+            }
+        }
         switch outcome {
         case .landed:
-            try? recordRun(report: report, at: date)
+            _ = logged("run") { try recordRun(report: report, at: date) }
             clearFailures(report: report)
         case .failed(let exitCode):
-            try? recordFailure(
-                report: report, at: date, exitCode: exitCode, timedOut: cause?.isTimeout)
+            _ = logged("failure") {
+                try recordFailure(
+                    report: report, at: date, exitCode: exitCode, timedOut: cause?.isTimeout)
+            }
             // A cause left from an earlier failure would mislabel this one: it goes when there is
             // no new cause and when the new one could not be written.
-            if let cause, (try? writeCause(cause, report: report, at: date)) != nil { return }
+            if let cause,
+               logged("cause", { try writeCause(cause, report: report, at: date) }) { return }
             try? FileManager.default.removeItem(at: causeURL(for: report))
         }
     }

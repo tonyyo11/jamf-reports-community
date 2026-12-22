@@ -125,6 +125,23 @@ final class ProBackupTests: XCTestCase {
 
     // MARK: - backup()
 
+    /// A `pro backup` that could not read its stored sign-in says the keychain is locked, not
+    /// that the network failed.
+    func test_backup_namesALockedKeychain() async throws {
+        let ctx = try makeContext(
+            config: nil, proError: "Error: reading keychain item jamf-cli/x: exit status 36")
+
+        let run = try await backup(ctx, label: "scheduled-t")
+
+        XCTAssertEqual(run.exit, 1)
+        XCTAssertTrue(
+            run.lines.contains { $0.hasPrefix("[error] Backup") && $0.contains("keychain") },
+            "\(run.lines)")
+        let recorded = try await CLIBridge().backupRun(
+            profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub) { _ in }
+        XCTAssertEqual(recorded.cause, .keychainLocked, "what the run record is given")
+    }
+
     func test_backup_localStorageNeedsNoKey() async throws {
         let ctx = try makeContext(config: nil)
         let run = try await backup(ctx, label: "scheduled-t")
@@ -1030,7 +1047,8 @@ final class ProBackupTests: XCTestCase {
     }
 
     private func makeContext(
-        config: String?, protectPartial: Bool = false, protectFailuresOnly: Bool = false
+        config: String?, protectPartial: Bool = false, protectFailuresOnly: Bool = false,
+        proError: String? = nil
     ) throws -> Context {
         let root = try tempDir()
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
@@ -1061,7 +1079,8 @@ final class ProBackupTests: XCTestCase {
         \(protectPartial ? "echo 'plans: boom' > \"$out/_failures.yaml\"; exit 7" : "")
         ;;
         *)
-        echo '{"a":1}' > "$out/computers.json"
+        \(proError.map { "echo '\($0)' >&2; exit 1" }
+            ?? "echo '{\"a\":1}' > \"$out/computers.json\"")
         ;;
         esac
         exit 0

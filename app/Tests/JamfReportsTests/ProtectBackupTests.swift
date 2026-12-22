@@ -7,7 +7,7 @@ import XCTest
 @MainActor
 final class ProtectBackupTests: XCTestCase {
 
-    private enum ProtectMode { case ok, partial, partialExit1, failed, hang, empty }
+    private enum ProtectMode { case ok, partial, partialExit1, failed, hang, empty, keychain }
 
     private let connectedConfig = """
     protect:
@@ -695,6 +695,28 @@ final class ProtectBackupTests: XCTestCase {
                       "\(lines.texts)")
     }
 
+    /// With no Jamf Pro, Protect is the whole backup, so its cause is the run's.
+    func test_backup_protectOnlyTimeoutIsTheRunsCause() async throws {
+        let ctx = try makeContext(config: schoolConfig, protect: .hang)
+        let run = try await CLIBridge().backupRun(
+            profile: ctx.profile, label: nil, protectTimeout: 1, _testExecutable: ctx.stub
+        ) { _ in }
+
+        XCTAssertEqual(run.cause, .timedOut)
+    }
+
+    func test_backup_protectOnlyLockedKeychainIsNamed() async throws {
+        let ctx = try makeContext(config: schoolConfig, protect: .keychain)
+        let lines = Lines()
+        let run = try await CLIBridge().backupRun(
+            profile: ctx.profile, label: nil, _testExecutable: ctx.stub
+        ) { lines.append($0) }
+
+        XCTAssertEqual(run.cause, .keychainLocked)
+        XCTAssertTrue(lines.texts.contains {
+            $0.hasPrefix("[error] Protect backup") && $0.contains("keychain") }, "\(lines.texts)")
+    }
+
     func test_backup_protectHasItsOwnTimeout() async throws {
         let ctx = try makeContext(config: connectedConfig, protect: .hang)
         let lines = Lines()
@@ -1045,6 +1067,8 @@ final class ProtectBackupTests: XCTestCase {
             protectBody = writeFiles + "\nexec /bin/sleep 30"
         case .empty:
             protectBody = "mkdir -p \"$out\"\nexit 0"
+        case .keychain:
+            protectBody = "echo 'Error: reading keychain item jamf-cli/x: exit status 36' >&2\nexit 1"
         }
         let script = """
         #!/bin/sh

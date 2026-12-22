@@ -164,7 +164,7 @@ final class CollectTimeoutTests: XCTestCase {
             // The run still lands nothing, so the outage guard ends it; that is not auth-dead.
         }
 
-        XCTAssertTrue(collector.texts.contains { $0.contains("auth check timed out") },
+        XCTAssertTrue(collector.texts.contains { $0.contains("auth check got no answer") },
                       "\(collector.texts)")
         XCTAssertTrue(collector.texts.contains { $0.contains("collecting update-device-failures") })
     }

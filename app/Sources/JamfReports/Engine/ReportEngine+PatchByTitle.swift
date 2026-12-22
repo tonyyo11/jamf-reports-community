@@ -65,26 +65,34 @@ extension ReportEngine {
         func say(_ level: CLIBridge.LogLevel, _ text: String) {
             onLine(.init(timestamp: Date(), level: level, text: text))
         }
-        func failed(_ exitCode: Int32, _ why: String) -> KindCollectResult {
+        // The record is classified on the stderr of the call that failed, not of an earlier one.
+        func failed(
+            _ exitCode: Int32, _ why: String, stderr: StderrSignalWatcher?
+        ) -> KindCollectResult {
             say(.warn, "[warn] \(kind) title by title: \(why) — not written")
+            let cause = walkFailureCause(exitCode, stderr: stderr)
             // After the report's timeout, a walk that failed some other way adds nothing. One
             // that timed out as well is a second timeout on the server's patch requests in
             // this run, so the hold starts now instead of after another run like it.
             if !afterReportTimeout || exitCode == CLIBridge.exitCodeTimedOut {
-                stateStore?.record(.failed(exitCode: exitCode), report: kind, at: collectStart)
+                stateStore?.record(
+                    .failed(exitCode: exitCode), report: kind, at: collectStart, cause: cause)
             }
             return KindCollectResult(
-                outcome: CollectOutcome(kind: kind, exitCode: exitCode), saved: false)
+                outcome: CollectOutcome(kind: kind, exitCode: exitCode, cause: cause?.kind),
+                saved: false)
         }
         let started = Date()
+        let listStderr = StderrSignalWatcher()
         let list = try? await bridge.runAndCapture(
             executable: bin, arguments: patchTitleListArguments(profile: profile),
             environment: CLIBridge.environmentForJamfCLI(), timeout: limits.timeout,
-            onLine: { _ in })
+            onLine: listStderr.forwarding(to: { _ in }))
         guard let (listExit, listData) = list, listExit == 0,
               let ids = patchTitleIDs(from: listData) else {
             let exit = list.map { FailureCause.exitCountingServerTimeout($0.0, stdout: $0.1) }
-            return failed(exit ?? launchFailureExitCode, "the title list did not answer")
+            return failed(
+                exit ?? launchFailureExitCode, "the title list did not answer", stderr: listStderr)
         }
         say(.info, "[info] \(kind): collecting \(ids.count) title(s) one at a time")
         let answers = await patchSummaries(
@@ -95,7 +103,8 @@ extension ReportEngine {
             return failed(
                 answers.stopExit ?? answers.lastFailure ?? 1,
                 answers.stopExit.map { "stopped (\(exitText($0)))" }
-                    ?? "\(ids.count - rows.count) of \(ids.count) titles did not answer")
+                    ?? "\(ids.count - rows.count) of \(ids.count) titles did not answer",
+                stderr: answers.failureStderr)
         }
         let data = try JSONSerialization.data(withJSONObject: rows, options: [.sortedKeys])
         do {
@@ -124,6 +133,17 @@ extension ReportEngine {
         return KindCollectResult(outcome: CollectOutcome(kind: kind, exitCode: 0), saved: true)
     }
 
+    /// The cause a per-title walk records when jamf-cli said it on stderr alone: only for an
+    /// exit that is not itself the server's answer (3 or 1).
+    static func walkFailureCause(_ exitCode: Int32, stderr: StderrSignalWatcher?) -> FailureCause? {
+        guard let stderr, exitCode == CLIBridge.exitCodeUnauthorized || exitCode == 1,
+              stderr.sawUnreachableServer || stderr.sawKeychainLocked else { return nil }
+        return FailureCause.classify(
+            exitCode: exitCode, stdout: Data(),
+            sawKeychainLockedOnStderr: stderr.sawKeychainLocked,
+            sawUnreachableOnStderr: stderr.sawUnreachableServer)
+    }
+
     /// Exits every later title of a per-title walk would repeat (3, 5, 6, 8), so the walk stops
     /// at the first one: the patch summaries above and the release-date walk.
     static let repeatingTitleExits: Set<Int32> = [
@@ -137,6 +157,8 @@ extension ReportEngine {
         /// The exit that ended the walk early: three timeouts in a row, or 3, 5, 6 or 8, which
         /// every later title would repeat.
         var stopExit: Int32?
+        /// The stderr of the call whose exit is recorded: `stopExit`'s, else `lastFailure`'s.
+        var failureStderr: StderrSignalWatcher?
         var stoppedForRun = false
     }
 
@@ -150,10 +172,11 @@ extension ReportEngine {
         var timeoutStreak = 0
         let stop = runStop
         let repeating = repeatingTitleExits
-        await withTaskGroup(of: (String, Int32, Data).self) { group in
+        typealias Answer = (String, Int32, Data, StderrSignalWatcher)
+        await withTaskGroup(of: Answer.self) { group in
             var inFlight = 0
-            func take(_ done: (String, Int32, Data)) {
-                let (id, rawExit, data) = done
+            func take(_ done: Answer) {
+                let (id, rawExit, data, stderr) = done
                 let exit = FailureCause.exitCountingServerTimeout(rawExit, stdout: data)
                 timeoutStreak = exit == CLIBridge.exitCodeTimedOut ? timeoutStreak + 1 : 0
                 if exit == 0, let object = try? JSONSerialization.jsonObject(with: data),
@@ -164,6 +187,7 @@ extension ReportEngine {
                     return
                 }
                 answers.lastFailure = exit == 0 ? 1 : exit
+                if answers.stopExit == nil { answers.failureStderr = stderr }
                 if answers.stopExit == nil,
                    repeating.contains(exit) || timeoutStreak >= limits.stopAfterTimeouts {
                     answers.stopExit = exit
@@ -178,12 +202,13 @@ extension ReportEngine {
                 if stop?() != nil { answers.stoppedForRun = true; break }
                 inFlight += 1
                 group.addTask {
+                    let stderr = StderrSignalWatcher()
                     let result = try? await bridge.runAndCapture(
                         executable: bin,
                         arguments: patchSummaryArguments(profile: profile, titleId: id),
                         environment: CLIBridge.environmentForJamfCLI(), timeout: limits.timeout,
-                        onLine: { _ in })
-                    return (id, result?.0 ?? launchFailureExitCode, result?.1 ?? Data())
+                        onLine: stderr.forwarding(to: { _ in }))
+                    return (id, result?.0 ?? launchFailureExitCode, result?.1 ?? Data(), stderr)
                 }
             }
             for await done in group { take(done) }

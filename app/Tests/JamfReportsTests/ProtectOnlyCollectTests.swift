@@ -148,6 +148,51 @@ final class ProtectOnlyCollectTests: XCTestCase {
         XCTAssertEqual(cause, .credentialsRejected)
     }
 
+    /// A failure record that cannot be written leaves its kind out of the store; the verdict
+    /// still counts what the run saw, so one unreachable call keeps the outage.
+    func testAFailureThatCannotBeRecordedStillCountsInTheVerdict() async throws {
+        let root = try makeRoot()
+        let unrecorded = try XCTUnwrap(protectKinds().first)
+        // The store refuses to write where a folder stands.
+        try FileManager.default.createDirectory(
+            at: try WorkspacePaths.stateDir(for: ws)
+                .appendingPathComponent("\(unrecorded).fail"),
+            withIntermediateDirectories: true)
+        let url = root.appendingPathComponent("stub-cli")
+        try """
+        #!/bin/sh
+        case " $* " in
+          *" protect overview "*) echo 'dial tcp: lookup protect.example: no such host' >&2 ;;
+        esac
+        exit 3
+
+        """.write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+
+        let cause = try await deadCause(stub: url)
+
+        XCTAssertEqual(cause, .outage)
+    }
+
+    /// An answer that is not JSON is no rejection, beside calls that were.
+    func testAnUnreadableProtectAnswerKeepsTheOutage() async throws {
+        let root = try makeRoot()
+        let url = root.appendingPathComponent("stub-cli")
+        try """
+        #!/bin/sh
+        case " $* " in
+          *" protect overview "*) printf 'not json'; exit 0 ;;
+        esac
+        exit 3
+
+        """.write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+
+        let cause = try await deadCause(stub: url)
+
+        XCTAssertEqual(cause, .outage)
+    }
+
     func testAProtectCollectThatCouldNotConnectIsStillAnOutage() async throws {
         let root = try makeRoot()
         let stub = try installStub(
@@ -175,56 +220,30 @@ final class ProtectOnlyCollectTests: XCTestCase {
         XCTAssertEqual(cause, .credentialsRejected)
     }
 
-    /// The verdict read back from the store, without a stub: a landed kind (even signature or
-    /// installer metadata) proves the login works, a launch failure has no exit code, and a
-    /// state folder that cannot be resolved says nothing.
-    func testTheVerdictReadBackFromTheStoreNeedsEveryRecordedFailureToBeARejection() throws {
-        _ = try makeRoot()
-        let stateDir = try WorkspacePaths.stateDir(for: ws)
-        let store = StateFileStore(directory: stateDir)
-        let kinds = protectKinds()
-        let bare = FailureCause(kind: .other, names: [], hint: nil, exitCode: 3)
-        for kind in kinds {
-            store.record(.failed(exitCode: 3), report: kind, at: .testNoon, cause: bare)
+    /// Every call that ran has to be a bare rejection: a landed kind (even signature or
+    /// installer metadata) proves the login works, and a launch failure or an outage is not a
+    /// rejection.
+    func testTheVerdictNeedsEveryAnswerToBeARejection() {
+        let rejected = ReportEngine.CollectOutcome(
+            kind: "protect-alerts", exitCode: 3, cause: .other)
+        func cause(
+            _ attempts: [ReportEngine.CollectOutcome], landed: [String] = []
+        ) -> ReportEngine.DeadRunCause {
+            ReportEngine.protectDeadRunCause(attempts: attempts, landed: landed)
         }
-        func cause(landed: [String] = [], dir: URL? = stateDir) -> ReportEngine.DeadRunCause {
-            ReportEngine.protectDeadRunCause(
-                profile: ws, stateDir: dir, landed: landed, since: .testNoon)
-        }
-        XCTAssertEqual(cause(), .credentialsRejected)
-        XCTAssertEqual(cause(landed: [ReportEngine.protectSignatureVersionsKind]), .outage)
-        XCTAssertEqual(cause(dir: nil), .outage)
-        store.record(.failed(exitCode: nil), report: kinds[1], at: .testNoon)
-        XCTAssertEqual(cause(), .outage, "a launch failure is not a rejected sign-in")
-        store.record(.failed(exitCode: 3), report: kinds[1], at: .testNoon, cause: bare)
-        XCTAssertEqual(cause(), .credentialsRejected)
-        store.record(.failed(exitCode: 3), report: kinds[1], at: .testNoon)
-        XCTAssertEqual(cause(), .outage, "an exit 3 whose cause was not kept may be an outage")
-        store.record(.failed(exitCode: 3), report: kinds[1], at: .testNoon, cause: bare)
-        let sameSecond = Date.testNoon.addingTimeInterval(0.4)
-        XCTAssertEqual(
-            ReportEngine.protectDeadRunCause(
-                profile: ws, stateDir: stateDir, landed: [], since: sameSecond),
-            .credentialsRejected, "the store floors a record to the second")
-    }
 
-    /// A record stamped after the run began is a peer's, or a clock's: this run's failures all
-    /// carry its own instant, so a later stamp on a kind that did not run is not part of it.
-    func testARecordStampedAfterTheRunIsNoPartOfItsVerdict() throws {
-        _ = try makeRoot()
-        let stateDir = try WorkspacePaths.stateDir(for: ws)
-        let store = StateFileStore(directory: stateDir)
-        let kinds = protectKinds()
-        let bare = FailureCause(kind: .other, names: [], hint: nil, exitCode: 3)
-        for kind in kinds.dropFirst() {
-            store.record(.failed(exitCode: 3), report: kind, at: .testNoon, cause: bare)
-        }
-        store.record(
-            .failed(exitCode: 1), report: kinds[0], at: Date.testNoon.addingTimeInterval(3_600))
+        XCTAssertEqual(cause([rejected]), .credentialsRejected)
         XCTAssertEqual(
-            ReportEngine.protectDeadRunCause(
-                profile: ws, stateDir: stateDir, landed: [], since: .testNoon),
-            .credentialsRejected)
+            cause([rejected], landed: [ReportEngine.protectSignatureVersionsKind]), .outage)
+        XCTAssertEqual(cause([]), .outage)
+        for other in [
+            ReportEngine.CollectOutcome(
+                kind: "protect-overview", exitCode: ReportEngine.launchFailureExitCode),
+            ReportEngine.CollectOutcome(
+                kind: "protect-overview", exitCode: 3, cause: .serverUnreachable),
+        ] {
+            XCTAssertEqual(cause([rejected, other]), .outage)
+        }
     }
 
     /// A Protect-only run that every call fails for want of permission names that, as a School
