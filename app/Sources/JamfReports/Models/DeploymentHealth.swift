@@ -273,7 +273,7 @@ extension DeploymentHealth {
             return .notSetUp
         }
         let kindDir = dataDir.appendingPathComponent(source.kind, isDirectory: true)
-        if FileManager.plantedNewestSnapshot(in: kindDir, fileExtension: "json") != nil {
+        if FileManager.isUnreadableSnapshotFolder(kindDir) {
             return .unreadable
         }
         guard let url = FileManager.newestJSONFile(in: kindDir) else {
@@ -397,7 +397,7 @@ extension DeploymentHealth {
         let kind = ReportEngine.patchTitleConfigurationsKind
         let failed = store.failures(report: kind) != nil
         let kindDir = dataDir.appendingPathComponent(kind, isDirectory: true)
-        if FileManager.plantedNewestSnapshot(in: kindDir, fileExtension: "json") != nil {
+        if FileManager.isUnreadableSnapshotFolder(kindDir) {
             return .unreadable
         }
         guard let url = FileManager.newestJSONFile(in: kindDir) else {

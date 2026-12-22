@@ -67,6 +67,9 @@ struct DuplicateSerialService: Sendable {
     /// `load(profile:)` over an explicit data directory, so tests need no workspace.
     static func load(dataDir dir: URL) -> Snapshot {
         let kindDir = dir.appendingPathComponent("duplicate-serials", isDirectory: true)
+        // A link, a plain file or a folder that cannot be listed where the kind folder should be
+        // is a read that did not happen, not a kind nobody collected.
+        if FileManager.isUnreadableSnapshotFolder(kindDir) { return .unreadable }
         return load(url: FileManager.newestJSONFile(in: kindDir))
     }
 
