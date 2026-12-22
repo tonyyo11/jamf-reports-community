@@ -848,6 +848,7 @@ versions in this repository map to git tags.
 - Adding, turning on or off, or removing a schedule while `schedules.json` is not valid data now tells you: the file is kept as `schedules.json.broken-<stamp>` and a new list is started, and the command prints that as a warning and the Schedules screen shows it in an alert. Before, the file was moved aside without a word.
 - The Run History record for a background item that cannot write its lock file or its state file names the file or the error's code and no folder of this Mac's.
 - An oversized file from an earlier day no longer makes a report, a chart or a history screen say that the newest data was refused. The run log names the skipped day's file, and a kind shows as refused only when its newest file is the oversized one.
+- A snapshot folder that is a link, a plain file, or cannot be listed is now named as not read in the report, the run log and Needs attention, and an older file beside it, or another spelling's file, no longer stands in for it.
 
 ## [2.12.0] - 2026-11-23
 

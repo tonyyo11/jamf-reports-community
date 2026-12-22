@@ -1,8 +1,10 @@
 import Foundation
 
 /// One snapshot kind and the policy every reader of it needs, so a reader asks the row instead of
-/// carrying its own `nullIsEmpty:` argument. Only the four Jamf Protect kinds have rows so far; a
-/// kind joins when its first reader moves onto `SnapshotRead`.
+/// carrying its own `nullIsEmpty:` argument. The four Jamf Protect kinds and the release dates
+/// have rows so far; a kind joins when its first reader moves onto `SnapshotRead`. A refusal of
+/// the kind's newest file is recorded under its name (`BoundedFile.refusalSentence`), as every
+/// tab loader's is, so a report that reads the same kind says it was not read.
 struct SnapshotKindRow: Sendable, Hashable {
     let name: String
     /// jamf-cli prints a saved `null`, not `[]`, for an empty list of this kind: `null` reads as
@@ -16,12 +18,16 @@ struct SnapshotKindRow: Sendable, Hashable {
     static let protectComputers = SnapshotKindRow(name: "protect-computers", nullIsEmpty: true)
     static let protectPlans = SnapshotKindRow(name: "protect-plans", nullIsEmpty: true)
     static let protect = [protectOverview, protectAlerts, protectComputers, protectPlans]
+    /// The merged release dates the app writes itself, so `null` is not an empty answer it knows;
+    /// it has always read as no rows, and still does.
+    static let patchReleaseDates = SnapshotKindRow(name: "patch-release-dates", nullIsEmpty: true)
 
-    /// The newest file of the kind in its own folder under `dataDir`, by the one picker rule.
-    /// Nil when nothing is there, and also for a plain file or an unlistable folder in the
-    /// picker's way, which `readNewest` reports as `.notRead`.
+    /// The newest file of the kind under `dataDir`, in its own folder or flat beside it, by the
+    /// one picker rule. Nil when nothing is there, and also for a kind folder the picker cannot
+    /// use (a link, a plain file, one that cannot be listed), which `readNewest` reports as
+    /// `.notRead`.
     func newestFile(in dataDir: URL) -> URL? {
-        FileManager.newestJSONFile(in: dataDir.appendingPathComponent(name, isDirectory: true))
+        FileManager.newestSnapshotURL(kind: name, in: dataDir)
     }
 
     /// The kind's newest file and what reading it gave. The file comes back with a failed read,
@@ -35,25 +41,32 @@ struct SnapshotKindRow: Sendable, Hashable {
     ) -> (file: URL?, read: SnapshotRead<[Row]>) {
         let file = newestFile(in: dataDir)
         if ServerHealth.newestIsPlanted(dataDir: dataDir, kind: name) {
+            BoundedFile.noteOtherRefusal(
+                kind: name,
+                reason: "its folder or its newest file is a link, a plain file or cannot be listed")
             AppLogger.event(
                 .collect, .error,
                 "\(name): the newest entry is a link, a plain file or an unlistable folder")
             return (nil, .notRead(.folderNotUsed))
         }
-        return (file, read(row, file: file))
+        return (file, read(row, file: file, inside: dataDir))
     }
 
-    /// Reads one picked file, `<data folder>/<kind>/<file>`: bounded, a link refused, `null`
+    /// Reads one picked file, `<data folder>/<kind>/<file>` or flat in the data folder (`root`
+    /// names it; a kind folder's own parent is the default): bounded, a link refused, `null`
     /// per `nullIsEmpty`. Nil, or a file that is gone (ENOENT), is `.notCollected`; any other
     /// read failure is `.unreadable` (a size refusal repeats, but the interim wording is the
     /// same); a file that does not decode as a list of `Row` is `.damaged`, named by its cleaned
     /// file name. The answer comes from the read's own error, not a second look at the path: a
     /// peer's link swapped in after the pick is `.unreadable`, not a missing file.
-    func read<Row: Decodable & Sendable>(_ row: Row.Type, file: URL?) -> SnapshotRead<[Row]> {
+    func read<Row: Decodable & Sendable>(
+        _ row: Row.Type, file: URL?, inside root: URL? = nil
+    ) -> SnapshotRead<[Row]> {
         guard let file else { return .notCollected }
-        let dataFolder = file.deletingLastPathComponent().deletingLastPathComponent()
+        let dataFolder = root
+            ?? file.deletingLastPathComponent().deletingLastPathComponent()
         let data: Data
-        switch BoundedFile.readLoggedResult(file, inside: dataFolder) {
+        switch BoundedFile.readNewestSnapshotResult(file, kind: [name], inside: dataFolder) {
         case .success(let bytes): data = bytes
         case .failure(.unreadable(ENOENT)): return .notCollected
         case .failure: return .notRead(.unreadable)
@@ -64,6 +77,7 @@ struct SnapshotKindRow: Sendable, Hashable {
         ) else {
             // The banner sends the reader to the log for the file's name.
             AppLogger.event(.collect, .error, "\(shown) not read: not a list of \(Row.self)")
+            BoundedFile.noteOtherRefusal(kind: name, reason: "not a list of rows")
             return .notRead(.damaged(shown))
         }
         return .value(rows)

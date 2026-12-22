@@ -890,26 +890,13 @@ extension HtmlReport {
     // MARK: - Protect helpers
 
     /// Load JSON for a Protect kind (e.g. `protect-alerts`) from `dataDir`.
-    /// Same algorithm as `loadJSON(kind:)`, parameterized for test callers. Empty when there is no
-    /// snapshot; nil when the newest file is there but cannot be read or parsed.
+    /// The shared picker's pick, parameterized for test callers. Empty when there is no
+    /// snapshot; nil when the newest file is there but cannot be read or parsed, and when its
+    /// kind folder is a link, a plain file or cannot be listed (the picker records that).
     private func loadProtectJSON(kind: String, dataDir: URL) -> [[String: Any]]? {
-        let fm = FileManager.default
-        let subdir = dataDir.appendingPathComponent(kind, isDirectory: true)
-        var candidates: [URL] = []
-        if let files = FileManager.snapshotFolderEntries(in: subdir) {
-            candidates = files.filter { $0.pathExtension == "json" }
+        guard let newest = CoreDashboard.newestSnapshot(names: [kind], dataDir: dataDir) else {
+            return BoundedFile.refusalSentence(forAnyOf: [kind]) == nil ? [] : nil
         }
-        if let files = try? fm.contentsOfDirectory(
-            at: dataDir,
-            includingPropertiesForKeys: [.contentModificationDateKey],
-            options: [.skipsHiddenFiles]
-        ) {
-            candidates += files.filter {
-                $0.pathExtension == "json" && $0.lastPathComponent.hasPrefix(kind + "_")
-            }
-        }
-        // Shared rule (filename stamp, manifest + conflict copies excluded).
-        guard let newest = FileManager.newestSnapshot(among: candidates) else { return [] }
         guard let data = BoundedFile.readNewestSnapshotLogged(
             newest, kind: [kind], inside: dataDir) else { return nil }
         guard let result = (try? JSONSerialization.jsonObject(

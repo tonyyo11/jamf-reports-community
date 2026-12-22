@@ -36,15 +36,11 @@ struct PatchReleaseDateService: Sendable {
 
     /// Returns the newest merged patch-release-dates snapshot from `dataDir`.
     /// Returns an empty array when none exists — normal pre-collect state. This is the loader's
-    /// pick, so a refusal that is not a size is recorded under its kind; the older files
-    /// `load(from:)` walks record nothing under it.
+    /// pick, so a refusal of the newest file, or a file that is not a list, is recorded under
+    /// its kind; the older files `load(from:)` walks record nothing under it. A link planted at
+    /// the newest stamp is refused there, so an older day does not stand in for it.
     static func load(dataDir: URL) -> [Row] {
-        // The shared picker keeps a link planted at the newest stamp, so it is refused here
-        // and an older day does not stand in for it.
-        guard let url = FileManager.newestSnapshotURL(kind: "patch-release-dates", in: dataDir)
-        else { return [] }
-        return rows(BoundedFile.readNewestSnapshotLogged(
-            url, kind: ["patch-release-dates"], inside: dataDir))
+        SnapshotKindRow.patchReleaseDates.readNewest(Row.self, in: dataDir).read.measured ?? []
     }
 
     /// One dated file, as the lookup's walk over the last days reads each. The newest file is

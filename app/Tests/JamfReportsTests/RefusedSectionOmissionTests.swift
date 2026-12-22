@@ -119,6 +119,22 @@ final class RefusedSectionOmissionTests: XCTestCase {
         XCTAssertFalse(html[pane].contains("None found"), "\(html[pane])")
     }
 
+    /// The Protect alerts section picks its file through the shared picker: `protect-alerts/` a
+    /// link and an older flat file beside it does not show that file's alerts as current.
+    func testProtectAlertsFromALinkedFolderDoNotFallBackToAnOlderFlatFile() throws {
+        let elsewhere = root.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: data.appendingPathComponent("protect-alerts"), withDestinationURL: elsewhere)
+        let alert = #"[{"status":"New","severity":"High","title":"older alert"}]"#
+        try Data(alert.utf8).write(
+            to: data.appendingPathComponent("protect-alerts_20261201T080000.json"))
+        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        let block = report.buildProtectAlerts(protectDataDir: data)
+        XCTAssertEqual(block.omission, "the newest protect-alerts file could not be read")
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["protect-alerts"])
+    }
+
     /// The overview can give the total while the security report was refused: the tiles hold no
     /// shares, and the block says why instead of showing them blank.
     func testSecurityControlsShownForATotalAloneSayTheReportWasRefused() throws {

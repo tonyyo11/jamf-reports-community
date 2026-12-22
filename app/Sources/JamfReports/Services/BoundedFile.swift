@@ -308,6 +308,19 @@ enum BoundedFile {
 
     private static let otherRefusals = Mutex<[String: OtherRefusal]>([:])
 
+    /// Files a refusal of the newest snapshot of `kind` that the read itself does not carry: a
+    /// kind folder the picker cannot use, or a file that is not a list of rows. `reason` is fixed
+    /// English words, as `Failure.refusalReason` is. True when the kind had no refusal yet.
+    @discardableResult
+    static func noteOtherRefusal(kind: String, reason: String) -> Bool {
+        let name = kind.replacingOccurrences(of: "_", with: "-")
+        return otherRefusals.withLock {
+            let isNew = $0[name] == nil
+            $0[name] = OtherRefusal(kind: name, reason: reason)
+            return isNew
+        }
+    }
+
     /// Every kind refused for another reason since `resetSizeRefusals`, by kind name.
     static var allOtherRefusals: [OtherRefusal] {
         otherRefusals.withLock { $0.values.sorted { $0.kind < $1.kind } }

@@ -15,7 +15,9 @@ final class ProtectReadStatePinTests: XCTestCase {
     ]
 
     private func dataDir() throws -> URL {
+        // The picker lists a kind folder by its real path, so the root is the real one too.
         let dir = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .resolvingSymlinksInPath()
             .appendingPathComponent("JRC-ProtectPin-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
