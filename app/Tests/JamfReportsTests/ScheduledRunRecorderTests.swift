@@ -320,10 +320,15 @@ final class ScheduledRunRecorderTests: XCTestCase {
     /// `automation` there is still refused, `WorkspaceConfinementTests`).
     func testALinkedWorkspaceRecordsInsideTheFolderItLeadsTo() throws {
         let target = try makeWorkspace()
-        let linked = FileManager.default.temporaryDirectory
-            .appendingPathComponent("recorder-link-\(UUID().uuidString)", isDirectory: true)
+        // Home-relative: the storage check reads a `Library/CloudStorage` path as a sync mount.
+        let home = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("jrc-recorder-\(UUID().uuidString)", isDirectory: true)
+        let shared = home.appendingPathComponent(
+            "Library/CloudStorage/OneDrive-JRCTest/Jamf-Reports", isDirectory: true)
+        try FileManager.default.createDirectory(at: shared, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: home) }
+        let linked = shared.appendingPathComponent("ws", isDirectory: true)
         try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: target)
-        addTeardownBlock { try? FileManager.default.removeItem(at: linked) }
 
         let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: linked, label: label))
         recorder.finish(outcome: .ok, exitCode: 0)

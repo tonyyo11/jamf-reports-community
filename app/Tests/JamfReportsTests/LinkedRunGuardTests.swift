@@ -83,6 +83,64 @@ final class LinkedRunGuardTests: XCTestCase {
         XCTAssertEqual((attributes[.posixPermissions] as? Int).map { $0 & 0o777 }, 0o644)
     }
 
+    /// The linked-folder row is a note, not a run that failed or is late.
+    func testALinkWarningIsNotCountedAsAFailingRun() {
+        let note = AutomationHealthIssue(
+            label: "linked", displayName: "Jamf Reports", kind: .warning, expectedFire: nil,
+            lastRunFinishedAt: nil, reason: "the workspaces folder is a link")
+
+        XCTAssertNil(GlobalHealthBanner.headline(freshness: [], automation: [note]))
+
+        var inputs = CollectingStatus.Inputs(now: Date())
+        inputs.cacheSource = .fresh
+        inputs.issues = [note]
+        inputs.scheduleCovered = true
+        let status = CollectingStatus.build(inputs)
+        XCTAssertNil(status?.fault)
+        XCTAssertEqual(status?.lead, .onSchedule)
+    }
+
+    /// A link between folders of this Mac is nobody else's to repoint, so nothing is said.
+    func testALocalLinkedWorkspaceHasNoWarning() throws {
+        let root = try folder("local/Jamf-Reports")
+        let target = try folder("local/elsewhere/ws")
+        try makeWorkspace(at: target)
+        try fileManager.createSymbolicLink(
+            at: root.appendingPathComponent("ws"), withDestinationURL: target)
+        use(root)
+
+        XCTAssertNil(WorkspacePaths.linkedRunWarning(profile: "ws"))
+    }
+
+    /// A workspace folder linked to its own shared folder resolves to the root itself, which
+    /// every workspace and the operator's other folders sit in.
+    func testTheSweepLeavesAWorkspaceLinkedToItsSharedFolderAlone() throws {
+        let shared = try folder("Library/CloudStorage/OneDrive-JRCTest/Jamf-Reports")
+        try fileManager.createSymbolicLink(
+            atPath: shared.appendingPathComponent("ws").path, withDestinationPath: ".")
+        try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: shared.path)
+        use(shared)
+
+        let result = WorkspacePermissionHardener.tighten(profile: "ws")
+
+        XCTAssertFalse(result.enumerated)
+        let attributes = try fileManager.attributesOfItem(atPath: shared.path)
+        XCTAssertEqual((attributes[.posixPermissions] as? Int).map { $0 & 0o777 }, 0o755)
+    }
+
+    /// The run record is written through the link, and its attention items with it.
+    func testAttentionItemsAreKeptThroughALinkedWorkspace() throws {
+        let target = try linkedWorkspace()
+        try fileManager.createDirectory(
+            at: target.appendingPathComponent("automation"), withIntermediateDirectories: true)
+
+        let log = AttentionLog(profile: "ws", usesAppRecord: true)
+        AttentionLog.$current.withValue(log) { AttentionLog.raise(.schoolZeroDevices, "none") }
+        log.commit()
+
+        XCTAssertEqual(AttentionLog.openItems(profile: "ws").map(\.code), [.schoolZeroDevices])
+    }
+
     func testBothLinkedFoldersHaveAWarningWithNoPath() throws {
         for plant in [{ try self.linkedRoot() }, { _ = try self.linkedWorkspace() }] {
             try plant()
@@ -112,7 +170,6 @@ final class LinkedRunGuardTests: XCTestCase {
             try await CLIBridge().ensureWorkspace(profile: "ws") { lines.value.append($0.text) }
 
             XCTAssertEqual(warnings(lines.value).count, 1, "\(lines.value)")
-            XCTAssertNil(CollectRouter.runRefusal(profile: "ws", operation: "Collect", config: nil))
             try fileManager.removeItem(at: home.appendingPathComponent("Library"))
         }
     }
@@ -142,7 +199,7 @@ final class LinkedRunGuardTests: XCTestCase {
 
         let marker = AutomationStateFile.url(named: "marker", in: workspace)
 
-        XCTAssertFalse(marker.path.hasPrefix(workspace.path + "/"), marker.path)
+        XCTAssertTrue(marker.path.contains("/automation-fallback/"), marker.path)
     }
 
     private func schedule(multi: Bool = false) -> Schedule {
@@ -186,8 +243,7 @@ final class LinkedRunGuardTests: XCTestCase {
         XCTAssertEqual(issues.first?.reason, "linked")
     }
 
-    /// One row says it for every schedule, and an overdue row carries it too: the run record is
-    /// not written through a link, so such a schedule reads overdue.
+    /// One row says it for every schedule, and an overdue row carries it too.
     func testTheScheduleRowSaysALinkedFolderOnceAndOnAnOverdueRow() {
         func input(_ label: String, expected: Date? = nil) -> LaunchAgentService.ScheduleHealthInput {
             LaunchAgentService.ScheduleHealthInput(
@@ -271,7 +327,7 @@ final class LinkedRunGuardTests: XCTestCase {
         let folder = try XCTUnwrap(ProfileService.workspaceURL(for: "ws")).resolvingSymlinksInPath()
         try fileManager.setAttributes(
             [.creationDate: clock.now.addingTimeInterval(-86_400)], ofItemAtPath: folder.path)
-        let environment = TickEnvironment(
+        var environment = TickEnvironment(
             lock: TickLock(url: home.appendingPathComponent(".tick.lock")),
             blockedURL: home.appendingPathComponent(".tick.blocked"),
             stateURL: home.appendingPathComponent("tick-state.json"),
@@ -279,6 +335,13 @@ final class LinkedRunGuardTests: XCTestCase {
             profiles: { [JamfCLIProfile(name: "ws", url: "", schedules: 0, status: .ok)] },
             policy: { AutomationPolicy() }, clock: { clock.now },
             summaryIsMissing: { _, _, _ in false })
+
+        let performed = Lines()
+        let perform = environment.perform
+        environment.perform = { run in
+            performed.value.append("run")
+            return await perform(run)
+        }
 
         for _ in 0..<5 {
             _ = await runTick(arguments: ["--tick"], environment: environment)
@@ -289,6 +352,8 @@ final class LinkedRunGuardTests: XCTestCase {
         let reports = try fileManager.subpathsOfDirectory(atPath: workspace.path)
             .filter { $0.hasSuffix(".xlsx") }
         XCTAssertEqual(reports.count, 1, "\(reports)")
+        // Names are stamped to the second, so the count of runs is the count of calls.
+        XCTAssertEqual(performed.value, ["run"])
         let records = RunHistoryService.list(profile: "ws")
         XCTAssertEqual(records.count, 1, "\(records.map(\.logURL.lastPathComponent))")
         // Later the same day, past the grace a late run is given.

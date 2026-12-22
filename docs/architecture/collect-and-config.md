@@ -634,8 +634,8 @@ The workspace's product is pinned too (`SharedConfigPin.Key.product`, the 25th k
 A run through a workspaces folder that is a link into shared storage, or a workspace folder
 linked inside a shared folder, says so and goes on (`WorkspacePaths.linkedRunWarning`), and its
 once-a-day state files stay in each Mac's Application Support, so each Mac may post its own
-alert card. The permission sweep skips a workspaces folder linked into shared storage
-(`ConfigService.rejectLinkedWorkspacesFolder`), as a config save there is refused.
+alert card. The permission sweep skips both cases (`WorkspacePermissionHardener.tighten`): a
+link there can be repointed, at the shared folder itself included.
 
 `collect` takes a `locateJamfCLI` seam so the whole collect body is reachable
 in tests; a stub must NOT be named `jamf-cli`, since `CLIBridge.codesignGate`

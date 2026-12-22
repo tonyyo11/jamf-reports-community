@@ -162,7 +162,7 @@ enum AutomationHealth {
                     profile: input.profile,
                     expectedFire: expected,
                     lastRunFinishedAt: input.lastRunFinishedAt,
-                    // A run through a linked folder writes no record, so it can read overdue.
+                    // A late row through a linked folder says where the runs write.
                     reason: input.warning
                 )
             }

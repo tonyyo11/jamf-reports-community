@@ -51,13 +51,9 @@ final class AttentionLog: Sendable {
     /// A scheduled run whose recorder could not open its log has no status file of its own, so the
     /// item goes into the one its label names (when `automation/` exists and the label is one
     /// this app wrote); the next run that records clears it.
-    static func raiseRunLogNotWritten(
-        workspace: URL, label: String,
-        isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
-    ) {
+    static func raiseRunLogNotWritten(workspace: URL, label: String) {
         guard LaunchAgentWriter.isValidLabel(label),
-              let folder = writableAutomationFolder(
-                  in: workspace, isSharedStorage: isSharedStorage) else { return }
+              let folder = existingAutomationFolder(in: workspace) else { return }
         current?.record(into: folder.appendingPathComponent("\(label)_status.json"), runLog: nil)
         raise(.runLogNotWritten, LK("This run could not write its run log."))
     }
@@ -85,14 +81,10 @@ final class AttentionLog: Sendable {
     }
 
     /// Writes this run's changes; nothing when there are none or nowhere to write them.
-    func commit(
-        now: Date = Date(),
-        isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
-    ) {
+    func commit(now: Date = Date()) {
         let (changes, record) = state.withLock { ($0.changes, $0.record) }
         guard !changes.isEmpty, let workspace = ProfileService.workspaceURL(for: profile),
-              let folder = Self.writableAutomationFolder(
-                  in: workspace, isSharedStorage: isSharedStorage) else { return }
+              let folder = Self.existingAutomationFolder(in: workspace) else { return }
         guard let target = record?.statusURL ?? (usesAppRecord
             ? folder.appendingPathComponent("\(WorkspaceStore.appCollectRunLabel)_status.json")
             : nil) else { return }
@@ -197,17 +189,6 @@ final class AttentionLog: Sendable {
                 \(error.englishDescription, privacy: .private)
                 """)
         }
-    }
-
-    /// `existingAutomationFolder` for a write: nil when `WorkspacePaths.rejectLinkedWorkspace`
-    /// refuses it (the workspace folder is a link that sits in shared storage), so the items are kept in memory only.
-    private static func writableAutomationFolder(
-        in workspace: URL, isSharedStorage: (URL) -> Bool
-    ) -> URL? {
-        guard (try? WorkspacePaths.rejectLinkedWorkspace(
-            workspace, operation: "attention items", isSharedStorage: isSharedStorage)) != nil
-        else { return nil }
-        return existingAutomationFolder(in: workspace)
     }
 
     /// `automation/` when it exists and is not a link; never created here.
