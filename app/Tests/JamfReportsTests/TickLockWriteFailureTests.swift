@@ -50,6 +50,22 @@ final class TickLockWriteFailureTests: XCTestCase {
             text.contains { $0.contains("[error] tick: lock file not writable") }, "\(text)")
     }
 
+    /// The record lands in every workspace's Run History, which can sit on shared storage, so it
+    /// names the file and no folder of this Mac's; the full path stays on stderr.
+    func testTheRunHistoryRecordNamesNoFolderOfThisMac() async throws {
+        let lock = TickLock(url: readOnlyDir.appendingPathComponent(".tick.lock"))
+        try XCTSkipIf(
+            lock.claim().kind != "writeFailed", "the directory is writable (running as root?)")
+
+        _ = await runTick(arguments: ["--tick"], environment: TickEnvironment(lock: lock))
+
+        let run = try XCTUnwrap(RunHistoryService.list(profile: "alpha").first)
+        let text = RunHistoryService.loadLog(run.logURL).map(\.text).joined(separator: "\n")
+        XCTAssertTrue(text.contains("lock file not writable (.tick.lock)"), text)
+        XCTAssertFalse(text.contains(readOnlyDir.path), text)
+        XCTAssertFalse(text.contains("jrc-tick-writefail"), text)
+    }
+
     /// A lock folder that stays read-only is the same on every wake: one record for the day,
     /// not one per wake, and a new one the next day.
     func testAnUnwritableLockFileRecordsOncePerDayAcrossWakes() async throws {

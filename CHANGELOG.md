@@ -846,6 +846,7 @@ versions in this repository map to git tags.
 - The sentence for a run stopped by a `config.yaml` that cannot be read no longer says the run stopped before it began, and the one for a refused folder no longer says nothing was written or blames `output.output_dir`: it says a folder the run uses was refused, and to check the workspace folder and the folders set in `config.yaml`.
 - A skipped daily catch-up no longer counts a day as recorded because an earlier day's status file is still there; it waits for the record's own line to be written.
 - Adding, turning on or off, or removing a schedule while `schedules.json` is not valid data now tells you: the file is kept as `schedules.json.broken-<stamp>` and a new list is started, and the command prints that as a warning and the Schedules screen shows it in an alert. Before, the file was moved aside without a word.
+- The Run History record for a background item that cannot write its lock file names the file and no folder of this Mac's.
 
 ## [2.12.0] - 2026-11-23
 
