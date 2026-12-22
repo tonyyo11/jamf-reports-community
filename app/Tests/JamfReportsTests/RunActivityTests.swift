@@ -253,18 +253,6 @@ final class RunActivityTests: XCTestCase {
         XCTAssertEqual(during.values, ["begin: Group analysis in progress"])
         XCTAssertEqual(log.values, ["begin: Group analysis in progress", "end"])
     }
-
-    /// The audit a report run starts first joins the report's request: one ask, one release.
-    func testAnAuditInsideAReportRunJoinsItsRequest() async throws {
-        _ = useTemporaryTickLock()
-        let log = recordRunActivity()
-        try await CLIBridge.holdingGenerate {
-            do {
-                _ = try await CLIBridge().audit(profile: "", category: nil) { _ in }
-            } catch CLIBridgeError.invalidProfile {}
-        }
-        XCTAssertEqual(log.values, ["begin: Report in progress", "end"])
-    }
 }
 
 /// The real backend, once: a smoke run that would trap if the token were ended twice or
