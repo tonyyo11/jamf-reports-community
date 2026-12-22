@@ -265,6 +265,14 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         XCTAssertTrue(text.contains("(a collect) and [abcdef] stay"), text)
     }
 
+    /// The classifier reads a marker in any case, so a login spelled so leaves it too.
+    func testAShortLoginLeavesAnUpperCaseMarker() throws {
+        let text = try record(
+            ["  [WARN] retry for WARN"], config: "profiles:\n  jamf_pro: ws-name\n  protect: WARN\n")
+
+        XCTAssertTrue(text.contains("  [WARN] retry for REDACTED_PROTECT_LOGIN"), text)
+    }
+
     /// A login spelled like a marker leaves every marker, wherever it stands on the line, and
     /// is still hidden where it is named.
     func testALoginNamedLikeAMarkerLeavesTheMarkers() throws {
@@ -313,6 +321,17 @@ final class RunRecordLoginRedactionTests: XCTestCase {
 
         XCTAssertTrue(text.contains("as REDACTED_PLATFORM_LOGIN"), text)
         XCTAssertFalse(text.contains(" eu"), text)
+    }
+
+    /// A long login of one product does not put that product's shorter logins ahead of another
+    /// product's longer one.
+    func testALoginInsideALongerOneOfAnotherProductWaitsItsTurn() {
+        let logins = RunRecordLogins(
+            logins: [("acme-protect-tenant-long-name", "PROTECT"), ("acme", "PROTECT"),
+                     ("acme eu", "PLATFORM")],
+            own: "ws-name")
+
+        XCTAssertEqual(logins.hiding(in: "[info] as acme eu"), "[info] as REDACTED_PLATFORM_LOGIN")
     }
 
     /// A pinned login that config.yaml no longer names is still the one this Mac uses.

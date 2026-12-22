@@ -34,6 +34,15 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertTrue(out.hasPrefix("started\n[partial] "), out)
         XCTAssertFalse(out.components(separatedBy: "[partial] ").last?.contains("partial") ?? true,
                        out)
+
+        // The classifier reads a marker in any case.
+        try Data(#"[{"computerName": "WARN"}]"#.utf8)
+            .write(to: data.appendingPathComponent("computers.json"))
+        let upper = DiagnosticRedactor()
+        upper.seedFromWorkspace(data)
+        let kept = upper.redactText("[WARN] WARN did not report")
+        XCTAssertTrue(kept.hasPrefix("[WARN] "), kept)
+        XCTAssertFalse(kept.dropFirst("[WARN] ".count).contains("WARN"), kept)
     }
 
     func testCredentialsRedactedEvenWithAllPIIOff() {

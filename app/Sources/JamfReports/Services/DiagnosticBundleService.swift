@@ -451,7 +451,7 @@ final class DiagnosticRedactor {
             let alternation = chunk.map { NSRegularExpression.escapedPattern(for: $0) }
                 .joined(separator: "|")
             // A device named like a log word leaves the `[marker]` a line starts with.
-            let pattern = "(?<![A-Za-z0-9])(?!(?<=^\\[)(?:" + Self.leadingMarkers + ")\\])"
+            let pattern = "(?<![A-Za-z0-9])(?!(?<=^\\[)(?i:" + Self.leadingMarkers + ")\\])"
                 + "(?:\(alternation))(?![A-Za-z0-9])"
             do {
                 let regex = try NSRegularExpression(
