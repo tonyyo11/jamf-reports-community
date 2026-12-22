@@ -202,7 +202,7 @@ enum FleetWorkbookEmitter {
         }
         if let png = ChartRenderer.donutChart(
             slices: slices, title: ConfigSchema.displayText(group.baseline),
-            footer: "Total devices: \(ExportText.count(b.total))") {
+            footer: ExportText.fleetBandsFooter(total: b.total)) {
             ws.insertImage(row: startRow, col: 3, data: png,
                            filename: "fleet-bands-\(ExportNaming.sanitize(group.baseline)).png",
                            description: "Donut chart of \(group.baseline) compliance bands.")

@@ -44,20 +44,19 @@ final class ExportCountTextTests: XCTestCase {
     }
 
     /// The engine's chart footers group their counts and say one rule or one Mac, as the rest.
-    func testTheChartFootersThatPrintACountGoThroughExportText() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
-        for (file, needles) in [
-            ("Engine/ReportEngine.swift", ["Total systems: \\(ExportText.count(",
-                                           "ExportText.counted(rc,", "ExportText.counted(noData,"]),
-            ("Services/FleetWorkbookEmitter.swift", ["Total devices: \\(ExportText.count("]),
-        ] {
-            let text = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
-            for needle in needles {
-                XCTAssertTrue(text.contains(needle), "\(file) lost its route through \(needle)")
-            }
-        }
+    func testTheChartFootersThatPrintACountGroupAndSayOne() {
+        XCTAssertEqual(ExportText.complianceDonutFooter(total: 12_345, ruleCount: 1),
+                       "Total systems: 12,345 · Baseline: 1 auditable rule")
+        XCTAssertEqual(ExportText.complianceDonutFooter(total: 1, ruleCount: 1_234),
+                       "Total systems: 1 · Baseline: 1,234 auditable rules")
+        XCTAssertEqual(ExportText.complianceDonutFooter(total: 800, ruleCount: nil),
+                       "Total systems: 800")
+        XCTAssertEqual(ExportText.fleetBandsFooter(total: 12_345), "Total devices: 12,345")
+        XCTAssertNil(ExportText.bandTrendNoDataNote(0))
+        XCTAssertEqual(ExportText.bandTrendNoDataNote(1),
+                       "Not shown: 1 Mac with no compliance data on the last day.")
+        XCTAssertEqual(ExportText.bandTrendNoDataNote(1_200),
+                       "Not shown: 1,200 Macs with no compliance data on the last day.")
     }
 
     /// A count in a chart's footnote groups digits in the export; the same sentence for a screen
