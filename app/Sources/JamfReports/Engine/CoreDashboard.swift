@@ -826,6 +826,10 @@ struct CoreDashboard: Sendable {
     /// refused it, as for a link, or it is not JSON, or it holds `null`), which the tab says;
     /// `noCachedData` when there is no file, which leaves the tab out.
     private func loadScan(names: [String]) throws -> Any? {
+        // A link or a plain file where the scan folder should be leaves no snapshot to cache, so
+        // the load below would say "no data" and leave the tab out.
+        let folders = names.map { dataDir.appendingPathComponent($0, isDirectory: true) }
+        if folders.contains(where: { FileManager.isUnreadableSnapshotFolder($0) }) { return nil }
         do { return try loadLatestJSON(names: names) } catch CoreDashboardError.noCachedData
             where newestSnapshotUnreadable(names: names) {
             return nil
@@ -848,7 +852,9 @@ struct CoreDashboard: Sendable {
         guard let envelope = (raw as? [[String: Any]])?.first ?? (raw as? [String: Any]) else {
             return false
         }
-        return envelope["error_devices"] != nil || envelope["failed_plans"] != nil
+        // As the decoder: a list that is `null` or a list of objects, not a string or a number.
+        let lists = ["error_devices", "failed_plans"].compactMap { envelope[$0] }
+        return !lists.isEmpty && lists.allSatisfy { $0 is NSNull || $0 is [[String: Any]] }
     }
 
     /// A failure-scan tab when the scan file is there but cannot be read: the title and the

@@ -194,6 +194,52 @@ final class WorkbookCapturedShapeTests: XCTestCase {
         XCTAssertFalse(CoreDashboard.isUpdateScan([Any]()), "an empty list is no scan either")
     }
 
+    /// The Updates screen's decoder throws on a failure list of the wrong type, so the tab says
+    /// the scan could not be read rather than "No update failures found."
+    func testAnUpdateScanWithAWronglyTypedFailureListIsSaid() throws {
+        let documents: [[String: Any]] = [
+            ["error_devices": "x"], ["error_devices": [1, 2]], ["failed_plans": ["a": 1]],
+            ["error_devices": NSNull(), "failed_plans": "none"],
+        ]
+        for document in documents {
+            XCTAssertFalse(CoreDashboard.isUpdateScan(document), "\(document)")
+            try snapshot("update-device-failures", document)
+            let workbook = Workbook()
+            try CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+                .writeUpdateFailures()
+            let found = try texts("Update Failures", workbook)
+            XCTAssertTrue(found.contains(CoreDashboard.scanUnreadableText), "\(document)")
+            XCTAssertFalse(found.contains("No update failures found."), "\(document)")
+        }
+    }
+
+    /// A link or a plain file where a scan folder should be leaves no snapshot to read: the tab
+    /// says so, as the Updates and Patch screens do, instead of being left out.
+    func testAScanFolderThatIsALinkOrAFileIsSaidOnItsTab() throws {
+        let fm = FileManager.default
+        let elsewhere = dataDir.appendingPathComponent("elsewhere", isDirectory: true)
+        try fm.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        for (tab, kind) in [("Patch Failures", "patch-device-failures"),
+                            ("Update Failures", "update-device-failures")] {
+            let planted = dataDir.appendingPathComponent(kind)
+            for plant in ["file", "link"] {
+                if plant == "file" { try Data("x".utf8).write(to: planted) } else {
+                    try fm.createSymbolicLink(at: planted, withDestinationURL: elsewhere)
+                }
+                let workbook = Workbook()
+                let dash = CoreDashboard(
+                    config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+                if tab == "Patch Failures" { try dash.writePatchFailures() } else {
+                    try dash.writeUpdateFailures()
+                }
+                XCTAssertTrue(
+                    try texts(tab, workbook).contains(CoreDashboard.scanUnreadableText),
+                    "\(tab) with a \(plant) in place of its folder")
+                try fm.removeItem(at: planted)
+            }
+        }
+    }
+
     func testAnUpdateScanOfTheWrongShapeIsSaid() throws {
         try snapshot("update-device-failures", [1, 2])
         let workbook = Workbook()
