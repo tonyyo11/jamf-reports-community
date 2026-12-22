@@ -18,7 +18,7 @@ final class LaunchFreshnessTests: XCTestCase {
 
     override func tearDown() {
         defaults.removePersistentDomain(forName: suite)
-        UserDefaults.standard.removeObject(forKey: GenerateSheetState.includeAuditKey)
+        AppSupport.defaults.removeObject(forKey: GenerateSheetState.includeAuditKey)
         super.tearDown()
     }
 
@@ -168,13 +168,13 @@ final class LaunchFreshnessTests: XCTestCase {
 
     @MainActor
     func testIncludeAuditPreferencePersists() {
-        UserDefaults.standard.removeObject(forKey: GenerateSheetState.includeAuditKey)
+        AppSupport.defaults.removeObject(forKey: GenerateSheetState.includeAuditKey)
 
         let state = GenerateSheetState()
         XCTAssertFalse(state.includeAudit, "defaults to off")
 
         state.includeAudit = true
-        XCTAssertTrue(UserDefaults.standard.bool(forKey: GenerateSheetState.includeAuditKey))
+        XCTAssertTrue(AppSupport.defaults.bool(forKey: GenerateSheetState.includeAuditKey))
 
         // A fresh state instance (e.g. reopening the sheet) sees the persisted value.
         let secondState = GenerateSheetState()

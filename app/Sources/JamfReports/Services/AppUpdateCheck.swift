@@ -222,7 +222,7 @@ final class AppUpdateModel {
     @ObservationIgnored private let isBeta: Bool
 
     init(
-        defaults: UserDefaults = .standard,
+        defaults: UserDefaults = AppSupport.defaults,
         currentVersion: String = AppVersionState.currentVersion,
         isBeta: Bool = AppVersionState.isBeta,
         fetch: @escaping AppUpdateCheck.Fetch = AppUpdateCheck.liveFetch

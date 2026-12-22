@@ -86,7 +86,7 @@ final class ExistingCLISetupFlow {
 
     /// Resolve the stored outcome, honoring the legacy Bool.
     nonisolated static func storedOutcome(
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = AppSupport.defaults
     ) -> SetupOutcome? {
         if let raw = defaults.string(forKey: outcomeKey),
            let outcome = SetupOutcome(rawValue: raw) {

@@ -57,7 +57,7 @@ final class WorkspaceStore {
     /// score cards. See `OverviewLayout`.
     var overviewLayout: OverviewLayout {
         didSet {
-            UserDefaults.standard.set(overviewLayout.serialized, forKey: Self.overviewLayoutKey)
+            AppSupport.defaults.set(overviewLayout.serialized, forKey: Self.overviewLayoutKey)
         }
     }
     /// Set by the Customize screen's "Customize Overview" button. The Overview
@@ -275,7 +275,7 @@ final class WorkspaceStore {
     ]
 
     nonisolated static func persistScoreCards(
-        _ metrics: [TrendSeries.Metric], defaults: UserDefaults = .standard
+        _ metrics: [TrendSeries.Metric], defaults: UserDefaults = AppSupport.defaults
     ) {
         defaults.set(
             metrics.map(\.rawValue).joined(separator: ","),
@@ -286,7 +286,7 @@ final class WorkspaceStore {
     /// nil when nothing was persisted yet (first launch) or the stored value
     /// contains no recognizable metrics — callers fall back to the default set.
     nonisolated static func loadPersistedScoreCards(
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = AppSupport.defaults
     ) -> [TrendSeries.Metric]? {
         guard let raw = defaults.string(forKey: scoreCardsKey), !raw.isEmpty else {
             return nil
@@ -589,7 +589,7 @@ final class WorkspaceStore {
         // it here. `ContentView` routes to `FirstLaunchChooserView` while
         // both `profiles` is empty and `demoMode` is false so the user can
         // make the call before any synthetic data is bound to the app state.
-        let userForcedDemo = UserDefaults.standard.bool(forKey: Self.forceDemoModeKey)
+        let userForcedDemo = AppSupport.defaults.bool(forKey: Self.forceDemoModeKey)
         let isDemo = demoMode ?? userForcedDemo
         // Demo mode runs no jamf-cli, and shows neither answer.
         let realProfiles = isDemo ? [] : discoverProfiles()
@@ -607,7 +607,7 @@ final class WorkspaceStore {
         self.customEAs = DemoData.customEAs
         self.selectedScoreCards = Self.loadPersistedScoreCards() ?? Self.defaultScoreCards
         self.overviewLayout = OverviewLayout.parse(
-            UserDefaults.standard.string(forKey: Self.overviewLayoutKey))
+            AppSupport.defaults.string(forKey: Self.overviewLayoutKey))
         let jamfCLI = isDemo ? nil : jamfCLIInstallation()
         self.jamfCLIPath = jamfCLI?.path
         self.jamfCLIVersion = jamfCLI?.version
@@ -739,7 +739,7 @@ final class WorkspaceStore {
     /// publishes nothing.
     func reloadFromDisk(refreshesHealth: Bool = true) {
         let wasDemo = demoMode
-        let userForcedDemo = UserDefaults.standard.bool(forKey: Self.forceDemoModeKey)
+        let userForcedDemo = AppSupport.defaults.bool(forKey: Self.forceDemoModeKey)
         // A demo the operator chose stays one whatever jamf-cli lists, so it is not asked.
         let real = userForcedDemo ? [] : discoverProfiles()
         if real.isEmpty || userForcedDemo {
@@ -810,7 +810,7 @@ final class WorkspaceStore {
 
     func setDemoMode(_ enabled: Bool) {
         clearWorkspaceState()
-        UserDefaults.standard.set(enabled, forKey: Self.forceDemoModeKey)
+        AppSupport.defaults.set(enabled, forKey: Self.forceDemoModeKey)
         if enabled {
             if !demoMode { profileBeforeDemo = profile }
             demoMode = true
@@ -1090,7 +1090,7 @@ final class WorkspaceStore {
         // Demo mode runs no jamf-cli, and Settings disables the update controls there.
         guard !didAutoUpdateJamfCLI, !demoMode else { return }
         didAutoUpdateJamfCLI = true
-        guard UserDefaults.standard.bool(forKey: "autoUpdateJamfCLI") else { return }
+        guard AppSupport.defaults.bool(forKey: "autoUpdateJamfCLI") else { return }
         await updateJamfCLI()
     }
 

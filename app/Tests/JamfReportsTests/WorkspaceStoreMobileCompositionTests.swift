@@ -13,14 +13,14 @@ final class WorkspaceStoreMobileCompositionTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        savedCards = UserDefaults.standard.string(forKey: WorkspaceStore.scoreCardsKey)
+        savedCards = AppSupport.defaults.string(forKey: WorkspaceStore.scoreCardsKey)
     }
 
     override func tearDown() {
         if let savedCards {
-            UserDefaults.standard.set(savedCards, forKey: WorkspaceStore.scoreCardsKey)
+            AppSupport.defaults.set(savedCards, forKey: WorkspaceStore.scoreCardsKey)
         } else {
-            UserDefaults.standard.removeObject(forKey: WorkspaceStore.scoreCardsKey)
+            AppSupport.defaults.removeObject(forKey: WorkspaceStore.scoreCardsKey)
         }
         super.tearDown()
     }

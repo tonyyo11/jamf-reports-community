@@ -698,10 +698,10 @@ final class SecurityPolicyWorkspaceStoreTests: XCTestCase {
 
     func testSettingDemoModeDropsALivePolicy() async throws {
         let key = WorkspaceStore.forceDemoModeKey
-        let previous = UserDefaults.standard.object(forKey: key) as? Bool
+        let previous = AppSupport.defaults.object(forKey: key) as? Bool
         defer {
-            if let previous { UserDefaults.standard.set(previous, forKey: key) }
-            else { UserDefaults.standard.removeObject(forKey: key) }
+            if let previous { AppSupport.defaults.set(previous, forKey: key) }
+            else { AppSupport.defaults.removeObject(forKey: key) }
         }
         try await withPolicyWorkspacesRoot {
             _ = try writePolicyConfig(

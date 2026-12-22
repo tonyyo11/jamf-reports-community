@@ -26,7 +26,7 @@ struct FreshnessChipRow: View {
         // The Settings "Skip expensive collections" toggle makes the four
         // per-device kinds intentionally absent — a "never" chip there would be
         // a false alarm, so skipped kinds are not "expected".
-        let skipExpensive = UserDefaults.standard.bool(forKey: "skipExpensiveCollections")
+        let skipExpensive = AppSupport.defaults.bool(forKey: "skipExpensiveCollections")
         let effectiveExpected = skipExpensive
             ? expectedKinds.filter { !ReportEngine.expensivePerDeviceKinds.contains($0) }
             : expectedKinds

@@ -33,12 +33,12 @@ final class FirstLaunchChooserBehaviorTests: XCTestCase {
         workspacesRoot = testRoot.appendingPathComponent("Jamf-Reports", isDirectory: true)
         try? FileManager.default.createDirectory(at: workspacesRoot, withIntermediateDirectories: true)
         setenv("JRC_TEST_WORKSPACES_ROOT", workspacesRoot.path, 1)
-        UserDefaults.standard.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+        AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
     }
 
     override func tearDown() {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
-        UserDefaults.standard.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+        AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
         if let testRoot {
             try? FileManager.default.removeItem(at: testRoot)
         }
@@ -77,7 +77,7 @@ final class FirstLaunchChooserBehaviorTests: XCTestCase {
     /// next launch the init must restore demo mode without showing the
     /// chooser again.
     func testInitWithForceDemoModeFlagEnablesDemoMode() {
-        UserDefaults.standard.set(true, forKey: WorkspaceStore.forceDemoModeKey)
+        AppSupport.defaults.set(true, forKey: WorkspaceStore.forceDemoModeKey)
 
         let store = WorkspaceStore()
 
@@ -97,7 +97,7 @@ final class FirstLaunchChooserBehaviorTests: XCTestCase {
     /// persisted flag so existing tests can construct a non-demo store
     /// even when a sibling test polluted `forceDemoModeKey`.
     func testExplicitDemoModeFalseOverridesPersistedFlag() {
-        UserDefaults.standard.set(true, forKey: WorkspaceStore.forceDemoModeKey)
+        AppSupport.defaults.set(true, forKey: WorkspaceStore.forceDemoModeKey)
 
         let store = WorkspaceStore(demoMode: false)
 
@@ -110,7 +110,7 @@ final class FirstLaunchChooserBehaviorTests: XCTestCase {
     /// Symmetric to the above: an explicit `demoMode: true` must enable
     /// demo mode regardless of the persisted flag.
     func testExplicitDemoModeTrueOverridesPersistedFlag() {
-        UserDefaults.standard.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+        AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
 
         let store = WorkspaceStore(demoMode: true)
 

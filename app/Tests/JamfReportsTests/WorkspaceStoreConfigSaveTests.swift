@@ -19,7 +19,7 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
         let config = workspace.appendingPathComponent("config.yaml")
         try (yaml ?? typed).write(to: config, atomically: true, encoding: .utf8)
         let previousRoot = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
-        let sentinel = UserDefaults.standard.string(forKey: WorkspaceMigration.sentinelKey)
+        let sentinel = AppSupport.defaults.string(forKey: WorkspaceMigration.sentinelKey)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         addTeardownBlock {
             if let previousRoot {
@@ -27,7 +27,7 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
             } else {
                 unsetenv("JRC_TEST_WORKSPACES_ROOT")
             }
-            UserDefaults.standard.set(sentinel, forKey: WorkspaceMigration.sentinelKey)
+            AppSupport.defaults.set(sentinel, forKey: WorkspaceMigration.sentinelKey)
             try? FileManager.default.removeItem(at: root)
         }
         let store = WorkspaceStore(

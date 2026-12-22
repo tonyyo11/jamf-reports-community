@@ -39,7 +39,7 @@ final class OnboardingAutomationChoiceTests: XCTestCase {
             try? FileManager.default.removeItem(at: root)
             defaults.set(savedPolicy, forKey: AutomationPolicy.storageKey)
             defaults.set(savedImport, forKey: ScheduleImport.defaultsKey)
-            UserDefaults.standard.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+            AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
         }
         _ = useTemporaryTickLock()
         let registrar = StubTickerRegistrar()

@@ -795,7 +795,7 @@ extension WorkspaceStore {
             route: route, workspace: profile, workspaceAuth: auth,
             resolve: { ProfileAuthMethod.resolve(profile: $0) })
         return expectedKinds(
-            skipExpensive: UserDefaults.standard.bool(forKey: "skipExpensiveCollections"),
+            skipExpensive: AppSupport.defaults.bool(forKey: "skipExpensiveCollections"),
             authMethod: platform.auth?.authMethod,
             tenantLevel: platform.auth?.isTenantLevel == true,
             collectSkip: collectSkip,

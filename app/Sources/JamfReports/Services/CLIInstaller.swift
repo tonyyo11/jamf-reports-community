@@ -32,7 +32,7 @@ enum CLIInstaller {
     }
 
     /// The real executable to run instead when this process started through the link: then
-    /// `Bundle.main` has no identifier and `UserDefaults.standard` reads a `jamf-reports` domain,
+    /// `Bundle.main` has no identifier and the standard preferences read a `jamf-reports` domain,
     /// missing the app's preferences and configuration profiles. Nil for a bundled launch, a
     /// `swift run` binary (it resolves outside any `.app`) and a path that is not a link.
     static func relaunchPath(bundleIdentifier: String?, executablePath: String?) -> String? {

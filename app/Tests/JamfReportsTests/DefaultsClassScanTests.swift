@@ -1,0 +1,98 @@
+import XCTest
+@testable import JamfReports
+
+/// Every read and write of the app's preferences goes through `AppSupport.defaults`: the
+/// standard preferences in the app, and a file of the test process's own under test. Every
+/// `swift test` on a Mac shares one preferences domain (the test tool's), so a test that set a
+/// key there changed what a run in another checkout read. A count must equal its allowance: a
+/// new site takes `AppSupport.defaults`, and is listed here only with the reason it needs the
+/// shared domain.
+final class DefaultsClassScanTests: XCTestCase {
+    private static let app = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    /// The standard preferences by name, as a default argument, or as the fallback of a suite.
+    private static let standard = [
+        #"UserDefaults\s*\.\s*standard\b"#,
+        #":\s*UserDefaults\??\s*=\s*\.standard\b"#,
+        #"UserDefaults\(suiteName:[^\n]*\)\s*\?\?\s*\.standard\b"#,
+    ].map { try! NSRegularExpression(pattern: $0) }
+
+    /// The lines of `source` that reach the standard preferences.
+    static func standardSites(in source: String) -> Int {
+        source.split(separator: "\n", omittingEmptySubsequences: false).filter { line in
+            let text = String(line)
+            let range = NSRange(location: 0, length: text.utf16.count)
+            return standard.contains { $0.firstMatch(in: text, range: range) != nil }
+        }.count
+    }
+
+    private func sites(under folder: String) throws -> [String: Int] {
+        let root = Self.app.appendingPathComponent(folder, isDirectory: true)
+        let files = try XCTUnwrap(FileManager.default.enumerator(
+            at: root, includingPropertiesForKeys: nil))
+        var found: [String: Int] = [:]
+        for case let url as URL in files where url.pathExtension == "swift" {
+            // This file spells every form to prove the scan sees it.
+            if url.lastPathComponent == "DefaultsClassScanTests.swift" { continue }
+            let count = Self.standardSites(
+                in: try String(contentsOf: url, encoding: .utf8))
+            if count > 0 {
+                found[String(url.path.dropFirst(root.path.count + 1))] = count
+            }
+        }
+        return found
+    }
+
+    /// The scan finds what it is meant to: each form once, and not a prose use of the word.
+    func testTheScanSeesEachFormOfTheStandardPreferences() {
+        XCTAssertEqual(Self.standardSites(in: "let a = UserDefaults.standard"), 1)
+        XCTAssertEqual(Self.standardSites(in: "func f(defaults: UserDefaults = .standard) {}"), 1)
+        XCTAssertEqual(Self.standardSites(in: "func f(store: UserDefaults? = .standard) {}"), 1)
+        XCTAssertEqual(
+            Self.standardSites(in: #"let d = UserDefaults(suiteName: "x") ?? .standard"#), 1)
+        XCTAssertEqual(Self.standardSites(in: "let a = AppSupport.defaults"), 0)
+        XCTAssertEqual(Self.standardSites(in: "var story: ChartStory = .standard"), 0)
+        XCTAssertEqual(Self.standardSites(in: "percent: PercentFormat = .standard"), 0)
+    }
+
+    /// A walk that visits nothing finds nothing, so the two scans below would pass on a wrong
+    /// root: the trees have to be there to be scanned.
+    func testTheScanWalksBothTrees() throws {
+        for folder in ["Sources/JamfReports", "Tests"] {
+            let root = Self.app.appendingPathComponent(folder, isDirectory: true)
+            let files = try XCTUnwrap(FileManager.default.enumerator(
+                at: root, includingPropertiesForKeys: nil))
+            let swiftFiles = files.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+            XCTAssertGreaterThan(swiftFiles.count, 100, folder)
+        }
+    }
+
+    /// `AppSupport` is where the standard preferences are chosen, and it names them without the
+    /// type's spelling. No other source file reaches them.
+    func testNoSourceReadsTheStandardPreferencesDirectly() throws {
+        XCTAssertEqual(try sites(under: "Sources/JamfReports"), [:])
+    }
+
+    /// The allowed sites, each with the reason it needs the shared domain.
+    private static let allowedInTests: [String: Int] = [
+        // One proves the process-own file is not the shared one; the other puts the "import done"
+        // flag in this process's argument domain, as a run in another checkout would leave it in
+        // the shared domain, to show the apply does not read it.
+        "JamfReportsTests/ApplyAutomationPolicyImportTests.swift": 2,
+    ]
+
+    func testNoTestUsesTheStandardPreferencesWithoutAReason() throws {
+        XCTAssertEqual(try sites(under: "Tests"), Self.allowedInTests)
+    }
+
+    /// The branch the app takes: outside a test the preferences are the standard ones. The
+    /// property itself cannot show it, since this process is a test.
+    func testTheAppUsesTheStandardPreferencesAndATestProcessItsOwn() {
+        XCTAssertTrue(AppSupport.makeDefaults(underTest: false) === UserDefaults.standard)
+        let own = AppSupport.makeDefaults(underTest: true)
+        XCTAssertFalse(own === UserDefaults.standard)
+        XCTAssertTrue(own.bool(forKey: ScheduleImport.defaultsKey))
+        XCTAssertFalse(AppSupport.defaults === UserDefaults.standard)
+    }
+}

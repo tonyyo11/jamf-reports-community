@@ -13,7 +13,7 @@ import Foundation
 enum AIConfigLoader {
     /// Every reader of a workspace's AI settings comes through here, so `AIPolicy` applies to
     /// all of them.
-    static func load(profile: String, defaults: UserDefaults = .standard) -> AIConfig {
+    static func load(profile: String, defaults: UserDefaults = AppSupport.defaults) -> AIConfig {
         fileConfig(profile: profile).effective(policy: AIPolicy.current(defaults: defaults))
     }
 

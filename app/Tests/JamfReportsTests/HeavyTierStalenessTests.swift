@@ -227,13 +227,13 @@ func landHeavyTierSnapshots(in dataDir: URL, skipping: Set<String> = []) throws 
 /// expects its kinds whatever an earlier run left in the defaults.
 func pinSkipExpensiveCollectionsOff(_ test: XCTestCase) {
     let key = "skipExpensiveCollections"
-    let saved = UserDefaults.standard.object(forKey: key) as? Bool
-    UserDefaults.standard.set(false, forKey: key)
+    let saved = AppSupport.defaults.object(forKey: key) as? Bool
+    AppSupport.defaults.set(false, forKey: key)
     test.addTeardownBlock {
         if let saved {
-            UserDefaults.standard.set(saved, forKey: key)
+            AppSupport.defaults.set(saved, forKey: key)
         } else {
-            UserDefaults.standard.removeObject(forKey: key)
+            AppSupport.defaults.removeObject(forKey: key)
         }
     }
 }

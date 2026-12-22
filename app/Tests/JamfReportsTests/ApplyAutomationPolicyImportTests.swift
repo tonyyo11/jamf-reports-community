@@ -42,7 +42,7 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
     /// apply. The flag this test reads is its own, so the other run changes nothing.
     func testAnotherTestProcessSettingTheImportFlagDoesNotSkipTheImport() async throws {
         try await firstLaunchWithOnlyLegacyPlists(beforeTheApply: {
-            try self.setInTheSharedDomainFromAnotherProcess(ScheduleImport.defaultsKey)
+            self.setInTheSharedDomain(ScheduleImport.defaultsKey)
         })
     }
 
@@ -54,22 +54,17 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
         XCTAssertTrue(AppSupport.defaults.bool(forKey: ScheduleImport.defaultsKey))
     }
 
-    /// `defaults write` in a child process, as a second test run would, then waits until this
-    /// process sees it in `UserDefaults.standard`; the value is put back afterwards.
-    private func setInTheSharedDomainFromAnotherProcess(_ key: String) throws {
-        let domain = try XCTUnwrap(Bundle.main.bundleIdentifier)
-        let standard = UserDefaults.standard
-        let saved = standard.object(forKey: key)
-        addTeardownBlock { standard.set(saved, forKey: key) }
-        let child = Process()
-        child.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
-        child.arguments = ["write", domain, key, "-bool", "true"]
-        try child.run()
-        child.waitUntilExit()
-        XCTAssertEqual(child.terminationStatus, 0)
-        let deadline = Date().addingTimeInterval(5)
-        while !standard.bool(forKey: key), Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
-        XCTAssertTrue(standard.bool(forKey: key), "the child's write reached the shared domain")
+    /// What another run's `defaults write` leaves in the shared domain, as this process sees it:
+    /// a preferences file that the standard preferences search and the process's own do not. It
+    /// is named by a temporary path, so it touches no domain another process reads.
+    private func setInTheSharedDomain(_ key: String) {
+        let path = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-shared-\(UUID().uuidString)").path
+        UserDefaults(suiteName: path)?.set(true, forKey: key)
+        let shared = UserDefaults.standard
+        shared.addSuite(named: path)
+        addTeardownBlock { shared.removeSuite(named: path) }
+        XCTAssertTrue(shared.bool(forKey: key), "the shared domain reads as already imported")
     }
 
     private func firstLaunchWithOnlyLegacyPlists(

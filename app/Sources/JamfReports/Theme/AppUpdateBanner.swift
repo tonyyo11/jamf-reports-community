@@ -44,7 +44,7 @@ struct AppUpdateBanner: View {
 #if DEBUG
 #Preview("App update available") {
     // A suite of its own, so the preview never writes the app's preferences.
-    let defaults = UserDefaults(suiteName: "com.jamfreports.preview.update") ?? .standard
+    let defaults = UserDefaults(suiteName: "com.jamfreports.preview.update") ?? AppSupport.defaults
     defaults.set("v99.0.0", forKey: AppUpdateCheck.latestTagKey)
     defaults.removeObject(forKey: AppUpdateCheck.skippedVersionKey)
     return AppUpdateBanner(model: AppUpdateModel(defaults: defaults, currentVersion: "3.0.0"))

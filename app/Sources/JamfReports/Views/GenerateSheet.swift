@@ -19,8 +19,8 @@ final class GenerateSheetState {
     /// workbook content reflects this run. Persisted via the same UserDefaults
     /// key OverviewView's quick "Generate Report" button reads, so the
     /// preference applies consistently to both generate flows.
-    var includeAudit: Bool = UserDefaults.standard.bool(forKey: GenerateSheetState.includeAuditKey) {
-        didSet { UserDefaults.standard.set(includeAudit, forKey: GenerateSheetState.includeAuditKey) }
+    var includeAudit: Bool = AppSupport.defaults.bool(forKey: GenerateSheetState.includeAuditKey) {
+        didSet { AppSupport.defaults.set(includeAudit, forKey: GenerateSheetState.includeAuditKey) }
     }
     nonisolated static let includeAuditKey = "includeAuditInGenerate"
     var customOutputDir: URL? = nil
@@ -90,14 +90,14 @@ final class GenerateSheetState {
     var customSelectedSheets: Set<SheetID> = GenerateSheetState.savedCustomSelection() {
         didSet {
             let raw = customSelectedSheets.map(\.rawValue).sorted().joined(separator: ",")
-            UserDefaults.standard.set(raw, forKey: Self.customSheetsKey)
+            AppSupport.defaults.set(raw, forKey: Self.customSheetsKey)
         }
     }
 
     nonisolated static let customSheetsKey = "generateSheetCustomSelection"
 
     nonisolated static func savedCustomSelection() -> Set<SheetID> {
-        let raw = UserDefaults.standard.string(forKey: customSheetsKey) ?? ""
+        let raw = AppSupport.defaults.string(forKey: customSheetsKey) ?? ""
         return Set(raw.split(separator: ",").compactMap { SheetID(rawValue: String($0)) })
     }
 

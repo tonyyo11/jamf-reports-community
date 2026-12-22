@@ -330,16 +330,16 @@ final class GenerateSheetStateTests: XCTestCase {
         XCTAssertTrue(CustomSheetGroup.allGroups.flatMap(\.sheets).contains(.managementSettings),
                       "the Custom picker offers Management Settings")
         // A selection left by an interrupted run would persist into this one.
-        UserDefaults.standard.removeObject(forKey: GenerateSheetState.customSheetsKey)
+        AppSupport.defaults.removeObject(forKey: GenerateSheetState.customSheetsKey)
         let state = GenerateSheetState()
         XCTAssertTrue(state.customSelectedSheets.isEmpty)
     }
 
     /// A selection saved before the Protect Insights tab was removed drops that name and keeps the rest.
     func testASavedSelectionNamingARemovedSheetKeepsTheOthers() {
-        UserDefaults.standard.set(
+        AppSupport.defaults.set(
             "Executive Summary,Protect Insights", forKey: GenerateSheetState.customSheetsKey)
-        defer { UserDefaults.standard.removeObject(forKey: GenerateSheetState.customSheetsKey) }
+        defer { AppSupport.defaults.removeObject(forKey: GenerateSheetState.customSheetsKey) }
         XCTAssertEqual(GenerateSheetState.savedCustomSelection(), [.executiveSummary])
     }
 
@@ -355,7 +355,7 @@ final class GenerateSheetStateTests: XCTestCase {
         let state = GenerateSheetState()
         state.selectedTemplateID = "custom"
         state.customSelectedSheets = [.executiveSummary, .securityPosture]
-        defer { UserDefaults.standard.removeObject(forKey: GenerateSheetState.customSheetsKey) }
+        defer { AppSupport.defaults.removeObject(forKey: GenerateSheetState.customSheetsKey) }
         let template = state.resolvedTemplate
         XCTAssertEqual(template.identifier, "custom")
         if let customTemplate = template as? CustomTemplate {
@@ -377,7 +377,7 @@ final class GenerateSheetStateTests: XCTestCase {
             .securityPosture, .cover, .mdmCommandHealth, .hardwareModels,
         ]
         state.customSelectedSheets = Set(picked)
-        defer { UserDefaults.standard.removeObject(forKey: GenerateSheetState.customSheetsKey) }
+        defer { AppSupport.defaults.removeObject(forKey: GenerateSheetState.customSheetsKey) }
         XCTAssertEqual(state.resolvedTemplate.includedSheets,
                        picked.sorted { $0.rawValue < $1.rawValue })
     }
@@ -386,7 +386,7 @@ final class GenerateSheetStateTests: XCTestCase {
         let state = GenerateSheetState()
         state.selectedTemplateID = "custom"
         state.customSelectedSheets = []
-        defer { UserDefaults.standard.removeObject(forKey: GenerateSheetState.customSheetsKey) }
+        defer { AppSupport.defaults.removeObject(forKey: GenerateSheetState.customSheetsKey) }
         let template = state.resolvedTemplate
         XCTAssertEqual(template.identifier, "executive")
         XCTAssertTrue(template is ExecutiveTemplate)
@@ -396,7 +396,7 @@ final class GenerateSheetStateTests: XCTestCase {
         let state = GenerateSheetState()
         state.selectedTemplateID = "custom"
         state.customSelectedSheets = [.executiveSummary]
-        defer { UserDefaults.standard.removeObject(forKey: GenerateSheetState.customSheetsKey) }
+        defer { AppSupport.defaults.removeObject(forKey: GenerateSheetState.customSheetsKey) }
         XCTAssertTrue(state.canGenerate)
     }
 
@@ -404,7 +404,7 @@ final class GenerateSheetStateTests: XCTestCase {
         let state = GenerateSheetState()
         state.selectedTemplateID = "custom"
         state.customSelectedSheets = []
-        defer { UserDefaults.standard.removeObject(forKey: GenerateSheetState.customSheetsKey) }
+        defer { AppSupport.defaults.removeObject(forKey: GenerateSheetState.customSheetsKey) }
         XCTAssertFalse(state.canGenerate)
     }
 
@@ -416,7 +416,7 @@ final class GenerateSheetStateTests: XCTestCase {
 
     func testCustomSelectedSheetsRoundTripUserDefaults() {
         // Clear any existing value
-        UserDefaults.standard.removeObject(forKey: GenerateSheetState.customSheetsKey)
+        AppSupport.defaults.removeObject(forKey: GenerateSheetState.customSheetsKey)
 
         let state = GenerateSheetState()
         let selectedSheets: Set<SheetID> = [.executiveSummary, .securityPosture, .patchCompliance]
@@ -428,7 +428,7 @@ final class GenerateSheetStateTests: XCTestCase {
         XCTAssertEqual(newState.customSelectedSheets, selectedSheets)
 
         // Clean up
-        UserDefaults.standard.removeObject(forKey: GenerateSheetState.customSheetsKey)
+        AppSupport.defaults.removeObject(forKey: GenerateSheetState.customSheetsKey)
     }
 
     /// Every sheet the engine writes can be picked for Custom, and only once.
@@ -443,8 +443,8 @@ final class GenerateSheetStateTests: XCTestCase {
     /// A tap must redraw the checkmark, the "N sheets selected" line and Generate, so a
     /// change to the selection has to reach the view's observation, and still be saved.
     func testATappedSheetReachesObserversAndIsSaved() {
-        UserDefaults.standard.removeObject(forKey: GenerateSheetState.customSheetsKey)
-        defer { UserDefaults.standard.removeObject(forKey: GenerateSheetState.customSheetsKey) }
+        AppSupport.defaults.removeObject(forKey: GenerateSheetState.customSheetsKey)
+        defer { AppSupport.defaults.removeObject(forKey: GenerateSheetState.customSheetsKey) }
         let state = GenerateSheetState()
         let changed = ObservedChange()
         withObservationTracking {

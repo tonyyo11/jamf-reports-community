@@ -57,9 +57,9 @@ struct TickEnvironment: Sendable {
             label: label, enabled: schedule.enabled, keptBecause: keptBecause, deps: .live)
     }
 
-    /// The stored policy. A test process shares `UserDefaults.standard` across suites, so a
-    /// policy one left behind would run managed schedules another never asked for; there a tick
-    /// reads the default policy unless the test injects one through `policy`.
+    /// The stored policy. A test process shares its preferences across suites, so a policy one
+    /// left behind would run managed schedules another never asked for; there a tick reads the
+    /// default policy unless the test injects one through `policy`.
     static func storedPolicy() -> AutomationPolicy {
         #if DEBUG
         if NSClassFromString("XCTestCase") != nil { return AutomationPolicy() }

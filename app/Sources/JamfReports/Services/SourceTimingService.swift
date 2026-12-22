@@ -419,7 +419,7 @@ enum SourceTimingService {
             profile: profile, operation: "Source timing", config: config, appSupport: appSupport)
         let assembled = CollectSourcesPlanAssembly.build(
             profile: profile, config: config, installedVersion: installedVersion,
-            skipExpensive: UserDefaults.standard.bool(forKey: "skipExpensiveCollections"),
+            skipExpensive: AppSupport.defaults.bool(forKey: "skipExpensiveCollections"),
             authResolver: { ProfileAuthMethod.resolve(profile: $0) },
             advisoryCauses: { StateFileStore.advisoryCauses(profile: $0) },
             fleetState: { FleetState.load(dataDir: try? WorkspacePaths.dataDir(for: profile)) },

@@ -23,12 +23,12 @@ final class OnboardingDemoExitTests: XCTestCase {
         try? FileManager.default.createDirectory(
             at: workspacesRoot, withIntermediateDirectories: true)
         setenv("JRC_TEST_WORKSPACES_ROOT", workspacesRoot.path, 1)
-        UserDefaults.standard.set(true, forKey: WorkspaceStore.forceDemoModeKey)
+        AppSupport.defaults.set(true, forKey: WorkspaceStore.forceDemoModeKey)
     }
 
     override func tearDown() {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
-        UserDefaults.standard.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+        AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
         if let testRoot {
             try? FileManager.default.removeItem(at: testRoot)
         }
@@ -62,7 +62,7 @@ final class OnboardingDemoExitTests: XCTestCase {
 
         await flow.finishSetup(in: store)
 
-        XCTAssertFalse(UserDefaults.standard.bool(forKey: WorkspaceStore.forceDemoModeKey))
+        XCTAssertFalse(AppSupport.defaults.bool(forKey: WorkspaceStore.forceDemoModeKey))
         XCTAssertFalse(
             FileManager.default.fileExists(atPath: leftover.path),
             "leaving demo mode must remove the demo profile's leftover workspace")
@@ -77,7 +77,7 @@ final class OnboardingDemoExitTests: XCTestCase {
 
         await flow.finishSetup(in: store)
 
-        XCTAssertFalse(UserDefaults.standard.bool(forKey: WorkspaceStore.forceDemoModeKey))
+        XCTAssertFalse(AppSupport.defaults.bool(forKey: WorkspaceStore.forceDemoModeKey))
         XCTAssertTrue(
             FileManager.default.fileExists(atPath: workspace.path),
             "the demo cleanup must not delete a real workspace just set up under that name")
@@ -155,7 +155,7 @@ final class OnboardingDemoExitTests: XCTestCase {
 
     /// Turning demo mode off goes back to the workspace open before it, not the first one.
     func testLeavingDemoReturnsToTheWorkspaceOpenBeforeIt() throws {
-        UserDefaults.standard.set(false, forKey: WorkspaceStore.forceDemoModeKey)
+        AppSupport.defaults.set(false, forKey: WorkspaceStore.forceDemoModeKey)
         _ = try makeWorkspace("alpha", withConfig: true)
         _ = try makeWorkspace("bravo", withConfig: true)
         let store = WorkspaceStore(demoMode: false, jamfCLIProfileNames: { [] })

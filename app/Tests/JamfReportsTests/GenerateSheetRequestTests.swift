@@ -65,7 +65,7 @@ final class GenerateSheetRequestTests: XCTestCase {
         let state = GenerateSheetState()
         state.selectedTemplateID = "custom"
         state.customSelectedSheets = [.patchCompliance, .executiveSummary]
-        defer { UserDefaults.standard.removeObject(forKey: GenerateSheetState.customSheetsKey) }
+        defer { AppSupport.defaults.removeObject(forKey: GenerateSheetState.customSheetsKey) }
         let template = state.request().template
         XCTAssertEqual(template.identifier, "custom")
         XCTAssertEqual(template.includedSheets, [.executiveSummary, .patchCompliance])
@@ -87,8 +87,8 @@ final class GenerateSheetRequestTests: XCTestCase {
     }
 
     func testTheAuditRunsOnlyWhenAskedFor() {
-        UserDefaults.standard.removeObject(forKey: GenerateSheetState.includeAuditKey)
-        defer { UserDefaults.standard.removeObject(forKey: GenerateSheetState.includeAuditKey) }
+        AppSupport.defaults.removeObject(forKey: GenerateSheetState.includeAuditKey)
+        defer { AppSupport.defaults.removeObject(forKey: GenerateSheetState.includeAuditKey) }
         let state = GenerateSheetState()
         XCTAssertFalse(state.request().runsAudit)
         state.includeAudit = true
@@ -98,8 +98,8 @@ final class GenerateSheetRequestTests: XCTestCase {
     /// School has its own workbook generator and no narrative; its HTML and PDF still take the
     /// School template's sections, not Full Instance's.
     func testSchoolUsesTheSchoolGeneratorWithoutANarrative() {
-        UserDefaults.standard.removeObject(forKey: GenerateSheetState.includeAuditKey)
-        defer { UserDefaults.standard.removeObject(forKey: GenerateSheetState.includeAuditKey) }
+        AppSupport.defaults.removeObject(forKey: GenerateSheetState.includeAuditKey)
+        defer { AppSupport.defaults.removeObject(forKey: GenerateSheetState.includeAuditKey) }
         let state = GenerateSheetState()
         state.includeAudit = true
         state.selectedTemplateID = SchoolTemplate().identifier

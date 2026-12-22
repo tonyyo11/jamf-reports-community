@@ -29,7 +29,7 @@ final class WorkspaceFreshnessEvaluationTests: XCTestCase {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
         // Restore the default (absent key reads as false, same as the app's
         // @AppStorage default) so this test can never leak into another.
-        UserDefaults.standard.removeObject(forKey: skipExpensiveKey)
+        AppSupport.defaults.removeObject(forKey: skipExpensiveKey)
         try? FileManager.default.removeItem(at: root)
         try super.tearDownWithError()
     }
@@ -41,7 +41,7 @@ final class WorkspaceFreshnessEvaluationTests: XCTestCase {
     // MARK: - Never collected
 
     func testNeverCollectedWorkspaceHasNoIssuesAndReportsNotCollectedBefore() {
-        UserDefaults.standard.set(false, forKey: skipExpensiveKey)
+        AppSupport.defaults.set(false, forKey: skipExpensiveKey)
         let issues = WorkspaceStore.evaluateFreshness(profile: profile, now: now)
         XCTAssertTrue(issues.isEmpty,
                       "A workspace that has never collected must not alarm on every kind")
@@ -68,7 +68,7 @@ final class WorkspaceFreshnessEvaluationTests: XCTestCase {
     /// While a round is open and its last pass is recent the two scan kinds are in progress,
     /// not missing; once the round goes quiet they are reported again.
     func testScanKindsAreNotReportedDuringAnOpenRound() throws {
-        UserDefaults.standard.set(false, forKey: skipExpensiveKey)
+        AppSupport.defaults.set(false, forKey: skipExpensiveKey)
         let store = try stateStore()
         try store.record(.landed, report: "overview", at: now)
         let scanKinds: Set<String> = ["ddm-device-status", "mdm-command-health"]
@@ -91,7 +91,7 @@ final class WorkspaceFreshnessEvaluationTests: XCTestCase {
 
     func testExpensiveKindsAreExcludedWhenSkipToggleIsOn() throws {
         try stateStore().record(.landed, report: "overview", at: now)
-        UserDefaults.standard.set(true, forKey: skipExpensiveKey)
+        AppSupport.defaults.set(true, forKey: skipExpensiveKey)
 
         let issues = WorkspaceStore.evaluateFreshness(profile: profile, now: now)
         let reportedKinds = Set(issues.map(\.snapshotKind))
@@ -103,7 +103,7 @@ final class WorkspaceFreshnessEvaluationTests: XCTestCase {
 
     func testExpensiveKindsAreIncludedWhenSkipToggleIsOff() throws {
         try stateStore().record(.landed, report: "overview", at: now)
-        UserDefaults.standard.set(false, forKey: skipExpensiveKey)
+        AppSupport.defaults.set(false, forKey: skipExpensiveKey)
 
         let issues = WorkspaceStore.evaluateFreshness(profile: profile, now: now)
         let reportedKinds = Set(issues.map(\.snapshotKind))
@@ -118,7 +118,7 @@ final class WorkspaceFreshnessEvaluationTests: XCTestCase {
     // MARK: - hasCollectedBefore derivation
 
     func testHasCollectedBeforeIsDerivedFromAnyRecordedSuccess() throws {
-        UserDefaults.standard.set(false, forKey: skipExpensiveKey)
+        AppSupport.defaults.set(false, forKey: skipExpensiveKey)
         try stateStore().record(.landed, report: "overview", at: now)
 
         let issues = WorkspaceStore.evaluateFreshness(profile: profile, now: now)
@@ -128,7 +128,7 @@ final class WorkspaceFreshnessEvaluationTests: XCTestCase {
     }
 
     func testFailuresAloneDoNotCountAsHavingCollectedBefore() throws {
-        UserDefaults.standard.set(false, forKey: skipExpensiveKey)
+        AppSupport.defaults.set(false, forKey: skipExpensiveKey)
         // A `.fail` file with no `.last` anywhere — one failure is below the
         // failing threshold (2), and hasCollectedBefore must stay false.
         try stateStore().record(.failed(exitCode: 1), report: "overview", at: now)
@@ -142,7 +142,7 @@ final class WorkspaceFreshnessEvaluationTests: XCTestCase {
     /// `collect` never runs a listed kind, so on an established workspace its
     /// absence is intended, not a gap — while an unlisted heavy kind still alarms.
     func testKindsListedInCollectSkipAreNotReported() throws {
-        UserDefaults.standard.set(false, forKey: skipExpensiveKey)
+        AppSupport.defaults.set(false, forKey: skipExpensiveKey)
         let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
         try "jamf_cli:\n  collect_skip: [update_status, update-device-failures]\n".write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
@@ -161,7 +161,7 @@ final class WorkspaceFreshnessEvaluationTests: XCTestCase {
     /// The installed jamf-cli's version reaches `expectedKinds`, so the dashboard is
     /// expected only where `collect` would run it.
     func testTheDashboardIsExpectedOnlyWithAJamfCLIThatRunsIt() throws {
-        UserDefaults.standard.set(false, forKey: skipExpensiveKey)
+        AppSupport.defaults.set(false, forKey: skipExpensiveKey)
         try stateStore().record(.landed, report: "overview", at: now)
 
         func reportsDashboard(_ version: String?) -> Bool {
@@ -186,7 +186,7 @@ final class WorkspaceFreshnessEvaluationTests: XCTestCase {
     }
 
     func testProtectKindsAreEvaluatedOnlyWhenProtectIsConnected() throws {
-        UserDefaults.standard.set(false, forKey: skipExpensiveKey)
+        AppSupport.defaults.set(false, forKey: skipExpensiveKey)
         try stateStore().record(.landed, report: "overview", at: now)
         // The store's cached jamf-cli version is unknown here, so the gated sources are not owed.
         let protectKinds = Set(DataFreshnessHealth.protectKinds.filter {
@@ -204,7 +204,7 @@ final class WorkspaceFreshnessEvaluationTests: XCTestCase {
     }
 
     func testAFailingProtectKindReachesTheBannerInputs() throws {
-        UserDefaults.standard.set(false, forKey: skipExpensiveKey)
+        AppSupport.defaults.set(false, forKey: skipExpensiveKey)
         try writeConfig("protect:\n  enabled: true\n  profile: prot\n")
         let store = try stateStore()
         store.record(.landed, report: "overview", at: now)
@@ -220,7 +220,7 @@ final class WorkspaceFreshnessEvaluationTests: XCTestCase {
     /// `collect` skips Protect when the pin refuses `protect.profile` or the login is another
     /// product, so its kinds are not owed.
     func testProtectKindsAreNotExpectedWhereCollectSkipsProtect() throws {
-        UserDefaults.standard.set(false, forKey: skipExpensiveKey)
+        AppSupport.defaults.set(false, forKey: skipExpensiveKey)
         try writeConfig("protect:\n  enabled: true\n  profile: prot\n")
         // The store's cached jamf-cli version is unknown here, so the gated sources are not owed.
         let protectKinds = Set(DataFreshnessHealth.protectKinds.filter {
