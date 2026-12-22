@@ -345,14 +345,14 @@ final class DiagnosticRedactor {
         })
     }
 
-    /// Registers the workspace's profile name, as typed and as the app writes it in folder,
-    /// label and file names. It is often the organisation's name, so it is removed wherever it
-    /// appears, file names included.
     /// The login rules a run record is written with, for text that did not pass through one.
     func seedLoginRules(_ rules: [RunRecordLogins]) {
         loginRules = rules
     }
 
+    /// Registers the workspace's profile name, as typed and as the app writes it in folder,
+    /// label and file names. It is often the organisation's name, so it is removed wherever it
+    /// appears, file names included.
     func seedWorkspaceNames(_ names: [String]) {
         // A workspace name is often the organisation's, and short ones ("IT") are common.
         workspaceNameRegex = Self.boundedLiteralRegex(names, minLength: 2)

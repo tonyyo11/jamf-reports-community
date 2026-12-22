@@ -6,6 +6,7 @@ import XCTest
 /// and whether the word is one the logs use.
 final class RunRecordLoginRedactionTests: XCTestCase {
     private var root: URL!
+    private var xdgBefore: String?
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -15,10 +16,16 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         root = folder
         setenv("JRC_TEST_WORKSPACES_ROOT", folder.path, 1)
+        // Shared text seeds from the jamf-cli config: an empty one here, never this Mac's.
+        xdgBefore = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"]
+        setenv("XDG_CONFIG_HOME", folder.path, 1)
     }
 
     override func tearDownWithError() throws {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
+        if let xdgBefore { setenv("XDG_CONFIG_HOME", xdgBefore, 1) } else {
+            unsetenv("XDG_CONFIG_HOME")
+        }
         try super.tearDownWithError()
     }
 
@@ -226,20 +233,51 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         XCTAssertTrue(text.contains("as REDACTED_PROTECT_LOGIN"), text)
     }
 
-    /// A main-actor caller reads the list off the actor and hands it to the record.
-    func testARecordUsesTheListItIsHanded() async throws {
-        let folder = try workspace(config: "profiles:\n  jamf_pro: ws-name\n")
-        let label = CLIRunSignals.cliLabel(
-            workspace: try XCTUnwrap(WorkspaceID("ws-name")), kind: .collect)
-        let logins = RunRecordLogins(logins: [("acme-edr", "PROTECT")], own: "ws-name")
+    /// The app's collect reads the list off the main actor before it opens the record.
+    @MainActor
+    func testAnAppCollectRecordHidesTheLogin() async throws {
+        let folder = try workspace(
+            config: "profiles:\n  jamf_pro: ws-name\n  protect: acme-edr\n")
 
-        let recorder = try XCTUnwrap(
-            ScheduledRunRecorder(workspace: folder, label: label, logins: logins))
-        recorder.record("[info] as acme-edr")
-        recorder.finish(outcome: .ok, exitCode: 0)
+        _ = try await WorkspaceStore.recordingCollect(
+            profile: "ws-name", honesty: CollectHonestyWatcher()
+        ) { onLine in
+            onLine(.init(timestamp: Date(), level: .info, text: "[info] as acme-edr"))
+            return 0
+        }
 
-        let text = try String(contentsOf: recorder.logURL, encoding: .utf8)
+        let logs = folder.appendingPathComponent("automation/logs")
+        let file = try XCTUnwrap(
+            FileManager.default.contentsOfDirectory(at: logs, includingPropertiesForKeys: nil)
+                .first { $0.pathExtension == "log" })
+        let text = try String(contentsOf: file, encoding: .utf8)
         XCTAssertTrue(text.contains("as REDACTED_PROTECT_LOGIN"), text)
+    }
+
+    func testAShortLoginIsHiddenAfterAColonToo() throws {
+        let text = try record(
+            ["[info] profile: abc", "[info] login: abc"],
+            config: "profiles:\n  jamf_pro: ws-name\n  protect: abc\n")
+
+        XCTAssertTrue(text.contains("profile: REDACTED_PROTECT_LOGIN"), text)
+        XCTAssertTrue(text.contains("login: REDACTED_PROTECT_LOGIN"), text)
+    }
+
+    func testASchoolLoginLeftInAProWorkspaceIsNamedAsSchools() throws {
+        let text = try record(
+            ["[info] as abc"], config: "school_cli:\n  enabled: true\n  profile: abc\n")
+
+        XCTAssertTrue(text.contains("as REDACTED_SCHOOL_LOGIN"), text)
+    }
+
+    /// A login that starts a longer one never takes part of it.
+    func testTheLongerOfTwoLoginsIsHiddenWhole() throws {
+        let text = try record(
+            ["[info] as acme eu"],
+            config: "profiles:\n  jamf_pro: ws-name\n  protect: acme\n  platform: acme eu\n")
+
+        XCTAssertTrue(text.contains("as REDACTED_PLATFORM_LOGIN"), text)
+        XCTAssertFalse(text.contains(" eu"), text)
     }
 
     /// A pinned login that config.yaml no longer names is still the one this Mac uses.

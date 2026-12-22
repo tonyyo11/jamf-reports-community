@@ -122,14 +122,14 @@ final class CLIBridgeConfigErrorTextTests: XCTestCase {
         for case let url as URL in files where url.pathExtension == "swift" {
             let text = try String(contentsOf: url, encoding: .utf8)
             if text.contains("ConfigLoader.logText(") { users.append(url.lastPathComponent) }
-            let count = text.components(separatedBy: "unreadableText(").count - 1
+            let count = text.components(separatedBy: "ConfigLoader.unreadableText(").count - 1
             if count > 0 { unreadable[url.lastPathComponent] = count }
         }
         XCTAssertEqual(users.sorted(), [])
         // A message that goes back to naming the file drops its file below this count.
         let callers = [
             "HeadlessRun.swift": 3, "WorkspaceStore+Refresh.swift": 1, "SharedConfigPin.swift": 1,
-            "WorkspacePaths.swift": 1, "SecurityCloudPartModel.swift": 2, "ProBackup.swift": 1,
+            "WorkspacePaths.swift": 1, "ProBackup.swift": 1,
             "ExistingCLISetupFlow.swift": 1, "CLIBridge.swift": 3, "ReportEngine.swift": 1,
             "ScheduledRunSignals.swift": 1,
         ]

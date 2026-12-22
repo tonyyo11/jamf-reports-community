@@ -28,10 +28,12 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         let redactor = DiagnosticRedactor()
         redactor.seedFromWorkspace(data)
 
-        let out = redactor.redactText("[partial] partial did not report")
+        // The second line: a marker is only one at the start of a line, not of the text.
+        let out = redactor.redactText("started\n[partial] partial did not report")
 
-        XCTAssertTrue(out.hasPrefix("[partial] "), out)
-        XCTAssertFalse(out.dropFirst(10).contains("partial"), out)
+        XCTAssertTrue(out.hasPrefix("started\n[partial] "), out)
+        XCTAssertFalse(out.components(separatedBy: "[partial] ").last?.contains("partial") ?? true,
+                       out)
     }
 
     func testCredentialsRedactedEvenWithAllPIIOff() {
