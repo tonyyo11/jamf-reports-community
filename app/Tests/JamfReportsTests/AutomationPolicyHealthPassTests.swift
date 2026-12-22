@@ -549,6 +549,213 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         store.reloadFromDisk()
         try await waitUntil { store.healthRequests - before == 1 }
     }
+
+    // MARK: - A step decides at the write; the apply's wait has a limit
+
+    /// Puts a first step in the queue that the next registration step must wait behind, so a
+    /// test can change the policy while that step is queued. `release` lets it go.
+    private func holdTheQueue(_ store: WorkspaceStore) -> (task: Task<Void, Never>, release: Flag) {
+        let release = Flag()
+        let task = Task {
+            while !release.isSet { try? await Task.sleep(for: .milliseconds(10)) }
+        }
+        store.tickerQueue = task
+        addTeardownBlock { release.set() }
+        return (task, release)
+    }
+
+    /// A hand-over queued behind slow work reads the policy when it runs: a policy turned off
+    /// meanwhile is not registered over, and the item it never registered is not unregistered.
+    func testAHandOverQueuedBehindSlowWorkSkipsARegistrationTheNewPolicyDoesNotWant() async throws {
+        try scheduleNothing()
+        writeManagedPolicy()
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        let store = makeStore(registrar: registrar)
+        let held = holdTheQueue(store)
+
+        await store.refreshAutomationHealth()
+        XCTAssertEqual(store.policyOperationsInFlight, 1, "the pass handed over")
+        UserDefaults.standard.removeObject(forKey: AutomationPolicy.storageKey)
+        held.release.set()
+        try await waitUntil { store.policyOperationsInFlight == 0 }
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(registrar.registerCalls, 0)
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+        XCTAssertFalse(store.appliedWantsTicker, "nothing acted")
+        XCTAssertEqual(issueKinds, [])
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// The apply is the same kind of step: it used to decide before it joined the queue.
+    func testAnApplyQueuedBehindSlowWorkActsOnThePolicyAsItIsWhenItRuns() async throws {
+        try scheduleNothing()
+        writeManagedPolicy()
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        let store = makeStore(registrar: registrar)
+        let held = holdTheQueue(store)
+
+        let applying = Task { @MainActor in await store.applyAutomationPolicy() }
+        try await waitUntil { store.tickerQueue != held.task }
+        UserDefaults.standard.removeObject(forKey: AutomationPolicy.storageKey)
+        held.release.set()
+        await applying.value
+
+        XCTAssertEqual(registrar.registerCalls, 0)
+        XCTAssertEqual(registrar.unregisterCalls, 1, "turned off while it waited")
+        XCTAssertEqual(registrar.status, .notRegistered)
+        XCTAssertFalse(store.appliedWantsTicker)
+    }
+
+    /// A registration that does not answer stops holding the apply that asked for it. The
+    /// operation stays counted until the step ends, so the apply's own pass hands nothing over,
+    /// and the pass past the limit reports the item that is off.
+    func testAnApplyStopsWaitingForARegistrationThatDoesNotAnswer() async throws {
+        let gate = RegistrationGate()
+        let registrar = SettlingRegistrar(gate: gate)
+        let store = makeStore(registrar: registrar)
+        addTeardownBlock { gate.release() }
+        store.policyOperationHoldLimit = 0.3
+        let before = store.healthRequests
+        let returned = Flag()
+        let applying = Task { @MainActor in
+            await store.applyAutomationPolicy()
+            returned.set()
+        }
+        try await waitUntil { returned.isSet }
+
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(store.policyOperationsInFlight, 1, "the registration is still out")
+        XCTAssertEqual(WebhookCapture.posted.count, 1, "reported once past the limit")
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(store.healthRequests - before, 1, "one pass, and no hand-over after it")
+
+        gate.release()
+        try await waitUntil { store.policyOperationsInFlight == 0 }
+        try await waitUntil { AutomationHealthModel.shared.issues.isEmpty }
+        XCTAssertEqual(registrar.registerCalls, 1)
+        await applying.value
+    }
+
+    /// The limit is read when the wait starts: a test or a later change that sets it to 0 does
+    /// not end a wait that began with 30 seconds.
+    func testTheWaitKeepsTheLimitItStartedWith() async throws {
+        let gate = RegistrationGate()
+        let registrar = SettlingRegistrar(gate: gate)
+        let store = makeStore(registrar: registrar)
+        addTeardownBlock { gate.release() }
+        store.policyOperationHoldLimit = 30
+        let returned = Flag()
+        let applying = Task { @MainActor in
+            await store.applyAutomationPolicy()
+            returned.set()
+        }
+        try await waitUntil { gate.hasStarted }
+        store.policyOperationHoldLimit = 0
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertFalse(returned.isSet)
+
+        gate.release()
+        await applying.value
+    }
+
+    /// A removal queued behind the stalled registration is not lost: it runs when the call
+    /// answers, never beside it.
+    func testARemovalQueuedBehindAStalledRegistrationRunsWhenItAnswers() async throws {
+        let gate = RegistrationGate()
+        let registrar = ExclusiveRegistrar(gate: gate)
+        let store = makeStore(registrar: registrar)
+        addTeardownBlock { gate.release() }
+        store.policyOperationHoldLimit = 0.3
+
+        await store.applyAutomationPolicy()
+        XCTAssertEqual(registrar.registerCalls, 1)
+        try scheduleNothing()
+        await store.applyAutomationPolicy()
+        XCTAssertEqual(registrar.unregisterCalls, 0, "waits for the registration to answer")
+
+        gate.release()
+        try await waitUntil {
+            registrar.unregisterCalls == 1 && store.policyOperationsInFlight == 0
+        }
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(registrar.mostAtOnce, 1)
+        XCTAssertEqual(registrar.status, .notRegistered)
+        XCTAssertFalse(store.appliedWantsTicker)
+    }
+
+    /// The settings screen cancels an apply when the policy is edited again. The wait ends with
+    /// the cancellation; the registration it asked for still finishes and is published.
+    func testACancelledApplyReturnsAndItsRegistrationStillFinishes() async throws {
+        let gate = RegistrationGate()
+        let registrar = SettlingRegistrar(gate: gate)
+        let store = makeStore(registrar: registrar)
+        addTeardownBlock { gate.release() }
+        let returned = Flag()
+        let applying = Task { @MainActor in
+            await store.applyAutomationPolicy()
+            returned.set()
+        }
+        try await waitUntil { gate.hasStarted }
+        applying.cancel()
+        try await waitUntil { returned.isSet }
+        XCTAssertEqual(store.policyOperationsInFlight, 1)
+
+        gate.release()
+        try await waitUntil { store.policyOperationsInFlight == 0 && store.appliedWantsTicker }
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(registrar.status, .enabled)
+    }
+
+    /// The foreground and periodic checks remediate on what the pass left published: a pass
+    /// that hands over has read the freshness by the time it returns.
+    func testAHandedOverPassPublishesFreshnessBeforeItReturns() async throws {
+        try scheduleNothing()
+        writeManagedPolicy()
+        try StateFileStore(directory: WorkspacePaths.stateDir(for: "alpha"))
+            .record(.landed, report: "overview", at: Date())
+        let store = makeStore(registrar: StubTickerRegistrar(status: .notRegistered))
+        AutomationHealthModel.shared.freshnessIssues = []
+        addTeardownBlock { AutomationHealthModel.shared.freshnessIssues = [] }
+
+        await store.refreshAutomationHealth()
+        XCTAssertFalse(AutomationHealthModel.shared.freshnessIssues.isEmpty)
+
+        let attempted = await store.remediateStaleDataIfNeeded { _, _, _ in }
+        XCTAssertTrue(attempted, "the remediation that follows the pass acts on a fresh result")
+    }
+
+    /// The pass that follows a registration reads the clock again: the first pass's value is
+    /// from before the registration, and here a day nobody has reached.
+    func testTheCheckAfterAHandOverTakesAFreshClock() async throws {
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        let store = makeStore(registrar: registrar)
+        store.schedules = [dailyScheduleFiringAtTen(profile: "alpha")]
+        let before = store.healthRequests
+
+        await store.refreshAutomationHealth(now: Date().addingTimeInterval(3 * 86_400))
+        try await waitUntil { store.healthRequests - before >= 2 }
+        try await waitUntil { store.policyOperationsInFlight == 0 }
+        try await Task.sleep(for: .milliseconds(300))
+
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(issueKinds, [], "not overdue at the real time")
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// The hold is for the one card an in-flight registration can still change. An overdue
+    /// digest does not depend on it and goes out at once.
+    func testAnOverdueDigestIsNotHeldByARegistrationInFlight() async throws {
+        let store = makeStore(registrar: StubTickerRegistrar(status: .enabled))
+        store.schedules = [dailyScheduleFiringAtTen(profile: "alpha")]
+        store.policyOperationsInFlight = 1
+        store.policyOperationsSince = Date()
+
+        await store.refreshAutomationHealth(now: Date().addingTimeInterval(3 * 86_400))
+
+        XCTAssertEqual(issueKinds, [.overdue])
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+    }
 }
 
 /// Holds `register()` at a known point until the test lets it go.

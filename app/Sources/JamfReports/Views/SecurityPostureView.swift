@@ -731,7 +731,8 @@ struct SecurityPostureView: View {
         .accessibilityChartDescriptor(
             SectorChartDescriptor(
                 title: L("macOS Version Distribution"),
-                unit: L(" devices"),
+                unit: "",
+                valueText: deviceCountText,
                 slices: osChartRows.map { row in
                     SectorChartDescriptor.Slice(
                         label: row.osVersion,

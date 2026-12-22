@@ -407,7 +407,8 @@ struct CompliancePostureView: View {
         .accessibilityChartDescriptor(
             SectorChartDescriptor(
                 title: L("\(result.name) Compliance Bands"),
-                unit: L(" devices"),
+                unit: "",
+                valueText: deviceCountText,
                 slices: slices.filter { $0.count > 0 }.map { slice in
                     SectorChartDescriptor.Slice(
                         label: ComplianceBandingService.shown(slice.label),
@@ -491,7 +492,8 @@ struct CompliancePostureView: View {
         .accessibilityChartDescriptor(
             SectorChartDescriptor(
                 title: L("Fleet Compliance Bands"),
-                unit: L(" devices"),
+                unit: "",
+                valueText: deviceCountText,
                 slices: snapshot.bands.filter { $0.count > 0 }.map { band in
                     SectorChartDescriptor.Slice(
                         label: ComplianceBandingService.shown(band.label),
