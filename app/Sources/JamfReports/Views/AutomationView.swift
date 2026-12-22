@@ -606,14 +606,13 @@ private struct HealthCard: View {
             let overdue = L("Should have run \(when) — \(last).")
             return issue.reason.map { "\(overdue) \($0)" } ?? overdue
         case .failing:
-            // Name the CAUSE when the run recorded an exit code (#213: the row
-            // could previously only ever say "reported failure", leaving the
-            // operator with nowhere to go). Falls back to the original wording
-            // for status records written without a numeric code.
+            // Name the CAUSE when the run recorded one, else what its exit code says (#213: the
+            // row could previously only ever say "reported failure", leaving the operator with
+            // nowhere to go). Falls back to the original wording for status records written
+            // with neither.
             if let reason = issue.reason { return withRerunHint(reason, issue) }
-            let cause = issue.lastRunExitCode.map {
-                "\(CLIBridge.explainExit($0, operation: L("Last run"))) (\(last))."
-            } ?? L("Last run reported failure — \(last).")
+            let cause = issue.failureCauseText(operation: L("Last run")).map { "\($0) (\(last))." }
+                ?? L("Last run reported failure — \(last).")
             return withRerunHint(cause, issue)
         case .warning:
             return issue.reason ?? ""

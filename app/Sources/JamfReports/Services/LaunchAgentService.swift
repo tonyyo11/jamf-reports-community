@@ -413,6 +413,9 @@ enum LaunchAgentService {
         /// numeric one. Drives the plain-language cause on a failing row;
         /// nil falls back to the generic "reported failure" wording.
         let lastRunExitCode: Int32?
+        /// Why the newest run failed, when the run recorded a cause. A cause is more exact than
+        /// the exit code: a thrown error ends every run with exit 1.
+        let lastRunCause: RunFailureCause?
         /// When the workspace this input is evaluated for came into existence —
         /// a fire before it cannot have been missed. nil when unknown.
         let activeSince: Date?
@@ -442,6 +445,7 @@ enum LaunchAgentService {
             lastRunFinishedAt: Date?,
             lastRunSuccess: Bool?,
             lastRunExitCode: Int32? = nil,
+            lastRunCause: RunFailureCause? = nil,
             activeSince: Date? = nil,
             refusal: String? = nil,
             warning: String? = nil,
@@ -457,6 +461,7 @@ enum LaunchAgentService {
             self.lastRunFinishedAt = lastRunFinishedAt
             self.lastRunSuccess = lastRunSuccess
             self.lastRunExitCode = lastRunExitCode
+            self.lastRunCause = lastRunCause
             self.activeSince = activeSince
             self.refusal = refusal
             self.warning = warning
@@ -497,7 +502,7 @@ enum LaunchAgentService {
                 label: label, displayName: schedule.name, enabled: schedule.enabled,
                 profile: schedule.profile, isMulti: schedule.isMulti, expectedFire: expected,
                 lastRunFinishedAt: ran?.finishedAt, lastRunSuccess: ran?.success,
-                lastRunExitCode: ran?.exitCode,
+                lastRunExitCode: ran?.exitCode, lastRunCause: ran?.failureCause,
                 activeSince: owner.flatMap(workspaceCreationDate(profile:)),
                 refusal: refusal(schedule),
                 warning: warning(schedule),
@@ -868,7 +873,23 @@ enum LaunchAgentService {
         let refused: Bool
         /// `outcome`, read first when present; nil for an older record or an unknown word.
         let outcome: RunOutcome?
+        /// `failure_cause`: one of the closed words, nil for an older record, no cause or a word
+        /// this build does not know. Never free text, so a peer-writable file shows no sentence.
+        let failureCause: RunFailureCause?
         let artifacts: [String]
+
+        init(payload: [String: Any], artifacts: [String]) {
+            finishedAt = LaunchAgentService.dateValue(payload["finished_at"])
+            success = payload["success"] as? Bool
+            exitCode = LaunchAgentService.exitCodeValue(payload["exit_code"])
+            sheetFailures = payload["sheet_failures"] as? Int
+            // Absent means not refused: only a refused run writes the key.
+            refused = payload["refused"] as? Bool ?? false
+            outcome = (payload["outcome"] as? String).flatMap(RunOutcome.init(rawValue:))
+            failureCause = (payload["failure_cause"] as? String)
+                .flatMap(RunFailureCause.init(rawValue:))
+            self.artifacts = artifacts
+        }
     }
 
     private struct ParsedLogSummary {
@@ -916,15 +937,7 @@ enum LaunchAgentService {
             return nil
         }
         return ParsedRunStatus(
-            finishedAt: dateValue(payload["finished_at"]),
-            success: payload["success"] as? Bool,
-            exitCode: exitCodeValue(payload["exit_code"]),
-            sheetFailures: payload["sheet_failures"] as? Int,
-            // Absent means not refused: only a refused run writes the key.
-            refused: payload["refused"] as? Bool ?? false,
-            outcome: (payload["outcome"] as? String).flatMap(RunOutcome.init(rawValue:)),
-            artifacts: artifactLabels(from: payload, root: root)
-        )
+            payload: payload, artifacts: artifactLabels(from: payload, root: root))
     }
 
     private static func readMultiRunStatus(from url: URL?, label: String) -> ParsedRunStatus? {
@@ -935,16 +948,7 @@ enum LaunchAgentService {
               let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return nil
         }
-        return ParsedRunStatus(
-            finishedAt: dateValue(payload["finished_at"]),
-            success: payload["success"] as? Bool,
-            exitCode: exitCodeValue(payload["exit_code"]),
-            sheetFailures: payload["sheet_failures"] as? Int,
-            // Absent means not refused: only a refused run writes the key.
-            refused: payload["refused"] as? Bool ?? false,
-            outcome: (payload["outcome"] as? String).flatMap(RunOutcome.init(rawValue:)),
-            artifacts: []
-        )
+        return ParsedRunStatus(payload: payload, artifacts: [])
     }
 
     /// Fallback run status for a multi (all-profiles) agent whose plist has no

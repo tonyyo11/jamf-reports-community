@@ -47,6 +47,9 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
     /// `.overdue` (nothing ran, so there is no code) and for older status
     /// records written without one.
     let lastRunExitCode: Int32?
+    /// Why the failing run failed, when it recorded a cause; nil for an older record, for a
+    /// failure with no cause the app can name, and for `.overdue`.
+    let lastRunCause: RunFailureCause?
     /// Why the schedule can never run (the product guard's refusal), for a `.failing` issue that
     /// has no run record to explain it.
     let reason: String?
@@ -60,6 +63,7 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
         expectedFire: Date?,
         lastRunFinishedAt: Date?,
         lastRunExitCode: Int32? = nil,
+        lastRunCause: RunFailureCause? = nil,
         reason: String? = nil
     ) {
         self.label = label
@@ -70,7 +74,15 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
         self.expectedFire = expectedFire
         self.lastRunFinishedAt = lastRunFinishedAt
         self.lastRunExitCode = lastRunExitCode
+        self.lastRunCause = lastRunCause
         self.reason = reason
+    }
+
+    /// The failing run's cause in plain words: the recorded cause, else the exit code's, else
+    /// nil (a record that carried neither).
+    func failureCauseText(operation: String) -> String? {
+        lastRunCause?.text(operation: operation)
+            ?? lastRunExitCode.map { CLIBridge.explainExit($0, operation: operation) }
     }
 
     /// True when `label` belongs to the reserved managed-automation label set
@@ -176,7 +188,8 @@ enum AutomationHealth {
                     profile: input.profile,
                     expectedFire: input.expectedFire,
                     lastRunFinishedAt: input.lastRunFinishedAt,
-                    lastRunExitCode: input.lastRunExitCode
+                    lastRunExitCode: input.lastRunExitCode,
+                    lastRunCause: input.lastRunCause
                 )
             }
 

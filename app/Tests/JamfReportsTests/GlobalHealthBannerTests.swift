@@ -33,6 +33,51 @@ final class GlobalHealthBannerTests: XCTestCase {
         )
     }
 
+    private func failingSchedule(
+        _ name: String, cause: RunFailureCause? = nil
+    ) -> AutomationHealthIssue {
+        AutomationHealthIssue(
+            label: "l.\(name)", displayName: name, kind: .failing, expectedFire: nil,
+            lastRunFinishedAt: Date(), lastRunExitCode: 1, lastRunCause: cause)
+    }
+
+    /// One failing schedule says why beside its name, so the admin sees a rotated secret from
+    /// any screen without opening Automation.
+    func testALoneFailingScheduleNamesItsCause() throws {
+        let headline = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [failingSchedule("Nightly", cause: .signInRejected)]))
+        XCTAssertEqual(headline.text, "1 scheduled run is failing")
+        XCTAssertEqual(
+            headline.detail,
+            "Nightly — " + RunFailureCause.signInRejected.text(operation: "Last run"))
+    }
+
+    func testSeveralFailingSchedulesKeepTheirNamesOnly() throws {
+        let headline = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [],
+            automation: [
+                failingSchedule("A", cause: .signInRejected),
+                failingSchedule("B", cause: .signInRejected),
+            ]))
+        XCTAssertEqual(headline.detail, "A, B")
+    }
+
+    func testAFailingScheduleWithNoCauseKeepsItsName() throws {
+        let headline = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [failingSchedule("Nightly")]))
+        XCTAssertEqual(headline.detail, "Nightly")
+    }
+
+    /// A data source that fails to collect still leads: the schedule's cause is its row's, not
+    /// the banner's.
+    func testAFailingDataSourceStillOutranksAFailingSchedule() throws {
+        let headline = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [freshness("computers", .failing, failures: 3)],
+            automation: [failingSchedule("Nightly", cause: .signInRejected)]))
+        XCTAssertTrue(headline.text.contains("failing to collect"), headline.text)
+        XCTAssertFalse(try XCTUnwrap(headline.detail).contains("Nightly"))
+    }
+
     func testHealthyFleetShowsNothing() {
         XCTAssertNil(GlobalHealthBanner.headline(freshness: [], automation: []))
     }

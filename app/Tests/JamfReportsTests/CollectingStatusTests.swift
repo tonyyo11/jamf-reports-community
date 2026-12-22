@@ -10,11 +10,13 @@ final class CollectingStatusTests: XCTestCase {
 
     private func issue(
         _ kind: AutomationHealthIssue.Kind, name: String = "Daily collect", multi: Bool = false,
-        expected: Date? = nil, last: Date? = nil, exit: Int32? = nil, reason: String? = nil
+        expected: Date? = nil, last: Date? = nil, exit: Int32? = nil,
+        cause: RunFailureCause? = nil, reason: String? = nil
     ) -> AutomationHealthIssue {
         AutomationHealthIssue(
             label: "l.\(name)", displayName: name, kind: kind, isMulti: multi,
-            expectedFire: expected, lastRunFinishedAt: last, lastRunExitCode: exit, reason: reason)
+            expectedFire: expected, lastRunFinishedAt: last, lastRunExitCode: exit,
+            lastRunCause: cause, reason: reason)
     }
 
     /// Everything known, nothing wrong: lead 6.
@@ -236,6 +238,17 @@ final class CollectingStatusTests: XCTestCase {
             CollectingStatus.scheduleFaultText(
                 [issue(.failing, name: "Managed Backup", multi: true, last: last)], now: now),
             "Managed automation (all profiles) — \(WorkspaceStore.fleetWideDisplayName("Managed Backup")) failed on its last run \(ago) — check Automation.")
+    }
+
+    /// A failed run that recorded why says why, in the place of the exit code's guess.
+    func testAFailingRunNamesItsRecordedCause() {
+        let last = hoursAgo(3)
+        let ago = CollectingStatus.relative(last, now: now)
+        XCTAssertEqual(
+            CollectingStatus.scheduleFaultText(
+                [issue(.failing, last: last, exit: 1, cause: .signInRejected)], now: now),
+            "Daily collect failed \(ago). "
+                + RunFailureCause.signInRejected.text(operation: "Last run"))
     }
 
     func testBackgroundRunningOffOutranksEverySchedule() {
