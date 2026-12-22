@@ -159,11 +159,15 @@ Cloud's direct commands keep their 60 s whole-request limit. Four things the app
   whole-request limit, so a body that stalls after its headers is bounded by nothing but the
   caller's own limit (the Pro client already behaved so).
 - Each retry prints one stderr line, `no answer to GET <path> after 2m0s; sending it again in 5s
-  (retry 1 of 2)` (`--quiet` silences it). No app reader matches it: `StderrSignalWatcher` and
-  `FailureCause.mentionsTimeout` look for other words. Under `-v` the request line prints once,
-  the notice follows, and the `<--` line carries only the last attempt's time, so Source timing
-  reads a read that waited 15 s before it was answered as one call of a few milliseconds with no
-  retry, and counts the notice as a log line it did not read.
+  (retry 1 of 2)` (`--quiet` silences it). `StderrSignalWatcher` and
+  `FailureCause.mentionsTimeout` look for other words and ignore it. Under `-v` the request line
+  prints once, the notice follows, and the `<--` line carries only the last attempt's time;
+  `SourceTimingParser` reads the notice (`parseNotice`), counts the retry on the call it names
+  and adds the silence and the pause to `Call.retryWaitMs`, so the call's time (`elapsedMs`) runs
+  from the first request line. The notice names the path without the query (`-v` of a paged
+  read: the request has `?page=1&page-size=5`, the notice does not), so it attaches only when one
+  open request has that method and path; with several (pages of one list, parallel reads of one
+  path) it counts as an unread line, not a guess.
 - A request that never answers still ends with exit 1 and the error `the server did not answer in
   time: ... timeout awaiting response headers after 2m0s`, so `FailureCause.serverTimeoutMarker`
   still matches. A read that answers on a later attempt exits 0.
@@ -179,9 +183,17 @@ patch-definition calls) and `deviceDetailTimeout` (the `pro device` lookup). The
 chosen so jamf-cli's own error, at 120 s, arrives first. With the retry the second attempt starts
 at 125 s, so the app stops the call mid-retry: it is recorded as `exitCodeTimedOut` ("timed out
 and was stopped"), not as exit 1 with `FailureCause.serverTimeoutHint`. Both count as a timeout
-for the streaks and the backoff; the call can no longer fail earlier than 180 s. Whether to give
-these four limits room, or to turn the retry off for them, is a design call recorded in the
-decision log, not made here.
+for the streaks and the backoff. The app now sends `JAMF_CLI_TIMEOUT_RETRIES=0` (the variable,
+since a jamf-cli older than 1.40 ignores an unknown variable and rejects an unknown flag) to every
+child it stops sooner than 375 s, so jamf-cli's own error arrives at 120 s with its cause and a
+person waiting on a device lookup does not wait 375 s. One seam decides:
+`CLIBridge.limiting(retriesFor:in:)` (`Services/CLIBridge+RetryBudget.swift`), applied in
+`CLIBridge.run`, `runAndCapture` and `JamfCLIProbe`, by the call's limit (below
+`CLIBridge.jamfCLIRetryWaitCeiling`, 375 s), not by kind name, so a fifth short-limit call needs
+nothing. The 60 s probes and `DefaultCLIExecutor`'s 60 s calls also fall under it, which changes
+nothing since the app stops them before the first attempt ends. A collect kind (60 min) and a
+backup (2 h) keep jamf-cli's two retries: a read that answers on its second attempt beats a
+failed kind. `CLIBridgeRetryBudgetTests` and `CLIBridgeRetryBudgetScanTests` pin it.
 
 Jamf Pro 11.35 and the Platform SDK 1.14.0 specs add 19 catalog rows (1,817) and drop none:
 `pro action-logs` (list, get, devices), `pro directory-cache` (list, group, user),
