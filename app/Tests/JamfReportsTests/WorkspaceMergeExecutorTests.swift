@@ -760,6 +760,25 @@ extension WorkspaceMergeExecutorTests {
         }
     }
 
+    /// The source's shares were measured and carry no mark; the merge takes them without a run of
+    /// its own to measure them, so the merged day marks both.
+    func testTheMergeMarksAShareItTakesFromASourceThatDidNotMarkIt() async throws {
+        let scope = #""fleetScope":{"key":"unmanaged-out","macsKey":"k","mobileKey":"m","#
+            + #""macsLeftOut":4,"mobileLeftOut":2}"#
+        let name = "snapshots/summaries/summary_2026-01-10.json"
+        try write(#"{"date":"2026-01-10","totalDevices":5,"source":"jamf-cli","#
+            + #""protectMatched":{"met":4,"of":5},"securityCloudMatched":{"met":2,"of":3},"#
+            + scope + "}", src, name)
+        let j = try journal()
+        try write(#"{"date":"2026-01-10","totalDevices":7,"source":"jamf-cli","# + scope + "}",
+                  tgt, name)
+        try await WorkspaceMergeExecutor.run(j, deps: deps())
+        let filled = try SummaryJSONParser.parse(url(tgt, name))
+        XCTAssertEqual(filled.protectMatched, .init(met: 4, of: 5), "set up: the share is taken")
+        XCTAssertEqual(
+            filled.matchesCarried, CarriedMatches(protect: true, securityCloud: true))
+    }
+
     func testReplaceStateArchivesATargetFileThatAppeared() async throws {
         try write("3", src, "jamf-cli-data/state/overview.timeouts")
         let j = try journal()
