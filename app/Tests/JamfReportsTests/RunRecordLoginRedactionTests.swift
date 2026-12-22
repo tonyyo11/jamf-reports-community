@@ -214,6 +214,22 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         XCTAssertEqual(log, "[error] profile 'REDACTED_PROTECT_LOGIN' not found\n")
     }
 
+    /// A main-actor caller reads the list off the actor and hands it to the record.
+    func testARecordUsesTheListItIsHanded() async throws {
+        let folder = try workspace(config: "profiles:\n  jamf_pro: ws-name\n")
+        let label = CLIRunSignals.cliLabel(
+            workspace: try XCTUnwrap(WorkspaceID("ws-name")), kind: .collect)
+        let logins = RunRecordLogins(logins: [("acme-edr", "PROTECT")], own: "ws-name")
+
+        let recorder = try XCTUnwrap(
+            ScheduledRunRecorder(workspace: folder, label: label, logins: logins))
+        recorder.record("[info] as acme-edr")
+        recorder.finish(outcome: .ok, exitCode: 0)
+
+        let text = try String(contentsOf: recorder.logURL, encoding: .utf8)
+        XCTAssertTrue(text.contains("as REDACTED_PROTECT_LOGIN"), text)
+    }
+
     /// A pinned login that config.yaml no longer names is still the one this Mac uses.
     func testAPinnedLoginTheFileNoLongerNamesIsSeeded() throws {
         let workspace = root.appendingPathComponent("ws-name", isDirectory: true)
