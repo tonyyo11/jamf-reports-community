@@ -1177,11 +1177,15 @@ final class WorkspaceStore {
         _loadedDoc = saved.document
         _loadedStamp = saved.stamp
         // A folder this save changed was typed on this Mac; one it left alone is not confirmed.
-        confirmSharedConfig(
-            changedFolders.union(changedBranding).union(changedPrefix), written: [
-                .outputDir: writtenState.outputDir, .archiveDir: writtenState.archiveDir,
-                .brandingLogoPath: writtenState.logoPath, .filePrefix: writtenState.filePrefix,
-            ])
+        // Each is confirmed as the file now holds it: the save leaves out a default it never had,
+        // so the typed text would not match what the pin compares against.
+        if let onDisk = SharedConfigPin.current(fromYAML: saved.encoded, profile: profile) {
+            confirmSharedConfig(
+                changedFolders.union(changedBranding).union(changedPrefix), written: [
+                    .outputDir: onDisk.outputDir, .archiveDir: onDisk.archiveDir,
+                    .brandingLogoPath: onDisk.brandingLogoPath, .filePrefix: onDisk.filePrefix,
+                ])
+        }
         // A block left as typed was not written: the screen goes back to what the file holds
         // for it, rather than calling its own entries saved.
         if saved.report.keptBlocks.contains("custom_eas") {

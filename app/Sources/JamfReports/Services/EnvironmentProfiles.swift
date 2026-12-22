@@ -156,7 +156,11 @@ struct EnvironmentProfiles: Equatable, Sendable {
         func text(_ section: String, _ key: String) -> String? {
             ConfigLoader.textValue(ConfigLoader.rawValue(at: [section, key], in: root))
         }
-        let block = ConfigLoader.rawValue(at: ["profiles"], in: root) is [String: Any]
+        let profiles = ConfigLoader.rawValue(at: ["profiles"], in: root)
+        // A `profiles` that is not a mapping names no product: the legacy keys must not stand in
+        // for it, or the pin would record Jamf Pro for a file the app cannot read as one.
+        if let profiles, !(profiles is NSNull), !(profiles is [String: Any]) { return nil }
+        let block = profiles is [String: Any]
             ? ProfilesConfig(
                 jamfPro: text("profiles", "jamf_pro"), jamfSchool: text("profiles", "jamf_school"),
                 protect: text("profiles", "protect"))
