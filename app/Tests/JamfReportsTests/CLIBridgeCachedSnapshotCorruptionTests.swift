@@ -140,6 +140,39 @@ final class CLIBridgeCachedSnapshotCorruptionTests: XCTestCase {
         XCTAssertEqual(snapshots.map(\.data), [Data("null".utf8)])
     }
 
+    /// The loader and the screen's read, end to end for the two newest-file cases: a `null` newest
+    /// is not read (and so are the group analysis's), while a truncated newest gives way to the
+    /// older audit, which is read under its own date.
+    func testTheScreenReadOfTheNewestFileFollowsTheLoader() async throws {
+        let audit = try snapshotDir(type: "audit")
+        let older = Data(#"""
+        [{"name": "No FileVault", "affected": 3, "category": "security",
+          "recommendation": "Enable it", "severity": "WARNING"}]
+        """#.utf8)
+        try older.write(to: audit.appendingPathComponent("audit_20260101T120000.json"))
+        let newer = audit.appendingPathComponent("audit_20260515T120000.json")
+        try Data("null".utf8).write(to: newer)
+        var snapshots = await CLIBridge().cachedJSONSnapshots(
+            profile: profile, type: "audit", limit: 2)
+        guard case .notRead = AuditRows.newest(snapshots.first?.data, of: AuditFinding.self) else {
+            return XCTFail("a null newest audit is not read")
+        }
+        try Data(#"[{"name": "No Fi"#.utf8).write(to: newer)
+        snapshots = await CLIBridge().cachedJSONSnapshots(profile: profile, type: "audit", limit: 2)
+        guard case .rows(let rows) = AuditRows.newest(snapshots.first?.data, of: AuditFinding.self)
+        else { return XCTFail("a truncated newest audit gives way to the older one") }
+        XCTAssertEqual(rows.map(\.name), ["No FileVault"])
+
+        let groups = try snapshotDir(type: "group-tools-analyze")
+        try Data("null".utf8).write(
+            to: groups.appendingPathComponent("group-tools-analyze_20260515T120000.json"))
+        let analysis = await CLIBridge().cachedJSONSnapshots(
+            profile: profile, type: "group-tools-analyze", limit: 1)
+        guard case .notRead = AuditRows.newest(analysis.first?.data, of: UnusedGroup.self) else {
+            return XCTFail("a null group analysis is not read")
+        }
+    }
+
     /// Only `null` is a list with no rows; a bare string, number or boolean is still a truncated or
     /// foreign file and gives its place to the next one.
     func testOtherTopLevelFragmentsAreStillRejected() async throws {

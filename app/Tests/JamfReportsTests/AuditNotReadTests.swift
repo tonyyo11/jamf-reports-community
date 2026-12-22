@@ -31,6 +31,21 @@ final class AuditNotReadHtmlTests: NullListSnapshotCase {
         }
     }
 
+    /// The report as written: the audit section is left out with the reason "not read", and no line
+    /// anywhere says the audit found nothing. (The summary line is only reached when the Platform
+    /// checks have findings: a left-out section adds nothing to its group.)
+    func testTheWrittenReportSaysTheAuditWasNotRead() async throws {
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.html")
+        for text in ["null", #"[{"name": "No Fi"#, #"{"a": 1}"#] {
+            try save("audit", text)
+            try await report().generate(outputURL: out)
+            let html = try String(contentsOf: out, encoding: .utf8)
+            XCTAssertTrue(html.contains("the audit snapshot was not read"), text)
+            XCTAssertFalse(html.contains("0 audit findings"), text)
+            XCTAssertFalse(html.contains("no audit findings in the snapshot"), text)
+        }
+    }
+
     /// The report reads the newest file only: a truncated newest audit is not made current by the
     /// older, readable one behind it.
     func testATruncatedNewestAuditDoesNotGiveWayToTheOlderOne() throws {
