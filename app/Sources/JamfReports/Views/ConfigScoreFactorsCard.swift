@@ -179,10 +179,10 @@ struct ScoreFactorsCard: View {
                     options: addOptions(factors), onAdd: { save(factors + [$0]) })
                 EDRAgentPickerRow(
                     names: agentNames,
-                    onFailure: {
-                        saveFailure = ProfileSaveNote(profile: workspace.profile, line: $0)
-                    },
-                    onSaved: noting)
+                    onFailure: { Self.failed($0, in: workspace, failure: $saveFailure) },
+                    onSaved: {
+                        Self.saved($0, in: workspace, failure: $saveFailure, note: $saveNote)
+                    })
             }
             .disabled(!Self.editsEnabled(
                 snapshot: snapshot, demo: workspace.demoMode,
@@ -259,19 +259,29 @@ struct ScoreFactorsCard: View {
         guard !workspace.demoMode else { return }
         do {
             let report = try workspace.saveScoreFactors(factors)
-            failure.wrappedValue = nil
-            if let saved = report.note(for: workspace.profile) { note.wrappedValue = saved }
+            saved(report, in: workspace, failure: failure, note: note)
         } catch {
-            failure.wrappedValue = ProfileSaveNote(
-                profile: workspace.profile,
-                line: L("Couldn't save the score factors: \(error.localizedDescription)"))
+            failed(
+                L("Couldn't save the score factors: \(error.localizedDescription)"),
+                in: workspace, failure: failure)
         }
     }
 
-    /// A successful save clears the failure and keeps what it did not keep as the note.
-    private func noting(_ report: ConfigSaveReport) {
-        saveFailure = nil
-        if let saved = report.note(for: workspace.profile) { saveNote = saved }
+    /// A save that landed clears the failure and keeps what it did not keep as the note. The
+    /// list's save and the EDR picker's save both end here.
+    static func saved(
+        _ report: ConfigSaveReport, in workspace: WorkspaceStore,
+        failure: Binding<ProfileSaveNote?>, note: Binding<ProfileSaveNote?>
+    ) {
+        failure.wrappedValue = nil
+        if let line = report.note(for: workspace.profile) { note.wrappedValue = line }
+    }
+
+    /// A failure belongs to the workspace it was made for.
+    static func failed(
+        _ line: String, in workspace: WorkspaceStore, failure: Binding<ProfileSaveNote?>
+    ) {
+        failure.wrappedValue = ProfileSaveNote(profile: workspace.profile, line: line)
     }
 
     private func reload() async {

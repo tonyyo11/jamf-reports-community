@@ -44,7 +44,7 @@ struct ProtectProductControl: View {
         switch state {
         case .notConnected:
             PNPButton(title: L("Add Jamf Protect"), icon: "shield.lefthalf.filled", size: .sm,
-                      action: onConnect)
+                      action: connect)
                 .disabled(demoMode)
                 .help(demoMode ? DemoData.liveOnlyHelp : "")
         case .connected(let profile):
@@ -65,7 +65,7 @@ struct ProtectProductControl: View {
     @ViewBuilder
     private var actions: some View {
         PNPButton(title: L("Reconnect"), icon: "arrow.triangle.2.circlepath", size: .sm,
-                  action: onConnect)
+                  action: connect)
             .disabled(demoMode)
             .help(demoMode ? DemoData.liveOnlyHelp : "")
         PNPButton(title: L("Disconnect"), icon: "xmark.circle", style: .ghost, size: .sm) {
@@ -91,6 +91,13 @@ struct ProtectProductControl: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// Reconnecting ends what the last disconnect said.
+    private func connect() {
+        note = nil
+        errorText = nil
+        onConnect()
+    }
+
     private func disconnect() {
         guard !demoMode else { return }
         let missing: Bool
@@ -100,6 +107,8 @@ struct ProtectProductControl: View {
         case .profileMissing(let name): (missing, profile) = (true, name)
         case .notConnected: return
         }
+        note = nil
+        errorText = nil
         do {
             let report = try ProtectConnection.disconnect(workspace: workspace)
             errorText = nil

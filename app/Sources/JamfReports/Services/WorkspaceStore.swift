@@ -676,6 +676,8 @@ final class WorkspaceStore {
     /// results and any list or reduce a screen queued for it. Every path that changes the
     /// workspace or the demo state drops it, so the new one never shows the old one's.
     private func clearWorkspaceState() {
+        // The screens show this workspace's own format until its load lands, not the last one's.
+        percentFormat = rememberedPercentFormat(for: profile)
         pendingAccountNameReduce = nil
         pendingDeviceQuery = nil
         changeFilterCache = [:]
@@ -1430,7 +1432,6 @@ final class WorkspaceStore {
         securityPolicy = .default
         securityPolicyIssues = []
         percentFormat = .standard
-        goodPercentFormats = [:]
         alertLevels = []
         alertLevelsUnreadable = false
         applyChartOptions(.defaults)
@@ -1445,11 +1446,13 @@ final class WorkspaceStore {
     /// `applyChartOptions` right after, with nothing suspended between the two.
     func reloadPercentFormat() {
         noteConfigWritten()
-        guard !demoMode else { percentFormat = .standard; goodPercentFormats = [:]; return }
-        // A file that does not load holds no format to adopt: the screens keep the one they have.
+        guard !demoMode else { percentFormat = .standard; return }
+        // A file that does not load holds no format to adopt: this workspace's last good one stays.
         if let format = DisplayConfigLoader.readPercentFormat(profile: profile) {
             percentFormat = format
             goodPercentFormats[profile] = format
+        } else {
+            percentFormat = rememberedPercentFormat(for: profile)
         }
     }
 

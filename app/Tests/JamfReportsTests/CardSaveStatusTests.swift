@@ -75,21 +75,23 @@ final class CardSaveStatusTests: XCTestCase {
             load.contains("saveNote"),
             "a reload after a changed block keeps the note about what the Apply saved")
         XCTAssertTrue(
-            text.contains("if case ConfigService.ConfigError.changedOnDisk = cause { loadOptions() }"))
+            text.contains(
+                "if case ConfigService.ConfigError.changedOnDisk = cause { loadOptions() }"))
     }
 
     // MARK: Customize: a failed read of the number format is not one decimal
 
     /// After a partial Apply the screens adopt the display format as the file holds it now.
-    /// A file that does not load holds no format to adopt, so the live one stays; before, it
-    /// flipped to one decimal though no display write had been made.
-    func testAPartialApplyWhoseDisplayReadFailsLeavesTheLiveFormatAlone() throws {
+    /// A file that does not load holds no format to adopt, so this workspace's last good one
+    /// stays; before, it flipped to one decimal though no display write had been made.
+    func testAPartialApplyWhoseDisplayReadFailsKeepsThisWorkspacesFormat() async throws {
+        try write("display:\n  percent_decimals: 0\n")
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = profile
+        try await store.loadConfig()
         // The block says one decimal, so a format salvaged from it would also change the screens.
         try write("display:\n  percent_decimals: 1\noutput: \"not a mapping\"\n")
         XCTAssertThrowsError(try ConfigLoader.load(from: configURL()), "the file does not load")
-        let store = WorkspaceStore(demoMode: false)
-        store.profile = profile
-        store.percentFormat = .whole
         _ = CustomizeView.settle(
             CustomizeView.PartialApply(htmlKept: true, underlying: Refused()),
             options: .defaults, in: store)
@@ -167,7 +169,7 @@ final class CardSaveStatusTests: XCTestCase {
         let load = try body(of: "private func loadOptions()", in: text)
         XCTAssertTrue(load.contains("readPercentFormat(profile: profile)?.decimals"))
         XCTAssertTrue(
-            load.contains("decimals ?? workspace.rememberedPercentFormat(for: profile).decimals"))
+            load.contains("shownDecimals(read: decimals, profile: profile, in: workspace)"))
         XCTAssertFalse(
             load.contains("workspace.percentFormat"), "the live format may be the last one's")
         let onSwitch = try body(
@@ -177,14 +179,91 @@ final class CardSaveStatusTests: XCTestCase {
 
     /// A link with nothing at its end is something at the name, not an absent file: it does not
     /// load, so the format the screens have stays.
-    func testADanglingConfigLinkIsNotAnAbsentFile() throws {
-        try FileManager.default.createSymbolicLink(
-            at: configURL(), withDestinationURL: root.appendingPathComponent("missing.yaml"))
+    func testADanglingConfigLinkIsNotAnAbsentFile() async throws {
+        try write("display:\n  percent_decimals: 0\n")
         let store = WorkspaceStore(demoMode: false)
         store.profile = profile
-        store.percentFormat = .whole
+        try await store.loadConfig()
+        try FileManager.default.removeItem(at: configURL())
+        try FileManager.default.createSymbolicLink(
+            at: configURL(), withDestinationURL: root.appendingPathComponent("missing.yaml"))
         store.reloadPercentFormat()
         XCTAssertEqual(store.percentFormat, .whole)
+    }
+
+    /// An unreadable file keeps this workspace's format even when the live one is the last
+    /// workspace's, which it is between a switch and the load that follows it.
+    func testAnUnreadableFileKeepsTheRememberedFormatNotTheLiveOne() async throws {
+        try write("display:\n  percent_decimals: 0\n")
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = profile
+        try await store.loadConfig()
+        store.percentFormat = .standard
+        try write("display:\n  percent_decimals: 1\noutput: \"not a mapping\"\n")
+        store.reloadPercentFormat()
+        XCTAssertEqual(store.percentFormat, .whole)
+    }
+
+    /// What a Customize Apply saved is what an unreadable file keeps afterwards, not the format
+    /// the last full load saw.
+    func testAFormatAReloadAdoptedIsWhatAnUnreadableFileKeepsAfterwards() async throws {
+        try write("display:\n  percent_decimals: 0\n")
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = profile
+        try await store.loadConfig()
+        try write("display:\n  percent_decimals: 1\n")
+        store.reloadPercentFormat()
+        XCTAssertEqual(store.rememberedPercentFormat(for: profile), .standard)
+        try write("display:\n  percent_decimals: 0\noutput: \"not a mapping\"\n")
+        store.reloadPercentFormat()
+        XCTAssertEqual(store.percentFormat, .standard)
+    }
+
+    /// Demo has a format of its own and writes none to the memory, so leaving it does not lose
+    /// what a real workspace had.
+    func testDemoModeLeavesWhatARealWorkspaceRememberedAlone() async throws {
+        try write("display:\n  percent_decimals: 0\n")
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = profile
+        try await store.loadConfig()
+        store.demoMode = true
+        try await store.loadConfig()
+        XCTAssertEqual(store.percentFormat, .standard)
+        store.reloadPercentFormat()
+        XCTAssertEqual(store.percentFormat, .standard)
+        store.demoMode = false
+        store.profile = profile
+        try write("display:\n  percent_decimals: 0\noutput: \"not a mapping\"\n")
+        _ = try? await store.loadConfig()
+        XCTAssertEqual(store.percentFormat, .whole)
+    }
+
+    /// The screens show the workspace just switched to its own format at once, not the last
+    /// one's until its load lands.
+    func testASwitchShowsTheNewWorkspacesFormatAtOnce() async throws {
+        try write("display:\n  percent_decimals: 0\n")
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = profile
+        try await store.loadConfig()
+        XCTAssertEqual(store.percentFormat, .whole)
+        store.setProfile("card-status-switched-to")
+        XCTAssertEqual(store.percentFormat, .standard)
+        store.setProfile(profile)
+        XCTAssertEqual(store.percentFormat, .whole)
+    }
+
+    /// The picker shows its own workspace's remembered format when the file does not load, and
+    /// the file's value when it does.
+    func testThePickerShowsTheRememberedFormatNotTheLiveOne() async throws {
+        try write("display:\n  percent_decimals: 0\n")
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = profile
+        try await store.loadConfig()
+        store.percentFormat = .standard
+        XCTAssertEqual(CustomizeView.shownDecimals(read: nil, profile: profile, in: store), 0)
+        XCTAssertEqual(CustomizeView.shownDecimals(read: 1, profile: profile, in: store), 1)
+        let never = "card-status-never-loaded"
+        XCTAssertEqual(CustomizeView.shownDecimals(read: nil, profile: never, in: store), 1)
     }
 
     func testAReadableFileSetsTheLiveFormatAndAnAbsentOneIsTheDefault() throws {
@@ -196,7 +275,8 @@ final class CardSaveStatusTests: XCTestCase {
 
         try FileManager.default.removeItem(at: configURL())
         store.reloadPercentFormat()
-        XCTAssertEqual(store.percentFormat, .standard, "no config.yaml is the default, not a failure")
+        XCTAssertEqual(
+            store.percentFormat, .standard, "no config.yaml is the default, not a failure")
     }
 
     // MARK: Notifications: a refused save keeps its message
@@ -299,15 +379,65 @@ final class CardSaveStatusTests: XCTestCase {
         XCTAssertNil(failure.value?.line(for: "another-profile"))
     }
 
+    /// A name that is not a workspace is refused before any file is touched.
     func testABackupChoiceFailureIsReadOnlyForTheProfileItWasMadeFor() throws {
-        let target = root.appendingPathComponent("elsewhere.yaml")
-        try "protect:\n  backup_on_synced_storage: false\n".write(
-            to: target, atomically: true, encoding: .utf8)
-        try FileManager.default.createSymbolicLink(at: configURL(), withDestinationURL: target)
-        let note = try XCTUnwrap(BackupsView.saveBackupChoice(.protect, on: true, profile: profile))
+        let bad = " not-a-workspace"
+        let note = try XCTUnwrap(BackupsView.saveBackupChoice(.protect, on: true, profile: bad))
         XCTAssertTrue(
-            try XCTUnwrap(note.line(for: profile)).hasPrefix("Couldn't save the backup setting"))
-        XCTAssertNil(note.line(for: "another-profile"))
+            try XCTUnwrap(note.line(for: bad)).hasPrefix("Couldn't save the backup setting"))
+        XCTAssertNil(note.line(for: profile))
+    }
+
+    /// The EDR picker and the list's own save end in the same two statics, so each stores for
+    /// the workspace it was made for and a save that lands clears the failure.
+    func testAScoreFactorSaveThatLandsClearsTheFailureAndKeepsItsStatusForTheProfile() {
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = profile
+        let failure = Box<ProfileSaveNote?>(ProfileSaveNote(profile: profile, line: "earlier"))
+        let note = Box<ProfileSaveNote?>(nil)
+        ScoreFactorsCard.saved(
+            ConfigSaveReport(droppedComments: true, backupName: "config.yaml.bak"), in: store,
+            failure: binding(failure), note: binding(note))
+        XCTAssertNil(failure.value)
+        XCTAssertEqual(note.value?.profile, profile)
+        XCTAssertNotNil(note.value?.line(for: profile))
+    }
+
+    func testAScoreFactorFailureIsStoredForTheWorkspaceThatMadeIt() {
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = profile
+        let failure = Box<ProfileSaveNote?>(nil)
+        ScoreFactorsCard.failed("could not", in: store, failure: binding(failure))
+        XCTAssertEqual(failure.value, ProfileSaveNote(profile: profile, line: "could not"))
+    }
+
+    /// The security card's four writers each pass the live profile; a literal or a stale one
+    /// would store the failure where the card would not draw it.
+    func testTheSecurityCardsWritersStoreTheirFailureForTheLiveProfile() {
+        let bad = " not-a-workspace"
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = bad
+        let failure = Box<SecurityPolicyCard.SaveFailure?>(nil)
+        let note = Box<ProfileSaveNote?>(nil)
+        func assertStored(_ what: String) {
+            XCTAssertNotNil(failure.value?.line(for: bad), what)
+            XCTAssertNil(failure.value?.line(for: profile), what)
+            failure.value = nil
+        }
+        SecurityPolicyCard.levelBinding(
+            .fileVault, in: store, failure: binding(failure), note: binding(note)
+        ).wrappedValue = .warning
+        assertStored("levelBinding")
+        SecurityPolicyCard.hardwareBinding(
+            in: store, failure: binding(failure), note: binding(note)
+        ).wrappedValue = .warning
+        assertStored("hardwareBinding")
+        SecurityPolicyCard.writeAppliedLevel(
+            .fileVault, in: store, failure: binding(failure), note: binding(note))
+        assertStored("writeAppliedLevel")
+        SecurityPolicyCard.writeAppliedHardwareLevel(
+            in: store, failure: binding(failure), note: binding(note))
+        assertStored("writeAppliedHardwareLevel")
     }
 
     // MARK: Source text

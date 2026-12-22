@@ -112,8 +112,8 @@ struct UnassignedProfilesCard: View {
     }
 
     private func attach(_ name: String) {
-        attachError = nil
         let target = workspace
+        if attachError?.profile == target { attachError = nil }
         Task {
             do {
                 try await Task.detached {

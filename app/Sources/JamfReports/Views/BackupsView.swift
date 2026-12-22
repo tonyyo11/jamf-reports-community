@@ -13,6 +13,9 @@ struct BackupsView: View {
     @AppStorage("tableSort.backups") private var sortRaw = ""
     @State private var backupLabel = ""
     @State private var backupOutput: [CLIBridge.LogLine] = []
+    /// The workspace the run behind `backupOutput` and `backupReading` was started for; the log
+    /// card describes that run only while it is the live workspace.
+    @State private var runProfile: String?
     @State private var diffOutput: [CLIBridge.LogLine] = []
     @State private var diffGroups: [BackupDiffModel.Group] = []
     @State private var diffHeadline = ""
@@ -105,8 +108,10 @@ struct BackupsView: View {
         return L("Compare this backup with the latest one that has files.")
     }
 
+    private var runIsHere: Bool { runProfile == workspace.profile }
+
     private var shouldShowBackupLogBody: Bool {
-        isRunningBackup || !backupOutput.isEmpty || backupReading != nil
+        runIsHere && (isRunningBackup || !backupOutput.isEmpty || backupReading != nil)
     }
 
     var body: some View {
@@ -570,12 +575,15 @@ struct BackupsView: View {
                     Image(systemName: "terminal")
                         .foregroundStyle(Theme.Colors.gold)
                         .accessibilityHidden(true)
-                    Mono(text: isRunningBackup ? L("Backup running") : L("Backup output"), color: Theme.Text.secondary)
+                    Mono(
+                        text: isRunningBackup && runIsHere
+                            ? L("Backup running") : L("Backup output"),
+                        color: Theme.Text.secondary)
                     if !shouldShowBackupLogBody {
                         Mono(text: L("No output yet."), size: 10.5)
                     }
                     Spacer()
-                    if let backupReading {
+                    if runIsHere, let backupReading {
                         BackupRunPill(reading: backupReading)
                     }
                 }
@@ -752,7 +760,9 @@ struct BackupsView: View {
         let label = backupLabel.trimmingCharacters(in: .whitespacesAndNewlines)
         backupOutput.removeAll()
         backupReading = nil
-        errorNote = nil
+        runProfile = profile
+        // Another workspace's failure, not shown here, is not this run's to clear.
+        if errorNote?.profile == profile { errorNote = nil }
         isRunningBackup = true
         let honesty = CollectHonestyWatcher()
         Task {
@@ -802,10 +812,10 @@ struct BackupsView: View {
         diffMode = .summary
         diffExitCode = nil
         diffIncludesProtect = backup.includesProtectFiles || latest.includesProtectFiles
-        errorNote = nil
+        let profile = workspace.profile
+        if errorNote?.profile == profile { errorNote = nil }
         showingDiff = true
         isRunningDiff = true
-        let profile = workspace.profile
         Task {
             let result: (exitCode: Int32, payload: Data)
             do {
