@@ -412,10 +412,9 @@ enum TickLoop {
             } catch {
                 state = before
                 failed = true
-                let message = "skipped \(label): its start could not be recorded — "
-                    + "could not write tick-state.json: \(error.englishDescription)"
-                reportTickError(message)
-                recordFailure(run.schedule, message)
+                let lead = "skipped \(label): its start could not be recorded"
+                reportTickError(stateWriteFailure(lead, error))
+                recordFailure(run.schedule, stateWriteFailure(lead, error, forRecord: true))
                 continue
             }
             // The start is on disk, so the request is honoured. Cleared before the
@@ -451,10 +450,9 @@ enum TickLoop {
                     try save(state)
                 } catch {
                     failed = true
-                    let message = "\(label) succeeded, but the success could not be recorded — "
-                        + "could not write tick-state.json: \(error.englishDescription)"
-                    reportTickError(message)
-                    recordFailure(run.schedule, message)
+                    let lead = "\(label) succeeded, but the success could not be recorded"
+                    reportTickError(stateWriteFailure(lead, error))
+                    recordFailure(run.schedule, stateWriteFailure(lead, error, forRecord: true))
                 }
             } else if scheduled {
                 let verdictChanged = state.noteRetry(label, couldHelp: outcome.retryCouldHelp)
@@ -591,6 +589,17 @@ final class TickFailureLog {
         recorders[profile] = recorder
         return recorder
     }
+}
+
+/// The text for a tick-state write that failed. Run History sits in the workspace, which other
+/// Macs can read, and Foundation's description of a failed write can name a folder of this Mac's,
+/// so the record gets the error's domain and code; stderr and the unified log keep the description.
+private func stateWriteFailure(
+    _ lead: String, _ error: Error, forRecord: Bool = false
+) -> String {
+    let ns = error as NSError
+    let cause = forRecord ? " (\(ns.domain) \(ns.code))" : ": \(error.englishDescription)"
+    return "\(lead) — could not write tick-state.json\(cause)"
 }
 
 /// stderr reaches only a Run now caller that streams the tick's output; the bundled

@@ -96,20 +96,34 @@ final class TickLockWriteFailureTests: XCTestCase {
         XCTAssertTrue(text.contains("lock file not writable (\(lock.url.path))"), text)
     }
 
-    /// Characterizes Foundation, which the tick's state-write records rely on: its description of
-    /// a failed save names the file and at most the last folder's name, never the full path
-    /// that Run History (shared storage) would then carry. The tick's own text is built from it
-    /// at the two `could not write tick-state.json` sites in Tick.swift.
-    func testFoundationsDescriptionOfAFailedStateSaveHasNoFullPath() throws {
-        try XCTSkipIf(
-            FileManager.default.isWritableFile(atPath: readOnlyDir.path),
-            "the directory is writable (running as root?)")
-        let url = readOnlyDir.appendingPathComponent("tick-state.json")
-        XCTAssertThrowsError(try TickState().save(url: url)) { error in
-            let text = error.englishDescription
-            XCTAssertFalse(text.contains(readOnlyDir.path), text)
-            XCTAssertFalse(text.contains(root.path), text)
+    /// A failed tick-state write: Run History (in the workspace, which other Macs can read) gets
+    /// the error's domain and code, and the one who ran the tick gets the full text on stderr,
+    /// which for a Foundation error can name a folder of this Mac's.
+    func testAStateWriteFailureKeepsItsTextOnStderrAndOutOfTheRecord() async throws {
+        let text = "cannot save in \(NSHomeDirectory())/Library"
+        let schedule = Schedule(
+            name: "nightly", profile: "alpha", schedule: "Daily 06:00", cadence: "custom",
+            mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true, launchAgentLabel: "com.example.alpha.nightly")
+        var recorded: [String] = []
+
+        let stderrText = try await standardError {
+            _ = await TickLoop.runDue(
+                [TickScheduler.DueRun(schedule: schedule, reason: .fire)],
+                state: TickState(), runNowLabels: [],
+                save: { _ in
+                    throw NSError(domain: NSCocoaErrorDomain, code: 513,
+                                  userInfo: [NSLocalizedDescriptionKey: text])
+                },
+                clearRunNowMarker: { _ in },
+                perform: { _ in ScheduleRunOutcome(exitCode: 0, incomplete: false) },
+                recordFailure: { recorded.append($1) }, notifyOverdue: {})
         }
+
+        let record = try XCTUnwrap(recorded.first)
+        XCTAssertTrue(record.contains("tick-state.json (NSCocoaErrorDomain 513)"), record)
+        XCTAssertFalse(record.contains(NSHomeDirectory()), record)
+        XCTAssertTrue(stderrText.contains(text), stderrText)
     }
 
     /// A lock folder that stays read-only is the same on every wake: one record for the day,
