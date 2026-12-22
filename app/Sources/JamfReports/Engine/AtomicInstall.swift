@@ -165,8 +165,11 @@ enum AtomicInstall {
     /// `removeStaleStaging` reads it back, so the two cannot drift.
     static func stagedURL(for final: URL, isDirectory: Bool = false) -> URL {
         final.deletingLastPathComponent().appendingPathComponent(
-            ".\(final.lastPathComponent)\(stagingMarker)\(UUID().uuidString)",
-            isDirectory: isDirectory)
+            stagedName(for: final.lastPathComponent), isDirectory: isDirectory)
+    }
+
+    static func stagedName(for final: String) -> String {
+        ".\(final)\(stagingMarker)\(UUID().uuidString)"
     }
 
     private static let stagingMarker = ".tmp-"
@@ -290,6 +293,80 @@ enum AtomicInstall {
         } else {
             unlink(url.path)
         }
+    }
+
+    // MARK: - In a folder held open
+    // Every name is one entry of the folder open as `folder`, so the folder's path naming
+    // something else after it was opened changes nothing.
+
+    static func installExclusive(
+        _ staged: String, as final: String, inFolder folder: Int32
+    ) throws {
+        if renameatx_np(folder, staged, folder, final, UInt32(RENAME_EXCL)) == 0 { return }
+        let error = errno
+        guard error == ENOTSUP || error == EINVAL else {
+            throw POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO)
+        }
+        // shortcut: the check and the rename are two calls on such a volume, as above.
+        var info = stat()
+        guard fstatat(folder, final, &info, AT_SYMLINK_NOFOLLOW) != 0 else {
+            throw POSIXError(.EEXIST)
+        }
+        guard renameat(folder, staged, folder, final) == 0 else { throw posixError() }
+    }
+
+    @discardableResult
+    static func recover(
+        _ aside: String, of final: String, inFolder folder: Int32, now: Date = Date()
+    ) -> String {
+        let stamp = Int(now.timeIntervalSince1970)
+        let kept = (stamp..<stamp + 10).lazy
+            .map { "\(final).recovered-\($0)" }
+            .first { (try? installExclusive(aside, as: $0, inFolder: folder)) != nil } ?? aside
+        AppLogger.collect.error(
+            "AtomicInstall: \(final, privacy: .private) could not be put back; the earlier copy is \(kept, privacy: .private)")
+        return kept
+    }
+
+    /// `data` at `name`, staged and renamed over what is there (a link is replaced, never
+    /// written through). A regular file's mode is kept. Nothing is swept.
+    static func write(_ data: Data, name: String, inFolder folder: Int32) throws {
+        var existing = stat()
+        let held = fstatat(folder, name, &existing, AT_SYMLINK_NOFOLLOW) == 0
+            && (existing.st_mode & S_IFMT) == S_IFREG ? existing.st_mode & 0o777 : nil
+        let staged = stagedName(for: name)
+        let fd = openat(
+            folder, staged, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, held ?? 0o666)
+        guard fd >= 0 else { throw posixError() }
+        do {
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            if let held, fchmod(fd, held) != 0 { throw posixError() }
+            try handle.write(contentsOf: data)
+            try handle.close()
+            guard renameat(folder, staged, folder, name) == 0 else { throw posixError() }
+        } catch {
+            unlinkat(folder, staged, 0)
+            throw error
+        }
+    }
+
+    /// `discard` for one entry: a folder with the files in it (a staged CSV folder holds no
+    /// folders), anything else as the one entry.
+    static func discard(_ name: String, inFolder folder: Int32) {
+        var info = stat()
+        guard fstatat(folder, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { return }
+        guard (info.st_mode & S_IFMT) == S_IFDIR else {
+            unlinkat(folder, name, 0)
+            return
+        }
+        let sub = openat(folder, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        if sub >= 0 {
+            for child in BoundedFile.entryNames(inFolder: sub, limit: maxStagingEntriesRead) ?? [] {
+                unlinkat(sub, child, 0)
+            }
+            close(sub)
+        }
+        unlinkat(folder, name, AT_REMOVEDIR)
     }
 
     private static func posixError() -> POSIXError {
