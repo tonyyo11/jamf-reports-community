@@ -1,7 +1,10 @@
 # Translation glossary
 
 Used for every string in `Localizable.xcstrings`, so a term reads the same on every screen. Formal
-register: French `vous`, Spanish `usted`, German `Sie`, Italian impersonal or `Lei` (buttons use the macOS imperative), Japanese です・ます. Spanish is neutral European (`ordenador`).
+register: French `vous`, Spanish `usted`, German `Sie`, Japanese です・ます. Spanish is neutral European
+(`ordenador`). Italian uses a bare imperative for buttons, hints and short instructions, as Apple's Italian
+interface does, and the impersonal infinitive in many longer messages; it never uses a tu pronoun, clitic or
+possessive (`ti`, `tuo`, or `-lo`/`-la` on an imperative: `Modificarlo`, not `Modificalo`).
 
 **Never translate:** Jamf Pro, Jamf Protect, Jamf School, Jamf Account, Jamf Cloud, Jamf Security
 Cloud, Jamf Reports, jamf-cli, jamf-reports, Config Doctor, FileVault, Gatekeeper, SIP, XProtect,
