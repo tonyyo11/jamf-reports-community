@@ -66,15 +66,49 @@ final class TickLockWriteFailureTests: XCTestCase {
         XCTAssertFalse(text.contains("jrc-tick-writefail"), text)
     }
 
-    /// The tick records a state file it could not write with Foundation's own description,
-    /// which Run History shares; it must name the file at most, not the folder it sits in.
-    func testAFailedTickStateWriteDescribesNoFolder() throws {
+    /// What `body` wrote to file descriptor 2.
+    private func standardError(_ body: () async -> Void) async throws -> String {
+        let output = root.appendingPathComponent("stderr.txt")
+        FileManager.default.createFile(atPath: output.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: output)
+        let saved = dup(2)
+        fflush(stderr)
+        dup2(handle.fileDescriptor, 2)
+        await body()
+        fflush(stderr)
+        dup2(saved, 2)
+        close(saved)
+        try handle.close()
+        return try String(contentsOf: output, encoding: .utf8)
+    }
+
+    /// The record names the file only, so the full path is for the one who ran the tick: it
+    /// stays on stderr (a Run now's caller reads it).
+    func testTheFullLockPathStaysOnStderr() async throws {
+        let lock = TickLock(url: readOnlyDir.appendingPathComponent(".tick.lock"))
+        try XCTSkipIf(
+            lock.claim().kind != "writeFailed", "the directory is writable (running as root?)")
+
+        let text = try await standardError {
+            _ = await runTick(arguments: ["--tick"], environment: TickEnvironment(lock: lock))
+        }
+
+        XCTAssertTrue(text.contains("lock file not writable (\(lock.url.path))"), text)
+    }
+
+    /// Characterizes Foundation, which the tick's state-write records rely on: its description of
+    /// a failed save names the file and at most the last folder's name, never the full path
+    /// that Run History (shared storage) would then carry. The tick's own text is built from it
+    /// at the two `could not write tick-state.json` sites in Tick.swift.
+    func testFoundationsDescriptionOfAFailedStateSaveHasNoFullPath() throws {
+        try XCTSkipIf(
+            FileManager.default.isWritableFile(atPath: readOnlyDir.path),
+            "the directory is writable (running as root?)")
         let url = readOnlyDir.appendingPathComponent("tick-state.json")
         XCTAssertThrowsError(try TickState().save(url: url)) { error in
             let text = error.englishDescription
             XCTAssertFalse(text.contains(readOnlyDir.path), text)
-            XCTAssertFalse(text.contains("jrc-tick-writefail"), text)
-            XCTAssertFalse(text.contains(NSHomeDirectory()), text)
+            XCTAssertFalse(text.contains(root.path), text)
         }
     }
 
