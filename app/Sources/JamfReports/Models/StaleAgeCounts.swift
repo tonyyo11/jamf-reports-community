@@ -284,7 +284,8 @@ extension DailySummary {
     /// `staleComparable` on the rule alone, for a caller that names the two causes apart.
     static func staleRuleComparable(_ first: DailySummary?, _ second: DailySummary?) -> Bool {
         guard let one = first?.staleRule, let two = second?.staleRule else { return true }
-        return (one.rule.map { $0 == two.rule } ?? false) || one == two
+        // `rule` holds the days to `StaleRule.maxDays`, so two days past it read as one rule.
+        return one == two || (one.days == two.days && (one.rule.map { $0 == two.rule } ?? false))
     }
 
     /// The same for the mobile stale count, by the threshold it was counted at.

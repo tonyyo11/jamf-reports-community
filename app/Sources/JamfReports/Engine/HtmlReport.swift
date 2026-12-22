@@ -926,18 +926,10 @@ struct HtmlReport: Sendable {
         FileManager.newestSnapshotURL(kind: kind, in: dataDir)
     }
 
-    /// The newest snapshot of `kinds` (whichever spelling) is there and is not a list of rows: the
-    /// one the rows came from, not the newest of one spelling. The report says it was not read,
-    /// not that it found nothing.
+    /// The newest snapshot across `kinds` is there and is not a list of rows. The report reads the
+    /// newest file only, so it says the snapshot was not read, not that it found nothing.
     func newestSnapshotIsNotAList(kinds: [String]) -> Bool {
-        guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) else {
-            return false
-        }
-        guard let data = BoundedFile.readNewestSnapshotLogged(url, kind: kinds, inside: dataDir),
-              let object = try? JSONSerialization.jsonObject(
-                with: data, options: .fragmentsAllowed)
-        else { return true }
-        return !(object is [[String: Any]])
+        FileManager.newestSnapshotIsNotAList(kinds: kinds, in: dataDir)
     }
 
     /// The `security` snapshot's counts under the workspace's policy (the same fleet the

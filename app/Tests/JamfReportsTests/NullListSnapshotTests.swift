@@ -137,6 +137,23 @@ final class NullListSnapshotLoaderTests: NullListSnapshotCase {
         XCTAssertFalse(clean.auditNotRead)
     }
 
+    /// `rows` reads the newest audit across both spellings, so "not read" asks the same question:
+    /// an older `audit-findings` that is not a list is not the newest file, and a newer clean
+    /// `audit` is a clean audit. The newest one unreadable, in either spelling, is still not read.
+    func testTheHtmlAuditNotReadIsAskedOfTheNewestFileAcrossBothSpellings() throws {
+        let report = HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
+        func notRead() -> Bool { report.loadInputs(for: Set(SectionID.allCases)).auditNotRead }
+        try save("audit-findings", "{}", stamp: "20261201T060000")
+        try save("audit", "[]", stamp: "20261202T060000")
+        XCTAssertFalse(notRead(), "the older audit-findings file is not the newest")
+        try save("audit-findings", "null", stamp: "20261203T060000")
+        XCTAssertTrue(notRead(), "the newest file, in the other spelling, is not a list")
+        try save("audit", "[]", stamp: "20261204T060000")
+        XCTAssertFalse(notRead())
+        try save("audit", "null", stamp: "20261205T060000")
+        XCTAssertTrue(notRead())
+    }
+
     /// The Devices table's patch-failure source: `null` is a damaged file named in the load's
     /// warnings, not a scan with no failures; `[]` is a clean scan.
     func testTheDevicesPatchFailureReaderRefusesANullFile() throws {
