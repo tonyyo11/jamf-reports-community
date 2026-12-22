@@ -151,7 +151,7 @@ enum AtomicInstall {
     }
 
     /// True when something, a dangling link included, is at `url`.
-    private static func isEntry(_ url: URL) -> Bool {
+    static func isEntry(_ url: URL) -> Bool {
         var info = stat()
         return lstat(url.path, &info) == 0
     }

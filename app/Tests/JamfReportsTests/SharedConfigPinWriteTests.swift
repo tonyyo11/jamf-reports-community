@@ -17,9 +17,14 @@ final class SharedConfigPinWriteTests: XCTestCase {
             .appendingPathComponent("jrc-pinwrite-\(UUID().uuidString)", isDirectory: true)
         workspace = root.appendingPathComponent(profile, isDirectory: true)
         appSupport = root.appendingPathComponent(".app-support", isDirectory: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        let root = root!
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
         try fileManager.createDirectory(at: workspace, withIntermediateDirectories: true)
         try fileManager.createDirectory(at: appSupport, withIntermediateDirectories: true)
-        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         try """
         shared_workspace:
           enabled: true
@@ -30,14 +35,10 @@ final class SharedConfigPinWriteTests: XCTestCase {
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
     }
 
-    override func tearDownWithError() throws {
-        unsetenv("JRC_TEST_WORKSPACES_ROOT")
-        try? fileManager.removeItem(at: root)
-    }
-
-    private func firstPin() throws -> SharedConfigPin {
-        try XCTUnwrap(
-            SharedConfigPin.check(profile: profile, appSupport: appSupport, persist: false).pinned)
+    private func firstPin(origin: SharedConfigPin.FirstSightOrigin = .person) throws
+        -> SharedConfigPin {
+        try XCTUnwrap(SharedConfigPin.check(
+            profile: profile, appSupport: appSupport, persist: false, origin: origin).pinned)
     }
 
     private func pinURL() throws -> URL {
@@ -48,10 +49,18 @@ final class SharedConfigPinWriteTests: XCTestCase {
         try fileManager.contentsOfDirectory(atPath: appSupport.path).sorted()
     }
 
+    private func save(_ pin: SharedConfigPin) throws {
+        try SharedConfigPin.save(pin, profile: profile, appSupport: appSupport)
+    }
+
+    private func stored() -> SharedConfigPin? {
+        SharedConfigPin.load(profile: profile, appSupport: appSupport)
+    }
+
     // MARK: Creating
 
     func testASavedPinIsOwnerOnlyAndLeavesNothingElseInTheFolder() throws {
-        try SharedConfigPin.save(try firstPin(), profile: profile, appSupport: appSupport)
+        try save(try firstPin())
         let url = try pinURL()
         let mode = try fileManager.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
         XCTAssertEqual(mode, 0o600)
@@ -59,7 +68,8 @@ final class SharedConfigPinWriteTests: XCTestCase {
     }
 
     /// A file created with the process default and narrowed afterwards is readable in between,
-    /// and stays so when the narrowing fails. The text is the only way to see that here.
+    /// and stays so when the narrowing fails. The text is the only way to see that here, so a
+    /// rename of `save` fails this test and wants it pointed at the new name.
     func testTheWriterCreatesTheFileOwnerOnlyInsteadOfNarrowingItAfterwards() throws {
         let source = try String(
             contentsOf: URL(fileURLWithPath: #filePath)
@@ -74,6 +84,25 @@ final class SharedConfigPinWriteTests: XCTestCase {
         XCTAssertFalse(body.contains("setAttributes"))
     }
 
+    func testASaveThatCannotBeWrittenThrowsAndKeepsThePinItHad() throws {
+        let pin = try firstPin()
+        try save(pin)
+        let url = try pinURL()
+        let before = try Data(contentsOf: url)
+        var newer = pin
+        newer.notifyDetail = "newer"
+        let support = try XCTUnwrap(appSupport)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: support.path)
+        }
+        try fileManager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: support.path)
+        XCTAssertThrowsError(try save(newer))
+        try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: support.path)
+        XCTAssertEqual(try Data(contentsOf: url), before)
+        XCTAssertEqual(try folderListing(), [url.lastPathComponent])
+    }
+
     // MARK: First pins
 
     func testAFirstPinNeverReplacesAPinAlreadyThere() throws {
@@ -85,8 +114,7 @@ final class SharedConfigPinWriteTests: XCTestCase {
         XCTAssertThrowsError(
             try SharedConfigPin.saveFirst(second, profile: profile, appSupport: appSupport)
         ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .alreadyPinned) }
-        XCTAssertEqual(
-            SharedConfigPin.load(profile: profile, appSupport: appSupport)?.notifyDetail, "first")
+        XCTAssertEqual(stored()?.notifyDetail, "first")
         XCTAssertEqual(try folderListing(), [try pinURL().lastPathComponent])
     }
 
@@ -94,52 +122,82 @@ final class SharedConfigPinWriteTests: XCTestCase {
         let base = try firstPin()
         let profile = profile
         let support = try XCTUnwrap(appSupport)
-        let wins = OSAllocatedUnfairLock(initialState: [String]())
+        let outcomes = OSAllocatedUnfairLock(initialState: [String]())
         DispatchQueue.concurrentPerform(iterations: 24) { index in
             var pin = base
             pin.notifyDetail = "detail-\(index)"
-            if (try? SharedConfigPin.saveFirst(pin, profile: profile, appSupport: support)) != nil {
-                wins.withLock { $0.append("detail-\(index)") }
+            do {
+                try SharedConfigPin.saveFirst(pin, profile: profile, appSupport: support)
+                outcomes.withLock { $0.append("detail-\(index)") }
+            } catch {
+                outcomes.withLock { $0.append("\(error)") }
             }
         }
-        let winners = wins.withLock { $0 }
-        XCTAssertEqual(winners.count, 1)
-        XCTAssertEqual(
-            SharedConfigPin.load(profile: profile, appSupport: support)?.notifyDetail,
-            winners.first)
+        let results = outcomes.withLock { $0 }
+        let losers = results.filter { !$0.hasPrefix("detail-") }
+        XCTAssertEqual(results.count - losers.count, 1)
+        XCTAssertEqual(Set(losers), ["alreadyPinned"])
+        XCTAssertEqual(losers.count, 23)
+        XCTAssertEqual(stored()?.notifyDetail, results.first { $0.hasPrefix("detail-") })
     }
 
-    /// Looks that overlap before any pin exists all end on the one pin that got written, and
-    /// none reports that it could not pin.
-    func testOverlappingFirstSightsAllUseTheOnePin() throws {
+    /// The person's and the scheduled tick's first pins differ, so a look that lost the race and
+    /// kept its own pin instead of the one on disk shows here.
+    func testOverlappingFirstSightsAllEndOnThePinThatWasWritten() throws {
+        XCTAssertNotEqual(try firstPin(origin: .person), try firstPin(origin: .unattended))
         let profile = profile
         let support = try XCTUnwrap(appSupport)
-        let notes = OSAllocatedUnfairLock(initialState: [String]())
-        DispatchQueue.concurrentPerform(iterations: 24) { _ in
-            let result = SharedConfigPin.check(profile: profile, appSupport: support)
-            notes.withLock { $0 += result.notes }
+        let results = OSAllocatedUnfairLock(
+            initialState: [(pinned: SharedConfigPin?, notes: [String])]())
+        DispatchQueue.concurrentPerform(iterations: 24) { index in
+            let result = SharedConfigPin.check(
+                profile: profile, appSupport: support,
+                origin: index.isMultiple(of: 2) ? .person : .unattended)
+            results.withLock { $0.append((result.pinned, result.notes)) }
         }
-        XCTAssertEqual(notes.withLock { $0 }, [])
-        XCTAssertNotNil(SharedConfigPin.load(profile: profile, appSupport: support))
+        let winner = try XCTUnwrap(stored())
+        for result in results.withLock({ $0 }) {
+            XCTAssertEqual(result.pinned, winner)
+            XCTAssertEqual(result.notes, [])
+        }
         XCTAssertEqual(try folderListing(), [try pinURL().lastPathComponent])
     }
 
-    /// Something at the pin's path that reads as no pin must end in a note, not a second look.
-    func testALinkAtThePinsPathEndsInANoteInsteadOfLooping() throws {
-        let url = try pinURL()
-        try fileManager.createSymbolicLink(
-            at: url, withDestinationURL: root.appendingPathComponent("nowhere"))
-        let result = SharedConfigPin.check(profile: profile, appSupport: appSupport)
-        XCTAssertEqual(result.notes.count, 1)
-        XCTAssertTrue(
-            result.notes.first?.hasPrefix("[warn] shared config could not be pinned") == true)
+    /// `confirm` and `treatAsShared` write after a read: a first pin that lost the race is a
+    /// change since the row was shown, and a pin that was unreadable is replaced.
+    func testASaveAfterAReadThatFoundNoPinNeverReplacesOne() throws {
+        var held = try firstPin()
+        held.notifyDetail = "held"
+        try save(held)
+        var other = held
+        other.notifyDetail = "other"
+        XCTAssertThrowsError(try SharedConfigPin.save(
+            other, after: .absent, profile: profile, appSupport: appSupport)
+        ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .changedSinceShown) }
+        XCTAssertEqual(stored()?.notifyDetail, "held")
+        try SharedConfigPin.save(
+            other, after: .unreadable, profile: profile, appSupport: appSupport)
+        XCTAssertEqual(stored()?.notifyDetail, "other")
+    }
+
+    /// A link with nothing behind it at the pin's path is a pin that cannot be read, so Confirm
+    /// and Treat as shared refuse it as such and a look never writes through it.
+    func testALinkWithNothingBehindItAtThePinsPathReadsAsAPinThatCannotBeRead() throws {
+        let nowhere = root.appendingPathComponent("nowhere")
+        try fileManager.createSymbolicLink(at: try pinURL(), withDestinationURL: nowhere)
+        guard case .unreadable = SharedConfigPin.read(profile: profile, appSupport: appSupport)
+        else { return XCTFail("a link at the pin's path reads as no pin") }
+        XCTAssertTrue(SharedConfigPin.hasPin(profile: profile, appSupport: appSupport))
+        _ = SharedConfigPin.check(profile: profile, appSupport: appSupport)
+        XCTAssertFalse(
+            fileManager.fileExists(atPath: nowhere.path), "nothing is written through it")
     }
 
     // MARK: Stopping
 
     func testAStopRemovesThePinItWasShownAndLeavesNothingBehind() throws {
         let pin = try firstPin()
-        try SharedConfigPin.save(pin, profile: profile, appSupport: appSupport)
+        try save(pin)
         try SharedConfigPin.removePin(at: try pinURL(), ifEqualTo: pin)
         XCTAssertEqual(try folderListing(), [])
     }
@@ -148,7 +206,7 @@ final class SharedConfigPinWriteTests: XCTestCase {
         let shown = try firstPin()
         var newer = shown
         newer.notifyDetail = "newer"
-        try SharedConfigPin.save(newer, profile: profile, appSupport: appSupport)
+        try save(newer)
         let url = try pinURL()
         let before = try Data(contentsOf: url)
         XCTAssertThrowsError(try SharedConfigPin.removePin(at: url, ifEqualTo: shown)) {
@@ -173,5 +231,69 @@ final class SharedConfigPinWriteTests: XCTestCase {
         XCTAssertThrowsError(try SharedConfigPin.removePin(at: url, ifEqualTo: firstPin())) {
             XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .notPinned)
         }
+    }
+
+    /// While the pin is aside a look finds none and may write a first pin from config.yaml. The
+    /// pin that was there is the one this Mac confirmed, so it is the one that comes back.
+    func testAPinTakenAsideComesBackOverAFirstPinWrittenInTheMeantime() throws {
+        let shown = try firstPin()
+        var older = shown
+        older.notifyDetail = "older"
+        try save(older)
+        var intruder = shown
+        intruder.notifyDetail = "intruder"
+        let url = try pinURL()
+        XCTAssertThrowsError(try SharedConfigPin.removePin(
+            at: url, ifEqualTo: shown,
+            whileAside: { _ in try? self.save(intruder) })
+        ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .changedSinceShown) }
+        XCTAssertEqual(stored()?.notifyDetail, "older")
+        XCTAssertEqual(try folderListing(), [url.lastPathComponent])
+    }
+
+    /// A pin that cannot go back is kept under a name no staging sweep matches, and the stop
+    /// says so; it never reports "unchanged" for a pin that is gone from its place.
+    func testAPinThatCannotBePutBackIsKeptUnderAnotherNameAndSaid() throws {
+        let shown = try firstPin()
+        var older = shown
+        older.notifyDetail = "older"
+        try save(older)
+        let url = try pinURL()
+        let bytes = try Data(contentsOf: url)
+        XCTAssertThrowsError(try SharedConfigPin.removePin(
+            at: url, ifEqualTo: shown,
+            whileAside: { _ in
+                try? self.fileManager.createDirectory(at: url, withIntermediateDirectories: true)
+                try? Data("x".utf8).write(to: url.appendingPathComponent("held"))
+            })
+        ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .pinNotRestored) }
+        let names = try folderListing()
+        let kept = try XCTUnwrap(names.first { $0.contains(".recovered-") })
+        XCTAssertEqual(try Data(contentsOf: appSupport.appendingPathComponent(kept)), bytes)
+        XCTAssertFalse(names.contains { $0.contains(".tmp-") })
+    }
+
+    /// A rename keeps the pin's old modification time, which another process's staging sweep
+    /// reads as a crash leftover a day old and removes.
+    func testAPinTakenAsideIsNotStaleToAnotherProcessesSweep() throws {
+        let shown = try firstPin()
+        var older = shown
+        older.notifyDetail = "older"
+        try save(older)
+        let url = try pinURL()
+        try fileManager.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-3 * 86_400)], ofItemAtPath: url.path)
+        let support = try XCTUnwrap(appSupport)
+        var survived = false
+        XCTAssertThrowsError(try SharedConfigPin.removePin(
+            at: url, ifEqualTo: shown,
+            whileAside: { aside in
+                underMtimeStagingClock {
+                    AtomicInstall.removeStaleStaging(in: support, now: Date(), scope: .workspace)
+                }
+                survived = FileManager.default.fileExists(atPath: aside.path)
+            }))
+        XCTAssertTrue(survived)
+        XCTAssertEqual(stored()?.notifyDetail, "older")
     }
 }
