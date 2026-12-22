@@ -199,8 +199,8 @@ final class AttentionLog: Sendable {
         }
     }
 
-    /// `existingAutomationFolder` for a write: nil when the workspace is a link into shared
-    /// storage (`WorkspacePaths.rejectLinkedWorkspace`), so the items are kept in memory only.
+    /// `existingAutomationFolder` for a write: nil when `WorkspacePaths.rejectLinkedWorkspace`
+    /// refuses it (the workspace folder is a link that sits in shared storage), so the items are kept in memory only.
     private static func writableAutomationFolder(
         in workspace: URL, isSharedStorage: (URL) -> Bool
     ) -> URL? {

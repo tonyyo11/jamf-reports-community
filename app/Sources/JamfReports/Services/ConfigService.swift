@@ -946,7 +946,8 @@ enum ConfigService {
             isSharedStorage($0.parent) || ($0.lead.map(isSharedStorage) ?? false)
         }) else { return }
         AppLogger.event(.collect, .error,
-            "\(operation) refused: the workspaces folder is a link into shared storage")
+            "\(operation) refused: the workspaces folder is reached through a link that sits in or "
+            + "leads to shared storage")
         throw ConfigError.linkedWorkspacesFolder(link: stored.standardizedFileURL, target: walk.end)
     }
 

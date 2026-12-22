@@ -1,8 +1,8 @@
 import XCTest
 @testable import JamfReports
 
-/// The refusal of a workspaces folder linked into shared storage, through the path the app
-/// runs: no root is passed, so `ProfileService.workspacesRoot()` supplies it
+/// The refusal of a workspaces folder reached through a link into shared storage, through the
+/// path the app runs: no root is passed, so `ProfileService.workspacesRoot()` supplies it
 /// (`JRC_TEST_WORKSPACES_ROOT` in a debug build), and a screen's save is what asks.
 /// `ConfigLinkedRootSaveTests` passes the root in. The folders are built in the real home folder
 /// because `WorkspaceRootStore.validate` denies the temporary folder; each test removes them.

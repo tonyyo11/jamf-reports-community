@@ -315,7 +315,7 @@ final class ScheduledRunRecorderTests: XCTestCase {
         }
     }
 
-    /// A workspace folder that is a link into shared storage is refused before anything in the
+    /// A workspace folder that is a link sitting in shared storage is refused before anything in the
     /// folder it leads to is made or re-moded; the workspace setup refuses it too, but only
     /// after the run record is open. On local storage the same link is followed and tightened.
     func testALinkedWorkspaceOnSharedStorageGetsNoRecorderAndKeepsItsModes() throws {

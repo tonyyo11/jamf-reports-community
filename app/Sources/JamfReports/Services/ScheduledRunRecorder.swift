@@ -146,7 +146,7 @@ final class ScheduledRunRecorder: Sendable {
             try WorkspacePaths.rejectLinkedWorkspace(
                 workspace, operation: "run log", isSharedStorage: isSharedStorage)
         } catch {
-            Self.warnUnrecorded("the workspace is a link into shared storage")
+            Self.warnUnrecorded("the workspace folder is a link that sits in shared storage")
             return nil
         }
 

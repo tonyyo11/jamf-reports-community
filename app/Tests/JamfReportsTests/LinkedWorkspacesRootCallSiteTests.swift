@@ -3,7 +3,7 @@ import XCTest
 @testable import JamfReports
 
 /// `ConfigService.rejectLinkedWorkspacesFolder` at each writer that creates or changes a
-/// workspace through the workspaces folder: the folder itself is a link into shared storage, and
+/// workspace through the workspaces folder: the folder itself is a link that leads into shared storage, and
 /// the app finds it through `ProfileService.workspacesRoot()` (`JRC_TEST_WORKSPACES_ROOT`), as
 /// it does outside a test. A writer that drops the call leaves the folder the link leads to
 /// changed, so each test checks that folder as well as the error.
