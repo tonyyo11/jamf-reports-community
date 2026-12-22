@@ -51305,6 +51305,46 @@
         }
       }
     },
+    "Check that the volume it is on is mounted, then run Config Doctor again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen Sie, ob das Volume, auf dem er liegt, eingehängt ist, und führen Sie Config Doctor dann erneut aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compruebe que el volumen en el que está se haya montado y vuelva a ejecutar Config Doctor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez que le volume qui le contient est monté, puis relancez Config Doctor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificare che il volume su cui si trova sia montato, quindi eseguire di nuovo Config Doctor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダがあるボリュームがマウントされていることを確認してから、もう一度 Config Doctor を実行してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifique se o volume em que ela está foi montado e execute o Config Doctor novamente."
+          }
+        }
+      }
+    },
     "Check the EA type or the source column — bad values become No Data." : {
       "localizations" : {
         "de" : {
@@ -165354,6 +165394,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A etapa final executa generate para o novo perfil e exibe a saída aqui."
+          }
+        }
+      }
+    },
+    "The folder that holds the workspaces is not available, so there is no workspace for profile '%@' to read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner mit den Arbeitsbereichen ist nicht verfügbar, daher kann kein Arbeitsbereich für das Profil „%@“ gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta que contiene los espacios de trabajo no está disponible, así que no se puede leer ningún espacio de trabajo para el perfil «%@»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier qui contient les espaces de travail n’est pas disponible : aucun espace de travail ne peut être lu pour le profil « %@ »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella che contiene gli spazi di lavoro non è disponibile, quindi non è possibile leggere alcuno spazio di lavoro per il profilo «%@»."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースを格納するフォルダが利用できないため、プロファイル「%@」のワークスペースを読み取れません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta que contém os espaços de trabalho não está disponível, então não é possível ler nenhum espaço de trabalho para o perfil “%@”."
           }
         }
       }

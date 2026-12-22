@@ -229,17 +229,35 @@ enum ConfigDoctorService {
         L("Fix the YAML at the location above, or restore defaults in Config.")
     }
 
-    /// A profile with no folder is a mistyped name: "restore a copy of the file" would send the
-    /// person after a file that never existed. A folder with no file keeps the repair.
+    /// A profile's folder sits directly under the workspaces folder. When that folder is gone and
+    /// is not the default `~/Jamf-Reports` (a custom root on a volume that is not mounted, or one
+    /// that was deleted), no spelling of the profile would find a workspace, and the app never
+    /// swaps the root for the default (`WorkspaceRootStore.current`). The default being absent is
+    /// a Mac the app has not set up, where a mistyped name is the likelier fault.
+    static func workspacesFolderIsMissing(workspace: URL) -> Bool {
+        let root = workspace.deletingLastPathComponent().standardizedFileURL
+        guard !FileManager.default.fileExists(atPath: root.path) else { return false }
+        return root.path != WorkspaceRootStore.defaultRoot.standardizedFileURL.path
+    }
+
+    /// A profile with no folder is a mistyped name, or a workspaces folder that is not there:
+    /// "restore a copy of the file" would send the person after a file that never existed. A
+    /// folder with no file keeps the repair.
     static func missingWorkspaceText(
         profile: String, error: ConfigLoader.LoadError
     ) -> (detail: String, hint: String)? {
         guard case .fileNotFound(let file) = error else { return nil }
+        let workspace = file.deletingLastPathComponent()
         var isFolder: ObjCBool = false
         guard !FileManager.default.fileExists(
-            atPath: file.deletingLastPathComponent().path, isDirectory: &isFolder) || !isFolder.boolValue
+            atPath: workspace.path, isDirectory: &isFolder) || !isFolder.boolValue
         else { return nil }
-        return (L("No workspace for profile '\(ConfigSchema.displayText(profile))'."),
+        let name = ConfigSchema.displayText(profile)
+        if workspacesFolderIsMissing(workspace: workspace) {
+            return (L("The folder that holds the workspaces is not available, so there is no workspace for profile '\(name)' to read."),
+                    L("Check that the volume it is on is mounted, then run Config Doctor again."))
+        }
+        return (L("No workspace for profile '\(name)'."),
                 L("Check the spelling of the profile name."))
     }
 

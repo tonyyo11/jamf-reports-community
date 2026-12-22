@@ -340,6 +340,7 @@ versions in this repository map to git tags.
 - `check`, `check --json`, `school-check` and `treat-as-shared` hide a Mac user name or a host in a profile name they refuse.
 - A finding's `id` in `check --json` keeps a name with a control character apart from one that contains the text of its escape (`\u001b`): a backslash in an id is now written twice.
 - The `profile` field of `jamf-reports check --json` is hidden like the text lines are, and a finding's `id` keeps its fixed words (`shared_config.drift`) when a login or file prefix in config.yaml spells one of them.
+- `jamf-reports check` and `school-check` say the workspaces folder is not available, and Config Doctor says the same, when a custom workspaces folder is on a volume that is not mounted; they told you to check the spelling of `--profile`.
 - Shared logs hide the whole profile name on a plan line, even one that contains the line's own words.
 - Adding a workspace under a linked workspaces folder now says why it cannot and where to choose another folder.
 - A report saved under another of its names (`computers-list`, `device_compliance`, `inventory_summary`, the patch and update failure scans) is now read from the same file by the daily summary, the workbook, the HTML report and the stale-recount, the newest across the names. Before, the HTML report could show an older failure list as current after a clean scan, and the summary could take a figure from an earlier day; a newest file that cannot be read is now said, not skipped for an older one.

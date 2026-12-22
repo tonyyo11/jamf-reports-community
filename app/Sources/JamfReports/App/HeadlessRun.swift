@@ -1141,16 +1141,21 @@ func configRefusalLine(_ error: Error) -> String {
 }
 
 /// The line for a workspace with no config.yaml. A profile with no folder at all is a mistyped
-/// `--profile`, which "restore a copy of the file" would send after a file that never existed.
-/// No path in either line: `check` output is pasted into issues, and the reason is the same one
-/// the screens and the run log give.
+/// `--profile`, which "restore a copy of the file" would send after a file that never existed,
+/// unless the workspaces folder itself is not there (`workspacesFolderIsMissing`): no spelling
+/// finds a workspace then. No path in any line: `check` output is pasted into issues, and the
+/// reason is the same one the screens and the run log give.
 func missingConfigLine(profile: String, workspace: URL) -> String {
     var isFolder: ObjCBool = false
     guard FileManager.default.fileExists(atPath: workspace.path, isDirectory: &isFolder),
           isFolder.boolValue
     else {
-        return "[error] No workspace for profile '\(ConfigSchema.displayText(profile))'; "
-            + "check the spelling of --profile"
+        let name = ConfigSchema.displayText(profile)
+        if ConfigDoctorService.workspacesFolderIsMissing(workspace: workspace) {
+            return "[error] The folder that holds the workspaces is not available, so there is "
+                + "no workspace for profile '\(name)' to check; check that its volume is mounted"
+        }
+        return "[error] No workspace for profile '\(name)'; check the spelling of --profile"
     }
     return configRefusalLine(
         ConfigLoader.LoadError.fileNotFound(workspace.appendingPathComponent("config.yaml")))
