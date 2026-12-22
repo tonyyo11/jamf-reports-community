@@ -44,6 +44,10 @@ enum DoctorAction: Sendable, Equatable {
     /// confirmation, only while the folder still holds exactly those
     /// (`HalfCopiedBackups.move`).
     case moveHalfCopiedBackups(profile: String, HalfCopiedBackups.Found)
+    /// Remove this Mac's pin for a workspace the app does not see as shared, after a
+    /// confirmation, only while what it would release is still what the row listed
+    /// (`SharedConfigPin.stopTreatingAsShared`).
+    case stopTreatingAsShared(profile: String, SharedConfigPin.StopTreatingAsShared)
 }
 
 /// The full result of a config-doctor run, with per-severity counts.

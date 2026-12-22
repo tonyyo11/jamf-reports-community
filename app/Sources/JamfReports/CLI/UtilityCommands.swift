@@ -174,13 +174,16 @@ struct TreatAsSharedCommand: AsyncParsableCommand {
         commandName: "treat-as-shared",
         abstract: "Pin a workspace's config.yaml on this Mac as shared, for a folder other people "
             + "reach in a way the app cannot detect. Lists what it would hold; saves only with "
-            + "--apply.")
+            + "--apply. With --undo it lists what removing the pin releases; --apply removes "
+            + "it only when no held value would take effect, so review those in Config Doctor.")
     @Option(help: "Workspace profile slug.") var profile: String
-    @Flag(help: "Save the pin. Without it, only the list is printed.") var apply = false
+    @Flag(help: "Save the pin (or, with --undo, remove it when nothing would be released). Without it, only the list is printed.")
+    var apply = false
+    @Flag(help: "Stop treating the workspace as shared on this Mac instead.") var undo = false
 
     func run() async throws {
         CLIRun.requireValidProfile(profile)
-        Foundation.exit(runTreatAsShared(profile: profile, apply: apply))
+        Foundation.exit(runTreatAsShared(profile: profile, apply: apply, undo: undo))
     }
 }
 

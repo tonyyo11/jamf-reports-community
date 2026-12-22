@@ -180,7 +180,7 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
         XCTAssertNil(after.first { $0.id == "shared_config.treat_as_shared" })
         let row = try XCTUnwrap(after.first { $0.id == "shared_config.pinned_here" })
         XCTAssertEqual(row.severity, .pass)
-        XCTAssertTrue(row.detail.contains("stays pinned on this Mac"))
+        XCTAssertTrue(row.detail.contains("stays pinned on this Mac until you stop"))
         XCTAssertNotNil(after.first { $0.id == "shared_config.drift" }, "the held logo still waits")
     }
 
@@ -214,9 +214,315 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: store), Data("not a pin".utf8), "left as it was")
     }
 
+    /// A pin that reads is "already pinned" whatever state config.yaml is in; only a pin file that
+    /// cannot be read is the pin's fault.
+    func testTheCommandDoesNotBlameThePinForAConfigThatCannotBeRead() throws {
+        try write(try proConfig())
+        try treat()
+        try fileManager.removeItem(at: configURL)
+        try fileManager.createSymbolicLink(at: configURL, withDestinationURL: away)
+        XCTAssertEqual(runTreatAsShared(profile: profile, apply: true, appSupport: appSupport), 0,
+                       "already pinned, as the stored pin says")
+        XCTAssertTrue(storeExists)
+    }
+
     func testTheCommandRefusesAConfigThatCannotBeReadAndSavesNothing() {
         XCTAssertEqual(runTreatAsShared(profile: profile, apply: true, appSupport: appSupport), 1)
         XCTAssertFalse(storeExists)
+    }
+
+    // MARK: - The consent text
+
+    /// Every consequence a pin has on this Mac, in the row, the confirmation and the printed plan.
+    private let consequences = [
+        "On this Mac only", "Scheduled runs", "Jamf Pro backup is held back",
+        "Jamf Protect backup is skipped", "pruning deletes only backups this Mac wrote",
+        "Removing account names", "stop treating it as shared",
+    ]
+
+    func testTheRowTheConfirmationAndThePrintedPlanNameEveryConsequence() throws {
+        try write(try proConfig())
+        let shown = try XCTUnwrap(preview())
+        let row = try XCTUnwrap(rows().first { $0.id == "shared_config.treat_as_shared" })
+        let plan = ConfigDoctorService.treatAsSharedLines(shown, workspace: workspace)
+            .joined(separator: "\n")
+        let dialog = AuditView.treatAsSharedMessage(shown)
+        for text in consequences {
+            XCTAssertTrue(row.detail.contains(text), "row: \(text)")
+            XCTAssertTrue(plan.contains(text), "printed plan: \(text)")
+            XCTAssertTrue(dialog.contains(text), "confirmation: \(text)")
+        }
+        XCTAssertFalse(dialog.contains("no way back"))
+    }
+
+    /// The text above is only true while these hold, so the test drives each one through the
+    /// code that applies it: backups are held and pruning is scoped while a pin exists, the
+    /// account-name pass refuses, and all of it goes when the pin does.
+    func testWhatTheConsentSaysIsHeldWhileThePinExistsAndReleasedWithIt() throws {
+        try write(try proConfig())
+        func backupsPlace() -> String? {
+            BackupMaintenance.sharedStorageDescription(
+                workspace.appendingPathComponent("backups"), profile: profile,
+                volumeIsLocal: { _ in true }, pinnedIsShared: true, appSupport: appSupport)
+        }
+        func accountNames() -> AccountNameReduceGate.Storage {
+            var probes = AccountNameReduceGate.Probes()
+            probes.volumeIsLocal = { _ in true }
+            probes.home = root
+            let name = profile
+            let support = appSupport!
+            probes.hasPin = { SharedConfigPin.hasPin(profile: $0, appSupport: support) }
+            return AccountNameReduceGate.storage(
+                workspace: WorkspaceID(name)!, workspaceURL: workspace,
+                configText: "shared_workspace:\n  enabled: false\n",
+                folders: [], probes: probes)
+        }
+        XCTAssertNil(backupsPlace())
+        XCTAssertEqual(accountNames(), .local)
+        try SharedConfigPin.treatAsShared(
+            profile: profile, shown: try XCTUnwrap(preview()), appSupport: appSupport)
+        XCTAssertEqual(backupsPlace(), "in a shared workspace")
+        XCTAssertEqual(accountNames(), .shared("this Mac pins its shared config"))
+
+        try SharedConfigPin.stopTreatingAsShared(
+            profile: profile, shown: try XCTUnwrap(stopPreview()), appSupport: appSupport)
+        XCTAssertNil(backupsPlace())
+        XCTAssertEqual(accountNames(), .local)
+    }
+
+    // MARK: - Stopping
+
+    private func stopPreview() throws -> SharedConfigPin.StopTreatingAsShared? {
+        try SharedConfigPin.previewStopTreatingAsShared(profile: profile, appSupport: appSupport)
+    }
+
+    private func treat() throws {
+        try SharedConfigPin.treatAsShared(
+            profile: profile, shown: try XCTUnwrap(preview()), appSupport: appSupport)
+    }
+
+    func testStoppingRemovesThePinAndReleasesTheHeldValuesFromConfigYaml() throws {
+        try write(try proConfig())
+        let before = try Data(contentsOf: configURL)
+        try treat()
+        let config = try ConfigLoader.load(from: configURL)
+        XCTAssertNil(ReportLogo.load(from: config, profile: profile, warn: { _ in }), "held")
+        let shown = try XCTUnwrap(stopPreview())
+        XCTAssertEqual(shown.released.map(\.key), [.brandingLogoPath], "what resumes is listed")
+
+        try SharedConfigPin.stopTreatingAsShared(
+            profile: profile, shown: shown, appSupport: appSupport)
+
+        XCTAssertFalse(storeExists)
+        XCTAssertTrue(SharedConfigPin.check(profile: profile, appSupport: appSupport).isLocal)
+        XCTAssertNotNil(ReportLogo.load(from: config, profile: profile, warn: { _ in }),
+                        "the logo path takes effect from config.yaml")
+        XCTAssertEqual(try Data(contentsOf: configURL), before, "config.yaml is not written")
+        XCTAssertNotNil(try preview(), "and it can be treated as shared again")
+    }
+
+    func testStoppingNeedsAPinThatCanBeReadAndAConfigThatCanBeRead() throws {
+        try write(try proConfig())
+        XCTAssertNil(try stopPreview(), "no pin, nothing to stop")
+        try treat()
+        let store = try XCTUnwrap(
+            SharedConfigPin.storeURL(workspace: profile, appSupport: appSupport))
+        let good = try Data(contentsOf: store)
+        let shown = try XCTUnwrap(stopPreview())
+        try fileManager.removeItem(at: store)
+        XCTAssertThrowsError(try SharedConfigPin.stopTreatingAsShared(
+            profile: profile, shown: shown, appSupport: appSupport)) {
+            XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .notPinned)
+        }
+        try good.write(to: store)
+        try Data("not a pin".utf8).write(to: store)
+        XCTAssertThrowsError(try stopPreview()) {
+            XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .pinUnreadable)
+        }
+        XCTAssertEqual(try Data(contentsOf: store), Data("not a pin".utf8), "left as it was")
+        try good.write(to: store)
+        try fileManager.removeItem(at: configURL)
+        try fileManager.createSymbolicLink(at: configURL, withDestinationURL: away)
+        XCTAssertThrowsError(try stopPreview()) {
+            XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .configUnreadable)
+        }
+        XCTAssertTrue(storeExists)
+    }
+
+    /// A folder the app sees as shared gets its pin back at the next look, so removing it would
+    /// only hide it for a moment; the pin there is not this Mac's to drop.
+    func testAFolderTheAppSeesAsSharedKeepsItsPin() throws {
+        try write("shared_workspace:\n  enabled: true\n")
+        _ = SharedConfigPin.check(profile: profile, appSupport: appSupport)
+        XCTAssertTrue(storeExists)
+        XCTAssertThrowsError(try stopPreview()) {
+            XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .seenAsShared)
+        }
+        let pin = try XCTUnwrap(SharedConfigPin.load(profile: profile, appSupport: appSupport))
+        XCTAssertThrowsError(try SharedConfigPin.stopTreatingAsShared(
+            profile: profile, shown: .init(released: [], pin: pin),
+            appSupport: appSupport)) {
+            XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .seenAsShared)
+        }
+        XCTAssertTrue(storeExists)
+        XCTAssertNil(rows().first { $0.id == "shared_config.pinned_here" })
+    }
+
+    /// The file the app does not see as shared names a product the pin holds; a peer then makes
+    /// `profiles` a block that names none (and no key the pin holds). No drift lists it (the pinned product stays in
+    /// force), but stopping drops the pin and this Mac moves to the file's own product: the
+    /// preview lists it as released.
+    func testStoppingListsAPinnedProductThatConfigYamlNoLongerNames() throws {
+        try write("profiles:\n  jamf_school: \(profile)\n")
+        try treat()
+        let pin = try XCTUnwrap(SharedConfigPin.load(profile: profile, appSupport: appSupport))
+        XCTAssertEqual(pin.product, "jamf_school", "set up: the pin holds the product")
+        try write("profiles:\n  other: x\n")
+        let before = try Data(contentsOf: configURL)
+        XCTAssertEqual(SharedConfigPin.check(
+            profile: profile, appSupport: appSupport, persist: false).drifts, [],
+            "set up: no drift lists the product")
+
+        let shown = try XCTUnwrap(stopPreview())
+
+        XCTAssertEqual(shown.released.map(\.key), [.product])
+        XCTAssertTrue(shown.released.first?.pinned.contains("School") == true,
+                      "what the pin holds is shown: \(String(describing: shown.released.first))")
+        try SharedConfigPin.stopTreatingAsShared(
+            profile: profile, shown: shown, appSupport: appSupport)
+        XCTAssertFalse(storeExists)
+        XCTAssertEqual(try Data(contentsOf: configURL), before, "config.yaml is not written")
+    }
+
+    /// A sync marker the app reads makes the folder shared whatever the switch says, so the
+    /// pin there is not this Mac's to drop; neither the pin nor config.yaml changes.
+    func testAFolderWithASyncMarkerAndNoSwitchKeepsItsPin() throws {
+        try write("")
+        try treat()
+        try fileManager.createDirectory(
+            at: workspace.appendingPathComponent(".stfolder"), withIntermediateDirectories: true)
+        let store = try XCTUnwrap(
+            SharedConfigPin.storeURL(workspace: profile, appSupport: appSupport))
+        let pinBefore = try Data(contentsOf: store)
+        let configBefore = try Data(contentsOf: configURL)
+
+        XCTAssertThrowsError(try stopPreview()) {
+            XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .seenAsShared)
+        }
+        XCTAssertEqual(try Data(contentsOf: store), pinBefore)
+        XCTAssertEqual(try Data(contentsOf: configURL), configBefore)
+    }
+
+    /// The command passes its flags on as typed: dropping `undo` would make `--undo --apply` pin.
+    func testTheCommandPassesUndoOnToThePlan() throws {
+        let file = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/CLI/UtilityCommands.swift")
+        let text = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertTrue(text.contains(
+            "runTreatAsShared(profile: profile, apply: apply, undo: undo)"))
+    }
+
+    func testAChangeBetweenShowingAndStoppingIsRefusedAndTheFileIsKept() throws {
+        try write(try proConfig())
+        try treat()
+        let shown = try XCTUnwrap(stopPreview())
+        try write(try proConfig().replacingOccurrences(
+            of: "hooks.example.com/a", with: "hooks.example.com/other"))
+        XCTAssertThrowsError(try SharedConfigPin.stopTreatingAsShared(
+            profile: profile, shown: shown, appSupport: appSupport)) {
+            XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .changedSinceShown)
+        }
+        XCTAssertTrue(storeExists)
+    }
+
+    func testThePinnedHereRowCarriesTheStopActionAndSaysWhatResumes() throws {
+        try write(try proConfig())
+        try treat()
+        let row = try XCTUnwrap(rows().first { $0.id == "shared_config.pinned_here" })
+        guard case .stopTreatingAsShared(let named, let plan)? = row.action else {
+            return XCTFail("no action")
+        }
+        XCTAssertEqual(named, profile)
+        XCTAssertEqual(plan.released.map(\.key), [.brandingLogoPath])
+        let lines = ConfigDoctorService.stopTreatingAsSharedLines(plan, workspace: workspace)
+            .joined(separator: "\n")
+        for text in ["Stopping releases", "branding.logo_path", "pruning deletes the oldest",
+                     "Removing account names", "no other Mac or person writes"] {
+            XCTAssertTrue(lines.contains(text), text)
+            XCTAssertTrue(AuditView.stopTreatingAsSharedMessage(plan).contains(text), text)
+        }
+        XCTAssertTrue(row.detail.contains("no other Mac or person writes"))
+    }
+
+    func testTheCommandPrintsTheStopWithoutApplyAndRemovesThePinWithIt() throws {
+        try write("notify:\n  url: \"https://hooks.example.com/a\"\n")
+        XCTAssertEqual(
+            runTreatAsShared(profile: profile, apply: true, appSupport: appSupport), 0)
+        XCTAssertEqual(
+            runTreatAsShared(profile: profile, apply: false, undo: true, appSupport: appSupport), 0)
+        XCTAssertTrue(storeExists, "the list alone removes nothing")
+        XCTAssertEqual(
+            runTreatAsShared(profile: profile, apply: true, undo: true, appSupport: appSupport), 0)
+        XCTAssertFalse(storeExists)
+        XCTAssertEqual(
+            runTreatAsShared(profile: profile, apply: true, undo: true, appSupport: appSupport), 0,
+            "nothing pinned is not an error")
+    }
+
+    /// A one-shot `--undo --apply` would release values nobody read first, and the people it
+    /// protects against can edit them: the command stops only when nothing would take effect.
+    func testTheCommandWillNotReleaseAHeldValueInOneStep() throws {
+        try write(try proConfig())
+        try treat()
+        XCTAssertEqual(
+            runTreatAsShared(profile: profile, apply: false, undo: true, appSupport: appSupport), 0,
+            "the list itself still prints")
+        XCTAssertEqual(
+            runTreatAsShared(profile: profile, apply: true, undo: true, appSupport: appSupport), 1)
+        XCTAssertTrue(storeExists, "the held logo path stays held")
+    }
+
+    /// The row lists a value as shown, and a confirmation would release it unread: a value that
+    /// cannot be shown whole is refused here as it is on a row's Confirm.
+    func testStoppingRefusesAReleasedValueThatCannotBeShownWhole() throws {
+        try write(try proConfig())
+        try treat()
+        try write(try proConfig().replacingOccurrences(
+            of: try logo(), with: try logo() + "/" + String(repeating: "a", count: 1100)))
+        XCTAssertThrowsError(try stopPreview()) {
+            XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .notShownWhole(.brandingLogoPath))
+        }
+        XCTAssertTrue(storeExists)
+    }
+
+    /// A peer who turns `shared_workspace.enabled` off makes the folder look local, which would
+    /// let a stop release everything held since: that change is confirmed first.
+    func testStoppingWaitsForAPeersSwitchOffOfTheSharedSwitch() throws {
+        let shared = "shared_workspace:\n  enabled: true\n"
+        try write(shared + (try proConfig()))
+        _ = SharedConfigPin.check(profile: profile, appSupport: appSupport)
+        XCTAssertTrue(storeExists)
+        try write("shared_workspace:\n  enabled: false\n" + (try proConfig()))
+        XCTAssertThrowsError(try stopPreview()) {
+            XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .sharedSwitchChanged)
+        }
+        XCTAssertTrue(storeExists)
+
+        let drift = try XCTUnwrap(SharedConfigPin.check(
+            profile: profile, appSupport: appSupport).drifts.first { $0.key == .sharedEnabled })
+        try SharedConfigPin.confirmShown(
+            profile: profile, drifts: [drift], appSupport: appSupport)
+        let plan = try XCTUnwrap(stopPreview(), "once the switch change is confirmed")
+        XCTAssertFalse(plan.released.contains { $0.key == .sharedEnabled })
+    }
+
+    func testTheCommandWillNotStopAFolderTheAppSeesAsShared() throws {
+        try write("shared_workspace:\n  enabled: true\n")
+        _ = SharedConfigPin.check(profile: profile, appSupport: appSupport)
+        XCTAssertEqual(
+            runTreatAsShared(profile: profile, apply: true, undo: true, appSupport: appSupport), 1)
+        XCTAssertTrue(storeExists)
     }
 
     // MARK: - One test per product where the config shape differs
