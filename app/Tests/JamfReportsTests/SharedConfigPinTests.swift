@@ -40,9 +40,12 @@ final class SharedConfigPinTests: XCTestCase {
         retentionMode: String = "archive", retentionArchiveDir: String = "",
         webhook: String = "https://hooks.example.com/a", detail: String = "full",
         historicalDir: String = "snapshots", protectProfile: String = "protect-a",
-        heartbeat: Bool? = nil, protectBackup: String? = nil, keepNames: String? = nil
+        heartbeat: Bool? = nil, protectBackup: String? = nil, keepNames: String? = nil,
+        retentionEnabled: Bool = true, logoPath: String? = nil, historyFile: String? = nil
     ) throws {
         let names = keepNames.map { "\njamf_cli:\n  keep_account_names: \($0)" } ?? ""
+        let branding = logoPath.map { "\nbranding:\n  logo_path: \"\($0)\"" } ?? ""
+        let history = historyFile.map { "\nhtml:\n  history_file: \"\($0)\"" } ?? ""
         let beat = heartbeat.map { "\n  heartbeat: \($0)" } ?? ""
         let backup = protectBackup.map { "\n  backup_on_synced_storage: \($0)" } ?? ""
         let body = """
@@ -52,7 +55,7 @@ final class SharedConfigPinTests: XCTestCase {
           allow_absolute_paths: \(allowAbsolute)
           output_dir: "\(outputDir)"
         retention:
-          enabled: true
+          enabled: \(retentionEnabled)
           mode: \(retentionMode)
           snapshot_keep_days: 30
           archive_dir: "\(retentionArchiveDir)"
@@ -64,7 +67,7 @@ final class SharedConfigPinTests: XCTestCase {
           historical_csv_dir: "\(historicalDir)"
         protect:
           enabled: true
-          profile: "\(protectProfile)"\(backup)\(names)
+          profile: "\(protectProfile)"\(backup)\(names)\(branding)\(history)
         """
         try body.write(to: workspace.appendingPathComponent("config.yaml"),
                        atomically: true, encoding: .utf8)
@@ -894,6 +897,77 @@ final class SharedConfigPinTests: XCTestCase {
         let safe = SharedConfigPin.effectiveNotify(held, profile: profile, appSupport: appSupport)
         XCTAssertEqual(safe?.detail, NotifyConfig.Detail.minimal.rawValue)
         XCTAssertEqual(safe?.heartbeat, false)
+    }
+
+    /// Retention is judged the same way: a run that loaded `mode: delete` (or another archive
+    /// folder, or `enabled`) and finds the file back at the pinned values still holds the others.
+    func testTheRetentionTheRunHoldsIsComparedWithThePinNotOnlyTheFile() throws {
+        try writeConfig(retentionMode: "archive", retentionEnabled: false)
+        _ = check()
+        try writeConfig(
+            retentionMode: "delete", retentionArchiveDir: "/elsewhere", retentionEnabled: true)
+        let loaded = try ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
+        try writeConfig(retentionMode: "archive", retentionEnabled: false)
+        let back = check()
+        XCTAssertTrue(back.drifts.isEmpty, "the file is back at the pinned values")
+        let safe = SharedConfigPin.effectiveRetention(loaded.retention, check: back)
+        XCTAssertEqual(safe?.resolvedMode, .archive)
+        XCTAssertEqual(safe?.isEnabled, false)
+        XCTAssertEqual(safe?.resolvedArchiveDir, "")
+    }
+
+    func testTheRetentionInHandThatMatchesThePinIsLeftAlone() throws {
+        try writeConfig(retentionMode: "Archive", retentionArchiveDir: "  old-archive ")
+        let result = check()
+        XCTAssertTrue(result.drifts.isEmpty)
+        let loaded = try ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
+        let safe = SharedConfigPin.effectiveRetention(loaded.retention, check: result)
+        XCTAssertEqual(safe?.resolvedMode, .archive)
+        XCTAssertEqual(safe?.isEnabled, true)
+        XCTAssertEqual(safe?.archiveDir, loaded.retention?.archiveDir,
+                       "the typed archive folder stays, spaces and all")
+    }
+
+    func testAPathInHandIsComparedWithThePinnedOne() throws {
+        try writeConfig(logoPath: "logo.png", historyFile: "history.json")
+        _ = check()
+        func holds(_ key: SharedConfigPin.Key, _ typed: String) -> Bool {
+            SharedConfigPin.pathInHandMatchesPin(
+                key, typed: typed, profile: profile, appSupport: appSupport)
+        }
+        XCTAssertTrue(holds(.brandingLogoPath, "logo.png"))
+        XCTAssertTrue(holds(.brandingLogoPath, " logo.png\n"), "trimmed like the pinned one")
+        XCTAssertFalse(holds(.brandingLogoPath, "/tmp/other.png"))
+        XCTAssertFalse(holds(.brandingLogoPath, ""))
+        XCTAssertTrue(holds(.htmlHistoryFile, "history.json"))
+        XCTAssertFalse(holds(.htmlHistoryFile, "/tmp/other.json"))
+    }
+
+    /// `check` leaves `pinned` nil for a pin or a config.yaml it cannot read, which is not a
+    /// workspace with nothing to hold a path to: the path in hand is refused.
+    func testAPathInHandIsRefusedWhileThePinCannotBeRead() throws {
+        try writeConfig(logoPath: "logo.png")
+        _ = check()
+        let store = try XCTUnwrap(SharedConfigPin.storeURL(workspace: profile, appSupport: appSupport))
+        try Data("not a pin".utf8).write(to: store)
+        XCTAssertFalse(SharedConfigPin.pathInHandMatchesPin(
+            .brandingLogoPath, typed: "logo.png", profile: profile, appSupport: appSupport))
+    }
+
+    func testAPathInHandIsRefusedWhileConfigYamlCannotBeRead() throws {
+        try writeConfig(logoPath: "logo.png")
+        _ = check()
+        try Data([0xFF, 0xFE, 0xFD, 0x00])
+            .write(to: workspace.appendingPathComponent("config.yaml"))
+        XCTAssertFalse(SharedConfigPin.pathInHandMatchesPin(
+            .brandingLogoPath, typed: "logo.png", profile: profile, appSupport: appSupport))
+    }
+
+    func testAPathInHandOfAWorkspaceThatIsNotSharedIsKept() throws {
+        try writeConfig(shared: false)
+        XCTAssertTrue(SharedConfigPin.pathInHandMatchesPin(
+            .brandingLogoPath, typed: "/tmp/typed-just-now.png", profile: profile,
+            appSupport: appSupport), "a workspace that is not shared has no pin to hold it to")
     }
 
     func testAWorkspaceThatIsNotSharedKeepsTheURLInHand() throws {

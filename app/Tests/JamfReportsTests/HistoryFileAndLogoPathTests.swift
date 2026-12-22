@@ -286,6 +286,28 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
         XCTAssertEqual(try load(theirs.path, shared: true).0, pngBytes)
     }
 
+    /// The run loaded its config while a peer's logo path was in the file; the file is back at
+    /// the pinned path when the logo is read at the run's end. The file now passes the pin check,
+    /// so only the check of the value in hand refuses it.
+    func testALogoLoadedWhileAPeerHeldTheFileStaysRefusedOnceTheFileIsBack() throws {
+        let mine = away.appendingPathComponent("mine.png")
+        let theirs = away.appendingPathComponent("theirs.png")
+        try pngBytes.write(to: mine)
+        try pngBytes.write(to: theirs)
+        _ = try logoConfig(mine.path, shared: true)
+        let first = SharedConfigPin.check(profile: profile, appSupport: appSupport)
+        try SharedConfigPin.confirm(profile: profile, drifts: first.drifts, appSupport: appSupport)
+        let loadedDuringTheEdit = try logoConfig(theirs.path, shared: true)
+        _ = try logoConfig(mine.path, shared: true)
+        XCTAssertTrue(SharedConfigPin.check(profile: profile, appSupport: appSupport)
+            .drifts.isEmpty, "the file is back at the pinned logo")
+
+        XCTAssertNil(ReportLogo.load(from: loadedDuringTheEdit, profile: profile, warn: { _ in }))
+        XCTAssertEqual(
+            ReportLogo.load(from: try config(), profile: profile, warn: { _ in }), pngBytes,
+            "the pinned logo still loads")
+    }
+
     func testAConfigScreenSaveThatChangedTheLogoConfirmsIt() {
         XCTAssertEqual(SharedConfigPin.changedBrandingKeys(before: "a.png", after: "b.png"),
                        [.brandingLogoPath])
