@@ -354,6 +354,7 @@ versions in this repository map to git tags.
 - `jamf-reports check` hides the Mac name Dropbox puts in the name of a sync-conflict copy.
 - The Config score's agent picker numbers two look-alike agents ` (2)` in the same order as the Trends and Overview labels, so one agent never has two labels.
 - In `check --json`, the placeholder that hides a name in a finding's `id` is new on every run, so two outputs shared apart cannot be matched to one name; the wiki's Command Line page says so.
+- A few more Italian hints and one Spanish notice that spoke to you informally ("Scrivilo", "Impostalo", "lo confirmes") now use the impersonal Italian and formal Spanish of the rest of the app.
 - Shared logs hide the whole profile name on a plan line, even one that contains the line's own words.
 - Adding a workspace under a linked workspaces folder now says why it cannot and where to choose another folder.
 - A report saved under another of its names (`computers-list`, `device_compliance`, `inventory_summary`, the patch and update failure scans) is now read from the same file by the daily summary, the workbook, the HTML report and the stale-recount, the newest across the names. Before, the HTML report could show an older failure list as current after a clean scan, and the summary could take a figure from an earlier day; a newest file that cannot be read is now said, not skipped for an older one.
