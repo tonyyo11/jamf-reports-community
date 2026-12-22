@@ -23,9 +23,20 @@ struct DDMBlueprintView: View {
     /// What demo mode shows instead of the built-in demo blueprints; a preview passes one to
     /// draw a state demo data lacks.
     private let demoOverride: DDMBlueprintService.Snapshot?
+    /// The same for the per-device scan, for the state where only that read failed.
+    private let deviceOverride: DDMDeviceStatusService.Snapshot?
+    /// The same for the computers file the two inventory counts come from: demo mode draws it
+    /// as one that could not be read.
+    private let demoInventoryUnreadable: Bool
 
-    init(demoSnapshot: DDMBlueprintService.Snapshot? = nil) {
+    init(
+        demoSnapshot: DDMBlueprintService.Snapshot? = nil,
+        demoDeviceSnapshot: DDMDeviceStatusService.Snapshot? = nil,
+        demoInventoryUnreadable: Bool = false
+    ) {
         demoOverride = demoSnapshot
+        deviceOverride = demoDeviceSnapshot
+        self.demoInventoryUnreadable = demoInventoryUnreadable
     }
 
     /// A Platform API profile, as profile discovery read it from jamf-cli.
@@ -126,10 +137,25 @@ struct DDMBlueprintView: View {
         case .unlockedNoData:
             unlockedEmptyCard
         case .unreadable:
-            DDMUnreadableCard(failure: unreadableBlueprintFailure, retry: { reloads += 1 })
+            DDMUnreadableCard(
+                failure: unreadableBlueprintFailure,
+                commands: Self.unreadableCommands(
+                    for: unreadableBlueprintFailure, profile: workspace.profile),
+                retry: { reloads += 1 })
         case .unlockedWithData:
             if platformPath, let failure = snapshot.loadError { partialReadBanner(failure) }
+            if deviceSnapshot.readFailed {
+                PartialReadBanner(
+                    text: L("The per-device DDM scan could not be read, so Reported and Declaration failures are not shown."),
+                    retry: { reloads += 1 })
+            }
+            if let note = Self.inventoryCountsNote(fleetCounts) {
+                PartialReadBanner(text: note, retry: { reloads += 1 })
+            }
             headerStrip
+            if let note = Self.deviceScanNote(deviceSnapshot) {
+                Text(note).font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
+            }
             if !workspace.demoMode, let line = DeviceScanCoverage.line(scanProgress?.ddm) {
                 Text(line).font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
             }
@@ -316,8 +342,52 @@ struct DDMBlueprintView: View {
         }
     }
 
+    /// The scan's two figures, or neither when its file could not be read or no scan has been
+    /// collected: a damaged or missing scan beside readable Platform data is not zero Macs
+    /// reported and no failures.
+    nonisolated static func deviceCounts(
+        _ snapshot: DDMDeviceStatusService.Snapshot
+    ) -> (reported: Int?, failing: Int?) {
+        snapshot.readFailed || !snapshot.isDetected
+            ? (nil, nil) : (snapshot.ddmReportedCount, snapshot.failingDeclarationCount)
+    }
+
+    /// Why "DDM enabled" and "Macs in inventory" are dashes: the computers file they count could
+    /// not be read. Counted zeros need no note.
+    nonisolated static func inventoryCountsNote(_ fleetCounts: (enabled: Int, total: Int)?) -> String? {
+        fleetCounts == nil
+            ? L("The Mac inventory could not be read, so DDM enabled and Macs in inventory are not shown.")
+            : nil
+    }
+
+    /// Why the two figures are dashes when no scan has been collected; an unreadable scan has its
+    /// own banner.
+    nonisolated static func deviceScanNote(_ snapshot: DDMDeviceStatusService.Snapshot) -> String? {
+        snapshot.isDetected || snapshot.readFailed ? nil
+            : L("No per-device DDM scan has been collected yet, so Reported and Declaration failures show a dash.")
+    }
+
+    /// The screen the card offers beside Retry. A blueprint failure keeps its own rule; the card for
+    /// the per-device read says a snapshot file may be damaged, which collecting again repairs.
+    nonisolated static func unreadableRemedy(for failure: PostureReadFailure?) -> Tab? {
+        failure.map(\.remedyTab) ?? .sources
+    }
+
+    /// The Scan-tier collect that replaces a damaged per-device scan or inventory file, shown with
+    /// the card that sends the person to Data Sources. A blueprint failure is not the scan's, so
+    /// it has none.
+    nonisolated static func unreadableCommands(
+        for failure: PostureReadFailure?, profile: String
+    ) -> [String] {
+        failure == nil
+            ? [EmptyStateView.collectCommand(
+                profile: profile, kinds: ["computers", "ddm-device-status"])]
+            : []
+    }
+
     private var headerStrip: some View {
-        Card(padding: 14) {
+        let counts = Self.deviceCounts(deviceSnapshot)
+        return Card(padding: 14) {
             HStack(spacing: 10) {
                 DDMBlueprintView.declarationCounter(
                     label: L("DDM enabled"),
@@ -327,14 +397,14 @@ struct DDMBlueprintView: View {
                     label: L("Macs in inventory"),
                     value: fleetCounts?.total, color: Theme.Colors.fgMuted)
                 DDMBlueprintView.declarationCounter(
-                    label: L("Reported"), value: deviceSnapshot.ddmReportedCount,
-                    color: Theme.Colors.ok)
+                    label: L("Reported"), value: counts.reported,
+                    color: counts.reported == nil ? Theme.Colors.fgMuted : Theme.Colors.ok)
                     .countHelp(.ddmBucket)
                 DDMBlueprintView.declarationCounter(
                     label: L("Declaration failures"),
-                    value: deviceSnapshot.failingDeclarationCount,
-                    color: deviceSnapshot.failingDeclarationCount > 0
-                        ? Theme.Colors.danger : Theme.Colors.ok)
+                    value: counts.failing,
+                    color: counts.failing.map { $0 > 0 ? Theme.Colors.danger : Theme.Colors.ok }
+                        ?? Theme.Colors.fgMuted)
                     .countHelp(.ddmBucket)
             }
         }
@@ -540,8 +610,9 @@ struct DDMBlueprintView: View {
             // The demo fleet: DDM on every Mac but the 17 on Monterey, with the
             // per-device scan the blueprint counts come from.
             snapshot = demoOverride ?? DemoData.ddmBlueprintSnapshot
-            deviceSnapshot = DemoData.ddmDeviceStatusSnapshot
-            fleetCounts = (DemoData.ddmFleetMacs.count, DemoData.fleetMacs.count)
+            deviceSnapshot = deviceOverride ?? DemoData.ddmDeviceStatusSnapshot
+            fleetCounts = demoInventoryUnreadable
+                ? nil : (DemoData.ddmFleetMacs.count, DemoData.fleetMacs.count)
             loadedSource = source
             return
         }
@@ -729,6 +800,8 @@ struct DDMBlueprintView: View {
                 .font(Theme.Fonts.mono(20, weight: .bold))
                 .foregroundStyle(Theme.Colors.fg)
                 .monospacedDigit()
+                // A dash is read as a punctuation mark, not as a missing figure.
+                .accessibilityLabel(value.map(String.init) ?? L("Not available"))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
@@ -804,6 +877,7 @@ enum DeviceScanCoverage {
 private struct DDMUnreadableCard: View {
     /// Set when the blueprint read is the one that failed; nil keeps the one sentence for both.
     var failure: PostureReadFailure?
+    var commands: [String] = []
     let retry: @MainActor () -> Void
 
     var body: some View {
@@ -811,14 +885,29 @@ private struct DDMUnreadableCard: View {
             title: L("Couldn't read DDM data"),
             text: failure.map(DDMBlueprintService.text(for:))
                 ?? L("The data folder is not used or a snapshot file is damaged, so no DDM status could be shown. See Settings → Logging for the collect warning."),
-            remedy: failure?.remedyTab, retry: retry)
+            remedy: DDMBlueprintView.unreadableRemedy(for: failure), commands: commands, retry: retry)
     }
 }
 
 #if DEBUG
 /// The card alone, for the state where the per-device read is down too (`.unreadable`).
 #Preview("DDM Blueprints: unreadable, card only") {
-    pagePreview(DDMUnreadableCard(retry: {}).padding(Theme.Metrics.cardPad))
+    pagePreview(DDMUnreadableCard(
+        commands: DDMBlueprintView.unreadableCommands(for: nil, profile: "acme"), retry: {})
+        .padding(Theme.Metrics.cardPad))
+}
+
+/// The note over the header strip when the computers file cannot be read: the two inventory
+/// counts are dashes, and this says why.
+#Preview("DDM Blueprints: inventory unreadable note") {
+    pagePreview(PartialReadBanner(
+        text: DDMBlueprintView.inventoryCountsNote(nil) ?? "", retry: {})
+        .padding(Theme.Metrics.cardPad))
+}
+
+/// The same note on the page it belongs to: DDM enabled and Macs in inventory are dashes under it.
+#Preview("DDM Blueprints: inventory unreadable, whole page") {
+    pagePreview(DDMBlueprintView(demoInventoryUnreadable: true))
 }
 
 /// The blueprint file is damaged and the declaration file reads: the page, as it draws in the
@@ -831,6 +920,18 @@ private struct DDMUnreadableCard: View {
     partial.loadError = .damaged("blueprint-status_2026-12-20.json")
     partial.unreadableKinds = ["blueprint-status"]
     return pagePreview(DDMBlueprintView(demoSnapshot: partial))
+}
+
+/// The per-device scan cannot be read and the Platform data reads: the banner, and a dash for
+/// Reported and Declaration failures, not zeros in the success colour.
+#Preview("DDM Blueprints: device scan unreadable") {
+    pagePreview(DDMBlueprintView(demoDeviceSnapshot: .unreadable))
+}
+
+/// No per-device scan has been collected and the Platform data reads: dashes with the sentence
+/// that says why.
+#Preview("DDM Blueprints: no device scan yet") {
+    pagePreview(DDMBlueprintView(demoDeviceSnapshot: .empty))
 }
 
 #Preview("DDM Blueprints: unmanaged left out") {

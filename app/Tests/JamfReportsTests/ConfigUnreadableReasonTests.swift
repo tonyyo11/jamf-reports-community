@@ -338,7 +338,7 @@ final class ConfigUnreadableReasonTests: XCTestCase {
     }
 
     private func findings(in report: DoctorReport) throws -> [[String: Any]] {
-        let text = try CheckJSON.document(profile: profile, report: report)
+        let text = try CheckJSON.document(profile: profile, report: report, masker: CheckMasker())
         let object = try JSONSerialization.jsonObject(with: Data(text.utf8))
         return try XCTUnwrap((object as? [String: Any])?["findings"] as? [[String: Any]])
     }
@@ -462,6 +462,8 @@ final class ConfigUnreadableReasonTests: XCTestCase {
         XCTAssertEqual(shown.text, "config.yaml could not be read")
         XCTAssertTrue(try XCTUnwrap(shown.detail).contains(Shape.hardLink.screen), "\(shown)")
         XCTAssertFalse(try XCTUnwrap(shown.detail).contains("until you confirm"), "\(shown)")
+        // The sentence says the runs that need the file stop; it does not say they carry on.
+        XCTAssertTrue(try XCTUnwrap(shown.detail).contains("stop"), "\(shown)")
         XCTAssertEqual(
             GlobalHealthBanner.primaryAction(
                 freshness: [], canCollect: false, sharedConfig: state.held), .openConfigDoctor)

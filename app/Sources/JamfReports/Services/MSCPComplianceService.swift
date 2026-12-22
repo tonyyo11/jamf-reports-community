@@ -30,6 +30,8 @@ struct MSCPComplianceService: Sendable {
     struct BaselineResult: Sendable {
         /// The configured baseline name.
         let name: String
+        /// `name` for a screen or an accessibility label: a peer on a shared workspace writes it.
+        var displayName: String { ConfigSchema.displayText(name) }
         /// The EA column used to source failure counts.
         let failuresCountColumn: String
         /// Per-band device counts in donut-legend order (Pass → No Data).

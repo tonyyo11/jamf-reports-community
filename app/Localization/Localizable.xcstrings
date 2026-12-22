@@ -2317,7 +2317,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Dieser Bericht wird in einen synchronisierten Ordner geschrieben: %@."
+            "value" : "%@ Dieser Bericht wird in %@ geschrieben, einem synchronisierten Ordner."
           }
         },
         "es" : {
@@ -2341,7 +2341,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ このレポートは同期フォルダの%@に書き込まれます。"
+            "value" : "%@ このレポートは%@（同期フォルダ）に書き込まれます。"
           }
         },
         "pt-BR" : {
@@ -12683,6 +12683,52 @@
         }
       }
     },
+    "%@, counted from the snapshot of %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, gezählt ab dem Snapshot vom %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, counted from the snapshot of %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, contado desde la instantánea del %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, compté à partir de l’instantané du %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, conteggiato dallo snapshot del %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@(%2$@のスナップショットを起点に算出)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, contado a partir do snapshot de %2$@"
+          }
+        }
+      }
+    },
     "%@, declining, %@ change" : {
       "localizations" : {
         "de" : {
@@ -22475,48 +22521,48 @@
         }
       }
     },
-    "%lld of %lld Macs did not report %@, so %@ is of the %lld that did" : {
+    "%lld of %lld Macs did not report %@, so %@ is of the %lld that were counted" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld von %2$lld Macs haben %3$@ nicht gemeldet, daher gilt %4$@ für die %5$lld, die gemeldet haben"
+            "value" : "%1$lld von %2$lld Macs haben %3$@ nicht gemeldet, daher gilt %4$@ für die %5$lld gezählten Macs"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$lld of %2$lld Macs did not report %3$@, so %4$@ is of the %5$lld that did"
+            "value" : "%1$lld of %2$lld Macs did not report %3$@, so %4$@ is of the %5$lld that were counted"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld Mac no informaron de %3$@, por lo que %4$@ corresponde a los %5$lld que sí informaron"
+            "value" : "%1$lld de %2$lld Mac no informaron de %3$@, por lo que %4$@ corresponde a los %5$lld que se contaron"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld Mac sur %2$lld n’ont pas signalé %3$@ : %4$@ porte donc sur les %5$lld qui l’ont signalé"
+            "value" : "%1$lld Mac sur %2$lld n’ont pas signalé %3$@ : %4$@ porte donc sur les %5$lld qui ont été comptés"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld su %2$lld Mac non hanno riportato %3$@, quindi %4$@ riguarda i %5$lld che l’hanno riportato"
+            "value" : "%1$lld su %2$lld Mac non hanno riportato %3$@, quindi %4$@ riguarda i %5$lld conteggiati"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$lld台のMacのうち%1$lld台が%3$@を報告しなかったため、%4$@は報告した%5$lld台のものです"
+            "value" : "%2$lld台のMacのうち%1$lld台が%3$@を報告しなかったため、%4$@は集計対象の%5$lld台のものです"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld Macs não reportaram %3$@, então %4$@ é dos %5$lld que reportaram"
+            "value" : "%1$lld de %2$lld Macs não reportaram %3$@, então %4$@ é dos %5$lld que foram contados"
           }
         }
       }
@@ -50939,6 +50985,46 @@
         }
       }
     },
+    "Check the spelling of the profile name." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen Sie die Schreibweise des Profilnamens."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compruebe la ortografía del nombre del perfil."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez l’orthographe du nom du profil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controllare come è scritto il nome del profilo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロファイル名のつづりを確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifique a grafia do nome do perfil."
+          }
+        }
+      }
+    },
     "Check this file in ~/Library/LaunchAgents and remove it yourself; its name is not safe to copy into a command." : {
       "localizations" : {
         "de" : {
@@ -61442,7 +61528,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se han podido leer: %@. Actualice para recopilarlos de nuevo; el archivo se indica en Ajustes › Registro."
+            "value" : "No se han podido leer: %@. Actualice para recopilarlos de nuevo; el archivo se indica en Ajustes › Registro de eventos."
           }
         },
         "fr" : {
@@ -63158,7 +63244,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se han podido leer los datos de duplicate-serials: la carpeta no se usa o el archivo está dañado. Consulte Ajustes → Registro para ver la advertencia de recopilación."
+            "value" : "No se han podido leer los datos de duplicate-serials: la carpeta no se usa o el archivo está dañado. Consulte Ajustes → Registro de eventos para ver la advertencia de recopilación."
           }
         },
         "fr" : {
@@ -63170,7 +63256,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere i dati dei numeri di serie duplicati: la cartella non è usata o il file è danneggiato. Vedere Impostazioni → Log per l’avviso di raccolta."
+            "value" : "Impossibile leggere i dati dei numeri di serie duplicati: la cartella non è usata o il file è danneggiato. Vedere Impostazioni → Logging per l’avviso di raccolta."
           }
         },
         "ja" : {
@@ -63182,7 +63268,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler os dados de números de série duplicados — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Logging para ver o aviso da coleta."
+            "value" : "Não foi possível ler os dados de números de série duplicados — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Registro para ver o aviso da coleta."
           }
         }
       }
@@ -64438,7 +64524,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se han podido leer los datos de mdm-command-health: la carpeta no se usa o el archivo está dañado. Consulte Ajustes → Registro."
+            "value" : "No se han podido leer los datos de mdm-command-health: la carpeta no se usa o el archivo está dañado. Consulte Ajustes → Registro de eventos."
           }
         },
         "fr" : {
@@ -64450,7 +64536,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere i dati mdm-command-health: la cartella non è usata o il file è danneggiato. Vedere Impostazioni → Log."
+            "value" : "Impossibile leggere i dati mdm-command-health: la cartella non è usata o il file è danneggiato. Vedere Impostazioni → Logging."
           }
         },
         "ja" : {
@@ -64462,7 +64548,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler os dados de mdm-command-health — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Logging."
+            "value" : "Não foi possível ler os dados de mdm-command-health — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Registro."
           }
         }
       }
@@ -82452,7 +82538,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Corrija el propietario o los permisos de la carpeta, o indique en Ajustes › Workspace una carpeta de su propiedad."
+            "value" : "Corrija el propietario o los permisos de la carpeta, o indique en Ajustes › Espacio de trabajo una carpeta de su propiedad."
           }
         },
         "fr" : {
@@ -82476,7 +82562,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Corrija o proprietário ou as permissões da pasta, ou aponte Ajustes › Workspace para uma pasta que seja sua."
+            "value" : "Corrija o proprietário ou as permissões da pasta, ou aponte Ajustes › Espaço de trabalho para uma pasta que seja sua."
           }
         }
       }
@@ -85542,7 +85628,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erstellte Berichte werden nach %@ geschrieben, während der Arbeitsbereich auf der lokalen Festplatte bleibt – die engste Art, Ausgaben zu teilen, da nur fertige Berichte diesen Mac verlassen."
+            "value" : "Erstellte Berichte werden in %@ geschrieben, während der Arbeitsbereich auf der lokalen Festplatte bleibt – die engste Art, Ausgaben zu teilen, da nur fertige Berichte diesen Mac verlassen."
           }
         },
         "es" : {
@@ -87671,7 +87757,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "確認するまで保留されます。それまでこのMacのすべての画面、レポート、実行は、そのキーの安全な値（ワークスペースの Generated Reports フォルダ、削除ではなくアーカイブ、Webhook送信なし、Protect収集なし、ロゴなど）を使います。"
+            "value" : "確認するまで保留されます。それまでこのMacのすべての画面、レポート、実行は、そのキーの安全な値（ワークスペースの Generated Reports フォルダ、削除ではなくアーカイブ、Webhook送信なし、Protect収集なし、ロゴなしなど）を使います。"
           }
         },
         "pt-BR" : {
@@ -92967,7 +93053,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las copias de seguridad de Jamf Pro están retenidas: no se pudo leer config.yaml, así que se desconoce la elección de copia de seguridad. Repara el archivo o ejecuta Config Doctor"
+            "value" : "Las copias de seguridad de Jamf Pro están retenidas: no se pudo leer config.yaml, así que se desconoce la elección de copia de seguridad. Repare el archivo o ejecute Config Doctor"
           }
         },
         "fr" : {
@@ -92979,7 +93065,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I backup di Jamf Pro sono sospesi: impossibile leggere config.yaml, quindi la scelta del backup è sconosciuta. Ripara il file o esegui Config Doctor"
+            "value" : "I backup di Jamf Pro sono sospesi: impossibile leggere config.yaml, quindi la scelta del backup è sconosciuta. Riparare il file o eseguire Config Doctor"
           }
         },
         "ja" : {
@@ -95140,6 +95226,46 @@
         }
       }
     },
+    "Jamf School returned 0 devices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf School hat 0 Geräte zurückgegeben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf School devolvió 0 dispositivos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf School a renvoyé 0 appareil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf School ha restituito 0 dispositivi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Schoolが返したデバイスは0台でした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Jamf School retornou 0 dispositivos"
+          }
+        }
+      }
+    },
     "Jamf School uses its own workspace. Add one later with Settings › Add connection, or Add workspace or product in the sidebar's workspace menu." : {
       "localizations" : {
         "de" : {
@@ -95151,7 +95277,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf School usa su propio espacio de trabajo. Añada uno más tarde con Ajustes › Add connection, o con Add workspace or product en el menú de espacios de trabajo de la barra lateral."
+            "value" : "Jamf School usa su propio espacio de trabajo. Añada uno más tarde con Ajustes › Añadir conexión, o con Añadir espacio de trabajo o producto en el menú de espacios de trabajo de la barra lateral."
           }
         },
         "fr" : {
@@ -104352,6 +104478,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Proteção de dados móvel"
+          }
+        }
+      }
+    },
+    "Mobile device list not saved: lost-mode text not removed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste der mobilen Geräte nicht gespeichert: Text des Verloren-Modus nicht entfernt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista de dispositivos móviles no guardada: no se quitó el texto del modo perdido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste des appareils mobiles non enregistrée : le texte du mode perdu n’a pas été retiré"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elenco dei dispositivi mobili non salvato: testo della modalità smarrito non rimosso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モバイルデバイスの一覧は保存されませんでした：紛失モードのテキストを削除できませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista de dispositivos móveis não salva: o texto do modo perdido não foi removido"
           }
         }
       }
@@ -113666,6 +113832,46 @@
         }
       }
     },
+    "No per-device DDM scan has been collected yet, so Reported and Declaration failures show a dash." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde noch kein DDM-Scan pro Gerät erfasst, daher zeigen Gemeldet und Deklarationsfehler einen Strich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no se ha recopilado ningún análisis de DDM por dispositivo, por lo que Informados y Fallos de declaraciones muestran un guion."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune analyse DDM par appareil n’a encore été collectée, donc Signalés et Échecs de déclarations affichent un tiret."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è ancora stata raccolta alcuna scansione DDM per dispositivo, quindi Segnalati ed Errori delle dichiarazioni mostrano un trattino."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスごとのDDMスキャンがまだ収集されていないため、「報告済み」と「宣言の失敗」には「—」が表示されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não foi coletada nenhuma verificação de DDM por dispositivo, então Informado e Falhas de declaração mostram um traço."
+          }
+        }
+      }
+    },
     "No policy data yet" : {
       "localizations" : {
         "de" : {
@@ -115474,6 +115680,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum espaço de trabalho para %@ em %@ — esperado: %@. Escolha a pasta que contém as pastas de perfil ou inicialize um novo espaço de trabalho abaixo."
+          }
+        }
+      }
+    },
+    "No workspace for profile '%@'." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Arbeitsbereich für das Profil „%@“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay espacio de trabajo para el perfil «%@»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun espace de travail pour le profil « %@ »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuno spazio di lavoro per il profilo «%@»."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロファイル「%@」のワークスペースはありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não há espaço de trabalho para o perfil “%@”."
           }
         }
       }
@@ -133804,6 +134050,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Correspondência do Protect: %lld de 1 computador do Protect"
+          }
+        }
+      }
+    },
+    "Protect not backed up: config.yaml does not decode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect nicht gesichert: config.yaml lässt sich nicht dekodieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect sin copia de seguridad: config.yaml no se puede decodificar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect non sauvegardé : config.yaml ne peut pas être décodé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect non incluso nel backup: impossibile decodificare config.yaml"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protectはバックアップされませんでした：config.yamlをデコードできません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect sem backup: não foi possível decodificar o config.yaml"
           }
         }
       }
@@ -162162,6 +162448,46 @@
         }
       }
     },
+    "The Mac inventory could not be read, so DDM enabled and Macs in inventory are not shown." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Mac-Inventar konnte nicht gelesen werden, daher werden DDM aktiviert und Macs im Inventar nicht angezeigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer el inventario de Mac, por lo que no se muestran DDM habilitado ni Macs en el inventario."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’inventaire des Mac n’a pas pu être lu, donc DDM activé et Mac dans l’inventaire ne sont pas affichés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere l’inventario dei Mac, quindi DDM abilitato e Mac in inventario non vengono mostrati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macのインベントリを読み込めなかったため、「DDM有効」と「インベントリ内のMac」は表示されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o inventário de Macs, então DDM ativado e Macs no inventário não são mostrados."
+          }
+        }
+      }
+    },
     "The Mac is not MDM capable. Re-enroll the Mac." : {
       "localizations" : {
         "de" : {
@@ -164179,7 +164505,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La carpeta de datos no se usa o un archivo de instantánea está dañado, por lo que no se ha podido mostrar el estado de DDM. Consulte Ajustes → Registro para ver la advertencia de recopilación."
+            "value" : "La carpeta de datos no se usa o un archivo de instantánea está dañado, por lo que no se ha podido mostrar el estado de DDM. Consulte Ajustes → Registro de eventos para ver la advertencia de recopilación."
           }
         },
         "fr" : {
@@ -164191,7 +164517,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La cartella dei dati non è usata o un file snapshot è danneggiato, quindi non è stato possibile mostrare lo stato DDM. Vedere Impostazioni → Log per l’avviso di raccolta."
+            "value" : "La cartella dei dati non è usata o un file snapshot è danneggiato, quindi non è stato possibile mostrare lo stato DDM. Vedere Impostazioni → Logging per l’avviso di raccolta."
           }
         },
         "ja" : {
@@ -164203,7 +164529,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A pasta de dados não é usada ou um arquivo de snapshot está danificado, então não foi possível mostrar o status de DDM. Consulte Ajustes → Logging para ver o aviso da coleta."
+            "value" : "A pasta de dados não é usada ou um arquivo de snapshot está danificado, então não foi possível mostrar o status de DDM. Consulte Ajustes → Registro para ver o aviso da coleta."
           }
         }
       }
@@ -166084,42 +166410,42 @@
         }
       }
     },
-    "The newest ea-results file could not be read, so the mSCP baselines are not shown; the control-gap proxy below stands in. The file is named in Settings › Logging." : {
+    "The newest ea-results file could not be read, so the mSCP baselines are not shown. The file is named in Settings › Logging." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die neueste ea-results-Datei konnte nicht gelesen werden, daher werden die mSCP-Baselines nicht angezeigt; stattdessen gilt der Proxy für Kontrolllücken unten. Die Datei wird in Einstellungen › Protokollierung genannt."
+            "value" : "Die neueste ea-results-Datei konnte nicht gelesen werden, daher werden die mSCP-Baselines nicht angezeigt. Die Datei wird in Einstellungen › Protokollierung genannt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer el archivo ea-results más reciente, así que no se muestran las líneas base de mSCP; en su lugar se usa el indicador aproximado de brechas de control que aparece abajo. El archivo se indica en Ajustes › Registro."
+            "value" : "No se ha podido leer el archivo ea-results más reciente, así que no se muestran las líneas base de mSCP. El archivo se indica en Ajustes › Registro de eventos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le fichier ea-results le plus récent n’a pas pu être lu ; les référentiels mSCP ne sont donc pas affichés et le proxy d’écarts de contrôle ci-dessous les remplace. Le fichier est nommé dans Réglages › Journalisation."
+            "value" : "Le fichier ea-results le plus récent n’a pas pu être lu ; les référentiels mSCP ne sont donc pas affichés. Le fichier est nommé dans Réglages › Journalisation."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è stato possibile leggere il file ea-results più recente, quindi le baseline mSCP non vengono mostrate; al loro posto vale il proxy dei gap di controllo riportato sotto. Il file è indicato in Impostazioni › Logging."
+            "value" : "Non è stato possibile leggere il file ea-results più recente, quindi le baseline mSCP non vengono mostrate. Il file è indicato in Impostazioni › Logging."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最新のea-resultsファイルを読み取れなかったため、mSCPベースラインは表示されません。代わりに、以下のコントロールギャップの代替指標を表示します。ファイル名は設定›ログに記載されています。"
+            "value" : "最新のea-resultsファイルを読み取れなかったため、mSCPベースラインは表示されません。ファイル名は設定›ログに記載されています。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler o arquivo ea-results mais recente, então as linhas de base do mSCP não são exibidas; o proxy de lacunas de controle abaixo as substitui. O arquivo é nomeado em Ajustes › Registro."
+            "value" : "Não foi possível ler o arquivo ea-results mais recente, então as linhas de base do mSCP não são exibidas. O arquivo é nomeado em Ajustes › Registro."
           }
         }
       }
@@ -166280,6 +166606,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O caminho %@ contém um link"
+          }
+        }
+      }
+    },
+    "The per-device DDM scan could not be read, so Reported and Declaration failures are not shown." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der DDM-Scan pro Gerät konnte nicht gelesen werden, daher werden Gemeldet und Deklarationsfehler nicht angezeigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer el análisis de DDM por dispositivo, por lo que no se muestran Informados ni Fallos de declaraciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’analyse DDM par appareil n’a pas pu être lue, donc Signalés et Échecs de déclarations ne sont pas affichés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere la scansione DDM per dispositivo, quindi Segnalati ed Errori delle dichiarazioni non vengono mostrati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスごとのDDMスキャンを読み込めなかったため、「報告済み」と「宣言の失敗」は表示されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a verificação de DDM por dispositivo, então Informado e Falhas de declaração não são mostrados."
           }
         }
       }
@@ -168086,42 +168452,42 @@
         }
       }
     },
-    "These values were in this workspace's config.yaml when this Mac first saw it, and runs on this Mac use them now. Confirm keeps them in use and clears this row; change one you do not expect in the app first. A value that changes later shows as a changed key." : {
+    "These values were in this workspace's config.yaml the first time this Mac read each of them, and runs on this Mac use them now. Confirm keeps the values shown whole in use and clears them from this row; a value with a note under it stays until you retype it in the app. Change one you do not expect in the app first. A value that changes later shows as a changed key." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Werte standen in der config.yaml dieses Arbeitsbereichs, als dieser Mac sie zum ersten Mal sah, und Läufe auf diesem Mac verwenden sie jetzt. Mit „Bestätigen“ bleiben sie in Gebrauch und diese Zeile verschwindet; ändern Sie einen unerwarteten Wert vorher in der App. Ein Wert, der sich später ändert, erscheint als geänderter Schlüssel."
+            "value" : "Diese Werte standen in der config.yaml dieses Arbeitsbereichs, als dieser Mac jeden von ihnen zum ersten Mal las, und Läufe auf diesem Mac verwenden sie jetzt. Mit „Bestätigen“ bleiben die vollständig angezeigten Werte in Gebrauch und verschwinden aus dieser Zeile; ein Wert mit einem Hinweis darunter bleibt, bis Sie ihn in der App neu eingeben. Ändern Sie einen unerwarteten Wert vorher in der App. Ein Wert, der sich später ändert, erscheint als geänderter Schlüssel."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estos valores estaban en el config.yaml de este espacio de trabajo cuando este Mac lo vio por primera vez, y las ejecuciones en este Mac los usan ahora. Confirmar los mantiene en uso y borra esta fila; cambie antes en la app el que no espere. Un valor que cambie después aparece como una clave modificada."
+            "value" : "Estos valores estaban en el config.yaml de este espacio de trabajo la primera vez que este Mac leyó cada uno, y las ejecuciones en este Mac los usan ahora. Confirmar mantiene en uso los valores que se muestran completos y los quita de esta fila; un valor con una nota debajo permanece hasta que lo vuelva a escribir en la app. Cambie antes en la app el que no espere. Un valor que cambie después aparece como una clave modificada."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ces valeurs figuraient dans le config.yaml de cet espace de travail lorsque ce Mac l’a vu pour la première fois, et les exécutions sur ce Mac les utilisent maintenant. Confirmer les conserve et efface cette ligne ; modifiez d’abord dans l’app celle que vous n’attendez pas. Une valeur qui change ensuite apparaît comme une clé modifiée."
+            "value" : "Ces valeurs figuraient dans le config.yaml de cet espace de travail la première fois que ce Mac les a lues, et les exécutions sur ce Mac les utilisent maintenant. Confirmer conserve celles qui sont affichées en entier et les retire de cette ligne ; une valeur accompagnée d’une note reste jusqu’à ce que vous la saisissiez de nouveau dans l’app. Modifiez d’abord dans l’app celle que vous n’attendez pas. Une valeur qui change ensuite apparaît comme une clé modifiée."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questi valori erano nel config.yaml di questo spazio di lavoro quando questo Mac lo ha visto per la prima volta e le esecuzioni su questo Mac li usano ora. Confermare li mantiene in uso e rimuove questa riga; modificare prima nell’app quello che non ci si aspetta. Un valore che cambia in seguito appare come chiave modificata."
+            "value" : "Questi valori erano nel config.yaml di questo spazio di lavoro la prima volta che questo Mac ha letto ciascuno di essi, e le esecuzioni su questo Mac li usano ora. Confermare mantiene in uso i valori mostrati per intero e li rimuove da questa riga; un valore con una nota sotto resta finché non lo si digita di nuovo nell’app. Modificare prima nell’app quello che non ci si aspetta. Un valore che cambia in seguito appare come chiave modificata."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "これらの値は、このMacがこのワークスペースを初めて見たときに config.yaml に含まれていたもので、このMacでの実行は現在それらを使用しています。確認すると値は使用されたまま、この行は消えます。想定外の値は、先にアプリで変更してください。後で値が変わると、変更されたキーとして表示されます。"
+            "value" : "これらの値は、このMacがそれぞれを初めて読み取ったとき、このワークスペースの config.yaml に含まれていたもので、このMacでの実行は現在それらを使用しています。確認すると、全体が表示されている値は使用されたまま、この行から消えます。下に注記がある値は、アプリで入力し直すまで残ります。想定外の値は、先にアプリで変更してください。後で値が変わると、変更されたキーとして表示されます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estes valores estavam no config.yaml deste espaço de trabalho quando este Mac o viu pela primeira vez, e as execuções neste Mac os usam agora. Confirmar os mantém em uso e limpa esta linha; altere antes no app o que não esperar. Um valor que mudar depois aparece como uma chave alterada."
+            "value" : "Estes valores estavam no config.yaml deste espaço de trabalho na primeira vez em que este Mac leu cada um deles, e as execuções neste Mac os usam agora. Confirmar mantém em uso os valores exibidos por inteiro e os remove desta linha; um valor com uma nota abaixo permanece até você digitá-lo novamente no app. Altere antes no app o que não esperar. Um valor que mudar depois aparece como uma chave alterada."
           }
         }
       }
@@ -169688,6 +170054,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível salvar este resultado, e ele só é exibido até você sair desta tela"
+          }
+        }
+      }
+    },
+    "This run could not write its run log." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Lauf konnte sein Laufprotokoll nicht schreiben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta ejecución no pudo escribir su registro de ejecución."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette exécution n’a pas pu écrire son journal d’exécution."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa esecuzione non ha potuto scrivere il proprio log di esecuzione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この実行は実行ログを書き込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta execução não conseguiu gravar o log da execução."
           }
         }
       }
@@ -182198,7 +182604,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El espacio de trabajo es %@"
+            "value" : "El espacio de trabajo está %@"
           }
         },
         "fr" : {
@@ -182216,13 +182622,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ワークスペースは%@です"
+            "value" : "ワークスペースは%@にあります"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O espaço de trabalho é %@"
+            "value" : "O espaço de trabalho está %@"
           }
         }
       }
@@ -184045,6 +184451,46 @@
         }
       }
     },
+    "a cloud-sync folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "einem Cloud-Sync-Ordner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una carpeta de sincronización en la nube"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un dossier de synchronisation cloud"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una cartella di sincronizzazione cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クラウド同期フォルダ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uma pasta de sincronização na nuvem"
+          }
+        }
+      }
+    },
     "a copy of %@ could not be written: %@" : {
       "localizations" : {
         "de" : {
@@ -184091,6 +184537,46 @@
         }
       }
     },
+    "a folder a sync tool manages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "einem Ordner, den ein Synchronisierungstool verwaltet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una carpeta que gestiona una herramienta de sincronización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un dossier géré par un outil de synchronisation"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una cartella gestita da uno strumento di sincronizzazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期ツールが管理するフォルダ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uma pasta gerenciada por uma ferramenta de sincronização"
+          }
+        }
+      }
+    },
     "a folder with that name is already in the merged folder" : {
       "localizations" : {
         "de" : {
@@ -184127,6 +184613,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "já existe uma pasta com esse nome na pasta mesclada"
+          }
+        }
+      }
+    },
+    "a mounted volume" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "einem eingebundenen Volume"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un volumen montado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un volume monté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un volume montato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マウントされたボリューム"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "um volume montado"
+          }
+        }
+      }
+    },
+    "a network volume" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "einem Netzwerkvolume"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un volumen de red"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un volume réseau"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un volume di rete"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ネットワークボリューム"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "um volume de rede"
           }
         }
       }
@@ -184806,7 +185372,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カスタムの場所で"
+            "value" : "カスタムの場所"
           }
         },
         "pt-BR" : {
@@ -186183,42 +186749,42 @@
         }
       }
     },
-    "config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. Config Doctor says why." : {
+    "config.yaml could not be read, so the mSCP baselines it names are not shown. Config Doctor says why." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml konnte nicht gelesen werden, daher werden die mSCP-Baselines, die sie nennt, nicht angezeigt; stattdessen gilt der Proxy für Kontrolllücken unten. Config Doctor nennt den Grund."
+            "value" : "config.yaml konnte nicht gelesen werden, daher werden die mSCP-Baselines, die sie nennt, nicht angezeigt. Config Doctor nennt den Grund."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer config.yaml, así que no se muestran las líneas base de mSCP que indica; en su lugar se usa el indicador aproximado de brechas de control que aparece abajo. Config Doctor indica el motivo."
+            "value" : "No se ha podido leer config.yaml, así que no se muestran las líneas base de mSCP que indica. Config Doctor indica el motivo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml n’a pas pu être lu ; les référentiels mSCP qu’il nomme ne sont donc pas affichés et le proxy d’écarts de contrôle ci-dessous les remplace. Config Doctor indique pourquoi."
+            "value" : "config.yaml n’a pas pu être lu ; les référentiels mSCP qu’il nomme ne sont donc pas affichés. Config Doctor indique pourquoi."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è stato possibile leggere config.yaml, quindi le baseline mSCP che indica non vengono mostrate; al loro posto vale il proxy dei gap di controllo riportato sotto. Config Doctor ne indica il motivo."
+            "value" : "Non è stato possibile leggere config.yaml, quindi le baseline mSCP che indica non vengono mostrate. Config Doctor ne indica il motivo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yamlを読み取れなかったため、そこで指定されたmSCPベースラインは表示されません。代わりに、以下のコントロールギャップの代替指標を表示します。理由は Config Doctor で確認できます。"
+            "value" : "config.yamlを読み取れなかったため、そこで指定されたmSCPベースラインは表示されません。理由は Config Doctor で確認できます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler o config.yaml, então as linhas de base do mSCP que ele indica não são exibidas; o proxy de lacunas de controle abaixo as substitui. O Config Doctor explica o motivo."
+            "value" : "Não foi possível ler o config.yaml, então as linhas de base do mSCP que ele indica não são exibidas. O Config Doctor explica o motivo."
           }
         }
       }
@@ -190614,6 +191180,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "o jamf-cli não tem verificação de conexão para este login"
+          }
+        }
+      }
+    },
+    "jamf-cli has no profile for this workspace, so scheduled runs skip it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli hat kein Profil für diesen Arbeitsbereich, daher überspringen geplante Läufe ihn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli no tiene ningún perfil para este espacio de trabajo, así que las ejecuciones programadas lo omiten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli n’a aucun profil pour cet espace de travail ; les exécutions planifiées l’ignorent donc"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli non ha alcun profilo per questo spazio di lavoro, quindi le esecuzioni pianificate lo saltano"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cliにこのワークスペースのプロファイルがないため、スケジュール実行ではスキップされます"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O jamf-cli não tem perfil para este espaço de trabalho, então as execuções agendadas o ignoram"
           }
         }
       }
@@ -196287,19 +196893,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "am %@"
+            "value" : "auf %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "el %@"
+            "value" : "en %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "le %@"
+            "value" : "sur %@"
           }
         },
         "it" : {
@@ -196311,7 +196917,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@上で"
+            "value" : "%@上"
           }
         },
         "pt-BR" : {
@@ -196487,7 +197093,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "output.archive_dir zeigt auf %@, output.output_dir jedoch nicht; rotierte Berichte verlassen also den Rechner, aktuelle bleiben zurück — das Gegenteil dessen, was die meisten beabsichtigen."
+            "value" : "output.archive_dir liegt auf %@, output.output_dir jedoch nicht; rotierte Berichte verlassen also den Rechner, aktuelle bleiben zurück — das Gegenteil dessen, was die meisten beabsichtigen."
           }
         },
         "es" : {
@@ -198317,7 +198923,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "consulte Ajustes › Registro"
+            "value" : "consulte Ajustes › Registro de eventos"
           }
         },
         "fr" : {
@@ -198329,7 +198935,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "vedere Impostazioni › Registrazione"
+            "value" : "vedere Impostazioni › Logging"
           }
         },
         "ja" : {
@@ -198341,7 +198947,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "veja Ajustes › Logs"
+            "value" : "veja Ajustes › Registro"
           }
         }
       }

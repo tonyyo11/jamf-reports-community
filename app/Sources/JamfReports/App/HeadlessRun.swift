@@ -240,7 +240,7 @@ private func skippedForMissingProfile(_ profile: String, missing: Set<String>) a
     AppLogger.schedule.warning("\(line, privacy: .private)")
     await AttentionLog.recording(profile: profile) {
         AttentionLog.raise(.jamfCLIProfileMissing,
-            "jamf-cli has no profile for this workspace, so scheduled runs skip it")
+            LK("jamf-cli has no profile for this workspace, so scheduled runs skip it"))
     }
     return true
 }
@@ -1041,6 +1041,7 @@ func runSchedule(
 
 @Sendable
 func runCheck(profile: String) -> Int32 {
+    CheckMasker.shared.prepare(profile: profile)
     guard ProfileService.isValid(profile) else {
         checkLine("[error] Invalid profile '\(ConfigSchema.displayText(profile))'",
                   to: .standardError)
@@ -1053,8 +1054,7 @@ func runCheck(profile: String) -> Int32 {
     }
     let configURL = workspace.appendingPathComponent("config.yaml")
     guard ConfigLoader.isPresent(configURL) else {
-        checkLine(configRefusalLine(ConfigLoader.LoadError.fileNotFound(configURL)),
-                  to: .standardError)
+        checkLine(missingConfigLine(profile: profile, workspace: workspace), to: .standardError)
         return 1
     }
     do {
@@ -1076,17 +1076,19 @@ func runCheck(profile: String) -> Int32 {
                 to: .standardError)
         }
         if let dataDir, !FileManager.default.fileExists(atPath: dataDir.path, isDirectory: &isDir) {
-            checkLine("[warn] data_dir does not exist yet (no collect run): \(dataDir.path)")
+            checkLine("[warn] data_dir does not exist yet (no collect run): "
+                + checkPathText(dataDir))
         } else if let dataDir, !isDir.boolValue {
-            checkLine("[warn] data_dir path exists but is not a directory: \(dataDir.path)",
-                  to: .standardError)
+            checkLine("[warn] data_dir path exists but is not a directory: "
+                + checkPathText(dataDir), to: .standardError)
         } else if let dataDir {
             do {
                 let snapshotCount = try FileManager.default.contentsOfDirectory(atPath: dataDir.path).count
                 checkLine("[ok] cached snapshots in data_dir: \(snapshotCount)")
             } catch {
                 checkLine(LogRedactor.redact(
-                    "[warn] could not read data_dir: \(error.englishDescription)"),
+                    "[warn] could not read data_dir: "
+                        + ConfigSchema.fullDisplayText(error.englishDescription).text),
                     to: .standardError)
             }
         }
@@ -1105,8 +1107,33 @@ func runCheck(profile: String) -> Int32 {
 
 /// The `check` line for a config.yaml that did not load: the reason in English with no path,
 /// as the checkpoint says it (`ConfigLoader.unreadableText`).
-private func configRefusalLine(_ error: Error) -> String {
-    LogRedactor.redact("[error] \(ConfigLoader.unreadableText(for: error))")
+func configRefusalLine(_ error: Error) -> String {
+    // A key a peer wrote can hold a line break, and the decoder's text quotes it.
+    LogRedactor.redact(
+        "[error] \(ConfigSchema.fullDisplayText(ConfigLoader.unreadableText(for: error)).text)")
+}
+
+/// The line for a workspace with no config.yaml. A profile with no folder at all is a mistyped
+/// `--profile`, which "restore a copy of the file" would send after a file that never existed.
+/// No path in either line: `check` output is pasted into issues, and the reason is the same one
+/// the screens and the run log give.
+func missingConfigLine(profile: String, workspace: URL) -> String {
+    var isFolder: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: workspace.path, isDirectory: &isFolder),
+          isFolder.boolValue
+    else {
+        return "[error] No workspace for profile '\(ConfigSchema.displayText(profile))'; "
+            + "check the spelling of --profile"
+    }
+    return configRefusalLine(
+        ConfigLoader.LoadError.fileNotFound(workspace.appendingPathComponent("config.yaml")))
+}
+
+/// A folder from config.yaml for a `check` line: control characters and line breaks removed, so
+/// a path a peer wrote cannot start a line that reads as a row of its own. Whole up to the
+/// limit a folder can have, since the person reads it to find the folder.
+func checkPathText(_ url: URL) -> String {
+    ConfigSchema.fullDisplayText(url.path).text
 }
 
 /// One `check` line. A row's names and a `data_dir` path come from config.yaml, the EA results
@@ -1114,12 +1141,13 @@ private func configRefusalLine(_ error: Error) -> String {
 /// the writer that makes text safe for a terminal. Escaped for a pipe or a file too: `check`
 /// is read by a person, and a `check | tee log` or a captured log reaches a terminal later; a
 /// script reads its exit code, not its text. The line is also pasted into issues, so it is
-/// masked as a shared log is (the home folder's user name, a host, an address) before it is
-/// escaped; no profile is seeded, because the profile and workspace names are what the person
-/// reads `check` for.
-private func checkLine(_ text: String, to stream: FileHandle = .standardOutput) {
-    let shared = LogRedactor.redactedForSharing(text, profile: nil)
-    CLIRun.write(CLIRun.terminalSafe(shared) + "\n", to: stream)
+/// masked as a shared log is (the home folder's user name, a host, an address, the other
+/// workspaces' names) before it is escaped. The entry point prepares the mask for its profile;
+/// the profile's own name stays readable, because it is what the person reads `check` for.
+private func checkLine(
+    _ text: String, names: [String] = [], to stream: FileHandle = .standardOutput
+) {
+    CLIRun.write(CheckMasker.shared.mask(text, names: names) + "\n", to: stream)
 }
 
 /// `jamf-reports treat-as-shared`: lists what this Mac's first pin for a workspace that looks
@@ -1128,6 +1156,9 @@ private func checkLine(_ text: String, to stream: FileHandle = .standardOutput) 
 func runTreatAsShared(
     profile: String, apply: Bool, undo: Bool = false, appSupport: URL = AppSupport.directory()
 ) -> Int32 {
+    // Its lines name the folders and hosts the pin would hold, so the mask knows this run's hosts
+    // and the other workspaces' names before the first one prints.
+    CheckMasker.shared.prepare(profile: profile)
     guard ProfileService.isValid(profile), let workspace = ProfileService.workspaceURL(for: profile)
     else {
         checkLine("[error] No workspace for profile '\(ConfigSchema.displayText(profile))'",
@@ -1264,9 +1295,9 @@ func printDoctorReport(_ report: DoctorReport, to stream: FileHandle = .standard
         // belonged to. The exit code is the machine-readable signal; a
         // readable report is worth more than per-row stream convention.
         let title = CLIRun.rowText(row.title), detail = CLIRun.rowText(row.detail)
-        checkLine("[\(tag)] \(title): \(detail)", to: stream)
+        checkLine("[\(tag)] \(title): \(detail)", names: row.names, to: stream)
         if let hint = row.hint {
-            checkLine("        fix: \(CLIRun.rowText(hint))", to: stream)
+            checkLine("        fix: \(CLIRun.rowText(hint))", names: row.names, to: stream)
         }
         // Confirming a shared-config change is the operator's look at the values, so the command
         // line has no confirm of its own.
@@ -1300,6 +1331,7 @@ private func severityRank(_ severity: DoctorSeverity) -> Int {
 
 @Sendable
 func runSchoolCheck(profile: String) -> Int32 {
+    CheckMasker.shared.prepare(profile: profile)
     guard ProfileService.isValid(profile) else {
         checkLine("[error] Invalid profile '\(ConfigSchema.displayText(profile))'",
                   to: .standardError)
@@ -1312,8 +1344,7 @@ func runSchoolCheck(profile: String) -> Int32 {
     }
     let configURL = workspace.appendingPathComponent("config.yaml")
     guard ConfigLoader.isPresent(configURL) else {
-        checkLine(configRefusalLine(ConfigLoader.LoadError.fileNotFound(configURL)),
-                  to: .standardError)
+        checkLine(missingConfigLine(profile: profile, workspace: workspace), to: .standardError)
         return 1
     }
     do {

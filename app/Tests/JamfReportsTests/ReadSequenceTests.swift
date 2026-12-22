@@ -95,6 +95,9 @@ final class ReadSequenceTests: XCTestCase {
             .appendingPathComponent("Sources/JamfReports/Views", isDirectory: true)
         for (file, function, checks) in [
             ("AuditView.swift", "func loadMobileFindings", 1),
+            // Every paint asks `superseded()`, which asks the ticket once, in one place.
+            ("AuditView.swift", "private func loadCached", 1),
+            ("OverviewView+Layout.swift", "func loadLiveSectionsOffMain", 2),
             ("RunsView.swift", "func reload()", 1),
             ("Sidebar.swift", "func loadBadgeCounts", 2),
             ("EnvironmentCard.swift", "func reloadPendingMerge", 1),
@@ -110,6 +113,49 @@ final class ReadSequenceTests: XCTestCase {
                 body.components(separatedBy: ".isLatest(").count - 1, checks,
                 "\(file) \(function) asks the ticket less often than it paints")
         }
+    }
+
+    /// `loadCached` paints after each await. A check on the profile alone lets an older load land
+    /// after a newer one, so every await is followed by `superseded()` (which asks the ticket),
+    /// every paint helper is given it, and the integrity scan, which paints on its own, takes it
+    /// from the caller.
+    func testTheAuditCachedLoadAsksTheTicketAfterEveryAwait() throws {
+        let text = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/AuditView.swift"),
+            encoding: .utf8)
+        func body(of function: String) throws -> String {
+            let start = try XCTUnwrap(text.range(of: function), "AuditView lost \(function)")
+            return text[start.upperBound...].components(separatedBy: "\n    }\n").first ?? ""
+        }
+        func count(_ needle: String, in body: String) -> Int {
+            body.components(separatedBy: needle).count - 1
+        }
+        let load = try body(of: "private func loadCached")
+        let awaits = load.components(separatedBy: "\n").filter { line in
+            let t = line.trimmingCharacters(in: .whitespaces)
+            return (t.hasPrefix("await ") || t.contains(" = await "))
+                && !t.contains("ScreenLoad.paint") && !t.contains("loadMobileFindings")
+        }.count
+        XCTAssertGreaterThan(awaits, 0)
+        XCTAssertEqual(
+            count("guard !superseded() else { return }", in: load), awaits,
+            "an await in loadCached with no superseded() check after it, or a check with no await")
+        // Each paint helper, and the integrity scan, is handed the same check.
+        XCTAssertEqual(
+            count("stillCurrent: { !superseded() }", in: load),
+            count("ScreenLoad.paint(", in: load) + 1)
+        XCTAssertFalse(load.contains("== workspace.profile"),
+                       "a profile-only check lets an older load paint over a newer one")
+        let summary = try body(of: "private func loadIntegritySummary(stillCurrent")
+        XCTAssertEqual(count("stillCurrent()", in: summary), 2, "both paints ask the caller")
+        // Config Doctor's own run paints after a detached read, and is started again by an answer.
+        let doctor = try body(of: "private func loadDoctorReport")
+        XCTAssertTrue(doctor.contains("doctorReads.begin()"), "a run takes a ticket")
+        XCTAssertTrue(doctor.contains("doctorReads.isLatest(ticket)"),
+                      "an older run lands after a newer one when only the profile is checked")
     }
 
     /// A write that sets the state outright, with no read behind it, has to outdate the reads in

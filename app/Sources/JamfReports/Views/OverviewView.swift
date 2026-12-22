@@ -39,6 +39,8 @@ struct OverviewView: View {
     /// `OverviewLiveData`); `liveLoaded` is false until the first read lands.
     @State var live = OverviewLiveData.empty
     @State var liveLoaded = false
+    /// Reads of the live sections overlap (the task, a refresh, a banner); the latest paints.
+    @State var liveReads = ReadSequence()
     /// The saved fleet scope the live read counted under; nil until it is read.
     @State var savedScope: FleetScope?
     /// State-driven drill-down instead of a NavigationStack — this view is

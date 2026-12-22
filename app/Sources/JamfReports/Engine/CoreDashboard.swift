@@ -3431,9 +3431,13 @@ struct CoreDashboard: Sendable {
             parts: m.securityScoreParts, missing: [])
         let rule = appliedStaleRule
         return m.securityScoreParts.map { part in
-            ("Score — \(part.factor.label(staleDays: rule.days, staleBasis: rule.basis))",
-             "\(config.percentFormat.text(part.share)) · "
-                + String(format: "%.1f pts", score.points(of: part)))
+            let label = part.factor.label(staleDays: rule.days, staleBasis: rule.basis)
+            // A share of the few Macs that reported reads as a pass rate without this note.
+            let note = part.unreportedNote(label: label, format: config.percentFormat)
+                .map { " · " + $0 } ?? ""
+            return ("Score — \(label)",
+                    "\(config.percentFormat.text(part.share)) · "
+                    + String(format: "%.1f pts", score.points(of: part)) + note)
         }
     }
 

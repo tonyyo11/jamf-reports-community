@@ -450,8 +450,13 @@ final class TrendStoreTests: XCTestCase {
 
         // First snapshot: oldish mtime — simulates the workspace state when
         // the user opens Overview a week after the last Generate.
+        // Each summary is named for the day it was written: the age is capped at the end of the
+        // day in the name, so a name that disagrees with the file time reads as the older.
+        let dayName = DateFormatter()
+        dayName.dateFormat = "yyyy-MM-dd"
+        dayName.locale = Locale(identifier: "en_US_POSIX")
         let weekAgo = Date(timeIntervalSinceNow: -7 * 86_400)
-        try env.writeSummary(date: "2026-05-11", mtime: weekAgo, source: "jamf-cli")
+        try env.writeSummary(date: dayName.string(from: weekAgo), mtime: weekAgo, source: "jamf-cli")
         let store = TrendStore()
         store.apply(
             TrendStore.computeSnapshot(profile: env.profile),
@@ -465,7 +470,7 @@ final class TrendStoreTests: XCTestCase {
         // Sibling write: a fresh summary lands while the same TrendStore
         // instance is alive (simulates Overview's Generate Report flow).
         let now = Date()
-        try env.writeSummary(date: "2026-05-18", mtime: now, source: "jamf-cli")
+        try env.writeSummary(date: dayName.string(from: now), mtime: now, source: "jamf-cli")
 
         // Every apply re-scans the filesystem (there is no short-circuit path
         // left in TrendStore), so a fresh generation immediately picks up the

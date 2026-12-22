@@ -392,7 +392,7 @@ struct OutreachView: View {
                                 .monospacedDigit()
                                 // The relative date had a column of its own, which made the
                                 // table about 110 pt wider than the page at the default window.
-                                .help(relativeDate(from: device.lastContact))
+                                .help(lastContactHelp(from: device.lastContact))
                                 .accessibilityLabel(cell.spoken)
                         }
                         .width(min: 80, ideal: 80)
@@ -542,8 +542,20 @@ struct OutreachView: View {
         demoMode ? DemoData.referenceDate : judgedAt ?? Date()
     }
 
-    private func relativeDate(from dateString: String) -> String {
-        Self.relativeDate(from: dateString, now: screenNow)
+    private func lastContactHelp(from dateString: String) -> String {
+        Self.lastContactHelp(
+            from: dateString, now: screenNow, today: workspace.demoMode ? screenNow : Date())
+    }
+
+    /// The last contact in words, counted from `now`, the date the cells and tiers judge at. When
+    /// that is an earlier day than `today` (an old snapshot), the text names the day it counts
+    /// from: a Mac that checked in the day before a month-old snapshot reads "yesterday" only
+    /// as of that snapshot.
+    static func lastContactHelp(from dateString: String, now: Date, today: Date) -> String {
+        let words = relativeDate(from: dateString, now: now)
+        guard DeviceInventoryService.parseDate(dateString) != nil,
+              !Calendar.current.isDate(now, inSameDayAs: today) else { return words }
+        return L("\(words), counted from the snapshot of \(now.formatted(date: .abbreviated, time: .omitted))")
     }
 
     /// Jamf timestamps carry millisecond fractions of varying length; the one

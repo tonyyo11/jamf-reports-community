@@ -208,7 +208,7 @@ extension OverviewView {
                                 .drillDownChrome()
                         }
                         .buttonStyle(.plain)
-                        .help("Open \(a.name) details")
+                        .help("Open \(a.displayName) details")
                     }
                 }
                 if !workspace.demoMode, !live.agentsWithoutValues.isEmpty {

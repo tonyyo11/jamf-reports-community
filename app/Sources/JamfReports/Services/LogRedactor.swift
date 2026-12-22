@@ -225,23 +225,43 @@ enum LogRedactor {
     }
 
     /// As above for a log that mixes several profiles' lines (the in-app buffer): every
-    /// profile's IDs and server are seeded.
+    /// profile's IDs and server are seeded. A caller that masks many lines of one output hands
+    /// the same `redactor`, so a name reads as one placeholder throughout (each redactor draws
+    /// its own); `otherNames` and `otherHosts` are further names and hosts to hide, such as the
+    /// other Macs of a shared workspace that a Config Doctor row prints, or the Jamf hosts of a
+    /// run that seeds no profile.
     static func redactedForSharing(
         _ text: String,
         profiles: [String],
+        redactor: DiagnosticRedactor = DiagnosticRedactor(),
+        otherNames: [String] = [],
+        otherHosts: [String] = [],
+        namesFirst: [String] = [],
         scopeIDs: (String) -> [String] = { DiagnosticBundleService.scopeIDs(profile: $0) },
         serverHosts: (String) -> [String] = { DiagnosticBundleService.serverHosts(profile: $0) },
         localWorkspaces: () -> [String] = { localWorkspaceNameForms() },
         savedLogins: (String) -> [String] = { SourceTimingService.loginForms(profile: $0) }
     ) -> String {
-        let redactor = DiagnosticRedactor()
         // Each seed call replaces the last, so hand over every profile's values at once.
         redactor.seedScopeIDs(profiles.flatMap(scopeIDs))
-        redactor.seedServerHosts(profiles.flatMap(serverHosts))
+        redactor.seedServerHosts(profiles.flatMap(serverHosts) + otherHosts)
         redactor.seedWorkspaceNames(
             workspaceNameSeeds(
-                profiles: profiles, localWorkspaces: localWorkspaces, savedLogins: savedLogins))
-        return redactor.redactText(redact(text))
+                profiles: profiles, localWorkspaces: localWorkspaces, savedLogins: savedLogins)
+                + otherNames)
+        // Names the caller knows are in the text go before the generic patterns, which would
+        // otherwise cut one (a Mac named after its serial) in two; the pass after this one
+        // keeps its place for every other name, so a workspace name still never splits a host.
+        var staged = redact(text)
+        if !namesFirst.isEmpty {
+            redactor.seedWorkspaceNames(namesFirst)
+            staged = redactor.redactWorkspaceNames(in: staged)
+            redactor.seedWorkspaceNames(
+                workspaceNameSeeds(
+                    profiles: profiles, localWorkspaces: localWorkspaces, savedLogins: savedLogins)
+                    + otherNames)
+        }
+        return redactor.redactText(staged)
     }
 
     /// Every name a run log can carry for `profiles`, for `DiagnosticRedactor.seedWorkspaceNames`:

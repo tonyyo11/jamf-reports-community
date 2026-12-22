@@ -159,6 +159,91 @@ final class DDMDeviceStatusServiceTests: XCTestCase {
         XCTAssertEqual(DDMDeviceStatusService.fleetDDMCounts(computersURL: nil)?.total, 0)
     }
 
+    /// A link where a kind folder should be is a read that did not happen: it is not "no scan
+    /// yet" and not "0 of 0 Macs".
+    func testALinkedKindFolderIsUnreadableNotEmpty() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("ddm-link-\(UUID().uuidString)")
+        let real = root.appendingPathComponent("real", isDirectory: true)
+        let data = root.appendingPathComponent("data", isDirectory: true)
+        try fm.createDirectory(at: real, withIntermediateDirectories: true)
+        try fm.createDirectory(at: data, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        try fm.createSymbolicLink(
+            at: data.appendingPathComponent("ddm-device-status"), withDestinationURL: real)
+        try fm.createSymbolicLink(
+            at: data.appendingPathComponent("computers"), withDestinationURL: real)
+        let scan = DDMDeviceStatusService.load(dataDir: data)
+        XCTAssertTrue(scan.readFailed)
+        XCTAssertFalse(scan.isDetected)
+        XCTAssertNil(DDMDeviceStatusService.fleetDDMCounts(dataDir: data))
+        // Nothing there at all is a folder never collected into.
+        let bare = root.appendingPathComponent("bare", isDirectory: true)
+        try fm.createDirectory(at: bare, withIntermediateDirectories: true)
+        XCTAssertFalse(DDMDeviceStatusService.load(dataDir: bare).readFailed)
+        XCTAssertEqual(DDMDeviceStatusService.fleetDDMCounts(dataDir: bare)?.total, 0)
+    }
+
+    /// The header's Reported and failure figures: none for a scan that could not be read or was
+    /// never collected, with a sentence for the second (the first has its banner).
+    func testTheHeaderShowsNoScanFiguresForAnUnreadableScan() {
+        let none = DDMBlueprintView.deviceCounts(.unreadable)
+        XCTAssertNil(none.reported)
+        XCTAssertNil(none.failing)
+        let absent = DDMBlueprintView.deviceCounts(.empty)
+        XCTAssertNil(absent.reported, "no scan is not zero Macs reported")
+        XCTAssertNil(absent.failing, "no scan is not zero failures")
+        XCTAssertNotNil(DDMBlueprintView.deviceScanNote(.empty))
+        XCTAssertNil(DDMBlueprintView.deviceScanNote(.unreadable))
+        let read = DDMDeviceStatusService.Snapshot(
+            records: [rec("1"), rec("2", reported: false),
+                      rec("3", decl: [("com.example.broken", true, false)])],
+            isDetected: true, readFailed: false, snapshotDate: nil, sourceDates: [:])
+        let counts = DDMBlueprintView.deviceCounts(read)
+        XCTAssertEqual(counts.reported, 2)
+        XCTAssertEqual(counts.failing, 1, "an invalid declaration is a failure the header counts")
+        XCTAssertNil(DDMBlueprintView.deviceScanNote(read))
+    }
+
+    /// The two inventory counts are dashes when the computers file could not be read, and the page
+    /// says so beside them; counted zeros need no note.
+    func testAnUnreadableInventoryIsSaidBesideItsDashes() {
+        XCTAssertNotNil(DDMBlueprintView.inventoryCountsNote(nil))
+        XCTAssertNil(DDMBlueprintView.inventoryCountsNote((enabled: 0, total: 0)))
+        XCTAssertNil(DDMBlueprintView.inventoryCountsNote((enabled: 2, total: 9)))
+    }
+
+    /// The unreadable card offers the Scan-tier collect only where collecting helps: a damaged
+    /// per-device scan (no blueprint failure) is repaired by collecting it again; a blueprint
+    /// failure is not the scan's, so it offers none.
+    func testTheUnreadableCardOffersTheCollectCommandForAScanFailure() throws {
+        let commands = DDMBlueprintView.unreadableCommands(for: nil, profile: "acme")
+        XCTAssertEqual(commands.count, 1)
+        let command = try XCTUnwrap(commands.first)
+        XCTAssertTrue(command.contains("collect"), command)
+        XCTAssertTrue(command.contains("acme"), command)
+        XCTAssertTrue(command.contains("--tiers") && command.contains("scan"), command)
+        XCTAssertEqual(
+            DDMBlueprintView.unreadableCommands(for: .damaged("ddm-status_2026-12-20.json"),
+                                                profile: "acme"), [])
+    }
+
+    /// A scan that ran and found nothing is a result, so its zeros stand.
+    func testAScanThatFoundNothingStillShowsItsZeros() {
+        let none = DDMDeviceStatusService.Snapshot(
+            records: [], isDetected: true, readFailed: false, snapshotDate: nil, sourceDates: [:])
+        XCTAssertEqual(DDMBlueprintView.deviceCounts(none).reported, 0)
+        XCTAssertEqual(DDMBlueprintView.deviceCounts(none).failing, 0)
+    }
+
+    /// A damaged per-device file is repaired by collecting again, so its card offers Data Sources;
+    /// a blueprint failure the app cannot repair by collecting offers nothing.
+    func testTheUnreadableCardOffersDataSourcesOnlyWhereCollectingHelps() {
+        XCTAssertEqual(DDMBlueprintView.unreadableRemedy(for: nil), .sources)
+        XCTAssertEqual(DDMBlueprintView.unreadableRemedy(for: .damaged("x.json")), .sources)
+        XCTAssertNil(DDMBlueprintView.unreadableRemedy(for: .folderNotUsed))
+    }
+
     func testABlueprintsDeclarationsCollapseIntoOneGroupAtItsFirstPlace() {
         func entry(_ id: String, invalid: Int = 0, device: String = "A") -> DDMDeviceStatusService.IdentifierSummary {
             .init(identifier: id, active: 0, inactive: 1, invalid: invalid, mixed: 0,

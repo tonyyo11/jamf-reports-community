@@ -1,0 +1,254 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// `check` and `check --json` are pasted into issues and kept in CI logs, so every value they
+/// print goes through one mask (`CheckMasker`) and one escape (`CLIRun.terminalSafe`). The class:
+/// a value printed beside the seam, not through it. Three of its sites were a finding's `id`,
+/// the data folder's path, and the hosts and other workspaces' names a run could not hide
+/// because the mask was never told them.
+final class CheckMaskingClassTests: XCTestCase {
+
+    private func source(_ path: String) throws -> String {
+        try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/\(path)"),
+            encoding: .utf8)
+    }
+
+    /// The text from `start` to the first line that is only a closing brace at column 0.
+    private func body(_ text: String, from start: String) throws -> String {
+        let begin = try XCTUnwrap(text.range(of: start), "lost \(start)")
+        let end = text.range(of: "\n}\n", range: begin.upperBound..<text.endIndex)
+        return String(text[begin.lowerBound..<(end?.lowerBound ?? text.endIndex)])
+    }
+
+    /// The `id` is built from EA, agent and baseline names and, for a peer row, a Mac's name; a
+    /// script reads it, and the document is kept as a whole.
+    func testAFindingIdIsMaskedWithTheTextBesideIt() throws {
+        let rows = [DoctorRow(
+            id: "cloud.peer.Avas-Studio./Users/jdoe.admin", severity: .warn, title: "t",
+            detail: "d", hint: nil, names: ["Avas-Studio"])]
+        let text = try CheckJSON.document(
+            profile: "acme", report: DoctorReport(rows: rows), masker: CheckMasker())
+        XCTAssertFalse(text.localizedCaseInsensitiveContains("Avas-Studio"), text)
+        XCTAssertFalse(text.contains("jdoe"), text)
+    }
+
+    /// The mask knows nothing of a run's server hosts or the other workspaces' names unless the
+    /// entry point hands them over, so each `check` entry point does, before its first line.
+    func testEveryCheckEntryPointPreparesTheMaskBeforeItsFirstLine() throws {
+        let headless = try source("App/HeadlessRun.swift")
+        for function in ["func runCheck(profile: String)", "func runSchoolCheck(profile: String)",
+                         "func runTreatAsShared("] {
+            let text = try body(headless, from: function)
+            let prepare = try XCTUnwrap(
+                text.range(of: "CheckMasker.shared.prepare(profile: profile)"),
+                "\(function) never prepares the mask")
+            let first = try XCTUnwrap(text.range(of: "checkLine("))
+            XCTAssertLessThan(prepare.lowerBound, first.lowerBound,
+                              "\(function) prints before it prepares the mask")
+        }
+        let command = try source("CLI/UtilityCommands.swift")
+        let run = try body(command, from: "struct Check: AsyncParsableCommand")
+        XCTAssertTrue(run.contains("masker: CheckMasker.prepared(for: profile)"),
+                      "check --json writes a document with a mask nobody prepared")
+    }
+
+    /// A `data_dir` is from config.yaml, which a peer on a shared workspace can write, and a path
+    /// is not text `terminalSafe` is meant to keep: a line feed in it started a line of its own.
+    func testNoCheckLineInterpolatesTheDataFolderPathRaw() throws {
+        let headless = try source("App/HeadlessRun.swift")
+        for function in ["func runCheck(profile: String)", "func runSchoolCheck(profile: String)"] {
+            let text = try body(headless, from: function)
+            for line in text.split(separator: "\n") where line.contains("\\(dataDir.path)") {
+                XCTFail("a check line prints the data folder's path as it is: \(line)")
+            }
+            // A Foundation error names the file it failed on, and the file is the peer's.
+            XCTAssertEqual(
+                text.components(separatedBy: "error.englishDescription").count,
+                text.components(separatedBy: "fullDisplayText(error.englishDescription)").count,
+                "\(function) prints an error's description without cleaning the name in it")
+        }
+    }
+
+    // MARK: - what a prepared mask knows
+
+    /// The jamf-cli config, the connections and the timestamp authority name the hosts a run
+    /// reaches; the generic patterns catch only `https://host` and `*.jamfcloud.com`, so a bare
+    /// on-prem host with a port reached the output.
+    private func prepared(
+        hosts: [String] = ["jss.example.org:8443", "jss.example.org"],
+        workspaces: [String] = ["acme-prod", "Acme-Prod", "other-site", "Other-Site-Protect"]
+    ) -> CheckMasker {
+        let masker = CheckMasker()
+        masker.prepare(
+            profile: "acme-prod", serverHosts: { _ in hosts }, localWorkspaces: { workspaces })
+        return masker
+    }
+
+    func testABareServerHostAndAnotherWorkspacesNameAreMasked() {
+        let shown = prepared().mask(
+            "[warn] jss.example.org:8443 refused; other-site shares acme-prod "
+                + "with Other-Site-Protect")
+        XCTAssertFalse(shown.contains("jss.example.org"), shown)
+        XCTAssertFalse(shown.localizedCaseInsensitiveContains("other-site"), shown)
+        XCTAssertTrue(shown.contains("acme-prod"), "the run's own workspace stays: \(shown)")
+    }
+
+    func testAnUnpreparedMaskHidesNothingItWasNotTold() {
+        let shown = CheckMasker().mask("[warn] jss.example.org:8443 refused for other-site")
+        XCTAssertTrue(shown.contains("other-site"), "why every entry point prepares the mask")
+    }
+
+    func testTheJSONDocumentMasksTheHostAndTheNamesInEveryString() throws {
+        let rows = [DoctorRow(
+            id: "ea.other-site.jss.example.org", severity: .warn, title: "other-site",
+            detail: "calls jss.example.org:8443 from /Users/jdoe.admin/acme-prod",
+            hint: "ask other-site")]
+        let text = try CheckJSON.document(
+            profile: "acme-prod", report: DoctorReport(rows: rows), masker: prepared())
+        for leaked in ["jss.example.org", "other-site", "jdoe"] {
+            XCTAssertFalse(text.localizedCaseInsensitiveContains(leaked), "\(leaked): \(text)")
+        }
+        XCTAssertTrue(text.contains("acme-prod"), "the profile stays: \(text)")
+    }
+
+    func testOnePreparedMaskGivesOneNameOnePlaceholderAcrossLines() {
+        let masker = prepared()
+        let first = masker.mask("[warn] other-site is behind")
+        let second = masker.mask("[warn] other-site again")
+        func word(_ text: String) -> Substring { text.split(separator: " ")[1] }
+        XCTAssertEqual(word(first), word(second), "\(first) / \(second)")
+        XCTAssertNotEqual(word(first), "other-site", "the name is masked at all: \(first)")
+        let third = masker.mask("[warn] Other-Site-Protect is behind")
+        XCTAssertNotEqual(word(third), word(first), "a different name gets its own placeholder")
+        XCTAssertNotEqual(word(third), "Other-Site-Protect", third)
+    }
+
+    // MARK: - a row lists what it prints that the mask cannot know
+
+    /// A Mac's name comes from `automation/hosts`, a folder the peers write; every row that prints
+    /// one lists it in `names`, as the other rows that print a `Host.display` do.
+    func testTheAccountNamesRowListsTheOlderPeerItPrints() {
+        var record = ReportEngine.AccountNameReduceRecord(startedAt: Date())
+        record.complete = true
+        let rows = ConfigDoctorService.accountNameRows(
+            profile: "names", configured: false, effective: false,
+            pass: .init(
+                setting: .absent, record: record, gateLocal: false, olderPeer: "Avas-Studio"),
+            onSharedStorage: { true })
+        XCTAssertEqual(rows.map(\.id), ["snapshots.account_names"])
+        XCTAssertTrue(rows[0].detail.contains("Avas-Studio"), "the row prints the name")
+        XCTAssertEqual(rows[0].names, ["Avas-Studio"])
+    }
+
+    /// A workspace of two or three characters is no name a mask seeded from the workspaces on this
+    /// Mac keeps, so the row that prints it lists it.
+    func testTheSharedProfileRowListsTheOtherWorkspaceItPrints() throws {
+        let config = try ConfigLoader.loadFromString("profiles:\n  platform: shared-tenant\n")
+        func environment(_ workspace: String) -> EnvironmentProfiles {
+            EnvironmentProfiles.resolve(config: config, workspace: workspace)
+        }
+        let rows = ConfigDoctorService.profileSharedRows(
+            profile: "ws", environment: environment("ws"),
+            others: [("it", environment("it"))], confirmed: { _, _, _ in true })
+        let row = try XCTUnwrap(rows.first)
+        XCTAssertTrue(row.detail.contains("'it'"), row.detail)
+        XCTAssertEqual(row.names, ["it"])
+    }
+
+    /// The two hosts are what the servers report, so they sit in the app's memory and in no
+    /// config the mask is seeded from.
+    func testThePlatformHostRowListsTheHostsItPrints() throws {
+        let config = try ConfigLoader.loadFromString("profiles:\n  jamf_pro: ws\n  platform: ws-API\n")
+        let rows = ConfigDoctorService.platformHostRows(
+            profile: "ws", environment: EnvironmentProfiles.resolve(config: config, workspace: "ws"),
+            hosts: ("https://jss.contoso.example", "https://jamf.fabrikam.example:8443"))
+        let row = try XCTUnwrap(rows.first)
+        XCTAssertTrue(row.detail.contains("jss.contoso.example"), row.detail)
+        // The row prints each host without its port, so that is what the mask is told.
+        for host in ["jss.contoso.example", "jamf.fabrikam.example"] {
+            XCTAssertTrue(row.detail.contains(host), row.detail)
+            XCTAssertTrue(row.names.contains(host), "\(host) not in \(row.names)")
+        }
+    }
+
+    /// A webhook's host and the timestamp authority's print bare in the shared-config rows, from
+    /// config.yaml and from the pin; the pin's copy can be a value config.yaml no longer holds.
+    func testTheWebhookAndTimestampHostsOfAPinAreKnownHosts() throws {
+        let pin = try XCTUnwrap(SharedConfigPin.current(fromYAML: """
+            notify:
+              url: https://hooks.contoso.example:8443/services/T00/B00/secret
+            output:
+              timestamp_authority: https://tsa.fabrikam.example/ts
+            """, profile: nil))
+        let hosts = CheckMasker.hosts(of: [pin, nil])
+        XCTAssertTrue(hosts.contains("hooks.contoso.example:8443"), "\(hosts)")
+        XCTAssertTrue(hosts.contains("hooks.contoso.example"), "\(hosts)")
+        XCTAssertTrue(hosts.contains("tsa.fabrikam.example"), "\(hosts)")
+        XCTAssertFalse(hosts.contains { $0.contains("secret") }, "never the path: \(hosts)")
+        XCTAssertEqual(CheckMasker.hosts(of: [nil]), [])
+    }
+
+    /// The serial pattern runs before the names, and a Mac named after its serial lost half of
+    /// its name to it: `ACME-serial-xxxx`, with `ACME` left.
+    func testAPeersNameThatHoldsASerialIsMaskedWhole() {
+        let name = "ACME-C02XK1Y2JG5H"
+        let shown = CheckMasker().mask("[warn] \(name) collected here", names: [name])
+        XCTAssertFalse(shown.localizedCaseInsensitiveContains("ACME"), shown)
+        XCTAssertFalse(shown.contains("C02XK1Y2JG5H"), shown)
+    }
+
+    // MARK: - the id is a contract
+
+    /// A script reads `id`; the fixed words of it are not another workspace's name.
+    func testAWorkspaceNamedLikeAnIdWordLeavesTheFixedPartOfTheIdAlone() throws {
+        let masker = prepared(workspaces: ["Shared", "Server", "Custom", "Security", "acme-prod"])
+        let ids = ["shared_config.drift", "server_health.cert", "custom_ea.Foo.true_value",
+                   "security_agent.Bar.column.structural"]
+        let rows = ids.map {
+            DoctorRow(id: $0, severity: .warn, title: "t", detail: "d", hint: nil)
+        }
+        let text = try CheckJSON.document(
+            profile: "acme-prod", report: DoctorReport(rows: rows), masker: masker)
+        for id in ["shared_config.drift", "server_health.cert", "custom_ea.", "security_agent."] {
+            XCTAssertTrue(text.contains("\"\(id)"), "\(id) rewritten: \(text)")
+        }
+    }
+
+    // MARK: - the escape and the refusal line
+
+    /// The invisible format characters a terminal draws as nothing: the deprecated bidi and
+    /// shaping controls, the interlinear annotation marks and the Mongolian vowel separator.
+    func testTheEscapeCoversTheRestOfTheInvisibleFormatCharacters() {
+        for value: UInt32 in [0x206A, 0x206F, 0x2065, 0xFFF9, 0xFFFB, 0x180E] {
+            let scalar = Unicode.Scalar(value)!
+            let shown = CLIRun.terminalSafe("a\(scalar)b")
+            XCTAssertFalse(shown.unicodeScalars.contains(scalar), String(value, radix: 16))
+            XCTAssertTrue(shown.contains("\\u"), String(value, radix: 16))
+        }
+        XCTAssertEqual(CLIRun.terminalSafe("Zoë\ttab"), "Zoë\ttab", "ordinary text is kept")
+    }
+
+    /// config.yaml names a key, a peer writes the key, and a key may hold a line feed.
+    func testTheConfigRefusalLineIsOneLine() {
+        struct Refused: LocalizedError {
+            var errorDescription: String? { "key 'a\n[ok] forged row\u{202E}' is not text" }
+        }
+        let line = configRefusalLine(Refused())
+        XCTAssertFalse(line.contains("\n"), line)
+        XCTAssertFalse(line.contains("\u{202E}"), line)
+        XCTAssertTrue(line.hasPrefix("[error] "), line)
+    }
+
+    func testAPathWithALineBreakIsOneLineOfText() {
+        let url = URL(fileURLWithPath: "/w/inside\n[ok] forged row\u{202E}")
+        let text = checkPathText(url)
+        XCTAssertFalse(text.contains("\n"), text)
+        XCTAssertFalse(text.contains("\u{202E}"), text)
+        XCTAssertTrue(text.hasPrefix("/w/inside"), text)
+    }
+}

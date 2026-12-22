@@ -740,7 +740,7 @@ extension WorkspaceStore {
                     .filter { $0.code == .jamfCLIProfileMissing }
                     .map { item in
                         var named = item
-                        named.message = "\(other): \(item.message)"
+                        named.message = "\(other): \(LShown(item.message))"
                         return named
                     }
             }

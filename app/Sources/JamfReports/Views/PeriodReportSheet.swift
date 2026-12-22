@@ -56,7 +56,8 @@ struct PeriodReportSheet: View {
     private var eaSectionCaption: String {
         let text = L("Not included unless you choose them. Values come from your own scripts and may identify individual devices.")
         guard let provider = syncedProvider else { return text }
-        return L("\(text) This report will be written to \(provider.displayName), a synced folder.")
+        return L(
+            "\(text) This report will be written to \(provider.localizedName), a synced folder.")
     }
 
     var body: some View {

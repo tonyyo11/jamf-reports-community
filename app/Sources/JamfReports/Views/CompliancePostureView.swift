@@ -27,14 +27,17 @@ struct CompliancePostureView: View {
     private let pinned: CompliancePostureService.Snapshot?
     private let pinnedConfigUnreadable: Bool
     private let pinnedBaselines: [MSCPComplianceService.BaselineResult]
+    private let pinnedEAResultsUnreadable: Bool
 
     init(
         pinned: CompliancePostureService.Snapshot? = nil, configUnreadable: Bool = false,
-        baselines: [MSCPComplianceService.BaselineResult] = []
+        baselines: [MSCPComplianceService.BaselineResult] = [],
+        eaResultsUnreadable: Bool = false
     ) {
         self.pinned = pinned
         pinnedConfigUnreadable = configUnreadable
         pinnedBaselines = baselines
+        pinnedEAResultsUnreadable = eaResultsUnreadable
     }
 
     /// What the body draws under the banners. A failed `security` read stops the claims that
@@ -70,10 +73,17 @@ struct CompliancePostureView: View {
         baselinesEmpty && snapshot.loadError == nil
     }
 
-    /// Both mSCP notes say the control-gap proxy stands in, and a failed read draws no proxy:
-    /// beside the error card they would promise a view that is not there.
-    static func showsMSCPBanners(_ snapshot: CompliancePostureService.Snapshot) -> Bool {
-        snapshot.loadError == nil
+    /// Both mSCP notes say the baselines are not shown, so they stand over the figures and over
+    /// the empty state (a config that cannot be read also stops the collect that state offers).
+    /// A failed read draws its error card alone, which names its own cause.
+    static func showsMSCPBanners(
+        snapshot: CompliancePostureService.Snapshot,
+        baselines: [MSCPComplianceService.BaselineResult]
+    ) -> Bool {
+        switch shown(snapshot: snapshot, baselines: baselines) {
+        case .figures, .empty: return true
+        case .failure, .baselinesOnly: return false
+        }
     }
 
     var body: some View {
@@ -110,7 +120,7 @@ struct CompliancePostureView: View {
             CollectNowBanner(source: snapshot.cacheSource, tiers: [.inventory])
         }
 
-        if mscpUnreadable && Self.showsMSCPBanners(snapshot) {
+        if mscpUnreadable && Self.showsMSCPBanners(snapshot: snapshot, baselines: mscpResults) {
             InlineBanner(
                 icon: "exclamationmark.triangle.fill", tone: .warn,
                 action: InlineBannerAction(
@@ -122,13 +132,14 @@ struct CompliancePostureView: View {
                         userInfo: ["tab": Tab.settings.rawValue])
                 }
             ) {
-                Text("The newest ea-results file could not be read, so the mSCP baselines are not shown; the control-gap proxy below stands in. The file is named in Settings › Logging.")
+                Text("The newest ea-results file could not be read, so the mSCP baselines are not shown. The file is named in Settings › Logging.")
             }
         }
 
-        if mscpConfigUnreadable && Self.showsMSCPBanners(snapshot) {
+        if mscpConfigUnreadable
+            && Self.showsMSCPBanners(snapshot: snapshot, baselines: mscpResults) {
             InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
-                Text("config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. Config Doctor says why.")
+                Text("config.yaml could not be read, so the mSCP baselines it names are not shown. Config Doctor says why.")
             }
         }
 
@@ -183,7 +194,7 @@ struct CompliancePostureView: View {
         if let pinned {
             snapshot = pinned
             mscpResults = pinnedBaselines
-            mscpUnreadable = false
+            mscpUnreadable = pinnedEAResultsUnreadable
             mscpConfigUnreadable = pinnedConfigUnreadable
             loadedSource = source
             return
@@ -337,7 +348,7 @@ struct CompliancePostureView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
                         SectionHeader(
-                            title: result.name,
+                            title: result.displayName,
                             trailing: L("mSCP Compliance")
                         )
                         PNPButton(
@@ -348,8 +359,8 @@ struct CompliancePostureView: View {
                             action: { exportMSCPDonut(result: result) }
                         )
                         .disabled(result.totalDevices == 0)
-                        .accessibilityLabel("Export \(result.name) compliance donut as PNG")
-                        .help("Save the \(result.name) compliance donut as a PNG image")
+                        .accessibilityLabel("Export \(result.displayName) compliance donut as PNG")
+                        .help("Save the \(result.displayName) compliance donut as a PNG image")
                     }
                     HStack(alignment: .top, spacing: 28) {
                         mscpDonutChart(for: result)
@@ -423,10 +434,10 @@ struct CompliancePostureView: View {
                 : L("\(slice.count) devices, \(percentFormat.text(slice.pct))"))
         }
         .chartLegend(.hidden)
-        .accessibilityLabel("\(result.name) compliance bands")
+        .accessibilityLabel("\(result.displayName) compliance bands")
         .accessibilityChartDescriptor(
             SectorChartDescriptor(
-                title: L("\(result.name) Compliance Bands"),
+                title: L("\(result.displayName) Compliance Bands"),
                 unit: "",
                 valueText: deviceCountText,
                 slices: slices.filter { $0.count > 0 }.map { slice in
@@ -477,7 +488,7 @@ struct CompliancePostureView: View {
         let slices = MSCPChartDataBuilder.toDonutSlices(result: result)
         let filename = DashboardChartExport.filename(for: "\(result.name.lowercased().replacingOccurrences(of: " ", with: "-"))-compliance-bands", profile: workspace.profile)
         let exportResult = DashboardChartExport.run(
-            title: "\(result.name) Compliance Bands",
+            title: "\(result.displayName) Compliance Bands",
             subtitle: "Compliance Posture",
             footnote: Self.mscpFootnote(
                 devicesWithData: result.devicesWithData, totalDevices: result.totalDevices,
@@ -932,6 +943,32 @@ struct ControlGapRow: View {
         pinned: .failed(.damaged("security_2026-12-20.json")),
         baselines: DemoData.complianceBaselineResults))
 }
+/// A fleet with no devices and an unreadable config.yaml, on a store that is not the demo's (a
+/// demo store hides the collect banner too): the empty state, with the note that the baselines
+/// are not shown because the file cannot be read. An empty profile name is one the writers refuse.
+#Preview("Compliance Posture: empty fleet, config.yaml not readable") {
+    let workspace = WorkspaceStore(demoMode: false)
+    workspace.profile = ""
+    return pagePreview(
+        CompliancePostureView(pinned: .empty, configUnreadable: true), workspace: workspace)
+}
+/// An empty fleet whose newest ea-results file cannot be read, alone and with the config.yaml
+/// note under it: both notes over the empty state's card and its collect command.
+#Preview("Compliance Posture: empty fleet, ea-results not readable") {
+    let workspace = WorkspaceStore(demoMode: false)
+    workspace.profile = "acme"
+    return pagePreview(
+        CompliancePostureView(pinned: .empty, eaResultsUnreadable: true), workspace: workspace)
+}
+
+#Preview("Compliance Posture: empty fleet, ea-results and config.yaml not readable") {
+    let workspace = WorkspaceStore(demoMode: false)
+    workspace.profile = "acme"
+    return pagePreview(
+        CompliancePostureView(pinned: .empty, configUnreadable: true, eaResultsUnreadable: true),
+        workspace: workspace)
+}
+
 /// Both at once, as for a linked config.yaml: the error card alone, with no note about a view
 /// that stands in.
 #Preview("Compliance Posture: failed read with config.yaml unreadable") {

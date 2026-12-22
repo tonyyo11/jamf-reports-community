@@ -11,6 +11,9 @@ final class ConfigLabelDisplayTests: XCTestCase {
     private func assertShown(_ text: String, extra: Int = 10, file: StaticString = #filePath,
                              line: UInt = #line) {
         XCTAssertLessThanOrEqual(text.count, 60 + extra, file: file, line: line)
+        // An empty or fully stripped label would pass the checks below: the name must be kept.
+        XCTAssertTrue(text.contains(String(repeating: "A", count: 20)),
+                      "the name is gone from \(text)", file: file, line: line)
         for scalar in [0x202E, 0x200B, 0x2060] as [UInt32] {
             XCTAssertFalse(text.unicodeScalars.contains { $0.value == scalar },
                            "format character left in \(text)", file: file, line: line)

@@ -21,6 +21,21 @@ struct SecurityScore: Sendable, Equatable {
         let measure: SecurityScoreMeasure
         /// 0-100.
         let share: Double
+
+        /// Over half the Macs left out: the share is of the few that reported, and a bare 100%
+        /// over a fleet that mostly said nothing would read as a pass (the Scoring card's rule).
+        /// It names the control and the share, so it reads right without the row beside it
+        /// (VoiceOver reads the grid as one string). Shared by the screen's breakdown and the
+        /// workbook's score rows.
+        func unreportedNote(label: String, format: PercentFormat) -> String? {
+            guard measure.mostlyUnreported else { return nil }
+            let (left, macs, reported) = (measure.notReported, measure.macs, measure.evaluated)
+            let shown = format.text(share)
+            if factor.kind.judgesEachMac {
+                return L("\(left) of \(macs) Macs could not be judged for \(label), so \(shown) is of the \(reported) that were judged")
+            }
+            return L("\(left) of \(macs) Macs did not report \(label), so \(shown) is of the \(reported) that were counted")
+        }
     }
 
     static let empty = SecurityScore(value: 0, grade: .f, parts: [], missing: [])

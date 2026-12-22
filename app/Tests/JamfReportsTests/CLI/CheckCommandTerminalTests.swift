@@ -10,6 +10,13 @@ final class CheckCommandTerminalTests: XCTestCase {
 
     private static let hostile = "Falcon \u{1B}]0;owned\u{07} State \u{202E}"
 
+    /// The process-wide mask is prepared by whichever `check` ran last; start from no hosts and no
+    /// other workspaces, so a workspace named like text printed here cannot mask it.
+    override func setUp() async throws {
+        CheckMasker.shared.prepare(
+            profile: "unmasked", serverHosts: { _ in [] }, localWorkspaces: { [] })
+    }
+
     private func report() -> DoctorReport {
         DoctorReport(rows: [
             DoctorRow(
@@ -106,7 +113,8 @@ final class CheckCommandTerminalTests: XCTestCase {
                 hint: "look in /Users/jdoe.admin/Jamf-Reports/acme-prod"),
             DoctorRow(id: "plain.test", severity: .suggest, title: "T", detail: "d", hint: nil),
         ])
-        let text = try CheckJSON.document(profile: "acme-prod", report: report)
+        let text = try CheckJSON.document(
+            profile: "acme-prod", report: report, masker: CheckMasker())
         XCTAssertFalse(text.contains("jdoe"), text)
         let object = try XCTUnwrap(
             try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
@@ -131,7 +139,8 @@ final class CheckCommandTerminalTests: XCTestCase {
             id: "custom_ea.\(Self.hostile).true_value", severity: .warn,
             title: "EA \(Self.hostile)", detail: "no values for \(Self.hostile)",
             hint: "check \(Self.hostile)")])
-        let text = try CheckJSON.document(profile: "acme", report: report)
+        let text = try CheckJSON.document(
+            profile: "acme", report: report, masker: CheckMasker())
         for scalar in ["\u{1B}", "\u{07}", "\u{202E}"] {
             XCTAssertFalse(text.contains(scalar), "a raw control or override character")
         }
@@ -152,12 +161,14 @@ final class CheckCommandTerminalTests: XCTestCase {
             title: "EA \(Self.hostile)", detail: "no values for \(Self.hostile)",
             hint: "check \(Self.hostile)")])
         let pipe = Pipe()
-        try CheckJSON.write(profile: "acme", report: hostileReport, to: pipe.fileHandleForWriting)
+        try CheckJSON.write(
+            profile: "acme", report: hostileReport, masker: CheckMasker(),
+            to: pipe.fileHandleForWriting)
         try pipe.fileHandleForWriting.close()
         let piped = String(decoding: try XCTUnwrap(try pipe.fileHandleForReading.readToEnd()),
                            as: UTF8.self)
         let shown = try onATerminal { try? CheckJSON.write(
-            profile: "acme", report: hostileReport, to: $0) }
+            profile: "acme", report: hostileReport, masker: CheckMasker(), to: $0) }
         for (name, text) in [("pipe", piped), ("terminal", shown)] {
             for scalar in ["\u{1B}", "\u{07}", "\u{202E}"] {
                 XCTAssertFalse(text.contains(scalar), "\(name) got a raw control or override")
@@ -182,7 +193,113 @@ final class CheckCommandTerminalTests: XCTestCase {
             encoding: .utf8)
         let writer = try XCTUnwrap(source.range(of: "private func checkLine("))
         let body = source[writer.lowerBound...].prefix(600)
-        XCTAssertTrue(body.contains("LogRedactor.redactedForSharing("), String(body))
+        XCTAssertTrue(body.contains("CheckMasker.shared.mask("), String(body))
+    }
+
+    // MARK: A missing config.yaml
+
+    /// A profile with no folder is a mistyped `--profile`: "restore a copy of the file" would
+    /// send the person after a file that never existed. A folder with no config.yaml keeps the
+    /// restore line; neither line carries a path.
+    func testAMistypedProfileIsNotToldToRestoreAConfig() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("check-missing-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let absent = root.appendingPathComponent("acmee", isDirectory: true)
+        let none = missingConfigLine(profile: "acmee", workspace: absent)
+        XCTAssertEqual(
+            none, "[error] No workspace for profile 'acmee'; check the spelling of --profile")
+        XCTAssertFalse(none.contains(root.path), none)
+
+        let present = root.appendingPathComponent("acme", isDirectory: true)
+        try fm.createDirectory(at: present, withIntermediateDirectories: true)
+        let bare = missingConfigLine(profile: "acme", workspace: present)
+        XCTAssertEqual(
+            bare, "[error] config.yaml is missing, so the app did not read it; "
+                + "restore a copy of the file")
+    }
+
+    /// `check --json` reads the doctor's rows, not the text path's line, so the doctor says it too:
+    /// a profile with no folder is a spelling mistake, and a folder with no file keeps the repair.
+    func testTheDoctorTellsAMistypedProfileFromAMissingFile() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("doctor-missing-\(UUID().uuidString)")
+        try fm.createDirectory(
+            at: root.appendingPathComponent("acme", isDirectory: true),
+            withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let typo = try XCTUnwrap(ConfigDoctorService.run(
+            profile: "acmee", workspaceRoot: root, includeProbes: false).rows
+            .first { $0.id == "config.parse" })
+        XCTAssertTrue(typo.detail.contains("No workspace for profile 'acmee'"), typo.detail)
+        XCTAssertFalse((typo.hint ?? "").localizedCaseInsensitiveContains("restore"), typo.hint ?? "")
+        let bare = try XCTUnwrap(ConfigDoctorService.run(
+            profile: "acme", workspaceRoot: root, includeProbes: false).rows
+            .first { $0.id == "config.parse" })
+        XCTAssertFalse(bare.detail.contains("No workspace"), bare.detail)
+        XCTAssertTrue((bare.hint ?? "").contains("Restore a copy"), bare.hint ?? "")
+    }
+
+    // MARK: One mask for the run, and the other Macs' names
+
+    private static let twoPaths = DoctorReport(rows: [
+        DoctorRow(id: "a", severity: .warn, title: "A", detail: "/Users/jdoe.admin/one", hint: nil),
+        DoctorRow(id: "b", severity: .warn, title: "B", detail: "/Users/jdoe.admin/two",
+                  hint: "/Users/jdoe.admin/three"),
+    ])
+
+    private func placeholders(in text: String) throws -> [String] {
+        let regex = try NSRegularExpression(pattern: "/Users/(user-[0-9a-f]{8})")
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap {
+            Range($0.range(at: 1), in: text).map { String(text[$0]) }
+        }
+    }
+
+    /// A redactor draws its own placeholders, and one per line made a single home folder read as
+    /// a different user on every line of the output.
+    func testOneHomeFolderReadsAsTheSameUserOnEveryCheckLine() throws {
+        let pipe = Pipe()
+        _ = printDoctorReport(Self.twoPaths, to: pipe.fileHandleForWriting)
+        try pipe.fileHandleForWriting.close()
+        let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let found = try placeholders(in: text)
+        XCTAssertEqual(found.count, 3, text)
+        XCTAssertEqual(Set(found).count, 1, "one user, three lines: \(text)")
+        XCTAssertFalse(text.contains("jdoe"), text)
+    }
+
+    func testOneHomeFolderReadsAsTheSameUserThroughoutCheckJSON() throws {
+        let text = try CheckJSON.document(
+            profile: "acme", report: Self.twoPaths, masker: CheckMasker())
+        // The encoder writes `/` as `\/`, so read the strings back before matching a path.
+        let object = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        let strings = (object["findings"] as? [[String: Any]] ?? []).flatMap { finding in
+            ["title", "detail", "fix"].compactMap { finding[$0] as? String }
+        }.joined(separator: "\n")
+        let found = try placeholders(in: strings)
+        XCTAssertEqual(found.count, 3, strings)
+        XCTAssertEqual(Set(found).count, 1, strings)
+    }
+
+    /// The shared-workspace rows print the other Macs' names, which are not a home folder or a
+    /// host in a URL, so nothing masked them: the rows carry the names they print.
+    func testTheOtherMacsNamesAHealthRowPrintsAreMaskedInBothForms() throws {
+        let rows = [DoctorRow(
+            id: "cloud.peers", severity: .warn, title: "2 other Mac(s) share this workspace",
+            detail: "Last collects: Avas-Studio 2 hours ago, loaner-mba-14 (no collect recorded).",
+            hint: "Ask Avas-Studio's owner.", names: ["Avas-Studio", "loaner-mba-14"])]
+        let pipe = Pipe()
+        _ = printDoctorReport(DoctorReport(rows: rows), to: pipe.fileHandleForWriting)
+        try pipe.fileHandleForWriting.close()
+        let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let json = try CheckJSON.document(
+            profile: "acme", report: DoctorReport(rows: rows), masker: CheckMasker())
+        for shown in [text, json] {
+            XCTAssertFalse(shown.localizedCaseInsensitiveContains("Avas-Studio"), shown)
+            XCTAssertFalse(shown.localizedCaseInsensitiveContains("loaner-mba"), shown)
+            XCTAssertTrue(shown.contains("2 hours ago"), "the row's own words stay: \(shown)")
+        }
     }
 
     func testZeroWidthAndTagCharactersAreWrittenOutToo() {

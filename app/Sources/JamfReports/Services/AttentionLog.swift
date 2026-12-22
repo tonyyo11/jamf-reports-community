@@ -59,7 +59,7 @@ final class AttentionLog: Sendable {
               let folder = writableAutomationFolder(
                   in: workspace, isSharedStorage: isSharedStorage) else { return }
         current?.record(into: folder.appendingPathComponent("\(label)_status.json"), runLog: nil)
-        raise(.runLogNotWritten, "This run could not write its run log.")
+        raise(.runLogNotWritten, LK("This run could not write its run log."))
     }
 
     /// The check behind `codes` ran and passed.

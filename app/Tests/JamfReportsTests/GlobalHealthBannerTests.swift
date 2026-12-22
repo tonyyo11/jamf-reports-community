@@ -282,7 +282,7 @@ final class GlobalHealthBannerTests: XCTestCase {
     func testAReviewWaitingForAnswerIsAnInfoEntryThatOpensConfigDoctor() throws {
         let keys = ["notify.url", "branding.logo_path"]
         let shown = try XCTUnwrap(GlobalHealthBanner.headline(
-            freshness: [], automation: [schedule("a")], firstSightReview: keys))
+            freshness: [], automation: [], firstSightReview: keys))
         XCTAssertEqual(shown.tone, .info)
         XCTAssertEqual(shown.text, "Shared config values to review on this Mac")
         XCTAssertEqual(
@@ -290,10 +290,34 @@ final class GlobalHealthBannerTests: XCTestCase {
             "notify.url, branding.logo_path — in use now; review them in Config Doctor")
         XCTAssertEqual(GlobalHealthBanner.primaryAction(
             freshness: [], canCollect: true, firstSightReview: keys), .openConfigDoctor)
+    }
+
+    /// The review is an info entry about values that already work, so it ranks last: a source
+    /// never collected, a background item that is off and a schedule that is overdue all
+    /// outrank it, each with its own button.
+    func testAReviewRanksBelowNeverCollectedAndEveryScheduleIssue() throws {
+        let keys = ["notify.url"]
+        let never = [freshness("security", .stale, neverCollected: true)]
+        let neverShown = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: never, automation: [], firstSightReview: keys))
+        XCTAssertTrue(neverShown.text.contains("not collected yet"), neverShown.text)
         XCTAssertEqual(GlobalHealthBanner.primaryAction(
-            freshness: [freshness("security", .stale, neverCollected: true)], canCollect: true,
-            firstSightReview: keys), .openConfigDoctor,
-            "a source never collected ranks below the review, so the button follows it")
+            freshness: never, canCollect: true, firstSightReview: keys), .collectNow)
+
+        let disabled = AutomationHealthIssue(
+            label: "ticker", displayName: "Background item", kind: .tickerDisabled, isMulti: true,
+            profile: "", expectedFire: nil, lastRunFinishedAt: nil)
+        for issues in [[disabled], [schedule("a")]] {
+            let shown = try XCTUnwrap(GlobalHealthBanner.headline(
+                freshness: [], automation: issues, firstSightReview: keys))
+            XCTAssertNotEqual(shown.text, "Shared config values to review on this Mac")
+            XCTAssertFalse(GlobalHealthBanner.reviewLeads(
+                freshness: [], sharedConfig: [], firstSightReview: keys,
+                automationFolderRefused: false, attention: [], automation: issues))
+            XCTAssertEqual(GlobalHealthBanner.primaryAction(
+                freshness: [], canCollect: true, firstSightReview: keys, automation: issues),
+                .openAutomation, "the button follows the schedule entry, not the review")
+        }
     }
 
     func testHeldKeysKeepTheirTextAndCountTheReviewsBesideThem() throws {

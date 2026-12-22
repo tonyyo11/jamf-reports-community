@@ -299,6 +299,40 @@ struct LocalizationCatalogTests {
         }
     }
 
+    /// A sentence that sends the reader to a Settings section names it as that section's header
+    /// reads in the same language: the reader finds it by the word the sentence used. Two
+    /// languages named the Logging section "Log" and "Logging" where the header read "Logging" and
+    /// "Registro", and two left "Workspace" and "Add connection" in English.
+    @Test func sentencesNameASettingsSectionAsItsHeaderReads() {
+        func translation(_ key: String, _ language: String) -> String? {
+            Self.catalog.first { $0.key == key }?.units[language]?.first?.value
+        }
+        let headers = ["Logging", "Connections", "Sidebar Visibility", "Add connection", "Workspace"]
+        var matched = 0
+        var offenders: [String] = []
+        for entry in Self.translatable {
+            var named = headers.filter {
+                entry.key.range(of: "Settings\\s*[›→·]\\s*\($0)\\b", options: .regularExpression) != nil
+            }
+            if entry.key.contains("Settings") && entry.key.contains("Add workspace or product") {
+                named.append("Add workspace or product…")
+            }
+            for header in named {
+                matched += 1
+                for language in Self.languages {
+                    guard let want = translation(header, language)?.replacingOccurrences(of: "…", with: ""),
+                          let have = entry.units[language]?.first?.value
+                    else { offenders.append("\(language) has no \(header): \(entry.key)"); continue }
+                    if !have.contains(want) {
+                        offenders.append("\(language) says it another way than \"\(want)\": \(have)")
+                    }
+                }
+            }
+        }
+        #expect(matched >= 15, "the sentences naming a Settings section were not found: \(matched)")
+        #expect(offenders.isEmpty, "\(offenders.count) differ, first: \(offenders.prefix(5))")
+    }
+
     @Test func noXMLEntitiesOrPlaceholdersInTranslations() {
         var problems: [String] = []
         for entry in Self.translatable {

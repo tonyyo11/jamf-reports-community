@@ -72,6 +72,85 @@ struct JamfReportsCLI: AsyncParsableCommand {
     }
 }
 
+/// The mask for what one `check` run prints, since the output is pasted into issues and kept in
+/// CI logs. One redactor serves every line, so a name reads as the same placeholder throughout (a
+/// redactor per line drew its own, and one home folder read as several); `names` are the other
+/// Macs' names a Doctor row prints. The profile and its workspace name are left readable, since
+/// they are what the person reads `check` for; `prepare` seeds what no profile seed would hide
+/// and the run can still print: the Jamf hosts the app knows, bare or in a URL, and the other
+/// workspaces' names. The text is escaped after it is masked.
+final class CheckMasker: @unchecked Sendable {
+    static let shared = CheckMasker()
+    private let redactor = DiagnosticRedactor()
+    private let lock = NSLock()
+    private var hosts: [String] = []
+    private var otherWorkspaces: [String] = []
+
+    /// A masker for `profile`'s run, for a caller that is not the shared one (the JSON document).
+    static func prepared(for profile: String) -> CheckMasker {
+        let masker = CheckMasker()
+        masker.prepare(profile: profile)
+        return masker
+    }
+
+    /// Takes the hosts and the other workspaces' names a run for `profile` can print. Every
+    /// entry point that prints `check` text calls this first with the profile it checks.
+    func prepare(
+        profile: String,
+        serverHosts: (String) -> [String] = { CheckMasker.knownHosts(profile: $0) },
+        localWorkspaces: () -> [String] = { LogRedactor.localWorkspaceNameForms() }
+    ) {
+        let own = Set(
+            [profile, ProfileName.pathComponent(profile), ProfileName.labelComponent(profile)]
+                .map { $0.lowercased() })
+        let foundHosts = serverHosts(profile)
+        let foundWorkspaces = localWorkspaces().filter { !own.contains($0.lowercased()) }
+        lock.lock()
+        defer { lock.unlock() }
+        hosts = foundHosts
+        otherWorkspaces = foundWorkspaces
+    }
+
+    /// The Jamf hosts jamf-cli and the connections hold, the timestamp authority and proxy, and
+    /// the webhook and timestamp-authority hosts config.yaml and this Mac's pin hold: the shared
+    /// config rows print the last two bare, and the pin's copy can be one config.yaml no longer has.
+    static func knownHosts(profile: String) -> [String] {
+        let workspace = ProfileService.workspaceURL(for: profile)
+        let current = workspace.flatMap { SharedConfigPin.current(workspace: $0, profile: profile) }
+        let pinned = SharedConfigPin.load(profile: profile, appSupport: AppSupport.directory())
+        return DiagnosticBundleService.serverHosts(profile: profile) + hosts(of: [current, pinned])
+    }
+
+    /// The webhook's and the timestamp authority's host of each pin, with and without a port;
+    /// a pin keeps the host only, never the path of an incoming-webhook URL, which is its secret.
+    static func hosts(of pins: [SharedConfigPin?]) -> [String] {
+        pins.compactMap { $0 }
+            .flatMap { [$0.notifyURLHost, $0.timestampAuthorityHost] }
+            .filter { !$0.isEmpty }
+            .flatMap(DiagnosticBundleService.seedableHostForms(ofURL:))
+    }
+
+    /// `text` masked and escaped. `names` are the other Macs' names a row prints; they are hidden
+    /// before the generic patterns, since the serial pattern would otherwise cut a Mac named
+    /// after its serial in two and leave the first half.
+    func mask(_ text: String, names: [String] = []) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        return CLIRun.terminalSafe(LogRedactor.redactedForSharing(
+            text, profiles: [], redactor: redactor, otherNames: names + otherWorkspaces,
+            otherHosts: hosts, namesFirst: names))
+    }
+
+    /// A finding's `id`, which a script reads: its first part is a fixed word of this app's
+    /// (`shared_config`, `server_health`), not another workspace's name, so only what follows
+    /// the first dot (an EA, agent or baseline name, a Mac's name) goes through the mask.
+    func maskID(_ id: String, names: [String] = []) -> String {
+        guard let dot = id.firstIndex(of: ".") else { return mask(id, names: names) }
+        return CLIRun.terminalSafe(String(id[..<dot])) + "."
+            + mask(String(id[id.index(after: dot)...]), names: names)
+    }
+}
+
 /// Shared CLI helpers — tier parsing, log-line stream routing, fatal exit.
 enum CLIRun {
     /// Parse a `--tiers refresh,inventory,scan` CSV into a `CollectionTier` set; nil or no
@@ -137,6 +216,7 @@ enum CLIRun {
 
     /// `text` with C0 controls other than tab and newline, DEL, C1 controls, the line and
     /// paragraph separators, the bidi controls, the zero-width and invisible format characters
+    /// (U+2060 to U+206F whole, the Mongolian vowel separator, the interlinear annotation marks)
     /// and the tag characters written as `\uNNNN` (a surrogate pair above the BMP): a device name
     /// or server error can otherwise clear the screen, retitle the window, set the clipboard,
     /// reorder what the line shows or hide text in it. JSON stays valid JSON for the same value.
@@ -146,8 +226,8 @@ enum CLIRun {
             let value = scalar.value
             if (value < 0x20 && value != 0x09 && value != 0x0A) || (0x7F...0x9F).contains(value)
                 || value == 0x061C || (0x200B...0x200F).contains(value)
-                || (0x2028...0x202E).contains(value) || (0x2060...0x2064).contains(value)
-                || (0x2066...0x2069).contains(value) || value == 0xFEFF
+                || (0x2028...0x202E).contains(value) || (0x2060...0x206F).contains(value)
+                || value == 0x180E || (0xFFF9...0xFFFB).contains(value) || value == 0xFEFF
                 || (0xE0000...0xE007F).contains(value) {
                 out.append(contentsOf: escaped(value).unicodeScalars)
             } else {

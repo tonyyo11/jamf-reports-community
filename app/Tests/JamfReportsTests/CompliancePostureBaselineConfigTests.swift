@@ -43,12 +43,29 @@ final class CompliancePostureBaselineConfigTests: XCTestCase {
         XCTAssertTrue(CompliancePostureView.loadBaselineOutcome(profile: profile).configUnreadable)
     }
 
-    /// A config.yaml the path rules refuse makes the data folder unusable too: the screen shows
-    /// the error card alone, not that card beside notes about a proxy it does not draw.
-    func testTheMSCPNotesStayOffAFailedRead() {
+    /// Both mSCP notes say the baselines are not shown, so they stand wherever the screen draws
+    /// something under them: the figures, and the empty state of a fleet nothing was collected
+    /// for (a config that cannot be read also stops the collect the empty state offers). A failed
+    /// read draws its error card alone, and a failed read that kept its baselines draws them
+    /// under their own banner.
+    func testTheMSCPNotesShowWhereTheBaselinesAreMissing() {
         XCTAssertFalse(CompliancePostureView.showsMSCPBanners(
-            .failed(.folderNotUsed)))
-        XCTAssertTrue(CompliancePostureView.showsMSCPBanners(.empty))
+            snapshot: .failed(.folderNotUsed), baselines: []))
+        XCTAssertTrue(CompliancePostureView.showsMSCPBanners(snapshot: .empty, baselines: []),
+                      "no devices and no baselines read: the empty state still says why")
+        let withDevices = CompliancePostureService.Snapshot(
+            totalDevices: 3, bands: ComplianceBandingService.bands(failures: [0, 1, 2]),
+            perOSMajor: [], controlGaps: [], sourceFile: nil, snapshotDate: nil)
+        XCTAssertEqual(CompliancePostureView.shown(snapshot: withDevices, baselines: []), .figures)
+        XCTAssertTrue(CompliancePostureView.showsMSCPBanners(
+            snapshot: withDevices, baselines: []))
+        // A baseline that evaluated draws the figures beside an empty fleet, and a failed read
+        // keeps its baselines under a banner, which is not a view with baselines missing.
+        let baselines = DemoData.complianceBaselineResults
+        XCTAssertFalse(baselines.isEmpty, "set up: the demo evaluated a baseline")
+        XCTAssertTrue(CompliancePostureView.showsMSCPBanners(snapshot: .empty, baselines: baselines))
+        XCTAssertFalse(CompliancePostureView.showsMSCPBanners(
+            snapshot: .failed(.folderNotUsed), baselines: baselines))
     }
 
     func testNoConfigAndAConfigWithNoBaselinesAreNotUnreadable() throws {

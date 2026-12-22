@@ -10,8 +10,7 @@ final class OutreachJudgedAtTests: XCTestCase {
     private let profile = "outreachjudged"
     private nonisolated(unsafe) var dataDir: URL!
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    override func setUp() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("JRC-OutreachJudged-\(UUID().uuidString)", isDirectory: true)
         let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
@@ -42,6 +41,11 @@ final class OutreachJudgedAtTests: XCTestCase {
             .write(to: folder.appendingPathComponent("computers_20250101T120000.json"))
     }
 
+    /// A check-in at this wall-clock time on this Mac, written as the UTC instant Jamf reports.
+    private func checkIn(day: Int, month: Int = 1, year: Int = 2025, hour: Int) throws -> String {
+        try utcText(ofLocal: year, month, day, hour: hour)
+    }
+
     private func names(_ snapshot: StaleDeviceService.Snapshot, in tier: StaleDeviceService.Tier)
         -> [String] {
         (snapshot.devicesByTier[tier] ?? []).map(\.displayName).sorted()
@@ -49,8 +53,8 @@ final class OutreachJudgedAtTests: XCTestCase {
 
     func testAMacWhoseCheckInIsAfterTheSnapshotIsInNoTierAndOthersAgeAtTheSnapshot() throws {
         try installComputers([
-            "Recent": "2024-12-30T09:00:00Z",
-            "Ahead": "2025-01-03T09:00:00Z",
+            "Recent": try checkIn(day: 30, month: 12, year: 2024, hour: 9),
+            "Ahead": try checkIn(day: 3, hour: 9),
         ])
         let snapshot = StaleDeviceService.snapshot(
             profile: profile, demoMode: false, staleDays: 30)
@@ -69,7 +73,7 @@ final class OutreachJudgedAtTests: XCTestCase {
     /// The Days Since column and the copied CSV age a Mac at the screen's clock; it is the
     /// snapshot's date for a live tenant and the demo's own date in demo mode.
     func testTheScreenClockIsTheSnapshotDateSoTheCellAndTheCSVAgreeWithTheTiers() throws {
-        try installComputers(["Recent": "2024-12-30T09:00:00Z"])
+        try installComputers(["Recent": try checkIn(day: 30, month: 12, year: 2024, hour: 9)])
         let snapshot = StaleDeviceService.snapshot(
             profile: profile, demoMode: false, staleDays: 30)
         let judged = try XCTUnwrap(snapshot.judgedAt)

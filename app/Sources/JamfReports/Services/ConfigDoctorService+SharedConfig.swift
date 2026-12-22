@@ -169,6 +169,21 @@ extension ConfigDoctorService {
         )]
     }
 
+    static var firstSightReviewTitle: String { L("First-sight values to review on this Mac") }
+
+    /// "The first time this Mac read each of them": a peer can add a product's section later, and
+    /// that value is taken at its own first sight. Only a value shown whole is confirmed, so the
+    /// hint says a value with a note stays (`unanswerableNote`).
+    static var firstSightReviewHint: String {
+        L("""
+            These values were in this workspace's config.yaml the first time this Mac read each \
+            of them, and runs on this Mac use them now. Confirm keeps the values shown whole in \
+            use and clears them from this row; a value with a note under it stays until you \
+            retype it in the app. Change one you do not expect in the app first. A value that \
+            changes later shows as a changed key.
+            """)
+    }
+
     /// One `.suggest` row for the values this Mac took from config.yaml at first sight and still
     /// uses (they work, so it is not a warning), with one Confirm for all of them
     /// (`SharedConfigPin.acknowledgeFirstSightReview`). A value that cannot be shown whole and
@@ -186,14 +201,9 @@ extension ConfigDoctorService {
         return [DoctorRow(
             id: "shared_config.first_sight_review",
             severity: .suggest,
-            title: L("First-sight values to review on this Mac"),
+            title: firstSightReviewTitle,
             detail: items.map(\.text).joined(separator: "\n\n"),
-            hint: L("""
-                These values were in this workspace's config.yaml when this Mac first saw it, \
-                and runs on this Mac use them now. Confirm keeps them in use and clears this \
-                row; change one you do not expect in the app first. A value that changes later \
-                shows as a changed key.
-                """),
+            hint: firstSightReviewHint,
             action: answerable.isEmpty ? nil : .acknowledgeFirstSightReview(answerable),
             items: items
         )]

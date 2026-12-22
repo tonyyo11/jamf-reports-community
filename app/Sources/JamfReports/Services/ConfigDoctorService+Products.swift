@@ -199,7 +199,8 @@ extension ConfigDoctorService {
             title: L("Earlier snapshots may still hold account names"), detail: detail,
             hint: L("Set \(key) to true only if your own tools read those fields."),
             // Another pass cannot change files it cannot use.
-            action: detail == unusableDetail ? nil : .reduceAccountNames(profile: profile))]
+            action: detail == unusableDetail ? nil : .reduceAccountNames(profile: profile),
+            names: pass.olderPeer.map { [$0] } ?? [])]
     }
 
     /// `AccountNamePass` read from disk: the keep value as typed, the newest result record, the

@@ -253,6 +253,7 @@ extension OverviewView {
         // The summaries say which sections this environment has; reading before they load
         // would start the Mac sections' reads on a mobile-only workspace and then drop them.
         guard !workspace.demoMode, workspace.summariesLoaded else { return }
+        let ticket = liveReads.begin()
         let profile = workspace.profile
         let sections = visibleLiveSections
         let data: OverviewLiveData
@@ -261,7 +262,9 @@ extension OverviewView {
             // A read that outlived its profile must not become another workspace's note.
             guard let scope = await ScreenLoad.scope(
                 of: workspace,
-                stillCurrent: { profile == workspace.profile && !workspace.demoMode }
+                stillCurrent: {
+                    profile == workspace.profile && !workspace.demoMode && liveReads.isLatest(ticket)
+                }
             ) else { return }
             savedScope = scope
             data = try await OverviewLiveDataLoader.load(
@@ -273,7 +276,7 @@ extension OverviewView {
         // A read started before a profile switch or a Customize change must not paint:
         // the refresh paths run in plain Tasks that `.task(id:)` does not cancel.
         guard !Task.isCancelled, profile == workspace.profile, !workspace.demoMode,
-              sections == visibleLiveSections else { return }
+              sections == visibleLiveSections, liveReads.isLatest(ticket) else { return }
         live = data
         liveLoaded = true
     }

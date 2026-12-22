@@ -425,13 +425,14 @@ extension ServerHealth {
         names.map(ConfigSchema.displayText)
     }
 
-    /// A kind folder that is a link or leaves `dataDir`, or a link or non-regular file at the
-    /// newest stamp: the picker would drop it and the kind would read as never collected.
+    /// A kind folder that is a link, a plain file, a folder that cannot be listed or leaves
+    /// `dataDir`, or a link or non-regular file at the newest stamp: the picker would drop it and
+    /// the kind would read as never collected.
     static func newestIsPlanted(dataDir: URL, kind: String) -> Bool {
         guard let dir = try? WorkspacePaths.confinedFolder([kind], under: dataDir) else {
             return true
         }
-        return FileManager.plantedNewestSnapshot(in: dir, fileExtension: "json") != nil
+        return FileManager.isUnreadableSnapshotFolder(dir)
     }
 
     /// The names a line shows (at most `maxShownTypes`) with "N of M shown" when some are left out.

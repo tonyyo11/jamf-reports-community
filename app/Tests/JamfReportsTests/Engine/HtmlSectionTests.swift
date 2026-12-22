@@ -453,6 +453,7 @@ final class HtmlSectionTests: XCTestCase {
         func stamp(daysAgo: Int) -> String {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(identifier: "UTC")
             formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"
             return formatter.string(
                 from: Date().addingTimeInterval(-Double(daysAgo) * 86_400 - 3_600))

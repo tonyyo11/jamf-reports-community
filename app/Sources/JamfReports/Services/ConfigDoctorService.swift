@@ -18,6 +18,9 @@ struct DoctorRow: Identifiable, Sendable, Equatable {
     var action: DoctorAction?
     /// Parts of `detail` that carry a button of their own; empty for every row but one.
     var items: [DoctorRowItem] = []
+    /// The other Macs' names the row prints, so output that leaves the app can hide them
+    /// (`CheckMasker`); empty for every row but the shared-workspace ones.
+    var names: [String] = []
 }
 
 /// One part of a row, such as a single drifted key, with its own button.
@@ -84,7 +87,7 @@ enum ConfigDoctorService {
             let url = try ConfigService.configURL(for: profile, workspaceRoot: workspaceRoot)
             config = try ConfigLoader.load(from: url)
         } catch let error as ConfigLoader.LoadError {
-            let text = parseText(for: error)
+            let text = missingWorkspaceText(profile: profile, error: error) ?? parseText(for: error)
             parseError = text.detail
             parseHint = text.hint
         } catch {
@@ -222,6 +225,20 @@ enum ConfigDoctorService {
         L("Fix the YAML at the location above, or restore defaults in Config.")
     }
 
+    /// A profile with no folder is a mistyped name: "restore a copy of the file" would send the
+    /// person after a file that never existed. A folder with no file keeps the repair.
+    static func missingWorkspaceText(
+        profile: String, error: ConfigLoader.LoadError
+    ) -> (detail: String, hint: String)? {
+        guard case .fileNotFound(let file) = error else { return nil }
+        var isFolder: ObjCBool = false
+        guard !FileManager.default.fileExists(
+            atPath: file.deletingLastPathComponent().path, isDirectory: &isFolder) || !isFolder.boolValue
+        else { return nil }
+        return (L("No workspace for profile '\(ConfigSchema.displayText(profile))'."),
+                L("Check the spelling of the profile name."))
+    }
+
     /// The one row for a config.yaml that did not load.
     static func parseRow(detail: String, hint: String?) -> DoctorRow {
         DoctorRow(
@@ -275,20 +292,21 @@ enum ConfigDoctorService {
             let column = ea.column.trimmingCharacters(in: .whitespaces)
             guard !column.isEmpty else { return nil }
             let id = "custom_ea.\(ea.name).ea_results"
-            let title = L("EA: \(ea.name)")
+            let title = L("EA: \(ConfigSchema.displayText(ea.name))")
+            let shown = ConfigSchema.displayText(column)
             if collected.contains(column.lowercased()) {
                 return DoctorRow(id: id, severity: .pass, title: title,
-                                 detail: L("'\(column)' has collected values."), hint: nil)
+                                 detail: L("'\(shown)' has collected values."), hint: nil)
             }
             if defined.isEmpty || defined.contains(column.lowercased()) {
                 return DoctorRow(
                     id: id, severity: .warn, title: title,
-                    detail: L("No collected values for '\(column)', so this EA has no sheet."),
+                    detail: L("No collected values for '\(shown)', so this EA has no sheet."),
                     hint: L("Run Collect; a defined extension attribute with no value on any Mac stays empty."))
             }
             return DoctorRow(
                 id: id, severity: .warn, title: title,
-                detail: L("'\(column)' is not an extension attribute defined in Jamf Pro, so this EA has no sheet."),
+                detail: L("'\(shown)' is not an extension attribute defined in Jamf Pro, so this EA has no sheet."),
                 hint: L("Fix the custom_eas column to match the extension attribute's name."))
         }
     }
@@ -321,7 +339,8 @@ enum ConfigDoctorService {
             // ConfigLoader parse failure — no type-validity row is reachable here.
             if ea.type == .boolean, nonEmpty(ea.trueValue) == nil {
                 rows.append(DoctorRow(
-                    id: "custom_ea.\(ea.name).true_value", severity: .warn, title: L("EA: \(ea.name)"),
+                    id: "custom_ea.\(ea.name).true_value", severity: .warn,
+                    title: L("EA: \(ConfigSchema.displayText(ea.name))"),
                     detail: L("Boolean EA has no true_value set."),
                     hint: L("Set true_value (the cell value that counts as a pass).")
                 ))
@@ -336,14 +355,16 @@ enum ConfigDoctorService {
             if agent.column.trimmingCharacters(in: .whitespaces).isEmpty {
                 rows.append(DoctorRow(
                     id: "security_agent.\(agent.name).column.structural", severity: .warn,
-                    title: L("Agent: \(agent.name)"), detail: L("No column configured."),
+                    title: L("Agent: \(ConfigSchema.displayText(agent.name))"),
+                    detail: L("No column configured."),
                     hint: L("Set the agent's status column.")
                 ))
             }
             if agent.connectedValue.trimmingCharacters(in: .whitespaces).isEmpty {
                 rows.append(DoctorRow(
                     id: "security_agent.\(agent.name).connected_value.structural", severity: .warn,
-                    title: L("Agent: \(agent.name)"), detail: L("No connected_value set."),
+                    title: L("Agent: \(ConfigSchema.displayText(agent.name))"),
+                    detail: L("No connected_value set."),
                     hint: L("Set connected_value for a precise match.")
                 ))
             }
@@ -365,14 +386,15 @@ enum ConfigDoctorService {
             if seen.contains(column.lowercased()) {
                 return DoctorRow(
                     id: "compliance.baseline.\(baseline.name)", severity: .pass,
-                    title: L("Baseline: \(baseline.name)"),
-                    detail: L("EA '\(column)' seen in cached ea-results."), hint: nil
+                    title: L("Baseline: \(ConfigSchema.displayText(baseline.name))"),
+                    detail: L("EA '\(ConfigSchema.displayText(column))' seen in cached ea-results."),
+                    hint: nil
                 )
             }
             return DoctorRow(
                 id: "compliance.baseline.\(baseline.name)", severity: .warn,
-                title: L("Baseline: \(baseline.name)"),
-                detail: L("Baseline EA '\(column)' not seen in cached ea-results."),
+                title: L("Baseline: \(ConfigSchema.displayText(baseline.name))"),
+                detail: L("Baseline EA '\(ConfigSchema.displayText(column))' not seen in cached ea-results."),
                 hint: L("Collect EA results, or fix the baseline column name.")
             )
         } ?? []
@@ -391,7 +413,7 @@ enum ConfigDoctorService {
 
         for (index, rule) in (alerts.rules ?? []).enumerated() {
             guard let failure = alertRuleFailure(rule) else { continue }
-            let label = rule.metric ?? L("(no metric)")
+            let label = rule.metric.map(ConfigSchema.displayText) ?? L("(no metric)")
             rows.append(DoctorRow(
                 id: "alerts.rule.\(index)", severity: .fail,
                 title: L("Alert rule ignored"),
@@ -425,16 +447,18 @@ enum ConfigDoctorService {
             return L("no metric set — valid keys: \(sampleKeys), … (see config.example.yaml)")
         }
         guard let metric = AlertMetric(rawValue: metricRaw) else {
-            return L("unknown metric '\(metricRaw)' — valid keys: \(sampleKeys), … (see config.example.yaml)")
+            let shown = ConfigSchema.displayText(metricRaw)
+            return L("unknown metric '\(shown)' — valid keys: \(sampleKeys), … (see config.example.yaml)")
         }
         guard let whenRaw = nonEmpty(rule.when) else {
             return L("no 'when' comparison set — valid values: below, above, drops_more_than")
         }
         guard let comparison = AlertRule.Comparison(rawValue: whenRaw) else {
-            return L("unknown 'when' comparison '\(whenRaw)' — valid values: below, above, drops_more_than")
+            let shown = ConfigSchema.displayText(whenRaw)
+            return L("unknown 'when' comparison '\(shown)' — valid values: below, above, drops_more_than")
         }
         guard metric.accepts(comparison) else {
-            return L("'\(metricRaw)' only accepts 'below'")
+            return L("'\(ConfigSchema.displayText(metricRaw))' only accepts 'below'")
         }
         guard let threshold = rule.threshold else {
             return L("no threshold set")
@@ -979,7 +1003,7 @@ extension ConfigDoctorService {
         rate: Double
     ) -> DoctorRow {
         let pct = Int((rate * 100).rounded())
-        var detail = L("Only \(pct)% of '\(health.column)' values parse (\(health.parseable) of \(health.nonEmpty)).")
+        var detail = L("Only \(pct)% of '\(ConfigSchema.displayText(health.column))' values parse (\(health.parseable) of \(health.nonEmpty)).")
         let topSkeleton = health.topUnparseable.first
         if let top = topSkeleton {
             detail = L("\(detail) Most common unparseable shape: \(top.skeleton) (\(top.count)).")
@@ -1033,7 +1057,7 @@ extension ConfigDoctorService {
             return DoctorRow(
                 id: "accuracy.coverage_drift.\(drop.eaName)", severity: .warn,
                 title: L("EA coverage dropped"),
-                detail: L("'\(drop.eaName)' coverage fell \(delta) points (\(Int(PercentFormat.whole.rounded(drop.previousPct)))% → \(Int(PercentFormat.whole.rounded(drop.currentPct)))%)."),
+                detail: L("'\(ConfigSchema.displayText(drop.eaName))' coverage fell \(delta) points (\(Int(PercentFormat.whole.rounded(drop.previousPct)))% → \(Int(PercentFormat.whole.rounded(drop.currentPct)))%)."),
                 hint: L("Confirm the EA still populates — a drop can silently thin a report.")
             )
         }
@@ -1063,7 +1087,7 @@ extension ConfigDoctorService {
                 // compare; surface as a benign OK rather than a false alarm.
                 return DoctorRow(
                     id: "accuracy.cross_check.\(result.baselineName)", severity: .pass,
-                    title: L("Baseline count vs list: \(result.baselineName)"),
+                    title: L("Baseline count vs list: \(ConfigSchema.displayText(result.baselineName))"),
                     detail: L("No devices had both a count and a list value to compare."),
                     hint: nil
                 )
@@ -1072,14 +1096,14 @@ extension ConfigDoctorService {
                 let pct = Int((rate * 100).rounded())
                 return DoctorRow(
                     id: "accuracy.cross_check.\(result.baselineName)", severity: .warn,
-                    title: L("Baseline count vs list disagree: \(result.baselineName)"),
+                    title: L("Baseline count vs list disagree: \(ConfigSchema.displayText(result.baselineName))"),
                     detail: L("\(pct)% of \(result.devicesCompared) compared devices have a failure count that doesn't match their failure list length."),
                     hint: L("One EA is out of date — re-run the mSCP audit so both agree.")
                 )
             }
             return DoctorRow(
                 id: "accuracy.cross_check.\(result.baselineName)", severity: .pass,
-                title: L("Baseline count vs list agree: \(result.baselineName)"),
+                title: L("Baseline count vs list agree: \(ConfigSchema.displayText(result.baselineName))"),
                 detail: L("Count and list agree on \(result.devicesCompared) compared devices."),
                 hint: nil
             )
@@ -1191,7 +1215,7 @@ extension ConfigDoctorService {
         case .ok:
             guard inputs.rootIsCustom else { return ownershipUncheckedRows(inputs) }
             let storage = inputs.sharedStorageOf(inputs.workspaceRoot)
-            let where_ = storage.map { L("on \($0.displayName)") } ?? L("at a custom location")
+            let where_ = storage.map { L("on \($0.localizedName)") } ?? L("at a custom location")
             return [DoctorRow(
                 id: "cloud.root",
                 severity: .pass,
@@ -1241,7 +1265,7 @@ extension ConfigDoctorService {
         return [DoctorRow(
             id: "cloud.workspace",
             severity: .pass,
-            title: L("Shared workspace on \(storage.displayName)"),
+            title: L("Shared workspace on \(storage.localizedName)"),
             detail: L("Several Macs can report against these tenants and build one shared history. \(collectSpacing(inputs.minCollectInterval)) Each run is announced with a short claim so two machines do not collect at once."),
             hint: nil
         )] + privacyRow(storage: storage)
@@ -1321,7 +1345,8 @@ extension ConfigDoctorService {
             severity: .pass,
             title: L("\(inputs.otherHosts.count) other Mac(s) share this workspace"),
             detail: lastCollects,
-            hint: nil
+            hint: nil,
+            names: inputs.otherHosts.map(\.host.display)
         )]
 
         if !mismatched.isEmpty {
@@ -1346,7 +1371,8 @@ extension ConfigDoctorService {
                 severity: .suggest,
                 title: L("Stale claim left by \(claim.host.display)"),
                 detail: L("\(claim.host.display) started \(claim.operation) \(Localization.approximateAge(since: claim.startedAt, now: inputs.now)) and never released it — usually a Mac that slept or was shut down mid-run. It has expired, so the next run here takes it over automatically."),
-                hint: nil
+                hint: nil,
+                names: [claim.host.display]
             )]
         }
 
@@ -1355,7 +1381,8 @@ extension ConfigDoctorService {
             severity: .pass,
             title: L("\(claim.host.display) is running \(claim.operation)"),
             detail: L("Its claim expires \(Localization.approximateAge(until: claim.expiresAt, now: inputs.now)). Scheduled runs on this Mac will stand down until then; Refresh still works and will say it is running alongside."),
-            hint: nil
+            hint: nil,
+            names: [claim.host.display]
         )]
     }
 
@@ -1377,7 +1404,8 @@ extension ConfigDoctorService {
             severity: .warn,
             title: L("Another Mac's clock is ahead of this one"),
             detail: L("\(names) recorded a collect dated in the future relative to this Mac. Freshness checks compare these timestamps, so this Mac may keep standing down for a collect that has not actually happened recently."),
-            hint: L("Turn on Set date and time automatically in System Settings › General › Date & Time on every Mac sharing this folder.")
+            hint: L("Turn on Set date and time automatically in System Settings › General › Date & Time on every Mac sharing this folder."),
+            names: ahead.map(\.0)
         )]
     }
 
@@ -1393,8 +1421,8 @@ extension ConfigDoctorService {
             rows.append(DoctorRow(
                 id: "cloud.output",
                 severity: .pass,
-                title: L("Reports publish to \(storage.displayName)"),
-                detail: L("Generated reports are written to \(storage.displayName) while the workspace stays on local disk — the narrowest way to share output, since only finished reports leave this Mac."),
+                title: L("Reports publish to \(storage.localizedName)"),
+                detail: L("Generated reports are written to \(storage.localizedName) while the workspace stays on local disk — the narrowest way to share output, since only finished reports leave this Mac."),
                 hint: nil
             ))
         }
@@ -1403,8 +1431,8 @@ extension ConfigDoctorService {
             rows.append(DoctorRow(
                 id: "cloud.archive",
                 severity: .warn,
-                title: L("Report archive is on \(storage.displayName), reports are not"),
-                detail: L("output.archive_dir points at \(storage.displayName) but output.output_dir does not, so rotated reports leave the machine while current ones stay behind — the opposite of what most people intend."),
+                title: L("Report archive is on \(storage.localizedName), reports are not"),
+                detail: L("output.archive_dir points at \(storage.localizedName) but output.output_dir does not, so rotated reports leave the machine while current ones stay behind — the opposite of what most people intend."),
                 hint: L("Point output.output_dir at the shared folder too, or set archive_dir back to a local path.")
             ))
         }

@@ -206,6 +206,10 @@ struct AuditView: View {
     @State private var mobileFindingList: [AuditFinding] = []
     /// The profile's load and a scope reload both read the mobile findings: the later one paints.
     @State private var mobileReads = ReadSequence()
+    /// The cached load runs from the task and from several refreshes; the latest paints.
+    @State private var cachedReads = ReadSequence()
+    /// Config Doctor runs again after an answer to one of its rows: the latest run paints.
+    @State private var doctorReads = ReadSequence()
     /// A saved-scope change that arrived while the load ran: read once the load lands.
     @State private var scopeReloads = PendingReload()
     @State private var mobileScopeNote: FleetScopeNote?
@@ -579,6 +583,7 @@ struct AuditView: View {
     private var doctorTaskKey: String { "\(workspace.profile)|\(selectedTab == 2)" }
 
     private func loadDoctorReport() {
+        let ticket = doctorReads.begin()
         guard selectedTab == 2, !workspace.demoMode else {
             doctorReport = nil
             return
@@ -589,7 +594,8 @@ struct AuditView: View {
             // run() touches the filesystem (config + EA results); keep it off the
             // main actor so a large ea-results JSON never blocks the UI.
             let report = await Task.detached { ConfigDoctorService.run(profile: profile) }.value
-            guard workspace.profile == profile, selectedTab == 2 else { return }
+            guard workspace.profile == profile, selectedTab == 2,
+                  doctorReads.isLatest(ticket) else { return }
             doctorReport = report
         }
     }
@@ -1605,6 +1611,7 @@ struct AuditView: View {
 
     private func loadCached() async {
         let key = loadKey
+        let ticket = cachedReads.begin()
         if workspace.demoMode {
             // The demo's own findings, groups and run dates. The dates replace a
             // live run's, which otherwise stayed on the header through the demo.
@@ -1667,12 +1674,14 @@ struct AuditView: View {
         mobileListUnreadable = false
         hasPreviousAudit = false
         let loadProfile = workspace.profile
-        // A switch cancels this task but not its awaits: drop what arrives for the old profile.
+        // A switch cancels this task but not its awaits, and a later load can finish first: drop
+        // what arrives for the old profile or from a load that a newer one replaced.
         func superseded() -> Bool {
             Task.isCancelled || loadProfile != workspace.profile || workspace.demoMode
+                || !cachedReads.isLatest(ticket)
         }
         guard let integrity = await ScreenLoad.paint(
-            stillCurrent: { loadProfile == workspace.profile && !workspace.demoMode },
+            stillCurrent: { !superseded() },
             read: { (DuplicateSerialService.load(profile: loadProfile),
                      MDMCommandHealthService.load(profile: loadProfile),
                      DeviceScanPasses.roundProgress(profile: loadProfile)) }
@@ -1762,7 +1771,7 @@ struct AuditView: View {
             commandHealth, failedCommandTotal: failedCommandTotal)
         findingsLoadedKey = key
         // After the findings: the scan reads every snapshot folder and its card can fill in.
-        await loadIntegritySummary()
+        await loadIntegritySummary(stillCurrent: { !superseded() })
         guard !superseded() else { return }
         let profile = loadProfile
         let inventory = await Task.detached(priority: .userInitiated) {
@@ -1801,11 +1810,11 @@ struct AuditView: View {
         guard !superseded() else { return }
         serverHealth = health
         if let card = await ScreenLoad.paint(
-            stillCurrent: { profile == workspace.profile && !workspace.demoMode },
+            stillCurrent: { !superseded() },
             read: { DeploymentHealthCard.load(profile: profile) }
         ) { deploymentCard = card }
         if let settings = await ScreenLoad.paint(
-            stillCurrent: { profile == workspace.profile && !workspace.demoMode },
+            stillCurrent: { !superseded() },
             read: { () -> ManagementSettings? in
                 guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return nil }
                 return ManagementSettings.load(dataDir: dataDir, maxCacheAgeHours: maxAge)
@@ -1845,10 +1854,10 @@ struct AuditView: View {
     /// ALSO scan `snapshots/computers/summaries/` so tampered per-log
     /// summaries appear in the integrity card alongside data-snapshot
     /// integrity issues.
-    private func loadIntegritySummary() async {
+    private func loadIntegritySummary(stillCurrent: () -> Bool) async {
         let profile = workspace.profile
         guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else {
-            integritySummary = nil
+            if stillCurrent() { integritySummary = nil }
             return
         }
         let summariesDir = try? WorkspacePaths.summariesDir(for: profile)
@@ -1867,9 +1876,8 @@ struct AuditView: View {
             }
             return s
         }.value
-        // Profile may have switched while the detached scan ran — gate.
-        guard workspace.profile == profile else { return }
-        guard profile == workspace.profile, !Task.isCancelled else { return }
+        // The caller's ticket: a switch, a cancel or a newer load drops this scan's result.
+        guard stillCurrent() else { return }
         integritySummary = summary
     }
 
@@ -2659,7 +2667,7 @@ struct AccountNameReduceProgress: View {
     .preferredColorScheme(.dark)
 }
 
-/// The row as `ConfigDoctorService` builds it, with its three-sentence hint.
+/// The row as `ConfigDoctorService` builds it, with its own title and hint.
 private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, String)]) -> DoctorRow {
     let items = entries.map {
         DoctorRowItem(id: $0.0.key.rawValue, text: $0.0.key.rawValue
@@ -2667,12 +2675,9 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
     }
     return DoctorRow(
         id: "shared_config.first_sight_review", severity: .suggest,
-        title: "First-sight values to review on this Mac",
+        title: ConfigDoctorService.firstSightReviewTitle,
         detail: items.map(\.text).joined(separator: "\n\n"),
-        hint: "These values were in this workspace's config.yaml when this Mac first saw it, "
-            + "and runs on this Mac use them now. Confirm keeps them in use and clears this "
-            + "row; change one you do not expect in the app first. A value that changes later "
-            + "shows as a changed key.",
+        hint: ConfigDoctorService.firstSightReviewHint,
         action: .acknowledgeFirstSightReview(
             entries.filter { $0.1.isEmpty }.map(\.0)),
         items: items)

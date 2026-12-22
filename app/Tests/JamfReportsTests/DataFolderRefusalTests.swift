@@ -82,8 +82,16 @@ final class DataFolderRefusalTests: XCTestCase {
         XCTAssertTrue(MDMCommandHealthService.load(profile: profile).readFailed)
         XCTAssertTrue(DDMDeviceStatusService.load(profile: profile).readFailed)
         XCTAssertNil(DDMDeviceStatusService.fleetDDMCounts(profile: profile))
+        // The mSCP baselines come from the same folder: a refused one is not "no results yet",
+        // which would hand the screen to the proxy as if nothing had been collected.
+        let baselines = [
+            ComplianceBaselineConfig(name: "STIG", failuresCountColumn: "stig", ruleCount: nil)]
+        XCTAssertTrue(
+            MSCPComplianceService.loadChecked(profile: profile, baselines: baselines).unreadable)
 
         let none = "noworkspaceprof"
+        XCTAssertFalse(
+            MSCPComplianceService.loadChecked(profile: none, baselines: baselines).unreadable)
         XCTAssertFalse(DuplicateSerialService.load(profile: none).readFailed)
         XCTAssertFalse(MDMCommandHealthService.load(profile: none).readFailed)
         XCTAssertFalse(DDMDeviceStatusService.load(profile: none).readFailed)

@@ -193,7 +193,7 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 if !workspace.demoMode, let storage = workspaceRootStorage {
-                    Label(Self.providerLabel(storage.displayName), systemImage: "person.2")
+                    Label(Self.providerLabel(storage.localizedName), systemImage: "person.2")
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .fixedSize(horizontal: false, vertical: true)
