@@ -102,8 +102,10 @@ extension ReportEngine {
         }
         defer { close(folder) }
         AtomicInstall.removeStaleStaging(in: latest, now: now, scope: .workspace)
-        // nil when the list is there and cannot be read: then nothing in `Latest` is replaced.
-        let listed = try? readList(latest)
+        // A list that is there and cannot be read fails each name that needs it, with the cause:
+        // nothing in `Latest` is then replaced.
+        let listed = Result { try readList(latest) }
+            .mapError { LatestCopyError.listUnreadable($0.englishDescription) as any Error }
         var added: [String: String] = [:]
         let written = named.filter { item in
             do {
@@ -160,7 +162,7 @@ extension ReportEngine {
     /// for what was installed.
     private static func installLatest(
         _ source: URL, as name: String, in latest: URL, folder: Int32, root: URL,
-        listed: [String: String]?
+        listed: Result<[String: String], any Error>
     ) throws -> [String: String] {
         let final = latest.appendingPathComponent(name)
         if isCSVFolderName(source.lastPathComponent) {
@@ -184,7 +186,8 @@ extension ReportEngine {
     }
 
     private static func installLatestFolder(
-        _ source: URL, at final: URL, folder: Int32, root: URL, listed: [String: String]?
+        _ source: URL, at final: URL, folder: Int32, root: URL,
+        listed: Result<[String: String], any Error>
     ) throws -> [String: String] {
         // A folder the run wrote holds only CSV files; one that holds more is not copied.
         guard Workbook.holdsOnlyCSVFiles(source) else { throw LatestCopyError.notAFolderOfCSVFiles }
@@ -221,14 +224,14 @@ extension ReportEngine {
     /// The app's own old copy is trashed, or removed when the Trash does not take it, once the new
     /// one is in place. Nothing that appears at `final` meanwhile is written over.
     private static func replaceOurs(
-        _ staged: URL, at final: URL, listed: [String: String]?
+        _ staged: URL, at final: URL, listed: Result<[String: String], any Error>
     ) throws {
         var info = stat()
         guard lstat(final.path, &info) == 0 else {
             try AtomicInstall.installExclusive(staged, at: final)
             return
         }
-        guard let listed else { throw LatestCopyError.listUnreadable }
+        let listed = try listed.get()
         // Stamped before the read, so a change made while it is hashed shows too.
         let seen = fileStamps(final)
         guard try isOurs(final, name: final.lastPathComponent, listed: listed) else {
@@ -421,7 +424,7 @@ extension ReportEngine {
         case notPutThereByTheApp
         case changedWhileChecked
         case notPutBack(String)
-        case listUnreadable
+        case listUnreadable(String)
         case unreadableFolder
         case noCSVRead
         case stagingFolderChanged
@@ -433,10 +436,10 @@ extension ReportEngine {
             case .notPutThereByTheApp:
                 "what is there is not the copy the app made, so it is left as it is; move it "
                     + "away to have a copy written"
-            case .listUnreadable:
-                "\(WorkspacePaths.latestFolderName)'s list of copies cannot be read, so nothing "
-                    + "there is replaced; move \(WorkspacePaths.latestFolderName) away to have "
-                    + "a new one written"
+            case .listUnreadable(let cause):
+                "\(WorkspacePaths.latestFolderName)'s list of copies cannot be read (\(cause)), so "
+                    + "nothing there is replaced; if it stays, move "
+                    + "\(WorkspacePaths.latestFolderName) away to have a new one written"
             case .changedWhileChecked:
                 "what is there changed while it was checked, so it is left as it is"
             case .notPutBack(let kept):
