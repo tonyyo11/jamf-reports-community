@@ -145,8 +145,11 @@ struct HtmlReport: Sendable {
               let root = try? ConfigLoader.rawMapping(fromYAML: text)
         else { return HtmlConfig() }
         let typed = ConfigLoader.rawValue(at: ["html", "history_file"], in: root) as? String ?? ""
-        let safe = SharedConfigPin.safePathValue(
+        var safe = SharedConfigPin.safePathValue(
             workspace: workspace, section: "html", key: "history_file") as? String
+        // The file was read above and judged below; the value read is held to the pin as well.
+        if safe == nil, let name = self.workspace, !SharedConfigPin.pathInHandMatchesPin(
+            .htmlHistoryFile, typed: typed, profile: name.name) { safe = "" }
         return HtmlConfig(
             trackHistory: ConfigLoader.rawValue(at: ["html", "track_history"], in: root)
                 as? Bool ?? false,

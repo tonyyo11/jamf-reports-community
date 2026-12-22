@@ -1232,7 +1232,9 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
 
     /// `retention` with the drifted keys put back to a safe value: a changed mode archives,
     /// never deletes, a changed `enabled` keeps the pinned setting, and a changed
-    /// `archive_dir` reads as the default `_archive` in the workspace.
+    /// `archive_dir` reads as the default `_archive` in the workspace. Each is judged on the
+    /// value `config` holds as well as on the file `check` read, since the file can be back at
+    /// the pinned value by the time the sweep runs.
     static func effectiveRetention(_ config: RetentionConfig?, check: Check) -> RetentionConfig? {
         guard var safe = config else { return config }
         if check.isDrifted(.retentionMode) { safe.mode = RetentionConfig.Mode.archive.rawValue }
@@ -1240,12 +1242,21 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             safe.enabled = check.pinned?.retentionEnabled ?? false
         }
         if check.isDrifted(.retentionArchiveDir) { safe.archiveDir = nil }
+        guard let pin = check.pinned else { return safe }
+        if safe.resolvedMode.rawValue != pin.retentionMode {
+            safe.mode = RetentionConfig.Mode.archive.rawValue
+        }
+        if safe.isEnabled != pin.retentionEnabled { safe.enabled = pin.retentionEnabled }
+        let held = (safe.archiveDir ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if WorkspacePaths.expandTilde(held) != pin.retentionArchiveDir { safe.archiveDir = nil }
         return safe
     }
 
-    /// `notify` as this Mac may use it: nil when the webhook host differs from the pinned one
-    /// (no send), `minimal` detail when the detail level changed, and the pinned heartbeat
-    /// setting when that changed.
+    /// `notify` as this Mac may use it: nil when the webhook differs from the pinned one (no
+    /// send), `minimal` detail when the detail level changed, and the pinned heartbeat setting
+    /// when that changed. Each is judged on the value `notify` holds as well as on the file as
+    /// it is now, since a run holds its config for minutes and the file can be back at the
+    /// pinned value by the time the card is sent.
     static func effectiveNotify(
         _ notify: NotifyConfig?, profile: String, appSupport: URL = AppSupport.directory()
     ) -> NotifyConfig? {
@@ -1256,6 +1267,14 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         if result.isDrifted(.notifyHeartbeat) {
             safe.heartbeat = result.pinned?.notifyHeartbeat ?? false
         }
+        guard let pin = result.pinned else { return safe }
+        let url = safe.resolvedURL
+        guard pin.notifyURLHash == (url.isEmpty ? "" : sha256Hex(url)) else { return nil }
+        let detail = (safe.detail ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+        if (detail.isEmpty ? "full" : detail) != pin.notifyDetail {
+            safe.detail = NotifyConfig.Detail.minimal.rawValue
+        }
+        if (safe.heartbeat ?? false) != pin.notifyHeartbeat { safe.heartbeat = pin.notifyHeartbeat }
         return safe
     }
 
@@ -1271,6 +1290,21 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         let value = typed.trimmingCharacters(in: .whitespaces)
         return !result.isDrifted(.timestampAuthority)
             && pin.timestampAuthorityHash == (value.isEmpty ? "" : sha256Hex(value))
+    }
+
+    /// Whether `typed`, a path a run read from its own copy of config.yaml, is the one this
+    /// Mac's pin holds for `key`. `safePathValue` judges the file as it is now; a run that holds
+    /// its config for a while also checks the value it holds, so a file put back at the pinned
+    /// value does not let an earlier read through. True for a workspace with no pin to hold it
+    /// to (the first-sight judgement is `safePathValue`'s); false while the pin or config.yaml
+    /// cannot be read, as every other check here fails closed.
+    static func pathInHandMatchesPin(
+        _ key: Key, typed: String, profile: String, appSupport: URL = AppSupport.directory()
+    ) -> Bool {
+        let result = check(profile: profile, appSupport: appSupport, persist: false)
+        guard let pin = result.pinned else { return result.isLocal }
+        return key.text(of: pin)
+            == WorkspacePaths.expandTilde(typed.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     /// Whether `name`, the Protect login the caller is about to send `-p`, may be used: always on

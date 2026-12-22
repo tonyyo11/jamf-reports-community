@@ -22,6 +22,10 @@ enum ReportLogo {
             workspace: workspace, section: "branding", key: "logo_path") != nil { return nil }
         guard let typed = config.branding?.logoPath?
             .trimmingCharacters(in: .whitespacesAndNewlines), !typed.isEmpty else { return nil }
+        // The config was loaded when the run began and the logo is read at its end: the typed
+        // value is held to the pin too, as the file may be back at the pinned one by now.
+        if let profile, !profile.isEmpty, !SharedConfigPin.pathInHandMatchesPin(
+            .brandingLogoPath, typed: typed, profile: profile) { return nil }
         switch readLogo(typed: typed, workspace: workspace) {
         case .success(let data):
             return data
