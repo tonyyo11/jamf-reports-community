@@ -328,4 +328,44 @@ final class EnrollmentSafetyNetTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dataDir) }
         XCTAssertNil(Net.load(dataDir: dataDir, records: [], maxCacheAgeHours: nil))
     }
+
+    /// `Net.load`'s inventory day with an older `computers/` file and a newer one at `newer`
+    /// (below the data folder), the device list stamped on that newer day.
+    private func loadedInventoryDay(newer: String) throws -> (day: Date, now: Date) {
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JRC-Net-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        func put(_ relative: String, _ json: String) throws {
+            let url = dataDir.appendingPathComponent(relative)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(json.utf8).write(to: url)
+        }
+        let ade = ReportEngine.adeDevicesKind
+        try put("\(ade)/\(ade)_20261219T100000.json", #"{"instances":1,"rows":[]}"#)
+        try put("computers/computers_20261218T100000.json", "[]")
+        try put(newer, "[]")
+        var parts = DateComponents()
+        (parts.year, parts.month, parts.day, parts.hour) = (2026, 12, 19, 18)
+        let now = try XCTUnwrap(Calendar.current.date(from: parts))
+        let net = try XCTUnwrap(Net.load(
+            dataDir: dataDir, records: [], maxCacheAgeHours: nil, now: now))
+        return (try XCTUnwrap(net.stamps.computers), now)
+    }
+
+    /// The inventory's day is the day of the newest `computers` file across its spellings, the
+    /// pick the report took its rows from: a `computers-list` file of the device list's day makes
+    /// that day the inventory's, whatever the older file in the `computers` folder says.
+    func testTheInventoryDayIsTheNewestComputersFileAcrossSpellings() throws {
+        let loaded = try loadedInventoryDay(
+            newer: "computers-list/computers-list_20261219T100000.json")
+        XCTAssertTrue(Calendar.current.isDate(loaded.day, inSameDayAs: loaded.now),
+                      "the newer computers-list file dates the inventory, not computers/")
+    }
+
+    /// A flat file in the data folder dates the inventory too.
+    func testTheInventoryDayIsTheNewestFlatFileWhenItIsNewest() throws {
+        let loaded = try loadedInventoryDay(newer: "computers_list_20261219T100000.json")
+        XCTAssertTrue(Calendar.current.isDate(loaded.day, inSameDayAs: loaded.now))
+    }
 }

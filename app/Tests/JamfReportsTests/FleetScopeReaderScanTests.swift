@@ -3,7 +3,8 @@ import XCTest
 @testable import JamfReports
 
 /// The guard against a reader that never calls `FleetScope` (spec Risk 1). Every source file that
-/// names a device snapshot kind is listed here, tagged: `unfiltered` for a reader that must see
+/// names a device snapshot kind, by its quoted name or through `computersKinds` or
+/// `complianceKinds`, is listed here, tagged: `unfiltered` for a reader that must see
 /// every device (collect planning, history, enrollment findings, name-only mentions), `scoped`
 /// for a reader whose figures follow the scope, or `pending` for one that should and does not
 /// yet (empty since Step 10). A new reader fails this test until someone classifies it.
@@ -92,6 +93,8 @@ final class FleetScopeReaderScanTests: XCTestCase {
     private static let kinds = [
         "\"computers\"", "\"computers-list\"", "\"computers_list\"", "\"computers-inventory\"",
         "\"device-compliance\"", "\"ea-results\"", "\"mobile-devices-list\"", "\"security\"",
+        // The name sets of those kinds: a reader that takes its kind from one names no literal.
+        "computersKinds", "complianceKinds",
     ]
 
     private var sources: URL {

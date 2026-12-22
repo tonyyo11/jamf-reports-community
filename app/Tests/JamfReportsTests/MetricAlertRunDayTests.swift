@@ -214,6 +214,40 @@ final class MetricAlertRunDayTests: XCTestCase {
         XCTAssertEqual(WebhookCapture.posted.count, 1)
     }
 
+    /// The hold says so in the run log, only for a workspace that has alert rules to hold.
+    func testTheHeldLineIsSaidOnlyWhereAlertRulesAreOn() throws {
+        let line = try XCTUnwrap(ScheduledRunSignals.alertsHeldLine(config: config))
+        XCTAssertTrue(line.hasPrefix("[info] metric alerts not evaluated"), line)
+        XCTAssertNil(ScheduledRunSignals.alertsHeldLine(config: nil))
+        let off = workspace.appendingPathComponent("off.yaml")
+        try "alerts:\n  enabled: false\n  rules:\n    - {metric: \"total_devices\", when: \"above\", threshold: 0}\n"
+            .write(to: off, atomically: true, encoding: .utf8)
+        XCTAssertNil(ScheduledRunSignals.alertsHeldLine(config: try ConfigLoader.load(from: off)))
+    }
+
+    /// A CLI collect that stood down or lost its summary evaluates no alert and says why.
+    func testACLIRunThatDidNotWriteTheSummaryPostsNoAlertAndSaysSo() async throws {
+        let markers = [ReportEngine.standDownLine(reason: "[info] peer collected recently"),
+                       "\(ReportEngine.summaryNotWrittenMarker) permission denied"]
+        for (index, marker) in markers.enumerated() {
+            WebhookCapture.start()
+            let honesty = CollectHonestyWatcher()
+            honesty.observe(marker)
+            let recorder = try XCTUnwrap(ScheduledRunRecorder(
+                workspace: workspace, label: "\(Self.labelPrefix).clihold\(index)"))
+            var signals = CLIRunSignals(
+                profile: profile, workspace: workspace, config: config,
+                mode: CLIRunSignals.mode(for: .collect), kind: .collect,
+                recorder: recorder, honesty: honesty)
+            signals.startedAt = .testNoon
+            await signals.finishSuccess()
+            XCTAssertTrue(WebhookCapture.posted.filter { $0.contains("Metric alert") }.isEmpty,
+                          marker)
+            let log = try String(contentsOf: recorder.logURL, encoding: .utf8)
+            XCTAssertTrue(log.contains("metric alerts not evaluated"), log)
+        }
+    }
+
     func testACLIRunAlertsOnItsStartDay() async {
         var signals = CLIRunSignals(
             profile: profile, workspace: workspace, config: config,
