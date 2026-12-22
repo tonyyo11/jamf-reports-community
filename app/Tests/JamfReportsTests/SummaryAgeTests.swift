@@ -63,11 +63,13 @@ final class SummaryAgeTests: XCTestCase {
     /// A resync touched a summary dated five days ago: its file time is now, and the data is
     /// five days old.
     func testAResyncedOldSummaryDoesNotReadAsFresh() throws {
-        try writeSummary(daysAgo: 5)
+        let url = try writeSummary(daysAgo: 5)
         let age = try XCTUnwrap(TrendStore.readLatestSnapshotMTime(profile: profile))
-        XCTAssertLessThan(Date().timeIntervalSince(age), 5 * 86_400 + 60)
-        XCTAssertGreaterThan(Date().timeIntervalSince(age), 3 * 86_400,
-                             "the age is that of the day in the name, not of the resync")
+        // The end of the named day by the calendar: a day is not always 86,400 seconds.
+        let day = try XCTUnwrap(CloudStorage.summaryDate(of: url))
+        XCTAssertEqual(
+            age, Calendar.current.date(byAdding: .day, value: 1, to: day),
+            "the age is that of the day in the name, not of the resync")
     }
 
     func testTheNewestRealRunStillWinsOverAResyncedOldFile() throws {
