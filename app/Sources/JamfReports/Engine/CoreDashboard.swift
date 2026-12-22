@@ -842,17 +842,15 @@ struct CoreDashboard: Sendable {
         }
     }
 
-    /// What `UpdateFailuresReport` takes for a `--scan-failures` document: an envelope with
-    /// `error_devices` or `failed_plans` (null counts), alone or first in a list. Any other
-    /// object, a summary included, is not a scan, so its tab does not read "No update failures
-    /// found."
+    /// Whether the Updates screen's own decoder takes the document as a `--scan-failures` scan:
+    /// an envelope with a `total`, rows of every field and `error_devices` or `failed_plans`
+    /// (null counts), first in a list. Anything else, a summary or a bare object included, is
+    /// not a scan, so its tab does not read "No update failures found." where that screen says
+    /// the scan cannot be read.
     static func isUpdateScan(_ raw: Any) -> Bool {
-        guard let envelope = (raw as? [[String: Any]])?.first ?? (raw as? [String: Any]) else {
-            return false
-        }
-        // As the decoder: a list that is `null` or a list of objects, not a string or a number.
-        let lists = ["error_devices", "failed_plans"].compactMap { envelope[$0] }
-        return !lists.isEmpty && lists.allSatisfy { $0 is NSNull || $0 is [[String: Any]] }
+        guard JSONSerialization.isValidJSONObject(raw),
+              let data = try? JSONSerialization.data(withJSONObject: raw) else { return false }
+        return (try? JSONDecoder().decode([UpdateFailuresReport].self, from: data))?.first != nil
     }
 
     /// A failure-scan tab when the scan file is there but cannot be read: the title and the
@@ -867,6 +865,8 @@ struct CoreDashboard: Sendable {
             ncols: ncols, scope: wholeFleetSheetNote([name]))
         ws.setColumnWidth(0, 0, 30)
         ws.write(Self.scanUnreadableText, row: row, col: 0, format: .cell)
+        AppLogger.collect.warning(
+            "\(names[0], privacy: .public) scan cannot be used; its sheet fails, the run is partial")
         throw UnreadableScanError(names: names)
     }
 

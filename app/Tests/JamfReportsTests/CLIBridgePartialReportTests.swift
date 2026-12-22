@@ -119,6 +119,29 @@ final class CLIBridgePartialReportTests: XCTestCase {
         }
     }
 
+    /// The same for the Update Failures tab, whose clean scan is an envelope with both lists: `[]`
+    /// is no scan, and a summary with neither list is no scan either.
+    func testAnUnreadableUpdateScanMakesTheRunPartialAndAnEnvelopeDoesNot() async throws {
+        let envelope = #"[{"total": 0, "status_summary": [], "error_devices": [], "#
+            + #""failed_plans": [], "plan_total": 0, "plan_state_summary": []}]"#
+        for (text, partial) in [
+            ("null", true), ("not json", true), ("{}", true), ("[]", true),
+            (#"[{"total": 3, "status_summary": []}]"#, true), (envelope, false),
+        ] {
+            try await withWorkspace(config: Self.proConfig) { fixture in
+                try fixture.save("update-device-failures", text)
+                let lines = Lines()
+                let exit = try await CLIBridge().generate(
+                    profile: fixture.profile, onLine: lines.add)
+                XCTAssertEqual(
+                    exit, partial ? CLIBridge.exitCodePartialFailure : 0, "\(text): \(lines.all)")
+                XCTAssertEqual(
+                    lines.all.contains { $0.contains("[fail] Update Failures") }, partial,
+                    "\(text): \(lines.all)")
+            }
+        }
+    }
+
     func testASchoolWorkbookWithNoFailedSheetStillExitsZero() async throws {
         try await withWorkspace { fixture in
             try fixture.save(SchoolFleetService.userGroupsKind, "[]")

@@ -145,7 +145,10 @@ final class WorkbookCapturedShapeTests: XCTestCase {
             let workbook = Workbook()
             let dash = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
             let write = tab == "Patch Failures" ? dash.writePatchFailures : dash.writeUpdateFailures
-            XCTAssertThrowsError(try write(), "\(tab) with no file is skipped")
+            XCTAssertThrowsError(try write(), "\(tab) with no file is skipped") {
+                XCTAssertTrue($0 is SheetSkippable, "\($0)")
+            }
+            XCTAssertNil(workbook.sheet(named: tab), "\(tab) with no file leaves no tab")
 
             let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -189,8 +192,8 @@ final class WorkbookCapturedShapeTests: XCTestCase {
             XCTAssertTrue(found.contains(CoreDashboard.scanUnreadableText), "\(document)")
             XCTAssertFalse(found.contains("No update failures found."), "\(document)")
         }
-        XCTAssertTrue(CoreDashboard.isUpdateScan(["error_devices": NSNull()]))
-        XCTAssertTrue(CoreDashboard.isUpdateScan([["failed_plans": [Any]()]]))
+        XCTAssertTrue(CoreDashboard.isUpdateScan([["total": 0, "error_devices": NSNull()]]))
+        XCTAssertTrue(CoreDashboard.isUpdateScan([["total": 0, "failed_plans": [Any]()]]))
         XCTAssertFalse(CoreDashboard.isUpdateScan([Any]()), "an empty list is no scan either")
     }
 
@@ -210,6 +213,98 @@ final class WorkbookCapturedShapeTests: XCTestCase {
             let found = try texts("Update Failures", workbook)
             XCTAssertTrue(found.contains(CoreDashboard.scanUnreadableText), "\(document)")
             XCTAssertFalse(found.contains("No update failures found."), "\(document)")
+        }
+    }
+
+    /// The tab's gate is the Updates screen's own decoder: a document that screen refuses (no
+    /// `total`, a row missing a field, an object where a list is) is not "No update failures
+    /// found." on the tab either.
+    func testAnUpdateScanTheUpdatesDecoderRefusesIsSaidOnItsTab() throws {
+        let row: [String: Any] = ["name": "Mac-01"]
+        let documents: [Any] = [
+            [["error_devices": NSNull(), "failed_plans": NSNull()]],
+            [["total": 1, "error_devices": [row], "failed_plans": [Any]()]],
+            ["total": 0, "error_devices": [Any](), "failed_plans": [Any]()],
+            [["total": -1, "error_devices": [Any](), "failed_plans": [Any]()]],
+        ]
+        for document in documents {
+            try snapshot("update-device-failures", document)
+            let workbook = Workbook()
+            let dash = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+            XCTAssertTrue(try dash.writeFailureTab("Update Failures"), "\(document)")
+            let found = try texts("Update Failures", workbook)
+            XCTAssertTrue(found.contains(CoreDashboard.scanUnreadableText), "\(document)")
+            XCTAssertFalse(found.contains("No update failures found."), "\(document)")
+        }
+    }
+
+    /// The control for every refusal above: scans in the shape jamf-cli writes are scans, and
+    /// neither tab reads them as unreadable (or every scheduled run would exit 7).
+    func testScansInTheShapeJamfCLIWritesAreNotUnreadable() throws {
+        try snapshot("patch-device-failures", [
+            ["policy": "Example Editor", "device": "Mac-01", "error": "no network"],
+        ])
+        let patch = Workbook()
+        let patchDash = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: patch)
+        XCTAssertFalse(try patchDash.writeFailureTab("Patch Failures"))
+        XCTAssertFalse(
+            try texts("Patch Failures", patch).contains(CoreDashboard.scanUnreadableText))
+
+        let device: [String: Any] = [
+            "name": "Mac-01", "serial": "S1", "device_type": "Computer", "os_version": "26.1",
+            "username": "", "status": "ERROR", "product_key": "k", "updated": "2026-11-11",
+        ]
+        for lists in [
+            ["error_devices": [device], "failed_plans": NSNull()] as [String: Any],
+            ["error_devices": NSNull(), "failed_plans": NSNull()],
+            ["error_devices": [Any](), "failed_plans": [Any]()],
+        ] {
+            var envelope = lists
+            envelope["total"] = 5
+            try snapshot("update-device-failures", [envelope])
+            let update = Workbook()
+            let updateDash = CoreDashboard(
+                config: ReportConfig(), dataDir: dataDir, workbook: update)
+            XCTAssertFalse(try updateDash.writeFailureTab("Update Failures"), "\(lists)")
+            XCTAssertFalse(
+                try texts("Update Failures", update).contains(CoreDashboard.scanUnreadableText),
+                "\(lists)")
+        }
+    }
+
+    /// An alias folder spelling a kind is checked as the primary is: a link there leaves no
+    /// scan to trust, whichever alias holds the newer file.
+    func testALinkedAliasFolderIsSaidOnTheTab() throws {
+        let fm = FileManager.default
+        let elsewhere = dataDir.appendingPathComponent("elsewhere", isDirectory: true)
+        try fm.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        for (tab, kind) in [("Patch Failures", "patch-device-failures"),
+                            ("Update Failures", "update-device-failures")] {
+            let alias = kind.replacingOccurrences(of: "-", with: "_")
+            let planted = dataDir.appendingPathComponent(alias)
+            try fm.createSymbolicLink(at: planted, withDestinationURL: elsewhere)
+            defer { try? fm.removeItem(at: planted) }
+            let workbook = Workbook()
+            let dash = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+            XCTAssertTrue(try dash.writeFailureTab(tab), tab)
+        }
+    }
+
+    /// An empty file, one cut off mid-document and one of spaces hold no list: each is a scan
+    /// that cannot be read, on both tabs. So is a list of things that are no failure rows.
+    func testAnEmptyOrCutOffScanFileIsSaidOnItsTab() throws {
+        for (tab, kind) in [("Patch Failures", "patch-device-failures"),
+                            ("Update Failures", "update-device-failures")] {
+            let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let file = dir.appendingPathComponent("\(kind)_20261111T120000.json")
+            for text in ["", "   \n", #"[{"total": 1, "error_dev"#, "[1, 2]"] {
+                try Data(text.utf8).write(to: file)
+                let workbook = Workbook()
+                let dash = CoreDashboard(
+                    config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+                XCTAssertTrue(try dash.writeFailureTab(tab), "\(tab): \(text)")
+            }
         }
     }
 
