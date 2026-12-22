@@ -1488,10 +1488,13 @@ extension ConfigDoctorService {
     // MARK: Conflict copies
 
     /// The Mac Dropbox names in a conflict copy (`name (Fabrikam Mac's conflicted copy …).json`).
-    /// The other providers' markers carry no name that is told apart from the file's own.
-    private static func conflictCopyOwner(_ file: String) -> String? {
+    /// The other providers' markers carry no name that is told apart from the file's own. A Mac
+    /// named `Avas-Studio (2)` holds one level of parentheses, and the marker's case is the
+    /// provider's, as `CloudStorage.isLikelySyncConflict` reads it.
+    static func conflictCopyOwner(_ file: String) -> String? {
         guard let match = file.range(
-            of: #"(?<=\()[^()]+?(?=['\u2019]s conflicted copy)"#, options: .regularExpression)
+            of: #"(?<=\()(?:[^()]|\([^()]*\))+?(?=['\u2019]s conflicted copy)"#,
+            options: [.regularExpression, .caseInsensitive])
         else { return nil }
         return String(file[match])
     }

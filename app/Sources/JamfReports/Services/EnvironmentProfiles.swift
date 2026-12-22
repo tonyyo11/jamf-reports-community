@@ -105,10 +105,15 @@ struct EnvironmentProfiles: Equatable, Sendable {
     /// are read too (none when it is not UTF-8, over the size limit or a link). A diagnostic
     /// bundle made to debug that file is the one that must hide them. The MDM login is the
     /// workspace's own name wherever anything runs, so it is a seed only where it is another
-    /// name (`refusal`): `check` and the bundle's config rows still print it.
+    /// name (`refusal`): `check` and the bundle's config rows still print it. A legacy
+    /// `jamf_cli.profile` naming another login is its own seed (`namedOwner`): the workspace is
+    /// the MDM there, and the `config.profile_mismatch` row prints the other name.
     func seedLogins(workspace: String) -> [String] {
-        seedLoginProducts(workspace: workspace).map(\.login)
-            + [mdm.flatMap { $0 == workspace ? nil : $0 }].compactMap { $0 }
+        var logins = seedLoginProducts(workspace: workspace).map(\.login)
+        for other in [mdm, namedOwner] {
+            if let other, other != workspace, !logins.contains(other) { logins.append(other) }
+        }
+        return logins
     }
 
     /// The other products' logins with the product each serves, as a run record's placeholder

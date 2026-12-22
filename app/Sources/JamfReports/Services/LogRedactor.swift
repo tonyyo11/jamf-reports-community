@@ -229,7 +229,9 @@ enum LogRedactor {
     /// the same `redactor`, so a name reads as one placeholder throughout (each redactor draws
     /// its own); `otherNames` and `otherHosts` are further names and hosts to hide, such as the
     /// other Macs of a shared workspace that a Config Doctor row prints, or the Jamf hosts of a
-    /// run that seeds no profile.
+    /// run that seeds no profile. `extraScopeIDs` and `extraLoginRules` are what such a run holds
+    /// of the profile it prints, which it cannot pass as a profile without hiding the profile's
+    /// own name.
     static func redactedForSharing(
         _ text: String,
         profiles: [String],
@@ -237,19 +239,21 @@ enum LogRedactor {
         otherNames: [String] = [],
         otherHosts: [String] = [],
         namesFirst: [String] = [],
+        extraScopeIDs: [String] = [],
+        extraLoginRules: [RunRecordLogins] = [],
         scopeIDs: (String) -> [String] = { DiagnosticBundleService.scopeIDs(profile: $0) },
         serverHosts: (String) -> [String] = { DiagnosticBundleService.serverHosts(profile: $0) },
         localWorkspaces: () -> [String] = { localWorkspaceNameForms() },
         savedLogins: (String) -> [String] = { SourceTimingService.loginForms(profile: $0) }
     ) -> String {
         // Each seed call replaces the last, so hand over every profile's values at once.
-        redactor.seedScopeIDs(profiles.flatMap(scopeIDs))
+        redactor.seedScopeIDs(profiles.flatMap(scopeIDs) + extraScopeIDs)
         redactor.seedServerHosts(profiles.flatMap(serverHosts) + otherHosts)
         redactor.seedWorkspaceNames(
             workspaceNameSeeds(
                 profiles: profiles, localWorkspaces: localWorkspaces, savedLogins: savedLogins)
                 + otherNames)
-        redactor.seedLoginRules(profiles.map(RunRecordLogins.init(profile:)))
+        redactor.seedLoginRules(profiles.map(RunRecordLogins.init(profile:)) + extraLoginRules)
         // Names the caller knows are in the text go before the generic patterns, which would
         // otherwise cut one (a Mac named after its serial) in two; the pass after this one
         // keeps its place for every other name, so a workspace name still never splits a host.

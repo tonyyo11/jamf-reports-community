@@ -44,6 +44,7 @@ final class CheckRunMaskingTests: XCTestCase {
         let shown = try capturingStandardStreams { _ = runCheck(profile: "Fabrikam") }
         XCTAssertTrue(shown.contains("Jamf Pro profile:"), "the line printed at all: \(shown)")
         XCTAssertFalse(shown.localizedCaseInsensitiveContains("northwind"), shown)
+        XCTAssertTrue(shown.contains("Jamf Pro profile: workspace-"), "a placeholder: \(shown)")
     }
 
     /// The bundle hides the profiles a workspace names besides its own and the prefix its report
@@ -122,6 +123,7 @@ final class CheckRunMaskingTests: XCTestCase {
         }
         XCTAssertEqual(code, 0, shown)
         XCTAssertFalse(shown.contains("jss.example-district.org"), shown)
+        XCTAssertTrue(shown.contains("host-"), "the host is a placeholder, not dropped: \(shown)")
     }
 
     /// An id's first part is a fixed word, and a peer who writes it as a login (or a file prefix)
@@ -292,23 +294,29 @@ final class CheckRunMaskingTests: XCTestCase {
     /// share a placeholder.)
     func testAControlCharacterAndTheTextThatLooksLikeItsEscapeStayApart() {
         let masker = CheckMasker()
-        let control = masker.maskID("ea.Name\u{1B}[2J")
-        let literal = masker.maskID(#"ea.Name\u001b[2J"#)
-        XCTAssertNotEqual(control, literal)
+        let control = masker.maskID("ea.Name\u{1B}[2J", parts: ["Name\u{1B}[2J"])
+        let literal = masker.maskID(#"ea.Name\u001b[2J"#, parts: [#"Name\u001b[2J"#])
+        // The exact text, so an escape that returned its input would fail here.
+        XCTAssertEqual(control, #"ea.Name\u001b[2J"#)
+        XCTAssertEqual(literal, #"ea.Name\\u001b[2J"#)
         XCTAssertEqual(unescaped(control), "ea.Name\u{1B}[2J")
         XCTAssertEqual(unescaped(literal), #"ea.Name\u001b[2J"#)
     }
 
     func testTheEscapeCoversAnIdsFirstPartToo() {
         let masker = CheckMasker()
-        XCTAssertNotEqual(masker.maskID("shared\u{202E}config.x"), masker.maskID(#"shared\u202econfig.x"#))
-        XCTAssertNotEqual(masker.maskID(#"a\b"#), masker.maskID(#"a\\b"#))
+        XCTAssertEqual(masker.maskID("shared\u{202E}config.x"), #"shared\u202econfig.x"#)
+        XCTAssertEqual(masker.maskID(#"shared\u202econfig.x"#), #"shared\\u202econfig.x"#)
+        XCTAssertEqual(masker.maskID(#"a\b.x"#), #"a\\b.x"#)
+        XCTAssertEqual(masker.maskID(#"a\\b.x"#), #"a\\\\b.x"#)
     }
 
     func testTheDocumentKeepsTwoDifferentIdsDifferentAfterTheJSONParse() throws {
         let rows = [
-            DoctorRow(id: "ea.Name\u{1B}[2J", severity: .warn, title: "t", detail: "d", hint: nil),
-            DoctorRow(id: #"ea.Name\u001b[2J"#, severity: .warn, title: "t", detail: "d", hint: nil),
+            DoctorRow(id: "ea.Name\u{1B}[2J", idParts: ["Name\u{1B}[2J"], severity: .warn,
+                      title: "t", detail: "d", hint: nil),
+            DoctorRow(id: #"ea.Name\u001b[2J"#, idParts: [#"Name\u001b[2J"#], severity: .warn,
+                      title: "t", detail: "d", hint: nil),
         ]
         let text = try CheckJSON.document(
             profile: "acme", report: DoctorReport(rows: rows), masker: CheckMasker())
