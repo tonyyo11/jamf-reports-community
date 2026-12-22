@@ -524,6 +524,18 @@ final class SourceTimingParserTests: XCTestCase {
             "/JSSResource/policies")
     }
 
+    /// An empty value in front of the last root word, which the cut starts at, masks what
+    /// follows too.
+    func testAnEmptySegmentInFrontOfTheCutKeepsNothing() {
+        let start = SourceTimingParser.PathStart(
+            roots: ["api", "uapi", "JSSResource"], versionFallback: false)
+        XCTAssertEqual(
+            SourceTimingParser.target(
+                of: "https://h/JSSResource/computergroups/name//api/secretname"[...],
+                start: start)?.path,
+            "/{id}/{id}")
+    }
+
     /// A profile URL that holds `JSSResource` itself must not take the root off with the base.
     func testTheBasePathStripStopsAtTheClassicRoot() {
         XCTAssertEqual(

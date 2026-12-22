@@ -107,7 +107,8 @@ extension SourceTimingParser {
             in: all, cut: cut, segments: segments, start: start)
         var parts: [String] = []
         var previous = ""
-        var afterGap = false
+        // An empty value in front of the cut counts too: the root it cut at may be a value.
+        var afterGap = all[..<cut].contains { $0.isEmpty }
         for (index, segment) in segments.enumerated() {
             if segment.isEmpty { afterGap = true }
             let classicValue = index != anchor
