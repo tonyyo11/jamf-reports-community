@@ -825,6 +825,28 @@ final class CollectHonestyTests: XCTestCase {
         )
     }
 
+    /// A scheduled run that collected and generated does not evaluate metric alerts on a summary
+    /// it did not write: a stand-down and a failed write both leave an earlier run's file as the
+    /// day's, and the alert would read it as this run's measure. The run's digest is another gate.
+    func testAScheduledFullRunHoldsAlertsAfterEitherMarker() {
+        for marker in [ReportEngine.standDownLine(reason: "[info] peer collected recently"),
+                       "\(ReportEngine.summaryNotWrittenMarker) permission denied"] {
+            let honesty = CollectHonestyWatcher()
+            honesty.observe("[info] collecting security")
+            honesty.observe(marker)
+            XCTAssertFalse(
+                ScheduledRunSignals.evaluatesAlertsAfterFullRun(mode: .jamfCLIFull, honesty: honesty),
+                "no alerts after: \(marker)")
+        }
+        let healthy = CollectHonestyWatcher()
+        healthy.observe("[info] collecting security")
+        XCTAssertTrue(
+            ScheduledRunSignals.evaluatesAlertsAfterFullRun(mode: .jamfCLIFull, honesty: healthy))
+        XCTAssertFalse(
+            ScheduledRunSignals.evaluatesAlertsAfterFullRun(mode: .jamfCLIOnly, honesty: healthy),
+            "jamf-cli-only generates from cache: its summary is not just produced")
+    }
+
     // MARK: - I1: the included CLI answers to the same gate
 
     /// `wiki/07-Command-Line` presents `jamf-reports collect` as a supported way

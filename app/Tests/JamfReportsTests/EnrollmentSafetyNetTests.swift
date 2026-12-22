@@ -328,4 +328,29 @@ final class EnrollmentSafetyNetTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dataDir) }
         XCTAssertNil(Net.load(dataDir: dataDir, records: [], maxCacheAgeHours: nil))
     }
+
+    /// The inventory's day is the day of the newest `computers` file across its spellings, the
+    /// pick the report took its rows from: a `computers-list` file of the device list's day makes
+    /// that day the inventory's, whatever the older file in the `computers` folder says.
+    func testTheInventoryDayIsTheNewestComputersFileAcrossSpellings() throws {
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JRC-Net-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        func put(_ kind: String, _ stamp: String, _ json: String) throws {
+            let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(json.utf8).write(to: folder.appendingPathComponent("\(kind)_\(stamp).json"))
+        }
+        try put(ReportEngine.adeDevicesKind, "20261219T100000", #"{"instances":1,"rows":[]}"#)
+        try put("computers", "20261218T100000", "[]")
+        try put("computers-list", "20261219T100000", "[]")
+        var parts = DateComponents()
+        (parts.year, parts.month, parts.day, parts.hour) = (2026, 12, 19, 18)
+        let now = try XCTUnwrap(Calendar.current.date(from: parts))
+        let net = try XCTUnwrap(Net.load(
+            dataDir: dataDir, records: [], maxCacheAgeHours: nil, now: now))
+        let computers = try XCTUnwrap(net.stamps.computers)
+        XCTAssertTrue(Calendar.current.isDate(computers, inSameDayAs: now),
+                      "the newer computers-list file dates the inventory, not computers/")
+    }
 }

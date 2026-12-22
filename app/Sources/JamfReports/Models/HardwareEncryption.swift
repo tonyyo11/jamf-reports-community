@@ -85,15 +85,16 @@ enum HardwareEncryption {
     /// `computers`. A missing snapshot is logged at info, an unreadable one as a warning.
     static func index(dataDir: URL, for policy: SecurityControlPolicy) -> [String: Bool] {
         guard policy.usesHardwareRule else { return [:] }
-        let dir = dataDir.appendingPathComponent("computers", isDirectory: true)
-        guard let url = FileManager.newestJSONFile(in: dir) else {
+        guard let url = CoreDashboard.newestSnapshot(
+            names: CoreDashboard.computersKinds, dataDir: dataDir) else {
             AppLogger.report.info("""
                 Hardware encryption: no computers snapshot to read, so the FileVault hardware \
                 rule is not applied until an inventory collect lands one
                 """)
             return [:]
         }
-        guard let data = BoundedFile.readLogged(url, inside: dataDir),
+        guard let data = BoundedFile.readNewestSnapshotLogged(
+                  url, kind: CoreDashboard.computersKinds, inside: dataDir),
               let items = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
         else {
             AppLogger.report.warning("""

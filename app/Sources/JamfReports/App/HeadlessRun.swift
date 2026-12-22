@@ -823,10 +823,10 @@ private func scheduledRunSingleBody(
         }
         // jamf-cli-only generates from cache without a fresh collect, so its
         // summary isn't "just produced" — skip alerting for it. A collect that
-        // stood down for a peer is the same situation arrived at differently:
-        // the report is real (it rendered from cache), but no summary was
-        // written this run, so there is nothing new to alert on.
-        if mode != .jamfCLIOnly, !honesty.stoodDown {
+        // stood down for a peer, or whose summary write failed, is the same situation
+        // arrived at differently: the report is real (it rendered from cache), but no
+        // summary was written this run, so there is nothing new to alert on.
+        if ScheduledRunSignals.evaluatesAlertsAfterFullRun(mode: mode, honesty: honesty) {
             await ScheduledRunSignals.notifyMetricAlerts(
                 config: config, profile: profile, workspace: workspace, recorder: recorder,
                 now: runStart

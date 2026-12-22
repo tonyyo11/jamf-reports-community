@@ -578,6 +578,17 @@ enum ScheduledRunSignals {
         ledger.recordCredentials(newCredentialHits, now: now)
     }
 
+    /// Whether a scheduled run that collected and generated may evaluate metric alerts: not
+    /// jamf-cli-only (it generates from cache, so its summary is not just produced), and not a
+    /// run whose summary is not its own work, a stand-down or a failed write, which leave an
+    /// earlier run's file as the day's. The run's success digest is the other gate: a generate
+    /// still renders a real workbook after a failed summary write.
+    static func evaluatesAlertsAfterFullRun(
+        mode: Schedule.RunMode, honesty: CollectHonestyWatcher
+    ) -> Bool {
+        mode != .jamfCLIOnly && honesty.producedFreshSnapshot
+    }
+
     /// One `[info]` line per rule whose match share the day kept from an earlier run. Such a rule
     /// waits for a run that measures the share (`MetricAlertEvaluator`), and Run History says
     /// which, so a rule that has not fired is told from one that has not been judged.

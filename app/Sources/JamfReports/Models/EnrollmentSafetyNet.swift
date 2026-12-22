@@ -106,8 +106,10 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
             kind: ReportEngine.prestageScopeKind, dataDir: dataDir, now: now,
             maxAgeHours: maxCacheAgeHours
         ) { object, stale in decodeScope(object).map { .value(.enrollment($0), stale: stale) } }
-        let computersDir = dataDir.appendingPathComponent("computers", isDirectory: true)
-        let computersDay = FileManager.newestJSONFile(in: computersDir)
+        // The day of the file the inventory rows came from: the newest across the spellings, as
+        // every caller's rows are, not the canonical folder's.
+        let computersDay = CoreDashboard.newestSnapshot(
+                names: CoreDashboard.computersKinds, dataDir: dataDir)
             .flatMap { FileManager.snapshotDate(of: $0, now: now) }.map { min($0, now) }
         let siteScope = (try? WorkspacePaths.confinedFolder(["state"], under: dataDir))
             .flatMap { SiteScopeRecord.loadRecord(stateDir: $0) }

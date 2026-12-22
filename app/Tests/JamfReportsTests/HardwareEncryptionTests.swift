@@ -329,6 +329,20 @@ final class HardwareEncryptionTests: XCTestCase {
         XCTAssertEqual(HardwareEncryption.index(dataDir: root, for: stricter).count, 6)
     }
 
+    /// The index comes from the file the inventory pick takes, the newest across the spellings:
+    /// a newer `computers-list` file wins over the older one in `computers/`, so one file does not
+    /// decide who counts while another measures them.
+    func testIndexFromDiskReadsTheNewestFileAcrossSpellings() throws {
+        let root = try dataDir(withComputers: "computers-v4/computers-v4.json")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let newer = root.appendingPathComponent("computers-list", isDirectory: true)
+        try FileManager.default.createDirectory(at: newer, withIntermediateDirectories: true)
+        try Data("[]".utf8).write(
+            to: newer.appendingPathComponent("computers-list_20261002T090000.json"))
+        XCTAssertTrue(HardwareEncryption.index(dataDir: root, for: hardwareRule).isEmpty,
+                      "the newer, empty file is the inventory; the older rows are not read")
+    }
+
     func testIndexFromDiskReadsTheNewestComputersSnapshotWhenTheRuleIsOn() throws {
         let root = try dataDir(withComputers: "computers-v4/computers-v4.json")
         defer { try? FileManager.default.removeItem(at: root) }
