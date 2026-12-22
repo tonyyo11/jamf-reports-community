@@ -1129,9 +1129,17 @@ struct SummaryJSONParser {
     /// (`WorkspacePaths.readRoot`), so none is opened through a link below it; nil opens with no
     /// root.
     static func parseDirectory(_ dir: URL, now: Date, inside root: URL? = nil) -> [DailySummary] {
+        parseDirectoryNoting(dir, now: now, inside: root).days
+    }
+
+    /// `parseDirectory`, plus the newest date among the days it left out for being dated past the
+    /// limit (nil when none was), so a consumer that writes a run log can say it left a day out.
+    static func parseDirectoryNoting(
+        _ dir: URL, now: Date, inside root: URL? = nil
+    ) -> (days: [DailySummary], later: String?) {
         guard let files = FileManager.snapshotFolderEntries(
             in: dir, includingPropertiesForKeys: nil, options: []
-        ) else { return [] }
+        ) else { return ([], nil) }
 
         // A peer can write a future-dated summary; it must not stay "newest" for years.
         let tomorrow = dateFormatter.string(from: now.addingTimeInterval(CloudStorage.futureStampLimit))
@@ -1152,9 +1160,11 @@ struct SummaryJSONParser {
                     return nil
                 }
             }
-            .filter { $0.date <= tomorrow }
-            .sorted { $0.date < $1.date }
-
-        return summaries
+        let later = summaries.map(\.date).filter { $0 > tomorrow }.max()
+        if let later {
+            AppLogger.collect.warning(
+                "SummaryJSONParser: leaving out a summary dated \(later, privacy: .private)")
+        }
+        return (summaries.filter { $0.date <= tomorrow }.sorted { $0.date < $1.date }, later)
     }
 }

@@ -162,19 +162,25 @@ enum ScheduledRunSignals {
     /// The run-log line for a stored day dated after `today`, nil when there is none: a clock
     /// that ran ahead on the machine that wrote it, or a file put there, left out of the alerts
     /// and the digest, so it is not found by their silence. `consumer` is the one leaving it out.
+    /// `beyondLimit` is the newest day the reader dropped as dated past the 26 h limit
+    /// (`TrendStore.readSummariesNoting`), which is no longer among `summaries`.
     static func laterDayNote(
-        in summaries: [DailySummary], today: String, by consumer: String
+        in summaries: [DailySummary], today: String, by consumer: String,
+        beyondLimit: String? = nil
     ) -> String? {
-        guard let later = summaries.last, later.date > today else { return nil }
-        return "[warn] a stored summary is dated \(later.date), after today (\(today)); "
+        let date = [summaries.last?.date, beyondLimit].compactMap { $0 }.max()
+        guard let date, date > today else { return nil }
+        return "[warn] a stored summary is dated \(date), after today (\(today)); "
             + "\(consumer) leaves it out"
     }
 
     private static func reportLaterDay(
         in summaries: [DailySummary], today: String, by consumer: String,
-        recorder: ScheduledRunRecorder?
+        beyondLimit: String?, recorder: ScheduledRunRecorder?
     ) {
-        guard let note = laterDayNote(in: summaries, today: today, by: consumer) else { return }
+        guard let note = laterDayNote(
+            in: summaries, today: today, by: consumer, beyondLimit: beyondLimit
+        ) else { return }
         AppLogger.webhook.warning("\(note, privacy: .private)")
         recorder?.record(note)
     }
@@ -275,10 +281,12 @@ enum ScheduledRunSignals {
               notify.isUsable else { return }
         var changes: FleetChangeSummary?
         if notify.resolvedDetail == .full {
-            let summaries = TrendStore.readSummaries(profile: profile, now: now)
+            let read = TrendStore.readSummariesNoting(profile: profile, now: now)
+            let summaries = read.days
             let today = SummaryJSONParser.dateFormatter.string(from: now)
             reportLaterDay(
-                in: summaries, today: today, by: "the success digest", recorder: recorder)
+                in: summaries, today: today, by: "the success digest",
+                beyondLimit: read.later, recorder: recorder)
             changes = digestChanges(summaries: summaries, today: today)
         }
         let facts = successFacts(
@@ -514,10 +522,14 @@ enum ScheduledRunSignals {
         guard !rules.isEmpty,
               let notify = SharedConfigPin.effectiveNotify(configured, profile: profile)
         else { return }
-        let summaries = TrendStore.readSummaries(profile: profile, now: now)
-        guard let newest = summaries.last else { return }
+        let read = TrendStore.readSummariesNoting(profile: profile, now: now)
+        let summaries = read.days
         let today = SummaryJSONParser.dateFormatter.string(from: now)
-        reportLaterDay(in: summaries, today: today, by: "alert evaluation", recorder: recorder)
+        // Before the empty guard: a folder whose only day was dropped as too late is not silence.
+        reportLaterDay(
+            in: summaries, today: today, by: "alert evaluation",
+            beyondLimit: read.later, recorder: recorder)
+        guard let newest = summaries.last else { return }
         // Only evaluate a summary this run actually wrote today. A day that
         // produced no fresh summary (e.g. no source landed) leaves an older
         // newest-summary that would be carded as if it were today's — skip it.

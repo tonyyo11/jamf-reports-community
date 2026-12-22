@@ -296,17 +296,24 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// unavailable), with each day's patch figure on the device-weighted definition
     /// (`resolvingPatch`) and its stale counts under today's stale rule (`resolvingStale`). `nonisolated static` so it runs off the main actor.
     nonisolated static func readSummaries(profile: String, now: Date = Date()) -> [DailySummary] {
+        readSummariesNoting(profile: profile, now: now).days
+    }
+
+    /// `readSummaries`, plus the newest date of a day left out for being dated past the limit
+    /// (`SummaryJSONParser.parseDirectoryNoting`), for a caller that writes a run log.
+    nonisolated static func readSummariesNoting(
+        profile: String, now: Date = Date()
+    ) -> (days: [DailySummary], later: String?) {
         // Validate at the boundary — string-interpolating an unvalidated profile
         // into a path component is a traversal vector.
         guard let summariesDir = (try? WorkspacePaths.summariesDir(for: profile))
             ?? fallbackSummariesDir(for: profile) else {
-            return []
+            return ([], nil)
         }
-        let patched = resolvingPatch(
-            SummaryJSONParser.parseDirectory(
-                summariesDir, now: now, inside: WorkspacePaths.readRoot(for: summariesDir)),
-            profile: profile)
-        return resolvingStale(patched, profile: profile)
+        let read = SummaryJSONParser.parseDirectoryNoting(
+            summariesDir, now: now, inside: WorkspacePaths.readRoot(for: summariesDir))
+        let patched = resolvingPatch(read.days, profile: profile)
+        return (resolvingStale(patched, profile: profile), read.later)
     }
 
     /// True when the folder `readSummaries` reads lists at least one `summary_*.json`, without
