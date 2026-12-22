@@ -61,7 +61,7 @@ enum JamfCLIProbe {
         arguments: [String],
         timeout: TimeInterval
     ) -> Outcome {
-        let running = Running(executable: executable, arguments: arguments)
+        let running = Running(executable: executable, arguments: arguments, timeout: timeout)
         let exited = DispatchSemaphore(value: 0)
         if running.start(timeout: timeout, onExit: { exited.signal() }) == .launchFailed {
             return .launchFailed
@@ -88,7 +88,7 @@ enum JamfCLIProbe {
         arguments: [String],
         timeout: TimeInterval = defaultTimeout
     ) async -> Outcome {
-        let running = Running(executable: executable, arguments: arguments)
+        let running = Running(executable: executable, arguments: arguments, timeout: timeout)
         // A cancelled caller stops the child, as `CLIBridge.run` does.
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
@@ -116,11 +116,12 @@ enum JamfCLIProbe {
         private let executable: URL
         private let executableName: String
 
-        init(executable: URL, arguments: [String]) {
+        init(executable: URL, arguments: [String], timeout: TimeInterval) {
             self.executable = executable
             process.arguments = arguments
             // SF-10/B-13: minimal env for jamf-cli invocations.
-            process.environment = CLIBridge.environmentForJamfCLI()
+            process.environment = CLIBridge.limiting(
+                retriesFor: timeout, in: CLIBridge.environmentForJamfCLI())
             process.standardInput = FileHandle.nullDevice
             process.standardOutput = stdout
             process.standardError = stderr
