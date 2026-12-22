@@ -78,6 +78,20 @@ final class GlobalHealthBannerTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(headline.detail).contains("Nightly"))
     }
 
+    /// A linked-folder note drops out of the headline, so it does not move the button either.
+    func testALinkedFolderNoteLeavesTheReviewAction() {
+        let note = AutomationHealthIssue(
+            label: "a", displayName: "Managed Reports", kind: .warning,
+            expectedFire: nil, lastRunFinishedAt: nil, reason: "linked")
+
+        XCTAssertTrue(GlobalHealthBanner.reviewLeads(
+            freshness: [], sharedConfig: [], firstSightReview: ["output.output_dir"],
+            automationFolderRefused: false, attention: [], automation: [note]))
+        XCTAssertFalse(GlobalHealthBanner.reviewLeads(
+            freshness: [], sharedConfig: [], firstSightReview: ["output.output_dir"],
+            automationFolderRefused: false, attention: [], automation: [note, schedule("b")]))
+    }
+
     func testHealthyFleetShowsNothing() {
         XCTAssertNil(GlobalHealthBanner.headline(freshness: [], automation: []))
     }

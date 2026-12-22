@@ -251,6 +251,44 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         XCTAssertTrue(text.contains("as REDACTED_PROTECT_LOGIN"), text)
     }
 
+    /// jamf-cli names a login inside brackets or parentheses.
+    func testAShortLoginInBracketsOrParenthesesIsHidden() throws {
+        let text = try record(
+            [
+                "[error] [abc] token expired",
+                "[warn] protect (abc): 401",
+                "[info] (a collect) and [abcdef] stay",
+            ], config: threeCharacterAndLogWords)
+
+        XCTAssertTrue(text.contains("[REDACTED_PLATFORM_LOGIN] token expired"), text)
+        XCTAssertTrue(text.contains("(REDACTED_PLATFORM_LOGIN): 401"), text)
+        XCTAssertTrue(text.contains("(a collect) and [abcdef] stay"), text)
+    }
+
+    /// A login spelled like a marker leaves every marker, wherever it stands on the line, and
+    /// is still hidden where it is named.
+    func testALoginNamedLikeAMarkerLeavesTheMarkers() throws {
+        let text = try record(
+            [
+                "  [fail] Sheet: unexpected error",
+                "  [fatal] could not start",
+                "[info] asked (fail) with --include-profile=abc",
+            ],
+            config: """
+                profiles:
+                  jamf_pro: ws-name
+                  platform: abc
+                  protect: fail
+                  security_cloud: fatal
+
+                """)
+
+        XCTAssertTrue(text.contains("  [fail] Sheet"), text)
+        XCTAssertTrue(text.contains("  [fatal] could not start"), text)
+        XCTAssertTrue(text.contains("(REDACTED_PROTECT_LOGIN)"), text)
+        XCTAssertTrue(text.contains("--include-profile=REDACTED_PLATFORM_LOGIN"), text)
+    }
+
     func testAShortLoginIsHiddenAfterAColonToo() throws {
         let text = try record(
             ["[info] profile: abc", "[info] login: abc"],

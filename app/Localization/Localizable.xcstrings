@@ -168120,6 +168120,46 @@
         }
       }
     },
+    "The workspace folder is a link inside a shared folder, which a teammate could repoint; replace the link with a real folder, or change the workspaces folder in Settings > Workspace" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsbereichsordner ist ein Link in einem gemeinsamen Ordner, den ein Teammitglied umleiten könnte. Ersetzen Sie den Link durch einen echten Ordner, oder ändern Sie unter Einstellungen > Arbeitsbereich den Ordner der Arbeitsbereiche"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta del espacio de trabajo es un enlace dentro de una carpeta compartida que otra persona del equipo podría redirigir; sustituya el enlace por una carpeta real o cambie la carpeta de espacios de trabajo en Ajustes > Espacio de trabajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier de l’espace de travail est un lien dans un dossier partagé qu’un membre de l’équipe pourrait rediriger ; remplacez le lien par un vrai dossier, ou changez le dossier des espaces de travail dans Réglages > Espace de travail"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella dello spazio di lavoro è un link in una cartella condivisa che un membro del team potrebbe reindirizzare; sostituisci il link con una cartella reale o cambia la cartella degli spazi di lavoro in Impostazioni > Spazio di lavoro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースフォルダは共有フォルダ内のリンクで、チームの別の人がリンク先を変更できます。リンクを実際のフォルダに置き換えるか、設定 > ワークスペースでワークスペースのフォルダを変更してください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta do espaço de trabalho é um link dentro de uma pasta compartilhada que alguém da equipe poderia redirecionar; substitua o link por uma pasta real ou altere a pasta dos espaços de trabalho em Ajustes > Espaço de trabalho"
+          }
+        }
+      }
+    },
     "The workspace folder was not found." : {
       "localizations" : {
         "de" : {
@@ -168414,6 +168454,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A pasta dos espaços de trabalho é um link"
+          }
+        }
+      }
+    },
+    "The workspaces folder is a link into shared storage, which a teammate could repoint; point Settings > Workspace at the folder it leads to" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner der Arbeitsbereiche ist ein Link in gemeinsamen Speicher, den ein Teammitglied umleiten könnte. Wählen Sie unter Einstellungen > Arbeitsbereich den Ordner, zu dem er führt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta de espacios de trabajo es un enlace al almacenamiento compartido que otra persona del equipo podría redirigir; indique en Ajustes > Espacio de trabajo la carpeta a la que lleva"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier des espaces de travail est un lien vers un stockage partagé qu’un membre de l’équipe pourrait rediriger ; dans Réglages > Espace de travail, choisissez le dossier vers lequel il mène"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella degli spazi di lavoro è un link all’archiviazione condivisa che un membro del team potrebbe reindirizzare; in Impostazioni > Spazio di lavoro indica la cartella a cui porta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースのフォルダは共有ストレージへのリンクで、チームの別の人がリンク先を変更できます。設定 > ワークスペースでリンク先のフォルダを指定してください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta dos espaços de trabalho é um link para o armazenamento compartilhado que alguém da equipe poderia redirecionar; em Ajustes > Espaço de trabalho, indique a pasta para a qual ele leva"
           }
         }
       }

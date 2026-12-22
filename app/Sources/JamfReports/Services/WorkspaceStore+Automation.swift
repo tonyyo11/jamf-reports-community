@@ -96,7 +96,7 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
                 Localization.relative($0)
             } ?? L("on schedule")
             let overdue = L("Should have run \(when) — \(last).")
-            return reason.map { "\(overdue) \($0)" } ?? overdue
+            return reason.map { "\(overdue) \(LShown($0))" } ?? overdue
         case .failing:
             // Name the CAUSE when the run recorded one, else what its exit code says (#213: the
             // row could previously only ever say "reported failure", leaving the operator with
@@ -107,7 +107,7 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
                 ?? L("Last run reported failure — \(last).")
             return withRerunHint(cause)
         case .warning:
-            return reason ?? ""
+            return reason.map(LShown) ?? ""
         case .tickerDisabled:
             return L("Scheduled runs are paused until \"Allow in the Background\" is turned on for JamfReports in Login Items.")
         }

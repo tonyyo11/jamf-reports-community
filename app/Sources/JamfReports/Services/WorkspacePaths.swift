@@ -631,20 +631,26 @@ enum WorkspacePaths {
 
     /// `linkedRunWarning` for a writer that has the workspace's folder and not its profile.
     static func linkedRunWarning(workspace: URL) -> String? {
-        if isLinkedSharedFolder(workspace) {
-            return "The workspace folder is a link inside a shared folder, which a teammate could "
-                + "repoint; replace the link with a real folder, or change the workspaces folder "
-                + "in Settings > Workspace"
-        }
+        if isLinkedSharedFolder(workspace) { return linkedWorkspaceWarningText }
         return linkedRootWarning(under: workspace.deletingLastPathComponent())
     }
 
     /// The same for the workspaces folder alone, under which a multi schedule writes.
     static func linkedRootWarning(under root: URL = ProfileService.workspacesRoot()) -> String? {
         guard ConfigService.linkedWorkspacesFolderEnd(under: root) != nil else { return nil }
-        return "The workspaces folder is a link into shared storage, which a teammate could "
-            + "repoint; point Settings > Workspace at the folder it leads to"
+        return linkedRootWarningText
     }
+
+    // English in logs and records; the health card shows them in the app's language (`LShown`).
+    private static let linkedWorkspaceWarningText = LK("""
+        The workspace folder is a link inside a shared folder, which a teammate could repoint; \
+        replace the link with a real folder, or change the workspaces folder in Settings > \
+        Workspace
+        """)
+    private static let linkedRootWarningText = LK("""
+        The workspaces folder is a link into shared storage, which a teammate could repoint; \
+        point Settings > Workspace at the folder it leads to
+        """)
 
     /// A workspace folder that is a link inside a shared folder. A folder on a local external
     /// disk is not shared (`sharedForLinkRefusal`, as for the workspaces folder).

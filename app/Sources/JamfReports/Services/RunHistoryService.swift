@@ -83,9 +83,13 @@ enum RunHistoryService {
     // MARK: - Load log
 
     /// Read `url` into classified log lines, capping at 5 MB (tail for larger files).
-    /// Validates that the resolved path is inside `~/Jamf-Reports/<profile>/automation/logs/`.
+    /// Validates that the resolved path is inside `~/Jamf-Reports/<profile>/automation/logs/`,
+    /// or the logs folder a linked workspace leads to. A refusal reads as one line saying the
+    /// log was not read, never as an empty log.
     static func loadLog(_ url: URL) -> [CLIBridge.LogLine] {
-        guard isInsideLogsDir(url) else { return [] }
+        let unread = [CLIBridge.LogLine(
+            timestamp: Date(), level: .warn, text: "[warn] this log could not be read")]
+        guard isInsideLogsDir(url) else { return unread }
 
         // A link or FIFO planted at the log's name is refused; `isInsideLogsDir` has already
         // judged where the name leads.
@@ -103,9 +107,7 @@ enum RunHistoryService {
                     String(data: read, encoding: .utf8)
                         ?? String(data: read, encoding: .isoLatin1) ?? "")
             })
-        else {
-            return [.init(timestamp: Date(), level: .warn, text: "[warn] this log could not be read")]
-        }
+        else { return unread }
 
         var lines: [CLIBridge.LogLine] = []
         if truncated {
@@ -145,6 +147,19 @@ enum RunHistoryService {
                 && ProfileName.name(fromPathComponent: parts[0]).map(ProfileService.isValid) == true
                 && parts[1] == "automation"
                 && parts[2] == "logs"
+        } || roots.contains { isInLinkedWorkspaceLogs(resolved, under: $0) }
+    }
+
+    /// A workspace folder that is a link lists its logs where the link leads, outside `root`.
+    /// Only that link is followed: a linked `automation` or `logs` folder resolves elsewhere.
+    private static func isInLinkedWorkspaceLogs(_ resolved: URL, under root: URL) -> Bool {
+        let folder = resolved.deletingLastPathComponent().path
+        let workspaces = (try? ProfileService.rootEntries(of: root)) ?? []
+        return workspaces.contains { workspace in
+            ProfileName.name(fromPathComponent: workspace.lastPathComponent)
+                .map(ProfileService.isValid) == true
+                && workspace.resolvingSymlinksInPath()
+                    .appendingPathComponent("automation/logs").path == folder
         }
     }
 

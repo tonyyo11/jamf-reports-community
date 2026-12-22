@@ -82,8 +82,12 @@ final class AnyProfileNameTests: XCTestCase {
                 .write(to: logs.appendingPathComponent("run.log"))
         }
         let log = "automation/logs/run.log"
-        XCTAssertFalse(RunHistoryService.loadLog(workspace.appendingPathComponent(log)).isEmpty)
-        XCTAssertTrue(RunHistoryService.loadLog(stray.appendingPathComponent(log)).isEmpty)
+        XCTAssertEqual(
+            RunHistoryService.loadLog(workspace.appendingPathComponent(log)).first?.text,
+            "[ok] collected")
+        XCTAssertEqual(
+            RunHistoryService.loadLog(stray.appendingPathComponent(log)).map(\.text),
+            ["[warn] this log could not be read"])
     }
 
     /// The Devices screen reads jamf-cli inventory from an encoded workspace folder.

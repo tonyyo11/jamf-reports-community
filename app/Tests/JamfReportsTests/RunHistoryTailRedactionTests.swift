@@ -47,6 +47,33 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         return logs.appendingPathComponent(name)
     }
 
+    /// A linked workspace folder lists the path the link leads to, outside the workspaces root;
+    /// its log reads like any other, and a linked logs folder inside it still does not.
+    func testALinkedWorkspacesLogReads() throws {
+        let elsewhere = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-linked-logs-\(UUID().uuidString)", isDirectory: true)
+        let logs = elsewhere.appendingPathComponent("automation/logs", isDirectory: true)
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: elsewhere) }
+        try FileManager.default.createSymbolicLink(
+            at: root.appendingPathComponent("linked"), withDestinationURL: elsewhere)
+        let log = logs.appendingPathComponent("a.log")
+        try Data("[info] here\n".utf8).write(to: log)
+
+        XCTAssertEqual(
+            RunHistoryService.loadLog(log.resolvingSymlinksInPath()).map(\.text), ["[info] here"])
+
+        let outside = elsewhere.appendingPathComponent("other", isDirectory: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        try Data("[info] not ours\n".utf8).write(to: outside.appendingPathComponent("b.log"))
+        try FileManager.default.removeItem(at: logs)
+        try FileManager.default.createSymbolicLink(at: logs, withDestinationURL: outside)
+
+        XCTAssertEqual(
+            RunHistoryService.loadLog(logs.appendingPathComponent("b.log")).map(\.text),
+            ["[warn] this log could not be read"], "nothing from there, and it says so")
+    }
+
     func testALogThatCannotBeReadSaysSo() throws {
         let file = try log("locked.log")
         try Data("[info] started\n".utf8).write(to: file)
@@ -165,7 +192,7 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         try Data((filler + "\nlast\n").utf8).write(to: file)
 
         var decodes = false
-        _ = try BoundedFile.redactedTail(file, limit: 100) { read in
+        _ = try BoundedFile.redactedTail(file, limit: 101) { read in
             decodes = String(data: read, encoding: .utf8) != nil
             return String(decoding: read, as: UTF8.self)
         }

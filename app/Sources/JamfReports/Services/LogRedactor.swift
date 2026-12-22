@@ -283,7 +283,7 @@ enum LogRedactor {
     /// Words run logs and their markers are made of; a workspace or host named one is not masked.
     static let commonLogWords: Set<String> = [
         "test", "demo", "dummy", "prod", "partial", "warn", "error", "info", "skip", "plan",
-        "fail", "ok",
+        "fail", "fatal", "debug", "ok",
         // The words most `[info]`, `[warn]` and `[partial]` lines are made of.
         "report", "reports", "failed", "failure", "collect", "collecting", "backup", "snapshot",
         // `config` ends its line: CLIHelpContractTests reads a line with a jamf-cli command word
