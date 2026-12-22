@@ -200,7 +200,8 @@ extension TrendStore {
         let computers = rule.needsComputers || expected.values.contains { $0.rule.needsComputers }
             ? datedSnapshots(acrossSpellingsOf: "computers", in: dataDir) : []
         let store = StaleAgesStore(dataDir: dataDir)
-        store.keepOnly(snapshotNames: Set(snapshots.map(\.url.lastPathComponent)))
+        store.keepOnly(
+            snapshotPaths: Set(snapshots.map { StaleAgesStore.relativePath($0.url, in: dataDir) }))
         let started = Date()
         var outOfTime = false
         func ages(_ snapshot: (url: URL, date: Date), under rule: StaleRule, at instant: Date)
@@ -212,7 +213,7 @@ extension TrendStore {
             if rule.needsComputers, computersFile == nil { return nil }
             func keyed(_ version: Int?) -> String {
                 StaleAgesStore.key(
-                    snapshot.url, computers: computersFile?.url, basis: rule.basis,
+                    snapshot.url, computers: computersFile?.url, basis: rule.basis, in: dataDir,
                     at: instant == snapshot.date ? nil : instant, version: version)
             }
             let key = keyed(StaleAgesStore.version)
@@ -332,11 +333,14 @@ extension TrendStore {
 /// can never be used (undecodable or over the read limit), which is not retried. A read that
 /// failed is not recorded. Counts only, never a device.
 final class StaleAgesStore: @unchecked Sendable {
-    /// What a measurement holds: 2 added the active overlays. An entry under another version
-    /// is not read as current; a change to `StaleAgeCounts` that old entries cannot answer
-    /// bumps it. The unversioned key (`version: nil`) is the one before versions began and is
-    /// the only older key a load still reads, so the next bump names its own predecessor.
-    static let version = 2
+    /// What a measurement holds: 2 added the active overlays, 3 keyed a file by its path under
+    /// the data folder, not its name. An entry under another version is not read as current and
+    /// a load forgets it (`keepOnly`); a change to `StaleAgeCounts` that old entries cannot
+    /// answer bumps it. The unversioned key (`version: nil`) is the one before versions began
+    /// and is the only older key a load still reads, so the next bump names its own predecessor.
+    /// An entry of either older key for a file in a kind folder names it by its name alone, so it
+    /// matches no key now and the day is measured again once.
+    static let version = 3
 
     private static let memory = Mutex<[String: [String: StaleAgeCounts?]]>([:])
     private let file: URL
@@ -366,14 +370,22 @@ final class StaleAgesStore: @unchecked Sendable {
         }
     }
 
+    /// `url`'s path under `dataDir` (its own full path when it is not under it): a nested
+    /// snapshot and a flat one of the same name are two files, so two keys.
+    static func relativePath(_ url: URL, in dataDir: URL) -> String {
+        let base = dataDir.resolvingSymlinksInPath().standardizedFileURL.path + "/"
+        let path = url.resolvingSymlinksInPath().standardizedFileURL.path
+        return path.hasPrefix(base) ? String(path.dropFirst(base.count)) : path
+    }
+
     static func key(
-        _ snapshot: URL, computers: URL?, basis: [StaleBasis], at instant: Date? = nil,
-        version: Int? = StaleAgesStore.version
+        _ snapshot: URL, computers: URL?, basis: [StaleBasis], in dataDir: URL,
+        at instant: Date? = nil, version: Int? = StaleAgesStore.version
     ) -> String {
         func part(_ url: URL?) -> String {
             guard let url else { return "" }
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1
-            return "\(url.lastPathComponent):\(size)"
+            return "\(relativePath(url, in: dataDir)):\(size)"
         }
         // A measurement at another instant than the snapshot's stamp is its own entry.
         let when = instant.map { "|@\(Int($0.timeIntervalSince1970))" } ?? ""
@@ -384,17 +396,31 @@ final class StaleAgesStore: @unchecked Sendable {
 
     func entry(_ key: String) -> StaleAgeCounts?? { entries[key] }
 
-    /// Forgets the entries of snapshots that are gone (retention moved them), so the file
-    /// holds at most one entry per kept snapshot and basis.
-    func keepOnly(snapshotNames names: Set<String>) {
-        keptNames = names
-        let kept = entries.filter { key, _ in
-            names.contains(String(key.prefix { $0 != ":" }))
-        }
+    /// Forgets the entries of snapshots that are gone (retention moved them) and those of an
+    /// earlier version, which name a file by its name alone, so the file holds at most one
+    /// entry per kept snapshot and basis.
+    func keepOnly(snapshotPaths paths: Set<String>) {
+        keptNames = paths
+        let kept = entries.filter { key, _ in Self.retains(key, paths: paths) }
         if kept.count != entries.count {
             entries = kept
             changed = true
         }
+    }
+
+    /// A key of a kept snapshot that no earlier version wrote: the file and the process's memory
+    /// both drop the rest.
+    private static func retains(_ key: String, paths: Set<String>) -> Bool {
+        paths.contains(String(key.prefix { $0 != ":" })) && !isOfEarlierVersion(key)
+    }
+
+    /// A key that carries a version tag below the current one. The unversioned key carries none
+    /// and is read as before.
+    private static func isOfEarlierVersion(_ key: String) -> Bool {
+        guard let tag = key.split(separator: "|").first(where: {
+            $0.hasPrefix("v") && Int($0.dropFirst()) != nil
+        }) else { return false }
+        return (Int(tag.dropFirst()) ?? version) < version
     }
 
     func record(_ key: String, _ ages: StaleAgeCounts?) {
@@ -421,7 +447,7 @@ final class StaleAgesStore: @unchecked Sendable {
             for key in recorded { all[key] = entries[key] }
             for key in forgotten { all.removeValue(forKey: key) }
             if let keptNames {
-                all = all.filter { key, _ in keptNames.contains(String(key.prefix { $0 != ":" })) }
+                all = all.filter { key, _ in Self.retains(key, paths: keptNames) }
             }
             held[file.path] = all
             return all

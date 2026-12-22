@@ -852,6 +852,7 @@ versions in this repository map to git tags.
 - A refused packages, scripts, buildings or departments list is now said to be unread, where the report said there was nothing to clean up or that every Mac was unassigned.
 - A newest snapshot that is cut off or is not a list of rows is now named as not read in the report, its Needs attention line and the run log, where it read as no data. The same goes for the merged patch release dates.
 - A snapshot saved with an upper-case extension (`computers_20261201T060000.JSON`) is read by every report, chart and screen like any other snapshot, not skipped as if nothing was collected.
+- The stale-device history no longer reuses a measurement taken from a different file that has the same name and size, such as a copy that replaced one in another folder; it measures the file that is there.
 
 ## [2.12.0] - 2026-11-23
 
