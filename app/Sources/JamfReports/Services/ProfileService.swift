@@ -232,7 +232,7 @@ enum ProfileService {
 
     private static func discoverLocalProfiles(keeping active: Set<String>) -> [JamfCLIProfile] {
         let scheduleCounts = Dictionary(
-            grouping: ScheduleStore().load().filter { !$0.allWorkspaces }, by: \.workspace
+            grouping: ScheduleStore().loadOrEmpty().filter { !$0.allWorkspaces }, by: \.workspace
         ).mapValues(\.count)
 
         var profiles = discoverJamfCLIProfiles(scheduleCounts: scheduleCounts)

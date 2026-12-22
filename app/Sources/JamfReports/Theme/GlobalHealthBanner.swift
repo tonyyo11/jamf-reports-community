@@ -25,6 +25,8 @@ struct GlobalHealthBanner: View {
     var firstSightReviewKeys: [String] = []
     /// The active workspace's `automation` folder is a link (`AutomationStateFile`).
     var automationFolderRefused = false
+    /// Why schedules.json cannot be read, in the app's language; nil when it reads.
+    var scheduleStoreUnreadable: String?
     /// Opens the Automation screen, where the detail and the manual controls are.
     let onOpenAutomation: () -> Void
     /// Force-collects the tiers behind the freshness issues. Optional so a
@@ -54,7 +56,8 @@ struct GlobalHealthBanner: View {
             freshness: freshnessIssues, automation: automationIssues,
             sharedConfig: sharedConfigKeys, sharedConfigUnreadable: sharedConfigUnreadable,
             firstSightReview: firstSightReviewKeys,
-            automationFolderRefused: automationFolderRefused, attention: attentionItems
+            automationFolderRefused: automationFolderRefused,
+            scheduleStoreUnreadable: scheduleStoreUnreadable, attention: attentionItems
         ) {
             banner(
                 icon: headline.icon,
@@ -64,7 +67,9 @@ struct GlobalHealthBanner: View {
                 action: bannerAction(),
                 onDismiss: Self.attentionLeads(
                     freshness: freshnessIssues, sharedConfig: sharedConfigKeys,
-                    automationFolderRefused: automationFolderRefused, attention: attentionItems)
+                    automationFolderRefused: automationFolderRefused,
+                    scheduleStoreUnreadable: scheduleStoreUnreadable != nil,
+                    attention: attentionItems)
                     ? onDismissAttention : nil
             )
         }
@@ -76,7 +81,8 @@ struct GlobalHealthBanner: View {
         switch Self.primaryAction(
             freshness: freshnessIssues, canCollect: onCollectNow != nil,
             sharedConfig: sharedConfigKeys, firstSightReview: firstSightReviewKeys,
-            automationFolderRefused: automationFolderRefused, attention: attentionItems,
+            automationFolderRefused: automationFolderRefused,
+            scheduleStoreUnreadable: scheduleStoreUnreadable != nil, attention: attentionItems,
             automation: automationIssues
         ) {
         case .openBackups:
@@ -177,6 +183,7 @@ struct GlobalHealthBanner: View {
         sharedConfig: [String] = [],
         firstSightReview: [String] = [],
         automationFolderRefused: Bool = false,
+        scheduleStoreUnreadable: Bool = false,
         attention: [AttentionItem] = [],
         automation: [AutomationHealthIssue] = []
     ) -> PrimaryAction {
@@ -185,9 +192,15 @@ struct GlobalHealthBanner: View {
            !freshness.contains(where: { $0.kind == .failing }) {
             return .openConfigDoctor
         }
+        // The schedule list has no Doctor entry: Automation is where schedules are seen.
+        if scheduleStoreUnreadable, sharedConfig.isEmpty, !automationFolderRefused,
+           !freshness.contains(where: { $0.kind == .failing }) {
+            return .openAutomation
+        }
         if attentionLeads(
             freshness: freshness, sharedConfig: sharedConfig,
-            automationFolderRefused: automationFolderRefused, attention: attention),
+            automationFolderRefused: automationFolderRefused,
+            scheduleStoreUnreadable: scheduleStoreUnreadable, attention: attention),
            let top = attention.first {
             switch top.code.destination {
             case .automation: return .openAutomation
@@ -197,7 +210,8 @@ struct GlobalHealthBanner: View {
         }
         if reviewLeads(
             freshness: freshness, sharedConfig: sharedConfig, firstSightReview: firstSightReview,
-            automationFolderRefused: automationFolderRefused, attention: attention,
+            automationFolderRefused: automationFolderRefused,
+            scheduleStoreUnreadable: scheduleStoreUnreadable, attention: attention,
             automation: automation) {
             return .openConfigDoctor
         }
@@ -208,10 +222,11 @@ struct GlobalHealthBanner: View {
     /// Doctor-driven entries, above stale data.
     nonisolated static func attentionLeads(
         freshness: [DataFreshnessIssue], sharedConfig: [String],
-        automationFolderRefused: Bool, attention: [AttentionItem]
+        automationFolderRefused: Bool, scheduleStoreUnreadable: Bool = false,
+        attention: [AttentionItem]
     ) -> Bool {
         !attention.isEmpty && sharedConfig.isEmpty && !automationFolderRefused
-            && !freshness.contains { $0.kind == .failing }
+            && !scheduleStoreUnreadable && !freshness.contains { $0.kind == .failing }
     }
 
     /// Whether the first-sight review is the headline: it ranks below every other entry, since
@@ -220,11 +235,12 @@ struct GlobalHealthBanner: View {
     /// entry and any schedule issue outrank it.
     nonisolated static func reviewLeads(
         freshness: [DataFreshnessIssue], sharedConfig: [String], firstSightReview: [String],
-        automationFolderRefused: Bool, attention: [AttentionItem],
-        automation: [AutomationHealthIssue] = []
+        automationFolderRefused: Bool, scheduleStoreUnreadable: Bool = false,
+        attention: [AttentionItem], automation: [AutomationHealthIssue] = []
     ) -> Bool {
         !firstSightReview.isEmpty && sharedConfig.isEmpty && !automationFolderRefused
-            && attention.isEmpty && freshness.isEmpty && automation.isEmpty
+            && !scheduleStoreUnreadable && attention.isEmpty && freshness.isEmpty
+            && automation.isEmpty
     }
 
     /// The held keys' detail line, with the values waiting for review counted beside them.
@@ -267,6 +283,7 @@ struct GlobalHealthBanner: View {
         sharedConfigUnreadable: String? = nil,
         firstSightReview: [String] = [],
         automationFolderRefused: Bool = false,
+        scheduleStoreUnreadable: String? = nil,
         attention: [AttentionItem] = []
     ) -> Headline? {
         // A linked-folder note is neither a late run nor a failed one.
@@ -313,6 +330,19 @@ struct GlobalHealthBanner: View {
                 tone: .warn,
                 text: L("The automation folder is a link"),
                 detail: L("Alert records are kept on this Mac; Run History is not written until the link is removed")
+            )
+        }
+        // Hand-built schedules do not run and the background item is left as it is until the
+        // file reads: the same weight as a linked automation folder.
+        if let scheduleStoreUnreadable {
+            return Headline(
+                icon: "calendar.badge.exclamationmark",
+                tone: .warn,
+                text: L("schedules.json could not be read"),
+                detail: L("""
+                    \(scheduleStoreUnreadable) Until it reads, hand-built schedules do not run \
+                    and the background item is left as it is.
+                    """)
             )
         }
         // A warning a run logged that the admin has to fix: below what stops runs, above
@@ -502,6 +532,28 @@ private extension AttentionItem {
             + "wieder her, oder verwenden Sie in Konfiguration „Standardkonfiguration "
             + "wiederherstellen…“.",
         onOpenAutomation: {}, onOpenConfigDoctor: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("schedules.json could not be read") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [], isRemediating: false,
+        scheduleStoreUnreadable: ScheduleStore.ReadFailure(failure: nil).errorDescription,
+        onOpenAutomation: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// The longest reason, in German for its length (a preview shows English).
+#Preview("schedules.json could not be read, German text") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [], isRemediating: false,
+        scheduleStoreUnreadable: "schedules.json ist größer, als die App liest, und wurde "
+            + "deshalb nicht gelesen. Stellen Sie eine Kopie der Datei wieder her.",
+        onOpenAutomation: {})
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)

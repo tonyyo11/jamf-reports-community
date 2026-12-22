@@ -54,20 +54,34 @@ enum TickerWakeCheck {
     }
 
     /// The line for the stored schedules and the policy: it warns only where a ticker is wanted.
+    /// A status read that does not answer within `seconds` warns whatever is wanted: the stamps
+    /// say nothing about a Login Items service that is not answering.
     static func text(
         registrar: any TickerRegistrar = SMAppServiceRegistrar(),
+        waitingUpTo seconds: TimeInterval = LoginItemsCall.limit,
         state: TickState = TickState.load(),
         storeURL: URL = ScheduleStore.defaultURL,
         blocked: Date? = TickLock.latestBlocked(),
         now: Date = Date(),
         policy: AutomationPolicy = AutomationPolicy.current()
     ) -> String {
+        // `schedules list` prints this line after its table: a Login Items call that never
+        // answers must not hold the command (`LoginItemsCall`).
+        guard let status = LoginItemsCall.run(within: seconds, { registrar.status }) else {
+            return "[warn] ticker: Login Items did not answer in \(Int(seconds)) s"
+        }
         let modified = (try? FileManager.default.attributesOfItem(atPath: storeURL.path))?[
             .modificationDate] as? Date
+        let stored: [ScheduleRecord]
+        do {
+            stored = try ScheduleStore(url: storeURL).read()
+        } catch {
+            return "[warn] ticker: \(status.rawValue); \(error.englishDescription)"
+        }
         let wants = WorkspaceStore.wantsTicker(
-            policy: policy, hasHandBuilt: !ScheduleStore(url: storeURL).load().isEmpty)
+            policy: policy, hasHandBuilt: !stored.isEmpty)
         return line(
-            status: registrar.status, state: state, storeModified: modified, now: now,
+            status: status, state: state, storeModified: modified, now: now,
             blocked: blocked, wantsTicker: wants)
     }
 }

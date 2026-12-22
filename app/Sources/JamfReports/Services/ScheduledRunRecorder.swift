@@ -174,7 +174,7 @@ final class ScheduledRunRecorder: Sendable {
         state.withLock { $0.handle = fh }
         Self.markRunInProgress(fh, label: label)
         record("[info] run started \(ISO8601Time.string(now)) for \(label)")
-        linkLine.map(append)
+        if let linkLine { _ = append(linkLine) }
     }
 
     /// For a main-actor caller: config.yaml is read off the actor, since it may be a file a
@@ -191,16 +191,22 @@ final class ScheduledRunRecorder: Sendable {
         AppLogger.event(.schedule, .error, "Run not recorded in Run History: \(reason)")
     }
 
-    /// Append one line to the per-run log. When the log handle is gone (already
-    /// closed by `finish`), emits one `AppLogger.schedule.warning` per recorder
-    /// instance so the loss is visible in Console.app.
+    /// Append one line to the per-run log. A line that cannot be written is logged once per
+    /// recorder (`recordWritten`) and the run goes on: a lost log line never costs the work.
     func record(_ text: String) {
-        // The run says it again through its own log stream; the record has it from the start.
-        guard text != linkLine else { return }
-        append(text)
+        _ = recordWritten(text)
     }
 
-    private func append(_ text: String) {
+    /// `record` that says whether the line reached the log, for a caller that stamps a day on
+    /// the strength of it. When the log handle is gone (already closed by `finish`), emits one
+    /// `AppLogger.schedule.warning` per recorder instance so the loss is visible in Console.app.
+    func recordWritten(_ text: String) -> Bool {
+        // The run says it again through its own log stream; the record has it from the start.
+        guard text != linkLine else { return true }
+        return append(text)
+    }
+
+    private func append(_ text: String) -> Bool {
         // One record is one line: jamf-cli error text rides in some lines, and a
         // newline inside it would forge a second entry for the reversed tail scan.
         let flat = text.replacingOccurrences(of: #"\p{Cc}"#, with: " ", options: .regularExpression)
@@ -210,7 +216,7 @@ final class ScheduledRunRecorder: Sendable {
         // The footer and the refusal line are read by their exact text.
         let kept = RunFooter.parse(shown) != nil || shown == Self.refusedLine
         let data = ((kept ? shown : logins.hiding(in: shown)) + "\n").data(using: .utf8)
-        state.withLock { state in
+        return state.withLock { state in
             guard let handle = state.handle else {
                 if !state.hasWarnedHandleGone {
                     state.hasWarnedHandleGone = true
@@ -218,10 +224,11 @@ final class ScheduledRunRecorder: Sendable {
                         "ScheduledRunRecorder: log handle gone for \(self.label, privacy: .private) — line dropped"
                     )
                 }
-                return
+                return false
             }
-            guard let data else { return }
-            Self.appendOrDrop(data, to: handle, label: label, warned: &state.hasWarnedWriteFailed)
+            guard let data else { return false }
+            return Self.appendOrDrop(
+                data, to: handle, label: label, warned: &state.hasWarnedWriteFailed)
         }
     }
 
@@ -243,11 +250,12 @@ final class ScheduledRunRecorder: Sendable {
         to handle: FileHandle,
         label: String,
         warned: inout Bool
-    ) {
+    ) -> Bool {
         do {
             try handle.write(contentsOf: data)
+            return true
         } catch {
-            guard !warned else { return }
+            guard !warned else { return false }
             warned = true
             AppLogger.schedule.warning(
                 """
@@ -255,6 +263,7 @@ final class ScheduledRunRecorder: Sendable {
                 — further lines dropped: \(error.englishDescription, privacy: .private)
                 """
             )
+            return false
         }
     }
 

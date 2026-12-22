@@ -243,6 +243,8 @@ final class WorkspaceStore {
     /// waits for its own step; it is read when that wait starts.
     var policyOperationsSince: Date?
     var policyOperationHoldLimit: TimeInterval = 60
+    /// How long a health pass waits for the Login Items status read before it stops.
+    var loginItemsReadLimit: TimeInterval = LoginItemsCall.limit
     /// What the last registration or unregistration of the background item acted on: whether
     /// the policy and the schedule store wanted it. False until one has answered, so a launch,
     /// a policy a screen wrote and has not applied, and leaving demo mode all read "nothing
@@ -638,7 +640,7 @@ final class WorkspaceStore {
         baseProfile: String?
     ) -> [Schedule] {
         let managed = ManagedAutomation.desiredSchedules(for: policy, baseProfile: baseProfile)
-        let handBuilt = store.load().map { $0.toSchedule() }
+        let handBuilt = store.loadOrEmpty().map { $0.toSchedule() }
             .sorted { ($0.launchAgentLabel ?? "") < ($1.launchAgentLabel ?? "") }
         return managed + handBuilt
     }
@@ -853,7 +855,7 @@ final class WorkspaceStore {
         // permanent, so data only a collect or backup writes keeps it too.
         guard !Self.workspaceHoldsCollectedData(profile: demoProfile) else { return nil }
         let store = ScheduleStore()
-        let all = store.load()
+        let all = store.loadOrEmpty()
         let kept = all.filter { $0.workspace != demoProfile }
         let removedAgents = all.count - kept.count
         if removedAgents > 0 {

@@ -17,10 +17,12 @@ extension DevicePageView {
         timeline = await reader.timeline(for: device.key, source: device.source, limit: limit)
     }
 
-    /// The workspace runs on a schedule, so the history build has later runs to finish in.
-    static func scheduled(_ workspace: WorkspaceStore) -> Bool {
+    /// The workspace runs on a schedule, so the history build has later runs to finish in; nil
+    /// before schedule health has been evaluated for it, and while the list cannot be read.
+    static func scheduled(_ workspace: WorkspaceStore) -> Bool? {
         let health = AutomationHealthModel.shared
-        return health.evaluatedProfile == workspace.profile && health.scheduleCovered
+        guard health.evaluatedProfile == workspace.profile else { return nil }
+        return health.scheduleCoveredIfKnown
     }
 
     @ViewBuilder func timelineSection(_ device: FleetDevice) -> some View {
@@ -28,7 +30,7 @@ extension DevicePageView {
             section(L("Timeline")) {
                 TimelineBody(
                     result: result, device: device, today: workspace.configState.staleRule,
-                    scheduled: workspace.demoMode || Self.scheduled(workspace),
+                    scheduled: workspace.demoMode ? true : Self.scheduled(workspace),
                     showAll: $showAllTimeline)
             }
         }
@@ -40,7 +42,7 @@ struct TimelineBody: View {
     let result: TimelineResult
     let device: FleetDevice
     let today: StaleRule
-    let scheduled: Bool
+    let scheduled: Bool?
     @Binding var showAll: Bool
 
     var body: some View {

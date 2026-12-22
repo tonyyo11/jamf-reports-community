@@ -86,21 +86,90 @@ final class ScheduleStoreTests: XCTestCase {
         XCTAssertNil(ScheduleRecord(schedule: sample(name: "")))
     }
 
-    func testStoreLoadsEmptyWhenFileMissingOrCorrupt() throws {
-        let url = try tempDir().appendingPathComponent("schedules.json")
-        XCTAssertEqual(ScheduleStore(url: url).load(), [])
+    /// Only a missing file is an empty store. A file that is there and cannot be read or
+    /// decoded is a failure, and reading it never moves it.
+    func testReadIsEmptyOnlyForAMissingFile() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        XCTAssertEqual(try ScheduleStore(url: url).read(), [])
+
         try Data("not json".utf8).write(to: url)
-        XCTAssertEqual(ScheduleStore(url: url).load(), [])
+        XCTAssertThrowsError(try ScheduleStore(url: url).read()) {
+            XCTAssertEqual(($0 as? ScheduleStore.ReadFailure)?.cause, .undecodable)
+        }
+        XCTAssertEqual(try Data(contentsOf: url), Data("not json".utf8), "left where it was")
+        XCTAssertEqual(ScheduleStore(url: url).loadOrEmpty(), [], "a screen shows none")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        XCTAssertThrowsError(try ScheduleStore(url: url).read()) {
+            XCTAssertEqual(($0 as? ScheduleStore.ReadFailure)?.cause, .unreadable)
+        }
+
+        try FileManager.default.removeItem(at: url)
+        try Data(repeating: 0x20, count: ScheduleStore.readLimit + 1).write(to: url)
+        XCTAssertThrowsError(try ScheduleStore(url: url).read()) {
+            XCTAssertEqual(($0 as? ScheduleStore.ReadFailure)?.cause, .unreadable)
+        }
     }
 
-    /// A corrupt file reads as empty, but the operator's only copy is kept: the
-    /// next save would otherwise replace it with just the new record.
+    /// A writer cannot start from what it could not read: the save would replace the file with
+    /// just the new record (an atomic write replaces a file whatever its permissions are).
+    /// The overdue digest leaves hand-built schedules out while the list cannot be read, and the
+    /// log says so; a missing or readable list is nothing to warn about.
+    func testTheDigestWarnsOnlyForAListThatCannotBeRead() throws {
+        let url = try tempDir().appendingPathComponent("schedules.json")
+        XCTAssertNil(overdueDigestListWarning(store: ScheduleStore(url: url)), "no file")
+        try ScheduleStore(url: url).upsert(try XCTUnwrap(ScheduleRecord(schedule: sample())))
+        XCTAssertNil(overdueDigestListWarning(store: ScheduleStore(url: url)), "reads")
+        try Data("not json".utf8).write(to: url)
+        let warning = try XCTUnwrap(overdueDigestListWarning(store: ScheduleStore(url: url)))
+        XCTAssertTrue(warning.hasPrefix("[warn] schedules.json cannot be read"), warning)
+        XCTAssertFalse(warning.contains(url.path), "no path")
+    }
+
+    func testWritersRefuseAFileThatCannotBeReadAndLeaveItAsItWas() throws {
+        let url = try tempDir().appendingPathComponent("schedules.json")
+        let store = ScheduleStore(url: url)
+        let record = try XCTUnwrap(ScheduleRecord(schedule: sample()))
+        try store.upsert(record)
+        let before = try Data(contentsOf: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o600], ofItemAtPath: url.path)
+        }
+
+        // The Schedules screen's save-failed alert shows `localizedDescription`.
+        XCTAssertThrowsError(try store.upsert(record)) {
+            XCTAssertEqual(($0 as? ScheduleStore.ReadFailure)?.cause, .unreadable)
+            XCTAssertEqual(
+                $0.localizedDescription,
+                "schedules.json could not be opened, so it was not read. "
+                    + "Restore a copy of the file.")
+            XCTAssertFalse($0.localizedDescription.contains(url.path), "no path")
+        }
+        XCTAssertThrowsError(try store.remove(label: record.label))
+        XCTAssertThrowsError(try store.retarget(from: "alpha", to: "beta", keepTargetIn: []))
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        XCTAssertEqual(try Data(contentsOf: url), before)
+    }
+
+    /// A corrupt file is the operator's only copy: a writer moves it aside before the save
+    /// can replace it, and starts from empty. A merge's retarget leaves it alone and throws.
     func testCorruptStoreIsMovedAsideBeforeTheNextSaveCanOverwriteIt() throws {
         let dir = try tempDir()
         let url = dir.appendingPathComponent("schedules.json")
         try Data("not json".utf8).write(to: url)
-        XCTAssertEqual(ScheduleStore(url: url).load(), [])
-        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertThrowsError(try ScheduleStore(url: url).retarget(
+            from: "alpha", to: "beta", keepTargetIn: []))
+        XCTAssertEqual(try Data(contentsOf: url), Data("not json".utf8), "retarget left it")
+
+        try ScheduleStore(url: url).upsert(try XCTUnwrap(ScheduleRecord(schedule: sample())))
+
+        XCTAssertEqual(try ScheduleStore(url: url).read().count, 1)
         let aside = try FileManager.default.contentsOfDirectory(atPath: dir.path)
             .filter { $0.hasPrefix("schedules.json.broken-") }
         XCTAssertEqual(aside.count, 1)
@@ -115,10 +184,10 @@ final class ScheduleStoreTests: XCTestCase {
         try store.upsert(a)
         a.enabled = false
         try store.upsert(a)
-        XCTAssertEqual(store.load().count, 1)
-        XCTAssertEqual(store.load().first?.enabled, false)
+        XCTAssertEqual(try store.read().count, 1)
+        XCTAssertEqual(try store.read().first?.enabled, false)
         try store.remove(label: a.label)
-        XCTAssertEqual(store.load(), [])
+        XCTAssertEqual(try store.read(), [])
         let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
         XCTAssertEqual((attrs[.posixPermissions] as? NSNumber)?.int16Value, 0o600)
     }
@@ -133,7 +202,7 @@ final class ScheduleStoreTests: XCTestCase {
         """
         let url = try tempDir().appendingPathComponent("schedules.json")
         try Data(json.utf8).write(to: url)
-        let schedules = ScheduleStore(url: url).load().map { $0.toSchedule() }
+        let schedules = try ScheduleStore(url: url).read().map { $0.toSchedule() }
         XCTAssertEqual(schedules.map(\.mode), [.jamfCLIFull, .jamfCLIFull])
         XCTAssertEqual(schedules.map(\.retiredCSVAssisted), [true, false])
         XCTAssertNil(Schedule.RunMode(rawValue: "csv-assisted"))
@@ -149,7 +218,7 @@ final class ScheduleStoreTests: XCTestCase {
         """
         let url = try tempDir().appendingPathComponent("schedules.json")
         try Data(json.utf8).write(to: url)
-        let records = ScheduleStore(url: url).load()
+        let records = try ScheduleStore(url: url).read()
         XCTAssertEqual(records.count, 1)
         XCTAssertEqual(records.first?.enabled, true)
         XCTAssertEqual(records.first?.allWorkspaces, false)

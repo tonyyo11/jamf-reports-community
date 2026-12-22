@@ -63,11 +63,49 @@ final class BootstrapTickerHeadlessTests: XCTestCase {
 
         XCTAssertLessThan(began.duration(to: .now), .seconds(5), "the read is bounded too")
     }
+
+    /// The line `schedules list` prints after its table reads the status too.
+    func testTheWakeCheckLineDoesNotWaitForAStatusThatNeverAnswers() {
+        let registrar = NeverAnsweringRegistrar(holdsStatus: true)
+        addTeardownBlock { registrar.release() }
+        let began = ContinuousClock.now
+
+        let text = TickerWakeCheck.text(registrar: registrar, waitingUpTo: 1)
+
+        XCTAssertLessThan(began.duration(to: .now), .seconds(5), "the read is bounded")
+        XCTAssertEqual(text, "[warn] ticker: Login Items did not answer in 1 s")
+    }
+
+    /// `schedules list` prints the line after its table: an unreadable store is named, where it
+    /// used to read as "nothing is scheduled" and stay silent.
+    func testTheWakeCheckLineNamesAStoreThatCannotBeRead() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-unreadable-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+
+        let text = TickerWakeCheck.text(
+            registrar: StubTickerRegistrar(status: .enabled), storeURL: url, blocked: nil,
+            policy: AutomationPolicy())
+
+        XCTAssertTrue(
+            text.hasPrefix("[warn] ticker: enabled; schedules.json is not a regular file"), text)
+    }
+
+    func testTheWakeCheckLineStillReportsAStatusThatAnswers() {
+        let text = TickerWakeCheck.text(
+            registrar: StubTickerRegistrar(status: .enabled), waitingUpTo: 5, state: TickState(),
+            storeURL: FileManager.default.temporaryDirectory
+                .appendingPathComponent("jrc-no-store-\(UUID().uuidString).json"),
+            blocked: nil, policy: AutomationPolicy())
+
+        XCTAssertTrue(text.hasPrefix("ticker: enabled"), text)
+    }
 }
 
 /// A Login Items call that does not answer until the test lets it go (bounded at 30 seconds,
 /// so a failed test cannot leave its thread here).
-private final class NeverAnsweringRegistrar: TickerRegistrar, @unchecked Sendable {
+final class NeverAnsweringRegistrar: TickerRegistrar, @unchecked Sendable {
     private let lock = NSLock()
     private var started = false
     private var open = false

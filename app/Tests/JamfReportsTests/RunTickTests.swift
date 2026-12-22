@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import JamfReports
 
@@ -36,6 +37,7 @@ final class RunTickTests: XCTestCase {
     }
 
     private func environment(
+        clock: @escaping @Sendable () -> Date? = { nil },
         heartbeatLimit: Duration = .seconds(60),
         perform: @escaping @Sendable (TickScheduler.DueRun) async -> ScheduleRunOutcome,
         exit: @escaping @Sendable (Int32) -> Void = { _ in }
@@ -53,7 +55,8 @@ final class RunTickTests: XCTestCase {
             blockedURL: root.appendingPathComponent(".tick.blocked"),
             stateURL: root.appendingPathComponent("tick-state.json"),
             markerDir: root.appendingPathComponent("run-now"), scheduleStore: store,
-            profiles: { [alpha, beta] }, policy: { AutomationPolicy() }, clock: { [now] in now },
+            profiles: { [alpha, beta] }, policy: { AutomationPolicy() },
+            clock: { [now] in clock() ?? now },
             summaryIsMissing: { _, _, _ in false }, perform: perform,
             heartbeatEvery: .milliseconds(10), heartbeatLimit: heartbeatLimit, exit: exit)
     }
@@ -272,6 +275,113 @@ final class RunTickTests: XCTestCase {
         XCTAssertTrue(AutomationPolicy.current().isManaged)
         XCTAssertFalse(TickEnvironment().policy().isManaged)
         XCTAssertFalse(TickEnvironment.storedPolicy().isManaged)
+    }
+
+    /// The schedules a Run now marker names are in the store. With the store unreadable they are
+    /// not in the list, and that must not read as "no schedule carries this marker".
+    func testAnUnreadableStoreKeepsTheRunNowMarkersAndRunsNothingHandBuilt() async throws {
+        let ran = Counter()
+        let env = try environment(perform: { run in
+            ran.add(run.schedule.launchAgentLabel ?? "")
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        try TickRunner.requestRunNow(label: label, dir: env.markerDir)
+        // A workspace with a config is one the record is written to.
+        try Data("jamf_cli:\n  profile: alpha\n".utf8).write(to: root
+            .appendingPathComponent("Jamf-Reports/alpha/config.yaml"))
+        let url = env.scheduleStore.url
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o600], ofItemAtPath: url.path)
+        }
+
+        let exit = await runTick(arguments: ["--tick"], environment: env)
+
+        XCTAssertEqual(exit, 0)
+        XCTAssertTrue(ran.values.isEmpty)
+        XCTAssertEqual(TickRunner.pendingRunNowLabels(dir: env.markerDir), [label])
+        let run = try XCTUnwrap(RunHistoryService.list(profile: "alpha").first)
+        XCTAssertEqual(run.name, "Background item")
+        let text = RunHistoryService.loadLog(run.logURL).map(\.text)
+        XCTAssertTrue(text.contains { $0.hasPrefix("[error] tick: schedules.json cannot be read") },
+                      "\(text)")
+        XCTAssertFalse(text.contains { $0.contains(url.path) }, "no path in the record")
+    }
+
+    /// A Run now for a hand-built schedule whose store cannot be read runs nothing, so it is not
+    /// an exit 0: the Schedules screen prints that code as the run's result.
+    func testARunNowOfAHandBuiltScheduleFailsWhileTheStoreIsUnreadable() async throws {
+        let ran = Counter()
+        let env = try environment(perform: { run in
+            ran.add(run.schedule.launchAgentLabel ?? "")
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        try TickRunner.requestRunNow(label: label, dir: env.markerDir)
+        let url = env.scheduleStore.url
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o600], ofItemAtPath: url.path)
+        }
+
+        let exit = await runTick(arguments: ["--tick", "--now", label], environment: env)
+
+        XCTAssertEqual(exit, 1)
+        XCTAssertTrue(ran.values.isEmpty)
+        XCTAssertEqual(TickRunner.pendingRunNowLabels(dir: env.markerDir), [label])
+    }
+
+    /// A store that stays unreadable overnight: the background item wakes every five minutes, and
+    /// each wake finds it unreadable. Run History, the schedules' status pills and the webhook
+    /// are what a repeated failure could fill, so each is read after the wakes.
+    func testAnUnreadableStoreAcrossWakesFillsNothingAndSendsNoCard() async throws {
+        WebhookCapture.start()
+        addTeardownBlock { WebhookCapture.stop() }
+        let wake = Mutex(now)
+        let env = try environment(clock: { wake.withLock { $0 } }, perform: { _ in
+            ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        for name in ["alpha", "beta"] {
+            try Data(("jamf_cli:\n  profile: \(name)\nnotify:\n  enabled: true\n"
+                + "  provider: teams\n  url: \"\(WebhookCapture.webhookURL)\"\n").utf8)
+                .write(to: root.appendingPathComponent("Jamf-Reports/\(name)/config.yaml"))
+        }
+        let url = env.scheduleStore.url
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o600], ofItemAtPath: url.path)
+        }
+
+        for step in 0..<12 {
+            wake.withLock { $0 = now.addingTimeInterval(Double(step) * 300) }
+            let exit = await runTick(arguments: ["--tick"], environment: env)
+            XCTAssertEqual(exit, 0)
+        }
+        for name in ["alpha", "beta"] {
+            // The day stamp is this Mac's: a workspace on shared storage carries none, or one
+            // Mac's stamp would silence every other Mac's record.
+            let automation = root.appendingPathComponent("Jamf-Reports/\(name)/automation").path
+            XCTAssertFalse(
+                ((try? FileManager.default.contentsOfDirectory(atPath: automation)) ?? [])
+                    .contains { $0.contains("tick-store-unreadable") },
+                "\(name): no stamp in the workspace")
+            XCTAssertEqual(RunHistoryService.list(profile: name).count, 1,
+                           "\(name): one record for the day, not one per wake")
+            XCTAssertEqual(
+                Set(RunHistoryService.newestFinishedRuns(profile: name).keys),
+                [AutomationHealth.tickerLabel], "\(name): no schedule's status is touched")
+        }
+        XCTAssertTrue(WebhookCapture.posted.isEmpty, "\(WebhookCapture.posted)")
+
+        // The next day is a new day: one more record, and no more.
+        for step in 0..<3 {
+            wake.withLock { $0 = now.addingTimeInterval(86_400 + Double(step) * 300) }
+            _ = await runTick(arguments: ["--tick"], environment: env)
+        }
+        XCTAssertEqual(RunHistoryService.list(profile: "alpha").count, 2)
+        XCTAssertTrue(WebhookCapture.posted.isEmpty, "\(WebhookCapture.posted)")
     }
 
     func testAHeldLockExitsQueuedKeepsTheMarkerAndRunsNothing() async throws {

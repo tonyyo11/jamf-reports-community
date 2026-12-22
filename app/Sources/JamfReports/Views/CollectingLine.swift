@@ -95,17 +95,18 @@ struct CollectingLine: View {
             collecting: workspace.isCollectInFlight(for: workspace.profile)
                 || signals.lockHeld || isCollecting,
             evaluatedProfile: model.evaluatedProfile, issues: model.issues,
-            scheduleCovered: model.scheduleCovered, nextDue: model.nextScheduledRun,
+            scheduleCovered: model.scheduleCoveredIfKnown, nextDue: model.nextScheduledRun,
             canOpenAutomation: IssuesBlockText.reachable(
                 .schedules, visibility: visibility, omit: []))
     }
 
     /// Schedule health is another workspace's until it has been evaluated for this one; a
-    /// positive claim ("on schedule") never rests on that.
+    /// positive claim ("on schedule") never rests on that, and nor does "no schedule" rest on a
+    /// schedule list that could not be read (`scheduleCovered` nil).
     static func inputs(
         health: OverviewHealth?, signals: CollectingSignals, profile: String, demo: Bool,
         collecting: Bool, evaluatedProfile: String?, issues: [AutomationHealthIssue],
-        scheduleCovered: Bool, nextDue: Date?, canOpenAutomation: Bool
+        scheduleCovered: Bool?, nextDue: Date?, canOpenAutomation: Bool
     ) -> CollectingStatus.Inputs {
         let own = evaluatedProfile == profile
         return CollectingStatus.Inputs(

@@ -28,7 +28,7 @@ final class WorkspaceKeyedStoresTests: XCTestCase {
               "mode":"snapshot-only","schedule":"Mon 07:00","enabled":true}]
             """.utf8).write(to: url)
         let store = ScheduleStore(url: url)
-        let records = store.load()
+        let records = try store.read()
 
         XCTAssertEqual(records.map(\.workspace), ["acme prod", ""])
         XCTAssertEqual(records.map(\.allWorkspaces), [false, true])
@@ -41,7 +41,7 @@ final class WorkspaceKeyedStoresTests: XCTestCase {
             XCTAssertTrue(written.contains(key), key)
         }
         XCTAssertFalse(written.contains("orkspace"), written)
-        XCTAssertEqual(store.load().map(\.workspace), ["acme prod", ""])
+        XCTAssertEqual(try store.read().map(\.workspace), ["acme prod", ""])
     }
 
     func testA211PolicyDecodesToTheSameExclusionsAndGroupsAndKeepsItsKeys() throws {

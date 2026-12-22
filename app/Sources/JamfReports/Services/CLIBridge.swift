@@ -2509,6 +2509,7 @@ try await ReportEngine.inventoryCSV(
         let plan = ProBackup.plan(
             setting: setting, place: place, decodeFailure: decodeFailure,
             hasScheduledHistory: { BackupMaintenance.hasScheduledJamfProBackup(profile: profile) },
+            scheduleListUnreadable: { (try? ScheduleStore().read()) == nil },
             graceRunsUsed: { ProBackupGrace.used(profile: profile) })
         return (plan, place, decodeFailure)
     }

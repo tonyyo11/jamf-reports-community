@@ -166,13 +166,15 @@ struct SchoolOverviewView: View {
         let connected = !workspace.profiles.isEmpty
         let format = percentFormat
         guard let (
-            loaded, scheduled, reported, scanOff, built, changed, choices
+            loaded, scheduled, scheduleUnknown, reported, scanOff, built, changed, choices
         ) = await ScreenLoad.paint(
             stillCurrent: { source == dataSource },
             read: {
                 let loaded = SchoolFleetService.load(profile: profile)
                 let scanOff = ReportEngine.schoolScanTurnedOff(profile: profile)
-                let hasAgent = ScheduleStore().load().map { $0.toSchedule() }
+                // A list that cannot be read says nothing about hand-built schedules: not "none".
+                let stored = ScheduleStore().readLogged()
+                let hasAgent = (stored ?? []).map { $0.toSchedule() }
                     .contains { $0.profile == profile }
                 let policy = AutomationPolicy.current()
                 let scheduled = scheduleCovered(
@@ -183,7 +185,8 @@ struct SchoolOverviewView: View {
                 let built = PlatformOverview.build(summaries)
                 let changed = OverviewChanges.build(summaries: summaries, format: format)
                 let choices = TrendPlatforms.lensChoices(TrendPlatforms.ordered(summaries))
-                return (loaded, scheduled, reported, scanOff, built, changed, choices)
+                return (loaded, scheduled, stored == nil && !scheduled, reported, scanOff, built,
+                        changed, choices)
             }
         ) else { return }
         snapshot = loaded
@@ -195,7 +198,7 @@ struct SchoolOverviewView: View {
         workspace.revalidateLens(platforms: choices, for: profile)
         checklist = .buildSchool(
             connected: connected, collected: loaded.isDetected,
-            scheduled: scheduled, reported: reported)
+            scheduled: scheduled, scheduleUnknown: scheduleUnknown, reported: reported)
         loadedSource = source
     }
 

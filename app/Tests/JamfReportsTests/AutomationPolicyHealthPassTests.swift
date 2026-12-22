@@ -42,6 +42,9 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
             try? FileManager.default.removeItem(at: root)
             AutomationHealthModel.shared.issues = []
             AutomationHealthModel.shared.evaluatedProfile = nil
+            // A test that left the list unreadable would hide every later test's coverage.
+            AutomationHealthModel.shared.scheduleStoreUnreadable = nil
+            AutomationHealthModel.shared.scheduleCovered = false
         }
     }
 
@@ -603,6 +606,115 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertTrue(WebhookCapture.posted.isEmpty)
     }
 
+    /// A directory where `schedules.json` should be: the store exists and cannot be read.
+    private func makeScheduleStoreUnreadable() throws {
+        let url = ScheduleStore().url
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+    }
+
+    /// A store that cannot be read does not say that no hand-built schedule wants the item: the
+    /// apply leaves it registered, and counts as no registration step.
+    func testAnApplyWithAnUnreadableScheduleStoreLeavesTheBackgroundItemAlone() async throws {
+        let registrar = StubTickerRegistrar(status: .enabled)
+        let store = makeStore(registrar: registrar)
+        try makeScheduleStoreUnreadable()
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+        XCTAssertEqual(registrar.registerCalls, 0)
+        XCTAssertEqual(registrar.status, .enabled)
+        XCTAssertFalse(store.appliedWantsTicker, "no step was taken")
+    }
+
+    /// An upgrade whose store is unreadable at launch, with the item already registered: the
+    /// launch pass neither unregisters it nor reports it off, and the tick runs managed
+    /// schedules only (`RunTickTests`).
+    func testALaunchPassWithAnUnreadableStoreAndARegisteredItemChangesNothing() async throws {
+        let registrar = StubTickerRegistrar(status: .enabled)
+        let store = makeStore(registrar: registrar)
+        try makeScheduleStoreUnreadable()
+
+        await store.applyAutomationPolicy()
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+        XCTAssertEqual(registrar.registerCalls, 0)
+        XCTAssertEqual(registrar.status, .enabled)
+    }
+
+    /// The policy alone wants the item, so a hand-built list nobody could read changes nothing:
+    /// the apply registers it all the same.
+    func testAManagedPolicyRegistersTheItemWhateverAnUnreadableStoreHolds() async throws {
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        let store = makeStore(registrar: registrar)
+        writeManagedPolicy()
+        try makeScheduleStoreUnreadable()
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+    }
+
+    /// A file that does not decode is also not "no schedules": the apply leaves the item
+    /// registered and the file where it is (a writer moves it aside, a reader never does).
+    func testAnApplyWithACorruptScheduleStoreLeavesTheItemAndTheFileAlone() async throws {
+        let registrar = StubTickerRegistrar(status: .enabled)
+        let store = makeStore(registrar: registrar)
+        let url = ScheduleStore().url
+        try Data("not json".utf8).write(to: url)
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+        XCTAssertEqual(try Data(contentsOf: url), Data("not json".utf8), "not moved aside")
+    }
+
+    /// What the screens read: the pass publishes why the list could not be read, and clears it
+    /// once the file reads again.
+    func testAHealthPassPublishesAndClearsWhyTheScheduleListCouldNotBeRead() async throws {
+        let store = makeStore(registrar: StubTickerRegistrar(status: .enabled))
+        let model = AutomationHealthModel.shared
+        let url = ScheduleStore().url
+        let saved = try? Data(contentsOf: url)
+        try makeScheduleStoreUnreadable()
+        model.scheduleStoreUnreadable = nil
+
+        await store.refreshAutomationHealth()
+        XCTAssertEqual(
+            model.scheduleStoreUnreadable,
+            "schedules.json is not a regular file, so it was not read. "
+                + "Restore a copy of the file.")
+        XCTAssertNil(model.scheduleCoveredIfKnown)
+
+        try FileManager.default.removeItem(at: url)
+        if let saved { try saved.write(to: url) }
+        await store.refreshAutomationHealth()
+        XCTAssertNil(model.scheduleStoreUnreadable)
+        XCTAssertNotNil(model.scheduleCoveredIfKnown)
+    }
+
+    /// A guard for the one above: the step that could not decide is not a step taken, so once
+    /// the file reads again the hand-over registers an item that is wanted and unregistered.
+    func testAnItemLeftAloneForAnUnreadableStoreIsRegisteredOnceItReads() async throws {
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        let store = makeStore(registrar: registrar)
+        let url = ScheduleStore().url
+        let saved = try Data(contentsOf: url)
+        try makeScheduleStoreUnreadable()
+        await store.applyAutomationPolicy()
+        XCTAssertEqual(registrar.registerCalls, 0)
+
+        try FileManager.default.removeItem(at: url)
+        try saved.write(to: url)
+        await store.refreshAutomationHealth()
+
+        try await waitUntil { registrar.registerCalls == 1 }
+    }
+
     /// The apply is the same kind of step: it used to decide before it joined the queue.
     func testAnApplyQueuedBehindSlowWorkActsOnThePolicyAsItIsWhenItRuns() async throws {
         try scheduleNothing()
@@ -819,6 +931,133 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertEqual(issueKinds, [.overdue])
         XCTAssertEqual(WebhookCapture.posted.count, 1)
     }
+
+    /// A Login Items service that never answers the status read. `applyAutomationPolicy` stops
+    /// waiting for its registration step after the hold limit, and the pass it ends with reads
+    /// the status too: that read has its own limit, so the call returns, publishes nothing
+    /// from a read that did not happen, and sends no "Automation is off" card for an item it
+    /// could not read.
+    func testApplyReturnsWhenTheStatusReadNeverAnswers() async throws {
+        let registrar = NeverAnsweringRegistrar(holdsStatus: true)
+        addTeardownBlock { registrar.release() }
+        let store = makeStore(registrar: registrar)
+        store.policyOperationHoldLimit = 0.3
+        store.loginItemsReadLimit = 0.3
+        let began = ContinuousClock.now
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertLessThan(began.duration(to: .now), .seconds(5), "the read is bounded")
+        XCTAssertTrue(WebhookCapture.posted.isEmpty, "an item that was not read is not off")
+        XCTAssertEqual(AutomationHealthModel.shared.issues.map(\.kind), [])
+        XCTAssertEqual(store.tickerStatus, .unavailable, "no status was read, none is published")
+        XCTAssertNil(AutomationHealthModel.shared.evaluatedProfile)
+        // The step the apply stopped waiting for finishes once the service answers, and its
+        // follow-up pass lands before the next test starts.
+        registrar.release()
+        try await settle(store)
+    }
+
+    /// A pass that got no status answer leaves what an earlier pass published as it was: it
+    /// reports neither an item that is off nor one that is on.
+    func testAPassWithNoStatusAnswerLeavesWhatWasPublished() async throws {
+        let hung = NeverAnsweringRegistrar(holdsStatus: true)
+        addTeardownBlock { hung.release() }
+        let store = makeStore(registrar: hung)
+        store.loginItemsReadLimit = 0.3
+        store.tickerStatus = .enabled
+        AutomationHealthModel.shared.evaluatedProfile = "alpha"
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(store.tickerStatus, .enabled)
+        XCTAssertEqual(AutomationHealthModel.shared.evaluatedProfile, "alpha")
+        XCTAssertEqual(AutomationHealthModel.shared.issues.map(\.kind), [])
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// The data freshness is a file read that needs no status: a pass with no answer still
+    /// reads it for the checks that act on it, unless its caller reads it itself.
+    func testAPassWithNoStatusAnswerReadsFreshnessOnlyWhenAsked() async throws {
+        try StateFileStore(directory: WorkspacePaths.stateDir(for: "alpha"))
+            .record(.landed, report: "overview", at: Date())
+        let hung = NeverAnsweringRegistrar(holdsStatus: true)
+        addTeardownBlock { hung.release() }
+        let store = makeStore(registrar: hung)
+        store.loginItemsReadLimit = 0.3
+        AutomationHealthModel.shared.freshnessIssues = []
+        addTeardownBlock { AutomationHealthModel.shared.freshnessIssues = [] }
+
+        await store.refreshAutomationHealth(readsFreshness: false)
+        XCTAssertTrue(AutomationHealthModel.shared.freshnessIssues.isEmpty)
+
+        await store.refreshAutomationHealth()
+        XCTAssertFalse(AutomationHealthModel.shared.freshnessIssues.isEmpty)
+    }
+
+    /// A read that never answered does not stop the next pass on the same store, and the late
+    /// no-answer of the first does not undo what the second published.
+    func testAPassAfterAnUnansweredReadPublishesTheStatusItReads() async throws {
+        let registrar = FirstStatusReadHangsRegistrar()
+        addTeardownBlock { registrar.release() }
+        let store = makeStore(registrar: registrar)
+        store.loginItemsReadLimit = 0.3
+        let first = Task { @MainActor in await store.refreshAutomationHealth() }
+        try await waitUntil { registrar.reads == 1 }
+
+        await store.refreshAutomationHealth()
+        XCTAssertEqual(store.tickerStatus, .enabled)
+
+        await first.value
+        XCTAssertEqual(store.tickerStatus, .enabled, "the first pass's no-answer is not a status")
+    }
+
+    /// The same read, on a pass of its own (the launch, the foreground and the periodic checks
+    /// all start one): it ends, and a status that answers is published as before.
+    func testAHealthPassEndsOnAStatusThatNeverAnswersAndReadsOneThatDoes() async throws {
+        let hung = NeverAnsweringRegistrar(holdsStatus: true)
+        addTeardownBlock { hung.release() }
+        let store = makeStore(registrar: hung)
+        store.loginItemsReadLimit = 0.3
+        let began = ContinuousClock.now
+        await store.refreshAutomationHealth()
+        XCTAssertLessThan(began.duration(to: .now), .seconds(5))
+
+        let answering = makeStore(registrar: StubTickerRegistrar(status: .enabled))
+        await answering.refreshAutomationHealth()
+        XCTAssertEqual(answering.tickerStatus, .enabled)
+    }
+
+    /// Setup tells the operator to allow the item in Login Items when it reads as not
+    /// registered. While the registration step it queued is still running (the apply stopped
+    /// waiting for it) that read is not its answer: the step may enable the item, and the
+    /// health banner reports where it ends.
+    func testSetupDoesNotAskForLoginItemsWhileTheRegistrationIsPending() async throws {
+        let gate = RegistrationGate()
+        let registrar = SettlingRegistrar(gate: gate)
+        let store = makeStore(registrar: registrar)
+        store.policyOperationHoldLimit = 0.3
+        await store.applyAutomationPolicy()
+        XCTAssertEqual(store.tickerStatus, .notRegistered, "the read answered, the step has not")
+
+        store.warnIfTickerNeedsApproval()
+
+        XCTAssertNil(store.toast, "no advice while the step may still enable the item")
+        gate.release()
+        try await waitUntil { store.policyOperationsInFlight == 0 }
+    }
+
+    /// With nothing pending, an item the operator turned off in Login Items still gets the toast.
+    func testSetupStillAsksForLoginItemsWhenTheItemIsOffAndNothingIsPending() async throws {
+        let store = makeStore(registrar: StubTickerRegistrar(status: .requiresApproval))
+        await store.applyAutomationPolicy()
+        XCTAssertEqual(store.policyOperationsInFlight, 0)
+
+        store.warnIfTickerNeedsApproval()
+
+        XCTAssertEqual(store.toast?.style, .warning)
+        XCTAssertTrue(store.toast?.message.contains("Login Items") == true)
+    }
 }
 
 /// Holds `register()` at a known point until the test lets it go.
@@ -970,5 +1209,28 @@ private final class ExclusiveRegistrar: TickerRegistrar, @unchecked Sendable {
         leave()
     }
 
+    func openLoginItems() {}
+}
+
+/// A Login Items service whose first status read does not answer until the test lets it go
+/// (bounded at 30 seconds), and that answers `enabled` afterwards.
+private final class FirstStatusReadHangsRegistrar: TickerRegistrar, @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    private var open = false
+
+    var reads: Int { lock.withLock { count } }
+    func release() { lock.withLock { open = true } }
+
+    var status: TickerStatus {
+        if lock.withLock({ count += 1; return count == 1 }) {
+            let end = Date().addingTimeInterval(30)
+            while Date() < end, !lock.withLock({ open }) { Thread.sleep(forTimeInterval: 0.01) }
+        }
+        return .enabled
+    }
+
+    func register() throws {}
+    func unregister() throws {}
     func openLoginItems() {}
 }

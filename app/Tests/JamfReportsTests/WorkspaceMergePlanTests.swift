@@ -34,6 +34,22 @@ final class WorkspaceMergePlanTests: XCTestCase {
     private func steps(_ p: WorkspaceMergePlan, _ area: WorkspaceMergePlan.Area)
         -> [WorkspaceMergePlan.Step] { p.steps.filter { $0.area == area } }
 
+    /// Which schedules exclude both workspaces is part of the plan: with the store unreadable
+    /// the plan is refused, not made as if none did.
+    func testAnUnreadableScheduleStoreRefusesThePlan() throws {
+        let url = ScheduleStore().url
+        try? fm.removeItem(at: url)
+        try fm.createDirectory(at: url, withIntermediateDirectories: false)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+
+        XCTAssertThrowsError(try plan()) { error in
+            guard case .unreadable(let area, _)? = error as? WorkspaceMergePlan.PlanError else {
+                return XCTFail("\(error)")
+            }
+            XCTAssertEqual(area, "schedules.json")
+        }
+    }
+
     func testHiddenLeftoversAreNotCopied() throws {
         let d = "jamf-cli-data/computers/"
         try write("a", src, d + "computers_2026-01-01_000000.json")

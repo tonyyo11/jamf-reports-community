@@ -82,15 +82,15 @@ final class CrashRegressionTests: XCTestCase {
         try handle.close()   // stands in for a handle the provider invalidated
 
         var warned = false
-        ScheduledRunRecorder.appendOrDrop(
+        XCTAssertFalse(ScheduledRunRecorder.appendOrDrop(
             Data("line".utf8), to: handle, label: "test", warned: &warned
-        )
+        ), "a line that was not written says so")
         XCTAssertTrue(warned, "the failure must be reported once, not swallowed silently")
 
         // And only once, however many lines follow.
-        ScheduledRunRecorder.appendOrDrop(
+        XCTAssertFalse(ScheduledRunRecorder.appendOrDrop(
             Data("another".utf8), to: handle, label: "test", warned: &warned
-        )
+        ))
         XCTAssertTrue(warned)
     }
 
@@ -104,9 +104,9 @@ final class CrashRegressionTests: XCTestCase {
         defer { try? handle.close() }
 
         var warned = false
-        ScheduledRunRecorder.appendOrDrop(
+        XCTAssertTrue(ScheduledRunRecorder.appendOrDrop(
             Data("hello\n".utf8), to: handle, label: "test", warned: &warned
-        )
+        ))
         XCTAssertFalse(warned)
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "hello\n")
     }

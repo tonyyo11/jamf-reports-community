@@ -34,6 +34,12 @@ CI — before pushing, run:
 cd app && swift build --build-tests 2>&1 | grep "error:" || echo OK
 ```
 
+A `@MainActor` test class writes its set-up and tear-down as `override func setUp() async
+throws` and `tearDown() async throws` (`setUpWithError` and `tearDownWithError` have no async
+form, so they take these names): Swift 6.1 refuses a synchronous override that touches
+main-actor state. `MainActorSetUpScanTests` fails on a new synchronous one, and its list of the
+existing ones can only shrink.
+
 New services and business-logic functions should have a corresponding
 `<ServiceName>Tests.swift`.
 

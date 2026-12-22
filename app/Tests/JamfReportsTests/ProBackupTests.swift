@@ -394,6 +394,49 @@ final class ProBackupTests: XCTestCase {
         XCTAssertTrue(BackupMaintenance.hasScheduledJamfProBackup(profile: ctx.profile))
     }
 
+    /// A schedule list that cannot be read is not "no backup ever ran here": the workspace's
+    /// earlier scheduled backups buy their grace runs only while the list reads. Jamf Pro is held
+    /// back (the safe side: nothing goes to shared storage on a guess) and the line says why;
+    /// once the list reads again the grace applies as before.
+    func test_backup_anUnreadableScheduleListHoldsJamfProAndSaysWhy() async throws {
+        let ctx = try makeContext(config: shared)
+        try addHistory(ctx, "20260101T010101")
+        let store = ScheduleStore().url
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: store.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o600], ofItemAtPath: store.path)
+        }
+
+        let held = try await backup(ctx, label: "scheduled-t")
+
+        XCTAssertEqual(try ctx.calls().count, 0, "\(held.lines)")
+        let warn = try XCTUnwrap(held.lines.first { $0.hasPrefix("[warn] Jamf Pro not backed up") })
+        XCTAssertTrue(warn.contains("schedules.json could not be read"), warn)
+        XCTAssertFalse(warn.contains(store.path), "no path")
+        XCTAssertEqual(ProBackupGrace.used(profile: ctx.profile), 0, "a held run uses no grace")
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: store.path)
+        _ = try await backup(ctx, label: "scheduled-t")
+        XCTAssertEqual(try ctx.calls().count, 1, "readable again: the earlier grace applies")
+    }
+
+    func test_plan_anUnreadableScheduleListNamesItOnlyWhereHistoryCouldHaveDecided() {
+        func reason(used: Int, unreadable: Bool) -> String? {
+            guard case .skip(let reason, .asking) = ProBackup.plan(
+                setting: .notChosen, place: "on OneDrive", hasScheduledHistory: { false },
+                scheduleListUnreadable: { unreadable }, graceRunsUsed: { used })
+            else { return nil }
+            return reason
+        }
+        let plain = ProBackup.syncedStorageReason(place: "on OneDrive")
+        let named = reason(used: 0, unreadable: true)
+        XCTAssertEqual(named?.hasPrefix("schedules.json could not be read"), true)
+        XCTAssertEqual(named?.hasSuffix(plain), true)
+        XCTAssertEqual(reason(used: 0, unreadable: false), plain)
+        XCTAssertEqual(reason(used: 3, unreadable: true), plain, "no grace left: history is moot")
+    }
+
     func test_backup_aGraceCountThatCannotBeSavedSkipsWithAFixedManifestReason() async throws {
         let ctx = try makeContext(config: shared)
         try addHistory(ctx, "20260101T010101")

@@ -81,34 +81,106 @@ struct ScheduleRecord: Codable, Sendable, Equatable {
     }
 }
 
-/// JSON file of `ScheduleRecord`s. Missing or corrupt → empty (logged); writes
-/// are atomic and 0o600. Every method re-reads the file, so two processes
-/// (GUI + tick) never overwrite each other's edits with a stale copy.
+/// JSON file of `ScheduleRecord`s. Writes are atomic and 0o600. Every method re-reads the file,
+/// so two processes (GUI + tick) never overwrite each other's edits with a stale copy.
+///
+/// A file that is there and cannot be read is not an empty store. What acts on "nothing is
+/// scheduled" (unregistering the background item, a write that would replace the file, a merge
+/// plan, the tick's list) goes through `read()`, which throws; `loadOrEmpty()` is for what a
+/// screen shows.
 struct ScheduleStore: Sendable {
+    /// A schedule is a few hundred bytes; this is far past any file a person wrote.
+    static let readLimit = 4 * 1024 * 1024
+
+    struct ReadFailure: LocalizedError, Equatable {
+        enum Cause: Equatable { case unreadable, undecodable }
+        /// Why the bytes could not be had; nil when they were, and are not schedule data.
+        let failure: BoundedFile.Failure?
+
+        var cause: Cause { failure == nil ? .undecodable : .unreadable }
+
+        /// Fixed English words for a log line, a run record or the terminal: never the path or
+        /// the system's own message.
+        var reason: String { failure?.refusalReason ?? "it is not valid schedule data" }
+
+        /// What a screen shows, in the app's language: the reason and what to do. The CLI prints
+        /// it through `englishDescription`, so it reads the same there in English.
+        var errorDescription: String? {
+            let text: String
+            switch failure {
+            case .notRegular?: text = L("schedules.json is not a regular file, so it was not read.")
+            case .tooLarge?:
+                text = L("schedules.json is larger than the app reads, so it was not read.")
+            case .unreadable(let code)? where code == ELOOP || code == EMLINK:
+                text = L("schedules.json is a link, or has another hard link, so it was not read.")
+            case .unreadable?: text = L("schedules.json could not be opened, so it was not read.")
+            case nil: text = L("schedules.json is not valid schedule data, so it was not read.")
+            }
+            let repair = L("Restore a copy of the file.")
+            return L("\(text) \(repair)")
+        }
+    }
+
     static var defaultURL: URL { AppSupport.directory().appendingPathComponent("schedules.json") }
     let url: URL
 
     init(url: URL = ScheduleStore.defaultURL) { self.url = url }
 
-    func load() -> [ScheduleRecord] {
-        guard let data = try? Data(contentsOf: url) else { return [] }
+    /// `[]` only when there is no file. Never moves the file: that is for a writer.
+    func read() throws -> [ScheduleRecord] {
+        let data: Data
+        do {
+            data = try BoundedFile.read(url, limit: Self.readLimit)
+        } catch BoundedFile.Failure.unreadable(ENOENT) {
+            return []
+        } catch let failure as BoundedFile.Failure {
+            throw ReadFailure(failure: failure)
+        }
         do {
             return try JSONDecoder().decode([ScheduleRecord].self, from: data)
         } catch {
-            let aside = setAsideCorruptFile()
-            AppLogger.schedule.error(
-                """
-                schedules.json could not be decoded: \
-                \(error.englishDescription, privacy: .private) — moved to \
-                \(aside?.lastPathComponent ?? "(move failed)", privacy: .private)
-                """
-            )
-            return []
+            throw ReadFailure(failure: nil)
         }
     }
 
-    /// The next `upsert`/`remove` rewrites the whole file, so a corrupt one is
-    /// moved to `schedules.json.broken-<stamp>` first rather than overwritten.
+    /// `read()` with the failure logged, nil when it fails: for a caller that goes on without
+    /// an answer and must not mistake it for an empty store.
+    func readLogged() -> [ScheduleRecord]? {
+        do {
+            return try read()
+        } catch {
+            AppLogger.schedule.error("\(error.englishDescription, privacy: .private)")
+            return nil
+        }
+    }
+
+    /// What a screen shows. Not for a decision: an unreadable store lists nothing here.
+    func loadOrEmpty() -> [ScheduleRecord] { readLogged() ?? [] }
+
+    /// What a write starts from. A file that reads but is not valid schedule data is moved to
+    /// `schedules.json.broken-<stamp>` first, since the save would replace it, and the write
+    /// starts empty. One that cannot be read, or cannot be moved, throws: a save never replaces
+    /// a file nobody saw.
+    func readForUpdate() throws -> [ScheduleRecord] {
+        do {
+            return try read()
+        } catch let failure as ReadFailure {
+            if failure.cause == .undecodable, let aside = setAsideCorruptFile() {
+                AppLogger.schedule.error(
+                    """
+                    schedules.json is not valid schedule data — moved to \
+                    \(aside.lastPathComponent, privacy: .private)
+                    """
+                )
+                return []
+            }
+            // The reason is fixed words with no path, so it is safe to show in the log.
+            AppLogger.schedule.error(
+                "schedule write refused: \(failure.reason, privacy: .public)")
+            throw failure
+        }
+    }
+
     private func setAsideCorruptFile() -> URL? {
         let stamp = ScheduledRunRecorder.timestamp(from: Date())
         let aside = url.appendingPathExtension("broken-\(stamp)")
@@ -129,13 +201,13 @@ struct ScheduleStore: Sendable {
     }
 
     func upsert(_ record: ScheduleRecord) throws {
-        var records = load().filter { $0.label != record.label }
+        var records = try readForUpdate().filter { $0.label != record.label }
         records.append(record)
         try save(records.sorted { $0.label < $1.label })
     }
 
     func remove(label: String) throws {
-        try save(load().filter { $0.label != label })
+        try save(readForUpdate().filter { $0.label != label })
     }
 }
 
@@ -144,7 +216,7 @@ extension ScheduleStore {
     /// Labels are never changed, so tick state and status files stay linked.
     /// `keepTargetIn` holds the labels whose list excluded both when the merge was planned.
     func retarget(from: String, to: String, keepTargetIn: Set<String>) throws {
-        let records = load()
+        let records = try read()
         let next = records.map { record in
             var record = record
             if record.workspace == from { record.workspace = to }

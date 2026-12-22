@@ -25,10 +25,12 @@ final class ConfigReadClassScanTests: XCTestCase {
             .filter { !$0.drop { $0 == " " }.hasPrefix("//") }
             .joined(separator: "\n")
         let swallowedRead = try NSRegularExpression(pattern: #"try\?\s+"# + reader)
+        // The catch is a lookahead, so the match is the read alone: every read in one `do`
+        // counts, where one match through the catch would swallow the reads after the first.
         let swallowingCatch = try NSRegularExpression(
-            pattern: #"try\s+"# + reader + #"[^}]*\}\s*catch\s*\{\s*"#
+            pattern: #"try\s+"# + reader + #"(?=[^}]*\}\s*catch\s*\{\s*"#
                 + #"(?![^}]*(?:AppLogger|[Ll]og|warn|onLine|throw))"#
-                + #"(?:return\b[^\n}]*|continue|break)?\s*\}"#)
+                + #"(?:return\b[^\n}]*|continue|break)?\s*\})"#)
         let range = NSRange(location: 0, length: text.utf16.count)
         return swallowedRead.numberOfMatches(in: text, range: range)
             + swallowingCatch.numberOfMatches(in: text, range: range)
@@ -146,6 +148,11 @@ final class ConfigReadClassScanTests: XCTestCase {
             ("do { c = try ConfigDecoder.readText(at: f) } catch { return nil }", 1),
             ("let a = try? ConfigLoader.readText(at: u)\nlet b = try? ConfigLoader.rawMapping(\n"
                 + "    fromYAML: a)", 2),
+            // Every read in one `do` is silent behind its shared catch, so each one counts.
+            ("do {\n    a = try ConfigLoader.load(from: f)\n    b = try ConfigLoader.readText(at: f)\n"
+                + "} catch { return nil }", 2),
+            ("do {\n    a = try ConfigLoader.load(from: f)\n    b = try ConfigLoader.readText(at: f)\n"
+                + "    c = try ConfigDecoder.rawMapping(fromYAML: b)\n} catch {}", 3),
         ]
         for (fixture, expected) in silent {
             XCTAssertEqual(try Self.silentReads(in: fixture), expected, fixture)
@@ -161,6 +168,8 @@ final class ConfigReadClassScanTests: XCTestCase {
             "do { c = try ConfigLoader.load(from: f) } catch { throw Failure.unreadable }",
             "do { c = try ConfigLoader.load(from: f) } catch { problem = error }",
             "do { c = try ConfigLoader.load(from: f) } catch { onLine(.warn); return nil }",
+            "do {\n    a = try ConfigLoader.load(from: f)\n    b = try ConfigLoader.readText(at: f)\n"
+                + "} catch { throw Failure.unreadable }",
         ]
         for fixture in signalling {
             XCTAssertEqual(try Self.silentReads(in: fixture), 0, fixture)

@@ -37,12 +37,15 @@ struct GettingStartedChecklist: Sendable, Equatable {
     ///   - collected: At least one trend summary file exists.
     ///   - customized: config.yaml tracks at least one custom EA or security agent.
     ///   - scheduled: A hand-built schedule or managed automation covers this profile.
+    ///   - scheduleUnknown: The hand-built schedules could not be read and nothing managed covers
+    ///     the profile, so the step is neither done nor missing; it says so.
     ///   - reported: At least one generated report file exists.
     static func build(
         connected: Bool,
         collected: Bool,
         customized: Bool,
         scheduled: Bool,
+        scheduleUnknown: Bool = false,
         reported: Bool
     ) -> GettingStartedChecklist {
         let steps: [GettingStartedStep] = [
@@ -74,7 +77,9 @@ struct GettingStartedChecklist: Sendable, Equatable {
             GettingStartedStep(
                 kind: .schedule,
                 title: L("Set up a schedule"),
-                detail: L("Automate daily collects so dashboards stay current."),
+                detail: scheduleUnknown
+                    ? L("schedules.json could not be read")
+                    : L("Automate daily collects so dashboards stay current."),
                 done: scheduled,
                 actionLabel: L("Set up automation"),
                 destinationTab: Tab.schedules.rawValue
@@ -93,10 +98,12 @@ struct GettingStartedChecklist: Sendable, Equatable {
     /// The Jamf School checklist: School has no Extension Attributes, so there is no
     /// customize step, and the collect step is done once any School snapshot exists.
     static func buildSchool(
-        connected: Bool, collected: Bool, scheduled: Bool, reported: Bool
+        connected: Bool, collected: Bool, scheduled: Bool, scheduleUnknown: Bool = false,
+        reported: Bool
     ) -> GettingStartedChecklist {
         let pro = build(connected: connected, collected: collected, customized: false,
-                        scheduled: scheduled, reported: reported)
+                        scheduled: scheduled, scheduleUnknown: scheduleUnknown,
+                        reported: reported)
         let steps = pro.steps.compactMap { step -> GettingStartedStep? in
             switch step.kind {
             case .customize: return nil

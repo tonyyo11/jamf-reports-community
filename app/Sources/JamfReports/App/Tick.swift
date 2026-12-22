@@ -110,8 +110,10 @@ func runTick(
         // `TickState.save` writes beside it, and a blocked stamp would hide the overdue warning.
         let message = "lock file not writable (\(lock.url.path))"
         fputs("[error] tick: \(message)\n", stderr)
-        let failures = TickFailureLog(profiles: environment.profiles())
-        failures.recordInEveryWorkspace(message)
+        let failures = TickFailureLog(
+            profiles: environment.profiles(), now: now,
+            stampRoot: environment.stateURL.deletingLastPathComponent())
+        failures.recordInEveryWorkspaceOncePerDay(message, marker: "tick-lock-unwritable")
         failures.finish()
         return 1
     }
@@ -125,13 +127,16 @@ func runTick(
     let profiles = environment.profiles()
     let base = ManagedAutomation.managedBaseProfile(profiles: profiles, policy: policy)
     let managed = ManagedAutomation.desiredSchedules(for: policy, baseProfile: base)
-    let handBuilt = environment.scheduleStore.load().map { $0.toSchedule() }
+    // Nil when the store cannot be read: only the managed schedules run this wake.
+    let stored = environment.scheduleStore.readLogged()
+    let handBuilt = (stored ?? []).map { $0.toSchedule() }
         .sorted { ($0.launchAgentLabel ?? "") < ($1.launchAgentLabel ?? "") }
     let schedules = managed + handBuilt
     // A marker no schedule carries can never run: drop it now, as the old
-    // read-and-delete did. The rest are cleared one by one as their runs start.
+    // read-and-delete did. The rest are cleared one by one as their runs start. With the
+    // store unreadable the schedules a marker names are not in the list, so none is dropped.
     let known = Set(schedules.compactMap(\.launchAgentLabel))
-    for label in runNowLabels.subtracting(known) {
+    for label in runNowLabels.subtracting(known) where stored != nil {
         TickRunner.clearRunNowMarker(label: label, dir: environment.markerDir)
     }
 
@@ -147,8 +152,14 @@ func runTick(
     state.lastTick = now
     if !isRunNow { state.lastWake = now }
     saveLastTick(state, to: environment.stateURL)
-    let failures = TickFailureLog(profiles: profiles)
+    let failures = TickFailureLog(
+        profiles: profiles, now: now, stampRoot: environment.stateURL.deletingLastPathComponent())
     defer { failures.finish() }
+    if stored == nil {
+        let message = "schedules.json cannot be read; hand-built schedules did not run this wake"
+        reportTickError(message)
+        failures.recordInEveryWorkspaceOncePerDay(message, marker: "tick-store-unreadable")
+    }
     // One request for the runs, the gaps between them and the digest after them; a wake with
     // nothing due asks for none.
     if !due.isEmpty { RunActivity.begin("Scheduled run") }
@@ -214,6 +225,12 @@ func runTick(
         ) {
             environment.perMacCleanup(now)
         }
+    }
+    // A Run now of a hand-built schedule the unreadable store hides ran nothing: the Schedules
+    // screen prints this code as its result, so it is not a 0.
+    if let nowLabel, stored == nil, !known.contains(nowLabel), result == 0 {
+        reportTickError("\(nowLabel) did not run: schedules.json cannot be read")
+        return 1
     }
     return result
 }
@@ -494,11 +511,20 @@ final class TickFailureLog {
     static let keptRecords = 5
 
     private let profiles: [JamfCLIProfile]
+    private let now: Date
+    private let stampRoot: URL
     private var recorders: [String: ScheduledRunRecorder] = [:]
 
-    /// `profiles` are this wake's discovered profiles, which a multi schedule fans out over.
-    init(profiles: [JamfCLIProfile]) {
+    /// `profiles` are this wake's discovered profiles, which a multi schedule fans out over;
+    /// `now` is the wake's clock, which names each record; `stampRoot` is this Mac's folder for
+    /// the day stamps of `recordInEveryWorkspaceOncePerDay`.
+    init(
+        profiles: [JamfCLIProfile], now: Date = Date(),
+        stampRoot: URL = AppSupport.directory()
+    ) {
         self.profiles = profiles
+        self.now = now
+        self.stampRoot = stampRoot
     }
 
     func record(_ schedule: Schedule, _ message: String) {
@@ -511,10 +537,26 @@ final class TickFailureLog {
         }
     }
 
-    /// A failure that belongs to no schedule (the tick could not take its lock): the record
-    /// goes to every runnable workspace, since any of them may be the one an operator opens.
-    func recordInEveryWorkspace(_ message: String) {
-        record(message, in: ProfileService.runnableWorkspaces(profiles, excluding: []).map(\.name))
+    /// A condition that holds on every wake until someone fixes it (a lock or a store that stays
+    /// unusable): at most one record per workspace per local day, kept in the day stamp `marker`
+    /// names. The wakes after the first only log, which the caller has already done, so a file
+    /// that stays bad overnight does not fill the five tick records Run History keeps. The
+    /// failure belongs to no schedule, so the record goes to every runnable workspace, since any
+    /// of them may be the one an operator opens. A record that could not be written leaves no
+    /// stamp, so the next wake tries again. The stamps are this Mac's, under `stampRoot`: the
+    /// failures are of this Mac's own files, and a stamp in a shared workspace would silence
+    /// every other Mac's record of its own.
+    func recordInEveryWorkspaceOncePerDay(_ message: String, marker name: String) {
+        let day = SummaryJSONParser.dateFormatter.string(from: now)
+        let marker = DayMarker(name: name)
+        for workspace in ProfileService.runnableWorkspaces(profiles, excluding: []).map(\.name) {
+            let stamps = stampRoot.appendingPathComponent("tick-failure-days", isDirectory: true)
+                .appendingPathComponent(ProfileName.labelComponent(workspace), isDirectory: true)
+            guard !marker.isStamped(day, in: stamps),
+                  let recorder = recorder(for: workspace),
+                  recorder.recordWritten("[error] tick: \(message)") else { continue }
+            marker.stamp(day: day, in: stamps)
+        }
     }
 
     /// A failure of the process `caller` names, recorded in the workspaces it was for.
@@ -534,7 +576,7 @@ final class TickFailureLog {
         if let open = recorders[profile] { return open }
         guard let workspace = ProfileService.workspaceURL(for: profile),
               let recorder = ScheduledRunRecorder(
-                  workspace: workspace, label: AutomationHealth.tickerLabel)
+                  workspace: workspace, label: AutomationHealth.tickerLabel, now: now)
         else { return nil }
         // After the record is open, sparing it: a workspace the recorder refused loses no log.
         if let logs = try? WorkspacePaths.runHistoryDir(for: profile) {

@@ -648,9 +648,60 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// workspace): writes the first pin of a shared workspace this Mac has none for as an
     /// unattended first sight, before anything in the collect reads it, since nobody on this
     /// Mac chose that workspace. Nothing for a local workspace or one that already has a pin.
-    /// Not the process origin: a person's action in the same process stays a person's.
-    static func pinForAutomaticRun(profile: String, appSupport: URL = AppSupport.directory()) {
-        _ = check(profile: profile, appSupport: appSupport, origin: .unattended)
+    /// Not the process origin: a person's action in the same process stays a person's. The hold
+    /// exists only once the pin is on disk: the collect's own check runs as a person's, so with
+    /// no pin saved it would write a person's first pin and take the values in unreviewed.
+    enum AutomaticRunPin: Equatable, Sendable {
+        /// A pin holds the values, or none applies (a local workspace). A pin file nobody can
+        /// read counts: the collect's own check fails closed on it.
+        case ready
+        /// No first pin is on disk: the collect must not run on this pass.
+        case notHeld(NotHeld)
+
+        enum NotHeld: Equatable, Sendable {
+            /// The first pin could not be written; `detail` is the write error, which can name a
+            /// folder on this Mac, so it goes to the private log and nowhere else.
+            case couldNotSave(detail: String)
+            /// config.yaml cannot be read, so no first pin was written. `reason` is
+            /// `ConfigLoader.unreadableText`: English, with no path.
+            case configUnreadable(reason: String)
+
+            /// Fixed words with no path, fit for a Run History log kept in the workspace folder
+            /// (which can be shared storage).
+            var summary: String {
+                switch self {
+                case .couldNotSave:
+                    "the Mac running the catch-up could not save its first look at the "
+                        + "workspace's settings"
+                case .configUnreadable(let reason):
+                    reason
+                }
+            }
+
+            var detail: String {
+                if case .couldNotSave(let detail) = self { return detail }
+                return summary
+            }
+        }
+    }
+
+    static func pinForAutomaticRun(
+        profile: String, appSupport: URL = AppSupport.directory()
+    ) -> AutomaticRunPin {
+        automaticRunPin(
+            after: check(profile: profile, appSupport: appSupport, origin: .unattended),
+            stored: read(profile: profile, appSupport: appSupport))
+    }
+
+    /// `pinForAutomaticRun`'s answer from the check and the pin store as read after it.
+    static func automaticRunPin(after result: Check, stored: Stored) -> AutomaticRunPin {
+        guard !result.isLocal, case .absent = stored else { return .ready }
+        // No first pin is written for a config.yaml nobody can read, and it can become readable
+        // before the collect's own check, which would write a person's first pin.
+        if let unreadable = result.unreadableConfig {
+            return .notHeld(.configUnreadable(reason: ConfigLoader.unreadableText(for: unreadable)))
+        }
+        return .notHeld(.couldNotSave(detail: result.notes.first ?? "no pin on this Mac"))
     }
 
     /// The origin a process entry has: only the scheduled tick is unattended.

@@ -260,6 +260,14 @@ final class AutomationHealthModel {
     /// The active profile's `automation` folder is a link, so its state lives on this Mac.
     var automationFolderRefused = false
 
+    /// Why schedules.json cannot be read, in the app's language; nil when it reads. The file is
+    /// per Mac, not per workspace, so a switch keeps it until the next pass reads again.
+    var scheduleStoreUnreadable: String?
+
+    /// `scheduleCovered` where it is known: nil while the list of hand-built schedules cannot be
+    /// read, since neither "scheduled" nor "not scheduled" is then a fact.
+    var scheduleCoveredIfKnown: Bool? { scheduleStoreUnreadable == nil ? scheduleCovered : nil }
+
     /// Set by the banner's button; Audit opens its Config Doctor segment and clears it.
     var openConfigDoctorRequested = false
 
@@ -305,10 +313,14 @@ extension WorkspaceStore {
 
     /// `wantsTicker` for the policy and the schedule store as they are now. Reads files: call it
     /// off the main actor. A registration step reads it next to the Login Items call, so a
-    /// policy turned off while the step waited in the queue is what the step acts on.
-    nonisolated static func currentWantsTicker() -> Bool {
-        wantsTicker(
-            policy: AutomationPolicy.current(), hasHandBuilt: !ScheduleStore().load().isEmpty)
+    /// policy turned off while the step waited in the queue is what the step acts on. Nil when
+    /// the store cannot be read and the policy alone does not decide: whether a hand-built
+    /// schedule wants the item is unknown, and no step may act as if none does.
+    nonisolated static func currentWantsTicker() -> Bool? {
+        let policy = AutomationPolicy.current()
+        if policy.isManaged { return true }
+        guard let stored = ScheduleStore().readLogged() else { return nil }
+        return wantsTicker(policy: policy, hasHandBuilt: !stored.isEmpty)
     }
 
     /// The one-time legacy-plist import, plus the unasked-for removal of the
@@ -330,8 +342,9 @@ extension WorkspaceStore {
         let notify = removal.notifyLabels.isEmpty ? ""
             : "; --notify webhook not carried over for "
                 + removal.notifyLabels.joined(separator: ", ")
-        log("import of pre-2.8 schedules: \(result.imported.count) imported; managed plists "
-            + "removed \(removal.removed.count), kept \(removal.rejected.count)\(notify)")
+        log("import of pre-2.8 schedules: \(result.written) of \(result.imported.count) "
+            + "imported; managed plists removed \(removal.removed.count), "
+            + "kept \(removal.rejected.count)\(notify)")
     }
 
     /// Ticker bootstrap for the included CLI, which has no `WorkspaceStore`
@@ -343,7 +356,12 @@ extension WorkspaceStore {
         waitingUpTo seconds: TimeInterval = LoginItemsCall.limit
     ) {
         importLegacySchedulesIfNeeded()
-        guard currentWantsTicker() else { return }
+        guard let wants = currentWantsTicker() else {
+            fputs("[warn] schedules.json cannot be read; leaving the background item as it is\n",
+                stderr)
+            return
+        }
+        guard wants else { return }
         // Runs before most commands, so a Login Items call that never answers must not hold
         // them all: stop waiting and let the command go on.
         let answered: Void? = LoginItemsCall.run(within: seconds) {
@@ -369,6 +387,10 @@ extension WorkspaceStore {
     /// absorbed into "setup complete". Only the two states an operator can act on:
     /// `.unavailable` is a dev build with no bundled agent, which the Login Items pane can't fix.
     func warnIfTickerNeedsApproval() {
+        // A registration step still running (the apply stopped waiting for it) has not answered:
+        // the status read now is not its result and the step may enable the item. The health
+        // pass it ends with publishes where it lands, as the banner.
+        guard policyOperationsInFlight == 0 else { return }
         guard tickerStatus == .requiresApproval || tickerStatus == .notRegistered else { return }
         toast = Toast(
             message: L("Setup finished — allow JamfReports under Login Items › Allow in the Background to start automation"),
@@ -493,7 +515,11 @@ extension WorkspaceStore {
         // the Login Items service — never on the main actor.
         let outcome = await Task.detached(priority: .utility) {
             () -> (status: TickerStatus, wants: Bool, acted: Bool) in
-            let wants = Self.currentWantsTicker()
+            // Unknown (the store cannot be read): leave the item as it is, and report no step
+            // taken, so the hand-over still registers once the file reads again.
+            guard let wants = Self.currentWantsTicker() else {
+                return (registrar.status, false, false)
+            }
             do {
                 if wants {
                     // Read here, next to the call: the user's choice in Login Items is never
@@ -574,12 +600,33 @@ extension WorkspaceStore {
         typealias HealthPass = (
             status: TickerStatus, issues: [AutomationHealthIssue],
             lastRuns: [String: RunHistoryService.RunSummary], tickState: TickState,
-            nextRun: Date?, nextFires: [String: Date?], covered: Bool, wantsTicker: Bool)
-        let evaluated = await Task.detached(priority: .utility) { () -> HealthPass in
-            let status = registrar.status
+            nextRun: Date?, nextFires: [String: Date?], covered: Bool, wantsTicker: Bool,
+            storeUnreadable: String?)
+        let readLimit = loginItemsReadLimit
+        let evaluated = await Task.detached(priority: .utility) { () -> HealthPass? in
+            // The Login Items service has no timeout: a read that never answers must not hold
+            // this pass, the apply that awaits it or the launch catch-up. A pass that did not
+            // read the status publishes nothing, so an item it could not read is not reported
+            // as off; the next pass reads it again.
+            guard let status = LoginItemsCall.run(within: readLimit, { registrar.status }) else {
+                return nil
+            }
             // With nothing scheduled an unregistered ticker is not a fault.
             let policy = AutomationPolicy.current()
-            let stored = ScheduleStore().load()
+            // An unreadable store lists nothing here and wants nothing: no `.tickerDisabled`
+            // and no hand-over registration come from a file nobody could read. The banner
+            // says so, and `scheduleCoveredIfKnown` keeps the screens from reading it as empty.
+            let stored: [ScheduleRecord]
+            let storeUnreadable: String?
+            switch Result(catching: { try ScheduleStore().read() }) {
+            case .success(let records):
+                stored = records
+                storeUnreadable = nil
+            case .failure(let error):
+                AppLogger.schedule.error("\(error.englishDescription, privacy: .private)")
+                stored = []
+                storeUnreadable = error.localizedDescription
+            }
             let wantsTicker = Self.wantsTicker(policy: policy, hasHandBuilt: !stored.isEmpty)
             let tickState = TickState.load()
             let every = LaunchAgentService.healthInputs(
@@ -597,8 +644,13 @@ extension WorkspaceStore {
                             .contains { $0.profile == profile && $0.enabled },
                         policyIsManaged: policy.isManaged,
                         excluded: policy.excludedWorkspaces.contains(profile)),
-                    wantsTicker: wantsTicker)
+                    wantsTicker: wantsTicker, storeUnreadable: storeUnreadable)
         }.value
+        guard let evaluated else {
+            AppLogger.schedule.notice("health pass stopped waiting for the Login Items status")
+            if readsFreshness { await refreshDataFreshness() }
+            return
+        }
         // A later request or a profile switch overtook this read: what it found is for
         // something else, and the newer request publishes its own. The foreground and periodic
         // checks remediate on what is published once this returns, and the newer pass has not
@@ -623,6 +675,7 @@ extension WorkspaceStore {
         AutomationHealthModel.shared.issues = issues
         AutomationHealthModel.shared.nextScheduledRun = evaluated.nextRun
         AutomationHealthModel.shared.scheduleCovered = evaluated.covered
+        AutomationHealthModel.shared.scheduleStoreUnreadable = evaluated.storeUnreadable
         AutomationHealthModel.shared.evaluatedProfile = profile
 
         // No await between the overtaken guard above and the hold in `maybeNotifyOverdue`: a
@@ -1477,15 +1530,68 @@ extension WorkspaceStore {
         return false
     }
 
+    nonisolated private static let catchUpHeldMarker = DayMarker(name: "catch-up-first-pin")
+
+    /// Run History's record of a catch-up that did not run because no first pin is held, so the
+    /// skip is not only a log line: one failed "Background refresh" record per workspace per
+    /// local day (the catch-up claims its day in memory only, so a relaunch would repeat it).
+    /// Fixed words, no path: the log is kept in the workspace folder, which can be shared
+    /// storage. The day stamp stays on this Mac, as the failure cards' does: in the workspace it
+    /// would be one stamp for every Mac that shares it, and a peer could plant one to silence
+    /// this Mac's only visible notice. The stamp waits for the status file Run History lists by,
+    /// so a record that could not be opened or written leaves no stamp and the next pass tries
+    /// again.
+    nonisolated private static func recordSkippedCatchUp(
+        profile: String, cause: SharedConfigPin.AutomaticRunPin.NotHeld, now: Date
+    ) {
+        let day = SummaryJSONParser.dateFormatter.string(from: now)
+        let stamps = AppSupport.directory()
+            .appendingPathComponent("catch-up-held", isDirectory: true)
+            .appendingPathComponent(ProfileName.labelComponent(profile), isDirectory: true)
+        guard !catchUpHeldMarker.isStamped(day, in: stamps),
+              let workspace = ProfileService.workspaceURL(for: profile),
+              let recorder = ScheduledRunRecorder(
+                workspace: workspace, label: appRefreshRunLabel, now: now) else { return }
+        // After the record is open, sparing it: a workspace the recorder refused loses no log.
+        if let logs = try? WorkspacePaths.runHistoryDir(for: profile) {
+            ScheduledRunRecorder.pruneRunLogs(
+                in: logs, keep: keptAppRefreshRuns - 1, label: appRefreshRunLabel,
+                sparing: recorder.logURL)
+        }
+        recorder.record(
+            """
+            [error] catch-up: not collected today: \(cause.summary). A shared workspace's \
+            webhook and Protect login wait for a first look at its settings, so the daily \
+            catch-up leaves it alone until that look is saved; it is tried again at the next \
+            day's catch-up.
+            """)
+        recorder.finish(outcome: .failed, exitCode: 1)
+        guard FileManager.default.fileExists(atPath: recorder.statusURL.path) else { return }
+        catchUpHeldMarker.stamp(day: day, in: stamps)
+    }
+
     /// True when the collect was refused, which is standing down rather than a failure.
     /// Internal for tests.
     nonisolated static func catchUpOne(
-        _ profile: String, openProfile: String? = nil, collect: CatchUpCollector
+        _ profile: String, openProfile: String? = nil,
+        appSupport: URL = AppSupport.directory(), now: Date = Date(),
+        collect: CatchUpCollector
     ) async -> Bool {
         // The app picked this workspace, not a person: a first pin it writes is unattended. The
         // one the person has open keeps their own first sight, which the screen's check or this
         // collect writes, whichever comes first.
-        if profile != openProfile { SharedConfigPin.pinForAutomaticRun(profile: profile) }
+        if profile != openProfile,
+           case .notHeld(let cause) = SharedConfigPin.pinForAutomaticRun(
+               profile: profile, appSupport: appSupport) {
+            AppLogger.collect.warning(
+                """
+                Catch-up skipped for \(profile, privacy: .private): no first pin is held \
+                (\(cause.detail, privacy: .private)); the day's pass does not come back to it
+                """
+            )
+            recordSkippedCatchUp(profile: profile, cause: cause, now: now)
+            return false
+        }
         // An undecodable config.yaml would route a School profile as Jamf Pro: no collect.
         let config: ReportConfig?
         do { config = try routingConfig(profile: profile) } catch {

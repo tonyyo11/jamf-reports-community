@@ -15,6 +15,25 @@ final class GettingStartedChecklistTests: XCTestCase {
         XCTAssertEqual(checklist.completedCount, 0)
     }
 
+    /// A schedule list that could not be read is neither a schedule nor none: the step stays
+    /// open and says why, and the same input with the list read keeps its own wording.
+    func testAScheduleStepSaysWhenTheListCouldNotBeRead() throws {
+        func step(unknown: Bool) throws -> GettingStartedStep {
+            try XCTUnwrap(GettingStartedChecklist.build(
+                connected: true, collected: true, customized: false, scheduled: false,
+                scheduleUnknown: unknown, reported: true).steps.first { $0.kind == .schedule })
+        }
+        XCTAssertEqual(try step(unknown: true).detail, "schedules.json could not be read")
+        XCTAssertFalse(try step(unknown: true).done)
+        XCTAssertEqual(
+            try step(unknown: false).detail, "Automate daily collects so dashboards stay current.")
+        let school = GettingStartedChecklist.buildSchool(
+            connected: true, collected: true, scheduled: false, scheduleUnknown: true,
+            reported: true)
+        XCTAssertEqual(school.steps.first { $0.kind == .schedule }?.detail,
+                       "schedules.json could not be read")
+    }
+
     func testAllFalseFirstIncompleteIsConnect() {
         let checklist = GettingStartedChecklist.build(
             connected: false, collected: false,

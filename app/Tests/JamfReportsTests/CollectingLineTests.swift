@@ -8,7 +8,7 @@ final class CollectingLineTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func inputs(
-        evaluatedFor: String?, issues: [AutomationHealthIssue] = [], covered: Bool = true,
+        evaluatedFor: String?, issues: [AutomationHealthIssue] = [], covered: Bool? = true,
         next: Date? = nil, peer: String? = nil, collecting: Bool = false
     ) -> CollectingStatus.Inputs {
         CollectingLine.inputs(
@@ -34,6 +34,25 @@ final class CollectingLineTests: XCTestCase {
         XCTAssertEqual(read.issues?.count, 0)
         XCTAssertEqual(read.scheduleCovered, false)
         XCTAssertEqual(read.nextDue, now)
+    }
+
+    /// A schedule list that cannot be read is neither "on schedule" nor "no schedule set": the
+    /// model hands the line nil, and the line says nothing about schedules.
+    func testAnUnreadableScheduleListLeavesCoverageUnknown() {
+        let model = AutomationHealthModel.shared
+        let saved = (model.scheduleCovered, model.scheduleStoreUnreadable)
+        model.scheduleCovered = false
+        model.scheduleStoreUnreadable = "why"
+        defer { (model.scheduleCovered, model.scheduleStoreUnreadable) = saved }
+        XCTAssertNil(model.scheduleCoveredIfKnown)
+        let read = inputs(evaluatedFor: "a", covered: model.scheduleCoveredIfKnown)
+        XCTAssertNil(read.scheduleCovered)
+        var settled = read
+        settled.cacheSource = .fresh
+        XCTAssertNil(CollectingStatus.build(settled), "no \"No schedule set\" on a guess")
+
+        model.scheduleStoreUnreadable = nil
+        XCTAssertEqual(model.scheduleCoveredIfKnown, false)
     }
 
     func testSignalsAndTheClockPassThrough() {

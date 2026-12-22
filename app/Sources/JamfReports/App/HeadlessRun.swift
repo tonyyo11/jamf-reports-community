@@ -116,6 +116,12 @@ func notifyOverdueSchedulesHeadless(
     policy: AutomationPolicy = TickEnvironment.storedPolicy(),
     tickState: TickState = TickState.load()
 ) async {
+    // A list that cannot be read leaves hand-built schedules out of the digest; say so in the
+    // log instead of leaving the silence to be read as "nothing is overdue".
+    if let warning = overdueDigestListWarning() {
+        AppLogger.webhook.warning("\(warning, privacy: .private)")
+        fputs(warning + "\n", stderr)
+    }
     // Excluded profiles' own per-profile agents drop out of the fleet digest;
     // isMulti (fleet-wide) entries are never filtered — they cover every profile.
     let schedules = WorkspaceStore.loadSchedules(
@@ -154,6 +160,14 @@ func notifyOverdueSchedulesHeadless(
     for batch in routing.batches {
         await postOverdueDigest(batch, marker: marker, today: today)
     }
+}
+
+/// The `[warn]` line for a digest built while the stored schedules cannot be read, else nil. The
+/// file is named, never its path.
+func overdueDigestListWarning(store: ScheduleStore = ScheduleStore()) -> String? {
+    guard (try? store.read()) == nil else { return nil }
+    return "[warn] schedules.json cannot be read; hand-built schedules are left out of the "
+        + "overdue digest"
 }
 
 /// One overdue card for `batch`. Its outcome opens or clears `webhookRejected` for every
