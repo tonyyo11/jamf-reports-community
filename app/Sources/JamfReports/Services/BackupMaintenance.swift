@@ -369,7 +369,7 @@ enum BackupMaintenance {
 
     // MARK: - Private
 
-    private static func backupsRoot(for profile: String) -> URL? {
+    static func backupsRoot(for profile: String) -> URL? {
         guard let workspace = ProfileService.workspaceURL(for: profile),
               let root = WorkspacePaths.confinedFolderOrWarn(["backups"], under: workspace)
         else { return nil }

@@ -175,7 +175,27 @@ enum AtomicInstall {
     /// parent cannot be listed or holds more hidden names than a sweep reads, so a caller never
     /// takes "unknown" for "none".
     static func stagedFolders(for final: URL) -> [URL]? {
-        let parent = final.deletingLastPathComponent()
+        let prefix = ".\(final.lastPathComponent)\(stagingMarker)"
+        return listStagedFolders(in: final.deletingLastPathComponent()) { name in
+            name.hasPrefix(prefix) && UUID(uuidString: String(name.dropFirst(prefix.count))) != nil
+        }
+    }
+
+    /// Every staged folder in `parent`, whatever it was staged for: `.<name>.tmp-<uuid>` with a
+    /// name and a parsing UUID, real folders only. The live backup recorder's own `.tmp-<uuid>`
+    /// has no name before the marker and is not one. Same nil as `stagedFolders(for:)`.
+    static func stagedFolders(in parent: URL) -> [URL]? {
+        listStagedFolders(in: parent) { name in
+            guard let marker = name.range(of: stagingMarker, options: .backwards),
+                  marker.lowerBound > name.index(after: name.startIndex),
+                  UUID(uuidString: String(name[marker.upperBound...])) != nil else { return false }
+            return true
+        }
+    }
+
+    private static func listStagedFolders(
+        in parent: URL, matching isStagedName: (String) -> Bool
+    ) -> [URL]? {
         var info = stat()
         if lstat(parent.path, &info) != 0 { return errno == ENOENT ? [] : nil }
         // A link or a file at the parent is not a folder to list: the caller says "unknown".
@@ -186,7 +206,6 @@ enum AtomicInstall {
             at: parent, includingPropertiesForKeys: nil, options: [.skipsSubdirectoryDescendants],
             errorHandler: { _, _ in unreadable = true; return false })
         else { return nil }
-        let prefix = ".\(final.lastPathComponent)\(stagingMarker)"
         var found: [URL] = []
         var hidden = 0
         for case let url as URL in entries {
@@ -194,9 +213,7 @@ enum AtomicInstall {
             guard name.hasPrefix(".") else { continue }
             hidden += 1
             if hidden > maxStagingEntriesRead { return nil }
-            if name.hasPrefix(prefix),
-               UUID(uuidString: String(name.dropFirst(prefix.count))) != nil,
-               isRealFolder(url) { found.append(url) }
+            if isStagedName(name), isRealFolder(url) { found.append(url) }
         }
         return unreadable ? nil : found
     }

@@ -40,6 +40,10 @@ enum DoctorAction: Sendable, Equatable {
     /// Save this Mac's first pin for a workspace that looks local, after a confirmation, only
     /// while what it would hold is still what the row listed (`SharedConfigPin.treatAsShared`).
     case treatAsShared(profile: String, SharedConfigPin.TreatAsShared)
+    /// Move the hidden half-copied backup folders listed into the merged folder, after a
+    /// confirmation, only while the folder still holds exactly those
+    /// (`HalfCopiedBackups.move`).
+    case moveHalfCopiedBackups(profile: String, HalfCopiedBackups.Found)
 }
 
 /// The full result of a config-doctor run, with per-severity counts.
@@ -152,6 +156,7 @@ enum ConfigDoctorService {
         if includeProbes {
             rows += legacyResidueRows(
                 profile: profile, config: config, parseError: parseError, workspace: workspace)
+            rows += halfCopiedBackupRows(profile: profile)
         }
         rows += evaluateCloudStorage(cloudStorageInputs(profile: profile, config: config))
         rows += evaluateWorkspaceContinuity(
