@@ -147,19 +147,21 @@ enum RunHistoryService {
                 && ProfileName.name(fromPathComponent: parts[0]).map(ProfileService.isValid) == true
                 && parts[1] == "automation"
                 && parts[2] == "logs"
-        } || roots.contains { isInLinkedWorkspaceLogs(resolved, under: $0) }
+        } || isLinkedWorkspaceLogsFolder(resolved.deletingLastPathComponent())
     }
 
-    /// A workspace folder that is a link lists its logs where the link leads, outside `root`.
-    /// Only that link is followed: a linked `automation` or `logs` folder resolves elsewhere.
-    private static func isInLinkedWorkspaceLogs(_ resolved: URL, under root: URL) -> Bool {
-        let folder = resolved.deletingLastPathComponent().path
-        let workspaces = (try? ProfileService.rootEntries(of: root)) ?? []
-        return workspaces.contains { workspace in
-            ProfileName.name(fromPathComponent: workspace.lastPathComponent)
-                .map(ProfileService.isValid) == true
-                && workspace.resolvingSymlinksInPath()
-                    .appendingPathComponent("automation/logs").path == folder
+    /// Whether `folder`, already resolved, is the logs folder of a workspace that is a link: it
+    /// lists and writes its logs where the link leads, outside the workspaces roots. Only that
+    /// link is followed: a linked `automation` or `logs` folder resolves elsewhere.
+    static func isLinkedWorkspaceLogsFolder(_ folder: URL) -> Bool {
+        [ProfileService.workspacesRoot(), WorkspaceRootStore.defaultRoot].contains { root in
+            let workspaces = (try? ProfileService.rootEntries(of: root)) ?? []
+            return workspaces.contains { workspace in
+                ProfileName.name(fromPathComponent: workspace.lastPathComponent)
+                    .map(ProfileService.isValid) == true
+                    && workspace.resolvingSymlinksInPath()
+                        .appendingPathComponent("automation/logs").path == folder.path
+            }
         }
     }
 

@@ -47,6 +47,29 @@ final class SystemActionsDenialTests: XCTestCase {
         wait(for: [expectation], timeout: 2.0)
     }
 
+    /// `open` launches whatever is at the path, so Open Folder takes a folder only.
+    func testOpenFolderRefusesAFileOrAnAppWhereAFolderBelongs() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-openfolder-\(UUID().uuidString)", isDirectory: true)
+        let file = root.appendingPathComponent("ws/automation/logs")
+        let app = root.appendingPathComponent("ws/Tool.app", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+        try Data().write(to: file)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+
+        for planted in [file, app] {
+            let refused = expectation(forNotification: .systemActionDenied, object: nil) { note in
+                (note.userInfo?["message"] as? String)?.contains("is not a folder") == true
+            }
+            SystemActions.openFolder(planted)
+            wait(for: [refused], timeout: 2.0)
+        }
+    }
+
     func testRefusalMessagesNameTheirCause() {
         let logs = URL(fileURLWithPath: "/Users/admin/Jamf-Reports/acme/automation/logs")
         XCTAssertEqual(

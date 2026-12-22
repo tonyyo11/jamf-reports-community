@@ -333,6 +333,7 @@ versions in this repository map to git tags.
 - The HTML report no longer says the audit was not read when the newest audit file is a clean list and only an older one, saved under the other audit file name, is damaged.
 - A Jamf School device scan, a Security Cloud collect and the token check that could not reach the server were read as a rejected sign-in when jamf-cli reported the network failure only on its error output, so the next run did not try them again until Collect now. They are now an outage and are retried, and a dead run is called a sign-in rejection only when every call ended that way with no more specific cause.
 - Run History shows the log of a workspace whose folder is a link, instead of an empty one.
+- Show in Finder and Open Folder work for the run logs of a workspace whose folder is a link, instead of refusing them as outside the app's folders.
 - Shared logs hide the whole profile name on a plan line, even one that contains the line's own words.
 - Adding a workspace under a linked workspaces folder now says why it cannot and where to choose another folder.
 - A workspace named like a run marker (partial, warn, error) no longer removes that marker from shared logs.
