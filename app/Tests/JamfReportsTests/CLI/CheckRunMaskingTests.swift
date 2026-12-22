@@ -132,6 +132,45 @@ final class CheckRunMaskingTests: XCTestCase {
                        "shared_config.first_sight_review")
     }
 
+    /// The same holds when another workspace on this Mac is named like a fixed word of an id:
+    /// the text hides that name, the id a script reads keeps its word.
+    func testAFixedIdSurvivesAnotherWorkspaceNamedLikeItsWord() throws {
+        _ = try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        _ = try workspace("drift", config: "profiles:\n  jamf_pro: drift\n")
+        let masker = CheckMasker.prepared(for: "Fabrikam")
+        XCTAssertFalse(masker.mask("another workspace: drift").contains("drift"),
+                       "set up: the other workspace's name is hidden in text")
+        XCTAssertEqual(masker.maskID("shared_config.drift"), "shared_config.drift")
+    }
+
+    /// A row built from a name in a file declares it (`DoctorRow.idParts`): the document masks that
+    /// part and keeps the fixed words around it, whichever other workspace is named like one.
+    func testTheDocumentMasksOnlyTheNameARowDeclaresInItsId() throws {
+        _ = try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        _ = try workspace("drift", config: "profiles:\n  jamf_pro: drift\n")
+        let rows = [
+            DoctorRow(id: "shared_config.drift", severity: .warn, title: "t", detail: "d", hint: nil),
+            DoctorRow(id: "custom_ea.drift.ea_results", idParts: ["drift"], severity: .warn,
+                      title: "t", detail: "d", hint: nil),
+            DoctorRow(id: "custom_ea.drift.true_value.drift", idParts: ["drift"], severity: .warn,
+                      title: "t", detail: "d", hint: nil),
+        ]
+        let text = try CheckJSON.document(
+            profile: "Fabrikam", report: DoctorReport(rows: rows),
+            masker: CheckMasker.prepared(for: "Fabrikam"))
+        let parsed = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        let ids = try XCTUnwrap(parsed["findings"] as? [[String: Any]]).compactMap { $0["id"] as? String }
+        XCTAssertEqual(ids.first, "shared_config.drift")
+        XCTAssertEqual(ids.count, 3)
+        for id in ids.dropFirst() {
+            XCTAssertTrue(id.hasPrefix("custom_ea.workspace-"), id)
+            XCTAssertFalse(id.contains("drift"), id)
+        }
+        XCTAssertTrue(ids[1].hasSuffix(".ea_results"), ids[1])
+        XCTAssertTrue(ids[2].contains(".true_value."), ids[2])
+    }
+
     /// The `profile` field is the typed name run through the mask as every text line shows it, so
     /// a name that reads as an address is not printed raw beside text that hides it.
     func testTheProfileFieldOfTheJSONDocumentIsMasked() throws {

@@ -86,9 +86,7 @@ final class CheckMasker: @unchecked Sendable {
     private let redactor = DiagnosticRedactor()
     private let lock = NSLock()
     private var hosts: [String] = []
-    private var workspaceNames: [String] = []
-    /// The logins and file prefix this workspace's config.yaml names, which a peer can write.
-    private var loginNames: [String] = []
+    private var otherNames: [String] = []
 
     /// A masker for `profile`'s run, for a caller that is not the shared one (the JSON document).
     static func prepared(for profile: String) -> CheckMasker {
@@ -123,13 +121,11 @@ final class CheckMasker: @unchecked Sendable {
             ?? CheckMasker.knownHosts(profile: profile, showingConfigValues: showingConfigValues)
         let fromConfig = showingConfigValues
             ? [] : (configNames?(profile) ?? CheckMasker.configNames(profile: profile))
-        let foundWorkspaces = localWorkspaces().filter { !own.contains($0.lowercased()) }
-        let foundLogins = fromConfig.filter { !own.contains($0.lowercased()) }
+        let foundNames = (localWorkspaces() + fromConfig).filter { !own.contains($0.lowercased()) }
         lock.lock()
         defer { lock.unlock() }
         hosts = foundHosts
-        workspaceNames = foundWorkspaces
-        loginNames = foundLogins
+        otherNames = foundNames
     }
 
     /// The Jamf hosts jamf-cli and the connections hold, the timestamp authority and proxy, and
@@ -175,35 +171,35 @@ final class CheckMasker: @unchecked Sendable {
         CLIRun.terminalSafe(redacted(text, names: names))
     }
 
-    private func redacted(
-        _ text: String, names: [String], loginNames hidden: Bool = true
-    ) -> String {
+    private func redacted(_ text: String, names: [String]) -> String {
         lock.lock()
         defer { lock.unlock() }
         return LogRedactor.redactedForSharing(
-            text, profiles: [], redactor: redactor,
-            otherNames: names + workspaceNames + (hidden ? loginNames : []),
+            text, profiles: [], redactor: redactor, otherNames: names + otherNames,
             otherHosts: hosts, namesFirst: names)
     }
 
-    /// A finding's `id`, which a script reads: its first part is a fixed word of this app's
-    /// (`shared_config`, `server_health`), not another workspace's name, so only what follows
-    /// the first dot (an EA, agent or baseline name, a Mac's name) goes through the mask, and
-    /// without the logins and file prefix config.yaml names: a peer who writes `drift` there
-    /// would otherwise turn `shared_config.drift` into a placeholder for a script that keys on
-    /// it. (An other workspace's folder named like a fixed word still does; ids do not say which
-    /// part is fixed, so that needs them to carry it.) The escape is the one a reader can undo
-    /// (`CLIRun.readableBackEscape`), so a name that holds the text `\u001b` and one that holds
-    /// the control character stay two ids. The mask is not injective: names that differ only
-    /// in case share a placeholder, a name that is itself a placeholder equals the one it
-    /// stands for, and two placeholders can share their 32 bits.
-    func maskID(_ id: String, names: [String] = []) -> String {
-        guard let dot = id.firstIndex(of: ".") else {
-            return CLIRun.readableBackEscape(redacted(id, names: names, loginNames: false))
+    /// A finding's `id`, which a script reads. Only the parts a row built from a name that came
+    /// from a file (`parts`: an EA, agent or baseline name, a config key) go through the mask;
+    /// every other character of the id is one of this app's fixed words (`shared_config.drift`),
+    /// which another workspace, a login or a host spelled the same way must not turn into a
+    /// placeholder. The escape is the one a reader can undo (`CLIRun.readableBackEscape`), so a
+    /// name that holds the text `\u001b` and one that holds the control character stay two ids.
+    /// The mask is not injective: names that differ only in case share a placeholder, a name that
+    /// is itself a placeholder equals the one it stands for, and two placeholders can share their
+    /// 32 bits.
+    func maskID(_ id: String, parts: [String] = [], names: [String] = []) -> String {
+        var rest = Substring(id)
+        var out = ""
+        // Longest first, so a part inside another loses the tie at the same position.
+        let wanted = parts.filter { !$0.isEmpty }.sorted { $0.count > $1.count }
+        while let hit = wanted.compactMap({ part in rest.range(of: part).map { (part, $0) } })
+            .min(by: { $0.1.lowerBound < $1.1.lowerBound }) {
+            out += CLIRun.readableBackEscape(String(rest[..<hit.1.lowerBound]))
+                + CLIRun.readableBackEscape(redacted(hit.0, names: names))
+            rest = rest[hit.1.upperBound...]
         }
-        return CLIRun.readableBackEscape(String(id[..<dot])) + "."
-            + CLIRun.readableBackEscape(
-                redacted(String(id[id.index(after: dot)...]), names: names, loginNames: false))
+        return out + CLIRun.readableBackEscape(String(rest))
     }
 
     /// `requireValidProfile` for a command that prints `check` text: the refusal quotes what was

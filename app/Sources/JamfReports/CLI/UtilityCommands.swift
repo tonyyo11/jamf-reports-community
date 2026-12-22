@@ -267,9 +267,10 @@ struct CheckJSON: Encodable {
     /// override or a zero-width character in a name from a peer's file, and `CLIRun.write` cleans
     /// only what goes to a terminal, so every string here is masked and goes through
     /// `terminalSafe` as a `check` line does, to a pipe or file as well; its `\uNNNN` text is
-    /// still valid JSON. The `id` a script reads (built from EA, agent and baseline names) takes
-    /// the escape that can be undone (`CheckMasker.maskID`). `profile` goes through the mask too:
-    /// a name that reads as an address or a host is hidden in the text lines and is here.
+    /// still valid JSON. The `id` a script reads masks only the name a row built it from
+    /// (`DoctorRow.idParts`) and takes the escape that can be undone (`CheckMasker.maskID`).
+    /// `profile` goes through the mask too: a name that reads as an address or a host is hidden
+    /// in the text lines and is here.
     static func document(
         profile: String, report: DoctorReport, masker: CheckMasker
     ) throws -> String {
@@ -287,7 +288,8 @@ struct CheckJSON: Encodable {
                 .map { row in
                     func shared(_ text: String) -> String { masker.mask(text, names: row.names) }
                     return Finding(
-                        id: masker.maskID(row.id, names: row.names), severity: row.severity.rawValue,
+                        id: masker.maskID(row.id, parts: row.idParts, names: row.names),
+                        severity: row.severity.rawValue,
                         title: shared(row.title), detail: shared(row.detail),
                         fix: row.hint.map(shared)
                     )

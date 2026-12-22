@@ -346,6 +346,7 @@ versions in this repository map to git tags.
 - The note under a score that counts only a few Macs reads "is of the 1 that was counted" or "judged" for one Mac, not "the 1 that were".
 - The shared-folder sentences in the consent dialog and Config Doctor name the kind of folder in your language.
 - The Spanish and Italian messages that say a folder is not used, and the other second-person texts beside them, use the formal register of the rest of the app.
+- A finding's `id` in `check --json` keeps its fixed words (`shared_config.drift`) whichever other workspace on this Mac is named like one. Only the name a finding is about, an extension attribute, security agent or baseline, is hidden in its `id`.
 - Shared logs hide the whole profile name on a plan line, even one that contains the line's own words.
 - Adding a workspace under a linked workspaces folder now says why it cannot and where to choose another folder.
 - A report saved under another of its names (`computers-list`, `device_compliance`, `inventory_summary`, the patch and update failure scans) is now read from the same file by the daily summary, the workbook, the HTML report and the stale-recount, the newest across the names. Before, the HTML report could show an older failure list as current after a clean scan, and the summary could take a figure from an earlier day; a newest file that cannot be read is now said, not skipped for an older one.
