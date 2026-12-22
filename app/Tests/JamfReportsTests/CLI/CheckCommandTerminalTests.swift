@@ -185,6 +185,29 @@ final class CheckCommandTerminalTests: XCTestCase {
         XCTAssertTrue(body.contains("CheckMasker.shared.mask("), String(body))
     }
 
+    // MARK: A missing config.yaml
+
+    /// A profile with no folder is a mistyped `--profile`: "restore a copy of the file" would
+    /// send the person after a file that never existed. A folder with no config.yaml keeps the
+    /// restore line; neither line carries a path.
+    func testAMistypedProfileIsNotToldToRestoreAConfig() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("check-missing-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let absent = root.appendingPathComponent("acmee", isDirectory: true)
+        let none = missingConfigLine(profile: "acmee", workspace: absent)
+        XCTAssertEqual(
+            none, "[error] No workspace for profile 'acmee'; check the spelling of --profile")
+        XCTAssertFalse(none.contains(root.path), none)
+
+        let present = root.appendingPathComponent("acme", isDirectory: true)
+        try fm.createDirectory(at: present, withIntermediateDirectories: true)
+        let bare = missingConfigLine(profile: "acme", workspace: present)
+        XCTAssertEqual(
+            bare, "[error] config.yaml is missing, so the app did not read it; "
+                + "restore a copy of the file")
+    }
+
     // MARK: One mask for the run, and the other Macs' names
 
     private static let twoPaths = DoctorReport(rows: [

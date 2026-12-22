@@ -1053,8 +1053,7 @@ func runCheck(profile: String) -> Int32 {
     }
     let configURL = workspace.appendingPathComponent("config.yaml")
     guard ConfigLoader.isPresent(configURL) else {
-        checkLine(configRefusalLine(ConfigLoader.LoadError.fileNotFound(configURL)),
-                  to: .standardError)
+        checkLine(missingConfigLine(profile: profile, workspace: workspace), to: .standardError)
         return 1
     }
     do {
@@ -1107,6 +1106,22 @@ func runCheck(profile: String) -> Int32 {
 /// as the checkpoint says it (`ConfigLoader.unreadableText`).
 private func configRefusalLine(_ error: Error) -> String {
     LogRedactor.redact("[error] \(ConfigLoader.unreadableText(for: error))")
+}
+
+/// The line for a workspace with no config.yaml. A profile with no folder at all is a mistyped
+/// `--profile`, which "restore a copy of the file" would send after a file that never existed.
+/// No path in either line: `check` output is pasted into issues, and the reason is the same one
+/// the screens and the run log give.
+func missingConfigLine(profile: String, workspace: URL) -> String {
+    var isFolder: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: workspace.path, isDirectory: &isFolder),
+          isFolder.boolValue
+    else {
+        return "[error] No workspace for profile '\(ConfigSchema.displayText(profile))'; "
+            + "check the spelling of --profile"
+    }
+    return configRefusalLine(
+        ConfigLoader.LoadError.fileNotFound(workspace.appendingPathComponent("config.yaml")))
 }
 
 /// One `check` line. A row's names and a `data_dir` path come from config.yaml, the EA results
@@ -1313,8 +1328,7 @@ func runSchoolCheck(profile: String) -> Int32 {
     }
     let configURL = workspace.appendingPathComponent("config.yaml")
     guard ConfigLoader.isPresent(configURL) else {
-        checkLine(configRefusalLine(ConfigLoader.LoadError.fileNotFound(configURL)),
-                  to: .standardError)
+        checkLine(missingConfigLine(profile: profile, workspace: workspace), to: .standardError)
         return 1
     }
     do {
