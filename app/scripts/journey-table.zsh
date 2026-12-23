@@ -64,15 +64,32 @@ JT_BIN="${JT_BIN:-${app_dir}/.build/debug/JamfReports}"
 JT_ROOT="${JT_ROOT:-${app_dir}/.build/journey-table}"
 JT_ROWS_FILE="${JT_ROWS_FILE:-${script_dir}/journey-table/rows.zsh}"
 
+# Zsh goes on after a command that does not exist, while a file loads as much as inside a row, so
+# its name goes to a file: the handler runs in a forked child and cannot set a variable here.
+JT_NOT_FOUND="$(mktemp "${TMPDIR:-/tmp}/jt-not-found.XXXXXX")" ||
+  { print -u2 "journey-table: no temp file"; exit 1 }
+trap 'rm -f -- "${JT_NOT_FOUND}"' EXIT
+command_not_found_handler() {
+  print -u2 -- "journey-table: command not found: ${1}"
+  print -r -- "${1}" >>"${JT_NOT_FOUND}"
+  return 127
+}
+
 # A sourced file with a parse error returns non-zero and zsh goes on, so each load is checked.
 source "${script_dir}/lib/journey-lib.zsh" ||
   { print -u2 "journey-table: could not load journey-lib.zsh"; exit 1 }
 source "${JT_ROWS_FILE}" ||
   { print -u2 "journey-table: could not load ${JT_ROWS_FILE:t}"; exit 1 }
 
-# Zsh goes on after a command that does not exist, so a row without its function, a misspelt
-# helper and a known-red row without its stated failures would all end as passes.
+# A row without its function, a misspelt helper and a known-red row without its stated failures
+# would all end as passes.
 load_problems=0
+[[ -s "${JT_NOT_FOUND}" ]] && {
+  print -u2 "journey-table: a command that does not exist ran while the files loaded"
+  load_problems=1
+}
+((${#JT_ROWS})) ||
+  { print -u2 "journey-table: ${JT_ROWS_FILE:t} registers no rows"; load_problems=1 }
 for id in "${JT_ROWS[@]}"; do
   (($+functions[row_${id}])) || { print -u2 "journey-table: row ${id} has no function row_${id}"; load_problems=1 }
 done
@@ -97,16 +114,6 @@ for name in ${(u)${(f)"$(perl -ne 'next if /^\s*#/; print "$&\n" while /\b(?:exp
   (($+functions[${name}])) || { print -u2 "journey-table: ${JT_ROWS_FILE:t} calls ${name}, which does not exist"; load_problems=1 }
 done
 ((load_problems == 0)) || exit 1
-
-# A row that calls a command that does not exist (a misspelt helper with no expect_ or jt_ prefix,
-# which the scan above cannot know) fails instead of printing to stderr and passing. Zsh runs the
-# handler in a forked child, so ROW_FAILS cannot be set there: the name goes to a file the row loop
-# reads.
-command_not_found_handler() {
-  print -u2 -- "journey-table: command not found: ${1}"
-  [[ -d "${JT_ROOT:-}" ]] && print -r -- "${1}" >>"${JT_ROOT}/not-found"
-  return 127
-}
 
 if ((list_only)); then
   for id in "${JT_ROWS[@]}"; do print -r -- "${id}  ${JT_TITLE[${id}]}"; done
@@ -159,14 +166,16 @@ for id in "${JT_ROWS[@]}"; do
   ROW_FAILS=()
   ROW_SKIP=""
   "row_${id}"
-  if [[ -s "${JT_ROOT}/not-found" ]]; then
-    jt_fail "a row called a command that does not exist: ${(j:, :)${(f)"$(<"${JT_ROOT}/not-found")"}}"
-    : >|"${JT_ROOT}/not-found"
+  # A helper with no expect_ or jt_ prefix, which the scan above cannot know.
+  if [[ -s "${JT_NOT_FOUND}" ]]; then
+    jt_fail "a row called a command that does not exist: ${(j:, :)${(f)"$(<"${JT_NOT_FOUND}")"}}"
+    : >|"${JT_NOT_FOUND}"
   fi
   # A known-red row states a contract the product does not meet yet (rows.zsh names the finding).
   # It must fail on exactly the assertions JT_RED_FAILS lists: another failure, such as a crash or
   # a missing report, is a FAIL. One that passes is a row to take off the list.
-  if [[ -n "${ROW_SKIP}" ]]; then
+  # A skip does not drop a failure the row already has.
+  if [[ -n "${ROW_SKIP}" ]] && ((${#ROW_FAILS} == 0)); then
     skipped=$((skipped + 1))
     print "skip ${id}  ${ROW_SKIP}"
   elif [[ -n "${JT_KNOWN_RED[${id}]:-}" ]]; then

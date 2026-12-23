@@ -208,6 +208,28 @@ row_P() { jt_new P; jt_run exit0; exect_exit 0 }')"
 [[ ${rc} == 1 && "${out}" == *"FAIL P"* && "${out}" == *"exect_exit"* ]]
 check "a row that calls a command that does not exist fails" $?
 
+# 17b. The same outside any row: a command missing while the rows file loads stops the run.
+table "$(rows toplevel 'no-such-setup
+jt_row P "x"
+row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"no-such-setup"* && "${out}" != *"1 passed"* ]]
+check "a missing command at the top of the rows file stops the run" $?
+
+# 17c. A skip does not drop a failure the row already has; a skip with none is still a skip.
+table "$(rows skipfail 'jt_row P "x"
+row_P() { jt_new P; misspelt-probe || { jt_skip "cannot stage"; return } }')"
+[[ ${rc} == 1 && "${out}" == *"FAIL P"* && "${out}" == *"misspelt-probe"* ]]
+check "a row that skips after a failure is a failure" $?
+table "$(rows skiponly 'jt_row P "x"
+row_P() { jt_new P; jt_skip "cannot stage" }')"
+[[ ${rc} == 0 && "${out}" == *"skip P  cannot stage"* ]]
+check "a row that only skips is a skip" $?
+
+# 17d. A rows file that registers nothing has nothing to pass.
+table "$(rows none '# no rows')"
+[[ ${rc} == 1 && "${out}" == *"registers no rows"* ]]
+check "a rows file with no rows stops the run" $?
+
 # 18. A JT_BIN, JT_ROOT or JT_ROWS_FILE left in the shell makes the table run something else, so
 # each is named when it is set.
 table "$(rows ok3 'jt_row P "passes"
