@@ -77,7 +77,7 @@ final class YAMLFlowStyleTests: XCTestCase {
     /// of thousands of them. The guard is the growth: ten times the keys must cost under about
     /// twenty times as much (a square costs a hundred).
     func testAFlowMappingWithManyKeysReadsInLinearTime() throws {
-        try CostGrowth.assertLinear(small: 3_000, large: 30_000, "flow mapping keys:") { keys in
+        try CostGrowth.assertLinear(small: 5_000, large: 50_000, "flow mapping keys:") { keys in
             let line = "devices: {" + (0..<keys).map { "k\($0): 1" }.joined(separator: ", ") + "}"
             var doc: YAMLCodec.YAMLDocument?
             let elapsed = try CostGrowth.seconds { doc = try decode(line) }
