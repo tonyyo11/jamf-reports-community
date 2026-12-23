@@ -6,6 +6,11 @@ Moved out of `CLAUDE.md` verbatim on 2026-12-08 so the always-loaded file holds 
 their OpenAPI tags; the old names warn on stderr until 2027-03-09 and the new ones exit 2 on
 older binaries. Since 2.11 the runnable floor is 1.29.0, so the gate and the old literals are gone: `collectCommandMatrix` and the device scan's `statusItemsArguments` use only the 1.29 names (`device-enrollments`, `declarative-device-management`), and on-disk kind names (`device-enrollment-instances`, `ddm-status`) never change. `config add-profile` always gets `--no-verify` (onboarding, Reauthenticate, Add environments), so Save stays a local write and the Validate step's `ConnectionCheck`, which also checks the scope ID, remains the connection check. `collect` refuses a jamf-cli known to be older than the floor before any source runs (`ReportEngineError.jamfCLITooOld`, the `floorLine` text); an unknown version still runs.
 
+**The `computers` alias (checked 2026-12-23).** jamf-cli 1.40.0 warns that
+`computers-inventory` is a deprecated name that stops working after 2027-03-09. The app runs
+`pro computers list`, another alias of `pro computer-inventory list`, and the 1.40.0 capture of
+it shows no warning. `computers-inventory` in `SourceTimingParser` is the API path.
+
 **v1.30.0 (2026-09-16) — Classic scope by ID, Jamf Pro 11.32.** `pro classic-*` commands
 now accept scope as an integer `id` and expose per-resource `categories`; the change is marked
 breaking (`feat!`) in the upstream changelog. The `list` commands used in
