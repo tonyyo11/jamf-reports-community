@@ -146,7 +146,8 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Check-in Health | **Checked In** now counts only the Macs in contact within the overdue days. A new "Not counted" row follows "Overdue" when there is one. |
 | Devices CSV export | Replaces the Computers export. It writes the columns the list shows, has no Email column and ends lines with CRLF. |
 | Jamf School workbook | A new **User Groups** tab after Users. Later tabs move one place right. |
-| Jamf Protect only workspace | The workbook is now the Cover and Protect tabs. |
+| Jamf Protect only workspace | The workbook is now the Cover and Protect tabs. The HTML report and PDF hold the Protect sections only, whatever template you choose. Old Jamf Pro files in the data folder are no longer reported, so there is no inventory CSV, Period report or AI summary. |
+| Protect only, **Needs attention** in the HTML report | Counts open Protect alerts. Says which files were not collected or could not be read, which checks could not run, and how many Macs a check could not judge. |
 | Protect Computers | Three new columns at the end: Signatures Behind, Agent Behind, Disconnected Over 24 h. |
 | Protect Plans | New rows below the plans. |
 | Protect Overview | A new **Protect agents** block below the existing rows. |
@@ -160,7 +161,7 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Custom date fields | A value with a two-digit year keeps its text. "Days Until" is blank and "Status" is blank, or "Unknown" when the value names the month. The run log counts the numeric ones per field. |
 | HTML report exceptions | An expiry date the app cannot read is marked "Not valid". Config Doctor names the exception and the date. |
 | Order of rows | The patch velocity, fleet drift, security agent and security gap lists sort names the same way whatever the Mac's region. A Mac set to the US region sees no change. |
-| HTML report | New sections for deployments and patch policies, patch version history and Protect agents. Existing section links still work. |
+| HTML report | New sections for deployments and patch policies, patch version history and Protect agents. Existing section links still work. It says when no Protect alerts were collected, instead of that there are none. |
 
 With `notify.detail: full`, the webhook success card can carry three more facts: "Sources not
 read", "Jamf Pro backup" and "Changes".
@@ -214,7 +215,7 @@ A workspace is shared when another Mac or a sync provider can reach it.
 - A shared workspace with only Jamf Protect does not run on a Mac until someone confirms its
   Protect login there, in Config Doctor. Every Mac asks for itself. Run History says that it is
   waiting. Leave the schedule as it is. A Mac that had accepted the workspace as Protect only
-  still writes a workbook with only the Cover and Protect tabs while it waits.
+  still writes Protect only reports while it waits.
 - If a Mac cannot read its record of the settings it accepted, **Needs attention** lists it.
   Confirming in Config Doctor replaces the record.
 - If the app cannot tell that a folder is shared, use **Treat as shared** in Config Doctor or
@@ -256,8 +257,8 @@ Jamf Pro still waits for your choice is Partial and posts the failure card. With
 backups turned off on that Mac and only the Protect part waiting, no card is posted: **Needs
 attention** lists it. The app keeps the
 newest 10 scheduled backups; on shared storage it deletes only the ones this Mac made. Backups
-can contain secrets, so protect the folder. A workspace with only Jamf Protect has no backup in
-this version.
+can contain secrets, so protect the folder. With jamf-cli 1.40.0 or later, a Jamf Pro backup also
+holds the action log, with names. A workspace with only Jamf Protect has no backup in this version.
 
 **Backups that stop.** **Needs attention** lists a scheduled Jamf Pro backup when the newest one
 kept is older than two of the schedule's intervals (14 days for weekly, 2 for daily), or when
@@ -327,6 +328,8 @@ it or make sense of it. It is not the same as "not collected yet".
     the report shows them.
   - **Other files,** such as the security or patch status file: an HTML or PDF report exits 0. A
     workbook exits 7 only if a tab fails.
+  - **Protect files in a Protect only workspace:** an HTML or PDF report exits 7 if one is refused
+    or damaged.
   - Exit 0 alone does not prove that every source was read. Check the **Not included in this
     report** list in the HTML report's **Audit appendix**. That list does not cover every file.
 - For the exit 7 cases of an HTML or PDF report made on its own, the Generate sheet names each
