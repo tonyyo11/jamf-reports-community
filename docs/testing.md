@@ -53,8 +53,9 @@ again); one in another checkout still queues, so give a nested cross-checkout ru
 hides the holder): a held lock reads as "held, holder unknown", and a nested run stops with a
 message instead of waiting on its parent. A lock file left on disk holds nothing.
 The slot folder must be the user's own, or the script stops. A command's `--package-path`,
-`--scratch-path` and `--build-path` must be inside the checkout the script runs in, since the lock
-is that checkout's; a temp folder is refused too.
+`--scratch-path` and `--build-path`, and a `SWIFTPM_BUILD_DIR` (which SwiftPM takes ahead of
+`--scratch-path`), must be inside the checkout the script runs in, since the lock is that
+checkout's; a temp folder is refused too.
 
 ## The damaged-workspace journey table
 

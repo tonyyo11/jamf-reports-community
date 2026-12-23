@@ -20,7 +20,7 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 export JRC_SWIFT_SLOT_DIR="${tmp}/slots"
-unset JRC_SWIFT_SLOTS JRC_SWIFT_SLOT_HELD JRC_SWIFT_SLOT_PID
+unset JRC_SWIFT_SLOTS JRC_SWIFT_SLOT_HELD JRC_SWIFT_SLOT_PID SWIFTPM_BUILD_DIR
 
 # Two scratch checkouts: each is a git repo with an app/ folder.
 for r in a b c; do
@@ -103,6 +103,13 @@ msg="$(cd "${tmp}/a" &&
     echo "--build-path=${tmp}/b/app/.build" 2>&1)"
 expect "the refusal names the flag it refused" 1 \
   "$(print -r -- "${msg}" | grep -c '^swift-test-slot: --build-path .* is not in this checkout')"
+
+# SwiftPM takes SWIFTPM_BUILD_DIR ahead of --scratch-path, so it is held to the same rule.
+expect "SWIFTPM_BUILD_DIR into another checkout is refused" 2 \
+  "$(SWIFTPM_BUILD_DIR="${tmp}/b/app/.build" pkg_run)"
+expect "SWIFTPM_BUILD_DIR as the command's own setting is refused too" 2 \
+  "$(pkg_run "SWIFTPM_BUILD_DIR=${tmp}/b/app/.build")"
+expect "SWIFTPM_BUILD_DIR inside this checkout runs" $'\n0' "$(SWIFTPM_BUILD_DIR=.build pkg_run)"
 
 # elapsed <repo> <repo> <slots>: start two 2-second runs together; prints whole seconds taken.
 elapsed() {

@@ -1,7 +1,8 @@
 #!/bin/zsh
 # Run a swift build/test command with this checkout's lock and one of N machine-wide slots.
 #   swift-test-slot.zsh [--slots N] -- <command...>   (cwd of the command: <worktree>/app)
-#   A --package-path, --scratch-path or --build-path in the command must be inside this checkout.
+#   A --package-path, --scratch-path or --build-path in the command, and SWIFTPM_BUILD_DIR, must be
+#   inside this checkout.
 #   swift-test-slot.zsh --status
 # Two runs in one app/.build deadlock, and too many suites at once starve the CPU. The checkout
 # lock (checkout-<hash of toplevel>.lock in the slot folder) is taken first and held while waiting for a slot, so a slot is never held while queued.
@@ -127,12 +128,14 @@ fi
 
 # The locks are this checkout's, so a build of another tree, or into another tree's build folder,
 # would meet that tree's own run. These folders must stay here; a relative one is read from app/,
-# the command's cwd. --build-path is SwiftPM's hidden older name for --scratch-path.
+# the command's cwd. --build-path is SwiftPM's hidden older name for --scratch-path, and SwiftPM
+# takes SWIFTPM_BUILD_DIR, from the environment or a command's own `env`, ahead of both.
 args=("$@")
+[[ -z "${SWIFTPM_BUILD_DIR:-}" ]] || args+=("SWIFTPM_BUILD_DIR=${SWIFTPM_BUILD_DIR}")
 for ((i = 1; i <= $#args; i++)); do
   case "${args[i]}" in
     --package-path | --scratch-path | --build-path) flag="${args[i]}" dir="${args[i + 1]:-}" ;;
-    --package-path=* | --scratch-path=* | --build-path=*)
+    --package-path=* | --scratch-path=* | --build-path=* | SWIFTPM_BUILD_DIR=*)
       flag="${args[i]%%=*}" dir="${args[i]#*=}" ;;
     *) continue ;;
   esac
