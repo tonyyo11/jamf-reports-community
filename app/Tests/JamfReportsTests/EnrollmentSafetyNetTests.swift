@@ -395,7 +395,8 @@ final class EnrollmentSafetyNetTests: XCTestCase {
     func testTheHtmlReportDatesTheInventoryByTheFileItReadAcrossSpellings() throws {
         let dataDir = try netFolder(extra: "computers-list/computers-list_20261219T100000.json")
         defer { try? FileManager.default.removeItem(at: dataDir) }
-        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: dataDir)
+        var report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: dataDir)
+        report.now = try at(19, hour: 18)
         let inputs = report.loadInputs(for: [.needsAttention])
         let day = try XCTUnwrap(inputs.safetyNet?.stamps.computers)
         XCTAssertTrue(Calendar.current.isDate(day, inSameDayAs: try at(19, hour: 10)))

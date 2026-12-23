@@ -261,7 +261,12 @@ final class RefusedNewestSnapshotTests: XCTestCase {
         try SiteScopeRecord(scope: .notApplicable, collectedAt: Date(), profile: "p")
             .save(stateDir: data.appendingPathComponent("state", isDirectory: true))
         try breakComputers()
-        return try report().loadInputs(for: [.needsAttention]).safetyNet?.sectionNote
+        // The list is dated 19 December: a default clock past its 168-hour limit judges the net
+        // as a stale list before it looks at the inventory.
+        var judged = try report()
+        judged.now = try XCTUnwrap(Calendar.current.date(
+            from: DateComponents(year: 2026, month: 12, day: 19, hour: 18)))
+        return judged.loadInputs(for: [.needsAttention]).safetyNet?.sectionNote
     }
 
     func testTheSafetyNetSaysAnUnusableComputersFolderCouldNotBeRead() throws {
