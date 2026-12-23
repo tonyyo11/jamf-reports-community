@@ -345,6 +345,7 @@ versions in this repository map to git tags.
 - A login that config.yaml names but the workspace does not run as is now hidden like the others in run records: another `profiles.jamf_pro` or `profiles.jamf_school` in the line that refuses the run, and an old `jamf_cli.profile` that a backup says it ignores. The diagnostic bundle hides that last one too.
 - `jamf-reports treat-as-shared` shows the webhook and time-stamp authority hosts and the logins it asks you to review as config.yaml has them, not as placeholders. Your Mac user name and the other workspaces' names stay hidden.
 - The `jamf-reports check --profile` command that `treat-as-shared` suggests quotes a profile name that needs it, as the app's screens do.
+- The `jamf-reports check` command that a refused run points to quotes a profile name that needs it (a space, a quote, a `$` or a leading dash), so pasting the line runs the profile it names. `device` now ends its config.yaml refusal with the same pointer.
 - `check`, `check --json`, `school-check` and `treat-as-shared` hide a Mac user name or a host in a profile name they refuse.
 - A finding's `id` in `check --json` keeps a name with a control character apart from one that contains the text of its escape (`\u001b`): a backslash in an id is now written twice.
 - The `profile` field of `jamf-reports check --json` is hidden like the text lines are, and a finding's `id` keeps its fixed words (`shared_config.drift`) when a login or file prefix in config.yaml spells one of them.
