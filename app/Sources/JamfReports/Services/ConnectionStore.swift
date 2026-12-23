@@ -13,42 +13,41 @@ struct ConnectionStore: Sendable {
 
     init(url: URL = ConnectionStore.defaultURL) { self.url = url }
 
-    /// The file's records; nil when it is there and cannot be read or decoded.
-    private func stored() -> [Connection]? {
-        guard let data = try? Data(contentsOf: url) else {
-            return ConfigLoader.isPresent(url) ? nil : []
-        }
-        // The decode error is dropped: a type mismatch can quote the value.
-        return try? Self.decoder.decode([Connection].self, from: data)
-    }
-
     func load() -> [Connection] {
-        guard let connections = stored() else {
-            // Left where it is, so every later read says so too; `save` sets it aside.
-            LogRedactor.noteGap()
-            AppLogger.auth.error("connections.json could not be read")
+        guard let data = try? Data(contentsOf: url) else {
+            if ConfigLoader.isPresent(url) { LogRedactor.noteGap() }
             return []
         }
-        return connections
+        do {
+            return try Self.decoder.decode([Connection].self, from: data)
+        } catch {
+            LogRedactor.noteGap()
+            // The decode error is left out of the log: a type mismatch can quote the value.
+            let aside = setAsideCorruptFile()
+            AppLogger.auth.error(
+                """
+                connections.json could not be decoded — moved to \
+                \(aside?.lastPathComponent ?? "(move failed)", privacy: .private)
+                """
+            )
+            return []
+        }
     }
 
-    /// A save replaces the whole file, so one that does not read is moved to
+    /// The next write replaces the whole file, so a corrupt one is moved to
     /// `connections.json.broken-<stamp>` first rather than overwritten.
-    private func setAsideCorruptFile() {
-        guard stored() == nil else { return }
+    private func setAsideCorruptFile() -> URL? {
         let stamp = ScheduledRunRecorder.timestamp(from: Date())
         let aside = url.appendingPathExtension("broken-\(stamp)")
-        let moved = (try? FileManager.default.moveItem(at: url, to: aside)) != nil
-        AppLogger.auth.error(
-            """
-            connections.json could not be read — moved to \
-            \(moved ? aside.lastPathComponent : "(move failed)", privacy: .private)
-            """
-        )
+        do {
+            try FileManager.default.moveItem(at: url, to: aside)
+            return aside
+        } catch {
+            return nil
+        }
     }
 
     func save(_ connections: [Connection]) throws {
-        setAsideCorruptFile()
         let data = try Self.encoder.encode(connections)
         try data.write(to: url, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)

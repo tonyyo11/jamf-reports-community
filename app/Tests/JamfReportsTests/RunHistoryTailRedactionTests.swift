@@ -260,18 +260,14 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         XCTAssertFalse(listed { _ = LogRedactor.localWorkspaceNameForms() })
     }
 
-    /// A damaged connections file is said by every read, not only the first, and is set aside
-    /// when the next save would replace it.
-    func testADamagedConnectionsFileStaysAGapUntilItIsReplaced() throws {
+    /// A connections file nothing can read is a gap at every read, not only the first.
+    func testEveryReadOfAnUnreadableConnectionsFileIsAGap() throws {
         let url = root.appendingPathComponent("connections.json")
-        try Data("{ not json".utf8).write(to: url)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         let store = ConnectionStore(url: url)
-        _ = store.load()
 
         XCTAssertFalse(listed { _ = store.load() })
-
-        try store.save([])
-        XCTAssertTrue(listed { _ = store.load() })
+        XCTAssertFalse(listed { _ = store.load() })
     }
 
     /// A pin that cannot be read holds logins and a file prefix nobody can add.
