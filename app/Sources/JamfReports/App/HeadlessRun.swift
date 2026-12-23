@@ -269,7 +269,8 @@ private func scheduledRunSingle(
     honesty: CollectHonestyWatcher,
     retiredCSVAssisted: Bool,
     progress: ReportEngine.RunProgress = ReportEngine.RunProgress(),
-    continuing: SplitDay.ProfileProgress? = nil
+    continuing: SplitDay.ProfileProgress? = nil,
+    triesBackupAgain: Bool = false
 ) async -> Int32 {
     // Its attention items go into the run's status file once the recorder opens it, after
     // the failure card; a run refused before that writes none.
@@ -278,7 +279,7 @@ private func scheduledRunSingle(
             await scheduledRunSingleBody(
                 profile: profile, mode: mode, tiers: tiers, verbose: verbose,
                 label: label, honesty: honesty, retiredCSVAssisted: retiredCSVAssisted,
-                progress: progress, continuing: continuing)
+                progress: progress, continuing: continuing, triesBackupAgain: triesBackupAgain)
         }
     }
 }
@@ -293,7 +294,8 @@ private func scheduledRunSingleBody(
     honesty: CollectHonestyWatcher,
     retiredCSVAssisted: Bool,
     progress: ReportEngine.RunProgress = ReportEngine.RunProgress(),
-    continuing: SplitDay.ProfileProgress? = nil
+    continuing: SplitDay.ProfileProgress? = nil,
+    triesBackupAgain: Bool = false
 ) async -> Int32 {
     // The run's day for its summary and its metric alerts, however long the collect takes.
     let runStart = Date()
@@ -543,6 +545,13 @@ private func scheduledRunSingleBody(
             progress.refused = true
             return 0
         }
+        // Decided here, where the card is sent, so the card names a retry only when there is one.
+        func noteRetry(_ cause: RunFailureCause?, exit: Int32?, serverUnreachable: Bool = false) {
+            guard triesBackupAgain, RunFailureCause.backupRetryCouldHelp(
+                cause, exit: exit, serverUnreachable: serverUnreachable) else { return }
+            progress.backupRetryAt = BackupRetry.time(
+                failedAt: Date(), startedAt: progress.scheduleStart)
+        }
         do {
             let bridge = CLIBridge()
             let run = try await bridge.backupRun(
@@ -567,7 +576,7 @@ private func scheduledRunSingleBody(
                 operation: "Scheduled backup for '\(profile)'")
             // The Jamf Pro backup stands when only Protect fell short: exit stays 0 and the
             // `[partial]` line, kept inside the log tail Run History reads, makes it Partial.
-            // Backup mode never retries within the day, so Partial does not repeat the run.
+            // Partial is not tried again the same day (`BackupRetry` is for a failure only).
             let message = failureDetail.map { "[error] " + $0 }
                 ?? (honesty.incomplete
                     ? "[partial] scheduled backup for '\(profile)' is incomplete; the lines "
@@ -590,11 +599,15 @@ private func scheduledRunSingleBody(
             // Best-effort, after the recorder is finished so webhook latency
             // never blocks the exit path.
             // A run that kept nothing for want of an answer exits 0, and is told the same way.
+            if exit != 0 {
+                noteRetry(run.cause, exit: exit, serverUnreachable: run.serverUnreachable)
+            }
             if let failureDetail = failureDetail ?? run.nothingKeptReason {
                 await ScheduledRunSignals.notifyScheduledRunFailure(
                     config: routingConfig, profile: profile, mode: mode,
                     errorDescription: failureDetail, recorder: nil, fallbackNotify: routingNotify,
-                    scheduleKey: cardKey
+                    scheduleKey: cardKey, isTriedAgain: progress.backupRetryAt != nil,
+                    cardDay: progress.scheduleStart
                 )
             }
             return exit
@@ -604,11 +617,14 @@ private func scheduledRunSingleBody(
                 "[error] scheduled backup failed for '\(profile)': \(errorDesc)")
             fputs(message + "\n", stderr)
             recorder?.record(message)
-            finish(.failed, exitCode: 1, failureCause: RunFailureCause(error: error))
+            let cause = RunFailureCause(error: error)
+            finish(.failed, exitCode: 1, failureCause: cause)
+            noteRetry(cause, exit: nil)
             await ScheduledRunSignals.notifyScheduledRunFailure(
                 config: routingConfig, profile: profile, mode: mode,
                 errorDescription: errorDesc, recorder: nil, fallbackNotify: routingNotify,
-                scheduleKey: cardKey
+                scheduleKey: cardKey, isTriedAgain: progress.backupRetryAt != nil,
+                cardDay: progress.scheduleStart
             )
             return 1
         }
@@ -959,7 +975,8 @@ private func scheduledRun(profile: String) async -> Int32 {
 @Sendable
 func runSchedule(
     _ schedule: Schedule, verbose: Bool, skipping: Set<String> = [],
-    continuing: SplitDay? = nil
+    continuing: SplitDay? = nil, only: Set<String>? = nil, triesBackupAgain: Bool = false,
+    startedAt: Date = Date()
 ) async -> ScheduleRunOutcome {
     let label = schedule.launchAgentLabel
     let missing = schedule.mode == .jamfCLIOnly
@@ -972,15 +989,15 @@ func runSchedule(
                 outcome: .skipped)
         }
         let honesty = CollectHonestyWatcher()
-        let progress = ReportEngine.RunProgress()
+        let progress = ReportEngine.RunProgress(scheduleStart: startedAt)
         let start = Date()
         let code = await scheduledRunSingle(
             profile: schedule.profile, mode: schedule.mode, tiers: schedule.tiers,
             verbose: verbose, label: label, honesty: honesty,
             retiredCSVAssisted: schedule.retiredCSVAssisted, progress: progress,
-            continuing: continuing?.profiles[""])
+            continuing: continuing?.profiles[""], triesBackupAgain: triesBackupAgain)
         let verdict = ScheduleRunOutcome.retireVerdict([(schedule.profile, progress.runEnd)])
-        return ScheduleRunOutcome(
+        var outcome = ScheduleRunOutcome(
             exitCode: code, incomplete: honesty.incomplete,
             retryCouldHelp: honesty.retryCouldHelp(
                 profile: schedule.profile, exitCode: code, since: start),
@@ -991,6 +1008,10 @@ func runSchedule(
                 profile: schedule.profile, exitCode: code, since: start, countingStop: false),
             ranToEnd: verdict.ranToEnd, notRetiredReason: verdict.reason,
             outcome: progress.outcome)
+        outcome.backupRetry = progress.backupRetryAt.map {
+            BackupRetry(at: $0, profiles: [schedule.profile])
+        }
+        return outcome
     }
     let excluded = Set(schedule.excludedProfiles ?? [])
     let discovered = ProfileService.discoverLocal()
@@ -1014,14 +1035,16 @@ func runSchedule(
     // A continuation runs only the profiles its split day has left, and none when those have
     // gone (removed, excluded): never the run-everything fallback of `profilesToRun`.
     let names = profiles.map(\.name)
-    if let continuing, !names.contains(where: { continuing.profiles.keys.contains($0) }) {
-        fputs("[info] \(label ?? "all-profiles"): no profile left to continue\n", stderr)
+    let only = continuing.map { Set($0.profiles.keys) } ?? only
+    if let only, only.isDisjoint(with: names) {
+        fputs("[info] \(label ?? "all-profiles"): no profile left to "
+            + (continuing == nil ? "try again\n" : "continue\n"), stderr)
         return ScheduleRunOutcome(
             exitCode: 0, incomplete: false, considered: Set(names), outcome: .skipped)
     }
-    let skip = continuing.map { split in
-        Set(names).subtracting(split.profiles.keys) } ?? skipping
+    let skip = only.map { Set(names).subtracting($0) } ?? skipping
     var ends: [(profile: String, end: ScheduleRunOutcome.RunEnd)] = []
+    var retries: [String: Date] = [:]
     let result = await TickScheduler.runProfiles(
         names: profiles.map(\.name), skipping: skip,
         leftOutNote: continuing == nil ? nil : "continuing only profiles with sources left"
@@ -1033,14 +1056,15 @@ func runSchedule(
         // One watcher per profile: a shared one would carry profile A's
         // stand-down into profile B's completion line.
         let honesty = CollectHonestyWatcher()
-        let progress = ReportEngine.RunProgress()
+        let progress = ReportEngine.RunProgress(scheduleStart: startedAt)
         let start = Date()
         let code = await scheduledRunSingle(
             profile: name, mode: schedule.mode, tiers: schedule.tiers,
             verbose: verbose, label: label, honesty: honesty,
             retiredCSVAssisted: schedule.retiredCSVAssisted, progress: progress,
-            continuing: continuing?.profiles[name])
+            continuing: continuing?.profiles[name], triesBackupAgain: triesBackupAgain)
         ends.append((name, progress.runEnd))
+        retries[name] = progress.backupRetryAt
         return ProfileOutcome(
             profile: name, exitCode: code, incomplete: honesty.incomplete,
             retryCouldHelp: honesty.retryCouldHelp(profile: name, exitCode: code, since: start),
@@ -1055,9 +1079,14 @@ func runSchedule(
         emitConsolidatedReports()
     }
     let verdict = ScheduleRunOutcome.retireVerdict(ends)
-    return ScheduleRunOutcome(
+    var outcome = ScheduleRunOutcome(
         over: result.ran, ran: result.ran, considered: result.considered,
         ranToEnd: verdict.ranToEnd, notRetiredReason: verdict.reason)
+    // One later run for all of them, once an hour has passed for the last to fail.
+    outcome.backupRetry = retries.values.max().map {
+        BackupRetry(at: $0, profiles: Set(retries.keys))
+    }
+    return outcome
 }
 
 // MARK: - check subcommand

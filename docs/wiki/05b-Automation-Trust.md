@@ -88,7 +88,9 @@ next collect fetches it.
   fetched again. If today's daily summary is still missing after those three retries, the
   collect keeps retrying every hour until midnight, so a laptop that was off the VPN until
   the afternoon still gets its day; it stops sooner when every source failed in a way another
-  try repeats (see the next item). Report-from-cache and backup schedules are not retried.
+  try repeats (see the next item). Report-from-cache schedules
+  are not retried. A backup is tried once more the same day, at least an hour later, when it timed
+  out, the login keychain was locked or the server could not be reached; the failure card says so.
 - **A Mac that is on only part of the day.** A daily collect runs at its scheduled time or,
   after the Mac was off or asleep, at its first background check after waking; that run is
   the day's run, so the scheduled time does not repeat it. **Run now** never moves or

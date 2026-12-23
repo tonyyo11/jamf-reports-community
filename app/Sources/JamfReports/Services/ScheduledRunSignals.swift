@@ -332,6 +332,10 @@ enum ScheduledRunSignals {
         noteWebhook(sent ? .sent : .failed, failure: failure)
     }
 
+    /// The failure card's line for a backup that is tried once more (`BackupRetry`).
+    static let triedAgainFact = "It is tried once more today, after an hour, if this Mac is on. "
+        + "Run History shows how that went."
+
     /// Post a failure webhook digest for a run that failed before or while generating a
     /// report. The error text is the only free-text egress channel — a network
     /// `errorDescription` can embed the Jamf server hostname — so in `full` mode
@@ -353,6 +357,8 @@ enum ScheduledRunSignals {
         recorder: ScheduledRunRecorder?,
         fallbackNotify: NotifyConfig? = nil,
         scheduleKey: String,
+        isTriedAgain: Bool = false,
+        cardDay: Date? = nil,
         stateRoot: URL = AppSupport.directory()
             .appendingPathComponent("failure-cards", isDirectory: true),
         now: Date = Date()
@@ -360,13 +366,16 @@ enum ScheduledRunSignals {
         guard let notify = SharedConfigPin.effectiveNotify(
                 config?.notify ?? fallbackNotify, profile: profile),
               notify.isUsable else { return }
+        // "Next" is not part of the fingerprint below: the retry's own failure is the same one.
         let facts = failureFacts(
             detail: notify.resolvedDetail, profile: profile, mode: mode,
             errorDescription: errorDescription
-        )
+        ) + (isTriedAgain ? [.init(label: "Next", value: triedAgainFact)] : [])
         let folder = stateRoot.appendingPathComponent(
             ProfileName.labelComponent(scheduleKey), isDirectory: true)
-        let day = SummaryJSONParser.dateFormatter.string(from: now)
+        // The run's day when the caller gives it: a backup can fail hours after it started, and a
+        // retry that ends past midnight is still the day before's failure.
+        let day = SummaryJSONParser.dateFormatter.string(from: cardDay ?? now)
         let failure = WebhookNotifier.DeliveryFailure()
         let outcome = await DayMarker(name: "failure-card").sendOnce(
             day: "\(day)-\(failureFingerprint(errorDescription))", in: [folder], now: now,

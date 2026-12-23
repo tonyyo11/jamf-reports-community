@@ -33,6 +33,13 @@ struct TickState: Codable, Sendable {
     /// Labels whose collect stopped at its budget today and is being continued (split collect).
     /// Per Mac, like the outcomes.
     var splitDay: [String: SplitDay] = [:]
+    /// Backup schedules whose run failed today in a way one more try could get past. Gone once
+    /// that try, or the next fire, starts, so there is never a second one, a restart of the app
+    /// or the Mac included. Per Mac: the Mac whose run failed is the one that tries again.
+    var backupRetry: [String: BackupRetry] = [:]
+    /// When each schedule's backup was last tried again: a second fire on that local day (the
+    /// clock set back, the schedule moved to a later hour) plans no second retry.
+    var backupRetriedOn: [String: Date] = [:]
 
     init() {}
 
@@ -54,6 +61,10 @@ struct TickState: Codable, Sendable {
         profileOutcomes = (try? c.decodeIfPresent(
             [String: [ProfileOutcome]].self, forKey: .profileOutcomes)) ?? [:]
         splitDay = (try? c.decodeIfPresent([String: SplitDay].self, forKey: .splitDay)) ?? [:]
+        backupRetry = (try? c.decodeIfPresent(
+            [String: BackupRetry].self, forKey: .backupRetry)) ?? [:]
+        backupRetriedOn = (try? c.decodeIfPresent(
+            [String: Date].self, forKey: .backupRetriedOn)) ?? [:]
     }
 
     static func load(url: URL = TickState.defaultURL) -> TickState {
@@ -75,6 +86,8 @@ struct TickState: Codable, Sendable {
     /// count, a retry advances it. A Run now writes nothing: it pays no day and ends no retries.
     mutating func noteStarted(_ label: String, at now: Date, reason: TickScheduler.Reason) {
         if reason != .runNow {
+            if reason == .retry, backupRetry[label] != nil { backupRetriedOn[label] = now }
+            backupRetry[label] = nil
             let previous = lastStarted[label].map { dayFirstStarted[label] ?? $0 }
             if previous.map({ !Calendar.current.isDate($0, inSameDayAs: now) }) ?? true {
                 dayFirstStarted[label] = now
@@ -109,6 +122,22 @@ struct TickState: Codable, Sendable {
     /// changed the state.
     mutating func noteRetry(_ label: String, couldHelp: Bool) -> Bool {
         couldHelp ? retryWouldRepeat.remove(label) != nil : retryWouldRepeat.insert(label).inserted
+    }
+}
+
+/// The one later try of a backup that failed: when, and for which profiles.
+struct BackupRetry: Codable, Sendable, Equatable {
+    let at: Date
+    let profiles: Set<String>
+
+    /// An hour after the failure, or nil when that is another day than the run started on.
+    static func time(failedAt: Date, startedAt: Date) -> Date? {
+        let at = failedAt.addingTimeInterval(TickScheduler.retryBackoffs[0])
+        return Calendar.current.isDate(at, inSameDayAs: startedAt) ? at : nil
+    }
+
+    func isDue(at now: Date) -> Bool {
+        now >= at && Calendar.current.isDate(now, inSameDayAs: at)
     }
 }
 
@@ -324,6 +353,8 @@ struct ScheduleRunOutcome: Sendable {
     /// How the run ended for its records and the process exit (`RunOutcome.exitCode`); the
     /// retry verdicts above read `exitCode` and `incomplete` instead.
     let outcome: RunOutcome
+    /// The later try of the backups that failed in this run; the tick stores it.
+    var backupRetry: BackupRetry?
 
     /// How one profile's scheduled run ended, for the legacy-plist retire.
     enum RunEnd: Sendable { case finished, refused, unfinished }
@@ -428,6 +459,10 @@ enum TickScheduler {
         var skipProfiles: Set<String> = []
         /// A continuation's split day: only its profiles run, each knowing what is left.
         var continuing: SplitDay?
+        /// A backup's retry: only the profiles that failed run, and none when they have gone.
+        var onlyProfiles: Set<String>?
+        /// Whether a failure of this backup may be tried once more today.
+        var mayRetryBackup = false
     }
 
     /// The profiles a multi-profile run covers: `profiles` less `skip`, or all of them when
@@ -510,11 +545,22 @@ enum TickScheduler {
                 started: startStamp(state.lastStarted[label], now: now),
                 daily: daily, wasOff: wasOff, now: now),
                schedule.mode.runsAtLoad || anchor.timeIntervalSince(fire) <= nonCatchUpWindow {
-                return DueRun(schedule: schedule, reason: reason)
+                let retried = state.backupRetriedOn[label].map {
+                    Calendar.current.isDate($0, inSameDayAs: now) } ?? false
+                return DueRun(
+                    schedule: schedule, reason: reason,
+                    mayRetryBackup: schedule.mode == .backup && !retried)
             }
             // Continue now (a Run now marker) on a split day runs as a continuation.
             if runNow != nil, let split = openSplitDay(schedule, label: label, state: state, now: now) {
                 return DueRun(schedule: schedule, reason: .continuation, continuing: split)
+            }
+            if let retry = state.backupRetry[label], schedule.mode == .backup,
+               retry.isDue(at: now) {
+                // A Run now marker on a retry-due label still runs every profile.
+                return DueRun(
+                    schedule: schedule, reason: .retry,
+                    onlyProfiles: runNow == nil ? retry.profiles : nil)
             }
             let retry = retryIsDue(
                 mode: schedule.mode, label: label, daily: daily, state: state, now: now,
@@ -622,7 +668,8 @@ enum TickScheduler {
     /// Retry of a scheduled run that did not end its retries: collect modes only, each one its
     /// backoff after the previous start (`retryBackoffs.count` of them), then hourly on the same
     /// local day while `summaryMissing`, unless the last run failed in a way a retry repeats. A
-    /// daily schedule's retries never cross local midnight; the next day is its own.
+    /// daily schedule's retries never cross local midnight; the next day is its own. A backup's
+    /// one retry is its own rule (`BackupRetry`).
     private static func retryIsDue(
         mode: Schedule.RunMode, label: String, daily: Bool, state: TickState, now: Date,
         summaryMissing: () -> Bool

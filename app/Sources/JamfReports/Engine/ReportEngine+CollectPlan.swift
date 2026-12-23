@@ -261,10 +261,15 @@ extension ReportEngine {
             var ranToEnd = false
             var refused = false
             var outcome: RunOutcome?
+            var backupRetryAt: Date?
         }
         private let state = Mutex(State())
 
-        init() {}
+        /// When the schedule's run started, one time for every workspace it covers: the day a
+        /// failed backup may be tried again on, and the day of its card.
+        let scheduleStart: Date
+
+        init(scheduleStart: Date = Date()) { self.scheduleStart = scheduleStart }
 
         var planned: [String] { state.withLock { $0.planned } }
         var left: [String] { state.withLock { $0.left } }
@@ -284,6 +289,11 @@ extension ReportEngine {
         var refused: Bool {
             get { state.withLock { $0.refused } }
             set { state.withLock { $0.refused = newValue } }
+        }
+        /// When a failed backup is tried once more today; nil for no retry.
+        var backupRetryAt: Date? {
+            get { state.withLock { $0.backupRetryAt } }
+            set { state.withLock { $0.backupRetryAt = newValue } }
         }
         /// The outcome the scheduled run decided where it finished its record; nil when it
         /// returned before that (an invalid profile name), which reads as derived from its exit.

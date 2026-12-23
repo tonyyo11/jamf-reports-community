@@ -15,6 +15,8 @@ struct BackupProductResult: Sendable, Hashable {
     var reason: String?
     /// jamf-cli could not open the login keychain, which its exit code does not say.
     var keychainLocked = false
+    /// jamf-cli said the server could not be reached, and nothing about a rejected sign-in.
+    var serverUnreachable = false
     /// Files per resource folder (a document at the top level counts as one object).
     var objectCounts: [String: Int] = [:]
     /// True when jamf-cli left a `_failures.yaml` naming the resources it could not export.
@@ -401,6 +403,7 @@ extension CLIBridge {
         }
         var result = ProtectBackup.result(exit: exit, directory: validated)
         result.keychainLocked = exit != 0 && stderr.sawKeychainLocked
+        result.serverUnreachable = exit != 0 && stderr.sawOnlyUnreachableServer
         // It ran, so a skip is over; what it left decides the other code.
         AttentionLog.clear(.protectBackupSkipped)
         reportProtectBackup(
