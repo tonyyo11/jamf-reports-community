@@ -23,7 +23,9 @@ final class UnusableSnapshotFolderScreenTests: XCTestCase {
         try? FileManager.default.removeItem(at: root)
     }
 
-    private enum Planted: CaseIterable { case plainFile, linkedFolder, unlistable, linkedNewest }
+    private enum Planted: CaseIterable {
+        case plainFile, linkedFolder, unlistable, linkedNewest, danglingNewest
+    }
 
     private func save(_ kind: String, _ json: String, stamp: String, in folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -53,6 +55,11 @@ final class UnusableSnapshotFolderScreenTests: XCTestCase {
             try FileManager.default.createSymbolicLink(
                 at: folder.appendingPathComponent("\(kind)_20261221T080000.json"),
                 withDestinationURL: outside.appendingPathComponent("\(kind)_20261220T080000.json"))
+        case .danglingNewest:
+            try save(kind, json, stamp: "20261201T080000", in: folder)
+            try FileManager.default.createSymbolicLink(
+                at: folder.appendingPathComponent("\(kind)_20261221T080000.json"),
+                withDestinationURL: outside.appendingPathComponent("gone.json"))
         }
     }
 
@@ -75,15 +82,34 @@ final class UnusableSnapshotFolderScreenTests: XCTestCase {
     }
 
     func testASourceIsNotDatedByAFileBehindANewerLink() throws {
-        try plant(.linkedNewest, kind: SchoolFleetService.devicesKind,
-                  json: SchoolRows.json([SchoolRows.device(1)]))
-        try plant(.linkedNewest, kind: "protect-computers", json: "[]")
-        let facts = FleetDeviceStore.readFacts(
-            source: .init(workspace: profile, demoMode: false, school: true, protect: true,
-                          securityCloud: false),
-            stamps: [:])
-        XCTAssertNil(facts.judgedAt[.jamfSchool])
-        XCTAssertNil(facts.layerStamps[.protect])
+        for planted in [Planted.linkedNewest, .danglingNewest] {
+            try plant(planted, kind: SchoolFleetService.devicesKind,
+                      json: SchoolRows.json([SchoolRows.device(1)]))
+            try plant(planted, kind: "protect-computers", json: "[]")
+            let facts = FleetDeviceStore.readFacts(
+                source: .init(workspace: profile, demoMode: false, school: true, protect: true,
+                              securityCloud: false),
+                stamps: [:])
+            XCTAssertNil(facts.judgedAt[.jamfSchool], "\(planted)")
+            XCTAssertNil(facts.layerStamps[.protect], "\(planted)")
+        }
+    }
+
+    /// These two screens say what they could not read themselves, so their pick must leave the
+    /// report run's record alone.
+    func testAScreenPickLeavesNoSkippedNameOnTheRunRecord() throws {
+        BoundedFile.resetSizeRefusals()
+        defer { BoundedFile.resetSizeRefusals() }
+        for (current, old) in [("patch-device-failures", "patch-failures"),
+                               ("update-device-failures", "update-failures")] {
+            try save(current, "[]", stamp: "20261201T080000",
+                     in: dataDir.appendingPathComponent(current, isDirectory: true))
+            try Data("x".utf8).write(to: dataDir.appendingPathComponent(old))
+        }
+        _ = PatchStatusService.load(dataDir: dataDir)
+        _ = UpdateStatusService.load(dataDir: dataDir)
+        XCTAssertTrue(BoundedFile.noteSkippedFolder("patch-failures"), "not yet on record")
+        XCTAssertTrue(BoundedFile.noteSkippedFolder("update-failures"), "not yet on record")
     }
 
     func testPatchComplianceReadsTheFailureScanUnderItsOtherSpelling() throws {
@@ -100,10 +126,12 @@ final class UnusableSnapshotFolderScreenTests: XCTestCase {
         XCTAssertTrue(read.failuresScanned)
         XCTAssertFalse(read.failuresUnreadable)
 
-        try plant(.linkedNewest, kind: kind, json: "[]")
-        let linked = PatchStatusService.load(dataDir: dataDir)
-        XCTAssertTrue(linked.failuresUnreadable)
-        XCTAssertFalse(linked.failuresScanned, "the older scan does not stand in")
+        for planted in [Planted.linkedNewest, .danglingNewest] {
+            try plant(planted, kind: kind, json: "[]")
+            let linked = PatchStatusService.load(dataDir: dataDir)
+            XCTAssertTrue(linked.failuresUnreadable, "\(planted)")
+            XCTAssertFalse(linked.failuresScanned, "the older scan does not stand in: \(planted)")
+        }
     }
 
     func testOSUpdatesReadsTheFailureScanUnderItsOtherSpelling() throws {
@@ -116,9 +144,11 @@ final class UnusableSnapshotFolderScreenTests: XCTestCase {
         XCTAssertTrue(read.scanFailuresAvailable)
         XCTAssertFalse(read.scanFailuresUnreadable)
 
-        try plant(.linkedNewest, kind: kind, json: json)
-        let linked = UpdateStatusService.load(dataDir: dataDir)
-        XCTAssertTrue(linked.scanFailuresUnreadable)
-        XCTAssertFalse(linked.scanFailuresAvailable, "the older scan does not stand in")
+        for planted in [Planted.linkedNewest, .danglingNewest] {
+            try plant(planted, kind: kind, json: json)
+            let linked = UpdateStatusService.load(dataDir: dataDir)
+            XCTAssertTrue(linked.scanFailuresUnreadable, "\(planted)")
+            XCTAssertFalse(linked.scanFailuresAvailable, "the older scan stands in: \(planted)")
+        }
     }
 }

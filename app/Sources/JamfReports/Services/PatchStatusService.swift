@@ -145,7 +145,8 @@ struct PatchStatusService: Sendable {
         let scanFolderUnreadable = CoreDashboard.hasUnusableSnapshotFolder(
             names: failureKinds, dataDir: dir)
         let failuresURL = scanFolderUnreadable
-            ? nil : CoreDashboard.newestSnapshot(names: failureKinds, dataDir: dir)
+            ? nil : CoreDashboard.newestSnapshot(
+                names: failureKinds, dataDir: dir, recording: false)
         let titlesURL = summaryFolderUnreadable ? nil : FileManager.newestJSONFile(in: patchDir)
         let loaded = titlesURL.flatMap { load(from: $0, failuresURL: failuresURL) }
         var snapshot = loaded ?? .empty
@@ -202,7 +203,8 @@ struct PatchStatusService: Sendable {
         var failures: [PatchFailureRow] = []
         var failuresScanned = false
         var failuresUnreadable = false
-        if let failuresURL, FileManager.default.fileExists(atPath: failuresURL.path) {
+        // No `fileExists` first: it follows a link, so a dangling one would read as never run.
+        if let failuresURL {
             if let decodedFailures = readFailures(at: failuresURL) {
                 failures = decodedFailures
                 failuresScanned = true
@@ -216,7 +218,6 @@ struct PatchStatusService: Sendable {
         var sourceDates: [String: Date] = [:]
         if let mtime { sourceDates["patch-status"] = mtime }
         if let failuresURL,
-           FileManager.default.fileExists(atPath: failuresURL.path),
            let fmtime = FileManager.snapshotDate(of: failuresURL) {
             sourceDates["patch-device-failures"] = fmtime
         }

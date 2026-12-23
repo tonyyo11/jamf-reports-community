@@ -136,7 +136,8 @@ struct UpdateStatusService: Sendable {
         var snapshot = load(
             statusURL: summaryFolderUnreadable ? nil : FileManager.newestJSONFile(in: statusDir),
             failuresURL: scanFolderUnreadable
-                ? nil : CoreDashboard.newestSnapshot(names: failureKinds, dataDir: dir)
+                ? nil : CoreDashboard.newestSnapshot(
+                names: failureKinds, dataDir: dir, recording: false)
         )
         if scanFolderUnreadable { snapshot.scanFailuresUnreadable = true }
         if summaryFolderUnreadable {
