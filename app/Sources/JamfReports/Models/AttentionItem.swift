@@ -14,6 +14,7 @@ enum AttentionCode: String, Codable, Sendable, CaseIterable {
     case proBackupChoiceNeeded
     case siteLimitedLogin
     case snapshotTooLarge
+    case snapshotNotRead
     case runLogNotWritten
     case sharedConfigPinUnreadable
 
@@ -27,8 +28,8 @@ enum AttentionCode: String, Codable, Sendable, CaseIterable {
         case .webhookRejected, .jamfCLIProfileMissing: .automation
         case .protectBackupSkipped, .protectBackupPartial, .proBackupChoiceNeeded: .backups
         case .schoolZeroDevices, .eaSnapshotUnreadable, .fleetDriftLargeChange,
-             .lostModeStripFailed, .siteLimitedLogin, .snapshotTooLarge, .runLogNotWritten,
-             .sharedConfigPinUnreadable: .runHistory
+             .lostModeStripFailed, .siteLimitedLogin, .snapshotTooLarge, .snapshotNotRead,
+             .runLogNotWritten, .sharedConfigPinUnreadable: .runHistory
         }
     }
 }

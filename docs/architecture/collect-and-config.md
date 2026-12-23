@@ -758,7 +758,9 @@ the HTML appendix lists it under "Not included". The per-device scan kinds are i
 name, the first of the names the loader passes; no other read records one. `Failure.refusalReason`
 is its fixed English text (no path, link destination or system message). The same skip line and
 `reportSizeRefusals`' `[warn]` carry it; the tab stays skipped, so the run is not `[partial]`,
-and Needs attention stays size-only. The HTML appendix and the HTML loaders still name size only.
+and `reportSizeRefusals` raises `AttentionCode.snapshotNotRead` ("Not read, so left out of
+reports: <kinds>"; cleared by a workbook run with none, as `snapshotTooLarge` is). The HTML
+appendix and the HTML loaders still name size only.
 **A `null` computers list (3.0).** The Jamf Pro computer list is captured printing `[]` for no Macs
 (`jamf-cli-json-shapes.md:21`, "An empty list"), so a saved `null` is a damaged file, never a fleet
 of no Macs. `ReportEngine.emptyIsNeverNullKinds` holds `computers` under each spelling the app

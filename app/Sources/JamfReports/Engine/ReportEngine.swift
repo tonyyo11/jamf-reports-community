@@ -3393,7 +3393,8 @@ struct ReportEngine: Sendable {
 
     /// One `[warn]` per snapshot this report could not read, for its size or for another reason
     /// (a folder where the file should be, a link, a read error), and a Needs attention item per
-    /// size refusal; clears the item when there is none. A tab left out is a skip, not a
+    /// kind of refusal (`snapshotTooLarge`, `snapshotNotRead`); clears an item when its kind has
+    /// none. A tab left out is a skip, not a
     /// `[partial]` run, so the reason is a `[warn]`. `artifact` is what the data was left out of.
     static func reportSizeRefusals(
         artifact: String, clearsWhenNone: Bool = true,
@@ -3405,17 +3406,23 @@ struct ReportEngine: Sendable {
             AppLogger.report.warning("\(text, privacy: .private)")
             onLine?(.init(timestamp: Date(), level: .warn, text: text))
         }
-        for other in BoundedFile.allOtherRefusals { warn(other.sentence) }
+        let others = BoundedFile.allOtherRefusals
         let refusals = BoundedFile.allSizeRefusals
-        guard !refusals.isEmpty else {
-            if clearsWhenNone { AttentionLog.clear(.snapshotTooLarge) }
-            return
-        }
+        for other in others { warn(other.sentence) }
         for refusal in refusals { warn(refusal.sentence) }
-        let kinds = refusals.map(\.kind).joined(separator: ", ")
-        AttentionLog.raise(
-            .snapshotTooLarge,
-            "Too large to read, so left out of reports: \(kinds). See the run log for sizes.")
+        func attend(_ code: AttentionCode, kinds: [String], _ message: (String) -> String) {
+            if kinds.isEmpty {
+                if clearsWhenNone { AttentionLog.clear(code) }
+            } else {
+                AttentionLog.raise(code, message(kinds.joined(separator: ", ")))
+            }
+        }
+        attend(.snapshotNotRead, kinds: others.map(\.kind)) {
+            "Not read, so left out of reports: \($0). See the run log for why."
+        }
+        attend(.snapshotTooLarge, kinds: refusals.map(\.kind)) {
+            "Too large to read, so left out of reports: \($0). See the run log for sizes."
+        }
     }
 
     /// Fetches the SOFA feeds when the plan lists `sofa`, records the outcome in the state

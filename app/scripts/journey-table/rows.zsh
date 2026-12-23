@@ -8,7 +8,6 @@
 # Rows that state a contract the built product does not meet yet, each with the finding. The table
 # stays green while the row keeps failing; a row that starts to pass is reported until it comes off.
 JT_KNOWN_RED=(
-  B8 "a refused newest snapshot that is not over the size limit (a link, a folder) is named in the log and the report but raises no Needs attention item, because ReportEngine.reportSizeRefusals raises snapshotTooLarge only; the rollup lane"
   B9 "the HTML report reads a computers file that holds null as no rows (HtmlReport+Inputs.swift rows(_:_:); unreadSources has no computers entry), ends 0 and says no computers snapshot; the rollup lane, layer 58 entry 4"
 )
 
@@ -16,7 +15,6 @@ JT_KNOWN_RED=(
 # fails on anything else (a crash, a missing report, another assertion) is a FAIL, not known red,
 # and a row that stops failing on one of these is reported until it comes off the list.
 JT_RED_FAILS=(
-  B8 'Needs attention has no item matching: "message" *: *"[^"]*computers'
   B9 $'exit 0, expected 7\nlog has no line matching: \\[warn\\] HTML report: the computers snapshot could not be read\nlog has no line matching: \\[partial\\]\nHTML report holds: no computers snapshot'
 )
 
@@ -305,8 +303,8 @@ row_B3() {
 
 # A refused snapshot is a skip with a `[warn]` in the log and a note in the report, and the run
 # ends 0, because a file over the limit can be over it on every run. So the admin has to be told
-# somewhere other than the log: Needs attention. B7 is the control (a size refusal raises it); B8
-# is the same for a link, which the rollup lane's report text names but Needs attention does not.
+# somewhere other than the log: Needs attention. B7 is the control (a size refusal raises
+# snapshotTooLarge); B8 is the same for a link, which raises snapshotNotRead.
 jt_row B7 "newest computers snapshot is over the read limit: Needs attention names the kind"
 row_B7() {
   jt_new B7
@@ -329,6 +327,7 @@ row_B8() {
   jt_put_link computers 1 "${JT_FIXTURES}/${JT_BASE[computers]}"
   W
   expect_exit 0
+  expect_attention '"code" *: *"snapshotNotRead"'
   expect_attention '"message" *: *"[^"]*computers'
 }
 

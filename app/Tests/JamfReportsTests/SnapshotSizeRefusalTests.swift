@@ -215,9 +215,11 @@ final class SnapshotSizeRefusalTests: XCTestCase {
         XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["policy-status"])
     }
 
-    /// A refusal other than size is a `[warn]` in the run log but not a Needs attention item:
-    /// that item says a snapshot was too large to read.
-    func testARefusalOtherThanSizeRaisesNoNeedsAttentionItem() throws {
+    /// A refusal other than size raises its own Needs attention item, as a size refusal raises
+    /// its own: the log line alone is the only place a link or a folder is named, and the run
+    /// ends 0 because the file can be unusable on every run. The "too large" item is not raised
+    /// for it, since its text would be false.
+    func testARefusalOtherThanSizeRaisesItsOwnNeedsAttentionItem() throws {
         let newest = data.appendingPathComponent("policy-status/policy-status_20261019T080000.json")
         try FileManager.default.createDirectory(at: newest, withIntermediateDirectories: true)
         XCTAssertNil(BoundedFile.readNewestSnapshotLogged(
@@ -230,10 +232,57 @@ final class SnapshotSizeRefusalTests: XCTestCase {
         guard case .cleared? = log.changes[.snapshotTooLarge] else {
             return XCTFail("a snapshot that is not a regular file is not \"too large to read\"")
         }
+        guard case .raised(let message)? = log.changes[.snapshotNotRead] else {
+            return XCTFail("\(log.changes)")
+        }
+        XCTAssertEqual(
+            message, "Not read, so left out of reports: policy-status. See the run log for why.")
         XCTAssertEqual(lines.all, [
             "[warn] the policy-status snapshot was not read: not a regular file: "
                 + "its data is left out of the tabs",
         ])
+    }
+
+    /// Both kinds of refusal in one run raise both items, the warnings keep their order (other
+    /// refusals first), and a tabs run with neither clears both.
+    func testASizeRefusalAndAnotherRefusalRaiseBothItemsAndANoneRunClearsThem() throws {
+        let link = data.appendingPathComponent("policy-status/policy-status_20261019T080000.json")
+        try FileManager.default.createDirectory(at: link, withIntermediateDirectories: true)
+        XCTAssertNil(BoundedFile.readNewestSnapshotLogged(
+            link, kind: ["policy-status"], inside: data))
+        let big = data.appendingPathComponent("ea-results/ea-results_20261117T120000.json")
+        try Data(count: 3 * 1_048_576).write(to: big)
+        XCTAssertNil(BoundedFile.readSnapshotLogged(big, limit: 2 * 1_048_576))
+
+        let both = AttentionLog(profile: "refusal-test", usesAppRecord: false)
+        let lines = Lines()
+        AttentionLog.$current.withValue(both) {
+            ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: lines.add)
+        }
+        guard case .raised? = both.changes[.snapshotTooLarge],
+              case .raised? = both.changes[.snapshotNotRead] else {
+            return XCTFail("\(both.changes)")
+        }
+        XCTAssertEqual(lines.all.count, 2, "\(lines.all)")
+        XCTAssertTrue(lines.all[0].contains("policy-status"), "\(lines.all)")
+
+        BoundedFile.resetSizeRefusals()
+        let none = AttentionLog(profile: "refusal-test", usesAppRecord: false)
+        AttentionLog.$current.withValue(none) {
+            ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: lines.add)
+        }
+        XCTAssertEqual(none.changes[.snapshotTooLarge], .cleared)
+        XCTAssertEqual(none.changes[.snapshotNotRead], .cleared)
+    }
+
+    /// A sections or PDF run reads fewer snapshots than a tabs run, so one with no refusal
+    /// cannot say the tabs' item is gone.
+    func testAnArtifactThatClearsNothingLeavesBothItemsAlone() {
+        let log = AttentionLog(profile: "refusal-test", usesAppRecord: false)
+        AttentionLog.$current.withValue(log) {
+            ReportEngine.reportSizeRefusals(artifact: "sections", clearsWhenNone: false) { _ in }
+        }
+        XCTAssertTrue(log.changes.isEmpty, "\(log.changes)")
     }
 
     /// A flat `<kind>_<stamp>.json` beside the kind folders is named by its own kind: its parent
