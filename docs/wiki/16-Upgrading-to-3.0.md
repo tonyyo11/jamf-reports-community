@@ -175,6 +175,12 @@ A workspace is shared when another Mac or a sync provider can reach it.
 - A setting that a teammate changes in the shared `config.yaml` is held at a safe value on your
   Mac until you confirm it in Config Doctor. The command line cannot confirm. A logo outside
   the workspace now waits for a Confirm too.
+- A shared workspace with only Jamf Protect does not run on a Mac until someone confirms its
+  Protect login there, in Config Doctor. Every Mac asks for itself. Run History says that it is
+  waiting. Leave the schedule as it is. A Mac that had accepted the workspace as Protect only
+  still writes a workbook with only the Cover and Protect tabs while it waits.
+- If a Mac cannot read its record of the settings it accepted, **Needs attention** lists it.
+  Confirming in Config Doctor replaces the record.
 - If the app cannot tell that a folder is shared, use **Treat as shared** in Config Doctor or
   `jamf-reports treat-as-shared --profile <name>`. The command only lists what would change
   until you add `--apply`.
