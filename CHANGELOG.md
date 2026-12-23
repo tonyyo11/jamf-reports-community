@@ -341,6 +341,7 @@ versions in this repository map to git tags.
 - Category labels, name sorting and search on the Audit, Reports and deployment screens follow the language's rules: a translated category no longer gets every word capitalized, "Mac 2" sorts before "Mac 10", accented names sort beside their letter, and a search for "cafe" finds "Café". A device type or model that jamf-cli reports is matched the same way on every Mac, whatever its region.
 - A list inside a sentence (the stale rule's "check-in, inventory update or contact", the shared-config dialog's held and reviewed settings, the Overview's "Not shown for" line) is joined with the app's language's own separator and last word, so Japanese reads "A、B、またはC". English reads as before, except that the dialog and the Overview line now say "and" before the last item.
 - The order of rows in a report no longer depends on the Mac's region: the patch velocity, fleet drift, security agent and security gap lists sort names the same way on every Mac, so two Macs writing the same report produce the same rows in the same order. A Mac set to the US region sees no change.
+- A date custom EA whose values look day-first ("13/02/2026") now gets one warning in the run log naming the field: the app reads slash dates month-first, so such values are dropped and others may be read as a different day. Nothing in the reports changes.
 
 ### Removed
 
