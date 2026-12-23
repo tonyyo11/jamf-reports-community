@@ -42868,6 +42868,86 @@
         }
       }
     },
+    "Another config.yaml was already in the workspace, so it was kept and no default was written." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Arbeitsbereich lag bereits eine andere config.yaml, daher wurde sie behalten und keine Standarddatei geschrieben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya había otro config.yaml en el espacio de trabajo, así que se conservó y no se escribió el predeterminado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre config.yaml se trouvait déjà dans l’espace de travail ; il a donc été conservé et aucun fichier par défaut n’a été écrit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nello spazio di lavoro c’era già un altro config.yaml, quindi è stato mantenuto e non è stato scritto quello predefinito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースに別のconfig.yamlがすでにあったため、それを残し、デフォルトは書き込みませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Já havia outro config.yaml no espaço de trabalho, então ele foi mantido e nenhum padrão foi gravado."
+          }
+        }
+      }
+    },
+    "Another config.yaml was already in the workspace, so it was kept and no default was written. Your old file is kept as %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Arbeitsbereich lag bereits eine andere config.yaml, daher wurde sie behalten und keine Standarddatei geschrieben. Ihre alte Datei bleibt als %@ erhalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya había otro config.yaml en el espacio de trabajo, así que se conservó y no se escribió el predeterminado. El archivo anterior se conserva como %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre config.yaml se trouvait déjà dans l’espace de travail ; il a donc été conservé et aucun fichier par défaut n’a été écrit. Votre ancien fichier est conservé sous %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nello spazio di lavoro c’era già un altro config.yaml, quindi è stato mantenuto e non è stato scritto quello predefinito. Il vecchio file è conservato come %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースに別のconfig.yamlがすでにあったため、それを残し、デフォルトは書き込みませんでした。以前のファイルは%@として残されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Já havia outro config.yaml no espaço de trabalho, então ele foi mantido e nenhum padrão foi gravado. O arquivo antigo foi mantido como %@."
+          }
+        }
+      }
+    },
     "Another line makes the same profile name. Pick another label." : {
       "localizations" : {
         "de" : {

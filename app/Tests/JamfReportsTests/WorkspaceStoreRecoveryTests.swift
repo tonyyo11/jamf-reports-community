@@ -189,6 +189,7 @@ final class WorkspaceStoreRecoveryTests: XCTestCase {
 
         let failure = await store.restoreDefaultConfig()
         XCTAssertNil(failure)
+        XCTAssertEqual(store.toast?.style, .success, store.toast?.message ?? "no toast")
 
         let names = try FileManager.default.contentsOfDirectory(atPath: root.path)
         let backupName = try XCTUnwrap(
@@ -230,15 +231,15 @@ final class WorkspaceStoreRecoveryTests: XCTestCase {
     /// No default was written: the user's file is back under its own name, and the message says
     /// so with the reason.
     func testAResetThatWritesNothingPutsTheOldConfigBack() async throws {
-        // A nil exit throws; exit 0 with no file is a default that was not written either.
-        for exit in [nil, 1, 0] as [Int32?] {
+        // Nil throws; a write that reports success and left no file is no default either.
+        for wrote in [nil, false, true] as [Bool?] {
             let (store, root) = try brokenConfig("putback")
             let failure = await store.restoreDefaultConfig(reseed: { _ in
-                guard let exit else { throw NoSpace() }
-                return exit
+                guard let wrote else { throw NoSpace() }
+                return wrote
             })
             XCTAssertEqual(
-                failure, (exit == nil ? "The disk is full." : "Could not write the default config.")
+                failure, (wrote == nil ? "The disk is full." : "Could not write the default config.")
                     + " Your old config.yaml was put back.")
             XCTAssertEqual(try configFiles(root), ["config.yaml": "{{{{ mine"])
         }
@@ -260,6 +261,28 @@ final class WorkspaceStoreRecoveryTests: XCTestCase {
                     + "config.yaml.broken-") == true, failure ?? "nil")
     }
 
+    /// Another Mac's config.yaml lands before the default is written: it is kept as it is, and
+    /// the toast says that, never that the default was restored.
+    func testAResetThatFindsAnotherConfigSaysItWasKept() async throws {
+        let (store, root) = try brokenConfig("peer")
+        let theirs = "jamf_cli:\n  data_dir: jamf-cli-data\n"
+        let failure = await store.restoreDefaultConfig(reseed: { profile in
+            try Data(theirs.utf8).write(to: root.appendingPathComponent("config.yaml"))
+            return try await CLIBridge().ensureWorkspace(
+                profile: profile, onLine: CLIBridge.noOpOnLine)
+        })
+        XCTAssertNil(failure)
+        XCTAssertEqual(try configFiles(root)["broken"], "{{{{ mine")
+        XCTAssertTrue(
+            try XCTUnwrap(configFiles(root)["config.yaml"]).contains("data_dir: jamf-cli-data"))
+        let toast = try XCTUnwrap(store.toast)
+        XCTAssertTrue(
+            toast.message.hasPrefix("Another config.yaml was already in the workspace"),
+            toast.message)
+        XCTAssertTrue(toast.message.contains("config.yaml.broken-"), toast.message)
+        XCTAssertEqual(toast.style, .warning)
+    }
+
     /// The kept file cannot be put back (here it is gone): the message says that, and never that
     /// something else is at config.yaml.
     func testAResetThatCannotPutTheOldConfigBackSaysSo() async throws {
@@ -279,7 +302,7 @@ final class WorkspaceStoreRecoveryTests: XCTestCase {
     func testAResetWithNoOldConfigSaysOnlyWhyItFailed() async throws {
         let (store, root) = try brokenConfig("none")
         try FileManager.default.removeItem(at: root.appendingPathComponent("config.yaml"))
-        let failure = await store.restoreDefaultConfig(reseed: { _ in 1 })
+        let failure = await store.restoreDefaultConfig(reseed: { _ in false })
         XCTAssertEqual(failure, "Could not write the default config.")
         XCTAssertEqual(try configFiles(root), [:])
     }

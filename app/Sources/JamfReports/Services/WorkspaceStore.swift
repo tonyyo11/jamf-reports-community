@@ -990,11 +990,12 @@ final class WorkspaceStore {
     /// engine cannot read (#181). The broken file is never deleted: it is kept
     /// beside the new one as `config.yaml.broken-<timestamp>` for diffing.
     /// When no default could be written the broken file goes back to `config.yaml`, unless
-    /// something is at that name by then. `reseed` is the exit of writing the default; a test
-    /// passes one that fails. Returns a user-facing error message, or nil on success.
+    /// something is at that name by then. `reseed` writes the default and says whether it did
+    /// (false for a file another Mac put there first); a test passes one that fails. Returns a
+    /// user-facing error message, or nil when the workspace has a config.yaml again.
     func restoreDefaultConfig(
-        reseed: @MainActor (_ profile: String) async throws -> Int32 = {
-            try await CLIBridge().initializeWorkspace(profile: $0, onLine: CLIBridge.noOpOnLine)
+        reseed: @MainActor (_ profile: String) async throws -> Bool = {
+            try await CLIBridge().ensureWorkspace(profile: $0, onLine: CLIBridge.noOpOnLine)
         }
     ) async -> String? {
         guard !demoMode else { return nil }
@@ -1009,6 +1010,7 @@ final class WorkspaceStore {
         // engine can't), so the result toast says what to rebuild.
         let priorSummary = clearedConfigSummary()
         var movedAside = false
+        let wrote: Bool
         do {
             // Before the file is moved: a workspaces folder that is a link is judged first.
             try ConfigService.rejectLinkedWorkspacesFolder(for: "restore default config")
@@ -1019,8 +1021,8 @@ final class WorkspaceStore {
                 )
                 movedAside = true
             }
-            let exit = try await reseed(profile)
-            guard exit == 0, FileManager.default.fileExists(atPath: config.path) else {
+            wrote = try await reseed(profile)
+            guard FileManager.default.fileExists(atPath: config.path) else {
                 return Self.resetFailed(
                     L("Could not write the default config."), putBack: movedAside,
                     config: config, backupName: backupName)
@@ -1032,6 +1034,14 @@ final class WorkspaceStore {
         }
         configError = nil
         reloadFromDisk()
+        guard wrote else {
+            toast = Toast(
+                message: movedAside
+                    ? L("Another config.yaml was already in the workspace, so it was kept and no default was written. Your old file is kept as \(backupName).")
+                    : L("Another config.yaml was already in the workspace, so it was kept and no default was written."),
+                style: .warning)
+            return nil
+        }
         toast = Toast(
             message: priorSummary.isEmpty
                 ? L("Default config restored — old file kept as \(backupName)")
