@@ -170,7 +170,7 @@ final class DeviceRecordMergerSharedIdentifierTests: XCTestCase {
     /// start from one id, so each needs a suffix; finding it must not scan every earlier one.
     /// Ten times the rows must cost under about twenty times as much (a square costs a hundred).
     func testThousandsOfRowsWithNoStrongIdentifierGetIDsInLinearTime() throws {
-        try CostGrowth.assertLinear(small: 1_000, large: 10_000, "no strong identifier:") { count in
+        try CostGrowth.assertLinear(small: 3_000, large: 30_000, "no strong identifier:") { count in
             let rows = (1...count).map { csvRow($0, serial: placeholder) }
             var merger = merger(computers: cap + 1)
             let elapsed = CostGrowth.seconds { for row in rows { merger.upsert(row) } }

@@ -141,7 +141,7 @@ final class PerformanceRegressionTests: XCTestCase {
             "Skipped outside JRC_PERF=1 to avoid instrumentation noise."
         )
 
-        try CostGrowth.assertLinear(small: 500, large: 5_000, "distinct Macs:") { count in
+        try CostGrowth.assertLinear(small: 3_000, large: 30_000, "distinct Macs:") { count in
             let records = (1...count).map { n in
                 DeviceInventoryService.recordFromCSV(
                     ["Serial Number": "SN\(n)", "Computer Name": "Device-\(n)", "Jamf ID": "\(n)"],
