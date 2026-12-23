@@ -29,7 +29,8 @@ struct ReportsView: View {
     @State private var generateFreshness: SnapshotFreshness.Decision?
     @State private var isGeneratingPDF = false
     @State private var isExportingCSV = false
-    @State private var reportError: String?
+    /// A failed PDF or CSV export, shown while the workspace it was made for is live.
+    @State private var reportError: ProfileSaveNote?
     @State private var searchText = ""
     @FocusState private var isSearchFocused: Bool
     @State private var profileFilter: Set<String> = []
@@ -431,7 +432,7 @@ struct ReportsView: View {
                 .help("Choose which profiles' reports to show")
                 Spacer()
             }
-            if let err = reportError {
+            if let err = reportError?.line(for: workspace.profile) {
                 Text(err)
                     .font(.footnote)
                     .foregroundStyle(Theme.Colors.danger)
@@ -592,7 +593,7 @@ struct ReportsView: View {
             let outPath = dest.path
             isGeneratingPDF = true
             workspace.globalStatus = "pdf · \(profile)"
-            reportError = nil
+            if reportError?.profile == profile { reportError = nil }
             Task {
                 defer { workspace.clearRunInProgress(for: profile) }
                 let code: Int32
@@ -614,7 +615,9 @@ struct ReportsView: View {
                     workspace.toast = WorkspaceStore.exportFailureToast(
                         error, operation: L("PDF generation"))
                     if !CLIBridgeError.isCollectRefusal(error) {
-                        reportError = L("PDF generation failed: \(error.localizedDescription)")
+                        reportError = ProfileSaveNote(
+                            profile: profile,
+                            line: L("PDF generation failed: \(error.localizedDescription)"))
                     }
                     return
                 }
@@ -631,7 +634,7 @@ struct ReportsView: View {
                 } else {
                     let msg = CLIBridge.explainExit(code, operation: L("PDF report generation"))
                     workspace.toast = Toast(message: msg, style: .danger)
-                    reportError = msg
+                    reportError = ProfileSaveNote(profile: profile, line: msg)
                 }
             }
         }
@@ -656,7 +659,7 @@ struct ReportsView: View {
             let outPath = dest.path
             isExportingCSV = true
             workspace.globalStatus = "inventory-csv · \(profile)"
-            reportError = nil
+            if reportError?.profile == profile { reportError = nil }
             Task {
                 defer { workspace.clearRunInProgress(for: profile) }
                 let code: Int32
@@ -677,7 +680,9 @@ struct ReportsView: View {
                     workspace.toast = WorkspaceStore.exportFailureToast(
                         error, operation: L("CSV export"))
                     if !CLIBridgeError.isCollectRefusal(error) {
-                        reportError = L("Inventory CSV export failed: \(error.localizedDescription)")
+                        reportError = ProfileSaveNote(
+                            profile: profile,
+                            line: L("Inventory CSV export failed: \(error.localizedDescription)"))
                     }
                     return
                 }
@@ -690,7 +695,7 @@ struct ReportsView: View {
                 } else {
                     let msg = CLIBridge.explainExit(code, operation: L("Inventory CSV export"))
                     workspace.toast = Toast(message: msg, style: .danger)
-                    reportError = msg
+                    reportError = ProfileSaveNote(profile: profile, line: msg)
                 }
             }
         }

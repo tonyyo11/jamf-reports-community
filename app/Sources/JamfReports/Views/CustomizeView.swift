@@ -75,6 +75,13 @@ struct CustomizeView: View {
         }
     }
 
+    /// What the percentage picker shows: the file's value, else the format the screens show for
+    /// this workspace when its file does not load, not one decimal and not the last workspace's,
+    /// whichever load finishes first.
+    static func shownDecimals(read: Int?, profile: String, in workspace: WorkspaceStore) -> Int {
+        read ?? workspace.rememberedPercentFormat(for: profile).decimals
+    }
+
     /// Which config the chart options were read from.
     private var chartSource: String { "\(workspace.demoMode)|\(workspace.profile)" }
 
@@ -101,8 +108,7 @@ struct CustomizeView: View {
             chartStory = charts.story
             chartColourSet = charts.colourSet
             htmlWithWorkbook = html
-            // A file that does not load shows the format the screens have, not one decimal.
-            percentDecimals = decimals ?? workspace.percentFormat.decimals
+            percentDecimals = Self.shownDecimals(read: decimals, profile: profile, in: workspace)
         }
     }
 
