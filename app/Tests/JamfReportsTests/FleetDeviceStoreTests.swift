@@ -41,6 +41,61 @@ final class FleetDeviceStoreTests: XCTestCase {
         return write
     }
 
+    /// A newest mobile or School list that cannot be read gives its source no collected date;
+    /// one that reads does.
+    func testAnUnreadMobileOrSchoolListDatesNothing() throws {
+        let profile = "fleetunreaddate"
+        let write = try makeWorkspace(profile, computers: nil)
+        let lists: [(Bool, DeviceSource, String)] = [
+            (false, .jamfProMobile, MobileFleetService.deviceKind),
+            (true, .jamfSchool, SchoolFleetService.devicesKind),
+        ]
+        for (school, source, kind) in lists {
+            let facts = {
+                FleetDeviceStore.readFacts(
+                    source: .init(
+                        workspace: profile, demoMode: false, school: school, protect: false),
+                    stamps: [:])
+            }
+            try write("{", kind, "20261101T060000")
+            XCTAssertNotNil(facts().unreadable[source], "\(source)")
+            XCTAssertNil(facts().collected[source], "\(source)")
+            XCTAssertNil(facts().judgedAt[source], "\(source): nothing judged by an unread file")
+
+            try write("[]", kind, "20261102T060000")
+            XCTAssertNil(facts().unreadable[source], "\(source)")
+            XCTAssertNotNil(facts().collected[source], "\(source)")
+        }
+    }
+
+    /// An older mobile inventory file that reads dates the source and its ages, not a newer
+    /// list that does not; a profiles file beside an unread list dates nothing.
+    func testOnlyTheReadMobileFileDatesTheSource() throws {
+        let profile = "fleetmixedmobile"
+        let write = try makeWorkspace(profile, computers: nil)
+        let facts = {
+            FleetDeviceStore.readFacts(
+                source: .init(
+                    workspace: profile, demoMode: false, school: false, protect: false),
+                stamps: [:])
+        }
+        let day = { (date: Date?) -> String in
+            guard let date else { return "none" }
+            let parts = Calendar(identifier: .gregorian).dateComponents([.month, .day], from: date)
+            return "\(parts.month ?? 0)-\(parts.day ?? 0)"
+        }
+        try write("{", MobileFleetService.deviceKind, "20261222T120000")
+        try write("[]", "classic-ios-profiles", "20261223T120000")
+        XCTAssertEqual(day(facts().collected[.jamfProMobile]), "none")
+
+        try write(
+            #"[{"general": {"udid": "u1", "displayName": "Pad", "managed": true}}]"#,
+            MobileFleetService.legacyInventoryKind, "20261001T120000")
+        XCTAssertEqual(facts().mobile.map(\.name), ["Pad"])
+        XCTAssertEqual(day(facts().judgedAt[.jamfProMobile]), "10-1")
+        XCTAssertEqual(day(facts().collected[.jamfProMobile]), "10-1")
+    }
+
     /// `{noBinary}`: Macs with no Jamf binary that the stale rule alone calls stale, judged at
     /// the snapshot date. A stale Mac with its binary is not one of them.
     /// What reading the Mac inventory skipped reaches the store, after the unreadable sources,

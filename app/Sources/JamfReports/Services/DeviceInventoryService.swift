@@ -66,9 +66,11 @@ enum DeviceInventoryService {
             computersSource = computers.lastPathComponent
             sourceFiles.append(displayPath(computers, root: root))
             let fileDate = FileManager.snapshotDate(of: computers)
-            // Dates the rows only when they read: a file that did not describes none of them.
-            if computerRows != nil { computersDate = fileDate }
-            newestSourceDate = maxDate(newestSourceDate, fileDate)
+            // A file that did not read dates neither its rows nor the inventory.
+            if computerRows != nil {
+                computersDate = fileDate
+                newestSourceDate = maxDate(newestSourceDate, fileDate)
+            }
         } else if let why = unusableFolderReason(
             dataDir: config.jamfCLIDataDir, names: ["computers-list", "computers_list", "computers"]
         ) {
@@ -83,13 +85,13 @@ enum DeviceInventoryService {
             let before = warnings.count
             if let rows = jsonRows(from: compliance, root: root, warnings: &warnings) {
                 complianceRows = rows
+                complianceDate = FileManager.snapshotDate(of: compliance)
+                newestSourceDate = maxDate(newestSourceDate, complianceDate)
             } else {
                 unreadable["device-compliance"] = refusal(warnings, since: before)
             }
             complianceSource = compliance.lastPathComponent
             sourceFiles.append(displayPath(compliance, root: root))
-            complianceDate = FileManager.snapshotDate(of: compliance)
-            newestSourceDate = maxDate(newestSourceDate, complianceDate)
         } else if let why = unusableFolderReason(
             dataDir: config.jamfCLIDataDir, names: ["device-compliance", "device_compliance"]
         ) {
@@ -108,12 +110,13 @@ enum DeviceInventoryService {
             root: root
         ) {
             let before = warnings.count
-            if !loadPatchFailures(patchFailures, root: root, into: &merger, warnings: &warnings) {
+            if loadPatchFailures(patchFailures, root: root, into: &merger, warnings: &warnings) {
+                newestSourceDate = maxDate(
+                    newestSourceDate, FileManager.snapshotDate(of: patchFailures))
+            } else {
                 unreadable["patch-device-failures"] = refusal(warnings, since: before)
             }
             sourceFiles.append(displayPath(patchFailures, root: root))
-            newestSourceDate = maxDate(
-                newestSourceDate, FileManager.snapshotDate(of: patchFailures))
         } else if let why = unusableFolderReason(
             dataDir: config.jamfCLIDataDir, names: ["patch-device-failures", "patch_device_failures"]
         ) {
@@ -269,9 +272,16 @@ enum DeviceInventoryService {
         )
     }
 
-    /// Per-kind newest-file dates for the Devices freshness chip row. Keyed by
-    /// on-disk kind name — computed separately from `load` because
-    /// `DeviceInventorySnapshot` collapses every source to one `generatedDate`.
+    /// `sourceDates` of the kinds `inventory` read: an unread file's name dates no data.
+    static func readDates(
+        profile: String, demoMode: Bool, inventory: DeviceInventorySnapshot
+    ) -> [String: Date] {
+        sourceDates(profile: profile, demoMode: demoMode)
+            .filter { inventory.unreadable[$0.key] == nil }
+    }
+
+    /// Newest file date per on-disk kind name, read or not: what tells a change of files.
+    /// A date shown or judged by comes from `readDates`.
     /// Returns an empty map in demo mode or when the workspace is missing.
     static func sourceDates(profile: String, demoMode: Bool) -> [String: Date] {
         if demoMode { return [:] }
@@ -721,11 +731,11 @@ private extension DeviceInventoryService {
             return []
         }
         sourceFiles.append(displayPath(url, root: root))
-        newestSourceDate = maxDate(newestSourceDate, FileManager.snapshotDate(of: url))
-
         // An unreadable file has already added its warning; `patchTitles` has no reader that
-        // could tell it from an empty one.
-        return (jsonRows(from: url, root: root, warnings: &warnings) ?? []).map { item in
+        // could tell it from an empty one. It dates nothing.
+        guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return [] }
+        newestSourceDate = maxDate(newestSourceDate, FileManager.snapshotDate(of: url))
+        return rows.map { item in
             let total = intValue(item["total"]) ?? 0
             let latestCount = intValue(item["on_latest"]) ?? intValue(item["installed"]) ?? 0
             return PatchTitleSummary(

@@ -178,6 +178,34 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
         XCTAssertTrue(html.contains("more than 7 days before this report"), html)
     }
 
+    /// The mobile list and profiles that do not read date nothing: the older inventory the rows
+    /// came from does, for the snapshot and for the report's source line.
+    func testAnUnreadMobileListDatesNeitherTheSnapshotNorTheReportSource() throws {
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HtmlMobileDate-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dataDir) }
+        let rows = #"[{"general": {"udid": "u1", "displayName": "Pad", "managed": true}}]"#
+        for (kind, stamp, json) in [
+            (MobileFleetService.legacyInventoryKind, "20261001T120000", rows),
+            (MobileFleetService.deviceKind, "20261222T120000", "{"),
+            ("classic-ios-profiles", "20261223T120000", "{"),
+        ] {
+            let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(json.utf8).write(to: folder.appendingPathComponent("\(kind)_\(stamp).json"))
+        }
+        let day = { (date: Date?) -> String in
+            guard let date else { return "none" }
+            let parts = Calendar(identifier: .gregorian).dateComponents([.month, .day], from: date)
+            return "\(parts.month ?? 0)-\(parts.day ?? 0)"
+        }
+        XCTAssertEqual(day(MobileFleetService.load(dataDir: dataDir).snapshotDate), "10-1")
+        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: dataDir)
+        let source = report.loadInputs(for: Set(SectionID.allCases)).sources
+            .first { $0.label == "Mobile devices" }
+        XCTAssertEqual(day(try XCTUnwrap(source).date), "10-1")
+    }
+
     func testASnapshotInsideTheCacheLimitOrWithNoLimitIsNotFlagged() throws {
         var fresh = try fixtureReport()
         fresh.now = date("2026-04-14T12:00:00Z")
