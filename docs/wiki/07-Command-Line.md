@@ -89,12 +89,18 @@ jamf-reports check --profile prod --json > check.json || echo "config needs atte
 The document carries `profile`, `passed`, a `counts` object
 (`pass`, `suggest`, `warn`, `fail`), and a `findings` array whose entries have
 `id`, `severity`, `title`, `detail`, and the same `fix` text a human sees.
-A Mac user name, a host or an address in that text is hidden, as in the text output, so the
-document can be kept in a CI log or pasted into an issue. A finding's `id` keeps its fixed words
-(`shared_config.drift`) and hides only the name it is about, an extension attribute, security agent
-or baseline name. The placeholder that takes its place is new on every run, on purpose: two
-outputs shared apart cannot be matched to one name. A script that needs a stable key matches on the
-`id`'s fixed words.
+A Mac user name, a host or an address that the app knows to hide is hidden in that text, as in
+the text output: the Jamf hosts and logins it holds, the other workspaces' names and the shapes of
+a home folder, an email or IP address and a serial number. A name it cannot tell from any other word, such as an
+extension attribute called `Payroll`, stays readable in the `id` and in the title, so read the
+output before you keep it in a CI log or paste it into an issue.
+
+A finding's `id` keeps its fixed words (`shared_config.drift`) and hides the name it is about, an
+extension attribute, security agent or baseline name, when the app knows to hide that name. The
+placeholder that takes its place is new on every run, on purpose: two outputs shared apart cannot
+be matched to one name. The fixed words name a kind of finding, not one finding: two Boolean
+extension attributes both give `custom_ea.<name>.true_value`. A script that picks findings by kind
+matches on the `id`'s fixed words, and cannot tell two findings of one kind apart by their `id`.
 
 Only genuine failures set a non-zero exit. Warnings are reported but do not fail
 the run — a warning is something to look at, not a reason to break a pipeline.
