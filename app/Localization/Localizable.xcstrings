@@ -110374,88 +110374,88 @@
         }
       }
     },
-    "No Jamf Pro backup of %@ is kept; one is scheduled every %lld days." : {
+    "No Jamf Pro backup of %@ is kept; this Mac is scheduled to make one every %lld days." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für %1$@ ist kein Jamf Pro-Backup vorhanden; geplant ist eines alle %2$lld Tage."
+            "value" : "Für %1$@ ist kein Jamf Pro-Backup vorhanden; auf diesem Mac ist eines alle %2$lld Tage geplant."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "No Jamf Pro backup of %1$@ is kept; one is scheduled every %2$lld days."
+            "value" : "No Jamf Pro backup of %1$@ is kept; this Mac is scheduled to make one every %2$lld days."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay ninguna copia de seguridad de Jamf Pro de %1$@; hay una programada cada %2$lld días."
+            "value" : "No hay ninguna copia de seguridad de Jamf Pro de %1$@; este Mac tiene programada una cada %2$lld días."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune sauvegarde Jamf Pro de %1$@ n’est conservée ; une sauvegarde est planifiée tous les %2$lld jours."
+            "value" : "Aucune sauvegarde Jamf Pro de %1$@ n’est conservée ; ce Mac doit en faire une tous les %2$lld jours."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è conservato alcun backup di Jamf Pro di %1$@; ne è pianificato uno ogni %2$lld giorni."
+            "value" : "Non è conservato alcun backup di Jamf Pro di %1$@; su questo Mac ne è pianificato uno ogni %2$lld giorni."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ の Jamf Pro バックアップは保管されていません。バックアップは %2$lld 日ごとの予定です。"
+            "value" : "%1$@ の Jamf Pro バックアップは保管されていません。このMacでは %2$lld 日ごとのバックアップが予定されています。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhum backup do Jamf Pro de %1$@ está guardado; há um agendado a cada %2$lld dias."
+            "value" : "Nenhum backup do Jamf Pro de %1$@ está guardado; este Mac tem um agendado a cada %2$lld dias."
           }
         }
       }
     },
-    "No Jamf Pro backup of %@ is kept; one is scheduled every day." : {
+    "No Jamf Pro backup of %@ is kept; this Mac is scheduled to make one every day." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für %@ ist kein Jamf Pro-Backup vorhanden; geplant ist eines pro Tag."
+            "value" : "Für %@ ist kein Jamf Pro-Backup vorhanden; auf diesem Mac ist eines pro Tag geplant."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay ninguna copia de seguridad de Jamf Pro de %@; hay una programada cada día."
+            "value" : "No hay ninguna copia de seguridad de Jamf Pro de %@; este Mac tiene programada una cada día."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune sauvegarde Jamf Pro de %@ n’est conservée ; une sauvegarde est planifiée chaque jour."
+            "value" : "Aucune sauvegarde Jamf Pro de %@ n’est conservée ; ce Mac doit en faire une chaque jour."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è conservato alcun backup di Jamf Pro di %@; ne è pianificato uno ogni giorno."
+            "value" : "Non è conservato alcun backup di Jamf Pro di %@; su questo Mac ne è pianificato uno ogni giorno."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ の Jamf Pro バックアップは保管されていません。バックアップは毎日の予定です。"
+            "value" : "%@ の Jamf Pro バックアップは保管されていません。このMacでは毎日のバックアップが予定されています。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhum backup do Jamf Pro de %@ está guardado; há um agendado para cada dia."
+            "value" : "Nenhum backup do Jamf Pro de %@ está guardado; este Mac tem um agendado para cada dia."
           }
         }
       }
@@ -168514,94 +168514,94 @@
         }
       }
     },
-    "The newest Jamf Pro backup of %@ is %lld days old; one is scheduled every %lld days." : {
+    "The newest Jamf Pro backup of %@ is %lld days old; this Mac is scheduled to make one every %lld days." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das neueste Jamf Pro-Backup von %1$@ ist %2$lld Tage alt; geplant ist eines alle %3$lld Tage."
+            "value" : "Das neueste Jamf Pro-Backup von %1$@ ist %2$lld Tage alt; auf diesem Mac ist eines alle %3$lld Tage geplant."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "The newest Jamf Pro backup of %1$@ is %2$lld days old; one is scheduled every %3$lld days."
+            "value" : "The newest Jamf Pro backup of %1$@ is %2$lld days old; this Mac is scheduled to make one every %3$lld days."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La copia de seguridad de Jamf Pro más reciente de %1$@ tiene %2$lld días; hay una programada cada %3$lld días."
+            "value" : "La copia de seguridad de Jamf Pro más reciente de %1$@ tiene %2$lld días; este Mac tiene programada una cada %3$lld días."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La sauvegarde Jamf Pro la plus récente de %1$@ date de %2$lld jours ; une sauvegarde est planifiée tous les %3$lld jours."
+            "value" : "La sauvegarde Jamf Pro la plus récente de %1$@ date de %2$lld jours ; ce Mac doit en faire une tous les %3$lld jours."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il backup di Jamf Pro più recente di %1$@ ha %2$lld giorni; ne è pianificato uno ogni %3$lld giorni."
+            "value" : "Il backup di Jamf Pro più recente di %1$@ ha %2$lld giorni; su questo Mac ne è pianificato uno ogni %3$lld giorni."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ の最新の Jamf Pro バックアップは %2$lld 日前のものです。バックアップは %3$lld 日ごとの予定です。"
+            "value" : "%1$@ の最新の Jamf Pro バックアップは %2$lld 日前のものです。このMacでは %3$lld 日ごとのバックアップが予定されています。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O backup mais recente do Jamf Pro de %1$@ tem %2$lld dias; há um agendado a cada %3$lld dias."
+            "value" : "O backup mais recente do Jamf Pro de %1$@ tem %2$lld dias; este Mac tem um agendado a cada %3$lld dias."
           }
         }
       }
     },
-    "The newest Jamf Pro backup of %@ is %lld days old; one is scheduled every day." : {
+    "The newest Jamf Pro backup of %@ is %lld days old; this Mac is scheduled to make one every day." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das neueste Jamf Pro-Backup von %@ ist %lld Tage alt; geplant ist eines pro Tag."
+            "value" : "Das neueste Jamf Pro-Backup von %1$@ ist %2$lld Tage alt; auf diesem Mac ist eines pro Tag geplant."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "The newest Jamf Pro backup of %1$@ is %2$lld days old; one is scheduled every day."
+            "value" : "The newest Jamf Pro backup of %1$@ is %2$lld days old; this Mac is scheduled to make one every day."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La copia de seguridad de Jamf Pro más reciente de %@ tiene %lld días; hay una programada cada día."
+            "value" : "La copia de seguridad de Jamf Pro más reciente de %1$@ tiene %2$lld días; este Mac tiene programada una cada día."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La sauvegarde Jamf Pro la plus récente de %@ date de %lld jours ; une sauvegarde est planifiée chaque jour."
+            "value" : "La sauvegarde Jamf Pro la plus récente de %1$@ date de %2$lld jours ; ce Mac doit en faire une chaque jour."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il backup di Jamf Pro più recente di %@ ha %lld giorni; ne è pianificato uno ogni giorno."
+            "value" : "Il backup di Jamf Pro più recente di %1$@ ha %2$lld giorni; su questo Mac ne è pianificato uno ogni giorno."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ の最新の Jamf Pro バックアップは %lld 日前のものです。バックアップは毎日の予定です。"
+            "value" : "%1$@ の最新の Jamf Pro バックアップは %2$lld 日前のものです。このMacでは毎日のバックアップが予定されています。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O backup mais recente do Jamf Pro de %@ tem %lld dias; há um agendado para cada dia."
+            "value" : "O backup mais recente do Jamf Pro de %1$@ tem %2$lld dias; este Mac tem um agendado para cada dia."
           }
         }
       }

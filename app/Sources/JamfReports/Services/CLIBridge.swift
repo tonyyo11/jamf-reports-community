@@ -2334,9 +2334,15 @@ try await ReportEngine.inventoryCSV(
                 isScheduled: trimmedLabel?.hasPrefix("scheduled-") == true, onLine: onLine)
         let proSkipped = proSkip != nil
         // Only the Jamf Pro part is sized: a run that leaves it out writes little or nothing.
-        let shortfall = proSkipped ? nil : await Task.detached {
-            BackupSpace.shortfall(in: backupsRoot, free: freeSpace)
+        let (shortfall, isMeasured) = proSkipped ? (nil, true) : await Task.detached {
+            let free = freeSpace(backupsRoot)
+            return (BackupSpace.shortfall(in: backupsRoot) { _ in free }, free != nil)
         }.value
+        if !isMeasured {
+            onLine(.init(timestamp: Date(), level: .info,
+                         text: "[info] free space on the backups folder's volume could not be "
+                             + "read; the backup runs without that check"))
+        }
         if let shortfall {
             discardStaging(validatedTemp, onLine: onLine)
             let error = CLIBridgeError.notEnoughSpace(free: shortfall.free, need: shortfall.need)
@@ -2562,11 +2568,13 @@ try await ReportEngine.inventoryCSV(
     }
 
     /// The failure card's sentence for a backup that kept nothing because a part waits for an
-    /// answer; nil when what was left out was a decision or there was nothing to keep.
+    /// answer; nil when there was nothing to keep, or when the operator turned Jamf Pro backups
+    /// off here: a Protect part held for the same storage then has its Needs attention item only.
     nonisolated static func nothingKeptReason(
         pro: ProSkip?, protect: BackupProductResult?
     ) -> String? {
         var parts: [String] = []
+        if let pro, !pro.isPartial, pro.reason != BackupProductResult.noJamfProReason { return nil }
         if let pro, pro.isPartial { parts.append("Jamf Pro: \(pro.reason)") }
         if let protect, protect.state == .skipped {
             parts.append("Jamf Protect: \(protect.reason ?? "skipped")")

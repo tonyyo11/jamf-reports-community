@@ -50,6 +50,17 @@ enum BackupFreshness {
         return Stale(ageDays: nil, everyDays: everyDays, since: since)
     }
 
+    /// The item of each of `profiles` that has one: the open workspace's and every other's, since
+    /// one schedule can cover them all.
+    static func items(
+        profiles: [String], now: Date = Date(),
+        schedules: [Schedule]? = nil, tickState: TickState = TickState.load()
+    ) -> [AttentionItem] {
+        profiles.compactMap {
+            item(profile: $0, now: now, schedules: schedules, tickState: tickState)
+        }
+    }
+
     /// The Needs attention item for `profile`, or nil. Nothing is said for a workspace no backup
     /// schedule on this Mac covers, one that holds no Jamf Pro (a Jamf Protect-only or Jamf School
     /// workspace has no Jamf Pro backup to expect), or a config.yaml or backups folder that does
@@ -94,7 +105,8 @@ enum BackupFreshness {
         return environment.jamfPro != nil && environment.refusal(workspace: profile) == nil
     }
 
-    /// One sentence naming the age and the schedule's gap, never a grade.
+    /// One sentence naming the age, whose schedule it is and its gap, never a grade. The item is
+    /// this Mac's own: another Mac on a shared workspace judges its own schedules.
     static func message(profile: String, stale: Stale) -> String {
         let name = ConfigSchema.displayText(profile)
         let text: String
@@ -102,18 +114,19 @@ enum BackupFreshness {
         case (let age?, 1):
             text = L("""
                 The newest Jamf Pro backup of \(name) is \(age) days old; \
-                one is scheduled every day.
+                this Mac is scheduled to make one every day.
                 """)
         case (let age?, let every):
             text = L("""
                 The newest Jamf Pro backup of \(name) is \(age) days old; \
-                one is scheduled every \(every) days.
+                this Mac is scheduled to make one every \(every) days.
                 """)
         case (nil, 1):
-            text = L("No Jamf Pro backup of \(name) is kept; one is scheduled every day.")
+            text = L("No Jamf Pro backup of \(name) is kept; this Mac is scheduled to make one every day.")
         case (nil, let every):
             text = L("""
-                No Jamf Pro backup of \(name) is kept; one is scheduled every \(every) days.
+                No Jamf Pro backup of \(name) is kept; \
+                this Mac is scheduled to make one every \(every) days.
                 """)
         }
         return String(text.prefix(AttentionItem.maxMessageLength))

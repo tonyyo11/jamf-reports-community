@@ -1061,7 +1061,8 @@ covers the workspace (`backupSchedules(covering:in:)`): stale after two of its l
 with none kept, `noneKeptGrace` after the schedule last started. A monthly schedule, one scoped by
 a group filter, a workspace with no Jamf Pro or
 whose operator declined Jamf Pro backups on shared storage, and a config.yaml or backups folder that cannot be
-read raise nothing.
+read raise nothing. The item speaks for this Mac's schedules only and says "this Mac": another Mac on
+the workspace judges its own, and a Mac that is off tells nobody until it wakes.
 
 **Per-device scan phase (2.8.0).** `ReportEngine+DeviceScan.runDeviceScanPhase`
 runs at the end of `collect` — after `enforceCollectVerdicts`, before

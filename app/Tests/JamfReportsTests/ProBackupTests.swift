@@ -1,4 +1,5 @@
 import XCTest
+import os
 @testable import JamfReports
 
 /// The Jamf Pro half of a backup as an informed choice on synced storage
@@ -578,6 +579,16 @@ final class ProBackupTests: XCTestCase {
         XCTAssertEqual(try ctx.calls().count, 0)
         XCTAssertEqual(try backupFolders(ctx), [])
 
+        // Free space nobody can read refuses nothing, and the run's log says it was not checked.
+        let unmeasured = try makeContext(config: nil)
+        let lines = OSAllocatedUnfairLock(initialState: [String]())
+        let ran = try await CLIBridge().backupRun(
+            profile: unmeasured.profile, label: "scheduled-t", _testExecutable: unmeasured.stub,
+            freeSpace: { _ in nil }) { line in lines.withLock { $0.append(line.text) } }
+        XCTAssertNotNil(ran.folder)
+        XCTAssertEqual(
+            lines.withLock { $0 }.filter { $0.contains("without that check") }.count, 1)
+
         // With the Jamf Pro part left out there is nothing to size: its own line says why.
         let asking = try makeContext(config: shared)
         let held = try await CLIBridge().backupRun(
@@ -600,8 +611,11 @@ final class ProBackupTests: XCTestCase {
         XCTAssertEqual(
             reason(asking, skipped),
             "the backup kept nothing. Jamf Pro: needs a choice. Jamf Protect: not allowed here")
+        XCTAssertNil(reason(declined, skipped), "no card at every run for a decision")
+        let school = CLIBridge.ProSkip(
+            reason: BackupProductResult.noJamfProReason, isPartial: false)
         XCTAssertEqual(
-            reason(declined, skipped), "the backup kept nothing. Jamf Protect: not allowed here")
+            reason(school, skipped), "the backup kept nothing. Jamf Protect: not allowed here")
     }
 
     /// A workspace on a local volume with no pin: the app cannot tell from config.yaml whether

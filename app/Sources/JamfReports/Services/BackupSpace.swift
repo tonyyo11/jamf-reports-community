@@ -13,7 +13,8 @@ enum BackupSpace {
     static let margin: Int64 = 100_000_000
 
     /// Nil when there is room, or when the free space cannot be read: that refuses nothing.
-    /// The next backup is expected to be the size of the newest one kept, whichever Mac made it.
+    /// The next backup is expected to be the size of the newest one kept with a Jamf Pro part,
+    /// whichever Mac made it.
     static func shortfall(in backupsRoot: URL, free: (URL) -> Int64? = Self.free) -> Shortfall? {
         guard let available = free(backupsRoot) else { return nil }
         let need = (newestKeptSize(in: backupsRoot) ?? 0) + margin
@@ -27,11 +28,15 @@ enum BackupSpace {
             .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey,
         ]
         guard let values = try? folder.resourceValues(forKeys: keys) else { return nil }
-        if let important = values.volumeAvailableCapacityForImportantUsage, important > 0 {
-            return important
-        }
-        // Some shares answer 0 when they cannot say; a volume that really is full fails the write.
-        return values.volumeAvailableCapacity.flatMap { $0 > 0 ? Int64($0) : nil }
+        return figure(
+            important: values.volumeAvailableCapacityForImportantUsage,
+            plain: values.volumeAvailableCapacity)
+    }
+
+    /// Some shares answer 0 when they cannot say; a volume that really is full fails the write.
+    static func figure(important: Int64?, plain: Int?) -> Int64? {
+        if let important, important > 0 { return important }
+        return plain.flatMap { $0 > 0 ? Int64($0) : nil }
     }
 
     private static func newestKeptSize(in backupsRoot: URL) -> Int64? {
@@ -40,7 +45,11 @@ enum BackupSpace {
             (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
                 .contentModificationDate ?? .distantPast
         }
-        return folders.sorted { modified($0) > modified($1) }.lazy
+        // By folder date, then name, so two of the same moment always give the same answer.
+        return folders.filter {
+            BackupProductResult.pro(inBackup: $0)?.leavesNoJamfProBackup != true
+        }.map { (modified($0), $0.lastPathComponent, $0) }
+            .sorted { ($0.0, $0.1) > ($1.0, $1.1) }.lazy.map(\.2)
             .map { CLIBridge.directoryStats($0) }.first { $0.fileCount > 0 }?.sizeBytes
     }
 }

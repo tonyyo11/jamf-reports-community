@@ -144,7 +144,7 @@ final class BackupFreshnessTests: XCTestCase {
         XCTAssertEqual(
             raised.message,
             "The newest Jamf Pro backup of \(workspaceName) is 20 days old; "
-                + "one is scheduled every 7 days.")
+                + "this Mac is scheduled to make one every 7 days.")
         XCTAssertLessThanOrEqual(raised.message.count, AttentionItem.maxMessageLength)
         XCTAssertEqual(raised.firstSeen, now.addingTimeInterval(-6 * day), "14 days after it")
     }
@@ -158,6 +158,15 @@ final class BackupFreshnessTests: XCTestCase {
         try backup("mine", daysAgo: 30, hostStamp: SharedWorkspace.currentHost.id)
         try backup("theirs", daysAgo: 3, hostStamp: "another-mac")
         XCTAssertNil(item([schedule()]))
+    }
+
+    /// Mac A made the backups and has been off since. Mac B, with no backup schedule of its own,
+    /// says nothing about A's; with one, its item speaks for itself.
+    func testAMacSaysNothingAboutAnotherMacsScheduleAndNamesItsOwn() throws {
+        try backup("theirs", daysAgo: 21, hostStamp: "another-mac")
+        XCTAssertNil(item([]))
+        let own = try XCTUnwrap(item([schedule()]))
+        XCTAssertTrue(own.message.contains("this Mac is scheduled"), own.message)
     }
 
     func testAJamfProPartThatFailedOrWasSkippedIsNotKept() throws {
@@ -183,7 +192,7 @@ final class BackupFreshnessTests: XCTestCase {
             [schedule()], started: [label: now.addingTimeInterval(-2 * day)]))
         XCTAssertEqual(
             raised.message,
-            "No Jamf Pro backup of \(workspaceName) is kept; one is scheduled every 7 days.")
+            "No Jamf Pro backup of \(workspaceName) is kept; this Mac is scheduled to make one every 7 days.")
     }
 
     /// A daily schedule starts again within a day, so a wait of a day would never end.
@@ -193,7 +202,7 @@ final class BackupFreshnessTests: XCTestCase {
             started: ["com.example.backup": now.addingTimeInterval(-10 * 3600)]))
         XCTAssertEqual(
             raised.message,
-            "No Jamf Pro backup of \(workspaceName) is kept; one is scheduled every day.")
+            "No Jamf Pro backup of \(workspaceName) is kept; this Mac is scheduled to make one every day.")
     }
 
     func testABackupsFolderThatCannotBeListedIsNotReadAsNoneKept() throws {
@@ -213,7 +222,7 @@ final class BackupFreshnessTests: XCTestCase {
         XCTAssertEqual(
             raised.message,
             "The newest Jamf Pro backup of \(workspaceName) is 3 days old; "
-                + "one is scheduled every day.")
+                + "this Mac is scheduled to make one every day.")
     }
 
     // MARK: Who is scheduled to back up
@@ -259,6 +268,48 @@ final class BackupFreshnessTests: XCTestCase {
         XCTAssertNil(item([schedule()]))
         try writeConfig(shared)
         XCTAssertNotNil(item([schedule()]))
+        try writeConfig(shared + "backup:\n  pro_on_synced_storage: true\n")
+        XCTAssertNotNil(item([schedule()]), "a choice this Mac has not confirmed makes no backup")
+    }
+
+    /// One schedule for every workspace: each that has gone stale is listed by name, whichever
+    /// is open.
+    func testEveryWorkspaceTheScheduleCoversIsChecked() throws {
+        let other = root.appendingPathComponent("elsewhere", isDirectory: true)
+        let kept = other.appendingPathComponent("backups/old", isDirectory: true)
+        try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+        try "profiles:\n  jamf_pro: elsewhere\n".write(
+            to: other.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let stamp = ISO8601DateFormatter().string(from: now.addingTimeInterval(-20 * day))
+        try #"{"label":"scheduled-x","created_at":"\#(stamp)","file_count":3}"#.write(
+            to: kept.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
+        try backup("fresh", daysAgo: 1)
+
+        let items = BackupFreshness.items(
+            profiles: [workspaceName, "elsewhere"], now: now, schedules: [schedule(all: true)],
+            tickState: TickState())
+        XCTAssertEqual(items.map(\.profile), ["elsewhere"])
+        XCTAssertTrue(items.first?.message.contains("elsewhere") == true)
+    }
+
+    /// A group filter's members are not known here, and a schedule with no label never runs.
+    func testAScheduleThatCannotBeTiedToTheWorkspaceIsNotJudged() throws {
+        try backup("old", daysAgo: 30)
+        var filtered = schedule()
+        filtered.multiTarget = MultiTarget(scope: .filter("group-*"))
+        XCTAssertNil(item([filtered]))
+        var unlabelled = schedule()
+        unlabelled.launchAgentLabel = nil
+        XCTAssertNil(item([unlabelled]))
+    }
+
+    func testWithNoneKeptTheLatestStartOfTheCoveringSchedulesCounts() throws {
+        let latest = now.addingTimeInterval(-6 * 3600)
+        let raised = try XCTUnwrap(item(
+            [schedule(label: "a"), schedule(label: "b")],
+            started: ["a": now.addingTimeInterval(-3 * day), "b": latest]))
+        XCTAssertEqual(
+            raised.firstSeen, latest.addingTimeInterval(BackupFreshness.noneKeptGrace))
     }
 
     func testAConfigThatDoesNotReadRaisesNothing() throws {
