@@ -1357,7 +1357,7 @@ try await ReportEngine.schoolGenerateReport(
         switch await probeToken(for: profile, executable: nil, timeout: Self.tokenProbeTimeout) {
         case .status(let status): return status
         case .timedOut, .serverUnreachable:
-            return TokenStatus.make(profile: profile, token: nil, expiresAt: nil)
+            return TokenStatus.unreachable(profile: profile)
         case .keychainLocked: return TokenStatus.keychainLocked(profile: profile)
         }
     }

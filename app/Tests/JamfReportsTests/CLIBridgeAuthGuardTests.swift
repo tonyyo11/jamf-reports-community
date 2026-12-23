@@ -202,6 +202,19 @@ extension CLIBridgeAuthGuardTests {
         guard case .unconfirmed = result else { return XCTFail("got \(result)") }
     }
 
+    /// Settings and the Generate sheet word this status, not a failed sign-in.
+    func test_tokenStatus_aServerNotReachedIsNotAFailedSignIn() async throws {
+        let dir = try SleepingCLIStub.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let stub = try failingStub(
+            in: dir, stderr: "Error: dial tcp: lookup x: no such host", exit: 3)
+        let status = await ExecutableLocator.$standIn.withValue(stub) {
+            await CLIBridge().tokenStatus(for: "offline-status")
+        }
+        XCTAssertEqual(status?.serverUnreachable, true)
+        XCTAssertEqual(status?.isValid, false)
+    }
+
     func test_probeToken_otherFailureStaysAnInvalidToken() async throws {
         let dir = try SleepingCLIStub.makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
