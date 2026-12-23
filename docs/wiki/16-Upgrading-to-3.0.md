@@ -201,11 +201,26 @@ display may sleep, and closing a laptop's lid still sleeps it. A Mac that was as
 types run only if the Mac wakes within 15 minutes of their time. To start on a sleeping Mac,
 set a wake time with `pmset`.
 
-**Backups.** A backup that fails posts the failure card and exits with jamf-cli's code. A
-backup that saves only part is Partial. A backup that keeps nothing by your own choice is
-recorded as skipped. The app keeps the newest 10 scheduled backups; on shared storage it deletes
-only the ones this Mac made. Backups can contain secrets, so protect the folder. Check the date
-of the newest backup on the Backups screen.
+**Backups.** A backup that fails posts the failure card and exits with jamf-cli's code, or 1
+when the app stopped it itself. A backup that saves only part is Partial. A backup that keeps
+nothing by your own choice is recorded as skipped. A scheduled backup that keeps nothing because
+a choice is still waiting in the app is Partial and posts the failure card. The app keeps the
+newest 10 scheduled backups; on shared storage it deletes only the ones this Mac made. Backups
+can contain secrets, so protect the folder. A workspace with only Jamf Protect has no backup in
+this version.
+
+**Backups that stop.** **Needs attention** lists a scheduled Jamf Pro backup when the newest one
+kept is older than two of the schedule's intervals (14 days for weekly, 2 for daily), or when
+none is kept four hours after the schedule last started. Monthly schedules are not checked. With
+a `notify` webhook, the background item also posts one "No recent backup" card each time backups
+stop, not one a day. To clear it, get a backup kept: check the Backups screen and the last backup
+run in Run History. A workspace where you chose not to back up Jamf Pro on shared storage is not
+listed.
+
+**Disk space.** A Jamf Pro backup does not start when the disk has less free space than the
+newest backup kept takes, plus 100 MB. It ends as Failed and says how much is free and how much
+is needed. If the free space cannot be read, the backup runs and its log says it was not
+checked.
 
 **Command line only.** `collect` creates a workspace that does not exist yet. `schedules add`
 registers the background item, so your schedules get the missed-run checks. A `cron` job or
@@ -248,7 +263,10 @@ has data, and you can delete it. A link or a file in place of the current folder
 `patch-status`, `audit`) is never ignored.
 
 **Failed scheduled runs.** Run History records the failure. If the profile has a `notify`
-webhook, a failure card is posted to it. The app also reports schedules that are overdue.
+webhook, a failure card is posted to it. The app also reports schedules that are overdue. When
+the app finds the disk full, the message says so: free up space. When a folder or file is refused
+for another reason, check the workspace folder, the folders set in `config.yaml` and their
+permissions.
 
 **Stand-downs.** A scheduled collect that stands down for another Mac is recorded as skipped and
 exits 0. It is not a failure, but its Run History row reads Partial, because nothing was
