@@ -136,6 +136,7 @@ extension ReportEngine {
         "ade-devices": .mac, "computer-prestage-scope": .mac, "restricted-software": .mac,
         jamfProVersionKind: .both,
         "laps-pending-rotations": .both, "admin-accounts": .both, "api-integrations": .both,
+        "action-logs": .both,
         "app-installers-deployments": .mac, "patch-policies": .mac,
         "patch-title-configurations": .mac,
         ddmDeviceStatusKind: .mac, mdmCommandHealthKind: .mac,

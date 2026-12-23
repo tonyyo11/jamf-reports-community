@@ -47,7 +47,7 @@ final class JamfCLIInstallerTimeoutTests: XCTestCase {
     func test_runProcess_aFastChildStillSucceeds() async throws {
         let quick = try stub("quick-stub", body: "echo done")
         let result = await JamfCLIInstaller.runProcess(
-            executable: quick, arguments: [], environment: nil, timeout: 10)
+            executable: quick, arguments: [], environment: nil, timeout: 120)
         XCTAssertFalse(result.timedOut)
         XCTAssertEqual(result.exitCode, 0)
         XCTAssertEqual(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines), "done")

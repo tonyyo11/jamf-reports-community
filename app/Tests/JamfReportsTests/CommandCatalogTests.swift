@@ -4,13 +4,13 @@ import XCTest
 final class CommandCatalogTests: XCTestCase {
 
     private func fixture() throws -> CommandCatalog {
-        let url = TestFixtures.dir("jamf-cli/commands-1.38.0.json")
+        let url = TestFixtures.dir("jamf-cli/commands-1.40.0.json")
         return try CommandCatalog(data: Data(contentsOf: url))
     }
 
     func testDecodesTheCapturedCatalog() throws {
         let catalog = try fixture()
-        XCTAssertEqual(catalog.count, 1798)
+        XCTAssertEqual(catalog.count, 1817)
         XCTAssertEqual(
             catalog.flags(for: ["pro", "backup"]),
             ["--concurrency", "--download-packages", "--format", "--include-ids", "--output",
@@ -176,19 +176,21 @@ final class CommandCatalogTests: XCTestCase {
     func testTheSetupListLeavesOutTheOptInCommandsAndHoldsThemApart() throws {
         let catalog = try fixture()
         let collect = catalog.proPrivileges(forArguments: CommandCatalog.collectArguments())
-        for name in ["Read Accounts", "Read API Integrations", "View Local Admin Password"] {
+        for name in ["Read Accounts", "Read API Integrations", "View Event Logs",
+                     "View Local Admin Password"] {
             XCTAssertFalse(collect.listed.contains(name), "\(name) is optional, not required")
         }
         XCTAssertFalse(CommandCatalog.collectArguments().contains {
             $0.argv.contains("pending-rotations") || $0.argv.contains("accounts")
-                || $0.argv.contains("api-integrations")
+                || $0.argv.contains("api-integrations") || $0.argv.contains("action-logs")
         })
         let optional = catalog.optionalPrivileges()
         XCTAssertEqual(optional.map(\.name),
-                       ["Read API Integrations", "Read Accounts", "View Local Admin Password"])
+                       ["Read API Integrations", "Read Accounts", "View Event Logs",
+                        "View Local Admin Password"])
         XCTAssertTrue(optional.allSatisfy { $0.source == .jamfCLI })
         XCTAssertEqual(CommandCatalog.bundledOptionalPrivileges, optional)
-        XCTAssertEqual(CommandCatalog.optionalArguments().count, 3)
+        XCTAssertEqual(CommandCatalog.optionalArguments().count, 4)
         XCTAssertEqual(
             catalog.proPrivileges(forArguments: CommandCatalog.optionalArguments()).missing, [],
             "the opt-in commands are in the catalog")
@@ -260,7 +262,7 @@ final class CommandCatalogTests: XCTestCase {
 
     /// A name a full collect already requires is listed once, under the collect text only.
     func testAUsedWhenGrantedNameACollectRequiresIsNotListedTwice() throws {
-        let url = TestFixtures.dir("jamf-cli/commands-1.38.0.json")
+        let url = TestFixtures.dir("jamf-cli/commands-1.40.0.json")
         var rows = try XCTUnwrap(JSONSerialization.jsonObject(
             with: Data(contentsOf: url)) as? [[String: Any]])
         let index = try XCTUnwrap(

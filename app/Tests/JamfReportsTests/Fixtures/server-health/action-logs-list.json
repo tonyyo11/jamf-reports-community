@@ -1,0 +1,20 @@
+[
+  {
+    "id": "7",
+    "requestor": {
+      "type": "USER",
+      "id": "3",
+      "name": "Made Up Requestor"
+    },
+    "actionType": "DELETE",
+    "target": {
+      "type": "DEVICES",
+      "id": "107",
+      "name": "Lab Mac 04",
+      "deviceClass": "COMPUTER",
+      "deviceCount": 1
+    },
+    "status": "COMPLETED",
+    "createdTime": "2026-11-27T11:48:24.911Z"
+  }
+]

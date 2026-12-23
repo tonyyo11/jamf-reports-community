@@ -12,7 +12,7 @@ final class CollectPlanTests: XCTestCase {
     private func inputs(
         tiers: Set<CollectionTier> = Set(CollectionTier.allCases), force: Bool = false,
         skipExpensive: Bool = false, nonPlatformAuth: String? = nil, tenantLevel: Bool = false,
-        collectSkip: Set<String> = [], installedVersion: String? = "1.38.0",
+        collectSkip: Set<String> = [], installedVersion: String? = "1.40.0",
         optIn: Set<String> = [], platformRunsSeparately: Bool = false
     ) -> ReportEngine.CollectPlanInputs {
         var planInputs = ReportEngine.CollectPlanInputs(
@@ -201,6 +201,31 @@ final class CollectPlanTests: XCTestCase {
                      "the Platform API serves the server version, at any supported jamf-cli")
     }
 
+    /// Action logs are an opt-in source of jamf-cli 1.40.0 (`pro action-logs`), and the one opt-in
+    /// source whose call keeps the run's kind limit: the list is walked with `--all`.
+    func testActionLogsNeedJamfCLI140AndKeepTheKindLimit() {
+        let kind = ServerHealth.actionLogsKind
+        XCTAssertTrue(ReportEngine.serverHealthOptInKinds.contains(kind))
+        XCTAssertFalse(ReportEngine.serverStateKinds.contains(kind), "never collected by default")
+        XCTAssertEqual(ReportEngine.minimumJamfCLI[kind], "1.40.0")
+        for installed in ["1.39.0", nil] {
+            let plan = ReportEngine.planCollect(
+                commands: matrix,
+                inputs: inputs(tiers: [.inventory], installedVersion: installed, optIn: [kind]),
+                lastRun: { _ in nil })
+            XCTAssertEqual(skip(kind, in: plan),
+                           .needsJamfCLI(required: "1.40.0", installed: installed))
+        }
+        XCTAssertEqual(ReportEngine.callTimeout(for: kind, kindTimeout: 3_600), 3_600)
+        XCTAssertEqual(ReportEngine.callTimeout(for: "api-integrations", kindTimeout: 3_600),
+                       ReportEngine.serverHealthTimeout)
+        XCTAssertEqual(CollectionTier.tier(forReport: kind), .inventory)
+        XCTAssertTrue(matrix.contains {
+            $0.kind == kind && $0.args == ["-p", profile, "pro", "action-logs", "list", "--all",
+                                           "--output", "json"]
+        })
+    }
+
     func testTheServerVersionGetsTheShortCallLimit() {
         XCTAssertEqual(ReportEngine.callTimeout(for: ReportEngine.jamfProVersionKind,
                                                 kindTimeout: 3_600),
@@ -212,18 +237,19 @@ final class CollectPlanTests: XCTestCase {
             optIn: Set<String> = [], supported: Bool = true, platform: Bool = false
         ) -> [ReportEngine.PlannedKind] {
             var planInputs = inputs(
-                tiers: [.inventory], installedVersion: supported ? "1.38.0" : "1.37.0",
+                tiers: [.inventory], installedVersion: supported ? "1.40.0" : "1.37.0",
                 optIn: optIn)
             planInputs.workspaceAuthIsPlatform = platform
             return ReportEngine.planCollect(
                 commands: matrix, inputs: planInputs, lastRun: { _ in nil })
         }
         for kind in ReportEngine.serverHealthOptInKinds.sorted() {
+            let required = ReportEngine.minimumJamfCLI[kind] ?? "none"
             XCTAssertEqual(skip(kind, in: plan()), .notOptedIn, kind)
             XCTAssertNil(skip(kind, in: plan(optIn: [kind])), kind)
             XCTAssertEqual(skip(kind, in: plan(optIn: [kind], supported: false)),
-                           .needsJamfCLI(required: "1.38.0", installed: "1.37.0"), "an unsupported jamf-cli is the first reason")
-            XCTAssertEqual(skip(kind, in: plan(supported: false)), .needsJamfCLI(required: "1.38.0", installed: "1.37.0"))
+                           .needsJamfCLI(required: required, installed: "1.37.0"), "an unsupported jamf-cli is the first reason")
+            XCTAssertEqual(skip(kind, in: plan(supported: false)), .needsJamfCLI(required: required, installed: "1.37.0"))
             XCTAssertEqual(skip(kind, in: plan(platform: true)), .serverHealthNotOnGateway)
         }
         XCTAssertNil(skip("certificate-authority", in: plan()), "the built-in sources need none")
@@ -247,15 +273,17 @@ final class CollectPlanTests: XCTestCase {
         }
     }
 
-    /// Every server-health source is gated at 1.38.0 in the one table; unknown counts as older.
+    /// Every server-health source is gated in the one table (1.38.0, or 1.40.0 for the action
+    /// log); unknown counts as older.
     func testTheServerHealthSourcesAreInTheVersionTable() {
         for kind in ReportEngine.serverHealthKinds {
-            XCTAssertEqual(ReportEngine.minimumJamfCLI[kind], "1.38.0", kind)
-            XCTAssertTrue(ReportEngine.jamfCLIAllows(kind, installed: "1.39.2"), kind)
-            XCTAssertNil(ReportEngine.jamfCLISkip(kind, installed: "1.38.0"), kind)
-            for version in ["1.37.9", "1.38.0-rc1", "garbage", nil] as [String?] {
+            let floor = kind == ReportEngine.actionLogsKind ? "1.40.0" : "1.38.0"
+            XCTAssertEqual(ReportEngine.minimumJamfCLI[kind], floor, kind)
+            XCTAssertTrue(ReportEngine.jamfCLIAllows(kind, installed: "1.40.2"), kind)
+            XCTAssertNil(ReportEngine.jamfCLISkip(kind, installed: floor), kind)
+            for version in ["1.37.9", "\(floor)-rc1", "garbage", nil] as [String?] {
                 XCTAssertEqual(ReportEngine.jamfCLISkip(kind, installed: version),
-                               .needsJamfCLI(required: "1.38.0", installed: version), kind)
+                               .needsJamfCLI(required: floor, installed: version), kind)
             }
         }
     }

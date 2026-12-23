@@ -204,7 +204,7 @@ Pro API schema, not captured. The app keeps `id`, `udid`, each certificate's `ex
 partition's size and percent used with the boot drive's free space.
 
 `pro action-logs list|get|devices --output json` (1.40.0, Jamf Pro 11.34.1 NFR server with one
-action log; not read by the app yet, epic 390). Every name, id, serial and management id below
+action log; read as counts only since 3.0, epic 390). Every name, id, serial and management id below
 is made up. `list` prints a bare array of `{id, createdTime, requestor{type, id, name},
 actionType, target{type, id, name, deviceClass, deviceCount}, status}` (jamf-cli unwraps the
 API's `{totalCount, results}`; `--all` asks 2000 a page). `get <id>` prints one object: the same

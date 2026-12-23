@@ -20351,6 +20351,46 @@
         }
       }
     },
+    "%lld in the last 30 days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld in den letzten 30 Tagen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld en los últimos 30 días"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld au cours des 30 derniers jours"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld negli ultimi 30 giorni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "過去30日間：%lld件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld nos últimos 30 dias"
+          }
+        }
+      }
+    },
     "%lld inactive" : {
       "localizations" : {
         "de" : {
@@ -37842,6 +37882,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Itens de Ação"
+          }
+        }
+      }
+    },
+    "Action logs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionsprotokolle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registros de acciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Journaux d’actions"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log delle azioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクションログ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logs de ações"
+          }
+        }
+      }
+    },
+    "Action logs (needs View Event Logs and jamf-cli 1.40.0; counts only)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionsprotokolle (benötigt „View Event Logs“ und jamf-cli 1.40.0; nur Anzahlen)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registros de acciones (requiere View Event Logs y jamf-cli 1.40.0; solo recuentos)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Journaux d’actions (nécessite View Event Logs et jamf-cli 1.40.0 ; nombres uniquement)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log delle azioni (richiede View Event Logs e jamf-cli 1.40.0; solo conteggi)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクションログ（View Event Logs と jamf-cli 1.40.0 が必要。件数のみ）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logs de ações (requer View Event Logs e jamf-cli 1.40.0; apenas contagens)"
           }
         }
       }
@@ -110666,6 +110786,46 @@
         }
       }
     },
+    "No action logs in the last 30 days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Aktionsprotokolle in den letzten 30 Tagen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún registro de acciones en los últimos 30 días"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun journal d’actions au cours des 30 derniers jours"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun log delle azioni negli ultimi 30 giorni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "過去30日間のアクションログはありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum log de ações nos últimos 30 dias"
+          }
+        }
+      }
+    },
     "No answer within %lld s" : {
       "localizations" : {
         "de" : {
@@ -117257,6 +117417,46 @@
         }
       }
     },
+    "Not available: this login is limited to some sites, and action logs need a full administrator with View Event Logs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verfügbar: Diese Anmeldung ist auf einzelne Standorte beschränkt, und Aktionsprotokolle erfordern einen vollwertigen Administrator mit „View Event Logs“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No disponible: este inicio de sesión está limitado a algunos sitios y los registros de acciones requieren un administrador completo con View Event Logs."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indisponible : cette connexion est limitée à certains sites, et les journaux d’actions exigent un administrateur complet disposant de View Event Logs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non disponibile: questo accesso è limitato ad alcuni siti e i log delle azioni richiedono un amministratore completo con View Event Logs."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "利用できません：このログインは一部のサイトに限定されており、アクションログには View Event Logs を持つフル管理者が必要です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indisponível: este login é limitado a alguns sites, e os logs de ações exigem um administrador completo com View Event Logs."
+          }
+        }
+      }
+    },
     "Not checked" : {
       "localizations" : {
         "de" : {
@@ -117459,6 +117659,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ainda não coletado"
+          }
+        }
+      }
+    },
+    "Not collected yet. It needs jamf-cli 1.40.0 or later and a classic Jamf Pro login, not a Platform API profile." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht erfasst. Erforderlich sind jamf-cli 1.40.0 oder neuer und eine klassische Jamf Pro-Anmeldung, kein Platform-API-Profil."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no recopilado. Requiere jamf-cli 1.40.0 o posterior y un inicio de sesión clásico de Jamf Pro, no un perfil de Platform API."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore collecté. Il faut jamf-cli 1.40.0 ou une version ultérieure et une connexion Jamf Pro classique, pas un profil Platform API."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non ancora raccolto. Richiede jamf-cli 1.40.0 o successivo e un accesso Jamf Pro classico, non un profilo Platform API."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ収集されていません。jamf-cli 1.40.0 以降と、Platform API プロファイルではない従来の Jamf Pro ログインが必要です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não coletado. Requer jamf-cli 1.40.0 ou posterior e um login clássico do Jamf Pro, não um perfil de Platform API."
           }
         }
       }
@@ -119991,6 +120231,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não permitido: "
+          }
+        }
+      }
+    },
+    "Not permitted: %@, or this login is limited to some sites, which action logs refuse. jamf-cli does not say which." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht zulässig: %@, oder diese Anmeldung ist auf einzelne Standorte beschränkt, was Aktionsprotokolle ablehnen. jamf-cli gibt nicht an, welcher Fall vorliegt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No permitido: %@, o este inicio de sesión está limitado a algunos sitios, algo que los registros de acciones rechazan. jamf-cli no indica cuál es el caso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non autorisé : %@, ou cette connexion est limitée à certains sites, ce que les journaux d’actions refusent. jamf-cli n’indique pas lequel."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non consentito: %@, oppure questo accesso è limitato ad alcuni siti, cosa che i log delle azioni rifiutano. jamf-cli non indica quale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "許可されていません：%@。または、このログインが一部のサイトに限定されており、アクションログはこれを拒否します。jamf-cli はどちらかを示しません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não permitido: %@, ou este login é limitado a alguns sites, o que os logs de ações recusam. O jamf-cli não informa qual é o caso."
           }
         }
       }
@@ -175299,42 +175579,42 @@
         }
       }
     },
-    "Turn sources on with the switches on Data Sources, or list laps-pending-rotations, admin-accounts or api-integrations." : {
+    "Turn sources on with the switches on Data Sources, or list laps-pending-rotations, admin-accounts, api-integrations or action-logs." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktivieren Sie Quellen mit den Schaltern unter „Datenquellen“ oder tragen Sie laps-pending-rotations, admin-accounts oder api-integrations ein."
+            "value" : "Aktivieren Sie Quellen mit den Schaltern unter „Datenquellen“ oder tragen Sie laps-pending-rotations, admin-accounts, api-integrations oder action-logs ein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Active las fuentes con los interruptores de Fuentes de datos, o indique laps-pending-rotations, admin-accounts o api-integrations."
+            "value" : "Active las fuentes con los interruptores de Fuentes de datos, o indique laps-pending-rotations, admin-accounts, api-integrations o action-logs."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activez les sources avec les commutateurs de Sources de données, ou listez laps-pending-rotations, admin-accounts ou api-integrations."
+            "value" : "Activez les sources avec les commutateurs de Sources de données, ou listez laps-pending-rotations, admin-accounts, api-integrations ou action-logs."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Attiva le origini con gli interruttori in Origini dati oppure elenca laps-pending-rotations, admin-accounts o api-integrations."
+            "value" : "Attiva le origini con gli interruttori in Origini dati oppure elenca laps-pending-rotations, admin-accounts, api-integrations o action-logs."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "データソースのスイッチでソースをオンにするか、laps-pending-rotations、admin-accounts、api-integrations を記載してください。"
+            "value" : "データソースのスイッチでソースをオンにするか、laps-pending-rotations、admin-accounts、api-integrations、action-logs を記載してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ative as fontes com os interruptores em Fontes de dados ou liste laps-pending-rotations, admin-accounts ou api-integrations."
+            "value" : "Ative as fontes com os interruptores em Fontes de dados ou liste laps-pending-rotations, admin-accounts, api-integrations ou action-logs."
           }
         }
       }

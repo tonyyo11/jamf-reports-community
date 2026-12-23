@@ -2301,6 +2301,8 @@ struct ReportEngine: Sendable {
         "laps-pending-rotations",
         "admin-accounts",
         "api-integrations",
+        // The mass-action log (jamf-cli 1.40.0+), opt-in; counts only.
+        actionLogsKind,
         // Deployment health (jamf-cli 1.35.0+): App Installers deployments and patch policies.
         "app-installers-deployments",
         "patch-policies",
@@ -2368,18 +2370,38 @@ struct ReportEngine: Sendable {
     /// The server-health sources that need a privilege reaching secrets or accounts: off until
     /// `jamf_cli.collect_opt_in` lists them (`SharedConfigPin.collectOptIn`).
     static let serverHealthOptInKinds: Set<String> = [
-        "laps-pending-rotations", "admin-accounts", "api-integrations",
+        "laps-pending-rotations", "admin-accounts", "api-integrations", actionLogsKind,
     ]
+    /// The Jamf Pro log of mass actions (jamf-cli 1.40.0+), read as counts. Opt-in, and it keeps the
+    /// run's kind limit: `--all` walks a log that only grows.
+    static let actionLogsKind = "action-logs"
+    /// The action log walk bounded server-side: rows created since the day before the reduction's
+    /// window opens, or not in a finished status, so a waiting action of any age is still read.
+    /// `out=` lists the finished statuses the server accepts on every release (a filter naming
+    /// PROCESSING or AWAITING_APPROVAL is a 400 on 11.34), so a status a later release adds reads
+    /// as unfinished. RSQL: a comma is or. The reduction still cuts the window itself. A finished row
+    /// the server holds with no `createdTime` is most likely not matched by `ge`, so it is not read.
+    static func actionLogsArguments(_ base: [String], now: Date) -> [String] {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd'T'00:00:00.000'Z'"
+        let since = formatter.string(
+            from: now.addingTimeInterval(-Double(ServerHealth.ActionLogs.windowDays + 1) * 86_400))
+        return base + ["--filter",
+                       "createdTime=ge=\(since),status=out=(COMPLETED,FAILED,MIXED,CANCELED)"]
+    }
     /// These calls are small; a hung one must not hold the run for the 60-minute kind limit.
     static let serverHealthTimeout: TimeInterval = 180
     /// The deployment-health lists (wave C), judged per row against the organization's levels.
     static let deploymentKinds: Set<String> = ["app-installers-deployments", "patch-policies"]
     /// The limit for one kind's call: the small server-health and deployment lists get
     /// `serverHealthTimeout`, everything else the run's kind limit.
-    /// The ADE device list is the size of the fleet, so it keeps the run's kind limit.
+    /// The ADE device list is the size of the fleet and the action log only grows, so both keep
+    /// the run's kind limit.
     static func callTimeout(for kind: String, kindTimeout: TimeInterval) -> TimeInterval {
         (serverHealthKinds.contains(kind) || deploymentKinds.contains(kind)
-            || kind == jamfProVersionKind) && kind != adeDevicesKind
+            || kind == jamfProVersionKind) && kind != adeDevicesKind && kind != actionLogsKind
             ? min(kindTimeout, serverHealthTimeout) : kindTimeout
     }
     /// The server's version: one small call the Platform API also serves, so it is not a
@@ -3116,7 +3138,8 @@ struct ReportEngine: Sendable {
                 guard let collected = try await Self.collectOneKind(
                     kind: kind,
                     profile: Self.platformOnlyKinds.contains(kind) ? platformProfile : profile,
-                    arguments: args,
+                    arguments: kind == Self.actionLogsKind
+                        ? Self.actionLogsArguments(args, now: collectStart) : args,
                     supportsQuietFlags: supportsQuietFlags, bin: bin, bridge: bridge,
                     dataDir: dataDir, recordManifest: recordManifest,
                     keepAccountNames: keepAccountNames,
@@ -3795,6 +3818,10 @@ struct ReportEngine: Sendable {
             (["-p", profile, "pro", "accounts", "list", "--output", "json"], "admin-accounts"),
             (["-p", profile, "pro", "api-integrations", "list", "--output", "json"],
              "api-integrations"),
+            // jamf-cli 1.40.0+; counts of action type by status, never a name. `--all` walks
+            // every page, since the newest rows are not the only open ones.
+            (["-p", profile, "pro", "action-logs", "list", "--all", "--output", "json"],
+             actionLogsKind),
             // jamf-cli 1.35.0+; `collect` skips both on an older or unknown binary.
             (["-p", profile, "pro", "app-installers-deployments", "list", "--output", "json"],
              "app-installers-deployments"),

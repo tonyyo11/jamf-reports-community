@@ -1887,6 +1887,7 @@ struct CustomSheetGroup: Sendable {
                 .serverAdminHealth,
                 .deploymentHealth,
                 .managementSettings,
+                .actionLogs,
             ]),
         ]
     }

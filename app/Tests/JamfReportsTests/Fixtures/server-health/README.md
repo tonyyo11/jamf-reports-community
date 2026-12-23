@@ -86,3 +86,12 @@ can check none reaches disk. The reduction keeps `keystoreDetails.expiration` al
 captured on 2026-12-18 with jamf-cli 1.38.0 against a Jamf Pro test server holding two records: a
 bare list of `{id, name}`, `id` a number. The names are replaced with synthetic ones. The
 reduction keeps `{total}` alone, so no record name or id reaches disk.
+
+`action-logs-list.json` is `jamf-cli pro action-logs list --all --output json` (1.40.0), the one row
+a Jamf Pro 11.34.1 NFR server held (DELETE, COMPLETED): keys, nesting and types as captured, every
+name and id made up. `action-logs-list-synthetic-unobserved.json` is not a capture. It is written
+from the API spec to cover every status, an unknown type and status, a null target name and
+`deviceCount`, a row that is not an object, a row with no `createdTime` and rows older than 30 days
+(read against the day 2026-12-22T12:00:00Z). Every status other than COMPLETED, and every type other
+than DELETE, in it is synthetic and unobserved: no server printed one. The reduction keeps counts
+alone, and a test checks that no requestor, target name or id reaches the saved file.

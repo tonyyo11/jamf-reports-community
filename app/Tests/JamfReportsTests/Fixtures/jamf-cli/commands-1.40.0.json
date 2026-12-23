@@ -549,6 +549,25 @@
   {
     "aliases": "",
     "api": "platform-gateway",
+    "command": "platform audit list-transactions",
+    "description": "Filter audit transactions",
+    "destructive": false,
+    "flags": "--actor, --audit-source, --audit-type, --cursor, --page-size, --resource-id, --since, --until",
+    "gatewayPermissions": [
+      "Admin identity and access > Audit events: Read (audit:read)"
+    ],
+    "group": "Audit",
+    "privileges": [
+      "audit:read"
+    ],
+    "product": "platform",
+    "scopes": [
+      "environment"
+    ]
+  },
+  {
+    "aliases": "",
+    "api": "platform-gateway",
     "command": "platform audit sources",
     "description": "Discover audit sources",
     "destructive": false,
@@ -1128,6 +1147,64 @@
     "group": "Admin Accounts",
     "privileges": [
       "Update Accounts"
+    ],
+    "product": "pro"
+  },
+  {
+    "aliases": "",
+    "api": "pro",
+    "command": "pro action-logs",
+    "description": "Manage action-logs",
+    "destructive": false,
+    "flags": "",
+    "group": "Server Health",
+    "product": "pro"
+  },
+  {
+    "aliases": "",
+    "api": "pro",
+    "command": "pro action-logs devices",
+    "description": "Get per-device breakdown for an action log",
+    "destructive": false,
+    "flags": "--all, --limit, --name, --page, --page-size, --sort",
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
+    "group": "Server Health",
+    "privileges": [
+      "View Event Logs"
+    ],
+    "product": "pro"
+  },
+  {
+    "aliases": "",
+    "api": "pro",
+    "command": "pro action-logs get",
+    "description": "Get action log detail",
+    "destructive": false,
+    "flags": "--list-file, --name",
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
+    "group": "Server Health",
+    "privileges": [
+      "View Event Logs"
+    ],
+    "product": "pro"
+  },
+  {
+    "aliases": "",
+    "api": "pro",
+    "command": "pro action-logs list",
+    "description": "List action logs",
+    "destructive": false,
+    "flags": "--all, --filter, --limit, --page, --page-size, --sort",
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
+    "group": "Server Health",
+    "privileges": [
+      "View Event Logs"
     ],
     "product": "pro"
   },
@@ -12339,6 +12416,64 @@
     "product": "pro"
   },
   {
+    "aliases": "",
+    "api": "pro",
+    "command": "pro directory-cache",
+    "description": "Manage directory-cache",
+    "destructive": false,
+    "flags": "",
+    "group": "Identity Providers",
+    "product": "pro"
+  },
+  {
+    "aliases": "",
+    "api": "pro",
+    "command": "pro directory-cache group",
+    "description": "Force a refresh of one directory group",
+    "destructive": false,
+    "flags": "--directory-service-id, --group-name",
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
+    "group": "Identity Providers",
+    "privileges": [
+      "Update LDAP Servers"
+    ],
+    "product": "pro"
+  },
+  {
+    "aliases": "",
+    "api": "pro",
+    "command": "pro directory-cache list",
+    "description": "Get the state of the directory cache sync in progress",
+    "destructive": false,
+    "flags": "",
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
+    "group": "Identity Providers",
+    "privileges": [
+      "Read LDAP Servers"
+    ],
+    "product": "pro"
+  },
+  {
+    "aliases": "",
+    "api": "pro",
+    "command": "pro directory-cache user",
+    "description": "Force a refresh of one directory user",
+    "destructive": false,
+    "flags": "--directory-service-id, --username",
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
+    "group": "Identity Providers",
+    "privileges": [
+      "Update LDAP Servers"
+    ],
+    "product": "pro"
+  },
+  {
     "aliases": "distribution-points",
     "api": "pro",
     "command": "pro distribution-point",
@@ -13768,7 +13903,7 @@
     "command": "pro groups list",
     "description": "Returns group information for all Mobile Device and Computer groups",
     "destructive": false,
-    "flags": "--all, --filter, --limit, --page, --page-size, --sort",
+    "flags": "--all, --division-id, --filter, --limit, --page, --page-size, --sort",
     "gatewayPermissions": [
       "Inventory > Device groups: Read (device-groups:read)"
     ],
@@ -13995,6 +14130,12 @@
     "destructive": false,
     "flags": "--file",
     "group": "Scripts & Policies",
+    "privileges": [
+      "Create Self Service Bookmarks",
+      "Update Self Service Bookmarks",
+      "Update Self Service",
+      "Update Mobile Device Self Service"
+    ],
     "product": "pro"
   },
   {
@@ -14775,7 +14916,7 @@
     "aliases": "database-connections, systems",
     "api": "pro",
     "command": "pro jamf-pro-initialization fedramp-initialize",
-    "description": "Set up a fresh installed Jamf Pro Server for FedRAMP",
+    "description": "Set up a fresh installed Jamf Pro Server for FedRAMP (v2, self-registering Keycloak config)",
     "destructive": false,
     "flags": "--from-file, --scaffold",
     "gateway": "unserved",
@@ -15905,7 +16046,7 @@
     "aliases": "",
     "api": "pro",
     "command": "pro managed-software-updates available-updates",
-    "description": "Retrieve available macOS and iOS Managed Software Updates",
+    "description": "Retrieve available macOS, iOS, tvOS, and visionOS Managed Software Updates",
     "destructive": false,
     "flags": "",
     "group": "OS Updates",
@@ -19408,6 +19549,32 @@
   },
   {
     "aliases": "",
+    "api": "pro",
+    "command": "pro remote-administration",
+    "description": "Manage remote-administration",
+    "destructive": false,
+    "flags": "",
+    "group": "System Integrations",
+    "product": "pro"
+  },
+  {
+    "aliases": "",
+    "api": "pro",
+    "command": "pro remote-administration list",
+    "description": "Get information about all remote administration configurations.",
+    "destructive": false,
+    "flags": "--all, --limit, --page, --page-size",
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
+    "group": "System Integrations",
+    "privileges": [
+      "Read Remote Administration"
+    ],
+    "product": "pro"
+  },
+  {
+    "aliases": "",
     "command": "pro report",
     "description": "Generate operational reports from Jamf Pro data",
     "destructive": false,
@@ -20633,6 +20800,48 @@
     "product": "pro"
   },
   {
+    "aliases": "",
+    "api": "pro",
+    "command": "pro sso-flow-protocols",
+    "description": "Manage sso-flow-protocols",
+    "destructive": false,
+    "flags": "",
+    "group": "Admin SSO",
+    "product": "pro"
+  },
+  {
+    "aliases": "",
+    "api": "pro",
+    "command": "pro sso-flow-protocols list",
+    "description": "Get the SSO Protocol of Each Flow",
+    "destructive": false,
+    "flags": "",
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
+    "group": "Admin SSO",
+    "privileges": [
+      "Read SSO Settings"
+    ],
+    "product": "pro"
+  },
+  {
+    "aliases": "",
+    "api": "pro",
+    "command": "pro sso-flow-protocols patch",
+    "description": "Update the SSO Protocol of Flows",
+    "destructive": false,
+    "flags": "--from-file, --scaffold, --set",
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
+    "group": "Admin SSO",
+    "privileges": [
+      "Update SSO Settings"
+    ],
+    "product": "pro"
+  },
+  {
     "aliases": "oauth-token-sessions",
     "api": "pro",
     "command": "pro sso-oauth-session-tokens",
@@ -21333,12 +21542,9 @@
     "description": "Close a session",
     "destructive": false,
     "flags": "",
-    "gatewayPermissions": [
-      "Global settings > TeamViewer configuration: Update (remote-administration:update)"
-    ],
-    "gatewayPrivileges": [
-      "remote-administration:update"
-    ],
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
     "group": "System Integrations",
     "privileges": [
       "Update Remote Administration"
@@ -21352,12 +21558,9 @@
     "description": "Create Team Viewer Remote Administration connection configuration",
     "destructive": false,
     "flags": "--from-file, --scaffold",
-    "gatewayPermissions": [
-      "Global settings > TeamViewer configuration: Create (remote-administration:create)"
-    ],
-    "gatewayPrivileges": [
-      "remote-administration:create"
-    ],
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
     "group": "System Integrations",
     "privileges": [
       "Create Remote Administration"
@@ -21371,12 +21574,9 @@
     "description": "Delete Team Viewer Remote Administration connection configuration",
     "destructive": true,
     "flags": "--dry-run, --yes",
-    "gatewayPermissions": [
-      "Global settings > TeamViewer configuration: Delete (remote-administration:delete)"
-    ],
-    "gatewayPrivileges": [
-      "remote-administration:delete"
-    ],
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
     "group": "System Integrations",
     "privileges": [
       "Delete Remote Administration"
@@ -21390,12 +21590,9 @@
     "description": "Get Team Viewer Remote Administration connection configuration",
     "destructive": false,
     "flags": "",
-    "gatewayPermissions": [
-      "Global settings > TeamViewer configuration: Read (remote-administration:read)"
-    ],
-    "gatewayPrivileges": [
-      "remote-administration:read"
-    ],
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
     "group": "System Integrations",
     "privileges": [
       "Read Remote Administration"
@@ -21409,12 +21606,9 @@
     "description": "Update Team Viewer Remote Administration connection configuration",
     "destructive": false,
     "flags": "--from-file, --scaffold, --set",
-    "gatewayPermissions": [
-      "Global settings > TeamViewer configuration: Update (remote-administration:update)"
-    ],
-    "gatewayPrivileges": [
-      "remote-administration:update"
-    ],
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
     "group": "System Integrations",
     "privileges": [
       "Update Remote Administration"
@@ -21428,12 +21622,9 @@
     "description": "Resend nofications for a session",
     "destructive": false,
     "flags": "",
-    "gatewayPermissions": [
-      "Global settings > TeamViewer configuration: Update (remote-administration:update)"
-    ],
-    "gatewayPrivileges": [
-      "remote-administration:update"
-    ],
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
     "group": "System Integrations",
     "privileges": [
       "Update Remote Administration"
@@ -21447,15 +21638,28 @@
     "description": "Get a paginated list of sessions",
     "destructive": false,
     "flags": "--all, --filter, --limit, --page, --page-size",
-    "gatewayPermissions": [
-      "Global settings > TeamViewer configuration: Read (remote-administration:read)"
-    ],
-    "gatewayPrivileges": [
-      "remote-administration:read"
-    ],
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
     "group": "System Integrations",
     "privileges": [
       "Read Remote Administration"
+    ],
+    "product": "pro"
+  },
+  {
+    "aliases": "team-viewer-remote-administrations",
+    "api": "pro",
+    "command": "pro team-viewer-remote-administration sessions-create",
+    "description": "Create a new session",
+    "destructive": false,
+    "flags": "--from-file, --scaffold",
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
+    "group": "System Integrations",
+    "privileges": [
+      "Create Remote Administration"
     ],
     "product": "pro"
   },
@@ -21466,12 +21670,9 @@
     "description": "Get a session status by its ID",
     "destructive": false,
     "flags": "",
-    "gatewayPermissions": [
-      "Global settings > TeamViewer configuration: Read (remote-administration:read)"
-    ],
-    "gatewayPrivileges": [
-      "remote-administration:read"
-    ],
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
     "group": "System Integrations",
     "privileges": [
       "Read Remote Administration"
@@ -21485,12 +21686,9 @@
     "description": "Get Team Viewer Remote Administration connection status",
     "destructive": false,
     "flags": "",
-    "gatewayPermissions": [
-      "Global settings > TeamViewer configuration: Read (remote-administration:read)"
-    ],
-    "gatewayPrivileges": [
-      "remote-administration:read"
-    ],
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
     "group": "System Integrations",
     "privileges": [
       "Read Remote Administration"
@@ -21534,15 +21732,12 @@
     "description": "Get active user sessions.",
     "destructive": false,
     "flags": "",
-    "gatewayPermissions": [
-      "Admin identity and access > Admin user sessions: Read (user-sessions:read)"
-    ],
-    "gatewayPrivileges": [
-      "user-sessions:read"
-    ],
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
     "group": "Users & Groups",
     "privileges": [
-      "Read User"
+      "Read Accounts"
     ],
     "product": "pro"
   },
@@ -21553,15 +21748,12 @@
     "description": "Get count of active user sessions.",
     "destructive": false,
     "flags": "",
-    "gatewayPermissions": [
-      "Admin identity and access > Admin user sessions: Read (user-sessions:read)"
-    ],
-    "gatewayPrivileges": [
-      "user-sessions:read"
-    ],
+    "gateway": "unserved",
+    "gatewayBasis": "unpublished",
+    "gatewayDetail": "not declared by the gateway's Jamf Pro 11.33.0",
     "group": "Users & Groups",
     "privileges": [
-      "Read User"
+      "Read Accounts"
     ],
     "product": "pro"
   },
@@ -25398,6 +25590,76 @@
     "flags": "--from-file, --scaffold, --set",
     "group": "Device Risk & Lifecycle",
     "product": "security"
+  },
+  {
+    "aliases": "sec",
+    "api": "platform-gateway",
+    "command": "security security-devices",
+    "description": "Manage security-devices (Security Cloud · platform gateway)",
+    "destructive": false,
+    "flags": "",
+    "group": "Device Groups",
+    "product": "security"
+  },
+  {
+    "aliases": "",
+    "api": "platform-gateway",
+    "command": "security security-devices group",
+    "description": "Move devices to a device group",
+    "destructive": false,
+    "flags": "--from-file, --scaffold, --set",
+    "gatewayPermissions": [
+      "Inventory > Device groups: Update (device-groups:update)"
+    ],
+    "group": "Device Groups",
+    "privileges": [
+      "device-groups:update"
+    ],
+    "product": "security",
+    "scopes": [
+      "environment",
+      "tenant"
+    ]
+  },
+  {
+    "aliases": "",
+    "api": "platform-gateway",
+    "command": "security security-devices group-assignment",
+    "description": "Set the group assignment of devices",
+    "destructive": false,
+    "flags": "--from-file, --scaffold, --set",
+    "gatewayPermissions": [
+      "Inventory > Devices: Update (devices:update)"
+    ],
+    "group": "Device Groups",
+    "privileges": [
+      "devices:update"
+    ],
+    "product": "security",
+    "scopes": [
+      "environment",
+      "tenant"
+    ]
+  },
+  {
+    "aliases": "",
+    "api": "platform-gateway",
+    "command": "security security-devices search",
+    "description": "Look up device identifiers by user email",
+    "destructive": false,
+    "flags": "--from-file, --scaffold, --set",
+    "gatewayPermissions": [
+      "Inventory > Devices: Read (devices:read)"
+    ],
+    "group": "Device Groups",
+    "privileges": [
+      "devices:read"
+    ],
+    "product": "security",
+    "scopes": [
+      "environment",
+      "tenant"
+    ]
   },
   {
     "aliases": "sec",
