@@ -129,6 +129,41 @@ final class PickerFolderRefusalTests: XCTestCase {
         XCTAssertEqual(PatchReleaseDateService.load(dataDir: data).map(\.titleId), ["1"])
     }
 
+    private let releaseDate =
+        #"[{"title_id":"1","title":"T","latest_version":"2","release_date":"2026-01-01"}]"#
+
+    /// The check that a picked file is usable asks about the file the picker SELECTED: a link or
+    /// folder at an older stamp in the kind's folder, passed over for a newer flat file, refuses
+    /// nothing.
+    func testANonRegularOlderEntryInTheKindFolderDoesNotStopTheFlatFileThePickChose() throws {
+        let older = data.appendingPathComponent(
+            "patch-release-dates/patch-release-dates_20261101T080000.json")
+        try FileManager.default.createDirectory(at: older, withIntermediateDirectories: true)
+        try flat("patch-release-dates", "20261219T080000", releaseDate)
+        XCTAssertEqual(PatchReleaseDateService.load(dataDir: data).map(\.titleId), ["1"])
+        XCTAssertEqual(BoundedFile.allOtherRefusals, [])
+    }
+
+    /// A picked file that is itself not regular is still refused, and by name.
+    func testANonRegularPickedFileIsStillRefused() throws {
+        let newest = data.appendingPathComponent(
+            "patch-release-dates/patch-release-dates_20261219T080000.json")
+        try FileManager.default.createDirectory(at: newest, withIntermediateDirectories: true)
+        try flat("patch-release-dates", "20261101T080000", releaseDate)
+        XCTAssertEqual(PatchReleaseDateService.load(dataDir: data), [])
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["patch-release-dates"])
+    }
+
+    /// The layout comes from where the picked file is, not from the data folder's own name: a
+    /// data folder named like the kind holds the kind's flat files directly.
+    func testADataFolderNamedLikeTheKindStillReadsItsFlatFiles() throws {
+        let named = root.appendingPathComponent("patch-release-dates", isDirectory: true)
+        try FileManager.default.createDirectory(at: named, withIntermediateDirectories: true)
+        try Data(releaseDate.utf8).write(
+            to: named.appendingPathComponent("patch-release-dates_20261219T080000.json"))
+        XCTAssertEqual(PatchReleaseDateService.load(dataDir: named).map(\.titleId), ["1"])
+    }
+
     /// A newest file that is not a list is recorded under its kind, as a refused one is, so the
     /// section that reads release dates says so instead of reading as none.
     func testADamagedNewestReleaseDatesFileIsRecordedUnderItsKind() throws {

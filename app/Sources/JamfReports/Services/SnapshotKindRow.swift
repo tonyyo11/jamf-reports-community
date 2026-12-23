@@ -32,23 +32,32 @@ struct SnapshotKindRow: Sendable, Hashable {
         }
         // The listing names a folder by its real path (`/private/var/...` for `/var/...`); the
         // file comes back under the caller's own form of the data folder, as it did before the
-        // picker was shared, so it compares equal to the path a caller built.
-        let parent = picked.deletingLastPathComponent().lastPathComponent == name
-            ? dataDir.appendingPathComponent(name, isDirectory: true) : dataDir
+        // picker was shared, so it compares equal to the path a caller built. The layout is the
+        // parent's whole path against the kind folder's, not its base name: a data folder that is
+        // itself named like the kind holds its flat files directly.
+        let kindFolder = dataDir.appendingPathComponent(name, isDirectory: true)
+        let parent = Self.sameFolder(picked.deletingLastPathComponent(), kindFolder)
+            ? kindFolder : dataDir
         return parent.appendingPathComponent(picked.lastPathComponent)
+    }
+
+    private static func sameFolder(_ first: URL, _ second: URL) -> Bool {
+        first.resolvingSymlinksInPath().standardizedFileURL.path
+            == second.resolvingSymlinksInPath().standardizedFileURL.path
     }
 
     /// The kind's newest file and what reading it gave. The file comes back with a failed read,
     /// so the freshness chip and the snapshot date still say when a damaged file was collected.
-    /// A kind folder that is a link or a plain file, an unlistable folder or a link at the
-    /// newest stamp is `.notRead(.folderNotUsed)`, never "not collected" (the picker would drop
-    /// it unseen), and an older file does not stand in for it: no file comes back, so the older
-    /// one does not date the kind either.
+    /// A kind folder that is a link or a plain file, an unlistable folder or a picked file that is
+    /// not a regular file is `.notRead(.folderNotUsed)`, never "not collected" (the picker would
+    /// drop it unseen), and an older file does not stand in for it: no file comes back, so the
+    /// older one does not date the kind either. A non-regular older entry the pick passed over
+    /// refuses nothing.
     func readNewest<Row: Decodable & Sendable>(
         _ row: Row.Type, in dataDir: URL
     ) -> (file: URL?, read: SnapshotRead<[Row]>) {
         let file = newestFile(in: dataDir)
-        if ServerHealth.newestIsPlanted(dataDir: dataDir, kind: name) {
+        if ServerHealth.pickIsPlanted(dataDir: dataDir, kind: name, picked: file) {
             BoundedFile.noteOtherRefusal(
                 kind: name,
                 reason: "its folder or its newest file is a link, a plain file or cannot be listed")

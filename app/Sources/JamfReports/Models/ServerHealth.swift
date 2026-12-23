@@ -491,6 +491,16 @@ extension ServerHealth {
         return FileManager.isUnreadableSnapshotFolder(dir)
     }
 
+    /// `newestIsPlanted` for a reader that picks across layouts (the kind's own folder and flat
+    /// files beside it): the folder test as above, and the non-regular test on the file the picker
+    /// SELECTED. The folder's own newest entry may be an older file than the pick, and a planted
+    /// one there hides nothing the pick reads.
+    static func pickIsPlanted(dataDir: URL, kind: String, picked: URL?) -> Bool {
+        guard let dir = try? WorkspacePaths.confinedFolder([kind], under: dataDir),
+              FileManager.kindFolderProblem(dir) == nil else { return true }
+        return picked.map { !FileManager.isRegularFile($0) } ?? false
+    }
+
     /// The names a line shows (at most `maxShownTypes`) with "N of M shown" when some are left out.
     static func privilegeText(_ names: [String]) -> String {
         let all = privilegeNames(names)
