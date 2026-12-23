@@ -59,8 +59,6 @@ final class ConfigReadClassScanTests: XCTestCase {
                 + "the folder as shared, so the prune scope never widens."),
         "Services/CLIBridge.swift": Site(
             1, "A failed read keeps nothing, the private direction (`keep_account_names`)."),
-        "Services/ConfigDoctorService+Environment.swift": Site(
-            1, "A peer workspace is skipped; its own config check reports its file."),
         "Services/ConfigDoctorService+Products.swift": Site(
             1, "A file that cannot be read gives a setting that is not a boolean, which "
                 + "blocks the pass."),
@@ -80,6 +78,9 @@ final class ConfigReadClassScanTests: XCTestCase {
         "Services/DiagnosticBundleService.swift": Site(
             3, "Seed hosts: none for a file that cannot be read; the bundle's config entry "
                 + "says it was skipped."),
+        "Services/EnvironmentAttention.swift": Site(
+            1, "The item is for a block that loads; a file that does not fails its runs, which "
+                + "record it and send the card."),
         "Services/ExportNaming.swift": Site(
             3, "The full decode falls to the raw `output.file_prefix`; a file that cannot be"
                 + " read gives `jamf`."),
@@ -89,8 +90,9 @@ final class ConfigReadClassScanTests: XCTestCase {
             2, "The notify block of a file the full decode already rejected, which was "
                 + "warned about or kept as the run's error."),
         "Services/ProfilesConfigWriter.swift": Site(
-            2, "A file that does not parse reads as no `profiles:` block, so the old-key "
-                + "writers still run on it; the block writer reports it."),
+            3, "A file that does not parse reads as no `profiles:` block, so the old-key "
+                + "writers still run on it; the block writer reports it. The connect form's "
+                + "early refusal leaves such a file to that writer."),
         "Services/RefreshCoordinator.swift": Site(
             1, "A display read: the refresh that acts on it stands down first."),
         "Services/SecurityPolicyConfigStore.swift": Site(

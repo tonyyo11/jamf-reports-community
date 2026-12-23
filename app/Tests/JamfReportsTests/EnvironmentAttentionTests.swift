@@ -1,0 +1,140 @@
+import XCTest
+@testable import JamfReports
+
+/// A workspace whose `profiles:` block nothing can run for makes no backup, collect or report, and
+/// no run record says so. Needs attention does, where a schedule on this Mac covers it.
+final class EnvironmentAttentionTests: XCTestCase {
+    private var root: URL!
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    override func setUpWithError() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-cannot-run-\(UUID().uuidString)", isDirectory: true)
+        self.root = root
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+    }
+
+    private func workspace(_ name: String, _ yaml: String) throws {
+        let folder = root.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try yaml.write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+    }
+
+    private func schedule(
+        for profile: String? = nil, excluding: [String]? = nil, enabled: Bool = true,
+        mode: Schedule.RunMode = .jamfCLIFull
+    ) -> Schedule {
+        var made = Schedule(
+            name: "daily", profile: profile ?? "other", schedule: "Daily 06:00", cadence: "daily",
+            mode: mode, next: "—", last: "—", lastStatus: .ok, artifacts: [], enabled: enabled,
+            launchAgentLabel: "com.example.daily")
+        if profile == nil { made.multiTarget = MultiTarget(scope: .all) }
+        made.excludedProfiles = excluding
+        return made
+    }
+
+    private func items(_ profiles: [String], _ schedules: [Schedule]) -> [AttentionItem] {
+        EnvironmentAttention.items(profiles: profiles, now: now, schedules: schedules)
+    }
+
+    /// The first shape is what Disconnect left in a Protect-only workspace before 3.0, the second
+    /// what Reconnect did with the name its form held.
+    func testEachBlockThatCannotRunIsListedByWorkspace() throws {
+        try workspace("disconnected", "profiles: {}\n")
+        try workspace("renamed", "profiles:\n  protect: protect\n")
+        try workspace("both", "profiles:\n  jamf_pro: both\n  jamf_school: both\n")
+        try workspace("fine", "profiles:\n  jamf_pro: fine\n")
+        try workspace("old", "jamf_cli:\n  data_dir: jamf-cli-data\n")
+        let names = ["disconnected", "renamed", "both", "fine", "old", "unassigned"]
+        let found = items(names, [schedule()])
+        XCTAssertEqual(found.map(\.profile), ["disconnected", "renamed", "both"])
+        for item in found {
+            XCTAssertEqual(item.code, .environmentCannotRun)
+            XCTAssertTrue(item.message.hasPrefix("Nothing runs for \(item.profile): "), item.message)
+            XCTAssertLessThan(item.message.count, AttentionItem.maxMessageLength, "not cut")
+        }
+        let renamed = try XCTUnwrap(found.first { $0.profile == "renamed" }).message
+        XCTAssertTrue(renamed.contains("profiles.protect"), renamed)
+        XCTAssertFalse(renamed.contains(": protect"), "the other login is not named")
+        XCTAssertEqual(AttentionCode.environmentCannotRun.destination, .configDoctor)
+    }
+
+    func testOnlyAScheduleThatWouldRunItRaisesIt() throws {
+        try workspace("ws", "profiles: {}\n")
+        XCTAssertEqual(items(["ws"], [schedule(for: "ws")]).count, 1)
+        for quiet in [
+            [], [schedule(for: "another")], [schedule(excluding: ["ws"])],
+            [schedule(enabled: false)], [schedule(for: "ws", mode: .jamfCLIOnly)],
+        ] {
+            XCTAssertEqual(items(["ws"], quiet), [])
+        }
+    }
+
+    /// Tied to the file, so a dismissal holds until config.yaml changes.
+    func testADismissalHoldsUntilTheFileChanges() throws {
+        try workspace("ws", "profiles: {}\n")
+        let file = root.appendingPathComponent("ws/config.yaml")
+        func stamp(_ date: Date) throws {
+            try FileManager.default.setAttributes(
+                [.modificationDate: date], ofItemAtPath: file.path)
+        }
+        try stamp(now.addingTimeInterval(-3600))
+        let first = try XCTUnwrap(items(["ws"], [schedule()]).first)
+        let defaults = try XCTUnwrap(InMemoryDefaults(suiteName: "jrc-cannot-run"))
+        AttentionDismissals.dismiss([first], in: defaults)
+        XCTAssertTrue(AttentionDismissals.isDismissed(
+            try XCTUnwrap(items(["ws"], [schedule()]).first), in: defaults))
+        try stamp(now)
+        XCTAssertFalse(AttentionDismissals.isDismissed(
+            try XCTUnwrap(items(["ws"], [schedule()]).first), in: defaults))
+    }
+
+    /// The list the app shows has to hold the workspace, or the item is never asked for and nobody
+    /// can open it to put it right: jamf-cli says its login is a Protect one, which is no workspace.
+    func testAWorkspaceThatLostItsLoginIsStillListedAndNotRun() throws {
+        try workspace("disconnected", "profiles: {}\n")
+        try workspace("renamed", "profiles:\n  protect: protect\n")
+        try workspace("leftover", "jamf_cli:\n  data_dir: jamf-cli-data\n")
+        let logins = ["disconnected", "renamed", "leftover", "unassigned"].map { name in
+            var login = JamfCLIProfile(name: name, url: "", schedules: 0, status: .ok)
+            login.product = .protect
+            return login
+        }
+        let listed = ProfileService.droppingPairedProductProfiles(logins)
+        XCTAssertEqual(listed.map(\.name), ["disconnected", "renamed"])
+        XCTAssertEqual(ProfileService.runnableWorkspaces(listed, excluding: []).map(\.name), [])
+        XCTAssertEqual(
+            items(listed.map(\.name), [schedule()]).map(\.profile), ["disconnected", "renamed"])
+    }
+
+    /// The button opens the Doctor of the workspace the item is about.
+    func testTheButtonOpensThatWorkspacesDoctor() throws {
+        try workspace("ws", "profiles: {}\n")
+        let found = items(["ws"], [schedule()])
+        XCTAssertEqual(
+            GlobalHealthBanner.primaryAction(freshness: [], canCollect: true, attention: found),
+            .openConfigDoctor)
+        XCTAssertEqual(GlobalHealthBanner.doctorWorkspace(attention: found, leads: true), "ws")
+        XCTAssertNil(GlobalHealthBanner.doctorWorkspace(attention: found, leads: false))
+        XCTAssertNil(GlobalHealthBanner.doctorWorkspace(attention: [], leads: true))
+    }
+
+    /// An all-workspaces run still runs the others and says why it leaves this one out.
+    func testAnAllWorkspacesRunLeavesItOutWithTheReason() throws {
+        try workspace("ws", "profiles: {}\n")
+        try workspace("fine", "profiles:\n  jamf_pro: fine\n")
+        var login = JamfCLIProfile(name: "ws", url: "", schedules: 0, status: .ok)
+        login.product = .protect
+        let fine = JamfCLIProfile(name: "fine", url: "", schedules: 0, status: .ok)
+        XCTAssertEqual(
+            ProfileService.runnableWorkspaces([login, fine], excluding: []).map(\.name), ["fine"])
+        XCTAssertTrue(
+            ProfileService.skippedReason(login).contains("names neither profiles.jamf_pro"),
+            ProfileService.skippedReason(login))
+    }
+}

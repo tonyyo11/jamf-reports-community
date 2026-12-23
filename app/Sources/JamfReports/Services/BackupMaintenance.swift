@@ -346,19 +346,7 @@ enum BackupMaintenance {
     static func backupSchedules(
         covering profile: String, in schedules: [Schedule]
     ) -> [Schedule] {
-        schedules.filter { schedule in
-            guard schedule.mode == .backup, schedule.enabled, schedule.launchAgentLabel != nil
-            else { return false }
-            guard let scope = schedule.multiTarget?.scope else {
-                return schedule.profile == profile
-            }
-            if schedule.excludedProfiles?.contains(profile) == true { return false }
-            switch scope {
-            case .all: return true
-            case .list(let names): return names.contains(profile)
-            case .filter: return false
-            }
-        }
+        schedules.filter { $0.mode == .backup && $0.runs(for: profile) }
     }
 
     /// When each backup in `profile`'s backups folder that holds a Jamf Pro part was made. Nil

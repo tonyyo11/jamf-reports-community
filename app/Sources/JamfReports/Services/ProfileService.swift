@@ -346,8 +346,12 @@ enum ProfileService {
         // The pin's own product is asked as well: a file that then refuses (a Jamf Pro login that
         // is not this workspace's, both MDM slots) or does not load leaves neither read above
         // naming the Protect login, and the pin is never applied to a refusing file.
-        return ownProtectOnly(held) || ownProtectOnly(EnvironmentProfiles.read(
-            workspace: name, under: root, appSupport: appSupport, pinned: false))
+        let file = EnvironmentProfiles.read(
+            workspace: name, under: root, appSupport: appSupport, pinned: false)
+        // Nor may a block that lost its login, or names another one, hide the workspace: it could
+        // not be opened to put that right. A folder with no block is a leftover, not a workspace.
+        let lostItsLogin = file.mdm == nil && file.refusalReason(workspace: name) != nil
+        return ownProtectOnly(held) || ownProtectOnly(file) || lostItsLogin
             || SharedConfigPin.pinnedProduct(profile: name, appSupport: appSupport) == .protectOnly
     }
 
@@ -367,6 +371,10 @@ enum ProfileService {
         _ profile: JamfCLIProfile, under root: URL? = nil, appSupport: URL = AppSupport.directory()
     ) -> String {
         if profile.status == .error { return profile.unusableReason ?? "not usable" }
+        // A workspace whose `profiles:` block names no login of its own reads as a plain login.
+        if let refusal = EnvironmentProfiles.read(
+            workspace: profile.name, under: root ?? workspacesRoot(), appSupport: appSupport,
+            pinned: false).refusal(workspace: profile.name) { return refusal }
         guard neverAWorkspace(profile, under: root, appSupport: appSupport) else {
             return "no workspace (add it from Data Sources)"
         }

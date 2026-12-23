@@ -88,6 +88,29 @@ final class OnboardingFlow {
     /// jamf-cli, so it runs off the main actor.
     typealias ProfileLister = @Sendable () -> Set<String>?
 
+    /// The login jamf-cli has under a name, or under one that differs only by letter case.
+    enum NamedLogin: Equatable, Sendable {
+        case free
+        case taken(spelled: String, product: JamfCLIProduct)
+        /// jamf-cli has a config file, and neither it nor `config list` could be read.
+        case notRead
+
+        nonisolated static func look(
+            for name: String,
+            listed: [JamfCLIProfile]? = ProfileService.listJamfCLIProfiles(scheduleCounts: [:]),
+            configFile: URL? = ProfileService.defaultConfigFileURL
+        ) -> NamedLogin {
+            guard let listed else {
+                // No file is a first setup, with no login to write over.
+                return configFile.map { ConfigLoader.isPresent($0) } == true ? .notRead : .free
+            }
+            let found = listed.first { $0.name == name } ?? listed.first {
+                ProfileName.folderKey($0.name) == ProfileName.folderKey(name)
+            }
+            return found.map { .taken(spelled: $0.name, product: $0.product) } ?? .free
+        }
+    }
+
     /// Removes one jamf-cli profile: nil when it is gone, else what went wrong.
     typealias ProfileRemover = @Sendable (String) async -> String?
 
@@ -102,6 +125,10 @@ final class OnboardingFlow {
         case invalidScopeID
         case missingJamfCLI
         case missingWorkspace
+        /// Setting up `product` under `name` could replace the login of another product.
+        case loginTaken(name: String, by: JamfCLIProduct, product: JamfCLIProduct)
+        /// Whether `name` is a login of another product could not be told.
+        case loginNotChecked(name: String)
         case workspaceHasConfig(String)
         /// The workspace's config.yaml was already there and does not load. `detail` is the
         /// decoder's key path and problem, nil when it names none.
@@ -122,6 +149,10 @@ final class OnboardingFlow {
                 OnboardingFlow.scopeIDProblemText
             case .missingJamfCLI:
                 L("Could not find jamf-cli on PATH.")
+            case .loginTaken(let name, let owner, let product):
+                L("jamf-cli already has a \(owner.displayName) login named \(name), and connecting \(product.displayName) under that name could replace it. Use another name, or remove that login in jamf-cli first.")
+            case .loginNotChecked(let name):
+                L("jamf-cli could not say whether \(name) is already a login of another product, so nothing was sent. Check that jamf-cli works, or use another name.")
             case .missingWorkspace:
                 L("Create the workspace before running this step.")
             case .workspaceHasConfig(let name):
@@ -258,6 +289,15 @@ final class OnboardingFlow {
     var createdProfiles: [String] = []
     /// Workspaces whose config.yaml this run wrote, so only those get a `platform` slot.
     var configsWritten: Set<String> = []
+    /// Logins the setup this one took over from made: the same person's own, minutes old, so the
+    /// other product may be set up under the name.
+    private(set) var replaceableLogins: Set<String> = []
+
+    /// Goes on from `earlier`, which found that its product is not the one that is there.
+    func takeOver(from earlier: OnboardingFlow) {
+        configsWritten = earlier.configsWritten
+        replaceableLogins = Set(earlier.createdProfiles)
+    }
     var validationOutput: [CLIBridge.LogLine] = []
     var validationExitCode: Int32?
     /// The gateway's answer about a Platform API profile's scope ID; nil for OAuth2 profiles
@@ -277,6 +317,7 @@ final class OnboardingFlow {
     private let installationProbe: InstallationProbe
     @ObservationIgnored let profileLister: ProfileLister
     @ObservationIgnored let profileRemover: ProfileRemover
+    @ObservationIgnored let loginNamed: @Sendable (String) -> NamedLogin
     @ObservationIgnored let workspaceTrasher: WorkspaceTrasher
     /// The jamf-cli the Protect and School setups run, and the signature check before a secret
     /// goes to it; a test points them at a stub.
@@ -290,6 +331,7 @@ final class OnboardingFlow {
         installationProbe: @escaping InstallationProbe = { JamfCLIInstaller.currentInstallation() },
         profileLister: @escaping ProfileLister = OnboardingFlow.listJamfCLIProfiles,
         profileRemover: @escaping ProfileRemover = OnboardingFlow.removeJamfCLIProfile,
+        loginNamed: @escaping @Sendable (String) -> NamedLogin = { NamedLogin.look(for: $0) },
         workspaceTrasher: @escaping WorkspaceTrasher = {
             try ProfileService.trashLocalWorkspace(profile: $0)
         },
@@ -299,6 +341,7 @@ final class OnboardingFlow {
         self.installationProbe = installationProbe
         self.profileLister = profileLister
         self.profileRemover = profileRemover
+        self.loginNamed = loginNamed
         self.workspaceTrasher = workspaceTrasher
         self.binaryLocator = binaryLocator
         self.binaryGate = binaryGate
@@ -547,13 +590,14 @@ final class OnboardingFlow {
     }
 
     private func registerOAuth2Profile() async throws {
-        guard let binary = CLIBridge().locate("jamf-cli") else { throw FlowError.missingJamfCLI }
-        try Self.signatureGate(binary: binary)
+        guard let binary = binaryLocator() else { throw FlowError.missingJamfCLI }
+        try binaryGate(binary)
         guard let url = normalizedJamfURL else { throw FlowError.invalidJamfURL }
         guard isProfileNameValid else { throw FlowError.invalidProfile }
 
         isRegisteringProfile = true
         defer { isRegisteringProfile = false }
+        if let taken = await loginTaken(profileName.trimmed, for: .pro) { throw taken }
 
         // jamf-cli config add-profile only reads the Client ID and Client Secret
         // from a controlling TTY (see golang.org/x/term). Allocate a pty so the
@@ -594,12 +638,13 @@ final class OnboardingFlow {
                 GatewayRegion.problem(with: self.gatewayURL) ?? GatewayRegion.invalidHostText)
         }
         guard isPlatformScopeIDValid else { throw FlowError.invalidScopeID }
-        guard let binary = CLIBridge().locate("jamf-cli") else { throw FlowError.missingJamfCLI }
-        try Self.signatureGate(binary: binary)
+        guard let binary = binaryLocator() else { throw FlowError.missingJamfCLI }
+        try binaryGate(binary)
         guard isProfileNameValid else { throw FlowError.invalidProfile }
 
         isRegisteringProfile = true
         defer { isRegisteringProfile = false }
+        if let taken = await loginTaken(profileName.trimmed, for: .pro) { throw taken }
 
         defer { clearPlatformSecrets() }
 
@@ -635,6 +680,33 @@ final class OnboardingFlow {
 
     // MARK: - Registration (Protect on the Pro path, School on the School path)
 
+    /// The login name the connect sheet starts with: a Protect-only workspace's own name, the
+    /// only one it runs on.
+    nonisolated static func suggestedProtectLogin(for workspace: String) -> String {
+        ProfilesConfigWriter.protectLoginRefusal("protect", workspace: workspace) == nil
+            ? "protect" : workspace
+    }
+
+    /// The refusal when `name` is, or may be, a login of another product, asked by every setup
+    /// before anything is sent: `config add-profile` writes over the login that has the name, and
+    /// jamf-cli does not say that `protect setup` and `school setup` keep it.
+    private func loginTaken(_ name: String, for product: JamfCLIProduct) async -> FlowError? {
+        if replaceableLogins.contains(name) { return nil }
+        let loginNamed = loginNamed
+        let found = await Task.detached(priority: .userInitiated) { loginNamed(name) }.value
+        switch found {
+        case .free: return nil
+        case .notRead: return .loginNotChecked(name: name)
+        case .taken(let spelled, .unknown) where product != .pro:
+            return .loginNotChecked(name: spelled)
+        case .taken(let spelled, let owner):
+            // An unknown product is handled like Jamf Pro.
+            let same = owner == product || (owner == .unknown && product == .pro)
+            return same && spelled == name
+                ? nil : .loginTaken(name: spelled, by: owner, product: product)
+        }
+    }
+
     func registerProtectProfile() async {
         protectConnected = false
         protectConnectionError = nil
@@ -643,6 +715,12 @@ final class OnboardingFlow {
         let name = protectProfileName.trimmed
         guard ProfileService.isValid(name) else {
             protectConnectionError = FlowError.invalidProfile.localizedDescription
+            return
+        }
+        // Before jamf-cli saves a login this workspace could not run on.
+        if let refused = ProfilesConfigWriter.protectLoginRefusal(
+            name, workspace: profileName.trimmed) {
+            protectConnectionError = refused.localizedDescription
             return
         }
         guard let binary = binaryLocator() else {
@@ -667,6 +745,10 @@ final class OnboardingFlow {
 
         isConnectingProtect = true
         defer { isConnectingProtect = false }
+        if let taken = await loginTaken(name, for: .protect) {
+            protectConnectionError = taken.localizedDescription
+            return
+        }
 
         var stdinData = Self.protectStdin(
             clientID: protectClientID.trimmed, clientSecret: protectClientSecret
@@ -770,6 +852,10 @@ final class OnboardingFlow {
 
         isConnectingSchool = true
         defer { isConnectingSchool = false }
+        if let taken = await loginTaken(name, for: .school) {
+            schoolConnectionError = taken.localizedDescription
+            return
+        }
 
         let sendsPlatform = schoolPlatformEnabled
         var stdinData = schoolSetupStdin()

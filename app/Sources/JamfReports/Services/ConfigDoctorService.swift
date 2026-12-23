@@ -114,7 +114,7 @@ enum ConfigDoctorService {
         rows += readerRows(profile: profile, workspaceRoot: workspaceRoot)
         if let config, parseError == nil {
             rows += profileOwnerRows(profile: profile, config: config)
-            rows += twoMDMRows(profile: profile, config: config)
+            rows += cannotRunRows(profile: profile, config: config)
             rows += oldKeyRows(profile: profile, config: config)
             rows += unknownSlotProfileRows(
                 profile: profile, config: config, includeProbes: includeProbes)

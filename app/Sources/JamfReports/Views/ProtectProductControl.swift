@@ -6,6 +6,8 @@ struct ProtectProductControl: View {
     let workspace: String
     let state: ProtectConnection.State
     let demoMode: Bool
+    /// The workspace runs on this login alone, so it cannot be disconnected.
+    let isOnlyLogin: Bool
     let onConnect: () -> Void
     /// Called after config.yaml was rewritten, so the card reloads.
     let onDisconnected: () -> Void
@@ -68,12 +70,14 @@ struct ProtectProductControl: View {
                   action: connect)
             .disabled(demoMode)
             .help(demoMode ? DemoData.liveOnlyHelp : "")
-        PNPButton(title: L("Disconnect"), icon: "xmark.circle", style: .ghost, size: .sm) {
-            guard !demoMode else { return }
-            confirmDisconnect = true
+        if !isOnlyLogin {
+            PNPButton(title: L("Disconnect"), icon: "xmark.circle", style: .ghost, size: .sm) {
+                guard !demoMode else { return }
+                confirmDisconnect = true
+            }
+            .disabled(demoMode)
+            .help(demoMode ? DemoData.liveOnlyHelp : "")
         }
-        .disabled(demoMode)
-        .help(demoMode ? DemoData.liveOnlyHelp : "")
     }
 
     private func profileText(_ text: String) -> some View {
@@ -133,7 +137,7 @@ extension ProtectProductControl {
     /// The control as it reads after a disconnect kept a copy of config.yaml that leaves out both
     /// addresses: the longest note a disconnect adds.
     fileprivate init(afterKeptCopy workspace: String) {
-        self.init(workspace: workspace, state: .notConnected, demoMode: false,
+        self.init(workspace: workspace, state: .notConnected, demoMode: false, isOnlyLogin: false,
                   onConnect: {}, onDisconnected: {})
         var report = ConfigSaveReport()
         report.backupName = "config.yaml.bak-20261219-213045"

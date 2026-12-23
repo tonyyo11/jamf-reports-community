@@ -95,11 +95,15 @@ final class PairedProductProfileTests: XCTestCase {
             [protectLogin("lone")], under: root)), [])
     }
 
-    func testAFolderWhoseProtectSlotNamesAnotherLoginStaysDropped() throws {
+    /// Reconnect could write another login's name in 2.12. The workspace stays listed, so that it
+    /// can be opened and put right, and nothing runs for it until then.
+    func testAFolderWhoseProtectSlotNamesAnotherLoginIsListedAndNotRun() throws {
         try workspace("lone", config: "profiles:\n  protect: elsewhere\n")
         XCTAssertFalse(ProfileService.isProtectOnlyWorkspace("lone", root: root))
         XCTAssertEqual(names(ProfileService.droppingPairedProductProfiles(
-            [protectLogin("lone")], under: root)), [])
+            [protectLogin("lone")], under: root)), ["lone"])
+        XCTAssertEqual(names(ProfileService.runnableWorkspaces(
+            [protectLogin("lone")], excluding: [], under: root, hasWorkspace: { _ in true })), [])
     }
 
     func testRunnableWorkspacesUseTheRootAndSeamGiven() throws {

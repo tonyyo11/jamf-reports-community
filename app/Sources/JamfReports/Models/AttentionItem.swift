@@ -18,10 +18,11 @@ enum AttentionCode: String, Codable, Sendable, CaseIterable {
     case runLogNotWritten
     case sharedConfigPinUnreadable
     case backupStale
+    case environmentCannotRun
 
     /// The screen where the fix, or the run that saw it, is.
     enum Destination: Sendable, Equatable {
-        case automation, backups, runHistory
+        case automation, backups, runHistory, configDoctor
     }
 
     var destination: Destination {
@@ -32,6 +33,7 @@ enum AttentionCode: String, Codable, Sendable, CaseIterable {
         case .schoolZeroDevices, .eaSnapshotUnreadable, .fleetDriftLargeChange,
              .lostModeStripFailed, .siteLimitedLogin, .snapshotTooLarge, .snapshotNotRead,
              .runLogNotWritten, .sharedConfigPinUnreadable: .runHistory
+        case .environmentCannotRun: .configDoctor
         }
     }
 }

@@ -45,6 +45,16 @@ final class EnvironmentCardStateTests: XCTestCase {
         XCTAssertEqual(card.rows.first { $0.slot == .protect }?.canRemove, true)
     }
 
+    /// A Protect-only workspace runs on that login alone.
+    func testTheOnlyLoginCannotBeRemoved() throws {
+        let card = try state("profiles:\n  protect: ws\n  security_cloud: ws-S\n")
+        XCTAssertEqual(card.rows.first { $0.slot == .protect }?.canRemove, false)
+        XCTAssertEqual(card.rows.first { $0.slot == .securityCloud }?.canRemove, true)
+        let other = try state("profiles:\n  protect: other\n")
+        XCTAssertEqual(
+            other.rows.first { $0.slot == .protect }?.canRemove, true, "nothing runs on that one")
+    }
+
     func testOnlyFilledSlotsAreResolved() throws {
         let asked = Asked()
         _ = try state("profiles:\n  jamf_pro: ws\n", asked: asked)

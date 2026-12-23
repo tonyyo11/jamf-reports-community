@@ -187,7 +187,7 @@ record stamped past `AttentionLog.maxAttentionAt` (the year 3000) is not read, a
 is held to 1...`AttentionItem.maxCount`, and counting up stops there instead of overflowing. The banner entry ranks below failing
 collects and the Doctor-driven entries, above stale data ("2 things need attention: …"); its
 button follows the newest item's code (`AttentionCode.destination`: Automation for the webhook,
-Backups for Protect, Run History on that run's log, `openRunLogRequested`, for the rest), and
+Backups for Protect, Config Doctor for a `profiles:` block nothing can run for, Run History on that run's log, `openRunLogRequested`, for the rest), and
 its Dismiss hides the items on this Mac until each one clears and opens again, keyed by profile,
 code and `first_seen`, so an hourly or daily repeat stays hidden (`AttentionDismissals`,
 UserDefaults). No 2.11 code routes to Config Doctor. Demo mode shows none;
