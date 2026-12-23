@@ -392,6 +392,9 @@ versions in this repository map to git tags.
   schedule” for a workspace whose only schedule is switched off or has a time the app cannot read.
 - A schedule that cannot run at all no longer ticks “Set up a schedule” either, and when it is the
   only failing schedule the app's banner says why.
+- A patch failure's status date on the Patch screen is now the day in the Mac's time zone, written
+  for its region; it was cut from the UTC time, so it could be a day off. VoiceOver reads the trend
+  charts' days the same way.
 - The Schedules list no longer shows an OK status for a schedule that has not run yet.
 - The free-space check before a backup and the "Latest" tile in Backups no longer count folders that are not finished backups. They and the clean-up of old scheduled backups no longer count one whose date is still to come.
 - A server whose certificate cannot be verified is now reported as one that could not be reached, not as a rejected sign-in, so it does not send you to change credentials that are fine.

@@ -25,8 +25,7 @@ struct TrendLineChartDescriptor: AXChartDescriptorRepresentable {
     }
 
     func makeChartDescriptor() -> AXChartDescriptor {
-        let f = SummaryJSONParser.dateFormatter
-        let labels = dates.map { f.string(from: $0) }
+        let labels = dates.map { FileDisplay.day($0) }
 
         let xAxis = AXCategoricalDataAxisDescriptor(
             title: L("Snapshot Date"),
@@ -83,10 +82,9 @@ struct MultiLineChartDescriptor: AXChartDescriptorRepresentable {
     let percentFormat: PercentFormat
 
     func makeChartDescriptor() -> AXChartDescriptor {
-        let f = SummaryJSONParser.dateFormatter
-        let allDateStrings = Array(
-            Set(seriesList.flatMap { $0.dates }.map { f.string(from: $0) })
-        ).sorted()
+        // Sorted as dates: a region's day strings do not sort in date order.
+        let allDateStrings = Set(seriesList.flatMap(\.dates)).sorted()
+            .map { FileDisplay.day($0) }
 
         let xAxis = AXCategoricalDataAxisDescriptor(
             title: L("Snapshot Date"),
@@ -102,11 +100,12 @@ struct MultiLineChartDescriptor: AXChartDescriptorRepresentable {
         ) { percentFormat.text($0) }
 
         let seriesData = seriesList.map { s -> AXDataSeriesDescriptor in
-            let sF = SummaryJSONParser.dateFormatter
             return AXDataSeriesDescriptor(
                 name: s.name,
                 isContinuous: true,
-                dataPoints: zip(s.dates, s.values).map { AXDataPoint(x: sF.string(from: $0), y: $1) }
+                dataPoints: zip(s.dates, s.values).map {
+                    AXDataPoint(x: FileDisplay.day($0), y: $1)
+                }
             )
         }
 

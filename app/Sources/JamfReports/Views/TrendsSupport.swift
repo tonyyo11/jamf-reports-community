@@ -705,7 +705,7 @@ struct TrendsArchiveBar: View {
     }
 
     private var label: String {
-        let dateStr = SummaryJSONParser.dateFormatter.string(from: date)
+        let dateStr = FileDisplay.day(date)
         let valueStr = valueText
         return isLatest
             ? L("\(dateStr): \(valueStr), latest snapshot")

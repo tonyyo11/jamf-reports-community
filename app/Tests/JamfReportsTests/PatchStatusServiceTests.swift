@@ -695,10 +695,15 @@ final class PatchStatusServiceTests: XCTestCase {
     }
 
     @MainActor
-    func testStatusDateIsCutToTheMinuteOnlyWhenItIsATimestamp() {
-        XCTAssertEqual(PatchView.shortStatusDate("2026-11-25T22:56:47.123Z"), "2026-11-25 22:56")
-        XCTAssertEqual(PatchView.shortStatusDate("2026-04-25"), "2026-04-25")
-        XCTAssertEqual(PatchView.shortStatusDate(""), "")
+    func testStatusDateIsTheLocalDayInTheRegionsFormOnlyWhenItIsATimestamp() throws {
+        let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        func shown(_ raw: String) -> String {
+            PatchView.shortStatusDate(raw, locale: Locale(identifier: "de_DE"), timeZone: tokyo)
+        }
+        // Late on the 25th in UTC is the 26th in Tokyo.
+        XCTAssertEqual(shown("2026-11-25T22:56:47.123Z"), "26.11.2026")
+        XCTAssertEqual(shown("2026-04-25"), "2026-04-25")
+        XCTAssertEqual(shown(""), "")
     }
 
     /// Every header stays whole in every catalog language: Title gives up what they cost down to
