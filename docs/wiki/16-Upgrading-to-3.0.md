@@ -255,21 +255,25 @@ kept is older than two of the schedule's intervals (14 days for weekly, 2 for da
 none is kept four hours after the schedule last started. Monthly schedules are not checked. With
 a `notify` webhook, the background item also posts one "No recent backup" card each time backups
 stop, not one a day. To clear it, get a backup kept: check the Backups screen and the last backup
-run in Run History. A workspace where you chose not to back up Jamf Pro on shared storage is not
-listed.
+run in Run History. It covers the Jamf Pro workspaces that a backup schedule on this Mac backs
+up. A workspace added after that schedule last started, with no backup yet, waits for its next
+run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed.
 
 **One more try.** A scheduled backup that fails because jamf-cli timed out, the login keychain
 was locked or the server could not be reached is tried once more the same day, at least an hour
 later, by the Mac where it failed, if that Mac is on. With a `notify` webhook, the failure card
 is posted at once and says that a second try follows. When the card does not say so, no second
-try is coming and someone has to act. A rejected sign-in or a full disk is not tried again. A second try that fails the same
+try is coming and someone has to act. There is none when that hour runs past midnight, and a
+try the Mac misses is not made up the next day. A rejected sign-in or a full disk is not tried
+again. A second try that fails the same
 way posts no second card, so check Run History before you count on that day's backup. Run History
 shows both runs.
 
 **Disk space.** A Jamf Pro backup does not start when the disk has less free space than the
-newest backup kept takes, plus 100 MB. It ends as Failed and says how much is free and how much
+newest finished backup takes, plus 100 MB. It ends as Failed and says how much is free and how much
 is needed. If the free space cannot be read, the backup runs and its log says it was not
-checked.
+checked. A backup folder dated in the future, from a Mac whose clock was wrong, is not counted
+and not removed. The run's log says so: check that Mac's date and move the folder yourself.
 
 **Command line only.** `collect` creates a workspace that does not exist yet. `schedules add`
 registers the background item, so your schedules get the missed-run checks. A `cron` job or
@@ -315,7 +319,9 @@ has data, and you can delete it. A link or a file in place of the current folder
 webhook, a failure card is posted to it. The app also reports schedules that are overdue. When
 the app finds the disk full, the message says so: free up space. When a folder or file is refused
 for another reason, check the workspace folder, the folders set in `config.yaml` and their
-permissions.
+permissions. A report that cannot be written names the file, its folder and the system's reason
+in Run History, and in a failure card with `notify.detail: full`. For a CSV folder, a run
+manifest or the Latest folder it is a warning, and the report itself is there.
 
 **Names that could not be hidden.** The app hides names, such as those of your other
 workspaces, in text that is made to be shared. It now tells you when a workspaces folder or a
