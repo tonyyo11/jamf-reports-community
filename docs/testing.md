@@ -106,8 +106,9 @@ the table after the Swift tests, on the binary the build made. The fixtures it a
 already use.
 
 Any other script that runs the debug binary outside its own root must give it the same
-environment, or a run can read the Mac's own home. Two such scripts live under `.claude/skills/`
-(`verify`, `format-diff`); they are not covered by this change.
+environment, or a run can read the Mac's own home. `.claude/skills/verify` does. `format-diff`
+builds its reports through `verify`; its only other calls to the binary are `help`, which registers
+nothing.
 
 ### Rows for the changes from 2.12
 

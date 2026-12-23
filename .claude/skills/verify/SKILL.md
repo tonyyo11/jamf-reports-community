@@ -10,12 +10,12 @@ allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/verify *)
 Run `${CLAUDE_SKILL_DIR}/scripts/verify $ARGUMENTS` from the worktree that holds the change.
 It builds the debug binary, stages a workspace under `app/.build/verify-smoke.*` from the
 fixture kinds `CSVFolderTests` uses, runs `jamf-reports generate` and `jamf-reports html` on it
-with `JRC_WORKSPACES_ROOT`, and checks a non-empty `.xlsx` and `.html` land in its
+in a home of its own, and checks a non-empty `.xlsx` and `.html` land in its
 `Generated Reports`. It prints one line per command and exits 0 only when both passed.
 
-- Exit 75 from the CLI means a scheduled run holds the tick lock (the debug binary takes the real
-  one). The line reads as skipped; run it again when that run ends. Exit 7 is a partial run (a
-  sheet failed to write) and counts as a failure here.
+- The run has a home and tick lock of its own under `app/.build`, so the Mac's scheduled runs do
+  not make it skip. A command that is skipped anyway (exit 75) fails the run, and the last line says
+  verify did not run. Exit 7 is a partial run (a sheet failed to write) and counts as a failure.
 - The CLI refuses a workspaces root under the temp folder, which is why the root is in
   `app/.build`.
 - Copy the printed lines into the reply as they are. After three failed fix rounds on the same
