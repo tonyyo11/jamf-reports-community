@@ -4,6 +4,8 @@ import XCTest
 
 /// The included CLI registers the background item before most commands. A Login Items call
 /// has no timeout, so one that never answers must not hold every command behind it.
+/// The hang guards sit below `LoginItemsCall.limit`: a caller that stopped forwarding its
+/// shorter wait would run the default 20 s and fail them, though it ends.
 @MainActor
 final class BootstrapTickerHeadlessTests: XCTestCase {
     private func wantTheTicker() {
@@ -49,7 +51,7 @@ final class BootstrapTickerHeadlessTests: XCTestCase {
 
         WorkspaceStore.bootstrapTickerHeadless(registrar: registrar, waitingUpTo: 0.3)
 
-        XCTAssertLessThan(began.duration(to: .now), .seconds(30), "the wait is bounded")
+        XCTAssertLessThan(began.duration(to: .now), .seconds(LoginItemsCall.limit - 5), "the wait is bounded")
         XCTAssertTrue(registrar.registerStarted, "the call was made")
     }
 
@@ -61,7 +63,7 @@ final class BootstrapTickerHeadlessTests: XCTestCase {
 
         WorkspaceStore.bootstrapTickerHeadless(registrar: registrar, waitingUpTo: 0.3)
 
-        XCTAssertLessThan(began.duration(to: .now), .seconds(30), "the read is bounded too")
+        XCTAssertLessThan(began.duration(to: .now), .seconds(LoginItemsCall.limit - 5), "the read is bounded too")
     }
 
     /// The line `schedules list` prints after its table reads the status too.
@@ -72,7 +74,7 @@ final class BootstrapTickerHeadlessTests: XCTestCase {
 
         let text = TickerWakeCheck.text(registrar: registrar, waitingUpTo: 1)
 
-        XCTAssertLessThan(began.duration(to: .now), .seconds(30), "the read is bounded")
+        XCTAssertLessThan(began.duration(to: .now), .seconds(LoginItemsCall.limit - 5), "the read is bounded")
         XCTAssertEqual(text, "[warn] ticker: Login Items did not answer in 1 s")
     }
 

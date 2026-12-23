@@ -730,10 +730,11 @@ after the last failure once two in a row timed out, and `planCollect` and
 success only and a kind that never landed is otherwise due in every collect of its tier.
 **Retries and short limits (jamf-cli 1.40).** jamf-cli sends a read again after its own 120 s
 `--timeout` (two retries, 375 s for a request that never answers). A call the app stops sooner
-(`serverHealthTimeout`, `deviceCallTimeout`, `patchDefinitionTimeout`, `deviceDetailTimeout`, and
-the 60 s probes) runs with `JAMF_CLI_TIMEOUT_RETRIES=0`, so jamf-cli's own error at 120 s arrives
-first with its cause (`FailureCause.serverTimeoutMarker`); a collect kind and a backup keep the
-two retries. `CLIBridge.limiting(retriesFor:in:)` sets it from the child's limit, in
+(`serverHealthTimeout`, `deviceCallTimeout`, `patchDefinitionTimeout`, `deviceDetailTimeout`)
+runs with `JAMF_CLI_TIMEOUT_RETRIES=0`, so jamf-cli's own error at 120 s arrives first with its
+cause (`FailureCause.serverTimeoutMarker`); a collect kind and a backup keep the two retries. The
+60 s probes also run with it, but they end before jamf-cli's first 120 s whatever the setting, so
+their error is the app's own timeout, not jamf-cli's. `CLIBridge.limiting(retriesFor:in:)` sets it from the child's limit, in
 `CLIBridge.run`, `runAndCapture` and `JamfCLIProbe`; a user's own `JAMF_CLI_TIMEOUT*` never
 reaches a child.
 **Slow sources last (2.12).** `collectOneKind` and the School loop record each attempt's
@@ -882,7 +883,9 @@ run, as `collect` does for `AuthProbeResult.unconfirmed`, never the re-authentic
 failed exit, and returns -2, which `backupOutputIsPrunable` refuses), and `DefaultCLIExecutor`
 (`defaultTimeout`, 60 s, `execute(_:timeout:)` per call; a timeout throws
 `CLIExecutorError.nonZeroExit(code: -2, ...)` naming the limit). Left unbounded by decision: backup
-diff (local only), the multi-profile command, onboarding Validate and the two semaphore waits. The
+diff (local only), the multi-profile command, onboarding and Settings Validate (`config validate`
+sends no requests without `--auth` or `--connectivity`, and the app passes neither), the app's own
+`--tick` child (every jamf-cli call it makes has its kind's limit) and the two semaphore waits. The
 Health Audit's `pro audit` and its Platform checks (`CLIBridge.audit`) take `collectKindTimeout`,
 since the launch sweep runs them unattended. Correction (2026-12-22): the group-hygiene run
 (`CLIBridge.groupHygiene`) was listed here as unbounded by decision, which held while it held

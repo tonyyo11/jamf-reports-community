@@ -176,6 +176,9 @@ extension SourceTimingParser {
         private var givenUp: [Int] = []
         private var givenUpClaimed = 0
         private var dropped = 0
+        /// Notices that named a retry no call could be tied to: the retried count is then not
+        /// known, and says so (a dash), instead of reading 0 beside a retry the app saw.
+        private var unmatchedNotices = 0
         private var waited: Double?
         private var bytes: Int?
         /// Chunked responses whose `[resp body …]` line has not come. Every one gets a body line
@@ -237,13 +240,20 @@ extension SourceTimingParser {
         /// It names the method and the path without the query, so it counts for the one open
         /// request with both. With none, or more than one (parallel reads of one path, or pages
         /// of one list), no call can be told from the others and it is not attached: false, so
-        /// the line counts as unread and the retry is not silently lost.
+        /// the line counts as unread, and the retried count shows a dash (`unmatchedNotices`).
         private mutating func notice(_ notice: Notice) -> Bool {
             bodyTarget = nil
             let matches = open.filter {
                 calls[$0].method == notice.method && calls[$0].path == notice.path
             }
-            guard matches.count == 1, let index = matches.first else { return false }
+            // An open request of this method whose address was blanked may be the one retried.
+            let unknownAddress = open.contains {
+                calls[$0].method == notice.method && calls[$0].path == nil
+            }
+            guard matches.count == 1, !unknownAddress, let index = matches.first else {
+                unmatchedNotices += 1
+                return false
+            }
             calls[index].retry = min((calls[index].retry ?? 0) + 1, maxRetry)
             calls[index].retryWaitMs = min(
                 (calls[index].retryWaitMs ?? 0) + notice.silenceMs + notice.pauseMs, maxWaitMs)
@@ -294,6 +304,10 @@ extension SourceTimingParser {
         }
 
         private mutating func finish(_ index: Int, with response: Response, alone: Bool) {
+            // The response may be another open request's, so a wait already added to this call
+            // would be timed with an answer that is not its own: the retry stays counted, the wait
+            // does not (requests do overlap in the parallel commands; none was seen retried).
+            if !alone { calls[index].retryWaitMs = nil }
             calls[index].status = response.code
             calls[index].headersMs = response.headersMs
             if let size = response.size {
@@ -336,7 +350,8 @@ extension SourceTimingParser {
                 nonSuccessCalls: seen ? calls.filter {
                     $0.status.map { !(200..<300).contains($0) } ?? false
                 }.count : nil,
-                retriedCalls: seen ? calls.filter { ($0.retry ?? 0) > 0 }.count : nil,
+                retriedCalls: seen && unmatchedNotices == 0
+                    ? calls.filter { ($0.retry ?? 0) > 0 }.count : nil,
                 callsWithoutResponse: seen ? calls.filter { $0.status == nil }.count : nil)
         }
 
