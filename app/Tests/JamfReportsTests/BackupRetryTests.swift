@@ -318,6 +318,38 @@ final class BackupRetryTests: XCTestCase {
             + "verify your client-id and client-secret are correct"
     }
 
+    /// `pro backup --resources scripts` against an untrusted certificate, with each login.
+    /// Both exited 1; HOST stands for the address.
+    private enum Untrusted {
+        static let token = "WARNING: failed to list scripts: fetching page 0: request failed "
+            + #"after 3 retries: Get "https://HOST/api/v1/scripts?page=0&page-size=2000": "#
+            + "tls: failed to verify certificate: x509: certificate signed by unknown authority\n"
+            + "Backup complete: 0 objects exported, 1 failures (see _failures.yaml)"
+        static let client = "WARNING: failed to list scripts: fetching page 0: getting auth "
+            + "token: token exchange request failed: "
+            + #"Post "https://HOST/api/oauth/token": "#
+            + "tls: failed to verify certificate: x509: certificate signed by unknown authority\n"
+            + "Backup complete: 0 objects exported, 1 failures (see _failures.yaml)"
+    }
+
+    func testACertificateFaultWithATokenIsAServerNotReached() async throws {
+        try await assertNotReached(Untrusted.token)
+    }
+
+    func testACertificateFaultAtTheTokenExchangeIsAServerNotReached() async throws {
+        try await assertNotReached(Untrusted.client)
+    }
+
+    private func assertNotReached(_ text: String) async throws {
+        let before = Date()
+        let outcome = try await run(backup(), says: text, exits: 1)
+        let expected = BackupRetry.time(failedAt: Date(), startedAt: before) != nil
+        XCTAssertEqual(outcome.backupRetry != nil, expected)
+        let card = try XCTUnwrap(WebhookCapture.posted.first)
+        XCTAssertTrue(card.contains("could not reach the server"), card)
+        XCTAssertFalse(card.contains("sign-in was rejected"), card)
+    }
+
     func testJamfCLI140sLinesForAServerNotReachedAreKnownAndARejectedSignInIsNotOne() {
         XCTAssertTrue(FailureCause.mentionsUnreachableServer(Captured.noSuchHost))
         XCTAssertTrue(FailureCause.mentionsUnreachableServer(Captured.refusedConnection))
@@ -361,7 +393,8 @@ final class BackupRetryTests: XCTestCase {
     /// a workspace named in `fine` it writes a backup and exits 0.
     private func run(
         _ schedule: Schedule, says text: String, exits code: Int32, fine: String = "none",
-        mayRetry: Bool = true, only: Set<String>? = nil, startedAt: Date = Date()
+        mayRetry: Bool = true, only: Set<String>? = nil, startedAt: Date = Date(),
+        onStdout: Bool = false
     ) async throws -> ScheduleRunOutcome {
         let script = root.appendingPathComponent("stand-in-cli")
         let words = root.appendingPathComponent("stand-in-says")
@@ -373,7 +406,7 @@ final class BackupRetryTests: XCTestCase {
             while [ $# -gt 0 ]; do [ "$1" = "--output" ] && out="$2"; shift; done
             mkdir -p "$out"; echo "a: 1" > "$out/scripts.yaml"; exit 0;;
         esac
-        cat "\(words.path)" >&2
+        cat "\(words.path)"\(onStdout ? "" : " >&2")
         exit \(code)
         """.write(to: script, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes(
@@ -449,6 +482,23 @@ final class BackupRetryTests: XCTestCase {
         XCTAssertNotEqual(outcome.exitCode, 0)
         XCTAssertNil(outcome.backupRetry)
         XCTAssertFalse(WebhookCapture.posted[0].contains("tried once more"))
+    }
+
+    /// The client login exits 3 as "authentication" for a certificate fault. A scheduled
+    /// collect words it as a server not reached, never as a refused sign-in.
+    func testACollectOnAnUntrustedCertificateIsNotCalledARefusedSignIn() async throws {
+        var schedule = backup()
+        schedule.mode = .snapshotOnly
+
+        let outcome = try await run(
+            schedule, says: UntrustedCertificate.clientLogin, exits: 3, onStdout: true)
+
+        XCTAssertEqual(outcome.exitCode, 1)
+        let card = try XCTUnwrap(WebhookCapture.posted.first)
+        XCTAssertTrue(card.contains("server unreachable"), card)
+        for wrong in ["sign-in", "401", "credentials", "Re-authenticate"] {
+            XCTAssertFalse(card.contains(wrong), "\(wrong): \(card)")
+        }
     }
 
     private func addWorkspace(_ name: String) throws {
