@@ -94,6 +94,7 @@ exited 64 before), so a version extension attribute can now use it. `sudo jamf-r
 | `collect`: nothing arrived | 1, or 0 in a few cases | 1 |
 | `generate`: some tabs failed | 1 | 7 |
 | `generate`: nothing has been collected yet | 0 | 1 |
+| `generate` with `html.with_workbook`: the HTML beside the workbook left out a source | 0 | 7 |
 | `backup`: the Jamf Protect part fell short, or Jamf Pro was held back with no choice made | 0 | 7 |
 | Unknown `--tiers` word | ignored | 64 |
 | A mistyped `--` option first, or `--scheduled-run` without `--profile` | opened the app window | 64 |
@@ -213,11 +214,14 @@ read", "Jamf Pro backup" and "Changes".
   list. That includes one that is a link to a missing file, for example on a disk that is not
   connected. Connect the disk, or restore a copy of the file.
 - While `schedules.json` cannot be read, the managed schedules still run, the hand-built ones do
-  not, and the Schedules screen says so.
+  not, and the Schedules screen says so. If it is not valid data, the next save keeps the old file
+  beside it and starts a new list.
 - While `connections.json` cannot be read, the Connection card on Data Sources says so for a
   Platform API profile, and the file stays as it is. If it is damaged, **Start a connection**
   there begins a new list and first keeps the old file beside it, named `connections.json.broken-`
-  and the date.
+  followed by the date, time and a short id. The `schedules.json` copy is named the same way. The
+  app does not delete these copies. A script that looks for one should match
+  `schedules.json.broken-*`.
 
 New settings, all optional:
 
@@ -355,8 +359,10 @@ not arrive, and what did arrive is written. A collect where nothing arrives is F
 **"Could not be read".** This means the file or its folder is there, but the app could not open
 it or make sense of it. It is not the same as "not collected yet".
 
-- **Patch Compliance** and **OS Updates** show a card, "Patch status could not be read" or
-  "Update status could not be read", with the command that collects it again.
+- **Patch Compliance** and **OS Updates** show a card, "Patch status could not be read" or "Update
+  status could not be read", with the command that collects it again. **OS Updates** still lists
+  the failing plans and devices a scan found, even when its totals are zero or the status summary
+  cannot be read.
 - **Devices** says which inventory could not be read, and why. It does not show an older file in its
   place. A collected date comes only from files that were read, so it can be older than before, or
   missing.
@@ -370,15 +376,17 @@ it or make sense of it. It is not the same as "not collected yet".
   - **Audit, and the patch and update device failure scans:** refused or damaged exits 7, where
     the report shows them.
   - **Other files,** such as the security or patch status file: an HTML or PDF report exits 0. A
-    workbook exits 7 only if a tab fails.
+    workbook exits 7 if a tab fails.
   - **Protect files in a Protect only workspace:** an HTML or PDF report exits 7 if one is refused
     or damaged.
   - Exit 0 alone does not prove that every source was read. Check the **Not included in this
     report** list in the HTML report's **Audit appendix**. That list does not cover every file.
 - For the exit 7 cases of an HTML or PDF report made on its own, the Generate sheet names each
   missing source, and so does the webhook card of `jamf-reports html` with `notify.detail: full`.
-  The HTML that `html.with_workbook` writes beside a workbook does not change the run's result or
-  add its sources to either.
+- With `html.with_workbook` on, the HTML written beside a workbook counts too. When it has to
+  leave out a source for one of those reasons, the run is Partial (exit 7), and the Generate
+  sheet, Run History and the success card (with `notify.detail: full`) name the source. An HTML
+  that could not be written at all only adds a `[warn]` line to the run log.
 - **A cut-off extension attribute results file** is not left out whole: the rows before the cut
   are still shown. The HTML report and the workbook's custom extension attribute, **EA Coverage**,
   **mSCP Compliance**, **Charts** and **Compliance Trend** tabs say that the file was cut off. The
