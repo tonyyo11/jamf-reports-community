@@ -4204,6 +4204,13 @@ struct CoreDashboard: Sendable {
             AttentionLog.noteReadable(names)
             return value
         } catch {
+            // The `{"results": [...]}` form of a list, which the untyped readers accept too.
+            if let rows = ReportEngine.snapshotRows(picked.data, kinds: names),
+               let list = try? JSONSerialization.data(withJSONObject: rows),
+               let value = try? JSONDecoder().decode(type, from: list) {
+                AttentionLog.noteReadable(names)
+                return value
+            }
             AppLogger.report.warning(
                 "CoreDashboard: failed to decode \(names.first ?? "?") as \(String(describing: type)): \(error)"
             )

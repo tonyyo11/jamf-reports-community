@@ -572,18 +572,21 @@ try await engine.generateReport(
                                  text: "  failed sheet: \(f.sheet): \(f.error)"))
                 }
             }
-            var htmlURL: URL?
+            var html: (url: URL?, unreadSources: [UnreadSource]) = (nil, [])
             if htmlWithWorkbook {
-                htmlURL = await Localization.english {
+                html = await Localization.english {
 await engine.writeHTMLWithWorkbook(
                     besideWorkbook: outputURL, template: template,
                     aiNarrative: aiNarrative, now: now, onLine: onLine)
 }
             }
+            written?.noteUnread(html.unreadSources)
             await RunArtifacts.record(
-                [outputURL, htmlURL, generated.csvFolder].compactMap { $0 }, in: written,
+                [outputURL, html.url, generated.csvFolder].compactMap { $0 }, in: written,
                 config: config, profile: profile, onLine: onLine)
-            let exit = Self.reportExit(sheetFailures: failures.count)
+            let exit = max(
+                Self.reportExit(sheetFailures: failures.count),
+                Self.reportExit(unreadSources: html.unreadSources))
             await tightenOnSuccess(exit, profile: profile)
             return exit
         } catch {
@@ -1067,7 +1070,7 @@ try await ReportEngine.schoolGenerateReport(
             detail = L("partial failure (exit 7) — some sub-operations failed but partial data was returned and saved. Review this run's log output for the specific failures.")
         case exitCodeTimedOut:
             // The code alone does not say whether the app or jamf-cli ended the wait.
-            detail = L("timed out: no answer came within the time limit. The server may be overloaded or unreachable.")
+            detail = L("timed out: no answer came within the time limit. The server may be overloaded or unreachable; check that this Mac can reach it, then try again.")
         case exitCodeUsage:
             detail = L("internal argument error (exit 2) — please report this along with this run's log output. On a Platform API profile, exit 2 is also the retired `apigw.jamf.com` host or an environment/tenant scope conflict — run `jamf-cli config validate`.")
         case exitCodeRefusedByPolicy:

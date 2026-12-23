@@ -43360,42 +43360,42 @@
         }
       }
     },
-    "Another run is still working. Try again when it finishes." : {
+    "Another run is still working. Look for it in Run History, and try again when it finishes." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein anderer Lauf ist noch aktiv. Versuchen Sie es erneut, wenn er fertig ist."
+            "value" : "Ein anderer Lauf ist noch aktiv. Sehen Sie im Laufverlauf nach und versuchen Sie es erneut, wenn er fertig ist."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otra ejecución sigue en curso. Inténtelo de nuevo cuando termine."
+            "value" : "Otra ejecución sigue en curso. Búsquela en Historial de ejecuciones e inténtelo de nuevo cuando termine."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une autre exécution est encore en cours. Réessayez à la fin."
+            "value" : "Une autre exécution est encore en cours. Consultez Historique des exécutions, puis réessayez lorsqu’elle sera terminée."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un’altra esecuzione è ancora in corso. Riprovare al termine."
+            "value" : "Un’altra esecuzione è ancora in corso. Cercarla in Cronologia esecuzioni e riprovare al termine."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "別の実行がまだ進行中です。完了後にもう一度お試しください。"
+            "value" : "別の実行がまだ進行中です。実行履歴で確認し、完了後にもう一度お試しください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outra execução ainda está em andamento. Tente novamente quando ela terminar."
+            "value" : "Outra execução ainda está em andamento. Procure-a no Histórico de execuções e tente novamente quando ela terminar."
           }
         }
       }
@@ -43429,7 +43429,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このデータフォルダを使用する別のワークスペースがアカウント名を保持しているか、保持しているかどうかを確認できなかったため（たとえば、その config.yaml を読み取れない場合）、2.12 より前に保存されたスナップショットからそれらを削除する処理は、ここでは何も削除しません。"
+            "value" : "このデータフォルダを使用する別のワークスペースがアカウント名を保持しているため、または保持しているかどうかをアプリが確認できなかったため（たとえば、その config.yaml を読み取れない場合）、2.12 より前に保存されたスナップショットからそれらを削除する処理は、ここでは何も削除しません。"
           }
         },
         "pt-BR" : {
@@ -123576,7 +123576,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "何も変更されませんでした: このデータフォルダを使う別のワークスペースがアカウント名を保持しているか、保持しているかどうかを確認できませんでした（たとえば、その config.yaml を読み取れない場合）。"
+            "value" : "何も変更されませんでした: このデータフォルダを使う別のワークスペースがアカウント名を保持しているか、または保持しているかどうかをアプリが確認できなかったためです（たとえば、その config.yaml を読み取れない場合）。"
           }
         },
         "pt-BR" : {
@@ -170819,7 +170819,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der laufende Lauf ist beendet, daher kann diese Aktualisierung beginnen."
+            "value" : "Der Lauf, der noch aktiv war, ist beendet, daher kann diese Aktualisierung beginnen."
           }
         },
         "es" : {
@@ -207163,7 +207163,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "scaduto"
+            "value" : "tempo scaduto"
           }
         },
         "ja" : {
@@ -207180,42 +207180,42 @@
         }
       }
     },
-    "timed out: no answer came within the time limit. The server may be overloaded or unreachable." : {
+    "timed out: no answer came within the time limit. The server may be overloaded or unreachable; check that this Mac can reach it, then try again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zeitlimit überschritten: Innerhalb des Zeitlimits kam keine Antwort. Der Server ist möglicherweise überlastet oder nicht erreichbar."
+            "value" : "Zeitlimit überschritten: Innerhalb des Zeitlimits kam keine Antwort. Der Server ist möglicherweise überlastet oder nicht erreichbar. Prüfen Sie, ob dieser Mac ihn erreichen kann, und versuchen Sie es dann erneut."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "tiempo de espera agotado: no llegó ninguna respuesta dentro del límite de tiempo. Puede que el servidor esté sobrecargado o inaccesible."
+            "value" : "tiempo de espera agotado: no llegó ninguna respuesta dentro del límite de tiempo. Puede que el servidor esté sobrecargado o inaccesible. Compruebe que este Mac puede conectarse a él e inténtelo de nuevo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "délai dépassé : aucune réponse n’est arrivée dans le temps imparti. Le serveur est peut-être surchargé ou injoignable."
+            "value" : "délai dépassé : aucune réponse n’est arrivée dans le temps imparti. Le serveur est peut-être surchargé ou injoignable. Vérifiez que ce Mac peut le joindre, puis réessayez."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "scaduto: nessuna risposta è arrivata entro il limite di tempo. Il server potrebbe essere sovraccarico o non raggiungibile."
+            "value" : "tempo scaduto: nessuna risposta è arrivata entro il limite di tempo. Il server potrebbe essere sovraccarico o non raggiungibile. Verificare che questo Mac possa raggiungerlo, quindi riprovare."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "タイムアウト: 制限時間内に応答がありませんでした。サーバが過負荷か、到達できない可能性があります。"
+            "value" : "タイムアウト: 制限時間内に応答がありませんでした。サーバが過負荷か、到達できない可能性があります。このMacからサーバに接続できることを確認してから、もう一度お試しください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "tempo esgotado: nenhuma resposta chegou dentro do limite de tempo. O servidor pode estar sobrecarregado ou inacessível."
+            "value" : "tempo esgotado: nenhuma resposta chegou dentro do limite de tempo. O servidor pode estar sobrecarregado ou inacessível. Verifique se este Mac consegue acessá-lo e tente novamente."
           }
         }
       }

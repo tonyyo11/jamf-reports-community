@@ -146,6 +146,18 @@ final class TickLockWriteFailureTests: XCTestCase {
         XCTAssertTrue(stderrText.contains(Self.stateWriteText), stderrText)
     }
 
+    /// Whatever else is said of it, a failed write leaves its domain and code in the log, where
+    /// the error's own words are hidden.
+    func testAFailedStateWriteLeavesItsCodeInTheLog() async throws {
+        let since = Date()
+        _ = try await runWithFailingSave(1)
+        let lines = LogBuffer.shared.snapshot(since: since).map(\.message)
+        XCTAssertTrue(
+            lines.contains("tick-state.json could not be written (NSCocoaErrorDomain 513)"),
+            "\(lines)")
+        XCTAssertFalse(lines.contains { $0.contains(Self.stateWriteText) }, "\(lines)")
+    }
+
     /// A lock folder that stays read-only is the same on every wake: one record for the day,
     /// not one per wake, and a new one the next day.
     func testAnUnwritableLockFileRecordsOncePerDayAcrossWakes() async throws {

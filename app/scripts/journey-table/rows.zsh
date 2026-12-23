@@ -181,7 +181,7 @@ row_E1() {
 }
 
 # ScheduleStore.readForUpdate: a store that cannot be read is never replaced, and one that reads
-# but is not valid schedule data is kept whole as schedules.json.broken-<stamp> before the add.
+# but is not valid schedule data is kept whole as schedules.json.broken-<stamp>-<id> before the add.
 jt_row E2 "schedules add on a schedules.json that cannot be read refuses and leaves it as it was"
 row_E2() {
   jt_new E2
@@ -213,7 +213,7 @@ row_E3() {
     jt_fail "the new schedule is not in the store"
 }
 
-# The store was set aside as schedules.json.broken-<stamp>; the command's output should say so and
+# The store was set aside as schedules.json.broken-<stamp>-<id>; the command's output should say so and
 # name that file, or the user has a new store and no word of what happened to the old one.
 jt_row E4 "schedules add on a store that is not valid data tells the user the old file was set aside"
 row_E4() {

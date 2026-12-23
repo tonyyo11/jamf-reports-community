@@ -112,27 +112,18 @@ enum AtomicInstall {
         }
     }
 
-    /// Names tried for one copy, `broken-<stamp>` then `-2`, `-3` and so on.
-    private static let copyNameLimit = 100
-
-    /// Keeps `bytes`, the contents of `file` a read judged invalid, as `<file>.broken-<stamp>`
-    /// beside it, before a save replaces the file. It never replaces an entry at the name: one
-    /// that is taken, by a second copy in the same second or by another writer, makes the next
-    /// number try. Nothing already at a copy name is ever removed, and a failed write leaves no
-    /// partial file. A caller refuses its save when this throws: the file is the only copy.
+    /// Keeps `bytes`, the contents of `file` a read judged invalid, as
+    /// `<file>.broken-<stamp>-<id>` beside it, before a save replaces the file. The id makes the
+    /// name this copy's own: a second writer in the same second cannot reach it, which a look for
+    /// a free name does not promise on a volume without `RENAME_EXCL`, where one writer's
+    /// `discardCopy` could then take the other's only copy. A failed write leaves no partial
+    /// file. A caller refuses its save when this throws: the file is the only copy.
     static func copyAside(_ bytes: Data, of file: URL) throws -> URL {
         let stamp = ScheduledRunRecorder.timestamp(from: Date())
-        for number in 1...copyNameLimit {
-            let copy = file.appendingPathExtension(
-                number == 1 ? "broken-\(stamp)" : "broken-\(stamp)-\(number)")
-            do {
-                try write(bytes, to: copy, mode: 0o600, exclusive: true)
-                return copy
-            } catch let error as CocoaError where error.code == .fileWriteFileExists {
-                continue
-            }
-        }
-        throw CocoaError(.fileWriteFileExists)
+        let id = UUID().uuidString.prefix(8).lowercased()
+        let copy = file.appendingPathExtension("broken-\(stamp)-\(id)")
+        try write(bytes, to: copy, mode: 0o600, exclusive: true)
+        return copy
     }
 
     /// After a save that failed: removes `copy` only while `file` still holds what it copied. A

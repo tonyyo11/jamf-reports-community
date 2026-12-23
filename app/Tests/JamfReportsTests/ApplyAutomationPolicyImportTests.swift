@@ -173,6 +173,13 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
                 launchAgentLabel: "\(LaunchAgentWriter.labelPrefix).\(profile).nightly")
         }
 
+        // The store's folder is the whole test process's: another test may have left a copy.
+        let copyNames = {
+            Set(try FileManager.default
+                .contentsOfDirectory(atPath: url.deletingLastPathComponent().path)
+                .filter { $0.hasPrefix("schedules.json.broken-") })
+        }
+        let before = try copyNames()
         WorkspaceStore.importLegacySchedulesIfNeeded(
             installed: { (found, []) },
             remove: { _ in
@@ -182,9 +189,7 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
             log: { line in lines.withLock { $0.append(line) } })
 
         XCTAssertEqual(try ScheduleStore().read().count, 2)
-        let copies = try FileManager.default
-            .contentsOfDirectory(atPath: url.deletingLastPathComponent().path)
-            .filter { $0.hasPrefix("schedules.json.broken-") }
+        let copies = try copyNames().subtracting(before)
         XCTAssertEqual(copies.count, 1)
         let copy = url.deletingLastPathComponent()
             .appendingPathComponent(try XCTUnwrap(copies.first))

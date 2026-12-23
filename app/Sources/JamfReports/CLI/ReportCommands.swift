@@ -86,14 +86,14 @@ struct Generate: AsyncParsableCommand {
             // html.with_workbook, then the run manifest over everything written. Before the
             // path below, which stays the last line of stdout for a script that reads it. There
             // is no School HTML report.
-            var htmlURL: URL?
+            var html: (url: URL?, unreadSources: [UnreadSource]) = (nil, [])
             if !isSchool {
-                htmlURL = await engine.writeHTMLWithWorkbook(
+                html = await engine.writeHTMLWithWorkbook(
                     besideWorkbook: outputURL, template: resolved, now: signals.startedAt,
                     onLine: onLine)
             }
             await ReportEngine.sealRun(
-                artifacts: [outputURL, htmlURL, generated.csvFolder].compactMap { $0 },
+                artifacts: [outputURL, html.url, generated.csvFolder].compactMap { $0 },
                 config: config, profile: profile, onLine: onLine)
             // The workbook is written even when some sheets error, so always emit
             // the path (scripts can still find the artifact); the outcome flags partial.
@@ -104,7 +104,9 @@ struct Generate: AsyncParsableCommand {
                 // CLI generate the same way it does a scheduled one.
                 signals.recorder?.record(partialRunMarker(sheetFailures: failures.count))
             }
-            return await signals.finishSuccess(artifact: outputURL, sheetFailures: failures.count)
+            return await signals.finishSuccess(
+                artifact: outputURL, sheetFailures: failures.count,
+                unreadSources: html.unreadSources)
         } catch {
             await signals.finishFailure(error)
             throw error

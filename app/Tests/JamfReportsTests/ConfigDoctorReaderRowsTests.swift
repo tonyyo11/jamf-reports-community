@@ -66,6 +66,7 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         record.complete = complete
         record.reduced = 4
         record.left = complete ? 0 : 2
+        record.completedAt = Date()
         return record
     }
 
@@ -113,9 +114,12 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
     /// nothing left and nothing to retry on record: zero counts would say a removal ran and
     /// "did not finish" would be untrue of the second.
     func testARecordThatDoesNotSayWhatIsLeftGivesNoCounts() {
-        var bare = ReportEngine.AccountNameReduceRecord(startedAt: Date())
-        for reduced in [0, 7] {
+        for (reduced, folders) in [(0, 0), (7, 0), (0, 2)] {
+            var bare = ReportEngine.AccountNameReduceRecord(startedAt: Date())
             bare.reduced = reduced
+            // The first record already counts the folders it could not read: "0 left" beside
+            // that would be untrue of a pass that never reached a file.
+            bare.skipped.folderFailed = folders
             let local = rows(record: bare).first?.detail ?? ""
             XCTAssertTrue(local.contains("has not finished; the next collect"), local)
             let shared = rows(record: bare, shared: true).first?.detail ?? ""
@@ -131,6 +135,7 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
     func testARecordWithOnlyUncheckedFilesGivesItsCounts() {
         var unchecked = ReportEngine.AccountNameReduceRecord(startedAt: Date())
         unchecked.skipped.unreadable = 3
+        unchecked.completedAt = Date()
         for shared in [false, true] {
             let detail = rows(record: unchecked, shared: shared).first?.detail ?? ""
             XCTAssertTrue(detail.contains("0 left, 3 not checked"), detail)

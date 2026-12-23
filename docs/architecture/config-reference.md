@@ -163,7 +163,10 @@ run's artifacts, so the status JSON carries `html_report_path`) and the included
 its formats, so that run's one HTML comes from the HTML step, named `jamf_report_…`. A failure
 logs one `[warn] HTML report not written: <reason>` line (`htmlWithWorkbookFailureMarker`) and
 nothing else: never `[partial]`, which Run History reads as Partial and the tick answers with a
-same-day retry no retry could fix. The workbook, the exit code and the run's success stand. Not
+same-day retry no retry could fix. The workbook, the exit code and the run's success stand. An
+HTML that was written without a source it could not read is different: the helper returns its
+`unreadSources` beside the file, and the three callers end the run partial (exit 7) and name them,
+as for an HTML report on its own, with no same-day retry. Not
 covered: `schoolGenerate` (there is no School HTML report), `FleetWorkbookEmitter` and the
 period report. The Customize screen's **HTML report** card writes the key through
 `HTMLReportConfigWriter` (a scoped `saveBlock` like `ChartsConfigWriter`; turning it off where

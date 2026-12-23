@@ -17,7 +17,7 @@ final class NullListDecodeScanTests: XCTestCase {
         "Engine/ChangeFilterResolver.swift": (1, "patch-device-failures is written by the app, with `[]` for a clean scan, so `null` is a damaged file, not a scan with no failures"),
         "Engine/BackupDiffModel.swift": (1, "own rule: a non-array shows the raw output, not \"no changes\""),
         "Engine/DeviceScanDecoders.swift": (1, "a field inside an object, not a top-level list"),
-        "Engine/CoreDashboard.swift": (1, "isUpdateScan's decode of the update-failures envelope, from a tree `JSONSerialization.isValidJSONObject` accepted, which a `null` file is not"),
+        "Engine/CoreDashboard.swift": (2, "isUpdateScan's decode of the update-failures envelope, from a tree `JSONSerialization.isValidJSONObject` accepted, which a `null` file is not (1); loadLatestTyped's second try, on a list it just wrote from the rows of an envelope, which prints `[]` for none, after the first try went through `listBytes` (1)"),
         "Engine/DeviceScanPasses.swift": (1, "the scan's earlier rows, written by the app from an encoder, which prints `[]`"),
         "Engine/JamfCLIDecoder.swift": (4, "a field of an object (1); the two salvage slices the app trimmed and closed itself (2); LenientElement.rows(in:)'s own decode, where `rows(at:)` applies the helper for jamf-cli lists and the `rows(in:)` callers read app-written or already normalized data (1)"),
         "Engine/ReportEngine+LatestCopy.swift": (1, "Latest's list of copies, a dictionary the app "

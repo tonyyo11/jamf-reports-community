@@ -128,6 +128,92 @@ final class UnreadableAuditExitTests: AuditRunTestCase {
         }
     }
 
+    /// The `{"results": [...]}` form of a list, which the other readers of a snapshot accept, is
+    /// not a file that could not be read: the typed readers take its rows and no item is raised.
+    func testAListInItsEnvelopeIsReadByTheTypedReadersToo() throws {
+        let data = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-envelope-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: data) }
+        let folder = data.appendingPathComponent("device-compliance", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("device-compliance_20261201T080000.json")
+        let row = #"{"id": "1", "name": "Mac-1", "serial": "S1", "managed": true}"#
+        defer { BoundedFile.resetSizeRefusals() }
+        let cases: [(text: String, rows: Int?)] = [
+            ("[\(row)]", 1), (#"{"totalCount": 1, "results": [\#(row)]}"#, 1),
+            (#"{"results": []}"#, 0), (#"{"results": "none"}"#, nil), ("{}", nil),
+        ]
+        for (text, rows) in cases {
+            BoundedFile.resetSizeRefusals()
+            try Data(text.utf8).write(to: file)
+            let core = CoreDashboard(config: ReportConfig(), dataDir: data, workbook: Workbook())
+            let read = core.loadLatestTyped(
+                names: CoreDashboard.complianceKinds, as: [DeviceComplianceRow].self)
+            XCTAssertEqual(read?.count, rows, text)
+            XCTAssertEqual(
+                BoundedFile.allOtherRefusals.map(\.kind), rows == nil ? ["device-compliance"] : [],
+                text)
+        }
+    }
+
+    /// Read in that form, it also ends the "not read" item an earlier run raised for the file.
+    func testAListInItsEnvelopeClearsTheItemAnEarlierRunRaised() async throws {
+        let config = Self.proConfig + "sheets:\n  only: [\"Check-in Health\"]\n"
+        try await withWorkspace(config: config) { fixture in
+            try FileManager.default.createDirectory(
+                at: fixture.workspace.appendingPathComponent("automation"),
+                withIntermediateDirectories: true)
+            func kinds(after text: String) async throws -> [String] {
+                try fixture.save("device-compliance", text)
+                _ = try await CLIBridge().generate(profile: Self.profile, onLine: Lines().add)
+                return AttentionLog.openItems(profile: Self.profile)
+                    .filter { $0.code == .snapshotNotRead }.flatMap { $0.kinds ?? [] }
+            }
+            let row = #"{"id": "1", "name": "Mac-1", "serial": "S1", "managed": true}"#
+            let raised = try await kinds(after: "{}")
+            XCTAssertEqual(raised, ["device-compliance"])
+            let after = try await kinds(after: #"{"results": [\#(row)]}"#)
+            XCTAssertEqual(after, [])
+        }
+    }
+
+    /// `html.with_workbook`: the HTML written beside the workbook says a source could not be
+    /// read, so the run is partial and names it, in the app, from the command line and scheduled.
+    /// Here the workbook leaves the tab of that source out by its settings and is whole. An HTML
+    /// that could not be written at all still changes nothing (`HTMLWithWorkbookTests`).
+    @MainActor
+    func testTheHTMLBesideAWorkbookMakesTheRunPartialWhenItLacksASource() async throws {
+        _ = useTemporaryTickLock()
+        let config = Self.proConfig + "html:\n  with_workbook: true\n"
+            + "sheets:\n  skip: [\"Audit Summary\"]\n"
+        for (text, partial) in [("null", true), ("[]", false)] {
+            try await withWorkspace(config: config) { fixture in
+                try fixture.save("audit", text)
+                try fixture.save("packages", "[]")
+                let lines = Lines()
+                let result = await CLIBridge().generateAll(
+                    types: [.xlsx], outputDir: nil, profile: Self.profile, onLine: lines.add)
+                XCTAssertEqual(result.partial, partial ? [.xlsx] : [], "\(text): \(lines.all)")
+                XCTAssertEqual(
+                    result.unreadSources, partial ? [.auditSnapshot] : [], "\(lines.all)")
+
+                let command = try Generate.parse(["--profile", Self.profile])
+                let outcome = try await command.write(
+                    config: try ConfigLoader.loadFromString(config), dataDir: fixture.data,
+                    template: FullInstanceTemplate())
+                XCTAssertEqual(outcome, partial ? .partial : .ok, text)
+
+                let schedule = Schedule(
+                    name: "nightly", profile: Self.profile, schedule: "manual", cadence: "custom",
+                    mode: .jamfCLIOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+                    enabled: true, launchAgentLabel: nil)
+                let run = await runSchedule(schedule, verbose: false)
+                XCTAssertEqual(run.outcome, partial ? .partial : .ok, text)
+                XCTAssertFalse(run.incomplete, "no retry could read the file")
+            }
+        }
+    }
+
     /// The included CLI's `html` command ends the run record partial, which is exit 7.
     func testTheHtmlCommandRecordsAPartialRunForAnUnreadableAudit() async throws {
         for (text, expected) in [("null", RunOutcome.partial), ("[]", .ok)] {
@@ -147,16 +233,22 @@ final class UnreadableAuditExitTests: AuditRunTestCase {
     func testGenerateAllCarriesTheUnreadSourcesToItsSummary() async throws {
         try await withWorkspace { fixture in
             try fixture.save("audit", "null")
-            let lines = Lines()
-            let result = await CLIBridge().generateAll(
-                types: [.html, .pdf], outputDir: nil, profile: Self.profile, onLine: lines.add)
-            XCTAssertEqual(Set(result.partial), [.html, .pdf], "\(lines.all)")
-            XCTAssertTrue(result.failed.isEmpty, "\(lines.all)")
-            XCTAssertEqual(result.unreadSources, [.auditSnapshot], "named once, not per format")
-            let (_, message, isNote) = GenerateSheetState.summarize(result)
-            XCTAssertEqual(
-                message, "Generated HTML, PDF. \(UnreadSource.auditSnapshot.sentence)")
-            XCTAssertTrue(isNote)
+            // Each format alone too: beside the other, one that lost its note would not show.
+            for (types, names) in [
+                ([GenerateOutputType.html, .pdf], "HTML, PDF"), ([.html], "HTML"), ([.pdf], "PDF"),
+            ] {
+                let lines = Lines()
+                let result = await CLIBridge().generateAll(
+                    types: Set(types), outputDir: nil, profile: Self.profile, onLine: lines.add)
+                XCTAssertEqual(Set(result.partial), Set(types), "\(lines.all)")
+                XCTAssertTrue(result.failed.isEmpty, "\(lines.all)")
+                XCTAssertEqual(
+                    result.unreadSources, [.auditSnapshot], "\(names): named once, not per format")
+                let (_, message, isNote) = GenerateSheetState.summarize(result)
+                XCTAssertEqual(
+                    message, "Generated \(names). \(UnreadSource.auditSnapshot.sentence)")
+                XCTAssertTrue(isNote)
+            }
         }
         try await withWorkspace { fixture in
             try fixture.save("audit", "[]")

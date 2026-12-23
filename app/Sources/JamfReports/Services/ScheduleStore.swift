@@ -227,8 +227,8 @@ struct ScheduleStore: Sendable {
 
     /// Writes `records`. Every check that can refuse them (the encoding, the size against
     /// `readLimit`) runs before anything is touched. A file that is not valid schedule data is
-    /// then COPIED to `schedules.json.broken-<stamp>`, never moved: a save that fails leaves the
-    /// old file where it was, and the list still reads as unknown, which keeps the background
+    /// then COPIED to `schedules.json.broken-<stamp>-<id>`, never moved: a save that fails leaves
+    /// the old file where it was, and the list still reads as unknown, which keeps the background
     /// item. A failed write removes the copy while the file still holds what it copied, so a
     /// failure leaves nothing behind; a copy that cannot be made refuses the write. Once the list
     /// is written the save has happened: a permissions step that fails after it is logged, since
