@@ -34,8 +34,6 @@ final class CardSaveFailureScanTests: XCTestCase {
             "The text of a modal alert shown the moment it is set (`showExportError`).",
         "RunsView.swift:exportError":
             "The text of a modal alert shown the moment it is set (`showExportError`).",
-        "DeviceListView.swift:exportError":
-            "A file export, not a config save; `.onChange(of: workspace.profile)` clears it.",
         "RunsView.swift:explainError":
             "An AI explanation of the selected run; `selectRun` clears it and `reload()` runs on "
             + "every profile change.",
@@ -44,8 +42,6 @@ final class CardSaveFailureScanTests: XCTestCase {
             + "schedules (`profileFilter`).",
         "SourcesView.swift:resolutionError":
             "Recomputed by `sourceChanged()` on every profile change, and cleared there.",
-        "NotificationsCard.swift:notifyTestResult":
-            "`.task(id: profile)` reloads the card and clears it.",
         "CSVEAWalkthroughSheet.swift:adoptError":
             "A sheet over one walkthrough; closing it drops the message.",
         "CSVEAWalkthroughSheet.swift:loadWarning":
@@ -54,8 +50,6 @@ final class CardSaveFailureScanTests: XCTestCase {
             "Set-up for the workspaces folder, before any workspace is chosen.",
         "SettingsView.swift:cliInstallMessage":
             "About this Mac's command-line tool, not a workspace.",
-        "SettingsView.swift:diagnosticBundleMessage":
-            "About the app-wide diagnostic bundle, not a workspace's config.",
         "SettingsView.swift:workspaceRootMessage":
             "About the folder every workspace lives in, not one workspace.",
     ]
@@ -145,6 +139,44 @@ final class CardSaveFailureScanTests: XCTestCase {
         }
         XCTAssertEqual(
             raw.sorted(), [], "draw a stored note through `line(for: workspace.profile)`")
+    }
+
+    // MARK: Work that ends after a switch
+
+    /// An export, a test send and a diagnostic bundle end after the person may have switched:
+    /// each stores its result for the workspace captured when it started, not for the live one.
+    /// A card or sheet is not rebuilt for a switch, so a bare string would show on the new one.
+    func testAResultThatEndsLaterIsStoredForTheWorkspaceCapturedAtStart() throws {
+        let stored: [(file: String, note: String, capture: String)] = [
+            ("DeviceListView+Filters.swift", "exportError", "let profile = workspace.profile"),
+            ("NotificationsCard.swift", "notifyTestResult", "let profile = profile"),
+            ("SettingsView.swift", "diagnosticBundleMessage", "let profile = workspace.profile"),
+        ]
+        for (file, note, capture) in stored {
+            let text = try view(file)
+            // In the function that stores the note: after its `func`, before its first `await`.
+            let first = try XCTUnwrap(text.range(of: note + " = ProfileSaveNote("))
+            let start = try XCTUnwrap(
+                text.range(of: "func ", options: .backwards, range: text.startIndex..<first.lowerBound))
+            let wait = try XCTUnwrap(
+                text.range(of: "await ", range: start.upperBound..<text.endIndex))
+            XCTAssertNotNil(
+                text.range(of: capture, range: start.upperBound..<wait.lowerBound),
+                "\(file) captures the profile before it waits")
+            let live = text.range(
+                of: note + #"\s*=\s*ProfileSaveNote\(\s*profile:\s*+(?!profile\b)"#,
+                options: .regularExpression)
+            XCTAssertNil(live, "\(file): \(note) is stored for the profile captured at start")
+            XCTAssertNotNil(
+                text.range(of: note + #"\s*=\s*ProfileSaveNote\("#, options: .regularExpression),
+                "\(file): \(note) is stored as a ProfileSaveNote")
+        }
+        let devices = try view("DeviceListView.swift")
+        XCTAssertTrue(devices.contains("exportError?.line(for: workspace.profile)"))
+        let settings = try view("SettingsView.swift")
+        XCTAssertTrue(settings.contains("diagnosticBundleMessage?.line(for: workspace.profile)"))
+        let card = try view("NotificationsCard.swift")
+        XCTAssertTrue(card.contains("notifyTestResult?.line(for: profile)"))
     }
 
     // MARK: What the `left` list rests on

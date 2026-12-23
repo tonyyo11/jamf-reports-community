@@ -10,7 +10,8 @@ struct DeviceListView: View {
     /// Edit > Find (Cmd-F) puts the cursor in the search field.
     @FocusState var isSearchFocused: Bool
     @State var computed: DeviceListComputed?
-    @State var exportError: String?
+    /// The export's failure, with the workspace it was exported from: it can end after a switch.
+    @State var exportError: ProfileSaveNote?
     /// The device page open over the list; the query stays, so Back returns to the same list.
     @State var page: DevicePageInput?
     /// The query a link opened the list with, until the user narrows it.
@@ -97,10 +98,10 @@ struct DeviceListView: View {
     private var list: some View {
         PageScaffold(spacing: 14) {
             PageHeader(kicker: kicker, title: L("Devices")) { EmptyView() }
-            if let exportError {
+            if let line = exportError?.line(for: workspace.profile) {
                 InlineBanner(icon: "exclamationmark.triangle", tone: .danger,
                              onDismiss: { self.exportError = nil }) {
-                    Text(exportError).font(.footnote)
+                    Text(line).font(.footnote)
                 }
             }
             unreadableBanners

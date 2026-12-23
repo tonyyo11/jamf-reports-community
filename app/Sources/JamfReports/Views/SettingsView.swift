@@ -21,7 +21,8 @@ struct SettingsView: View {
     @State private var testingTooLong = false
     @State private var tokenStatuses: [String: TokenStatus] = [:]
     @State private var loadingTokenProfiles: Set<String> = []
-    @State private var diagnosticBundleMessage: String? = nil
+    /// The bundle's outcome, with the workspace it was made for: it can end after a switch.
+    @State private var diagnosticBundleMessage: ProfileSaveNote? = nil
     @State private var isGeneratingBundle = false
     @State private var tipsResetConfirmation: String? = nil
     // Included-CLI install (CLIInstaller). `cliInstallCommand` is set only when
@@ -48,7 +49,7 @@ struct SettingsView: View {
     @State private var workspaceRootMessage: String? = nil
     @State private var pendingSharedRoot: URL? = nil
 
-    init(bundleMessage: String? = nil) {
+    init(bundleMessage: ProfileSaveNote? = nil) {
         _diagnosticBundleMessage = State(initialValue: bundleMessage)
     }
 
@@ -913,7 +914,7 @@ struct SettingsView: View {
                           : L("Open the active workspace directory in Finder."))
                 }
 
-                if let msg = diagnosticBundleMessage {
+                if let msg = diagnosticBundleMessage?.line(for: workspace.profile) {
                     Text(msg)
                         .font(.caption.monospaced())
                         .foregroundStyle(Theme.Text.tertiary(contrast))
@@ -1175,7 +1176,8 @@ struct SettingsView: View {
         let profile = workspace.profile
         guard !workspace.demoMode else { return }
         guard !profile.isEmpty else {
-            diagnosticBundleMessage = L("Select a workspace profile first.")
+            diagnosticBundleMessage = ProfileSaveNote(
+                profile: profile, line: L("Select a workspace profile first."))
             return
         }
         isGeneratingBundle = true
@@ -1189,16 +1191,18 @@ struct SettingsView: View {
                 }.value
                 SystemActions.warnOfSharingGap(isListed: listed)
                 let revealed = SystemActions.reveal(url)
-                diagnosticBundleMessage = revealed
+                diagnosticBundleMessage = ProfileSaveNote(profile: profile, line: revealed
                     ? L("Bundle written to \(url.lastPathComponent) and revealed in Finder.")
-                    : L("Bundle written to \(url.lastPathComponent) in ~/Library/Logs/JamfReports/diagnostics (Finder reveal was blocked).")
+                    : L("Bundle written to \(url.lastPathComponent) in ~/Library/Logs/JamfReports/diagnostics (Finder reveal was blocked)."))
             } catch DiagnosticBundleError.linkedWorkspaceFolder(let name) {
                 // Not a write or space problem, so the usual advice would mislead.
-                diagnosticBundleMessage =
-                    DiagnosticBundleError.linkedWorkspaceFolder(name).localizedDescription
+                diagnosticBundleMessage = ProfileSaveNote(
+                    profile: profile,
+                    line: DiagnosticBundleError.linkedWorkspaceFolder(name).localizedDescription)
             } catch {
-                diagnosticBundleMessage =
-                    L("Diagnostic bundle failed: \(error.localizedDescription). Verify ~/Library/Logs/JamfReports/diagnostics is writable and has free space.")
+                diagnosticBundleMessage = ProfileSaveNote(
+                    profile: profile,
+                    line: L("Diagnostic bundle failed: \(error.localizedDescription). Verify ~/Library/Logs/JamfReports/diagnostics is writable and has free space."))
             }
             isGeneratingBundle = false
         }
@@ -1321,9 +1325,11 @@ struct SidebarVisibilityCard: View {
 /// The diagnostic bundle refused because the workspace folder is a link; the page is tall enough
 /// to reach the diagnostics card.
 #Preview("Settings: bundle refused, linked workspace folder") {
-    SettingsView(bundleMessage: DiagnosticBundleError.linkedWorkspaceFolder("example")
-        .localizedDescription)
-        .environment(WorkspaceStore(demoMode: true))
+    let store = WorkspaceStore(demoMode: true)
+    SettingsView(bundleMessage: ProfileSaveNote(
+        profile: store.profile,
+        line: DiagnosticBundleError.linkedWorkspaceFolder("example").localizedDescription))
+        .environment(store)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 2600)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)

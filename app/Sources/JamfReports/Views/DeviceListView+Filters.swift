@@ -326,6 +326,7 @@ extension DeviceListView {
         let query = computed.query
         let inputs = computed.inputs
         let noted = store.fileVaultNoted()
+        let profile = workspace.profile
         Task {
             // Built and written off the main actor: a large fleet's file would stall the window.
             let written = await Task.detached(priority: .userInitiated) {
@@ -339,7 +340,9 @@ extension DeviceListView {
                 try written.get()
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             } catch {
-                exportError = L("Could not save the export: \(error.localizedDescription)")
+                exportError = ProfileSaveNote(
+                    profile: profile,
+                    line: L("Could not save the export: \(error.localizedDescription)"))
             }
         }
     }

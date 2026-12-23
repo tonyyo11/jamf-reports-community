@@ -444,38 +444,54 @@ final class CardSaveStatusTests: XCTestCase {
     /// was never saved; the test send stops there instead of posting and saying Delivered.
     func testTheTestSendStopsAfterARefusedFlushAndSaysWhy() throws {
         XCTAssertNil(
-            NotificationsCard.testSendRefusal(after: nil, formUnsaved: false), "nothing was pending")
+            NotificationsCard.testSendRefusal(after: nil, form: .saved), "nothing was pending")
         XCTAssertNil(NotificationsCard.testSendRefusal(
-            after: .landed(block: nil, note: nil), formUnsaved: false))
+            after: .landed(block: nil, note: nil), form: .saved))
         let changed = try XCTUnwrap(NotificationsCard.testSendRefusal(
-            after: .refused(changedOnDisk: true), formUnsaved: false))
+            after: .refused(changedOnDisk: true), form: .saved))
         let failed = try XCTUnwrap(NotificationsCard.testSendRefusal(
-            after: .refused(changedOnDisk: false), formUnsaved: false))
+            after: .refused(changedOnDisk: false), form: .saved))
         // An earlier save (a debounce, Return, a toggle) that was refused leaves the form unsaved
         // with nothing pending for the flush; a flush that landed after it has written the form.
-        XCTAssertEqual(
-            NotificationsCard.testSendRefusal(after: nil, formUnsaved: true), failed)
+        XCTAssertEqual(NotificationsCard.testSendRefusal(after: nil, form: .unsaved), failed)
         XCTAssertNil(NotificationsCard.testSendRefusal(
-            after: .landed(block: nil, note: nil), formUnsaved: true))
+            after: .landed(block: nil, note: nil), form: .unsaved))
+        // The same for a save refused because another Mac changed the block: the card has
+        // reloaded the file's values by the time the test is pressed, with nothing pending.
+        XCTAssertEqual(
+            NotificationsCard.testSendRefusal(after: nil, form: .reloadedAfterChange), changed)
+        XCTAssertNil(NotificationsCard.testSendRefusal(
+            after: .landed(block: nil, note: nil), form: .reloadedAfterChange))
         XCTAssertTrue(changed.hasPrefix("Not sent:") && changed.contains("another Mac"), changed)
         XCTAssertTrue(failed.hasPrefix("Not sent:") && failed.contains("could not be saved"), failed)
+    }
 
-        // The outcome reaches the helper from the save, through the flush, to the result line.
+    /// What a save left the form as: the state the test send reads on its next press.
+    func testTheFormStateFollowsTheLastSave() {
+        XCTAssertEqual(
+            NotificationsCard.formState(after: .landed(block: nil, note: nil)), .saved)
+        XCTAssertEqual(
+            NotificationsCard.formState(after: .refused(changedOnDisk: false)), .unsaved)
+        XCTAssertEqual(
+            NotificationsCard.formState(after: .refused(changedOnDisk: true)),
+            .reloadedAfterChange, "the reload forgets the refusal unless it is kept")
+    }
+
+    func testTheCardKeepsTheFormStateThroughTheReloadAndClearsItWhenSaid() throws {
         let text = try code("NotificationsCard.swift")
         let save = try body(of: "private func save(_ edit: PendingNotifySave) -> NotifySaveOutcome", in: text)
-        XCTAssertTrue(save.contains("return outcome"))
+        let reload = try XCTUnwrap(save.range(of: "loadNotifyConfig()"))
+        let kept = try XCTUnwrap(save.range(of: "notifyFormState = Self.formState(after: outcome)"))
+        XCTAssertLessThan(reload.lowerBound, kept.lowerBound, "set after the reload clears it")
         let flush = try body(of: "private func flushNotifySave() -> NotifySaveOutcome?", in: text)
         XCTAssertTrue(flush.contains("return save(edit)"))
         let send = try body(of: "private func sendTestNotification() async", in: text)
-        XCTAssertTrue(send.contains("formUnsaved: notifyFormUnsaved"))
-        // The state is set by a refused save that did not reload the form, cleared by a landed
-        // one and by a reload.
-        XCTAssertTrue(save.contains("notifyFormUnsaved = true"))
-        XCTAssertTrue(save.contains("notifyFormUnsaved = false"))
-        let load = try body(of: "private func loadNotifyConfig()", in: text)
-        XCTAssertTrue(load.contains("notifyFormUnsaved = false"))
-        XCTAssertTrue(send.contains("notifyTestResult = refusal"))
+        XCTAssertTrue(send.contains("form: notifyFormState"))
+        XCTAssertTrue(send.contains("ProfileSaveNote(profile: profile, line: refusal)"))
         let stop = try XCTUnwrap(send.range(of: "return\n"))
+        let said = try XCTUnwrap(send.range(
+            of: "if notifyFormState == .reloadedAfterChange { notifyFormState = .saved }"))
+        XCTAssertLessThan(said.lowerBound, stop.lowerBound, "said once, or no test is ever sent")
         let post = try XCTUnwrap(send.range(of: "currentNotifyConfig"))
         XCTAssertLessThan(stop.lowerBound, post.lowerBound, "the stop comes before the form is read")
     }
