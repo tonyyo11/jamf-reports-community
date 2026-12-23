@@ -236,7 +236,12 @@ than the first not-stale one. The Devices list already gave a binary-missing Mac
 (`FleetDeviceStore`), so its "Active" link and the verdict list the same Macs. A `stale_basis` that
 reads dates only `computers` has, with no `computers` snapshot, counts the check-in alone;
 `StaleRule.applied(computers:)` is that fallback for all four feeders, and the workbook's shared
-`isStale` helper uses it too. A screen or report that words the rule reads the newest `computers` dates once
+`isStale` helper uses it too. The daily summary takes that fallback only when there is no `computers`
+file: one that is there and holds no list (`null`, cut off) gives the day no stale count, ages, rule
+or source and one `[warn] stale count not recorded: ...` line, so Historical Trends shows a gap, not
+a check-in-only figure under a basis that counts more (`buildSummaryFromCLI`; a same-day rebuild
+keeps an earlier run's count through `filling`). The score's Checked in factor and the workbook
+keep the fallback, with the check-in basis named beside their figure. A screen or report that words the rule reads the newest `computers` dates once
 (`SecurityScoreInputs.computerDates(for:dataDir:)`, nil unless the rule needs them) and applies
 the rule to them with `StaleRule.applied(computers:)` (the Security Posture and Config scoring
 labels, the HTML appendix); an empty list is a snapshot there, as it is in the score. A label

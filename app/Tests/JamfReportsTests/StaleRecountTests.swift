@@ -44,7 +44,8 @@ final class StaleRecountTests: XCTestCase {
     }
 
     /// A data folder with one snapshot of each kind, stamped an hour before `now`.
-    private func dataDir(computers: Bool = false) throws -> URL {
+    /// `computersText` saves a computers file holding exactly that text (`null`, a cut-off file).
+    private func dataDir(computers: Bool = false, computersText: String? = nil) throws -> URL {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-stale-recount-\(UUID().uuidString)", isDirectory: true)
         roots.append(dir)
@@ -63,6 +64,12 @@ final class StaleRecountTests: XCTestCase {
             "firewall_enabled": 9, "gatekeeper_enabled": 9]]])
         try put("device-compliance", complianceRows)
         if computers { try put("computers", computersRows()) }
+        if let computersText {
+            let folder = dir.appendingPathComponent("computers", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(computersText.utf8).write(
+                to: folder.appendingPathComponent("computers_\(stamp).json"))
+        }
         return dir
     }
 
@@ -71,6 +78,24 @@ final class StaleRecountTests: XCTestCase {
         ReportEngine(config: try ConfigLoader.loadFromString(yaml), dataDir: dataDir)
             .emitSummaryJSON(summariesDir: summaries, day: now)
         return try XCTUnwrap(SummaryJSONParser.parseDirectory(summaries).first)
+    }
+
+    private final class Lines: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: [String] = []
+        func add(_ line: CLIBridge.LogLine) { lock.withLock { stored.append(line.text) } }
+        var all: [String] { lock.withLock { stored } }
+    }
+
+    /// The day's summary and the lines the writer logged for it.
+    private func writtenWithLog(
+        _ yaml: String, dataDir: URL
+    ) throws -> (summary: DailySummary, lines: [String]) {
+        let summaries = dataDir.appendingPathComponent("summaries", isDirectory: true)
+        let lines = Lines()
+        ReportEngine(config: try ConfigLoader.loadFromString(yaml), dataDir: dataDir)
+            .emitSummaryJSON(summariesDir: summaries, day: now, onLine: { lines.add($0) })
+        return (try XCTUnwrap(SummaryJSONParser.parseDirectory(summaries).first), lines.all)
     }
 
     /// The summary as a build before 2.13 wrote it: the same count, no rule or ages.
@@ -673,5 +698,77 @@ final class StaleRecountTests: XCTestCase {
         XCTAssertEqual(out.map { $0.mobile?.staleDays }, [30, 45])
         XCTAssertFalse(DailySummary.mobileStaleComparable(out[0], out[1]))
         XCTAssertEqual(TrendStore.definitionChangeDates(of: .mobileStale, in: out).count, 1)
+    }
+
+    // MARK: - A computers file the basis needs and cannot read
+
+    private let contactBasis = "thresholds:\n  stale_basis: [contact]\n"
+
+    /// A basis that counts the inventory or contact date reads those dates from the computers
+    /// snapshot. A file there that is `null` or cut off gives none, and a count taken from the
+    /// check-in alone under it would be stored as that day's figure, saying nothing. The day
+    /// carries no stale count, ages, rule or source, and the run log says why once.
+    func testABasisThatNeedsComputersLeavesTheStaleFiguresOutWhenTheFileCannotBeRead() throws {
+        for text in ["null", #"{"cut off":"#] {
+            let (summary, lines) = try writtenWithLog(
+                contactBasis, dataDir: try dataDir(computersText: text))
+            XCTAssertNil(summary.staleCount, text)
+            XCTAssertNil(summary.staleRule, text)
+            XCTAssertNil(summary.staleAges, text)
+            XCTAssertNil(summary.staleSource, text)
+            let warns = lines.filter { $0.hasPrefix("[warn]") && $0.contains("stale") }
+            XCTAssertEqual(warns.count, 1, "\(text): \(lines)")
+            XCTAssertTrue(warns.first?.contains("computers snapshot") == true, "\(warns)")
+        }
+    }
+
+    /// The same basis with the file read, a basis that needs no computers file, and no file at
+    /// all (the check-in alone, as before) each measure the day and warn of nothing.
+    func testTheStaleFiguresAreMeasuredWhenTheFileReadsOrTheBasisNeedsNoneOrThereIsNone() throws {
+        let cases: [(String, URL)] = [
+            ("read", try dataDir(computers: true)),
+            ("check-in basis, null file", try dataDir(computersText: "null")),
+            ("no file", try dataDir())]
+        for (name, dir) in cases {
+            let yaml = name == "check-in basis, null file" ? "" : contactBasis
+            let (summary, lines) = try writtenWithLog(yaml, dataDir: dir)
+            XCTAssertNotNil(summary.staleCount, name)
+            XCTAssertNotNil(summary.staleRule, name)
+            XCTAssertNotNil(summary.staleAges, name)
+            XCTAssertNotNil(summary.staleSource, name)
+            XCTAssertTrue(lines.filter { $0.hasPrefix("[warn]") }.isEmpty, "\(name): \(lines)")
+        }
+    }
+
+    /// The gap is the day's own: the recount that follows a rule change leaves it empty and does
+    /// not take a count for it from the check-in dates of the snapshot it could not read from,
+    /// and the days either side are recounted as before.
+    func testAnUnmeasuredDayStaysAGapWhenTheRuleChanges() throws {
+        let dir = try dataDir(computersText: "null")
+        let gap = try writtenWithLog(contactBasis, dataDir: dir).summary
+        XCTAssertNil(gap.staleCount)
+        let rule = StaleRule(days: 45, basis: [.contact])
+        let resolved = TrendStore.resolvingStale(
+            [day("2026-02-27", stale: 6, rule: StaleRule(days: 30)), gap,
+             day("2026-03-02", stale: 6, rule: StaleRule(days: 30))],
+            rule: rule, dataDir: dir, budget: 10)
+        XCTAssertNil(resolved[1].staleCount)
+        XCTAssertNil(resolved[1].staleRule)
+        XCTAssertNotNil(resolved[0].staleCount)
+        XCTAssertNotNil(resolved[2].staleCount)
+    }
+
+    /// A rebuild of the same day that cannot read the computers file records no stale figures, and
+    /// `filling` keeps the count an earlier run of that day measured from a file that read.
+    func testASameDayRebuildThatCannotReadComputersKeepsTheEarlierRunsCount() throws {
+        let morning = try written(contactBasis, dataDir: try dataDir(computers: true))
+        XCTAssertNotNil(morning.staleCount)
+        let evening = try writtenWithLog(
+            contactBasis, dataDir: try dataDir(computersText: "null")).summary
+        XCTAssertNil(evening.staleCount)
+        let merged = evening.filling(from: morning)
+        XCTAssertEqual(merged.staleCount, morning.staleCount)
+        XCTAssertEqual(merged.staleRule, morning.staleRule)
+        XCTAssertEqual(merged.staleAges, morning.staleAges)
     }
 }

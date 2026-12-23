@@ -559,7 +559,8 @@ struct ReportEngine: Sendable {
             // run measured as empty has no figures to keep, and a match share is kept only from
             // a day that left out as many devices (`filling`).
             if let built = buildSummaryFromCLI(
-                date: today, provenance: provenance, liveKinds: liveKinds, now: day
+                date: today, provenance: provenance, liveKinds: liveKinds, now: day,
+                onLine: onLine
                ).map({ var summary = $0; summary.attach(changes, under: config); return summary }),
                let existing = try? SummaryJSONParser.decode(existingData),
                Self.freshSummaryIsBetter(existing: existing, fresh: built) {
@@ -589,7 +590,8 @@ struct ReportEngine: Sendable {
         }
 
         guard var summary = buildSummaryFromCLI(
-            date: today, provenance: provenance, liveKinds: liveKinds, now: day) else {
+            date: today, provenance: provenance, liveKinds: liveKinds, now: day,
+            onLine: onLine) else {
             // buildSummaryFromCLI returns nil when no cached jamf-cli snapshots
             // are available to summarize (fresh workspace, failed/skipped collect).
             // Surface this so operators understand why
@@ -867,7 +869,8 @@ struct ReportEngine: Sendable {
         date: String,
         provenance: Provenance? = nil,
         liveKinds: Set<String>? = nil,
-        now: Date
+        now: Date,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> DailySummary? {
         // Load each snapshot kind once; cache by kind name to avoid repeated I/O + JSON parses.
         var snapshotCache: [String: Data] = [:]
@@ -1103,29 +1106,46 @@ struct ReportEngine: Sendable {
             let rows = everyRow.filter {
                 macScope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: scopeKeys).isKept
             }
+            // A computers file that is there and holds no list (`null`, cut off) gives none of
+            // the dates such a basis counts. No file at all counts the check-in alone, as before.
+            var computersUnread = false
             if staleRule.needsComputers {
-                computerDates = cachedData(kind: "computers").flatMap(ComputerDateIndex.init)
-                if computerDates == nil {
+                let computersFile = cachedData(kind: "computers")
+                computerDates = computersFile.flatMap(ComputerDateIndex.init)
+                if computerDates == nil, computersFile != nil {
+                    computersUnread = true
+                } else if computerDates == nil {
                     AppLogger.collect.notice("""
                         stale_basis counts the inventory or contact date but no computers \
                         snapshot is available, so the stale count uses the check-in alone
                         """)
                 }
             }
-            // The ages are what a changed threshold later recounts the day from
-            // (`TrendStore.resolvingStale`); the count is read from them so the two agree. They
-            // also hold the Active split (`DailySummary.activeDeviceCount`).
-            let measure = StaleAgeCounts.measure(
-                rows, rule: staleRule, computers: computerDates, now: now)
-            staleMeasure = measure
-            // The file `cachedData` read, so a later basis change measures it at this instant.
-            staleSource = (try? Self.latestSnapshotURL(
-                kind: "device-compliance", dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours,
-                now: now)).map { StaleSource(snapshot: $0.lastPathComponent, measuredAt: now) }
-            staleCount = measure.ages.count(atDays: measure.rule.days)
-                ?? rows.filter {
-                    $0.isStale(measure.rule, computers: computerDates, now: now)
-                }.count
+            if computersUnread {
+                // A check-in-only count stored under that basis would be taken for the day's
+                // figure, so the day records none (a gap in Historical Trends, as for a
+                // device-compliance file never collected); `filling` keeps an earlier run's.
+                let msg = "[warn] stale count not recorded: stale_basis counts the inventory or "
+                    + "contact date and the computers snapshot could not be read"
+                AppLogger.collect.warning("\(msg, privacy: .private)")
+                onLine?(.init(timestamp: Date(), level: .warn, text: msg))
+            } else {
+                // The ages are what a changed threshold later recounts the day from
+                // (`TrendStore.resolvingStale`); the count is read from them so the two agree.
+                // They also hold the Active split (`DailySummary.activeDeviceCount`).
+                let measure = StaleAgeCounts.measure(
+                    rows, rule: staleRule, computers: computerDates, now: now)
+                staleMeasure = measure
+                // The file `cachedData` read, so a later basis change measures it at this instant.
+                staleSource = (try? Self.latestSnapshotURL(
+                    kind: "device-compliance", dataDir: dataDir,
+                    maxCacheAgeHours: maxCacheAgeHours, now: now))
+                    .map { StaleSource(snapshot: $0.lastPathComponent, measuredAt: now) }
+                staleCount = measure.ages.count(atDays: measure.rule.days)
+                    ?? rows.filter {
+                        $0.isStale(measure.rule, computers: computerDates, now: now)
+                    }.count
+            }
             complianceRows = rows
         }
 
