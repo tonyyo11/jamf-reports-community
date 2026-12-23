@@ -52,6 +52,13 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   row with a switcher. Fleet Overview is now **Fleet**. A managed or saved setting that hid
   Mobile Devices or Device Lookup no longer has an effect, because Devices cannot be hidden.
 
+- **A workspace nothing runs for.** **Needs attention** may say "Nothing runs for ..." about a
+  workspace that a schedule on this Mac covers. The `profiles` block in its `config.yaml` names no
+  login, another workspace's login, or both a Jamf Pro and a Jamf School one. In 2.12,
+  disconnecting or reconnecting a Protect only workspace could leave such a block. Open Config
+  Doctor from the banner; it says what to change. For a Protect only workspace, connect Protect
+  again in Data Sources under the workspace's own name, which the form fills in.
+
 ## What can break automation
 
 **Do this before you upgrade a fleet:**
@@ -59,6 +66,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 1. A job that runs `jamf-reports` as root now fails (exit 1). Run it as the logged-in user.
 2. A run where something did not arrive now exits **7**. Handle 7.
 3. A `collect` where nothing arrived exits **1**, now also in the few cases where 2.12 exited 0.
+4. `generate` on a workspace where nothing has been collected now exits **1** and saves no file.
+   With the default template, among others, and for Jamf School, 2.12 saved an empty report
+   and exited 0.
 
 ### The app no longer runs as root
 
@@ -83,12 +93,19 @@ exited 64 before), so a version extension attribute can now use it. `sudo jamf-r
 | `collect`: some sources did not arrive | 0 | 7 |
 | `collect`: nothing arrived | 1, or 0 in a few cases | 1 |
 | `generate`: some tabs failed | 1 | 7 |
+| `generate`: nothing has been collected yet | 0 | 1 |
 | `backup`: the Jamf Protect part fell short, or Jamf Pro was held back with no choice made | 0 | 7 |
 | Unknown `--tiers` word | ignored | 64 |
 | A mistyped `--` option first, or `--scheduled-run` without `--profile` | opened the app window | 64 |
 | `--version` | 64 | 0 |
 
 75 (another run is busy) is unchanged.
+
+**What `generate` leaves behind.** Exit 0 and 7 mean this run wrote a workbook. With 7 it is
+short of something. Check the exit code before a script picks up the newest file. One collected
+source, an empty list included, is enough to generate. `jamf-reports html` differs: with nothing
+collected it still writes its page, which says so, and exits 0. A scheduled run's code covers its
+collect too, so read its record in Run History to see whether it wrote a file.
 
 Two new sources may need a permission that your login does not have: the Protect signature
 versions (the *Threat definition versions* read permission on the Protect API client's role) and
@@ -146,6 +163,8 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Check-in Health | **Checked In** now counts only the Macs in contact within the overdue days. A new "Not counted" row follows "Overdue" when there is one. |
 | Devices CSV export | Replaces the Computers export. It writes the columns the list shows, has no Email column and ends lines with CRLF. |
 | Jamf School workbook | A new **User Groups** tab after Users. Later tabs move one place right. |
+| A tab that cannot be built | It is left out, and one new row below the Cover's list of tabs names it: "Not in this workbook: ...". The Jamf School workbook has the row below the School Overview table. No other row moves. If your sheet settings leave the Cover or School Overview out, only the exit code and the run log say so. |
+| Every tab fails | No workbook, companion HTML or Latest copy is written. The run names the tabs. |
 | Jamf Protect only workspace | The workbook is now the Cover and Protect tabs. The HTML report and PDF hold the Protect sections only, whatever template you choose. Old Jamf Pro files in the data folder are no longer reported, so there is no inventory CSV, Period report or AI summary. |
 | Protect only, **Needs attention** in the HTML report | Counts open Protect alerts. Says which files were not collected or could not be read, which checks could not run, and how many Macs a check could not judge. |
 | Protect Computers | Three new columns at the end: Signatures Behind, Agent Behind, Disconnected Over 24 h. |
@@ -172,6 +191,10 @@ read", "Jamf Pro backup" and "Changes".
 - `jamf-reports check` now tells apart two security agents, or two mSCP baselines, whose long
   names read alike once cut: the later one ends with ` (2)`, as on the screens. A script that
   matches a check line by name sees the new ending.
+- `jamf-reports check` has three new finding ids: `environment.no_login` and
+  `environment.other_login` (fail), and `environment.profile_shared_unchecked` (warn).
+- A Protect only workspace no longer offers **Remove** or **Disconnect** for its login. Setting up
+  a login under a name that jamf-cli already has for a different Jamf service is refused.
 - `html` and `backup` now write a Run History record and post the `notify:` cards, as
   `collect` and `generate` do.
 - Error messages printed by the command line are redacted, as Run History already was.
@@ -222,6 +245,9 @@ A workspace is shared when another Mac or a sync provider can reach it.
 - If a Mac cannot read its record of the settings it accepted, **Needs attention** lists it. Until
   you confirm them again in Config Doctor, which replaces the record, shared settings stay at their
   safe values, but which Jamf services the workspace uses still follows the shared `config.yaml`.
+- When a shared network folder is not mounted, a scheduled run fails and keeps nothing: no run
+  log, no Run History entry and no webhook card. A schedule that collects is tried again the same
+  day. A backup, or a report from saved data, waits for its next time.
 - If the app cannot tell that a folder is shared, use **Treat as shared** in Config Doctor or
   `jamf-reports treat-as-shared --profile <name>`. The command only lists what would change
   until you add `--apply`.
@@ -322,7 +348,9 @@ it or make sense of it. It is not the same as "not collected yet".
 
 - **Patch Compliance** and **OS Updates** show a card, "Patch status could not be read" or
   "Update status could not be read", with the command that collects it again.
-- **Devices** says which inventory could not be read, and why. It does not show an older file in its place.
+- **Devices** says which inventory could not be read, and why. It does not show an older file in its
+  place. A collected date comes only from files that were read, so it can be older than before, or
+  missing.
 - In a report, what comes from that file is left out. The report and the run log usually say so,
   but not for every file. Whether the run ends Partial (exit 7) depends on the file. A file is
   **refused** when it is a link, is larger than 256 MB or has a folder in its place. It is
