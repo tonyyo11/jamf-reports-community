@@ -107,9 +107,13 @@ source, an empty list included, is enough to generate. `jamf-reports html` diffe
 collected it still writes its page, which says so, and exits 0. A scheduled run's code covers its
 collect too, so read its record in Run History to see whether it wrote a file.
 
-Two new sources may need a permission that your login does not have: the Protect signature
-versions (the *Threat definition versions* read permission on the Protect API client's role) and
-the Jamf School user groups (allow the method on the School API key).
+Some new sources may need a permission that your login does not have:
+
+- App Installers deployments (*Read Mac Applications*) and patch policies (*Read Patch
+  Policies*), collected with jamf-cli 1.35.0 or later.
+- The Protect signature versions (the *Threat definition versions* read permission on the Protect
+  API client's role).
+- The Jamf School user groups (allow the method on the School API key).
 
 A source that your API role cannot read counts as not arrived, so a limited role can exit 7 on
 every run that tries it. The server health sources are the exception until they have been read
@@ -125,16 +129,17 @@ there. 2.12 exited 0. Choose before you upgrade a Mac that backs up on a schedul
 | `false` | Not backed up there | 0 |
 | `true`, confirmed on that Mac | Backed up there | 0 when the backup works |
 | `true`, not confirmed | Not backed up | 7 |
-| Not set, and a backup schedule has already run on that Mac | Backed up until that Mac has used three runs, then not | 0, then 7 |
+| Not set, and that Mac has already made a scheduled Jamf Pro backup of the workspace | Backed up for three runs in all, then not | 0, then 7 |
 | Not set, any other Mac | Not backed up | 7 |
 
-Each Mac has three such runs in all. 2.12 already counted them, so a Mac that used them has
-none left. They count scheduled backups and `jamf-reports backup`, not **Back up now**. The switch
-on the Backups screen writes the choice and confirms it on that Mac. A `true` that you type
-into `config.yaml` waits for that Confirm, and the command line cannot give it.
+Each workspace has three such runs on each Mac. 2.12 already counted them, so a workspace that
+used them on a Mac has none left there. They count scheduled backups and `jamf-reports backup`,
+not **Back up now**. The switch on the Backups screen writes the choice and confirms it on that
+Mac. A `true` that you type into `config.yaml` waits for that Confirm, and the command line cannot
+give it.
 
-A script that runs `collect` and then `generate` should let 7 through. From a Jamf policy, run
-both as the logged-in user:
+A script that runs `collect` and then `generate` should let 7 through, and still report it. From
+a Jamf policy, run both as the logged-in user:
 
 ```bash
 user=$(stat -f %Su /dev/console)
@@ -146,7 +151,8 @@ jr() {
 jr collect --profile my-tenant
 rc=$?
 [ "$rc" -eq 0 ] || [ "$rc" -eq 7 ] || exit "$rc"
-jr generate --profile my-tenant
+jr generate --profile my-tenant || exit $?
+exit "$rc"
 ```
 
 In a Jamf policy, a 7 from `collect` or `generate` shows as a failed policy with a `[partial]`
@@ -161,7 +167,7 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 |---|---|
 | New tabs | Patch Version History, Protect Settings, Server and Admin Health, Deployment Health, Management Settings and Action Logs, where their data has been collected. Action Logs is off until you turn it on. Tabs that come after a new one, the custom attribute and Charts tabs included, sit further right. |
 | Check-in Health | **Checked In** now counts only the Macs in contact within the overdue days. A new "Not counted" row follows "Overdue" when there is one. |
-| Devices CSV export | Replaces the Computers export. It writes the columns the list shows, has no Email column and ends lines with CRLF. |
+| Devices CSV export | Replaces the Computers export. It writes every column that applies to your devices, not only those the table has room for. It has no Email column and ends lines with CRLF. |
 | Jamf School workbook | A new **User Groups** tab after Users. Later tabs move one place right. |
 | A tab that cannot be built | It is left out, and one new row below the Cover's list of tabs names it: "Not in this workbook: ...". The Jamf School workbook has the row below the School Overview table. No other row moves. If your sheet settings leave the Cover or School Overview out, only the exit code and the run log say so. |
 | Every tab fails | No workbook, companion HTML or Latest copy is written. The run names the tabs. |
@@ -208,9 +214,10 @@ read", "Jamf Pro backup" and "Changes".
   connected. Connect the disk, or restore a copy of the file.
 - While `schedules.json` cannot be read, the managed schedules still run, the hand-built ones do
   not, and the Schedules screen says so.
-- While `connections.json` cannot be read, the Connection card on Data Sources says so and the
-  file stays as it is. If it is damaged, **Start a connection** there begins a new list and first
-  keeps the old file beside it, named `connections.json.broken-` and the date.
+- While `connections.json` cannot be read, the Connection card on Data Sources says so for a
+  Platform API profile, and the file stays as it is. If it is damaged, **Start a connection**
+  there begins a new list and first keeps the old file beside it, named `connections.json.broken-`
+  and the date.
 
 New settings, all optional:
 
@@ -234,10 +241,10 @@ A workspace is shared when another Mac or a sync provider can reach it.
   (`shared_workspace.min_collect_interval_hours`). The claim between Macs is a courtesy, not a
   lock: two Macs can still run at once.
 - Some settings that a teammate changes in the shared `config.yaml` are held at a safe value on
-  your Mac until you confirm them in Config Doctor: those that name a folder or file, a login,
-  the webhook or the time-stamp server, what is collected or kept, and whether backups go to
-  shared storage. Column mappings and thresholds apply at once. The command line cannot confirm.
-  A logo outside the workspace now waits for a Confirm too.
+  your Mac until you confirm them in Config Doctor: those that name a folder or file, a login, the
+  webhook or the time-stamp server, what is collected or kept, whether backups go to shared
+  storage, and whether the workspace is shared. Column mappings and thresholds apply at once. The
+  command line cannot confirm. A logo outside the workspace now waits for a Confirm too.
 - A shared workspace with only Jamf Protect does not run on a Mac until someone confirms its
   Protect login there, in Config Doctor. Every Mac asks for itself. Run History says that it is
   waiting. Leave the schedule as it is. A Mac that had accepted the workspace as Protect only
@@ -252,8 +259,8 @@ A workspace is shared when another Mac or a sync provider can reach it.
   `jamf-reports treat-as-shared --profile <name>`. The command only lists what would change
   until you add `--apply`.
 - If this Mac saves newly accepted settings while you choose **Stop treating as shared**, the
-  stop does not go through. The newer settings stay, and the older ones are kept beside them.
-  Reload Config Doctor and try again.
+  stop does not go through and the workspace stays treated as shared. Reload Config Doctor and
+  try again.
 - Jamf Pro and Jamf Protect backups need your choice before they write to shared storage. See
   [Exit codes](#exit-codes) for the Jamf Pro backups that still run while you decide.
 - The app does not save settings when the workspaces folder is a link into shared or synced
@@ -297,7 +304,8 @@ a `notify` webhook, the background item also posts one "No recent backup" card e
 stop, not one a day. To clear it, get a backup kept: check the Backups screen and the last backup
 run in Run History. It covers the Jamf Pro workspaces that a backup schedule on this Mac backs
 up. A workspace added after that schedule last started, with no backup yet, waits for its next
-run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed.
+run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed. A
+schedule that picks its workspaces with a group filter is not checked.
 
 **One more try.** A scheduled backup that fails because jamf-cli timed out, the login keychain
 was locked or the server could not be reached is tried once more the same day, at least an hour
@@ -309,11 +317,12 @@ again. When jamf-cli reports both a rejected sign-in and a network failure, the 
 a rejected sign-in. A second try that fails the same way posts no second card, so check Run
 History before you count on that day's backup. Run History shows both runs.
 
-**Disk space.** A Jamf Pro backup does not start when the disk has less free space than the
-newest finished backup takes, plus 100 MB. It ends as Failed and says how much is free and how much
-is needed. If the free space cannot be read, the backup runs and its log says it was not
-checked. A backup folder dated in the future, from a Mac whose clock was wrong, is not counted
-and not removed. The run's log says so: check that Mac's date and move the folder yourself.
+**Disk space.** A Jamf Pro backup does not start when the disk has less free space than the newest
+finished Jamf Pro backup takes, plus 100 MB. It ends as Failed and says how much is free and how
+much is needed. If the free space cannot be read, the backup runs and its log says it was not
+checked. A backup folder dated in the future, from a Mac whose clock was wrong, is not counted and
+not removed. The clean-up of old backups after a backup says so in the log: check that Mac's date
+and move the folder yourself.
 
 **Command line only.** `collect` creates a workspace that does not exist yet. `schedules add`
 registers the background item, so your schedules get the missed-run checks. A `cron` job or
