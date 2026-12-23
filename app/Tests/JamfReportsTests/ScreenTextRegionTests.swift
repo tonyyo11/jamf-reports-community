@@ -102,11 +102,17 @@ final class ScreenTextRegionTests: XCTestCase {
         XCTAssertEqual(AuditView.matching(findings, query: "cafe").count, 1)
         XCTAssertEqual(AuditView.matching(findings, query: "SECUR").count, 1)
         XCTAssertEqual(AuditView.matching(findings, query: "").count, 2)
+        XCTAssertEqual(AuditView.matching(findings, query: "zzz").count, 0)
+        XCTAssertEqual(AuditView.matching(findings, query: "n").count, 2, "the label alone matches")
     }
 
     func testTheCategoryUppercasesInTheAppsLanguageNotTheMacsRegion() {
         // Turkish upper-cases "i" to a dotted capital; an English app on a Turkish Mac must not.
         XCTAssertEqual(finding("inventory").shownCategory, "Inventory")
+        XCTAssertEqual(AuditFinding.capitalizedFirst("inventory", in: Locale(identifier: "tr")),
+                       "\u{130}nventory", "the language decides, so the app passes its own")
+        XCTAssertEqual(AuditFinding.capitalizedFirst("inventory", in: Locale(identifier: "en")),
+                       "Inventory")
     }
 
     private func policyRow(_ id: String, _ name: String?) -> DeploymentHealth.Row {

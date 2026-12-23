@@ -29,8 +29,11 @@ struct AuditFinding: Identifiable, Codable {
     /// language's own rules. `capitalized` would upper-case every word of a translation
     /// ("Sécurité Des Appareils") and mis-case a letter that varies by language.
     var shownCategory: String {
-        let text = LShown(category)
-        return String(text.prefix(1)).uppercased(with: Localization.languageLocale) + text.dropFirst()
+        Self.capitalizedFirst(LShown(category), in: Localization.languageLocale)
+    }
+
+    static func capitalizedFirst(_ text: String, in locale: Locale) -> String {
+        String(text.prefix(1)).uppercased(with: locale) + text.dropFirst()
     }
 
     static func label(forAuditName name: String) -> String {

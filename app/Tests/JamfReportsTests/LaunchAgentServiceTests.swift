@@ -74,7 +74,7 @@ final class LaunchAgentServiceTests: XCTestCase {
         let before = Date()
         let enabled = try parsed(disabled: false)
         let next = try XCTUnwrap(enabled.nextDate)
-        XCTAssertEqual(enabled.next, FileDisplay.date(next))
+        XCTAssertEqual(enabled.next, FileDisplay.shortDate(next))
         XCTAssertGreaterThan(next, before)
         XCTAssertLessThanOrEqual(next, before.addingTimeInterval(2 * 86_400), "a daily time")
         let disabled = try parsed(disabled: true)
@@ -361,7 +361,7 @@ final class LaunchAgentServiceTests: XCTestCase {
         // The Last Run column sorts by this time, which is the one its text shows.
         let finished = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-05-02T12:00:00Z"))
         XCTAssertEqual(schedule.lastDate, finished)
-        XCTAssertEqual(schedule.last, FileDisplay.date(finished))
+        XCTAssertEqual(schedule.last, FileDisplay.shortDate(finished))
     }
 
     // MARK: - Partial-status detection (PR-8 follow-up)

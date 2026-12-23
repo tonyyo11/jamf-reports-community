@@ -32,7 +32,7 @@ final class DemoDataAdminTests: XCTestCase {
             }
             XCTAssertEqual(newest.summary.status, schedule.lastStatus, schedule.name)
             // The row is dated at the run's start; Last Run is when it finished.
-            XCTAssertEqual(FileDisplay.date(newest.finished), schedule.last, schedule.name)
+            XCTAssertEqual(FileDisplay.shortDate(newest.finished), schedule.last, schedule.name)
         }
     }
 

@@ -290,7 +290,7 @@ final class StaleHealthReadTests: XCTestCase {
 
         let fire = try XCTUnwrap(store.schedules[0].nextDate)
         XCTAssertGreaterThan(fire, now)
-        XCTAssertEqual(store.schedules[0].next, FileDisplay.date(fire))
+        XCTAssertEqual(store.schedules[0].next, FileDisplay.shortDate(fire))
         XCTAssertNil(store.schedules[1].nextDate, "a disabled row loses the date it had")
         XCTAssertEqual(store.schedules[1].next, "—")
         XCTAssertNotNil(store.schedules[2].nextDate, "another workspace's row is dated too")
@@ -317,7 +317,7 @@ final class StaleHealthReadTests: XCTestCase {
 
         store.reloadFromDisk()
         try await waitUntil { row()?.nextDate != nil }
-        XCTAssertEqual(row()?.next, row()?.nextDate.map(FileDisplay.date))
+        XCTAssertEqual(row()?.next, row()?.nextDate.map(FileDisplay.shortDate))
 
         record.enabled = false
         _ = try ScheduleStore().upsert(record)

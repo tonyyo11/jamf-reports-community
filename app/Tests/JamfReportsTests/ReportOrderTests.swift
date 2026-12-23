@@ -6,6 +6,11 @@ final class ReportOrderTests: XCTestCase {
 
     /// Pairs the Mac's region decides differently: Swedish puts "Ä" after "Z", so a Swedish Mac
     /// sorted "Ärmel" last; Turkish does not fold "I" and "i" together.
+    /// The pin itself: swapping it for `.current` passes every other test on a US Mac.
+    func testTheOrderIsPinnedToEnUS() {
+        XCTAssertEqual(ReportOrder.locale.identifier, "en_US")
+    }
+
     func testTheOrderDoesNotFollowTheMacsRegion() {
         XCTAssertEqual(ReportOrder.compare("Zebra", "Ärmel"), .orderedDescending,
                        "Ä sorts with A, as on a US Mac")

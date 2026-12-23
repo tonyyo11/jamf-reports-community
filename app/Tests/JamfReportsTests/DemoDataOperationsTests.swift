@@ -347,7 +347,7 @@ final class DemoDataOperationsTests: XCTestCase {
                             report.name)
             let generated = parser.date(from: stamp)
             XCTAssertLessThan(generated ?? .distantFuture, DemoData.referenceDate, report.name)
-            XCTAssertEqual(generated.map(FileDisplay.date), report.date, report.name)
+            XCTAssertEqual(generated.map(FileDisplay.shortDate), report.date, report.name)
             XCTAssertEqual(report.modified, generated, "the file's time keeps its seconds")
         }
     }

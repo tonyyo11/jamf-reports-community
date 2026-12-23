@@ -278,7 +278,7 @@ final class TableSortWiringTests: XCTestCase {
         for report in demo {
             XCTAssertNotNil(report.bytes, report.name)
             guard let modified = report.modified else { return XCTFail("\(report.name) has no time") }
-            XCTAssertEqual(FileDisplay.date(modified), report.date, report.name)
+            XCTAssertEqual(FileDisplay.shortDate(modified), report.date, report.name)
             XCTAssertEqual(
                 report.bytes.map(FileDisplay.size), report.size, report.name)
         }
@@ -351,9 +351,9 @@ final class TableSortWiringTests: XCTestCase {
         XCTAssertEqual(names("nextRun", .forward).first, "Daily School Snapshot")
         for schedule in demo {
             XCTAssertEqual(
-                schedule.nextDate.map(FileDisplay.date) ?? "—", schedule.next, schedule.name)
+                schedule.nextDate.map(FileDisplay.shortDate) ?? "—", schedule.next, schedule.name)
             XCTAssertEqual(
-                schedule.lastDate.map(FileDisplay.date) ?? "—", schedule.last, schedule.name)
+                schedule.lastDate.map(FileDisplay.shortDate) ?? "—", schedule.last, schedule.name)
         }
         for column in SchedulesView.Column.allCases {
             XCTAssertTrue(
@@ -366,14 +366,14 @@ final class TableSortWiringTests: XCTestCase {
     /// Run column sorts by follows it.
     func testALastRunOverlayMovesTheSortedTimeWithTheText() {
         let old = Date(timeIntervalSince1970: 1_000_000), new = Date(timeIntervalSince1970: 2_000_000)
-        var row = schedule("a", last: FileDisplay.date(old), lastDate: old)
+        var row = schedule("a", last: FileDisplay.shortDate(old), lastDate: old)
         row.launchAgentLabel = "label.a"
         let run = RunHistoryService.RunSummary(
             logURL: URL(fileURLWithPath: "/dev/null"), label: "label.a", name: "a", date: new,
             exitCode: 0, status: .ok, duration: nil)
         let updated = WorkspaceStore.withLastRuns([row], ["label.a": run])
         XCTAssertEqual(updated.first?.lastDate, new)
-        XCTAssertEqual(updated.first?.last, FileDisplay.date(new))
+        XCTAssertEqual(updated.first?.last, FileDisplay.shortDate(new))
     }
 
     // MARK: - School ADE

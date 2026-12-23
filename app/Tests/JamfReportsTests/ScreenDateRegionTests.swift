@@ -26,6 +26,15 @@ final class ScreenDateRegionTests: XCTestCase {
         XCTAssertEqual(shown("de_DE"), "22. Dez. 2026, 14:05")
     }
 
+    /// The Mac's region speaks, not English: French month names reach the screen.
+    func testAFrenchRegionPrintsFrenchMonthNames() {
+        let text = plain(FileDisplay.date(
+            moment, locale: Locale(identifier: "fr_FR"), timeZone: utc))
+        XCTAssertTrue(text.contains("d\u{E9}c."), text)
+        XCTAssertFalse(text.contains("Dec"), text)
+        XCTAssertTrue(text.contains("14:05"), text)
+    }
+
     func testDayFollowsTheRegion() {
         func shown(_ id: String) -> String {
             FileDisplay.day(moment, locale: Locale(identifier: id), timeZone: utc)

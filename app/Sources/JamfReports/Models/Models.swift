@@ -397,7 +397,7 @@ struct BackupRecord: Identifiable, Sendable, Hashable {
     /// A Jamf School workspace's backup: Jamf Protect alone, as there is no Jamf Pro part.
     var noJamfPro = false
 
-    var createdLabel: String { FileDisplay.date(created) }
+    var createdLabel: String { FileDisplay.shortDate(created) }
     var sizeLabel: String { FileDisplay.size(sizeBytes) }
 
     /// A backup with no files: an interrupted run, or one whose contents were cleared.

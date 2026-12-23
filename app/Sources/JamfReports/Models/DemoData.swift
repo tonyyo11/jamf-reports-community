@@ -261,8 +261,8 @@ enum DemoData {
     /// The demo's schedule rows with their times printed like a real workspace's.
     static let scheduledRuns: [Schedule] = scheduleSeeds.map { seed in
         var row = seed
-        row.next = seed.nextDate.map(FileDisplay.date) ?? "—"
-        row.last = seed.lastDate.map(FileDisplay.date) ?? "—"
+        row.next = seed.nextDate.map(FileDisplay.shortDate) ?? "—"
+        row.last = seed.lastDate.map(FileDisplay.shortDate) ?? "—"
         return row
     }
 

@@ -464,7 +464,7 @@ struct BackupsView: View {
                     TableColumn("Created", sortUsing: token(.created, order: .reverse)) { backup in
                         Mono(text: backup.createdLabel)
                     }
-                    .width(min: 112, ideal: 120, max: 150)
+                    .width(min: 112, ideal: 126, max: 160)
                     TableColumn("Files", sortUsing: token(.files, order: .reverse)) { backup in
                         Mono(text: "\(backup.fileCount)")
                     }

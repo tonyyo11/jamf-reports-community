@@ -48,7 +48,13 @@ enum FileDisplay {
                 date: .abbreviated, time: .omitted, locale: locale, timeZone: timeZone))
     }
 
-    /// Month, day and time without the year, for a narrow list of recent runs.
+    /// The one-argument form for `map(FileDisplay.shortDate)`.
+    static func shortDate(_ date: Date) -> String {
+        shortDate(date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)
+    }
+
+    /// Month, day and time without the year: the form for a table cell or a narrow list, where the
+    /// longer `date` ("Dec 22, 2026 at 2:05 PM") would truncate.
     static func shortDate(
         _ date: Date, locale: Locale = .autoupdatingCurrent,
         timeZone: TimeZone = .autoupdatingCurrent
@@ -215,7 +221,7 @@ struct ReportLibrary {
         let report = Report(
             name: name,
             size: metadata.size.map(FileDisplay.size) ?? "—",
-            date: FileDisplay.date(metadata.mtime),
+            date: FileDisplay.shortDate(metadata.mtime),
             source: Self.sourceLabel(forFilename: name, schedule: scheduled[name]),
             sheets: url.pathExtension.lowercased() == "xlsx" ? worksheetCount(in: url) : 0,
             devices: deviceCount(from: url, profile: profile, modified: metadata.mtime),

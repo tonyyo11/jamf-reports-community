@@ -7,7 +7,8 @@ import Foundation
 /// what a US Mac does, so a US Mac's reports are byte for byte what they were. Names shown only
 /// on screen keep the localized compare.
 enum ReportOrder {
-    private static let locale = Locale(identifier: "en_US")
+    /// Not `.current`: a test on a US Mac cannot tell the two apart, so one pins the identifier.
+    static let locale = Locale(identifier: "en_US")
 
     /// `localizedCaseInsensitiveCompare` under `en_US`.
     static func compare(_ lhs: String, _ rhs: String) -> ComparisonResult {
