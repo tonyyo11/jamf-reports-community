@@ -299,6 +299,18 @@ struct EnvironmentProfiles: Equatable, Sendable {
             profile: workspace, name: protect ?? "", appSupport: appSupport, persist: persist)
     }
 
+    /// Whether a screen or a report of what is already collected shows this workspace with no
+    /// Jamf Pro: a confirmed Protect-only one, or one this Mac accepted as Protect-only whose
+    /// login waits for a Confirm. It decides no send and lists no workspace: those ask
+    /// `isConfirmedProtectOnly` and `SharedConfigPin.protectAllowed`.
+    func showsProtectOnly(
+        workspace: String, appSupport: URL = AppSupport.directory(), persist: Bool = false
+    ) -> Bool {
+        isProtectOnly && (
+            isConfirmedProtectOnly(workspace: workspace, appSupport: appSupport, persist: persist)
+                || SharedConfigPin.runsAsProtectOnly(profile: workspace, appSupport: appSupport))
+    }
+
     /// Why no command may route on this environment: its config.yaml does not load. The sentence
     /// is the one a collect gives (`CLIBridgeError.configLoadFailed`), with no path in it.
     var unreadableRefusal: String? {

@@ -628,7 +628,7 @@ extension WorkspaceStore {
         // Reads config.yaml, so off the main actor; a Protect-only workspace has no `pro audit`.
         let staleReason = await Task.detached(priority: .utility) { () -> String? in
             guard !EnvironmentProfiles.read(workspace: activeProfile)
-                .isConfirmedProtectOnly(workspace: activeProfile)
+                .showsProtectOnly(workspace: activeProfile, persist: true)
             else {
                 return nil
             }

@@ -62,7 +62,7 @@ enum CollectSkipConfigWriter {
         if ReportEngine.serverHealthOptInKinds.contains(name) { throw WriteError.optInSource(name) }
         let config = try loadConfig(profile)
         let protectOnly = EnvironmentProfiles.resolve(config: config, workspace: profile)
-            .isConfirmedProtectOnly(workspace: profile)
+            .showsProtectOnly(workspace: profile, persist: true)
         let fleet = FleetState.load(dataDir: try? WorkspacePaths.dataDir(for: profile))
         guard ReportEngine.optionalKinds(protectOnly: protectOnly, fleet: fleet).contains(name)
         else {

@@ -629,7 +629,8 @@ enum CLIRun {
         }
         // Before the first folder is resolved, so a drifted shared-config folder reads as its
         // safe value from here on.
-        SharedConfigPin.checkpoint(profile: profile, onLine: printLogLine)
+        // The run's own attention log opens after this.
+        SharedConfigPin.checkpointOutsideARun(profile: profile, onLine: printLogLine)
         let dataDir = try WorkspacePaths.dataDir(for: profile)
         return (config, dataDir)
     }

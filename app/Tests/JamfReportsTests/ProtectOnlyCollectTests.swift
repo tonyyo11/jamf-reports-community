@@ -514,7 +514,7 @@ final class ProtectOnlyCollectTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(input.refusal).contains("awaiting confirmation"))
     }
 
-    /// The refusal comes before the pin checkpoint, the claim and retention: the gate is never
+    /// The refusal comes before the claim and retention: the gate is never
     /// asked and no Protect collect runs.
     func testAnUnconfirmedProtectOnlyBlockIsRefusedBeforeTheGate() async throws {
         let root = try makeRoot()

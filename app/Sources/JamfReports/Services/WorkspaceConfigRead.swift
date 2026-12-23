@@ -35,16 +35,17 @@ struct WorkspaceConfigRead: Sendable {
     }
 
     /// The products the workspace's config.yaml names (`EnvironmentProfiles`), as the store
-    /// applies them: a peer's Protect-only edit this Mac has not confirmed leaves the workspace
-    /// as it was, and a missing config.yaml counts as unreadable, since a Protect login's
-    /// folder may have none.
+    /// applies them: a peer's Protect-only edit of a workspace this Mac did not accept as one
+    /// leaves it as it was (`showsProtectOnly`), and a missing config.yaml counts as unreadable,
+    /// since a Protect login's folder may have none.
     nonisolated static func readEnvironment(profile: String) -> EnvironmentRead {
         let configURL = ProfileService.workspaceURL(for: profile)?
             .appendingPathComponent("config.yaml")
         var environment = configURL.map {
             EnvironmentProfiles.read(configURL: $0, workspace: profile)
         } ?? EnvironmentProfiles.resolve(config: nil, workspace: profile)
-        if environment.isProtectOnly, !environment.isConfirmedProtectOnly(workspace: profile) {
+        if environment.isProtectOnly, !environment.showsProtectOnly(
+            workspace: profile, persist: true) {
             environment.jamfPro = profile
         }
         return EnvironmentRead(

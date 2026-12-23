@@ -58,6 +58,8 @@ final class ScheduledRunProductGuardTests: XCTestCase {
             XCTAssertEqual(run.status, .warn, "Run History must not read a refusal as OK")
             let text = try String(contentsOf: run.logURL, encoding: .utf8)
             XCTAssertTrue(text.contains("[skip] scheduled"), text)
+            XCTAssertTrue(text.contains("Exclude this profile from the schedule"), text)
+            XCTAssertFalse(text.contains("Confirm it there"), "nothing waits for a Confirm")
         }
         let statuses = try FileManager.default.contentsOfDirectory(atPath: automation.path)
             .filter { $0.hasSuffix("_status.json") }

@@ -569,6 +569,25 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         return product ?? unsaved
     }
 
+    /// Whether the product of a workspace whose file says Protect-only is settled on this Mac:
+    /// it is the pinned one, or the pin cannot be read and the product follows the file. A
+    /// Protect-only workspace names itself as its Protect login, so a pin with no login, or with
+    /// another one (an add-on's), took that product from the file later than its own values: this
+    /// Mac never had the workspace as Protect-only, and it stays as it was.
+    static func runsAsProtectOnly(profile: String, appSupport: URL) -> Bool {
+        let stored = read(profile: profile, appSupport: appSupport)
+        if case .unreadable = stored { return true }
+        let held = stored.pin ?? unsavedLook(profile: profile, appSupport: appSupport)?.pin
+        return held?.protectProfile == profile
+            && pinnedProduct(profile: profile, appSupport: appSupport) == .protectOnly
+    }
+
+    /// Whether this Mac's pin for `profile` is there and cannot be read.
+    static func isUnreadable(profile: String, appSupport: URL) -> Bool {
+        if case .unreadable = read(profile: profile, appSupport: appSupport) { return true }
+        return false
+    }
+
     static func collectSkipNames(_ text: String) -> [String] {
         text.isEmpty ? [] : text.components(separatedBy: ", ")
     }
@@ -2115,7 +2134,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             AttentionLog.raise(.sharedConfigPinUnreadable, pinUnreadableItem)
             return result
         }
-        if result.pinned != nil { AttentionLog.clear(.sharedConfigPinUnreadable) }
+        // A record that is gone cannot be unreadable either.
+        AttentionLog.clear(.sharedConfigPinUnreadable)
         // A pin that could not be saved is said once, in its note above, not once per key.
         let fresh = result.drifts.filter { !($0.pinnedIsNote && $0.pinned == pinNotSavedNote) }
             .filter { drift in
@@ -2138,6 +2158,22 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             onLine?(.init(timestamp: Date(), level: .warn, text: text))
         }
         return result
+    }
+
+    /// `checkpoint` for a caller with no run of its own: its Needs attention item goes into the
+    /// app's record, which is written only when the item comes or goes, since the caller may ask
+    /// every hour and holds no lock.
+    static func checkpointOutsideARun(
+        profile: String, onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
+    ) {
+        let attention = AttentionLog(profile: profile, usesAppRecord: true)
+        _ = AttentionLog.$current.withValue(attention) {
+            checkpoint(profile: profile, onLine: onLine)
+        }
+        guard let change = attention.changes[.sharedConfigPinUnreadable] else { return }
+        let listed = AttentionLog.openItems(profile: profile)
+            .contains { $0.code == .sharedConfigPinUnreadable }
+        if listed == (change == .cleared) { attention.commit() }
     }
 
     /// The run's one line for a config.yaml that cannot be read, which holds every shared setting

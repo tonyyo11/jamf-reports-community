@@ -136,6 +136,27 @@ final class SharedConfigPinUnreadableAlertTests: XCTestCase {
         XCTAssertEqual(after.changes[.sharedConfigPinUnreadable], .cleared)
     }
 
+    /// The record is gone and the folder is not shared any more, so there is no pin to read.
+    func testARecordThatIsGoneClearsTheItem() throws {
+        try pinTheWorkspace()
+        try FileManager.default.removeItem(at: try pinURL())
+        try FileManager.default.removeItem(at: root.appendingPathComponent(".stfolder"))
+        let log = AttentionLog(profile: workspaceName, usesAppRecord: false)
+        XCTAssertEqual(checkpointOnce(log), [])
+        XCTAssertEqual(log.changes[.sharedConfigPinUnreadable], .cleared)
+    }
+
+    /// While config.yaml does not read, nothing was learned about the record.
+    func testAConfigThatDoesNotReadLeavesTheItemAsItWas() throws {
+        try pinTheWorkspace()
+        try damageThePin()
+        try FileManager.default.removeItem(at: config)
+        try FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
+        let log = AttentionLog(profile: workspaceName, usesAppRecord: false)
+        XCTAssertEqual(checkpointOnce(log).count, 1)
+        XCTAssertNil(log.changes[.sharedConfigPinUnreadable])
+    }
+
     // MARK: - What the run does
 
     /// Decided 2026-12-20: with no pin to read, the product is the file's own, as before the

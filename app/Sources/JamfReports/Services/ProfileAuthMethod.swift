@@ -156,7 +156,7 @@ enum ProfileAuthMethod {
         // The Settings screen asks this of every login, so it only looks: a first pin is written
         // by the run that collects the workspace.
         if EnvironmentProfiles.read(workspace: profile)
-            .isConfirmedProtectOnly(workspace: profile, persist: false) {
+            .showsProtectOnly(workspace: profile) {
             return true
         }
         guard let resolved = resolve(profile: profile, configFile: configFile) else {
