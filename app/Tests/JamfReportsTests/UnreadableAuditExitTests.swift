@@ -2,8 +2,8 @@ import XCTest
 @testable import JamfReports
 
 /// An audit the app could not read ends a run that writes the HTML report partial (exit 7), as it
-/// does a workbook run. Never collected stays clean, and so does a template that has no audit
-/// section.
+/// does a workbook run. Never collected stays clean. A template with no audit section still ends
+/// partial: its Needs attention list says the audit was not read.
 final class UnreadableAuditExitTests: AuditRunTestCase {
 
     private func htmlExit(
@@ -80,14 +80,21 @@ final class UnreadableAuditExitTests: AuditRunTestCase {
         }
     }
 
-    /// A template with no audit section does not say anything about the audit, so a damaged
-    /// audit file does not make its run partial.
-    func testATemplateWithoutTheAuditSectionEndsCleanWithAnUnreadableAudit() async throws {
+    /// The Executive template has no audit section, but its Needs attention list says the audit
+    /// snapshot could not be read, so the run says it too. This pinned exit 0 before, on the
+    /// premise that a template without the section says nothing about the audit.
+    func testATemplateWithoutTheAuditSectionStillEndsPartialWhenItSaysSo() async throws {
         XCTAssertFalse(ExecutiveTemplate().htmlSections.contains(.auditEvidence))
+        XCTAssertTrue(ExecutiveTemplate().htmlSections.contains(.needsAttention))
         try await withWorkspace { fixture in
             try fixture.save("audit", "null")
             let (exit, lines) = try await htmlExit(fixture, template: ExecutiveTemplate())
-            XCTAssertEqual(exit, 0, "\(lines)")
+            XCTAssertEqual(exit, CLIBridge.exitCodePartialFailure, "\(lines)")
+            XCTAssertTrue(
+                lines.contains {
+                    $0.hasPrefix("[partial] HTML report written")
+                        && $0.contains("the audit snapshot")
+                }, "\(lines)")
         }
     }
 
