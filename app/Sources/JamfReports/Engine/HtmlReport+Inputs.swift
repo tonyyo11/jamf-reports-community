@@ -228,8 +228,7 @@ extension HtmlReport {
         }
 
         /// What a Protect-only report could not check, one sentence each: with no Jamf Pro
-        /// figure beside them, silence would read as all clear. No computers is an answer, and
-        /// so is a baseline too new to judge against.
+        /// figure beside them, silence would read as all clear. No computers is an answer.
         var notCheckedSentences: [String] {
             switch self {
             case .notCollected:
@@ -244,13 +243,10 @@ extension HtmlReport {
                 for finding in [
                     health.signaturesBehind, health.agentBehind, health.disconnected,
                 ] {
-                    switch finding.notEvaluated {
-                    case let reason? where reason.isMissingData:
-                        let text = "Protect agents were not fully checked: \(reason.englishText)."
-                        if !sentences.contains(text) { sentences.append(text) }
-                    default:
-                        break
-                    }
+                    // Any reason, a baseline too new to judge against included: not checked.
+                    guard let reason = finding.notEvaluated else { continue }
+                    let text = "Protect agents were not fully checked: \(reason.englishText)."
+                    if !sentences.contains(text) { sentences.append(text) }
                 }
                 // A Mac missing a field leaves that check's count, not the fleet's.
                 for (finding, field) in [

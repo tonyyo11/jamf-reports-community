@@ -171,6 +171,34 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         XCTAssertFalse(report.html.contains("Nothing needs attention"))
     }
 
+    func testAProtectOnlyReportIsClearOnlyWhenEveryCheckRan() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        let stamp = "20260101T000000"
+        let mac = #"[{"connectionStatus":"Connected","signaturesVersion":100,"version":"6.0.0"}]"#
+        try put(mac, "protect-computers_\(stamp).json", kind: "protect-computers", in: dataDir)
+        try put("[]", "protect-alerts.json", kind: "protect-alerts", in: dataDir)
+        // Both baselines are younger than a day at the collection: nothing to judge against.
+        try put(#"[{"id":"100","created":"2030-01-01T00:00:00Z"}]"#,
+                "protect-signature-versions_\(stamp).json",
+                kind: "protect-signature-versions", in: dataDir)
+        try put(#"[{"installerVersion":"6.0.0"}]"#, "protect-installer_\(stamp).json",
+                kind: "protect-installer", in: dataDir)
+        var report = try await protectReport(dataDir)
+        XCTAssertTrue(report.html.contains("Protect agents were not fully checked: "
+            + "no published signature version is 24 hours old yet."))
+        XCTAssertTrue(report.html.contains(
+            "Protect agents were not fully checked: installer 6.0.0 first seen "))
+        XCTAssertFalse(report.html.contains("Nothing needs attention"))
+
+        try put(#"[{"id":"100","created":"2020-01-01T00:00:00Z"}]"#,
+                "protect-signature-versions_\(stamp).json",
+                kind: "protect-signature-versions", in: dataDir)
+        try put(#"[{"installerVersion":"6.0.0"}]"#, "protect-installer_20251201T000000.json",
+                kind: "protect-installer", in: dataDir)
+        report = try await protectReport(dataDir)
+        XCTAssertTrue(report.html.contains("Nothing needs attention"))
+    }
+
     func testAProtectOnlyReportSaysWhichProtectFileItCouldNotCheck() async throws {
         let (_, _, dataDir) = try makeWorkspace()
         let stamp = "20260101T000000"
