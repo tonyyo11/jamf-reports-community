@@ -381,6 +381,7 @@ row_B9() {
   expect_html_file
   expect_log '\[warn\] HTML report: the computers snapshot could not be read'
   expect_log '\[partial\]'
+  expect_html_has 'the computers snapshot was not read'
   expect_html_lacks 'no computers snapshot'
   expect_attention '"code" *: *"snapshotNotRead"'
 }
@@ -518,6 +519,39 @@ row_B18() {
   expect_no_log '\[fail\] Computers snapshot'
   expect_no_log '\[partial\]'
   expect_log 'a link, which is not followed'
+}
+
+jt_row B19 "html on a computers snapshot cut off mid-array: partial, and the report says it was not read"
+row_B19() {
+  jt_computers_unread_row B19
+  jt_stage_automation
+  jt_put_text computers 1 '[{"name":"Mac-1","serialNumber":"C02A"},{"name":"Mac-2","serial'
+  H
+  expect_exit 7
+  expect_html_file
+  expect_log '\[warn\] HTML report: the computers snapshot could not be read'
+  expect_log '\[partial\]'
+  expect_html_has 'the computers snapshot was not read'
+  expect_html_lacks 'no computers snapshot'
+  expect_attention '"code" *: *"snapshotNotRead"'
+}
+
+jt_row B20 "html on a computers snapshot that is a link or over the read limit: a clean run that says so"
+row_B20() {
+  jt_computers_unread_row B20
+  jt_put_link computers 1 "${JT_FIXTURES}/${JT_BASE[computers]}"
+  H
+  expect_exit 0
+  expect_no_log '\[partial\]'
+  expect_html_has 'a link, which is not followed'
+  expect_html_lacks 'no computers snapshot'
+  jt_computers_unread_row B20big
+  jt_put_oversized computers 1
+  H
+  expect_exit 0
+  expect_no_log '\[partial\]'
+  expect_html_has 'over the 256 MB'
+  expect_html_lacks 'no computers snapshot'
 }
 
 jt_row B5 "audit under two spellings, the newer one damaged: the report says the audit was not read"
@@ -707,4 +741,88 @@ row_F3() {
   expect_log '\[skip\] Protect Alerts: the protect-alerts snapshot was not read'
   expect_log '\[warn\] the protect-alerts snapshot was not read'
   expect_no_log '\[partial\]'
+}
+
+# ---- Upgrading from 2.12 ------------------------------------------------------------------
+# Changes that can break an admin's automation, for the upgrade page to cite by row id. No row
+# may run as root: RootGuardTests pins which entries are refused, and the exit code is untested.
+
+jt_row U1 "--version prints the app's version and exits 0"
+row_U1() {
+  local version
+  version="$(sed -n 's/^MARKETING_VERSION=.*:-\([0-9.]*\)}"$/\1/p' "${app_dir}/build-app.sh")"
+  [[ -n "${version}" ]] || jt_fail "no MARKETING_VERSION in build-app.sh"
+  jt_new U1
+  jt_run --version
+  expect_exit 0
+  expect_log "^${version//./[.]}\$"
+  expect_nothing_written
+}
+
+jt_row U2 "help, --help and -h exit 0 and list the scripted commands"
+row_U2() {
+  local form command
+  jt_new U2
+  for form in help --help -h; do
+    jt_run "${form}"
+    expect_exit 0
+    expect_log '^SUBCOMMANDS:'
+    for command in generate html collect check schedules; do
+      expect_log "^  ${command}( |\$)"
+    done
+  done
+  expect_nothing_written
+}
+
+jt_row U3 "collect with no jamf-cli exits 1, not 0"
+row_U3() {
+  jt_new U3
+  jt_run collect --profile "${JT_PROFILE}"
+  expect_exit 1
+  expect_log 'jamf-cli not found'
+  expect_no_log '\[ok\] collect complete'
+}
+
+jt_row U4 "latest_copy: a run that wrote a workbook replaces the copy; html and a refused config do not"
+row_U4() {
+  jt_new U4
+  jt_stage_base
+  jt_config "output:\n  timestamp_outputs: false\n  latest_copy: true"
+  local copy="${WS}/Generated Reports/Latest/jamf_report_${JT_PROFILE}.xlsx"
+  W
+  expect_exit 0
+  expect_log 'latest copy written'
+  jt_remember "${copy}"
+  # The copy and its source are the same bytes until now: a re-copy would not show.
+  print -rn -- 'x' >>"${WS}/Generated Reports/jamf_report_${JT_PROFILE}.xlsx"
+  H
+  expect_exit 0
+  expect_unchanged "${copy}"
+  print -- "jamf_cli: broken" >"${WS}/config.yaml"
+  W
+  expect_exit 1
+  expect_log 'config\.yaml'
+  expect_unchanged "${copy}"
+  # The workbook's "Generated" time has to differ, or the last comparison shows nothing.
+  sleep 1
+  jt_config "output:\n  timestamp_outputs: false\n  latest_copy: true"
+  W
+  expect_exit 0
+  cmp -s -- "${copy}" "${WS}/Generated Reports/jamf_report_${JT_PROFILE}.xlsx" ||
+    jt_fail "the Latest copy was not replaced by the newer workbook"
+}
+
+jt_row U5 "a scheduled run that fails exits 1, records its cause and tries one failure card"
+row_U5() {
+  jt_new U5
+  jt_stage_automation
+  # A closed local port: nothing leaves the Mac, and the failed send is the evidence of the post.
+  jt_config "output:\n  timestamp_outputs: false\nnotify:\n  enabled: true\n  url: https://127.0.0.1:9/hook"
+  jt_run --scheduled-run --profile "${JT_PROFILE}" --mode snapshot-only
+  expect_exit 1
+  local tries
+  tries="$(grep -c 'failure webhook notification failed.*could not reach' "${ROW_LOG}")"
+  [[ "${tries}" == 1 ]] || jt_fail "${tries} failure card attempts, expected 1"
+  jt_attention_text | grep -Eq '"failure_cause" *: *"jamfCLIMissing"' ||
+    jt_fail "the run's status does not record the cause"
 }
