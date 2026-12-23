@@ -31,7 +31,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 - **Old names.** After each collect, the app removes the details listed above from older
   snapshots, newest first, until all are done. No copy is kept. It does not reach Time Machine,
   a sync provider's version history or other backups. It never runs by itself on a shared
-  workspace.
+  workspace. It also removes nothing while another workspace that uses the same data folder has
+  `jamf_cli.keep_account_names: true` in its `config.yaml`. No log line says so. Config Doctor
+  shows **Earlier snapshots may still hold account names**.
 - **Old secrets.** The first collect also removes secrets from old run logs and old
   `config.yaml` backup copies, which releases before 2.10 could leave there. `config.yaml`
   itself is not touched.
@@ -126,8 +128,9 @@ rc=$?
 jr generate --profile my-tenant
 ```
 
-In a Jamf policy, a 7 shows as a failed policy with a `[partial]` line in its log. To count
-partial as success, turn 7 into 0 in your script.
+In a Jamf policy, a 7 from `collect` or `generate` shows as a failed policy with a `[partial]`
+line in its log. To count partial as success for those two, turn 7 into 0 in your script. Do not
+do that for `backup`: its 7 can be jamf-cli's partial export, which the app records as Failed.
 
 ## What changed in reports and workbooks
 
@@ -226,7 +229,10 @@ types run only if the Mac wakes within 15 minutes of their time. To start on a s
 set a wake time with `pmset`.
 
 **Backups.** A backup that fails posts the failure card and exits with jamf-cli's code, or 1
-when the app stopped it itself. A backup that saves only part is Partial. A backup that keeps
+when the app stopped it itself. When jamf-cli reports its own export as partial (exit 7), the
+backup is Failed: the files it returned are kept, but it is no restore point. A backup whose Jamf
+Protect part falls short beside a stored Jamf Pro backup, or whose Jamf Pro part waits for your
+answer, is Partial. A backup that keeps
 nothing by your own choice is recorded as skipped. A scheduled backup that keeps nothing because
 a choice is still waiting in the app is Partial and posts the failure card. The app keeps the
 newest 10 scheduled backups; on shared storage it deletes only the ones this Mac made. Backups
