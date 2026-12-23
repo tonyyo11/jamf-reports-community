@@ -230,6 +230,23 @@ output, logs and webhook cards stay in English.
 **Partial runs.** A run ends as OK, Partial, Failed or Skipped. Partial means something did
 not arrive, and what did arrive is written. A collect where nothing arrives is Failed.
 
+**"Could not be read".** This means the file or its folder is there, but the app could not open
+it or make sense of it. It is not the same as "not collected yet".
+
+- **Patch Compliance** and **OS Updates** show a card, "Patch status could not be read" or
+  "Update status could not be read", with the command that collects it again.
+- **Devices** says which inventory could not be read, and why. It does not show an older file in its place.
+- In a report, what comes from that file is left out or marked as not read, and the run log says
+  so. An HTML or PDF report written without a source it could not read ends with exit 7. The
+  Generate sheet and the webhook card name each missing source.
+- A data file a report could not read also raises a **Needs attention** item.
+
+To fix it, collect again. If it still happens, check that the data folder holds an ordinary folder
+for that data, with a file this Mac can open. A leftover link or file under an old folder name
+(such as `computers-list`, `patch_status` or `audit-findings`) is ignored when the current folder
+has data, and you can delete it. A link or a file in place of the current folder (`computers`,
+`patch-status`, `audit`) is never ignored.
+
 **Failed scheduled runs.** Run History records the failure. If the profile has a `notify`
 webhook, a failure card is posted to it. The app also reports schedules that are overdue.
 
