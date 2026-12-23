@@ -96,7 +96,7 @@ extension ReportEngine {
                     kind: kind, exitCode: exitCode, data: data,
                     sawForbidden: watcher.sawForbidden,
                     sawKeychainLocked: watcher.sawKeychainLocked,
-                    sawUnreachable: watcher.sawUnreachableServer,
+                    stderrSignals: watcher.connection,
                     exit4MayBeNotSetUp: false, useCachedData: useCachedData,
                     dataDir: dataDir, stateStore: stateStore, collectStart: collectStart,
                     onLine: onLine))

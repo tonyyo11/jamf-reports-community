@@ -190,7 +190,7 @@ final class RunFailureCauseTests: XCTestCase {
             RunFailureCause.allCases.map(\.rawValue),
             ["signInRejected", "permissionDenied", "timedOut", "keychainLocked",
              "jamfCLIMissing", "jamfCLITooOld", "configUnreadable", "folderRefused",
-             "diskFull"])
+             "diskFull", "serverUnreachable"])
         XCTAssertEqual(
             RunFailureCause(error: CLIBridgeError.notEnoughSpace(free: 1, need: 2)), .diskFull)
     }

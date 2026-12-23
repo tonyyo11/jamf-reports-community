@@ -82,6 +82,16 @@ struct JamfReportsCLI: AsyncParsableCommand {
         return "error: jamf-reports runs as the logged-in user, not root. From a Jamf policy, "
             + "run it with: launchctl asuser <uid> sudo -H -u <user> jamf-reports …"
     }
+
+    /// Writes the root refusal and returns the status to exit with; nil when the run may go on.
+    static func refuseRoot(
+        effectiveUID: uid_t, arguments: [String], write: (String) -> Void = { fputs($0, stderr) }
+    ) -> Int32? {
+        guard let refusal = rootRefusal(effectiveUID: effectiveUID, arguments: arguments)
+        else { return nil }
+        write(refusal + "\n")
+        return 1
+    }
 }
 
 /// The mask for what one `check` run prints, since the output is pasted into issues and kept in

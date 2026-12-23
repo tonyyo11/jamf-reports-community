@@ -60,7 +60,7 @@ extension ReportEngine {
                     FailureCause.classify(
                         exitCode: $0.0, stdout: $0.1,
                         sawKeychainLockedOnStderr: stderr.sawKeychainLocked,
-                        sawUnreachableOnStderr: stderr.sawUnreachableServer).label
+                        stderrSignals: stderr.connection).label
                 } ?? "launch failed"
             }
         }

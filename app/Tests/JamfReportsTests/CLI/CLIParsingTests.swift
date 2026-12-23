@@ -273,6 +273,28 @@ final class RootGuardTests: XCTestCase {
         for args in [["--tick"], ["collect"], []] { XCTAssertNil(refusal(501, args), "\(args)") }
     }
 
+    /// The upgrade page tells admins that a run started as root exits 1 and names the fix.
+    func testARefusedRootRunExitsOneAndNamesTheFix() throws {
+        var written = ""
+        let status = JamfReportsCLI.refuseRoot(
+            effectiveUID: 0, arguments: ["jamf-reports", "collect"]) { written += $0 }
+
+        XCTAssertEqual(status, 1)
+        XCTAssertEqual(
+            written,
+            "error: jamf-reports runs as the logged-in user, not root. From a Jamf policy, "
+                + "run it with: launchctl asuser <uid> sudo -H -u <user> jamf-reports …\n")
+        XCTAssertNil(JamfReportsCLI.refuseRoot(
+            effectiveUID: 501, arguments: ["jamf-reports", "collect"]) { written += $0 })
+
+        // The entry point exits with that status; a process cannot be run as root here.
+        let entry = URL(fileURLWithPath: #filePath)
+            .appendingPathComponent("../../../../Sources/JamfReports/App/HeadlessRun.swift")
+            .standardized
+        let source = try String(contentsOf: entry, encoding: .utf8)
+        XCTAssertNotNil(source.firstMatch(of: /refuseRoot\([^{]*\{\s*exit\(status\)\s*\}/))
+    }
+
     func testOnlyASubcommandOtherThanVerifyRegistersTheBackgroundItem() {
         for arg in JamfReportsCLI.subcommandNames where arg != "verify" {
             XCTAssertTrue(JamfReportsCLI.registersBackgroundItem(arg), arg)

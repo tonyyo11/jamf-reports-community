@@ -90,7 +90,7 @@ extension ReportEngine {
         let page: Data
         let sawForbidden: Bool
         var sawKeychainLocked = false
-        var sawUnreachable = false
+        var stderrSignals = ConnectionSignals()
 
         /// jamf-cli stopped before collecting anything: an unknown profile, missing
         /// credentials or a product clash exits 1 or 2 and leaves the page empty.
@@ -156,7 +156,7 @@ extension ReportEngine {
                 kind: kind, exitCode: exitCode, data: stdout,
                 sawForbidden: attempt.sawForbidden,
                 sawKeychainLocked: attempt.sawKeychainLocked,
-                sawUnreachable: attempt.sawUnreachable,
+                stderrSignals: attempt.stderrSignals,
                 useCachedData: useCachedData, dataDir: dataDir,
                 stateStore: stateStore, collectStart: collectStart, onLine: onLine
             )
@@ -215,7 +215,7 @@ extension ReportEngine {
             page: (try? Data(contentsOf: staging)) ?? Data(),
             sawForbidden: stderrWatcher.sawForbidden,
             sawKeychainLocked: stderrWatcher.sawKeychainLocked,
-            sawUnreachable: stderrWatcher.sawUnreachableServer
+            stderrSignals: stderrWatcher.connection
         )
     }
 }

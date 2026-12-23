@@ -561,9 +561,9 @@ private func scheduledRunSingleBody(
             return 0
         }
         // Decided here, where the card is sent, so the card names a retry only when there is one.
-        func noteRetry(_ cause: RunFailureCause?, exit: Int32?, serverUnreachable: Bool = false) {
-            guard triesBackupAgain, RunFailureCause.backupRetryCouldHelp(
-                cause, exit: exit, serverUnreachable: serverUnreachable) else { return }
+        func noteRetry(_ cause: RunFailureCause?, exit: Int32?) {
+            guard triesBackupAgain,
+                  RunFailureCause.backupRetryCouldHelp(cause, exit: exit) else { return }
             progress.backupRetryAt = BackupRetry.time(
                 failedAt: Date(), startedAt: progress.scheduleStart)
         }
@@ -615,7 +615,7 @@ private func scheduledRunSingleBody(
             // never blocks the exit path.
             // A run that kept nothing for want of an answer exits 0, and is told the same way.
             if exit != 0 {
-                noteRetry(run.cause, exit: exit, serverUnreachable: run.serverUnreachable)
+                noteRetry(run.cause, exit: exit)
             }
             if let failureDetail = failureDetail ?? run.nothingKeptReason {
                 await ScheduledRunSignals.notifyScheduledRunFailure(
@@ -1532,10 +1532,9 @@ package func runJamfReports() async {
 
     // Every entry resolves the workspace root and AppSupport for the running user, so root would
     // write under /var/root. After the re-exec so the re-executed process is checked too.
-    if let refusal = JamfReportsCLI.rootRefusal(
+    if let status = JamfReportsCLI.refuseRoot(
         effectiveUID: geteuid(), arguments: CommandLine.arguments) {
-        fputs(refusal + "\n", stderr)
-        exit(1)
+        exit(status)
     }
 
     // Install uncaught-exception handler before any UI or CLI work. Crash logs land at

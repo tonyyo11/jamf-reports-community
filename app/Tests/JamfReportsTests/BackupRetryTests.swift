@@ -73,19 +73,19 @@ final class BackupRetryTests: XCTestCase {
         let retried = RunFailureCause.allCases.filter {
             RunFailureCause.backupRetryCouldHelp($0, exit: 1)
         }
-        XCTAssertEqual(retried, [.timedOut, .keychainLocked])
+        XCTAssertEqual(retried, [.timedOut, .keychainLocked, .serverUnreachable])
         // The exit code alone says too little: 3 is a rejected sign-in or a server not reached.
         for exit: Int32? in [0, 1, 2, 3, 4, 5, 6, 7, 8, nil] {
             XCTAssertFalse(
                 RunFailureCause.backupRetryCouldHelp(nil, exit: exit), "\(String(describing: exit))")
         }
         for exit: Int32 in [1, 3] {
-            XCTAssertTrue(
-                RunFailureCause.backupRetryCouldHelp(nil, exit: exit, serverUnreachable: true))
+            XCTAssertTrue(RunFailureCause.backupRetryCouldHelp(.serverUnreachable, exit: exit))
         }
-        XCTAssertFalse(
-            RunFailureCause.backupRetryCouldHelp(.keychainLocked, exit: 7, serverUnreachable: true),
-            "a partial export was kept")
+        for cause: RunFailureCause in [.keychainLocked, .serverUnreachable] {
+            XCTAssertFalse(
+                RunFailureCause.backupRetryCouldHelp(cause, exit: 7), "a partial export was kept")
+        }
     }
 
     func testTheRetryIsAnHourAfterTheFailureAndNeverOnAnotherDay() {
@@ -324,6 +324,34 @@ final class BackupRetryTests: XCTestCase {
         XCTAssertFalse(FailureCause.mentionsUnreachableServer(Captured.rejectedSignIn))
     }
 
+    /// 1.40.0's backup exits 1, not 3, for a server it cannot reach.
+    func testAnyFailedBackupWhoseTextSaysOutageRecordsTheOutage() {
+        func cause(_ exit: Int32, outage: Bool) -> RunFailureCause? {
+            CLIBridge.BackupRun(exit: exit, folder: nil, outage: outage).cause
+        }
+        XCTAssertEqual(cause(1, outage: true), .serverUnreachable)
+        XCTAssertEqual(cause(3, outage: true), .serverUnreachable)
+        XCTAssertNil(cause(7, outage: true), "a partial export reached the server")
+        XCTAssertNil(cause(0, outage: true))
+        XCTAssertNil(cause(1, outage: false))
+    }
+
+    /// 1.40.0's backup exits 1 for a refused sign-in too, and says which.
+    func testARefusedSignInIsNamedOnlyFromJamfCLIsOwnReport() {
+        var named = ConnectionSignals()
+        named.read(#"exported policy "Unauthorized USB""#)
+        XCTAssertFalse(named.reportedRefusal, "a name it lists is no refusal")
+        named.read(Captured.rejectedSignIn)
+        XCTAssertTrue(named.reportedRefusal)
+
+        func cause(_ exit: Int32) -> RunFailureCause? {
+            CLIBridge.BackupRun(exit: exit, folder: nil, refusedSignIn: true).cause
+        }
+        XCTAssertEqual(cause(1), .signInRejected)
+        XCTAssertNil(cause(7), "a partial export signed in")
+        XCTAssertNil(cause(0))
+    }
+
     // MARK: - Whole runs, with a script in jamf-cli's place
 
     /// Runs `schedule` with jamf-cli replaced by a script that says `text` and exits `code`; for
@@ -374,6 +402,8 @@ final class BackupRetryTests: XCTestCase {
         XCTAssertEqual(refused.exitCode, 1)
         XCTAssertNil(refused.backupRetry)
         XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertTrue(
+            WebhookCapture.posted[0].contains("sign-in was rejected"), WebhookCapture.posted[0])
         XCTAssertFalse(WebhookCapture.posted[0].contains("tried once more"))
     }
 
