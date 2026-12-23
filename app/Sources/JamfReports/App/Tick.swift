@@ -412,9 +412,10 @@ enum TickLoop {
             } catch {
                 state = before
                 failed = true
-                let lead = "skipped \(label): its start could not be recorded"
-                reportTickError(stateWriteFailure(lead, error))
-                recordFailure(run.schedule, stateWriteFailure(lead, error, forRecord: true))
+                let text = stateWriteFailure(
+                    "skipped \(label): its start could not be recorded", error)
+                reportTickError(text.log)
+                recordFailure(run.schedule, text.record)
                 continue
             }
             // The start is on disk, so the request is honoured. Cleared before the
@@ -440,8 +441,10 @@ enum TickLoop {
             if scheduled, continuing {
                 if splitChanged || outcomesChanged {
                     do { try save(state) } catch {
-                        AppLogger.schedule.warning(
-                            "tick: \(label, privacy: .private) split collect not recorded")
+                        AppLogger.schedule.warning("""
+                            tick: \(label, privacy: .private) split collect not recorded: \
+                            \(error.englishDescription, privacy: .private)
+                            """)
                     }
                 }
             } else if scheduled, outcome.endsRetries {
@@ -450,9 +453,10 @@ enum TickLoop {
                     try save(state)
                 } catch {
                     failed = true
-                    let lead = "\(label) succeeded, but the success could not be recorded"
-                    reportTickError(stateWriteFailure(lead, error))
-                    recordFailure(run.schedule, stateWriteFailure(lead, error, forRecord: true))
+                    let text = stateWriteFailure(
+                        "\(label) succeeded, but the success could not be recorded", error)
+                    reportTickError(text.log)
+                    recordFailure(run.schedule, text.record)
                 }
             } else if scheduled {
                 let verdictChanged = state.noteRetry(label, couldHelp: outcome.retryCouldHelp)
@@ -460,8 +464,10 @@ enum TickLoop {
                 // a retry runs every profile.
                 if verdictChanged || outcomesChanged || splitChanged {
                     do { try save(state) } catch {
-                        AppLogger.schedule.warning(
-                            "tick: \(label, privacy: .private) retry verdict not recorded")
+                        AppLogger.schedule.warning("""
+                            tick: \(label, privacy: .private) retry verdict not recorded: \
+                            \(error.englishDescription, privacy: .private)
+                            """)
                     }
                 }
             }
@@ -595,11 +601,11 @@ final class TickFailureLog {
 /// Macs can read, and Foundation's description of a failed write can name a folder of this Mac's,
 /// so the record gets the error's domain and code; stderr and the unified log keep the description.
 private func stateWriteFailure(
-    _ lead: String, _ error: Error, forRecord: Bool = false
-) -> String {
+    _ lead: String, _ error: Error
+) -> (log: String, record: String) {
     let ns = error as NSError
-    let cause = forRecord ? " (\(ns.domain) \(ns.code))" : ": \(error.englishDescription)"
-    return "\(lead) — could not write tick-state.json\(cause)"
+    let what = "\(lead) — could not write tick-state.json"
+    return ("\(what): \(error.englishDescription)", "\(what) (\(ns.domain) \(ns.code))")
 }
 
 /// stderr reaches only a Run now caller that streams the tick's output; the bundled
