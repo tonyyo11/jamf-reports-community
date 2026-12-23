@@ -893,6 +893,7 @@ versions in this repository map to git tags.
 - When this Mac cannot read its record of the shared settings it accepted, a scheduled run now says so once, in plain words, and Needs attention lists it, instead of one "changed" line for each setting. Every shared setting still uses its safe value except which Jamf product the workspace uses, which follows config.yaml, and the item clears when the record reads again.
 - Confirming one setting in Config Doctor no longer also accepts another setting this Mac had no record of yet, at a value the list did not show. The other setting is recorded when the app next looks at the workspace, and is listed first when it needs your answer.
 - While this Mac cannot save its first record of a shared workspace's settings, every part of the app now holds the same safe values, not only the run that tried to save it: the reports folder, logo, history file, Jamf product and Jamf Protect login no longer follow the shared file in the meantime, and a source turned off in config.yaml stays off. When the record can be saved in the same session, it is the one from the first look, so a change another Mac made in between is listed in Config Doctor.
+- Stop treating a workspace as shared no longer deletes a record that a scheduled run or another copy of the app saved in the same moment: that record stays, and you are asked to check again. A record that cannot be put back is kept under a name the daily clean-up never removes.
 
 ## [2.12.0] - 2026-11-23
 

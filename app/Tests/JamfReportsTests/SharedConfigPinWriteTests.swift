@@ -385,21 +385,66 @@ final class SharedConfigPinWriteTests: XCTestCase {
             "the pin is kept under a recovered name: \(listing)")
     }
 
-    /// A look that pins the workspace between the move and the marker is not overwritten by the
-    /// marker: the stop does not start and the pin this Mac held comes back.
-    func testAStopDoesNotStartWhenAPinAppearsBeforeTheMarker() throws {
-        // The pin held is the one shown, so the stop would go through if the marker replaced the
-        // look's pin; it must stop at the marker instead, and the held pin comes back.
+    /// A pin another process saves after the marker was read, just before it is removed, is not
+    /// deleted unread: it stands, and the stop says the pin changed.
+    func testAPinSavedJustBeforeTheMarkerIsRemovedSurvivesAndIsSaid() throws {
         let shown = try firstPin()
         try save(shown)
-        var intruder = shown
-        intruder.notifyDetail = "intruder"
+        var newer = shown
+        newer.notifyDetail = "newer"
         let url = try pinURL()
         XCTAssertThrowsError(try SharedConfigPin.removePin(
-            at: url, ifEqualTo: shown, beforeMarker: { try? self.save(intruder) })
+            at: url, ifEqualTo: shown, beforeRemoval: { try? self.save(newer) })
+        ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .changedSinceShown) }
+        XCTAssertEqual(stored()?.notifyDetail, "newer")
+        XCTAssertEqual(try folderListing(), [url.lastPathComponent], "no aside is left")
+    }
+
+    /// A newer pin that cannot go back leaves the older one at the name, never no pin.
+    func testTheOlderPinStandsWhenTheNewerOneCannotGoBack() throws {
+        let older = try firstPin()
+        let url = try pinURL()
+        let aside = appSupport.appendingPathComponent("aside")
+        try save(older)
+        try fileManager.moveItem(at: url, to: aside)
+        try SharedConfigPin.putBackNewer(
+            appSupport.appendingPathComponent("gone"), orOlder: aside, at: url)
+        XCTAssertEqual(stored(), older)
+    }
+
+    /// When neither can go back the name gets the marker, since no entry reads as no pin.
+    func testANameNoPinCanGoBackToHoldsTheWorkspace() throws {
+        XCTAssertThrowsError(try SharedConfigPin.putBackNewer(
+            appSupport.appendingPathComponent("gone"),
+            orOlder: appSupport.appendingPathComponent("gone-too"), at: pinURL())
+        ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .pinNotRestored) }
+        guard case .unreadable = SharedConfigPin.read(profile: profile, appSupport: appSupport)
+        else { return XCTFail("the name must not read as no pin") }
+    }
+
+    /// A marker another process removed is said as a change, and the pin goes back.
+    func testAMarkerThatIsGoneJustBeforeTheRemovalPutsThePinBack() throws {
+        let shown = try firstPin()
+        try save(shown)
+        let url = try pinURL()
+        XCTAssertThrowsError(try SharedConfigPin.removePin(
+            at: url, ifEqualTo: shown,
+            beforeRemoval: { try? self.fileManager.removeItem(at: url) })
         ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .changedSinceShown) }
         XCTAssertEqual(stored(), shown)
-        XCTAssertEqual(try folderListing(), [url.lastPathComponent])
+    }
+
+    /// What stands at the name just before the removal and is no pin does not end the stop
+    /// either: the pin this Mac held goes back.
+    func testBytesThatAreNoPinJustBeforeTheRemovalPutThePinBack() throws {
+        let shown = try firstPin()
+        try save(shown)
+        let url = try pinURL()
+        XCTAssertThrowsError(try SharedConfigPin.removePin(
+            at: url, ifEqualTo: shown,
+            beforeRemoval: { try? Data("not a pin".utf8).write(to: url) })
+        ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .changedSinceShown) }
+        XCTAssertEqual(stored(), shown)
     }
 
     /// A rename keeps the pin's old modification time, which another process's staging sweep

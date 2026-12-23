@@ -55,6 +55,14 @@ enum AtomicInstall {
         guard rename(staged.path, final.path) == 0 else { throw posixError() }
     }
 
+    /// Trades the entries at `a` and `b` in one step, so neither name is ever empty; nothing
+    /// changes when it throws (`ENOENT` when one is missing).
+    /// shortcut: a volume without `RENAME_SWAP` throws `ENOTSUP`; add a fallback when a caller
+    /// works outside this Mac's Application Support folder.
+    static func exchange(_ a: URL, _ b: URL) throws {
+        guard renamex_np(a.path, b.path, UInt32(RENAME_SWAP)) == 0 else { throw posixError() }
+    }
+
     /// Folders `write` has already swept in this process: a crash leftover is from an earlier
     /// run, so one sweep per folder is enough and a busy writer does not list it every time.
     private static let sweptFolders = OSAllocatedUnfairLock(initialState: Set<String>())
