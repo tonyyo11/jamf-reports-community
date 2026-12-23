@@ -518,6 +518,15 @@ final class CardSaveStatusTests: XCTestCase {
         XCTAssertLessThan(stop.lowerBound, post.lowerBound, "the stop comes before the form is read")
     }
 
+    /// The form is read again from the file, so a line about the values it held before (another
+    /// profile's visit, or an edit the reload replaced) does not stand beside the new ones.
+    func testTheCardsReloadDropsWhatItSaidAboutTheFormItReplaces() throws {
+        let load = try body(
+            of: "private func loadNotifyConfig()", in: try code("NotificationsCard.swift"))
+        XCTAssertTrue(load.contains("notifySaveNote = nil"))
+        XCTAssertTrue(load.contains("notifyTestResult = nil"))
+    }
+
     // MARK: Source text
 
     private func code(_ file: String) throws -> String {

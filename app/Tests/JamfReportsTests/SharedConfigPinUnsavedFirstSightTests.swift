@@ -18,7 +18,9 @@ final class SharedConfigPinUnsavedFirstSightTests: XCTestCase {
         root = fileManager.temporaryDirectory
             .appendingPathComponent("jrc-pinunsaved-\(UUID().uuidString)", isDirectory: true)
         workspace = root.appendingPathComponent(profile, isDirectory: true)
-        appSupport = root.appendingPathComponent(".app-support", isDirectory: true)
+        // Not `.app-support`: that is the app's own folder under a test root, and any call to
+        // `AppSupport.directory()` sets its mode again, which undoes a lock on it.
+        appSupport = root.appendingPathComponent("support", isDirectory: true)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         let root = root!
         addTeardownBlock {
