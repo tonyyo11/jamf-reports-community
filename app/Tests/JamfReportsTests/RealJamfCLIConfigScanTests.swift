@@ -1,7 +1,7 @@
 import XCTest
 
 /// jamf-cli's config file holds a Mac's credentials-adjacent settings, and a test must never read
-/// it: every caller takes `ProfileService.defaultConfigFileURL`, which is nil in a test process.
+/// it: every caller takes `ProfileService.defaultConfigFileURL`, nil in a test process.
 /// The one place that builds the real path is `ProfileService`, which names it twice, in
 /// `jamfCLIConfigFileURL` and in `defaultConfigFileURL`. A caller that names `jamfCLIConfigFileURL()`
 /// itself, or spells the path out, reads the real file in a test, and fails here: take

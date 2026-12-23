@@ -72,7 +72,8 @@ final class TrendsChartExportTests: XCTestCase {
         _ left: NSBitmapImageRep, _ right: NSBitmapImageRep, by step: Int = 8
     ) throws -> Int {
         let count = left.bytesPerRow * left.pixelsHigh
-        guard left.bitsPerSample == 8, right.bitsPerSample == 8, left.pixelsWide == right.pixelsWide,
+        guard left.bitsPerSample == 8, right.bitsPerSample == 8,
+              left.pixelsWide == right.pixelsWide,
               count == right.bytesPerRow * right.pixelsHigh else {
             XCTFail("the two renders are not the same size at 8 bits a channel")
             return Int.max
