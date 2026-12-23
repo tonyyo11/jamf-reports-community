@@ -440,6 +440,45 @@ final class NullListSnapshotReaderTests: NullListSnapshotCase {
                     + "The newest computers snapshot holds null instead of a list"),
             "\(null.1)")
     }
+
+    // MARK: - Sheets that skip on a `null` computers file
+
+    /// With no Apple enrollment list beside it, a newest computers file that holds `null` skips
+    /// the Management Health sheet with a warning that names the file, as a list that is not a
+    /// list does. It is not an empty fleet and not a sheet of zeros.
+    func testManagementHealthSkipsWithAWarningOnANullComputersFile() throws {
+        try save("computers", "null")
+        let lines = CSVLines()
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook(),
+            onLine: { lines.append($0.text) }, now: Date())
+        XCTAssertThrowsError(try dash.writeManagementHealth()) { error in
+            XCTAssertTrue(error is SheetSkippable, "\(error)")
+        }
+        XCTAssertNil(dash.workbook.sheet(named: "Management Health"))
+        XCTAssertTrue(
+            lines.all.contains {
+                $0.hasPrefix("[warn] Management Health: the computers snapshot could not be read")
+            }, "\(lines.all)")
+    }
+
+    /// The newest of two days' computers files holds `null`: Fleet Drift says the file could not
+    /// be read, rather than "not collected" or a drift against no Macs.
+    func testFleetDriftSaysANullNewestComputersFileCouldNotBeRead() throws {
+        try save("computers", #"[{"id": "1", "general": {"name": "Mac-1"}}]"#,
+                 stamp: "20261130T060000")
+        try save("computers", "null", stamp: "20261201T060000")
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook(),
+            now: Date())
+        XCTAssertThrowsError(try dash.writeFleetDrift()) { error in
+            guard case CoreDashboardError.nothingToShow(let text) = error else {
+                return XCTFail("not a read that failed: \(error)")
+            }
+            XCTAssertTrue(text.contains("could not be read"), text)
+        }
+        XCTAssertNil(dash.workbook.sheet(named: "Fleet Drift"))
+    }
 }
 
 private final class CSVLines: @unchecked Sendable {

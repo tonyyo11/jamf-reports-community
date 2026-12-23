@@ -98,6 +98,36 @@ final class UnreadableAuditExitTests: AuditRunTestCase {
         }
     }
 
+    /// A PDF export builds the same sections, so an audit it could not read ends it partial with
+    /// the file written, as the HTML report does. A clean `[]` and one never collected end clean.
+    func testAPDFExportEndsPartialForAnAuditItCouldNotRead() async throws {
+        func pdfExit(_ fixture: Workspace) async throws -> (exit: Int32, lines: [String]) {
+            let lines = Lines()
+            let out = fixture.workspace.appendingPathComponent("audit-report.pdf")
+            let exit = try await CLIBridge().generatePDF(
+                profile: Self.profile, outFile: out.path, onLine: lines.add)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: out.path), "\(lines.all)")
+            return (exit, lines.all)
+        }
+        try await withWorkspace { fixture in
+            try fixture.save("audit", "null")
+            let (exit, lines) = try await pdfExit(fixture)
+            XCTAssertEqual(exit, CLIBridge.exitCodePartialFailure, "\(lines)")
+            XCTAssertTrue(
+                lines.contains {
+                    $0.hasPrefix("[partial] PDF report written")
+                        && $0.contains("the audit snapshot")
+                }, "\(lines)")
+        }
+        for text in ["[]", nil] {
+            try await withWorkspace { fixture in
+                if let text { try fixture.save("audit", text) }
+                let (exit, lines) = try await pdfExit(fixture)
+                XCTAssertEqual(exit, 0, "\(text ?? "none collected"): \(lines)")
+            }
+        }
+    }
+
     /// The included CLI's `html` command ends the run record partial, which is exit 7.
     func testTheHtmlCommandRecordsAPartialRunForAnUnreadableAudit() async throws {
         for (text, expected) in [("null", RunOutcome.partial), ("[]", .ok)] {
