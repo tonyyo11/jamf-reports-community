@@ -353,6 +353,20 @@ final class RefusedSectionOmissionTests: XCTestCase {
         XCTAssertLessThan(size.lowerBound, other.lowerBound, text)
     }
 
+    /// The lines that fired were measured without the refused snapshot, so it is named beside them
+    /// too, not only when nothing else needs attention.
+    func testNeedsAttentionNamesARefusalBesideTheLinesThatFired() throws {
+        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        var inputs = report.loadInputs(for: [])
+        BoundedFile.noteOtherRefusal(kind: "patch-status", reason: BoundedFile.notAListReason)
+        inputs.binaryMissingCount = 2
+        let block = report.buildNeedsAttention(inputs, shown: [])
+        XCTAssertTrue(block.contains("Jamf binary"), block)
+        XCTAssertTrue(
+            block.contains("Left out of this report: the patch-status snapshot was not read"),
+            block)
+    }
+
     /// With nothing refused the line is what it was.
     func testNeedsAttentionClearLineIsUnchangedWhenNothingWasRefused() async throws {
         let report = try await html(refusing: [])

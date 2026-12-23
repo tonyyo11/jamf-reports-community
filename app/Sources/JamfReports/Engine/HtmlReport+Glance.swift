@@ -464,12 +464,17 @@ extension HtmlReport {
                 + f.escapeHTML(Self.attentionClearSentence(
                     inputs.fleet, notRead: BoundedFile.refusalSummary)) + "</p>"
         } else {
-            let lis = items.map { item -> String in
+            var lis = items.map { item -> String in
                 let text = f.escapeHTML(item.text)
                 guard let anchor = item.anchor else { return "<li>\(text)</li>" }
                 return "<li><a href=\"#\(f.escapeHTML(anchor))\">\(text)</a></li>"
-            }.joined(separator: "\n")
-            body = "<ul class=\"attention-list\">\n\(lis)\n</ul>"
+            }
+            // A snapshot the run refused is named beside the lines that fired, not only when
+            // nothing else needs attention: those lines were measured without it.
+            if let notRead = BoundedFile.refusalSummary {
+                lis.append("<li>\(f.escapeHTML("Left out of this report: \(notRead)."))</li>")
+            }
+            body = "<ul class=\"attention-list\">\n\(lis.joined(separator: "\n"))\n</ul>"
         }
         return """
         <section class="summary-block" id="needs-attention">
