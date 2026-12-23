@@ -80,7 +80,8 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
         }
     }
 
-    /// Built from jamf-cli 1.40.0's format strings (auth.go), not captured: no answer came back.
+    /// "token exchange request failed" is transport-only: no answer came back. Built from
+    /// jamf-cli 1.40.0's format strings (internal/auth/auth.go), not captured.
     func testATokenExchangeWithNoAnswerIsAnOutage() throws {
         let url = #"Post "https://jamf.example.com/api/oauth/token": "#
         for line in [
@@ -97,7 +98,8 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
         }
     }
 
-    /// Built from jamfprotect-go-sdk 0.12.0's format strings, not captured: no answer came back.
+    /// Built from jamfprotect-go-sdk 0.12.0's format strings (internal/client/auth.go), not
+    /// captured: no answer came back.
     func testAProtectTokenRequestWithNoAnswerIsAnOutage() {
         let said = ConnectionSignals().reading(
             "Error: jamfprotect: authentication failed: requesting token: Post "
@@ -153,7 +155,8 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
         XCTAssertFalse(ConnectionSignals().reading("exported " + answered).rejectedSignIn)
     }
 
-    /// What jamf-cli prints for a refused exchange stays a refused sign-in.
+    /// "token exchange failed" is the refusal: an answer came back. Built from jamf-cli 1.40.0's
+    /// format strings (internal/auth/auth.go), not captured.
     func testARefusedExchangeStaysARefusal() throws {
         for line in [
             "OAuth2 token exchange failed: invalid client credentials, verify your client-id",
