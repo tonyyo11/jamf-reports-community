@@ -232,7 +232,8 @@ struct ExtensionAttributeService: Sendable {
            FileManager.default.fileExists(atPath: resultsURL.path) {
             if let data = BoundedFile.readSnapshotLogged(resultsURL) {
                 let decoded = EAResultRow.decodeSnapshot(data)
-                if let rows = decoded.rows {
+                // A cut-off file is part of the fleet: no coverage figure comes from it.
+                if let rows = decoded.rows, !EAResultRow.isSalvageReason(decoded.reason) {
                     results = rows
                     if sourceFile == nil {
                         sourceFile = resultsURL

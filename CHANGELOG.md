@@ -1006,6 +1006,7 @@ versions in this repository map to git tags.
 - When the newest daily summary cannot be read, the HTML report now says so and counts from the current snapshots, instead of stating an older day's stale and P0 figures or saying no collect had written a summary.
 - A SOFA feed cache that cannot be read is now named in the HTML report, instead of being reported as not cached.
 - The mSCP Compliance screen no longer counts compliance bands from a cut-off `ea-results` file; it says the results cannot be read.
+- The Extension Attributes screen no longer gives coverage figures from a cut-off `ea-results` file; it says the file is damaged.
 
 ## [2.12.0] - 2026-11-23
 
