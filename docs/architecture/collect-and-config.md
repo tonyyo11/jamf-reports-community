@@ -760,7 +760,10 @@ is its fixed English text (no path, link destination or system message). The sam
 `reportSizeRefusals`' `[warn]` carry it; the tab stays skipped, so the run is not `[partial]`,
 and `reportSizeRefusals` raises `AttentionCode.snapshotNotRead` ("Not read, so left out of
 reports: <kinds>"; cleared by a workbook run with none, as `snapshotTooLarge` is). The HTML
-appendix and the HTML loaders still name size only.
+appendix lists both kinds. A file that read but is no list is recorded alike by the HTML report's
+loader and the workbook's `loadLatestJSON` (`BoundedFile.notAListReason`, or `nullListReason` for
+a `null` in a kind of `emptyIsNeverNullKinds`), so an HTML run and a workbook run raise and clear
+the item together.
 **A `null` computers list (3.0).** The Jamf Pro computer list is captured printing `[]` for no Macs
 (`jamf-cli-json-shapes.md:21`, "An empty list"), so a saved `null` is a damaged file, never a fleet
 of no Macs. `ReportEngine.emptyIsNeverNullKinds` holds `computers` under each spelling the app
@@ -772,8 +775,10 @@ the HTML report's safety net and scope rows, the security score's inputs, the de
 and the DDM count, the site scope check and the inventory CSV. What an admin is told: Device
 Security State fails (`[fail] Device Security State: unexpected error: The newest computers
 snapshot holds null instead of a list`), so the run is `[partial]` and `generate` exits 7;
-Management Health logs a `[warn]` and is skipped, as for a refused file; Fleet Drift is skipped
-with the reason; the Devices tab names the file unreadable; the CSV export exits 1 with `[error]
+Management Health logs a `[warn]` and is skipped, or, with the enrollment list collected, is
+written from the safety net alone; Fleet Drift is skipped with the reason; the HTML report ends 0
+with one `[warn] the computers snapshot was not read: null where a list is expected`, its Mac
+sections say that file was not read (never "no computers snapshot"), and Needs attention names it; the Devices tab names the file unreadable; the CSV export exits 1 with `[error]
 inventory-csv failed: The newest computers snapshot holds null instead of a list` and writes no
 file; the change log stores the day as not compared (`undecodable`) instead of every Mac gone and
 back. The remaining readers (the score's secure-boot and OS factors, the check-in health fallback,

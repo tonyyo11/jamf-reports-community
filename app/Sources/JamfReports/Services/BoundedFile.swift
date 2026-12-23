@@ -309,6 +309,12 @@ enum BoundedFile {
 
     private static let otherRefusals = Mutex<[String: OtherRefusal]>([:])
 
+    /// The fixed reasons for a file that read but is no list of rows, so a report, the workbook
+    /// and the run log word one damaged file alike. `null` is damage only for a kind whose empty
+    /// answer is `[]` (`ReportEngine.emptyIsNeverNullKinds`).
+    static let notAListReason = "not a list of rows"
+    static let nullListReason = "null where a list is expected"
+
     /// Files a refusal of the newest snapshot of `kind` that the read itself does not carry: a
     /// kind folder the picker cannot use, or a file that is not a list of rows. `reason` is fixed
     /// English words, as `Failure.refusalReason` is. True when the kind had no refusal yet.

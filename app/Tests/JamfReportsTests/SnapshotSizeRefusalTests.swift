@@ -275,6 +275,34 @@ final class SnapshotSizeRefusalTests: XCTestCase {
         XCTAssertEqual(none.changes[.snapshotNotRead], .cleared)
     }
 
+    /// An HTML run and a workbook run read the same damaged computers file the same way: the
+    /// workbook run records it too, so its tabs run does not clear the item the HTML run raised
+    /// and open it again on the next.
+    func testADamagedComputersFileKeepsItsItemAcrossAnHTMLRunAndAWorkbookRun() throws {
+        let folder = data.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for (text, reason) in [("null", "null where a list is expected"),
+                               (#"[{"id": "#, "not a list of rows")] {
+            BoundedFile.resetSizeRefusals()
+            try Data(text.utf8).write(to: folder.appendingPathComponent(
+                "computers_20261219T080000.json"))
+            _ = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data).loadInputs(for: [])
+            XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.reason), [reason], text)
+
+            BoundedFile.resetSizeRefusals()
+            let core = CoreDashboard(config: ReportConfig(), dataDir: data, workbook: Workbook())
+            XCTAssertThrowsError(try core.loadLatestJSON(names: CoreDashboard.computersKinds))
+            let tabs = AttentionLog(profile: "refusal-test", usesAppRecord: false)
+            AttentionLog.$current.withValue(tabs) {
+                ReportEngine.reportSizeRefusals(artifact: "tabs") { _ in }
+            }
+            guard case .raised? = tabs.changes[.snapshotNotRead] else {
+                return XCTFail("\(text): the workbook run clears what the HTML run raised")
+            }
+            XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.reason), [reason], text)
+        }
+    }
+
     /// A sections or PDF run reads fewer snapshots than a tabs run, so one with no refusal
     /// cannot say the tabs' item is gone.
     func testAnArtifactThatClearsNothingLeavesBothItemsAlone() {

@@ -4299,7 +4299,8 @@ struct CoreDashboard: Sendable {
         return failure
     }
 
-    private func computersListError() -> (any Error)? {
+    /// The HTML report asks this too, so both artifacts give one answer for one file.
+    func computersListError() -> (any Error)? {
         let names = Self.computersKinds
         let unread = SnapshotUnreadableError(names: names)
         do {
@@ -4406,8 +4407,18 @@ struct CoreDashboard: Sendable {
             cache[url] = try? Self.parseSnapshot(data, kinds: names)
             return cache[url]
         }
-        // Not cached: parse again so the caller gets the parser's own error.
-        return try parsed ?? Self.parseSnapshot(data, kinds: names)
+        // Not cached: parse again so the caller gets the parser's own error. A file that read and
+        // does not parse as a list is recorded as the HTML report's loader records it, so a run
+        // of either artifact says the same file was not read and neither clears the other's item.
+        do {
+            return try parsed ?? Self.parseSnapshot(data, kinds: names)
+        } catch {
+            BoundedFile.noteOtherRefusal(
+                kind: Self.spelling(of: url, in: names) ?? names[0],
+                reason: error is SnapshotHoldsNullError
+                    ? BoundedFile.nullListReason : BoundedFile.notAListReason)
+            throw error
+        }
     }
 
     /// A saved snapshot's tree. A `null` file reads as no rows, as `[]` does, except for a kind

@@ -224,6 +224,37 @@ final class RefusedSectionOmissionTests: XCTestCase {
         }
     }
 
+    /// jamf-cli prints `[]` for no Macs, so a computers file that holds `null` is damage and is
+    /// recorded as a cut-off one is; `[]` is a measured nothing. The audit kinds, which print
+    /// `[]` too, read the same way, and still end the run partial through `auditNotRead`.
+    func testANullListWhereTheKindIsNeverPrintedEmptyIsRecordedAndAnEmptyOneIsNot() throws {
+        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        for kind in ["computers", "audit"] {
+            BoundedFile.resetSizeRefusals()
+            try damaged(kind, "null")
+            let inputs = report.loadInputs(for: [])
+            XCTAssertEqual(
+                BoundedFile.allOtherRefusals,
+                [.init(kind: kind, reason: "null where a list is expected")], kind)
+            XCTAssertEqual(inputs.auditNotRead, kind == "audit", kind)
+            BoundedFile.resetSizeRefusals()
+            try damaged(kind, "[]")
+            _ = report.loadInputs(for: [])
+            XCTAssertEqual(BoundedFile.allOtherRefusals, [], "\(kind) []")
+        }
+    }
+
+    /// A report built on a computers file that holds `null` leaves its Mac sections out as not
+    /// read, in the refusal's words, not as if no computers snapshot had been collected.
+    func testASectionLeftOutForANullComputersSnapshotSaysItWasNotRead() async throws {
+        try damaged("computers", "null")
+        let report = try await html(refusing: [])
+        XCTAssertTrue(
+            report.contains("the computers snapshot was not read: null where a list is expected"),
+            "no section says it")
+        XCTAssertFalse(report.contains("no computers snapshot"), "read as never collected")
+    }
+
     /// The overview can give the total while the security report was refused: the tiles hold no
     /// shares, and the block says why instead of showing them blank.
     func testSecurityControlsShownForATotalAloneSayTheReportWasRefused() throws {
@@ -237,6 +268,42 @@ final class RefusedSectionOmissionTests: XCTestCase {
                 + "not a regular file</p>"), html)
     }
 
+    /// The workbook's boundary (`CoreDashboard.computersListError`) decides the run: a computers
+    /// file that reads and gives no list is an unread source in every template; a refused one
+    /// keeps its refusal record and is not.
+    func testAComputersFileWithNoListIsAnUnreadSourceAndARefusedOneIsNot() async throws {
+        let out = root.appendingPathComponent("boundary.html")
+        let workspace = try WorkspaceID(validating: "boundary")
+        let folder = data.appendingPathComponent("computers", isDirectory: true)
+        func unread(_ template: any ReportTemplate) async throws -> [String] {
+            BoundedFile.resetSizeRefusals()
+            return try await ReportEngine.generateHTML(
+                config: ReportConfig(), dataDir: data, outputURL: out, workspace: workspace,
+                template: template, locateJamfCLI: { nil }, onLine: { _ in }).unreadSources
+        }
+        for text in ["null", #"[{"id":"#, #"{"name":"Mac-1"}"#, "[1]"] {
+            try damaged("computers", text)
+            for template: any ReportTemplate in [FullInstanceTemplate(), ExecutiveTemplate()] {
+                let named = try await unread(template)
+                XCTAssertEqual(named, ["the computers snapshot"], "\(text) \(template)")
+            }
+        }
+        for text in ["[]", #"{"results":[]}"#, #"{"results":[{"id":"1","name":"Mac-1"}]}"#] {
+            try damaged("computers", text)
+            let listed = try await unread(FullInstanceTemplate())
+            XCTAssertEqual(listed, [], text)
+            XCTAssertEqual(BoundedFile.allOtherRefusals, [], text)
+        }
+        try FileManager.default.removeItem(at: folder)
+        try oversized("computers")
+        let tooLarge = try await unread(FullInstanceTemplate())
+        XCTAssertEqual(tooLarge, [])
+        try FileManager.default.removeItem(at: folder)
+        try refusedFolder("computers")
+        let notAFile = try await unread(FullInstanceTemplate())
+        XCTAssertEqual(notAFile, [])
+    }
+
     /// A file over the read limit that takes no disk.
     private func oversized(_ kind: String, stamp: String = "20261219T080000") throws {
         let file = data.appendingPathComponent("\(kind)/\(kind)_\(stamp).json")
@@ -244,7 +311,7 @@ final class RefusedSectionOmissionTests: XCTestCase {
             at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: nil))
         let handle = try FileHandle(forWritingTo: file)
-        try handle.truncate(atOffset: UInt64(BoundedFile.snapshotLimit + 1))
+        try handle.truncate(atOffset: UInt64(BoundedFile.limit(forKind: kind) + 1))
         try handle.close()
     }
 

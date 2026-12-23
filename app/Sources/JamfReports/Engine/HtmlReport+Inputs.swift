@@ -65,6 +65,8 @@ extension HtmlReport {
         /// The newest `audit` snapshot is not a list of rows (`null`, truncated, an object): not the
         /// `[]` an empty audit saves.
         var auditNotRead = false
+        /// The newest computers snapshot reads and gives no list (the workbook's boundary).
+        var computersUnread = false
         /// When the Platform checks were saved, and whether a later run failed.
         var platformAuditStamp: AuditRows.PlatformStamp?
         var eaRows: [EAResultRow]?
@@ -182,9 +184,11 @@ extension HtmlReport {
         /// The sources the report prints a "not read" sentence for, in the report's order, for the
         /// sections it shows: the flags the sentences come from, so the run says what the report
         /// says. A source never collected is not among them, and neither is one whose section a
-        /// template leaves out.
+        /// template leaves out. The computers snapshot is named whatever the template shows:
+        /// every one counts Macs from it.
         func unreadSources(for sections: Set<SectionID>) -> [String] {
             var names: [String] = []
+            if computersUnread { names.append("the computers snapshot") }
             if sections.contains(.auditEvidence) {
                 if auditNotRead { names.append("the audit snapshot") }
                 if platformAuditUnreadable { names.append("the Platform audit checks") }
@@ -249,14 +253,21 @@ extension HtmlReport {
                 url, kind: kinds, inside: dataDir) else { return [] }
             let object = try? JSONSerialization.jsonObject(
                 with: data, options: .fragmentsAllowed)
-            // `null` is the empty answer of a list some kinds print that way. A file that is cut
-            // off or is not a list is a read that failed: recorded as a refused one is, so the
-            // section, the run log and Needs attention say it was not read, not that it is clear.
-            guard let parsed = object as? [[String: Any]] else {
-                if !(object is NSNull) {
+            // `null` is the empty answer of a list some kinds print that way, and damage in a
+            // kind whose empty answer is `[]`. A file that is cut off or is not a list is a read
+            // that failed: recorded as a refused one is, so the section, the run log and Needs
+            // attention say it was not read, not that it is clear.
+            // The computers list is read as the workbook reads it, a `results` envelope too.
+            guard let parsed = (object as? [[String: Any]])
+                ?? (kinds == CoreDashboard.computersKinds
+                    ? ReportEngine.snapshotRows(object: object, kinds: kinds) : nil)
+            else {
+                let neverNull = kinds.contains(where: ReportEngine.emptyIsNeverNullKinds.contains)
+                if !(object is NSNull) || neverNull {
                     BoundedFile.noteOtherRefusal(
                         kind: CoreDashboard.spelling(of: url, in: kinds) ?? kinds[0],
-                        reason: "not a list of rows")
+                        reason: object is NSNull
+                            ? BoundedFile.nullListReason : BoundedFile.notAListReason)
                 }
                 return []
             }
@@ -405,6 +416,10 @@ extension HtmlReport {
         inputs.computers = resolvingLocationNames(
             rows("Computers", CoreDashboard.computersKinds),
             buildings: buildings, departments: departments)
+        // A refused file is not this: it keeps its own record. Asked only when no row came out.
+        inputs.computersUnread = inputs.computers.isEmpty
+            && CoreDashboard(config: config, dataDir: dataDir, workbook: Workbook())
+                .computersListError() != nil
 
         let secSummary = inputs.security.first { $0["section"] as? String == "summary" }
         let secData = secSummary?["data"] as? [String: Any] ?? [:]
@@ -472,7 +487,10 @@ extension HtmlReport {
                         url, kind: CoreDashboard.computersKinds, inside: dataDir
                     ).flatMap {
                         try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed)
-                    }.map { $0 is [Any] } ?? false
+                    }.map {
+                        ReportEngine.snapshotRows(
+                            object: $0, kinds: CoreDashboard.computersKinds) != nil
+                    } ?? false
                 } ?? (BoundedFile.refusalSentence(forAnyOf: CoreDashboard.computersKinds) == nil)
             inputs.safetyNet = EnrollmentSafetyNet.load(
                 dataDir: dataDir,

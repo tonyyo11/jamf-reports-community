@@ -85,7 +85,7 @@ struct SnapshotKindRow: Sendable, Hashable {
         ) else {
             // The banner sends the reader to the log for the file's name.
             AppLogger.event(.collect, .error, "\(shown) not read: not a list of \(Row.self)")
-            BoundedFile.noteOtherRefusal(kind: name, reason: "not a list of rows")
+            BoundedFile.noteOtherRefusal(kind: name, reason: BoundedFile.notAListReason)
             return .notRead(.damaged(shown))
         }
         return .value(rows)
