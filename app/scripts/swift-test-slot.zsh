@@ -33,6 +33,10 @@ die() {
   exit 2
 }
 
+# A relative name would be another folder from each starting directory, with locks of its own.
+[[ "${JRC_SWIFT_SLOT_DIR:-/}" == /* ]] ||
+  die "JRC_SWIFT_SLOT_DIR must be an absolute path, got '${JRC_SWIFT_SLOT_DIR}'"
+
 # The slot folder is used only when this user owns it and it is no link. One lstat answers both.
 check_slot_dir() {
   [[ "$(/usr/bin/stat -f '%u %HT' -- "${slot_dir}" 2>/dev/null)" == "${EUID} Directory" ]] ||

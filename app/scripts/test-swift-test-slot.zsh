@@ -352,6 +352,12 @@ for spelled in "${tmp}/link-slots//" "${tmp}/link-slots/."; do
   expect "a linked slot folder spelled ${spelled#${tmp}/} is refused" "2 0" \
     "${spelled_rc} $(print -r -- "${out}" | grep -c '^ran-spelled$')"
 done
+# A relative name is another folder from each starting directory, with locks of its own.
+out="$(cd "${tmp}/a" &&
+  JRC_SWIFT_SLOT_DIR=rel-slots zsh "${SCRIPT}" --slots 1 -- echo ran-relative 2>&1)"
+relative_rc=$?
+expect "a relative slot folder is refused" "2 0" \
+  "${relative_rc} $(print -r -- "${out}" | grep -c '^ran-relative$')"
 # Root owns every folder it is shown, and the script would close /private/var/tmp to everyone.
 if ((EUID != 0)); then
   foreign="$(cd "${tmp}/a" && JRC_SWIFT_SLOT_DIR=/private/var/tmp zsh "${SCRIPT}" --slots 1 -- echo ran-foreign 2>&1)"
