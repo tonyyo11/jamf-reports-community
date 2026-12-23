@@ -332,7 +332,7 @@ struct BackupsView: View {
     }
 
     private func proChoiceText(_ choice: ProBackup.SyncedStorageChoice) -> String {
-        let secrets = L("A Jamf Pro backup contains LDAP, SMTP and API-client configuration and scripts that can hold secrets.")
+        let secrets = L("A Jamf Pro backup contains LDAP, SMTP and API-client configuration and scripts that can hold secrets. From jamf-cli 1.40 it also holds the action log, with names.")
         switch choice.setting {
         case .allowed:
             return L("Jamf Pro is backed up in this folder, which is \(choice.screenPlace). \(secrets)")
