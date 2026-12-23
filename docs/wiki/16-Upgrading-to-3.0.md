@@ -9,7 +9,8 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 ## Before you upgrade
 
 - **Copy your workspaces folder** (`Jamf-Reports` in your home folder, unless you chose
-  another). The first collects change files in it, and one change cannot be undone.
+  another). The first collects change files in it. Two of those changes cannot be undone: old
+  names and old secrets are removed.
 - **Decide about names in old snapshots.** 3.0 removes account names, real names, phone
   numbers, rooms and purchasing details (the PO date stays) from snapshots saved before 2.12,
   on folders that are on the Mac's own disk. To keep them, set
@@ -30,7 +31,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 - **Old names.** After each collect, the app removes the details listed above from older
   snapshots, newest first, until all are done. No copy is kept. It does not reach Time Machine,
   a sync provider's version history or other backups. It never runs by itself on a shared
-  workspace.
+  workspace. It also removes nothing while another workspace that uses the same data folder has
+  `jamf_cli.keep_account_names: true` in its `config.yaml`. No log line says so. Config Doctor
+  shows **Earlier snapshots may still hold account names**.
 - **Old secrets.** The first collect also removes secrets from old run logs and old
   `config.yaml` backup copies, which releases before 2.10 could leave there. `config.yaml`
   itself is not touched.
@@ -65,8 +68,9 @@ launchctl asuser "$(id -u "$user")" sudo -H -u "$user" \
   /Applications/JamfReports.app/Contents/MacOS/JamfReports collect --profile <profile>
 ```
 
-`jamf-reports help`, `--help`, `-h` and `--version` still work as root, so a version
-extension attribute keeps working. `sudo jamf-reports schedules --help` is refused.
+`jamf-reports help`, `--help`, `-h` and `--version` work as root. `--version` is new in 3.0 (it
+exited 64 before), so a version extension attribute can now use it. `sudo jamf-reports schedules
+--help` is refused.
 
 ### Exit codes
 
@@ -82,6 +86,10 @@ extension attribute keeps working. `sudo jamf-reports schedules --help` is refus
 
 75 (another run is busy) is unchanged.
 
+Two new sources may need a permission that your login does not have: the Protect signature
+versions (the *Threat definition versions* read permission on the Protect API client's role) and
+the Jamf School user groups (allow the method on the School API key).
+
 A source that your API role cannot read counts as not arrived, so a limited role can exit 7 on
 every run that tries it. The server health sources are the exception until they have been read
 once. You can turn most sources off in Data Sources, or with
@@ -96,24 +104,33 @@ there. 2.12 exited 0. Choose before you upgrade a Mac that backs up on a schedul
 | `false` | Not backed up there | 0 |
 | `true`, confirmed on that Mac | Backed up there | 0 when the backup works |
 | `true`, not confirmed | Not backed up | 7 |
-| Not set, and a backup schedule has already run on that Mac | Backed up for three more runs, then not | 0, then 7 |
+| Not set, and a backup schedule has already run on that Mac | Backed up until that Mac has used three runs, then not | 0, then 7 |
 | Not set, any other Mac | Not backed up | 7 |
 
-The three runs count scheduled backups and `jamf-reports backup`, not **Back up now**. The switch
+Each Mac has three such runs in all. 2.12 already counted them, so a Mac that used them has
+none left. They count scheduled backups and `jamf-reports backup`, not **Back up now**. The switch
 on the Backups screen writes the choice and confirms it on that Mac. A `true` that you type
 into `config.yaml` waits for that Confirm, and the command line cannot give it.
 
-A script that runs `collect` and then `generate` should let 7 through:
+A script that runs `collect` and then `generate` should let 7 through. From a Jamf policy, run
+both as the logged-in user:
 
 ```bash
-jamf-reports collect --profile my-tenant
+user=$(stat -f %Su /dev/console)
+[ "$user" != root ] || { echo "No one is logged in."; exit 1; }
+jr() {
+  launchctl asuser "$(id -u "$user")" sudo -H -u "$user" \
+    /Applications/JamfReports.app/Contents/MacOS/JamfReports "$@"
+}
+jr collect --profile my-tenant
 rc=$?
 [ "$rc" -eq 0 ] || [ "$rc" -eq 7 ] || exit "$rc"
-jamf-reports generate --profile my-tenant
+jr generate --profile my-tenant
 ```
 
-In a Jamf policy, a 7 shows as a failed policy with a `[partial]` line in its log. To count
-partial as success, turn 7 into 0 in your script.
+In a Jamf policy, a 7 from `collect` or `generate` shows as a failed policy with a `[partial]`
+line in its log. To count partial as success for those two, turn 7 into 0 in your script. Do not
+do that for `backup`: its 7 can be jamf-cli's partial export, which the app records as Failed.
 
 ## What changed in reports and workbooks
 
@@ -121,7 +138,9 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 
 | Where | What changed |
 |---|---|
-| New tabs | Patch Version History, Protect Settings, Server and Admin Health, Deployment Health, Management Settings and Action Logs, where their data has been collected. Action Logs is off until you turn it on. |
+| New tabs | Patch Version History, Protect Settings, Server and Admin Health, Deployment Health, Management Settings and Action Logs, where their data has been collected. Action Logs is off until you turn it on. Tabs that come after a new one, the custom attribute and Charts tabs included, sit further right. |
+| Check-in Health | **Checked In** now counts only the Macs in contact within the overdue days. A new "Not counted" row follows "Overdue" when there is one. |
+| Devices CSV export | Replaces the Computers export. It writes the columns the list shows, has no Email column and ends lines with CRLF. |
 | Jamf School workbook | A new **User Groups** tab after Users. Later tabs move one place right. |
 | Jamf Protect only workspace | The workbook is now the Cover and Protect tabs. |
 | Protect Computers | Three new columns at the end: Signatures Behind, Agent Behind, Disconnected Over 24 h. |
@@ -136,8 +155,8 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Chart images | The footnote starts with "As of" and a date. |
 | HTML report | New sections for deployments and patch policies, patch version history and Protect agents. Existing section links still work. |
 
-With `notify.detail: full`, the webhook success card can carry two more facts, "Jamf Pro
-backup" and "Changes".
+With `notify.detail: full`, the webhook success card can carry three more facts: "Sources not
+read", "Jamf Pro backup" and "Changes".
 
 ## Command line, files and new settings
 
@@ -150,6 +169,14 @@ backup" and "Changes".
   Partial.
 - A relative `branding.logo_path` that leaves the workspace with `..` is no longer read. Use a
   full path.
+- A `schedules.json` or `connections.json` that cannot be read is no longer taken for an empty
+  list. That includes one that is a link to a missing file, for example on a disk that is not
+  connected. Connect the disk, or restore a copy of the file.
+- While `schedules.json` cannot be read, the managed schedules still run, the hand-built ones do
+  not, and the Schedules screen says so.
+- While `connections.json` cannot be read, the Connection card on Data Sources says so and the
+  file stays as it is. If it is damaged, **Start a connection** there begins a new list and first
+  keeps the old file beside it, named `connections.json.broken-` and the date.
 
 New settings, all optional:
 
@@ -172,9 +199,11 @@ A workspace is shared when another Mac or a sync provider can reach it.
 - A scheduled collect stands down if another Mac collected within the last 12 hours
   (`shared_workspace.min_collect_interval_hours`). The claim between Macs is a courtesy, not a
   lock: two Macs can still run at once.
-- A setting that a teammate changes in the shared `config.yaml` is held at a safe value on your
-  Mac until you confirm it in Config Doctor. The command line cannot confirm. A logo outside
-  the workspace now waits for a Confirm too.
+- Some settings that a teammate changes in the shared `config.yaml` are held at a safe value on
+  your Mac until you confirm them in Config Doctor: those that name a folder or file, a login,
+  the webhook or the time-stamp server, what is collected or kept, and whether backups go to
+  shared storage. Column mappings and thresholds apply at once. The command line cannot confirm.
+  A logo outside the workspace now waits for a Confirm too.
 - A shared workspace with only Jamf Protect does not run on a Mac until someone confirms its
   Protect login there, in Config Doctor. Every Mac asks for itself. Run History says that it is
   waiting. Leave the schedule as it is. A Mac that had accepted the workspace as Protect only
@@ -184,6 +213,9 @@ A workspace is shared when another Mac or a sync provider can reach it.
 - If the app cannot tell that a folder is shared, use **Treat as shared** in Config Doctor or
   `jamf-reports treat-as-shared --profile <name>`. The command only lists what would change
   until you add `--apply`.
+- If this Mac saves newly accepted settings while you choose **Stop treating as shared**, the
+  stop does not go through. The newer settings stay, and the older ones are kept beside them.
+  Reload Config Doctor and try again.
 - Jamf Pro and Jamf Protect backups need your choice before they write to shared storage. See
   [Exit codes](#exit-codes) for the Jamf Pro backups that still run while you decide.
 - The app does not save settings when the workspaces folder is a link into shared or synced
@@ -208,9 +240,14 @@ types run only if the Mac wakes within 15 minutes of their time. To start on a s
 set a wake time with `pmset`.
 
 **Backups.** A backup that fails posts the failure card and exits with jamf-cli's code, or 1
-when the app stopped it itself. A backup that saves only part is Partial. A backup that keeps
+when the app stopped it itself. When jamf-cli reports its own export as partial (exit 7), the
+backup is Failed: the files it returned are kept, but it is no restore point. A backup whose Jamf
+Protect part falls short beside a stored Jamf Pro backup, or whose Jamf Pro part waits for your
+answer, is Partial. A backup that keeps
 nothing by your own choice is recorded as skipped. A scheduled backup that keeps nothing because
-a choice is still waiting in the app is Partial and posts the failure card. The app keeps the
+Jamf Pro still waits for your choice is Partial and posts the failure card. With Jamf Pro
+backups turned off on that Mac and only the Protect part waiting, no card is posted: **Needs
+attention** lists it. The app keeps the
 newest 10 scheduled backups; on shared storage it deletes only the ones this Mac made. Backups
 can contain secrets, so protect the folder. A workspace with only Jamf Protect has no backup in
 this version.
@@ -220,21 +257,25 @@ kept is older than two of the schedule's intervals (14 days for weekly, 2 for da
 none is kept four hours after the schedule last started. Monthly schedules are not checked. With
 a `notify` webhook, the background item also posts one "No recent backup" card each time backups
 stop, not one a day. To clear it, get a backup kept: check the Backups screen and the last backup
-run in Run History. A workspace where you chose not to back up Jamf Pro on shared storage is not
-listed.
+run in Run History. It covers the Jamf Pro workspaces that a backup schedule on this Mac backs
+up. A workspace added after that schedule last started, with no backup yet, waits for its next
+run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed.
 
 **One more try.** A scheduled backup that fails because jamf-cli timed out, the login keychain
 was locked or the server could not be reached is tried once more the same day, at least an hour
 later, by the Mac where it failed, if that Mac is on. With a `notify` webhook, the failure card
 is posted at once and says that a second try follows. When the card does not say so, no second
-try is coming and someone has to act. A rejected sign-in or a full disk is not tried again. A second try that fails the same
+try is coming and someone has to act. There is none when that hour runs past midnight, and a
+try the Mac misses is not made up the next day. A rejected sign-in or a full disk is not tried
+again. A second try that fails the same
 way posts no second card, so check Run History before you count on that day's backup. Run History
 shows both runs.
 
 **Disk space.** A Jamf Pro backup does not start when the disk has less free space than the
-newest backup kept takes, plus 100 MB. It ends as Failed and says how much is free and how much
+newest finished backup takes, plus 100 MB. It ends as Failed and says how much is free and how much
 is needed. If the free space cannot be read, the backup runs and its log says it was not
-checked.
+checked. A backup folder dated in the future, from a Mac whose clock was wrong, is not counted
+and not removed. The run's log says so: check that Mac's date and move the folder yourself.
 
 **Command line only.** `collect` creates a workspace that does not exist yet. `schedules add`
 registers the background item, so your schedules get the missed-run checks. A `cron` job or
@@ -266,8 +307,10 @@ it or make sense of it. It is not the same as "not collected yet".
   "Update status could not be read", with the command that collects it again.
 - **Devices** says which inventory could not be read, and why. It does not show an older file in its place.
 - In a report, what comes from that file is left out or marked as not read, and the run log says
-  so. An HTML or PDF report written without a source it could not read ends with exit 7. The
-  Generate sheet and the webhook card name each missing source.
+  so. If an HTML or PDF report made on its own cannot read a source, it is written without it and
+  ends with exit 7. The Generate sheet names each missing source, and so does the webhook card of
+  `jamf-reports html` with `notify.detail: full`. The HTML that `html.with_workbook` writes beside
+  a workbook does not change the run's result or add its sources to either.
 - A data file a report could not read also raises a **Needs attention** item.
 
 To fix it, collect again. If it still happens, check that the data folder holds an ordinary folder
@@ -280,7 +323,9 @@ has data, and you can delete it. A link or a file in place of the current folder
 webhook, a failure card is posted to it. The app also reports schedules that are overdue. When
 the app finds the disk full, the message says so: free up space. When a folder or file is refused
 for another reason, check the workspace folder, the folders set in `config.yaml` and their
-permissions.
+permissions. A report that cannot be written names the file, its folder and the system's reason
+in Run History, and in a failure card with `notify.detail: full`. For a CSV folder, a run
+manifest or the Latest folder it is a warning, and the report itself is there.
 
 **Names that could not be hidden.** The app hides names, such as those of your other
 workspaces, in text that is made to be shared. It now tells you when a workspaces folder or a
