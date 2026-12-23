@@ -75,7 +75,7 @@ enum BackupFreshness {
         case healthy(newestKept: Date)
         /// None is kept and a run started less than `noneKeptGrace` ago: too early to say.
         case tooEarly
-        /// `newestKept` is nil when none is kept.
+        /// `newestKept` is nil when none is kept, or when the schedule's time cannot be read.
         case stale(item: AttentionItem, newestKept: Date?)
 
         var item: AttentionItem? {
@@ -144,17 +144,27 @@ enum BackupFreshness {
         let inMultiRuns = logins.inMultiRuns.contains(profile)
             || (!kept.isEmpty && !ProfileService.hasWorkspace(profile))
         let covering = named.filter { !$0.isMulti || inMultiRuns }
-        let gaps = covering.compactMap { schedule in
-            (try? LaunchAgentWriter.calendarIntervals(for: schedule.schedule))
-                .flatMap(longestGapDays)
-        }
-        guard let everyDays = gaps.min(), expectsJamfProBackup(profile: profile) else {
+        let times = covering.map { try? LaunchAgentWriter.calendarIntervals(for: $0.schedule) }
+        let everyDays = times.compactMap { $0.flatMap(longestGapDays) }.min()
+        // The scheduler skips a time it cannot read. A monthly one is read, and not judged.
+        let noneReadable = !times.isEmpty && times.allSatisfy { $0 == nil }
+        guard everyDays != nil || noneReadable, expectsJamfProBackup(profile: profile) else {
             return .nothing
         }
         let newest = kept.max()
         let lastStarted = covering.compactMap { $0.launchAgentLabel }
             .compactMap { tickState.lastStarted[$0] }.max()
             .flatMap { wasThere(profile, at: $0, now: now) ? $0 : nil }
+        guard let everyDays else {
+            guard ProBackup.currentSkipKind(profile: profile) != .declined else { return .nothing }
+            // Dismissed until the schedules change and one still cannot be read.
+            let changed = try? ScheduleStore.defaultURL
+                .resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            let item = AttentionItem(
+                code: .backupTimeUnread, message: timeUnreadMessage(profile: profile),
+                firstSeen: changed ?? now, lastSeen: now, count: 1, profile: profile, runLog: nil)
+            return .stale(item: item, newestKept: nil)
+        }
         guard let stale = evaluate(
             newestKept: newest, lastStarted: lastStarted, everyDays: everyDays, now: now)
         else { return newest.map { .healthy(newestKept: $0) }
@@ -180,6 +190,14 @@ enum BackupFreshness {
         do { config = try routingConfig(profile: profile) } catch { return false }
         let environment = EnvironmentProfiles.resolve(config: config, workspace: profile)
         return environment.jamfPro != nil && environment.refusal(workspace: profile) == nil
+    }
+
+    static func timeUnreadMessage(profile: String) -> String {
+        let name = ConfigSchema.displayText(profile)
+        return String(L("""
+            No scheduled Jamf Pro backup of \(name) runs: the app cannot read the schedule's time. \
+            Delete the schedule and add it again.
+            """).prefix(AttentionItem.maxMessageLength))
     }
 
     /// One sentence naming the age, whose schedule it is and its gap, never a grade. The item is

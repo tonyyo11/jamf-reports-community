@@ -19,6 +19,7 @@ enum AttentionCode: String, Codable, Sendable, CaseIterable {
     case runLogNotWritten
     case sharedConfigPinUnreadable
     case backupStale
+    case backupTimeUnread
     case environmentCannotRun
 
     /// The screen where the fix, or the run that saw it, is.
@@ -28,7 +29,7 @@ enum AttentionCode: String, Codable, Sendable, CaseIterable {
 
     var destination: Destination {
         switch self {
-        case .webhookRejected, .jamfCLIProfileMissing: .automation
+        case .webhookRejected, .jamfCLIProfileMissing, .backupTimeUnread: .automation
         case .protectBackupSkipped, .protectBackupPartial, .proBackupChoiceNeeded, .backupStale:
             .backups
         case .schoolZeroDevices, .eaSnapshotUnreadable, .fleetDriftLargeChange,

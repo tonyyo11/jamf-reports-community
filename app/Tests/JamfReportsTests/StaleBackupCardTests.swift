@@ -100,6 +100,51 @@ final class StaleBackupCardTests: XCTestCase {
         XCTAssertEqual(WebhookCapture.posted.count, 2)
     }
 
+    /// The card of a schedule whose time cannot be read says so and claims no missing backup. One
+    /// is sent, also while another Mac's backups arrive; a schedule that works again ends it.
+    func testAScheduleWhoseTimeCannotBeReadSendsOneCardOfItsOwn() async throws {
+        var state = TickState()
+        state.lastStarted = ["com.example.backup": start]
+        let login = JamfCLIProfile(name: workspaceName, url: "", schedules: 1, status: .ok)
+        /// What `days` after the first wake shows, with a backup of that day kept.
+        func look(_ days: Double) throws -> BackupFreshness.Look {
+            let folder = root.appendingPathComponent(
+                "Jamf-Reports/\(workspaceName)/backups/day-\(days)")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let made = ISO8601Time.string(start.addingTimeInterval(days * day))
+            try #"{"label":"scheduled-x","created_at":"\#(made)","file_count":3}"#.write(
+                to: folder.appendingPathComponent("manifest.json"), atomically: true,
+                encoding: .utf8)
+            let schedule = Schedule(
+                name: "backup", profile: workspaceName, schedule: "3× weekly · Mon 08:00",
+                cadence: "custom",
+                mode: .backup, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+                enabled: true, launchAgentLabel: "com.example.backup")
+            return BackupFreshness.check(
+                profile: workspaceName, logins: .init([login]),
+                now: start.addingTimeInterval(days * day),
+                schedules: [schedule], tickState: state)
+        }
+        for days in [0.0, 1, 2] { await wake(days, sees: try look(days)) }
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        let card = try XCTUnwrap(WebhookCapture.posted.first)
+        XCTAssertTrue(card.contains("Backup schedule not running"), card)
+        XCTAssertTrue(card.contains("Schedule time unreadable"), card)
+        XCTAssertFalse(card.contains("No recent backup"), card)
+
+        await wake(3, sees: .healthy(newestKept: start.addingTimeInterval(2.5 * day)))
+        await wake(4, sees: try look(4))
+        XCTAssertEqual(WebhookCapture.posted.count, 2)
+
+        // Put right, but its first run kept nothing: the next thing to repair, and news. So is a
+        // time that cannot be read after a card for a missing backup.
+        await wake(5, finds: stale(newest: nil))
+        await wake(6, finds: stale(newest: nil))
+        XCTAssertEqual(WebhookCapture.posted.count, 3)
+        await wake(7, sees: try look(7))
+        XCTAssertEqual(WebhookCapture.posted.count, 4)
+    }
+
     private func wake(_ days: Double, sees look: BackupFreshness.Look) async {
         await ScheduledRunSignals.notifyStaleBackups(
             profiles: [workspaceName], stateRoot: cards,
@@ -262,7 +307,7 @@ final class StaleBackupCardTests: XCTestCase {
     }
 
     func testTheMarkReadsBackAsWritten() {
-        for sent in [nil, 0, 1_800_000_000] {
+        for sent in [nil, StaleBackupMark.timeUnread, 0, 1_800_000_000] {
             let mark = StaleBackupMark(lookedOn: "2026-12-23", sentFor: sent)
             XCTAssertEqual(StaleBackupMark(text: mark.text), mark)
         }

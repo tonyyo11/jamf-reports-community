@@ -142,6 +142,45 @@ final class BackupFreshnessTests: XCTestCase {
         XCTAssertTrue(AttentionDismissals.isDismissed(later, in: defaults))
     }
 
+    /// The scheduler skips a time it cannot read, so no backup comes from it, however new the ones
+    /// kept are. That is said, and never judged by a gap nobody wrote.
+    func testAScheduleWhoseTimeCannotBeReadIsSaid() throws {
+        let unread = schedule("3× weekly · Mon 08:00")
+        let list = ScheduleStore.defaultURL
+        func edited(_ date: Date) throws {
+            try "[]".write(to: list, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes(
+                [.modificationDate: date], ofItemAtPath: list.path)
+        }
+        try edited(now.addingTimeInterval(-9 * day))
+        var firstSeen: Set<Date> = []
+        for kept in [nil, 30.0, 0.5] {
+            if let kept { try backup("kept", daysAgo: kept) }
+            let what = "newest kept: \(String(describing: kept))"
+            let raised = try XCTUnwrap(item([unread]), what)
+            XCTAssertEqual(raised.code, .backupTimeUnread, what)
+            XCTAssertEqual(raised.code.destination, .automation, "where it is added again")
+            XCTAssertEqual(
+                raised.message, "No scheduled Jamf Pro backup of \(workspaceName) runs: the app "
+                    + "cannot read the schedule's time. Delete the schedule and add it again.")
+            firstSeen.insert(raised.firstSeen)
+        }
+        XCTAssertEqual(
+            firstSeen, [now.addingTimeInterval(-9 * day)],
+            "a dismissal holds while other backups arrive")
+        try edited(now)
+        XCTAssertEqual(
+            item([unread])?.firstSeen, now, "and ends when the schedules change and it is unread")
+        XCTAssertNil(item([schedule("3× weekly · Mon 08:00", enabled: false)]), "switched off")
+        try backup("kept", daysAgo: 30)
+        XCTAssertEqual(
+            item([unread, schedule("Mon 07:00", label: "com.example.second")])?.code, .backupStale,
+            "judged by the one that can be read")
+        XCTAssertNil(
+            item([unread, schedule("1st 07:00", label: "com.example.second")]),
+            "a monthly time is read, and not judged")
+    }
+
     // MARK: What is kept
 
     func testABackupOlderThanTwoCadencesRaisesOneSentenceNamingAgeAndCadence() throws {
@@ -291,6 +330,7 @@ final class BackupFreshnessTests: XCTestCase {
         let shared = "shared_workspace:\n  enabled: true\nprofiles:\n  jamf_pro: \(workspaceName)\n"
         try writeConfig(shared + "backup:\n  pro_on_synced_storage: false\n")
         XCTAssertNil(item([schedule()]))
+        XCTAssertNil(item([schedule("3× weekly · Mon 08:00")]), "nor is a schedule of theirs")
         try writeConfig(shared)
         XCTAssertNotNil(item([schedule()]))
         try writeConfig(shared + "backup:\n  pro_on_synced_storage: true\n")

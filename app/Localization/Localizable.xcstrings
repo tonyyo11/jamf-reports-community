@@ -116926,6 +116926,46 @@
         }
       }
     },
+    "No scheduled Jamf Pro backup of %@ runs: the app cannot read the schedule's time. Delete the schedule and add it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein geplantes Jamf Pro-Backup von %@ läuft: Die App kann die Uhrzeit nicht lesen. Zeitplan löschen und neu hinzufügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se hace ninguna copia programada de Jamf Pro de %@: la app no puede leer la hora. Elimine la programación y vuelva a añadirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune sauvegarde Jamf Pro planifiée de %@ : l’app ne peut pas lire l’heure. Supprimez la planification et ajoutez-la de nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun backup pianificato di Jamf Pro di %@: l’app non può leggere l’orario. Eliminare la pianificazione e aggiungerla di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の Jamf Pro バックアップは予定どおり実行されません。スケジュールの時刻を読み取れないためです。スケジュールを削除して、もう一度追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum backup agendado do Jamf Pro de %@ é feito: o app não consegue ler o horário. Exclua o agendamento e adicione-o novamente."
+          }
+        }
+      }
+    },
     "No schedules enabled" : {
       "localizations" : {
         "de" : {
