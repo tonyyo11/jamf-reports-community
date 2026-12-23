@@ -436,7 +436,7 @@ extension ReportEngine {
         }
         guard writeSummaryFile(summary, to: file, onLine: write) else { return .writeFailed }
         onLine(.init(timestamp: Date(), level: .info, text:
-            "[info] \(file.lastPathComponent) added environment fields: products "
+            "[info] \(file.lastPathComponent)\(environmentFieldsAddedInfix)products "
                 + (summary.products ?? []).joined(separator: ", ")))
         return .wrote
     }
