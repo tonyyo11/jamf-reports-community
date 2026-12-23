@@ -25,11 +25,13 @@ enum BinaryMissing {
     /// The one rule: the Mac has never checked in and Jamf either reports it unmanaged or has
     /// never had an inventory from it (`NeverInventoried`: MDM reaches it, so it can read as
     /// managed, but the binary never ran). An unknown managed state with an inventory is not
-    /// flagged, so a source that does not carry the field flags nothing.
+    /// flagged, so a source that does not carry the field flags nothing. `unmanagedInAnySource`
+    /// is a merged record's fact that another source said unmanaged.
     static func isMissing(
-        managedState: String, neverCheckedIn: Bool, neverInventoried: Bool = false
+        managedState: String, neverCheckedIn: Bool, neverInventoried: Bool = false,
+        unmanagedInAnySource: Bool = false
     ) -> Bool {
-        neverCheckedIn && (isUnmanaged(managedState) || neverInventoried)
+        neverCheckedIn && (isUnmanaged(managedState) || unmanagedInAnySource || neverInventoried)
     }
 
     /// The one reader of a managed-state text: true for `true`, `yes`, `1`, `Managed`, false for
@@ -44,6 +46,21 @@ enum BinaryMissing {
     /// True only for a value that says unmanaged (`false`, `no`, `0`, `Unmanaged`).
     static func isUnmanaged(_ managedState: String) -> Bool {
         managed(managedState) == false
+    }
+
+    /// Either of two managed-state texts says unmanaged.
+    static func anyUnmanaged(_ first: String, _ second: String) -> Bool {
+        isUnmanaged(first) || isUnmanaged(second)
+    }
+
+    /// The managed state of a Mac two raw rows both describe, for the judgement above: unmanaged
+    /// by either source counts, so a Mac the sources disagree on is judged the same whichever
+    /// row or source came first; otherwise the first text that is not blank. The Devices record
+    /// keeps the first row's text and carries `unmanagedInAnySource` instead.
+    static func settled(_ first: String, _ second: String) -> String {
+        if isUnmanaged(first) { return first }
+        if isUnmanaged(second) { return second }
+        return first.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? second : first
     }
 
     /// The "Needs attention" line, "3 Macs enrolled but never received the Jamf binary."
@@ -61,6 +78,7 @@ extension DeviceInventoryRecord {
             managedState: managedState,
             neverCheckedIn: carriesDates && checkInDate == nil && daysSinceContact == nil
                 && lastContact.isEmpty,
-            neverInventoried: neverInventoried)
+            neverInventoried: neverInventoried,
+            unmanagedInAnySource: unmanagedInAnySource)
     }
 }

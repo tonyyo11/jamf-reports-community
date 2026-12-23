@@ -75,9 +75,11 @@ final class StaleAgeCountsTests: XCTestCase {
 
     // MARK: - The managed state
 
-    /// The Devices record reads the managed state from `computers` when it has one, else from the
-    /// compliance row; the Active verdict does the same, so the card and the list agree.
-    func testTheComputersManagedTextWinsOverTheRowsFlag() throws {
+    /// The Devices record reads a Mac as unmanaged when either the `computers` row or the
+    /// compliance row says so (`BinaryMissing.settled`), else from whichever has a state; the
+    /// Active verdict does the same, so the card and the list agree. Before, the `computers` text
+    /// won when both had one (eb2af5eb).
+    func testUnmanagedByEitherTheComputersTextOrTheRowsFlagCounts() throws {
         let never: [String: Any] = ["id": 9, "name": "M", "serial": "S9", "stale": false,
                                     "os_version": "26.0"]
         let unmanagedHere = try decoded([never.merging(["managed": true]) { $1 }])[0]
@@ -87,8 +89,10 @@ final class StaleAgeCountsTests: XCTestCase {
         }
         XCTAssertTrue(unmanagedHere.isBinaryMissing(computers: index("false")),
                       "computers says unmanaged, the row says managed")
-        XCTAssertFalse(managedHere.isBinaryMissing(computers: index("true")),
-                       "computers says managed, the row says unmanaged")
+        XCTAssertTrue(managedHere.isBinaryMissing(computers: index("true")),
+                      "computers says managed, the row says unmanaged: unmanaged by either counts")
+        XCTAssertFalse(unmanagedHere.isBinaryMissing(computers: index("true")),
+                       "both say managed")
         XCTAssertTrue(managedHere.isBinaryMissing(computers: index("")),
                       "no computers text: the row's flag decides")
         XCTAssertFalse(unmanagedHere.isBinaryMissing(computers: index("")))
