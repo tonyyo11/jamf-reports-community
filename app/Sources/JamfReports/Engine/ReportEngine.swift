@@ -210,8 +210,9 @@ struct ReportEngine: Sendable {
         Self.reportSizeRefusals(artifact: "tabs", onLine: onLine)
         // Nothing to write: no jamf-cli sheet had data, no EA tab, and no Charts tab that stays.
         // A sheet that failed after its tab was written (a scan it could not read) left a tab
-        // that says so: the workbook is saved, and the run ends partial.
-        let keptFailedTab = coreFailures.contains { workbook.sheet(named: $0.sheet) != nil }
+        // that says so: the workbook is saved, and the run ends partial. Any other failed sheet's
+        // tab is left out of the saved workbook (`SheetsConfig.leavingOut`).
+        let keptFailedTab = coreFailures.contains { SheetRegistry.keepsTab(of: $0, in: workbook) }
         if writtenCore.isEmpty, !keptFailedTab, eaWritten.isEmpty,
            workbook.sheet(named: Self.chartsSheetName) == nil
             || !sheets.keeps(Self.chartsSheetName) {
@@ -219,7 +220,7 @@ struct ReportEngine: Sendable {
         }
 
         // The tabs of every writer above, the Charts tab included, as one list.
-        workbook.arrange(by: sheets)
+        workbook.arrange(by: sheets.leavingOut(coreFailures))
         CoreDashboard.writeCoverManifest(in: workbook, extra: Dictionary(
             (config.customEas ?? []).map { ($0.name, "Custom extension attribute: \($0.column)") },
             uniquingKeysWith: { first, _ in first }))
@@ -5637,7 +5638,7 @@ struct ReportEngine: Sendable {
         let (_, schoolFailures) = core.writeAll(sheets: sheets, onLine: onLine)
         reportSizeRefusals(artifact: "tabs", onLine: onLine)
 
-        workbook.arrange(by: sheets)
+        workbook.arrange(by: sheets.leavingOut(schoolFailures))
         try workbook.write(to: outputURL)
         let folder = writeCSVFolder(
             of: workbook, besideWorkbook: outputURL, requested: csvFolder, config: config,

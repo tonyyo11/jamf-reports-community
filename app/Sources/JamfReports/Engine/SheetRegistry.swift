@@ -37,6 +37,27 @@ struct SheetFailure: Sendable {
     /// The error's own sentence, for a failure the run reports itself: its `[fail]` line is not an
     /// unexpected error, and says so in plain words.
     var plain: String? = nil
+    /// The writer wrote its own tab with the sentence that says what it could not read and then
+    /// threw (`LeavesNoteTab`), so the saved workbook keeps that tab. A failed sheet without it
+    /// is left out of the saved workbook, half-written or not (`SheetsConfig.leavingOut`).
+    let keepsTab: Bool
+}
+
+/// The one signal that a failed sheet's tab stays in the saved workbook: the error a writer
+/// throws after it wrote the tab's own note ("could not be read, so ... is not listed"), so a
+/// reader of the workbook alone learns what the run log says. Every other error leaves the
+/// sheet's tab out, since rows written before the throw would read as the whole answer.
+protocol LeavesNoteTab: Error {}
+
+extension SheetsConfig {
+    /// These lists with each failed sheet that keeps no tab added to `skip`, for
+    /// `Workbook.arrange(by:)`: the tab of a sheet that failed is left out of the saved workbook,
+    /// and `only`, `order` and the names of every other tab stay as configured.
+    func leavingOut(_ failures: [SheetFailure]) -> SheetsConfig {
+        let dropped = failures.filter { !$0.keepsTab }.map(\.sheet)
+        guard !dropped.isEmpty else { return self }
+        return SheetsConfig(only: only, skip: (skip ?? []) + dropped, order: order)
+    }
 }
 
 // MARK: - SheetRegistry
@@ -63,7 +84,8 @@ struct SheetRegistry: @unchecked Sendable {
     static func failure(sheet: String, error: any Error) -> SheetFailure {
         AppLogger.report.error(
             "sheet \(sheet, privacy: .public) failed: \(String(reflecting: error), privacy: .private)")
-        return SheetFailure(sheet: sheet, error: failureText(error))
+        return SheetFailure(
+            sheet: sheet, error: failureText(error), keepsTab: error is LeavesNoteTab)
     }
 
     /// The text `failure(sheet:error:)` carries, for a caller that compares before it logs one.
@@ -81,6 +103,12 @@ struct SheetRegistry: @unchecked Sendable {
         } else {
             print(text)
         }
+    }
+
+    /// Whether the saved workbook holds the tab of a sheet that failed: only one whose writer left
+    /// its own note, and only when that tab was written.
+    static func keepsTab(of failure: SheetFailure, in workbook: Workbook) -> Bool {
+        failure.keepsTab && workbook.sheet(named: failure.sheet) != nil
     }
 
     /// `[skip] <sheet>: <reason>`, shared by the Jamf Pro and Jamf School sheet loops.

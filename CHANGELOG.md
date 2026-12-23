@@ -350,6 +350,7 @@ versions in this repository map to git tags.
 - `jamf-reports check` numbers two security agents, or two mSCP baselines, whose long names
   read alike once cut: the later one is shown with ` (2)`, in config.yaml's order, as on the
   screens.
+- A workbook tab whose sheet failed while it was being written is now left out of the saved workbook, so a tab with only the rows written before the failure no longer reads as the whole answer. The run still ends partial and names the sheet. A tab that says it could not read its source (the audit and the patch and update failure lists) is kept, as before, and a cut-off main audit now keeps its tab too.
 
 ### Removed
 
