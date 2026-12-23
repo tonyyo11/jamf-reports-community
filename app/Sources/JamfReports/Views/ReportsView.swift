@@ -195,7 +195,7 @@ struct ReportsView: View {
                     let size = PageTableMetrics.headerFit(
                         L("Size"), min: 56, ideal: 56, max: 90, sortable: true)
                     let generated = PageTableMetrics.headerFit(
-                        L("Generated"), min: 96, ideal: 124, max: 150, sortable: true)
+                        L("Generated"), min: 112, ideal: 120, max: 150, sortable: true)
                     let lead = Self.leadWidths(sheets: sheets.ideal, devices: devices.ideal)
                     Table(
                         sortedReports.shown(for: filtered, sort: sortStored),
