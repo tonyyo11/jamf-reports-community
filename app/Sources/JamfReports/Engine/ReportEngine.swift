@@ -6504,7 +6504,7 @@ struct ReportEngine: Sendable {
 
         let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
             as? String ?? "dev"
-        let generatorLabel = "JamfReports \(appVersion)"
+        let generatorLabel = "\(ProductName.token) \(appVersion)"
 
         let manifest = [
             "filename: \(artifactURL.lastPathComponent)",
@@ -6643,7 +6643,7 @@ enum ReportEngineError: Error, LocalizedError {
             return "jamf-cli not found on PATH. Install it via Homebrew or from GitHub."
         case .jamfCLITooOld(let installed):
             return "jamf-cli \(installed) is older than "
-                + "\(JamfCLIInstaller.minimumSupportedVersion), the oldest Jamf Reports can run. "
+                + "\(JamfCLIInstaller.minimumSupportedVersion), the oldest \(ProductName.display) can run. "
                 + "Update jamf-cli in Settings."
         case .invalidProfile(let p):
             return "Invalid profile name '\(ConfigSchema.displayText(p))'."

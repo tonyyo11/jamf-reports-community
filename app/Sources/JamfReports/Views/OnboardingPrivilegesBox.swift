@@ -36,7 +36,7 @@ struct OnboardingPrivilegesBox: View {
             Text(optional.map(\.name).joined(separator: ", "))
                 .font(.caption)
                 .foregroundStyle(Theme.Colors.fg2)
-            Text("View Local Admin Password can also read the passwords LAPS holds. Jamf Reports saves only a count.")
+            Text("View Local Admin Password can also read the passwords LAPS holds. \(ProductName.display) saves only a count.")
                 .font(.caption2)
                 .foregroundStyle(Theme.Colors.fg2)
         }
@@ -58,7 +58,7 @@ struct OnboardingPrivilegesBox: View {
                     }
                 }
             }
-            Text("Names marked jamf-cli come from jamf-cli's command list. It lists none for report and Classic commands, so Jamf Reports adds those from its own permissions page.")
+            Text("Names marked jamf-cli come from jamf-cli's command list. It lists none for report and Classic commands, so \(ProductName.display) adds those from its own permissions page.")
                 .font(.caption2)
                 .foregroundStyle(Theme.Colors.fg2)
             usedWhenGrantedGroup

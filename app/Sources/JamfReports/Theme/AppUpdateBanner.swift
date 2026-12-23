@@ -17,7 +17,7 @@ struct AppUpdateBanner: View {
                 ) { if let page = release.page { NSWorkspace.shared.open(page) } }
             ) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Jamf Reports \(release.version) is available")
+                    Text("\(ProductName.display) \(release.version) is available")
                         .font(.callout)
                         .foregroundStyle(InlineBannerTone.info.color)
                     HStack(spacing: 6) {

@@ -15,7 +15,7 @@ enum WorkspaceFolderPicker {
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
         panel.prompt = L("Use Folder")
-        panel.message = L("Choose the folder that holds your Jamf Reports workspaces.")
+        panel.message = L("Choose the folder that holds your \(ProductName.display) workspaces.")
         panel.directoryURL = existingFolder(atOrAbove: ProfileService.workspacesRoot())
         guard panel.runModal() == .OK else { return nil }
         return panel.url

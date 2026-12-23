@@ -134,7 +134,7 @@ extension ConnectionCheck.Verdict {
     /// At tenant level (legacy) a tenant that is not Jamf Pro can be Jamf School, Jamf Protect
     /// or Jamf Security Cloud; an environment's MDM is Jamf Pro or Jamf School, so it is School.
     static var notJamfProTenantText: String {
-        L("The gateway recognizes this tenant ID, but it is not a Jamf Pro tenant. If it is Jamf School, set it up as a Jamf School workspace (Settings › Add connection, then Jamf School). If it is Jamf Protect or Jamf Security Cloud, Jamf Reports cannot report from it on its own: Jamf Protect is added to a Jamf Pro or Jamf School workspace (Data Sources › Add Jamf Protect), and Jamf Security Cloud can be added to a Jamf Pro or Jamf School environment for its risk counts; it is not a workspace of its own.")
+        L("The gateway recognizes this tenant ID, but it is not a Jamf Pro tenant. If it is Jamf School, set it up as a Jamf School workspace (Settings › Add connection, then Jamf School). If it is Jamf Protect or Jamf Security Cloud, \(ProductName.display) cannot report from it on its own: Jamf Protect is added to a Jamf Pro or Jamf School workspace (Data Sources › Add Jamf Protect), and Jamf Security Cloud can be added to a Jamf Pro or Jamf School environment for its risk counts; it is not a workspace of its own.")
     }
 
     /// What the verdict says without its advice on continuing, for a list of results.
@@ -146,7 +146,7 @@ extension ConnectionCheck.Verdict {
             let list = names.joined(separator: "; ")
             return L("The gateway did not reject this ID, but the integration lacks a permission (\(list)). Grant it on the integration in Jamf Account, or on the API role for a Jamf Pro privilege.")
         }
-        return L("The gateway did not reject this ID but refused the request. Either the integration holds no Jamf Pro permission for this environment, or no Jamf Pro answers behind it. Grant the Jamf Pro permissions Jamf Reports reads on the integration in Jamf Account, and check that the ID is for the environment that holds your Jamf Pro tenant.")
+        return L("The gateway did not reject this ID but refused the request. Either the integration holds no Jamf Pro permission for this environment, or no Jamf Pro answers behind it. Grant the Jamf Pro permissions \(ProductName.display) reads on the integration in Jamf Account, and check that the ID is for the environment that holds your Jamf Pro tenant.")
     }
 
     var message: String { message(tenantLevel: false) }
@@ -162,7 +162,7 @@ extension ConnectionCheck.Verdict {
         case .rejectedID:
             return L("The integration's scope level does not match this ID. An environment-level integration needs its environment ID, and a tenant-level (legacy) integration its tenant ID. Correct the scope level or the ID, then save again.")
         case .noJamfPro:
-            return L("The gateway recognizes this ID, but no Jamf Pro server answers for it. This environment's MDM is probably Jamf School. Jamf Reports reads Jamf School with a School API key, so set it up as a Jamf School workspace (Settings › Add connection, then Jamf School). If it should be Jamf Pro, check that the ID is for the environment that holds your Jamf Pro tenant.")
+            return L("The gateway recognizes this ID, but no Jamf Pro server answers for it. This environment's MDM is probably Jamf School. \(ProductName.display) reads Jamf School with a School API key, so set it up as a Jamf School workspace (Settings › Add connection, then Jamf School). If it should be Jamf Pro, check that the ID is for the environment that holds your Jamf Pro tenant.")
         case .missingPermission(let names):
             return L("\(Self.missingPermissionText(names: names)) You can continue; data that needs the permission will not collect until it is granted.")
         case .undecided(let exitCode):

@@ -3769,7 +3769,7 @@ struct CoreDashboard: Sendable {
 
         // Title row (merged across 2 cols via mergeRange)
         ws.mergeRange(firstRow: 0, firstCol: 0, lastRow: 0, lastCol: 1,
-                      value: "Jamf Reports \u{00B7} Fleet Posture Report", format: .title)
+                      value: "\(ProductName.display) \u{00B7} Fleet Posture Report", format: .title)
         ws.freezePane(row: 1, col: 0)
         ws.writeSiteScopeNote(row: 1)
 

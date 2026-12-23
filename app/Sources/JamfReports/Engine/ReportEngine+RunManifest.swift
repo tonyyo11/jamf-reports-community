@@ -135,7 +135,7 @@ enum TimestampAuthority {
     static let headers = [
         "Content-Type": "application/timestamp-query",
         "Accept": "application/timestamp-reply",
-        "User-Agent": "JamfReports",
+        "User-Agent": ProductName.userAgent,
         "Accept-Language": "*",
     ]
 

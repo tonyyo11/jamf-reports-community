@@ -1133,6 +1133,86 @@
       },
       "shouldTranslate" : false
     },
+    "%@ %@ is available" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ ist verfügbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ está disponible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ est disponible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ è disponibile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@を利用できます"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O %@ %@ está disponível"
+          }
+        }
+      }
+    },
+    "%@ %@ is available." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ ist verfügbar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ está disponible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ est disponible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@ è disponibile."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@を利用できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O %@ %@ está disponível."
+          }
+        }
+      }
+    },
     "%@ %@ → %@" : {
       "localizations" : {
         "de" : {
@@ -2188,6 +2268,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Visão geral da frota"
+          }
+        }
+      }
+    },
+    "%@ Help" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Hilfe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aide de %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guida di %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ヘルプ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajuda do %@"
           }
         }
       }
@@ -5715,42 +5835,42 @@
         }
       }
     },
-    "%@ failed: the installed jamf-cli is older than this version of Jamf Reports can run. Update it in Settings." : {
+    "%@ failed: the installed jamf-cli is older than this version of %@ can run. Update it in Settings." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fehlgeschlagen: Das installierte jamf-cli ist älter, als diese Version von Jamf Reports ausführen kann. Aktualisieren Sie es in den Einstellungen."
+            "value" : "%@ fehlgeschlagen: Das installierte jamf-cli ist älter, als diese Version von %@ ausführen kann. Aktualisieren Sie es in den Einstellungen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ha fallado: el jamf-cli instalado es anterior a lo que esta versión de Jamf Reports puede ejecutar. Actualícelo en Ajustes."
+            "value" : "%@ ha fallado: el jamf-cli instalado es anterior a lo que esta versión de %@ puede ejecutar. Actualícelo en Ajustes."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec de %@ : le jamf-cli installé est plus ancien que ce que cette version de Jamf Reports peut exécuter. Mettez-le à jour dans Réglages."
+            "value" : "Échec de %@ : le jamf-cli installé est plus ancien que ce que cette version de %@ peut exécuter. Mettez-le à jour dans Réglages."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non riuscito: il jamf-cli installato è più vecchio di quanto questa versione di Jamf Reports possa eseguire. Aggiornarlo in Impostazioni."
+            "value" : "%@ non riuscito: il jamf-cli installato è più vecchio di quanto questa versione di %@ possa eseguire. Aggiornarlo in Impostazioni."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は失敗: インストールされているjamf-cliは、このバージョンのJamf Reportsが実行できる版より古いものです。設定で更新してください。"
+            "value" : "%@は失敗: インストールされているjamf-cliは、このバージョンの%@が実行できる版より古いものです。設定で更新してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ falhou: o jamf-cli instalado é mais antigo do que esta versão do Jamf Reports consegue executar. Atualize-o em Ajustes."
+            "value" : "%@ falhou: o jamf-cli instalado é mais antigo do que esta versão do %@ consegue executar. Atualize-o em Ajustes."
           }
         }
       }
@@ -9908,6 +10028,46 @@
         }
       }
     },
+    "%@ passes the client secret to jamf-cli over stdin and clears it as soon as jamf-cli has saved the profile." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ übergibt das Client-Secret über stdin an jamf-cli und löscht es, sobald jamf-cli das Profil gesichert hat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pasa el secreto de cliente a jamf-cli por stdin y lo borra en cuanto jamf-cli ha guardado el perfil."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ transmet le secret client à jamf-cli via stdin et l’efface dès que jamf-cli a enregistré le profil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ passa il client secret a jamf-cli tramite stdin e lo cancella non appena jamf-cli ha salvato il profilo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はクライアントシークレットをstdin経由でjamf-cliに渡し、jamf-cliがプロファイルを保存し次第、消去します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O %@ passa o segredo do cliente ao jamf-cli por stdin e o apaga assim que o jamf-cli salva o perfil."
+          }
+        }
+      }
+    },
     "%@ priority, %lld devices, %@" : {
       "comment" : "VoiceOver, a Security Posture action tile with a count. First %@ the level (P0), last %@ its caption.",
       "localizations" : {
@@ -11983,6 +12143,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · visto em apenas uma coleta até agora"
+          }
+        }
+      }
+    },
+    "%@ · v%@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · v%@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · v%@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · v%@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · v%@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · v%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · v%@"
           }
         }
       }
@@ -29589,48 +29789,48 @@
         }
       }
     },
-    "'%@' (Platform API) and '%@' (oauth2) reach the same Jamf Pro server, and both have a workspace. Jamf Reports collects one profile per fleet, so history is split across two folders and a consolidated report counts the fleet twice." : {
+    "'%@' (Platform API) and '%@' (oauth2) reach the same Jamf Pro server, and both have a workspace. %@ collects one profile per fleet, so history is split across two folders and a consolidated report counts the fleet twice." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "‚%@‘ (Platform API) und ‚%@‘ (oauth2) erreichen denselben Jamf Pro-Server und haben beide einen Arbeitsbereich. Jamf Reports erfasst ein Profil pro Flotte, daher ist der Verlauf auf zwei Ordner verteilt und ein konsolidierter Bericht zählt die Flotte doppelt."
+            "value" : "‚%@‘ (Platform API) und ‚%@‘ (oauth2) erreichen denselben Jamf Pro-Server und haben beide einen Arbeitsbereich. %@ erfasst ein Profil pro Flotte, daher ist der Verlauf auf zwei Ordner verteilt und ein konsolidierter Bericht zählt die Flotte doppelt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "'%1$@' (Platform API) and '%2$@' (oauth2) reach the same Jamf Pro server, and both have a workspace. Jamf Reports collects one profile per fleet, so history is split across two folders and a consolidated report counts the fleet twice."
+            "value" : "'%1$@' (Platform API) and '%2$@' (oauth2) reach the same Jamf Pro server, and both have a workspace. %3$@ collects one profile per fleet, so history is split across two folders and a consolidated report counts the fleet twice."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” (Platform API) y “%@” (oauth2) acceden al mismo servidor de Jamf Pro, y ambos tienen un espacio de trabajo. Jamf Reports recopila un perfil por flota, por lo que el historial se divide en dos carpetas y un informe consolidado cuenta la flota dos veces."
+            "value" : "“%@” (Platform API) y “%@” (oauth2) acceden al mismo servidor de Jamf Pro, y ambos tienen un espacio de trabajo. %@ recopila un perfil por flota, por lo que el historial se divide en dos carpetas y un informe consolidado cuenta la flota dos veces."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« %@ » (Platform API) et « %@ » (oauth2) atteignent le même serveur Jamf Pro et ont chacun un espace de travail. Jamf Reports collecte un profil par parc ; l’historique est donc réparti dans deux dossiers et un rapport consolidé compte le parc deux fois."
+            "value" : "« %@ » (Platform API) et « %@ » (oauth2) atteignent le même serveur Jamf Pro et ont chacun un espace de travail. %@ collecte un profil par parc ; l’historique est donc réparti dans deux dossiers et un rapport consolidé compte le parc deux fois."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' (Platform API) e '%@' (oauth2) raggiungono lo stesso server Jamf Pro ed entrambi hanno uno spazio di lavoro. Jamf Reports raccoglie un solo profilo per parco dispositivi, quindi la cronologia è divisa in due cartelle e un report consolidato conta il parco due volte."
+            "value" : "'%@' (Platform API) e '%@' (oauth2) raggiungono lo stesso server Jamf Pro ed entrambi hanno uno spazio di lavoro. %@ raccoglie un solo profilo per parco dispositivi, quindi la cronologia è divisa in due cartelle e un report consolidato conta il parco due volte."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' （Platform API） と '%@' （oauth2） は同じJamf Proサーバに接続しており、どちらにもワークスペースがあります。Jamf Reportsはフリートごとに1つのプロファイルを収集するため、履歴が2つのフォルダに分かれ、統合レポートではフリートが二重に集計されます。"
+            "value" : "'%@' （Platform API） と '%@' （oauth2） は同じJamf Proサーバに接続しており、どちらにもワークスペースがあります。%@はフリートごとに1つのプロファイルを収集するため、履歴が2つのフォルダに分かれ、統合レポートではフリートが二重に集計されます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%1$@' (Platform API) e '%2$@' (oauth2) acessam o mesmo servidor Jamf Pro, e ambos têm um espaço de trabalho. O Jamf Reports coleta um perfil por frota, então o histórico fica dividido em duas pastas e um relatório consolidado conta a frota duas vezes."
+            "value" : "'%1$@' (Platform API) e '%2$@' (oauth2) acessam o mesmo servidor Jamf Pro, e ambos têm um espaço de trabalho. O %3$@ coleta um perfil por frota, então o histórico fica dividido em duas pastas e um relatório consolidado conta a frota duas vezes."
           }
         }
       }
@@ -34674,48 +34874,48 @@
         }
       }
     },
-    "A configuration profile sets logging for Jamf Reports: verbose logs %@, private data %@." : {
+    "A configuration profile sets logging for %@: verbose logs %@, private data %@." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Konfigurationsprofil legt die Protokollierung für Jamf Reports fest: ausführliche Protokolle %@, private Daten %@."
+            "value" : "Ein Konfigurationsprofil legt die Protokollierung für %@ fest: ausführliche Protokolle %@, private Daten %@."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "A configuration profile sets logging for Jamf Reports: verbose logs %1$@, private data %2$@."
+            "value" : "A configuration profile sets logging for %1$@: verbose logs %2$@, private data %3$@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un perfil de configuración define el registro de Jamf Reports: registros detallados %@, datos privados %@."
+            "value" : "Un perfil de configuración define el registro de %@: registros detallados %@, datos privados %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un profil de configuration définit la journalisation de Jamf Reports : journaux détaillés %@, données privées %@."
+            "value" : "Un profil de configuration définit la journalisation de %@ : journaux détaillés %@, données privées %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un profilo di configurazione imposta la registrazione per Jamf Reports: log dettagliati %@, dati privati %@."
+            "value" : "Un profilo di configurazione imposta la registrazione per %@: log dettagliati %@, dati privati %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "構成プロファイルによりJamf Reportsのログが設定されています: 詳細ログ%@、プライベートデータ%@。"
+            "value" : "構成プロファイルにより%@のログが設定されています: 詳細ログ%@、プライベートデータ%@。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um perfil de configuração define o registro de logs do Jamf Reports: logs detalhados %@, dados privados %@."
+            "value" : "Um perfil de configuração define o registro de logs do %@: logs detalhados %@, dados privados %@."
           }
         }
       }
@@ -35646,42 +35846,42 @@
         }
       }
     },
-    "A profile holds one environment. To report on more environments from the same integration, use Add environments in Data Sources after setup; they reuse this client ID and secret. jamf-cli's Jamf Pro and Classic commands that the gateway refuses need a separate Jamf Pro OAuth profile; Jamf Reports runs none of them." : {
+    "A profile holds one environment. To report on more environments from the same integration, use Add environments in Data Sources after setup; they reuse this client ID and secret. jamf-cli's Jamf Pro and Classic commands that the gateway refuses need a separate Jamf Pro OAuth profile; %@ runs none of them." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Profil enthält eine Umgebung. Um über dieselbe Integration weitere Umgebungen auszuwerten, verwenden Sie nach der Einrichtung „Umgebungen hinzufügen“ in den Datenquellen; sie nutzen dieselbe Client-ID und dasselbe Client-Secret. Jamf Pro- und Classic-Befehle von jamf-cli, die das Gateway ablehnt, erfordern ein separates Jamf Pro-OAuth-Profil; Jamf Reports führt keinen davon aus."
+            "value" : "Ein Profil enthält eine Umgebung. Um über dieselbe Integration weitere Umgebungen auszuwerten, verwenden Sie nach der Einrichtung „Umgebungen hinzufügen“ in den Datenquellen; sie nutzen dieselbe Client-ID und dasselbe Client-Secret. Jamf Pro- und Classic-Befehle von jamf-cli, die das Gateway ablehnt, erfordern ein separates Jamf Pro-OAuth-Profil; %@ führt keinen davon aus."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un perfil contiene un entorno. Para generar informes de más entornos de la misma integración, use Añadir entornos en Fuentes de datos tras la configuración; reutilizan este ID de cliente y este secreto. Los comandos de Jamf Pro y Classic de jamf-cli que la pasarela rechaza necesitan un perfil de OAuth de Jamf Pro aparte; Jamf Reports no ejecuta ninguno."
+            "value" : "Un perfil contiene un entorno. Para generar informes de más entornos de la misma integración, use Añadir entornos en Fuentes de datos tras la configuración; reutilizan este ID de cliente y este secreto. Los comandos de Jamf Pro y Classic de jamf-cli que la pasarela rechaza necesitan un perfil de OAuth de Jamf Pro aparte; %@ no ejecuta ninguno."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un profil contient un seul environnement. Pour établir des rapports sur d’autres environnements de la même intégration, utilisez Ajouter des environnements dans Sources de données après la configuration ; ils réutilisent cet ID client et ce secret. Les commandes Jamf Pro et Classic de jamf-cli que la passerelle refuse nécessitent un profil Jamf Pro OAuth distinct ; Jamf Reports n’en exécute aucune."
+            "value" : "Un profil contient un seul environnement. Pour établir des rapports sur d’autres environnements de la même intégration, utilisez Ajouter des environnements dans Sources de données après la configuration ; ils réutilisent cet ID client et ce secret. Les commandes Jamf Pro et Classic de jamf-cli que la passerelle refuse nécessitent un profil Jamf Pro OAuth distinct ; %@ n’en exécute aucune."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un profilo contiene un solo ambiente. Per creare report su più ambienti con la stessa integrazione, usare Aggiungi ambienti in Origini dati dopo la configurazione; riutilizzano questo ID client e questo secret. I comandi Jamf Pro e Classic di jamf-cli che il gateway rifiuta richiedono un profilo OAuth Jamf Pro separato; Jamf Reports non ne esegue nessuno."
+            "value" : "Un profilo contiene un solo ambiente. Per creare report su più ambienti con la stessa integrazione, usare Aggiungi ambienti in Origini dati dopo la configurazione; riutilizzano questo ID client e questo secret. I comandi Jamf Pro e Classic di jamf-cli che il gateway rifiuta richiedono un profilo OAuth Jamf Pro separato; %@ non ne esegue nessuno."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1つのプロファイルは1つの環境を保持します。同じ統合からさらに環境をレポートするには、設定後にデータソースの“環境を追加”を使用してください。そのクライアントIDとシークレットが再利用されます。ゲートウェイが拒否するjamf-cliのJamf ProおよびClassicコマンドには、別のJamf Pro OAuthプロファイルが必要ですが、Jamf Reportsはそれらを実行しません。"
+            "value" : "1つのプロファイルは1つの環境を保持します。同じ統合からさらに環境をレポートするには、設定後にデータソースの“環境を追加”を使用してください。そのクライアントIDとシークレットが再利用されます。ゲートウェイが拒否するjamf-cliのJamf ProおよびClassicコマンドには、別のJamf Pro OAuthプロファイルが必要ですが、%@はそれらを実行しません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um perfil contém um ambiente. Para gerar relatórios de mais ambientes da mesma integração, use Add environments em Fontes de dados após a configuração; eles reutilizam este ID e segredo do cliente. Os comandos do Jamf Pro e Classic do jamf-cli que o gateway recusa exigem um perfil OAuth do Jamf Pro separado; o Jamf Reports não executa nenhum deles."
+            "value" : "Um perfil contém um ambiente. Para gerar relatórios de mais ambientes da mesma integração, use Add environments em Fontes de dados após a configuração; eles reutilizam este ID e segredo do cliente. Os comandos do Jamf Pro e Classic do jamf-cli que o gateway recusa exigem um perfil OAuth do Jamf Pro separado; o %@ não executa nenhum deles."
           }
         }
       }
@@ -49816,42 +50016,42 @@
         }
       }
     },
-    "Build your Jamf Reports workspace." : {
+    "Build your %@ workspace." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erstellen Sie Ihren Jamf Reports-Arbeitsbereich."
+            "value" : "Erstellen Sie Ihren %@-Arbeitsbereich."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cree su espacio de trabajo de Jamf Reports."
+            "value" : "Cree su espacio de trabajo de %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Créez votre espace de travail Jamf Reports."
+            "value" : "Créez votre espace de travail %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Creare lo spazio di lavoro di Jamf Reports."
+            "value" : "Creare lo spazio di lavoro di %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Reportsのワークスペースを構築します。"
+            "value" : "%@のワークスペースを構築します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crie o seu espaço de trabalho do Jamf Reports."
+            "value" : "Crie o seu espaço de trabalho do %@."
           }
         }
       }
@@ -53559,42 +53759,42 @@
         }
       }
     },
-    "Choose the folder that holds your Jamf Reports workspaces." : {
+    "Choose the folder that holds your %@ workspaces." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wählen Sie den Ordner, der Ihre Jamf Reports-Arbeitsbereiche enthält."
+            "value" : "Wählen Sie den Ordner, der Ihre %@-Arbeitsbereiche enthält."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elija la carpeta que contiene sus espacios de trabajo de Jamf Reports."
+            "value" : "Elija la carpeta que contiene sus espacios de trabajo de %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez le dossier qui contient vos espaces de travail Jamf Reports."
+            "value" : "Choisissez le dossier qui contient vos espaces de travail %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scegliere la cartella che contiene gli spazi di lavoro di Jamf Reports."
+            "value" : "Scegliere la cartella che contiene gli spazi di lavoro di %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Reportsのワークスペースを保存するフォルダを選択してください。"
+            "value" : "%@のワークスペースを保存するフォルダを選択してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escolha a pasta que contém os seus espaços de trabalho do Jamf Reports."
+            "value" : "Escolha a pasta que contém os seus espaços de trabalho do %@."
           }
         }
       }
@@ -96398,206 +96598,6 @@
         }
       }
     },
-    "Jamf Reports %@ is available" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports %@ ist verfügbar"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports %@ está disponible"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports %@ est disponible"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports %@ è disponibile"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports %@を利用できます"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Jamf Reports %@ está disponível"
-          }
-        }
-      }
-    },
-    "Jamf Reports %@ is available." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports %@ ist verfügbar."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports %@ está disponible."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports %@ est disponible."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports %@ è disponibile."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports %@を利用できます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Jamf Reports %@ está disponível."
-          }
-        }
-      }
-    },
-    "Jamf Reports Help" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports Hilfe"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ayuda de Jamf Reports"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aide de Jamf Reports"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guida di Jamf Reports"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reportsヘルプ"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajuda do Jamf Reports"
-          }
-        }
-      }
-    },
-    "Jamf Reports passes the client secret to jamf-cli over stdin and clears it as soon as jamf-cli has saved the profile." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports übergibt das Client-Secret über stdin an jamf-cli und löscht es, sobald jamf-cli das Profil gesichert hat."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports pasa el secreto de cliente a jamf-cli por stdin y lo borra en cuanto jamf-cli ha guardado el perfil."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports transmet le secret client à jamf-cli via stdin et l’efface dès que jamf-cli a enregistré le profil."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports passa il client secret a jamf-cli tramite stdin e lo cancella non appena jamf-cli ha salvato il profilo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reportsはクライアントシークレットをstdin経由でjamf-cliに渡し、jamf-cliがプロファイルを保存し次第、消去します。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Jamf Reports passa o segredo do cliente ao jamf-cli por stdin e o apaga assim que o jamf-cli salva o perfil."
-          }
-        }
-      }
-    },
-    "Jamf Reports · v%@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports · v%@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports · v%@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports · v%@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports · v%@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports · v%@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamf Reports · v%@"
-          }
-        }
-      }
-    },
     "Jamf School" : {
       "localizations" : {
         "de" : {
@@ -108005,42 +108005,42 @@
         }
       }
     },
-    "Names marked jamf-cli come from jamf-cli's command list. It lists none for report and Classic commands, so Jamf Reports adds those from its own permissions page." : {
+    "Names marked jamf-cli come from jamf-cli's command list. It lists none for report and Classic commands, so %@ adds those from its own permissions page." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit jamf-cli markierte Namen stammen aus der Befehlsliste von jamf-cli. Dort sind keine Bericht- und Classic-Befehle aufgeführt, daher ergänzt Jamf Reports diese aus der eigenen Berechtigungsseite."
+            "value" : "Mit jamf-cli markierte Namen stammen aus der Befehlsliste von jamf-cli. Dort sind keine Bericht- und Classic-Befehle aufgeführt, daher ergänzt %@ diese aus der eigenen Berechtigungsseite."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los nombres marcados como jamf-cli proceden de la lista de comandos de jamf-cli. No incluye los comandos de informes ni los de Classic, por lo que Jamf Reports los añade desde su propia página de permisos."
+            "value" : "Los nombres marcados como jamf-cli proceden de la lista de comandos de jamf-cli. No incluye los comandos de informes ni los de Classic, por lo que %@ los añade desde su propia página de permisos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les noms marqués jamf-cli proviennent de la liste de commandes de jamf-cli. Elle n’en indique aucune pour les commandes de rapport et Classic, donc Jamf Reports les ajoute à partir de sa propre page d’autorisations."
+            "value" : "Les noms marqués jamf-cli proviennent de la liste de commandes de jamf-cli. Elle n’en indique aucune pour les commandes de rapport et Classic, donc %@ les ajoute à partir de sa propre page d’autorisations."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I nomi contrassegnati jamf-cli provengono dall’elenco comandi di jamf-cli, che non ne riporta per i comandi di report e Classic: Jamf Reports li aggiunge dalla propria pagina dei permessi."
+            "value" : "I nomi contrassegnati jamf-cli provengono dall’elenco comandi di jamf-cli, che non ne riporta per i comandi di report e Classic: %@ li aggiunge dalla propria pagina dei permessi."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-cliと表示された名前は、jamf-cliのコマンド一覧によるものです。レポートとClassicのコマンドは一覧に含まれないため、Jamf Reportsが独自の権限ページから補っています。"
+            "value" : "jamf-cliと表示された名前は、jamf-cliのコマンド一覧によるものです。レポートとClassicのコマンドは一覧に含まれないため、%@が独自の権限ページから補っています。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os nomes marcados com jamf-cli vêm da lista de comandos do jamf-cli. Ele não lista nenhum para comandos de relatório e Classic, então o Jamf Reports os adiciona a partir de sua própria página de permissões."
+            "value" : "Os nomes marcados com jamf-cli vêm da lista de comandos do jamf-cli. Ele não lista nenhum para comandos de relatório e Classic, então o %@ os adiciona a partir de sua própria página de permissões."
           }
         }
       }
@@ -112598,42 +112598,42 @@
         }
       }
     },
-    "No configuration profile sets logging for Jamf Reports." : {
+    "No configuration profile sets logging for %@." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kein Konfigurationsprofil legt die Protokollierung für Jamf Reports fest."
+            "value" : "Kein Konfigurationsprofil legt die Protokollierung für %@ fest."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ningún perfil de configuración define el registro de Jamf Reports."
+            "value" : "Ningún perfil de configuración define el registro de %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun profil de configuration ne définit la journalisation de Jamf Reports."
+            "value" : "Aucun profil de configuration ne définit la journalisation de %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessun profilo di configurazione imposta il logging per Jamf Reports."
+            "value" : "Nessun profilo di configurazione imposta il logging per %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Reportsのログを設定する構成プロファイルはありません。"
+            "value" : "%@のログを設定する構成プロファイルはありません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhum perfil de configuração define o registro do Jamf Reports."
+            "value" : "Nenhum perfil de configuração define o registro do %@."
           }
         }
       }
@@ -123999,42 +123999,42 @@
         }
       }
     },
-    "Off. Jamf Reports does not contact GitHub for updates." : {
+    "Off. %@ does not contact GitHub for updates." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aus. Jamf Reports kontaktiert GitHub nicht für Updates."
+            "value" : "Aus. %@ kontaktiert GitHub nicht für Updates."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desactivado. Jamf Reports no se conecta con GitHub para buscar actualizaciones."
+            "value" : "Desactivado. %@ no se conecta con GitHub para buscar actualizaciones."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Désactivé. Jamf Reports ne contacte pas GitHub pour les mises à jour."
+            "value" : "Désactivé. %@ ne contacte pas GitHub pour les mises à jour."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disattivato. Jamf Reports non contatta GitHub per gli aggiornamenti."
+            "value" : "Disattivato. %@ non contatta GitHub per gli aggiornamenti."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "オフ。Jamf ReportsはアップデートのためにGitHubへ接続しません。"
+            "value" : "オフ。%@はアップデートのためにGitHubへ接続しません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desligado. O Jamf Reports não contata o GitHub para buscar atualizações."
+            "value" : "Desligado. O %@ não contata o GitHub para buscar atualizações."
           }
         }
       }
@@ -132520,42 +132520,42 @@
         }
       }
     },
-    "Pick the folder that holds your Jamf Reports workspaces." : {
+    "Pick the folder that holds your %@ workspaces." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wählen Sie den Ordner, der Ihre Jamf-Reports-Arbeitsbereiche enthält."
+            "value" : "Wählen Sie den Ordner, der Ihre %@-Arbeitsbereiche enthält."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elija la carpeta que contiene sus espacios de trabajo de Jamf Reports."
+            "value" : "Elija la carpeta que contiene sus espacios de trabajo de %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez le dossier qui contient vos espaces de travail Jamf Reports."
+            "value" : "Choisissez le dossier qui contient vos espaces de travail %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scegli la cartella che contiene gli spazi di lavoro di Jamf Reports."
+            "value" : "Scegli la cartella che contiene gli spazi di lavoro di %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Reports のワークスペースを保存するフォルダを選択します。"
+            "value" : "%@ のワークスペースを保存するフォルダを選択します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escolha a pasta que contém seus espaços de trabalho do Jamf Reports."
+            "value" : "Escolha a pasta que contém seus espaços de trabalho do %@."
           }
         }
       }
@@ -167222,42 +167222,42 @@
         }
       }
     },
-    "The gateway did not reject this ID but refused the request. Either the integration holds no Jamf Pro permission for this environment, or no Jamf Pro answers behind it. Grant the Jamf Pro permissions Jamf Reports reads on the integration in Jamf Account, and check that the ID is for the environment that holds your Jamf Pro tenant." : {
+    "The gateway did not reject this ID but refused the request. Either the integration holds no Jamf Pro permission for this environment, or no Jamf Pro answers behind it. Grant the Jamf Pro permissions %@ reads on the integration in Jamf Account, and check that the ID is for the environment that holds your Jamf Pro tenant." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Gateway hat diese ID nicht abgelehnt, aber die Anfrage verweigert. Entweder hat die Integration keine Jamf Pro-Berechtigung für diese Umgebung, oder dahinter antwortet kein Jamf Pro. Erteilen Sie der Integration in Jamf Account die Jamf Pro-Berechtigungen, die Jamf Reports liest, und prüfen Sie, ob die ID zu der Umgebung gehört, die Ihren Jamf Pro-Mandanten enthält."
+            "value" : "Das Gateway hat diese ID nicht abgelehnt, aber die Anfrage verweigert. Entweder hat die Integration keine Jamf Pro-Berechtigung für diese Umgebung, oder dahinter antwortet kein Jamf Pro. Erteilen Sie der Integration in Jamf Account die Jamf Pro-Berechtigungen, die %@ liest, und prüfen Sie, ob die ID zu der Umgebung gehört, die Ihren Jamf Pro-Mandanten enthält."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La pasarela no ha rechazado este ID, pero ha rechazado la solicitud. O la integración no tiene ningún permiso de Jamf Pro para este entorno, o no hay ningún Jamf Pro que responda detrás. Conceda a la integración en Jamf Account los permisos de Jamf Pro que lee Jamf Reports y compruebe que el ID corresponde al entorno que contiene su tenant de Jamf Pro."
+            "value" : "La pasarela no ha rechazado este ID, pero ha rechazado la solicitud. O la integración no tiene ningún permiso de Jamf Pro para este entorno, o no hay ningún Jamf Pro que responda detrás. Conceda a la integración en Jamf Account los permisos de Jamf Pro que lee %@ y compruebe que el ID corresponde al entorno que contiene su tenant de Jamf Pro."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La passerelle n’a pas rejeté cet ID mais a refusé la requête. Soit l’intégration n’a aucune autorisation Jamf Pro pour cet environnement, soit aucun Jamf Pro ne répond derrière. Accordez à l’intégration, dans Jamf Account, les autorisations Jamf Pro que lit Jamf Reports, et vérifiez que l’ID correspond à l’environnement qui contient votre tenant Jamf Pro."
+            "value" : "La passerelle n’a pas rejeté cet ID mais a refusé la requête. Soit l’intégration n’a aucune autorisation Jamf Pro pour cet environnement, soit aucun Jamf Pro ne répond derrière. Accordez à l’intégration, dans Jamf Account, les autorisations Jamf Pro que lit %@, et vérifiez que l’ID correspond à l’environnement qui contient votre tenant Jamf Pro."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il gateway non ha rifiutato questo ID ma ha rifiutato la richiesta. L’integrazione non ha alcun permesso Jamf Pro per questo ambiente, oppure nessun Jamf Pro risponde dietro di esso. Concedere all’integrazione in Jamf Account i permessi Jamf Pro letti da Jamf Reports e verificare che l’ID sia quello dell’ambiente che contiene il proprio tenant Jamf Pro."
+            "value" : "Il gateway non ha rifiutato questo ID ma ha rifiutato la richiesta. L’integrazione non ha alcun permesso Jamf Pro per questo ambiente, oppure nessun Jamf Pro risponde dietro di esso. Concedere all’integrazione in Jamf Account i permessi Jamf Pro letti da %@ e verificare che l’ID sia quello dell’ambiente che contiene il proprio tenant Jamf Pro."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ゲートウェイはこのIDを拒否しませんでしたが、リクエストを拒否しました。インテグレーションにこの環境のJamf Pro権限がないか、背後でJamf Proが応答していません。Jamf Reportsが読み取るJamf Pro権限をJamf Accountのインテグレーションに付与し、IDがJamf Proテナントを保持する環境のものであることを確認してください。"
+            "value" : "ゲートウェイはこのIDを拒否しませんでしたが、リクエストを拒否しました。インテグレーションにこの環境のJamf Pro権限がないか、背後でJamf Proが応答していません。%@が読み取るJamf Pro権限をJamf Accountのインテグレーションに付与し、IDがJamf Proテナントを保持する環境のものであることを確認してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O gateway não rejeitou este ID, mas recusou a solicitação. Ou a integração não tem nenhuma permissão do Jamf Pro para este ambiente, ou nenhum Jamf Pro responde por trás dele. Conceda à integração, no Jamf Account, as permissões do Jamf Pro que o Jamf Reports lê e verifique se o ID é do ambiente que contém seu tenant do Jamf Pro."
+            "value" : "O gateway não rejeitou este ID, mas recusou a solicitação. Ou a integração não tem nenhuma permissão do Jamf Pro para este ambiente, ou nenhum Jamf Pro responde por trás dele. Conceda à integração, no Jamf Account, as permissões do Jamf Pro que o %@ lê e verifique se o ID é do ambiente que contém seu tenant do Jamf Pro."
           }
         }
       }
@@ -167342,82 +167342,82 @@
         }
       }
     },
-    "The gateway recognizes this ID, but no Jamf Pro server answers for it. This environment's MDM is probably Jamf School. Jamf Reports reads Jamf School with a School API key, so set it up as a Jamf School workspace (Settings › Add connection, then Jamf School). If it should be Jamf Pro, check that the ID is for the environment that holds your Jamf Pro tenant." : {
+    "The gateway recognizes this ID, but no Jamf Pro server answers for it. This environment's MDM is probably Jamf School. %@ reads Jamf School with a School API key, so set it up as a Jamf School workspace (Settings › Add connection, then Jamf School). If it should be Jamf Pro, check that the ID is for the environment that holds your Jamf Pro tenant." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Gateway erkennt diese ID, aber kein Jamf Pro-Server antwortet dafür. Das MDM dieser Umgebung ist wahrscheinlich Jamf School. Jamf Reports liest Jamf School mit einem School-API-Schlüssel; richten Sie diese Umgebung daher als Jamf School-Arbeitsbereich ein (Einstellungen › Verbindung hinzufügen, dann Jamf School). Soll es Jamf Pro sein, prüfen Sie, ob die ID zu der Umgebung gehört, die Ihren Jamf Pro-Mandanten enthält."
+            "value" : "Das Gateway erkennt diese ID, aber kein Jamf Pro-Server antwortet dafür. Das MDM dieser Umgebung ist wahrscheinlich Jamf School. %@ liest Jamf School mit einem School-API-Schlüssel; richten Sie diese Umgebung daher als Jamf School-Arbeitsbereich ein (Einstellungen › Verbindung hinzufügen, dann Jamf School). Soll es Jamf Pro sein, prüfen Sie, ob die ID zu der Umgebung gehört, die Ihren Jamf Pro-Mandanten enthält."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La pasarela reconoce este ID, pero ningún servidor de Jamf Pro responde por él. Es probable que el MDM de este entorno sea Jamf School. Jamf Reports lee Jamf School con una clave de API de School, así que configúrelo como un espacio de trabajo de Jamf School (Ajustes › Añadir conexión y, después, Jamf School). Si debería ser Jamf Pro, compruebe que el ID corresponda al entorno que contiene su tenant de Jamf Pro."
+            "value" : "La pasarela reconoce este ID, pero ningún servidor de Jamf Pro responde por él. Es probable que el MDM de este entorno sea Jamf School. %@ lee Jamf School con una clave de API de School, así que configúrelo como un espacio de trabajo de Jamf School (Ajustes › Añadir conexión y, después, Jamf School). Si debería ser Jamf Pro, compruebe que el ID corresponda al entorno que contiene su tenant de Jamf Pro."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La passerelle reconnaît cet ID, mais aucun serveur Jamf Pro ne répond pour lui. Le MDM de cet environnement est probablement Jamf School. Jamf Reports lit Jamf School avec une clé d’API School ; configurez-le donc comme un espace de travail Jamf School (Réglages › Ajouter une connexion, puis Jamf School). S’il doit s’agir de Jamf Pro, vérifiez que l’ID correspond à l’environnement qui contient votre tenant Jamf Pro."
+            "value" : "La passerelle reconnaît cet ID, mais aucun serveur Jamf Pro ne répond pour lui. Le MDM de cet environnement est probablement Jamf School. %@ lit Jamf School avec une clé d’API School ; configurez-le donc comme un espace de travail Jamf School (Réglages › Ajouter une connexion, puis Jamf School). S’il doit s’agir de Jamf Pro, vérifiez que l’ID correspond à l’environnement qui contient votre tenant Jamf Pro."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il gateway riconosce questo ID, ma nessun server Jamf Pro risponde per esso. L’MDM di questo ambiente è probabilmente Jamf School. Jamf Reports legge Jamf School con una chiave API School, quindi configurarlo come spazio di lavoro Jamf School (Impostazioni › Aggiungi connessione, poi Jamf School). Se dovrebbe essere Jamf Pro, verificare che l’ID sia quello dell’ambiente che contiene il proprio tenant Jamf Pro."
+            "value" : "Il gateway riconosce questo ID, ma nessun server Jamf Pro risponde per esso. L’MDM di questo ambiente è probabilmente Jamf School. %@ legge Jamf School con una chiave API School, quindi configurarlo come spazio di lavoro Jamf School (Impostazioni › Aggiungi connessione, poi Jamf School). Se dovrebbe essere Jamf Pro, verificare che l’ID sia quello dell’ambiente che contiene il proprio tenant Jamf Pro."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ゲートウェイはこのIDを認識していますが、これに応答するJamf Proサーバがありません。この環境のMDMはおそらくJamf Schoolです。Jamf ReportsはSchool APIキーでJamf Schoolを読み取るため、Jamf Schoolワークスペースとして設定してください（設定›接続を追加、Jamf Schoolの順に選択）。Jamf Proであるはずの場合は、IDがJamf Proテナントを保持する環境のものであることを確認してください。"
+            "value" : "ゲートウェイはこのIDを認識していますが、これに応答するJamf Proサーバがありません。この環境のMDMはおそらくJamf Schoolです。%@はSchool APIキーでJamf Schoolを読み取るため、Jamf Schoolワークスペースとして設定してください（設定›接続を追加、Jamf Schoolの順に選択）。Jamf Proであるはずの場合は、IDがJamf Proテナントを保持する環境のものであることを確認してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O gateway reconhece este ID, mas nenhum servidor Jamf Pro responde por ele. O MDM deste ambiente provavelmente é o Jamf School. O Jamf Reports lê o Jamf School com uma chave de API do School, então configure-o como um espaço de trabalho do Jamf School (Ajustes › Adicionar conexão, depois Jamf School). Se deveria ser o Jamf Pro, verifique se o ID é do ambiente que contém seu tenant do Jamf Pro."
+            "value" : "O gateway reconhece este ID, mas nenhum servidor Jamf Pro responde por ele. O MDM deste ambiente provavelmente é o Jamf School. O %@ lê o Jamf School com uma chave de API do School, então configure-o como um espaço de trabalho do Jamf School (Ajustes › Adicionar conexão, depois Jamf School). Se deveria ser o Jamf Pro, verifique se o ID é do ambiente que contém seu tenant do Jamf Pro."
           }
         }
       }
     },
-    "The gateway recognizes this tenant ID, but it is not a Jamf Pro tenant. If it is Jamf School, set it up as a Jamf School workspace (Settings › Add connection, then Jamf School). If it is Jamf Protect or Jamf Security Cloud, Jamf Reports cannot report from it on its own: Jamf Protect is added to a Jamf Pro or Jamf School workspace (Data Sources › Add Jamf Protect), and Jamf Security Cloud can be added to a Jamf Pro or Jamf School environment for its risk counts; it is not a workspace of its own." : {
+    "The gateway recognizes this tenant ID, but it is not a Jamf Pro tenant. If it is Jamf School, set it up as a Jamf School workspace (Settings › Add connection, then Jamf School). If it is Jamf Protect or Jamf Security Cloud, %@ cannot report from it on its own: Jamf Protect is added to a Jamf Pro or Jamf School workspace (Data Sources › Add Jamf Protect), and Jamf Security Cloud can be added to a Jamf Pro or Jamf School environment for its risk counts; it is not a workspace of its own." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Gateway erkennt diese Mandanten-ID, aber sie gehört nicht zu einem Jamf Pro-Mandanten. Handelt es sich um Jamf School, richten Sie sie als Jamf School-Arbeitsbereich ein (Einstellungen › Verbindung hinzufügen, dann Jamf School). Handelt es sich um Jamf Protect oder Jamf Security Cloud, kann Jamf Reports daraus nicht allein berichten: Jamf Protect wird einem Jamf Pro- oder Jamf School-Arbeitsbereich hinzugefügt (Datenquellen › Jamf Protect hinzufügen), und Jamf Security Cloud kann einer Jamf-Pro- oder Jamf-School-Umgebung für ihre Risikozahlen hinzugefügt werden; es ist kein eigener Arbeitsbereich."
+            "value" : "Das Gateway erkennt diese Mandanten-ID, aber sie gehört nicht zu einem Jamf Pro-Mandanten. Handelt es sich um Jamf School, richten Sie sie als Jamf School-Arbeitsbereich ein (Einstellungen › Verbindung hinzufügen, dann Jamf School). Handelt es sich um Jamf Protect oder Jamf Security Cloud, kann %@ daraus nicht allein berichten: Jamf Protect wird einem Jamf Pro- oder Jamf School-Arbeitsbereich hinzugefügt (Datenquellen › Jamf Protect hinzufügen), und Jamf Security Cloud kann einer Jamf-Pro- oder Jamf-School-Umgebung für ihre Risikozahlen hinzugefügt werden; es ist kein eigener Arbeitsbereich."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La pasarela reconoce este ID de tenant, pero no es un tenant de Jamf Pro. Si es Jamf School, configúrelo como un espacio de trabajo de Jamf School (Ajustes › Añadir conexión y, después, Jamf School). Si es Jamf Protect o Jamf Security Cloud, Jamf Reports no puede generar informes solo con él: Jamf Protect se añade a un espacio de trabajo de Jamf Pro o Jamf School (Fuentes de datos › Añadir Jamf Protect), y Jamf Security Cloud puede añadirse a un entorno de Jamf Pro o Jamf School para sus recuentos de riesgo; no es un espacio de trabajo propio."
+            "value" : "La pasarela reconoce este ID de tenant, pero no es un tenant de Jamf Pro. Si es Jamf School, configúrelo como un espacio de trabajo de Jamf School (Ajustes › Añadir conexión y, después, Jamf School). Si es Jamf Protect o Jamf Security Cloud, %@ no puede generar informes solo con él: Jamf Protect se añade a un espacio de trabajo de Jamf Pro o Jamf School (Fuentes de datos › Añadir Jamf Protect), y Jamf Security Cloud puede añadirse a un entorno de Jamf Pro o Jamf School para sus recuentos de riesgo; no es un espacio de trabajo propio."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La passerelle reconnaît cet ID de tenant, mais ce n’est pas un tenant Jamf Pro. S’il s’agit de Jamf School, configurez-le comme un espace de travail Jamf School (Réglages › Ajouter une connexion, puis Jamf School). S’il s’agit de Jamf Protect ou de Jamf Security Cloud, Jamf Reports ne peut pas générer de rapports à partir de celui-ci seul : Jamf Protect s’ajoute à un espace de travail Jamf Pro ou Jamf School (Sources de données › Ajouter Jamf Protect), et Jamf Security Cloud peut s’ajouter à un environnement Jamf Pro ou Jamf School pour ses décomptes de risque ; ce n’est pas un espace de travail à part entière."
+            "value" : "La passerelle reconnaît cet ID de tenant, mais ce n’est pas un tenant Jamf Pro. S’il s’agit de Jamf School, configurez-le comme un espace de travail Jamf School (Réglages › Ajouter une connexion, puis Jamf School). S’il s’agit de Jamf Protect ou de Jamf Security Cloud, %@ ne peut pas générer de rapports à partir de celui-ci seul : Jamf Protect s’ajoute à un espace de travail Jamf Pro ou Jamf School (Sources de données › Ajouter Jamf Protect), et Jamf Security Cloud peut s’ajouter à un environnement Jamf Pro ou Jamf School pour ses décomptes de risque ; ce n’est pas un espace de travail à part entière."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il gateway riconosce questo ID tenant, ma non è un tenant Jamf Pro. Se è Jamf School, configurarlo come spazio di lavoro Jamf School (Impostazioni › Aggiungi connessione, poi Jamf School). Se è Jamf Protect o Jamf Security Cloud, Jamf Reports non può generare report da solo: Jamf Protect si aggiunge a uno spazio di lavoro Jamf Pro o Jamf School (Origini dati › Aggiungi Jamf Protect), mentre Jamf Security Cloud può essere aggiunto a un ambiente Jamf Pro o Jamf School per i conteggi del rischio; non è uno spazio di lavoro a sé."
+            "value" : "Il gateway riconosce questo ID tenant, ma non è un tenant Jamf Pro. Se è Jamf School, configurarlo come spazio di lavoro Jamf School (Impostazioni › Aggiungi connessione, poi Jamf School). Se è Jamf Protect o Jamf Security Cloud, %@ non può generare report da solo: Jamf Protect si aggiunge a uno spazio di lavoro Jamf Pro o Jamf School (Origini dati › Aggiungi Jamf Protect), mentre Jamf Security Cloud può essere aggiunto a un ambiente Jamf Pro o Jamf School per i conteggi del rischio; non è uno spazio di lavoro a sé."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ゲートウェイはこのテナントIDを認識していますが、Jamf Proテナントではありません。Jamf Schoolの場合は、Jamf Schoolワークスペースとして設定してください（設定›接続を追加、Jamf Schoolの順に選択）。Jamf ProtectまたはJamf Security Cloudの場合、Jamf Reportsはそれ単体ではレポートを作成できません。Jamf ProtectはJamf ProまたはJamf Schoolワークスペースに追加し（データソース›Jamf Protectを追加）、Jamf Security Cloudは、リスク数を得るためにJamf ProまたはJamf Schoolの環境に追加できます。単独のワークスペースにはなりません。"
+            "value" : "ゲートウェイはこのテナントIDを認識していますが、Jamf Proテナントではありません。Jamf Schoolの場合は、Jamf Schoolワークスペースとして設定してください（設定›接続を追加、Jamf Schoolの順に選択）。Jamf ProtectまたはJamf Security Cloudの場合、%@はそれ単体ではレポートを作成できません。Jamf ProtectはJamf ProまたはJamf Schoolワークスペースに追加し（データソース›Jamf Protectを追加）、Jamf Security Cloudは、リスク数を得るためにJamf ProまたはJamf Schoolの環境に追加できます。単独のワークスペースにはなりません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O gateway reconhece este ID de tenant, mas ele não é um tenant do Jamf Pro. Se for do Jamf School, configure-o como um espaço de trabalho do Jamf School (Ajustes › Adicionar conexão, depois Jamf School). Se for do Jamf Protect ou do Jamf Security Cloud, o Jamf Reports não consegue gerar relatórios apenas com ele: o Jamf Protect é adicionado a um espaço de trabalho do Jamf Pro ou do Jamf School (Fontes de dados › Adicionar Jamf Protect), e o Jamf Security Cloud pode ser adicionado a um ambiente Jamf Pro ou Jamf School para suas contagens de risco; ele não é um espaço de trabalho próprio."
+            "value" : "O gateway reconhece este ID de tenant, mas ele não é um tenant do Jamf Pro. Se for do Jamf School, configure-o como um espaço de trabalho do Jamf School (Ajustes › Adicionar conexão, depois Jamf School). Se for do Jamf Protect ou do Jamf Security Cloud, o %@ não consegue gerar relatórios apenas com ele: o Jamf Protect é adicionado a um espaço de trabalho do Jamf Pro ou do Jamf School (Fontes de dados › Adicionar Jamf Protect), e o Jamf Security Cloud pode ser adicionado a um ambiente Jamf Pro ou Jamf School para suas contagens de risco; ele não é um espaço de trabalho próprio."
           }
         }
       }
@@ -172300,42 +172300,42 @@
         }
       }
     },
-    "This connection's gateway host is unknown, so Jamf Reports cannot register profiles against it. Add the profiles from onboarding instead." : {
+    "This connection's gateway host is unknown, so %@ cannot register profiles against it. Add the profiles from onboarding instead." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Gateway-Host dieser Verbindung ist unbekannt, daher kann Jamf Reports keine Profile dafür registrieren. Fügen Sie die Profile stattdessen über die Einrichtung hinzu."
+            "value" : "Der Gateway-Host dieser Verbindung ist unbekannt, daher kann %@ keine Profile dafür registrieren. Fügen Sie die Profile stattdessen über die Einrichtung hinzu."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se desconoce el host de la pasarela de esta conexión, así que Jamf Reports no puede registrar perfiles en ella. Añada los perfiles desde la incorporación."
+            "value" : "Se desconoce el host de la pasarela de esta conexión, así que %@ no puede registrar perfiles en ella. Añada los perfiles desde la incorporación."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’hôte de passerelle de cette connexion est inconnu ; Jamf Reports ne peut donc pas y enregistrer de profils. Ajoutez plutôt les profils depuis l’assistant de configuration."
+            "value" : "L’hôte de passerelle de cette connexion est inconnu ; %@ ne peut donc pas y enregistrer de profils. Ajoutez plutôt les profils depuis l’assistant de configuration."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’host del gateway di questa connessione è sconosciuto, quindi Jamf Reports non può registrare profili su di esso. Aggiungi invece i profili dall’onboarding."
+            "value" : "L’host del gateway di questa connessione è sconosciuto, quindi %@ non può registrare profili su di esso. Aggiungi invece i profili dall’onboarding."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この接続のゲートウェイホストが不明なため、Jamf Reportsはプロファイルを登録できません。代わりにオンボーディングからプロファイルを追加してください。"
+            "value" : "この接続のゲートウェイホストが不明なため、%@はプロファイルを登録できません。代わりにオンボーディングからプロファイルを追加してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O host do gateway desta conexão é desconhecido, então o Jamf Reports não pode registrar perfis nele. Adicione os perfis pela configuração inicial."
+            "value" : "O host do gateway desta conexão é desconhecido, então o %@ não pode registrar perfis nele. Adicione os perfis pela configuração inicial."
           }
         }
       }
@@ -182347,82 +182347,82 @@
         }
       }
     },
-    "View Local Admin Password also lets the API role read the passwords LAPS holds. Jamf Reports saves only a count." : {
+    "View Local Admin Password also lets the API role read the passwords LAPS holds. %@ saves only a count." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„View Local Admin Password“ erlaubt der API-Rolle auch, die von LAPS verwalteten Passwörter zu lesen. Jamf Reports speichert nur eine Anzahl."
+            "value" : "„View Local Admin Password“ erlaubt der API-Rolle auch, die von LAPS verwalteten Passwörter zu lesen. %@ speichert nur eine Anzahl."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Local Admin Password también permite al rol de API leer las contraseñas que guarda LAPS. Jamf Reports solo guarda un recuento."
+            "value" : "View Local Admin Password también permite al rol de API leer las contraseñas que guarda LAPS. %@ solo guarda un recuento."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Local Admin Password permet aussi au rôle d’API de lire les mots de passe que détient LAPS. Jamf Reports n’enregistre qu’un nombre."
+            "value" : "View Local Admin Password permet aussi au rôle d’API de lire les mots de passe que détient LAPS. %@ n’enregistre qu’un nombre."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Local Admin Password consente al ruolo API di leggere anche le password gestite da LAPS. Jamf Reports salva solo un conteggio."
+            "value" : "View Local Admin Password consente al ruolo API di leggere anche le password gestite da LAPS. %@ salva solo un conteggio."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Local Admin Password により、API ロールは LAPS が保持するパスワードも読み取れます。Jamf Reports は件数のみを保存します。"
+            "value" : "View Local Admin Password により、API ロールは LAPS が保持するパスワードも読み取れます。%@ は件数のみを保存します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Local Admin Password também permite que a função de API leia as senhas mantidas pelo LAPS. O Jamf Reports salva apenas uma contagem."
+            "value" : "View Local Admin Password também permite que a função de API leia as senhas mantidas pelo LAPS. O %@ salva apenas uma contagem."
           }
         }
       }
     },
-    "View Local Admin Password can also read the passwords LAPS holds. Jamf Reports saves only a count." : {
+    "View Local Admin Password can also read the passwords LAPS holds. %@ saves only a count." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„View Local Admin Password“ kann auch die von LAPS verwalteten Passwörter lesen. Jamf Reports speichert nur eine Anzahl."
+            "value" : "„View Local Admin Password“ kann auch die von LAPS verwalteten Passwörter lesen. %@ speichert nur eine Anzahl."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Local Admin Password también puede leer las contraseñas que guarda LAPS. Jamf Reports solo guarda un recuento."
+            "value" : "View Local Admin Password también puede leer las contraseñas que guarda LAPS. %@ solo guarda un recuento."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Local Admin Password peut aussi lire les mots de passe que détient LAPS. Jamf Reports n’enregistre qu’un nombre."
+            "value" : "View Local Admin Password peut aussi lire les mots de passe que détient LAPS. %@ n’enregistre qu’un nombre."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Local Admin Password può leggere anche le password gestite da LAPS. Jamf Reports salva solo un conteggio."
+            "value" : "View Local Admin Password può leggere anche le password gestite da LAPS. %@ salva solo un conteggio."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Local Admin Password は LAPS が保持するパスワードも読み取れます。Jamf Reports は件数のみを保存します。"
+            "value" : "View Local Admin Password は LAPS が保持するパスワードも読み取れます。%@ は件数のみを保存します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Local Admin Password também pode ler as senhas mantidas pelo LAPS. O Jamf Reports salva apenas uma contagem."
+            "value" : "View Local Admin Password também pode ler as senhas mantidas pelo LAPS. O %@ salva apenas uma contagem."
           }
         }
       }
@@ -184348,42 +184348,42 @@
         }
       }
     },
-    "Welcome to Jamf Reports." : {
+    "Welcome to %@." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Willkommen bei Jamf Reports."
+            "value" : "Willkommen bei %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le damos la bienvenida a Jamf Reports."
+            "value" : "Le damos la bienvenida a %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bienvenue dans Jamf Reports."
+            "value" : "Bienvenue dans %@."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benvenuto in Jamf Reports."
+            "value" : "Benvenuto in %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Reportsへようこそ。"
+            "value" : "%@へようこそ。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Boas-vindas ao Jamf Reports."
+            "value" : "Boas-vindas ao %@."
           }
         }
       }

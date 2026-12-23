@@ -103,7 +103,7 @@ extension ConfigDoctorService {
             rows.append(DoctorRow(
                 id: "server_health.laps_privilege", severity: .warn,
                 title: L("LAPS rotations need a privilege that can read LAPS passwords"),
-                detail: L("View Local Admin Password also lets the API role read the passwords LAPS holds. Jamf Reports saves only a count."),
+                detail: L("View Local Admin Password also lets the API role read the passwords LAPS holds. \(ProductName.display) saves only a count."),
                 hint: L("Turn LAPS rotations off on Data Sources to take the privilege off the API role.")))
         }
         return rows

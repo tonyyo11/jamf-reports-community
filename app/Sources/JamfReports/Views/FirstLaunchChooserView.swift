@@ -52,7 +52,7 @@ struct FirstLaunchChooserView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             Kicker(text: L("First launch"), tone: .gold)
-            Text("Welcome to Jamf Reports.")
+            Text("Welcome to \(ProductName.display).")
                 .font(Theme.Fonts.serif(36, weight: .bold))
                 .foregroundStyle(Theme.Colors.fg)
                 .accessibilityAddTraits(.isHeader)

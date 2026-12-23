@@ -161,6 +161,7 @@ final class JamfCLIInstallerTests: XCTestCase {
         let stop = JamfCLIInstaller.floorLine(installed: "1.28.0", profile: "prod")
         XCTAssertTrue(stop.hasPrefix("[error] "), stop)
         XCTAssertTrue(stop.contains("below 1.29.0"), stop)
+        XCTAssertTrue(stop.contains("oldest Jamf Reports can run"), stop)
         XCTAssertTrue(stop.contains("aborting 'prod'"), stop)
     }
 

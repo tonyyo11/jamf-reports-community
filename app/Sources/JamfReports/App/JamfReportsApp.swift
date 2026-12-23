@@ -97,7 +97,7 @@ struct JamfReportsApp: App {
             // The stock panel prints the bare short version; a beta must say so, and the build
             // number goes in the parentheses the panel adds around `.version`.
             CommandGroup(replacing: .appInfo) {
-                Button(L("About \(AppVersionState.appName)")) {
+                Button(L("About \(ProductName.display)")) {
                     NSApp.orderFrontStandardAboutPanel(options: [
                         .applicationVersion: AppVersionState.displayVersion(
                             version: AppVersionState.currentVersion,

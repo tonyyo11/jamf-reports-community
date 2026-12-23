@@ -136,7 +136,7 @@ final class ConnectionCredentialsModel {
     var gatewayProblem: String? {
         guard gatewayURL == nil else { return nil }
         if case .retired = otherHostCheck { return GatewayRegion.retiredRefusal }
-        return L("This connection's gateway host is unknown, so Jamf Reports cannot register profiles against it. Add the profiles from onboarding instead.")
+        return L("This connection's gateway host is unknown, so \(ProductName.display) cannot register profiles against it. Add the profiles from onboarding instead.")
     }
 
     var scope: OnboardingFlow.PlatformScope {
