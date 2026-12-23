@@ -846,8 +846,7 @@ extension ConfigDoctorService {
 
     /// One warn row while the persisted collect verdict says the login sees only some sites.
     static func siteScopeRows(profile: String) -> [DoctorRow] {
-        guard let dir = try? WorkspacePaths.stateDir(for: profile) else { return [] }
-        return siteScopeRows(SiteScopeRecord.load(stateDir: dir))
+        siteScopeRows(SiteScope.persisted(profile: profile))
     }
 
     static func siteScopeRows(_ scope: SiteScope) -> [DoctorRow] {

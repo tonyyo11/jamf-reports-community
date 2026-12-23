@@ -92,19 +92,27 @@ struct SourceTiming: Codable, Equatable, Sendable {
         /// response that ended the call could not be told from another open request's.
         var retryWaitMs: Int?
 
-        /// What the slowest-call choice and the card compare: the end of the body when known,
-        /// else the headers, from the first request line, so a retried read counts the attempts
-        /// jamf-cli gave up on; nil is the least.
-        var elapsedMs: Int? {
+        /// True when a wait was seen but could not be told from another open request's, so it
+        /// was dropped and the call's elapsed time is unknown; nil otherwise and in older files.
+        var retryWaitUnknown: Bool?
+
+        /// The end of the body when known, else the headers, from the first request line, so a
+        /// retried read counts the attempts jamf-cli gave up on. Nil when unknown.
+        var elapsedMs: Int? { retryWaitUnknown == true ? nil : leastElapsedMs }
+
+        /// The known part of the elapsed time: all of it unless a wait was dropped.
+        var leastElapsedMs: Int? {
             (totalMs ?? headersMs).map {
                 let (sum, overflow) = $0.addingReportingOverflow(max(0, retryWaitMs ?? 0))
                 return overflow ? Int.max : sum
             }
         }
 
-        /// A request nothing answered ranks above every answered call: it is the one a reader
-        /// most needs to see, and it has no time to rank by.
-        fileprivate var slowRank: Int { status == nil ? Int.max : elapsedMs ?? -1 }
+        /// A request nothing answered ranks above every answered call, then one whose time is
+        /// unknown after a retry: a reader most needs both, and neither has a time to rank by.
+        fileprivate var slowRank: Int {
+            status == nil ? Int.max : retryWaitUnknown == true ? Int.max - 1 : elapsedMs ?? -1
+        }
     }
 
     /// False for a record whose times could not come from a run (not finite, negative or over a

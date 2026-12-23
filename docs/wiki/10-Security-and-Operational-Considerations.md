@@ -171,7 +171,7 @@ once by hand.
 
 **Jamf Pro backups can hold secrets, so on shared storage your policy decides too.** A
 `pro backup` export includes LDAP, SMTP and API-client configuration and scripts with embedded
-values. On a shared workspace the Jamf Pro part of a backup needs the same decision as the
+values, and from jamf-cli 1.40 the action log, with names. On a shared workspace the Jamf Pro part of a backup needs the same decision as the
 Protect part: turn on **Back up Jamf Pro in this folder** on the Backups screen, or set
 `backup.pro_on_synced_storage: true`. Each Mac confirms a `true` once (the Backups switch or
 Config Doctor) before it applies there, and turning it off applies at once. Leave the key out

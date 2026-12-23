@@ -131,6 +131,10 @@ final class ActionLogsSheetTests: XCTestCase {
         let sheet = try XCTUnwrap(try write(try dataDir()))
         let all = strings(sheet)
         XCTAssertTrue(all.contains { $0.hasPrefix("Not collected yet") }, "\(all)")
+        // With no snapshot date the header says the window once.
+        let generated = ISO8601Time.string(landed.addingTimeInterval(3_600))
+        XCTAssertTrue(all.contains(
+            "Last 30 days; waiting actions of any age | Generated: \(generated)"), "\(all)")
         XCTAssertTrue(all.contains { $0.contains("1.40.0") && $0.contains("Platform") },
                       "it names what a missing source usually is: an older jamf-cli, a Platform login")
         XCTAssertFalse(all.contains("Completed"), "no zero grid")

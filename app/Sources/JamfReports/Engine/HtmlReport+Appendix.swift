@@ -18,17 +18,22 @@ extension HtmlReport {
         let sources = dataSourceRows(inputs)
         let headline = "\(f.plural(sources.count, "data source")) · "
             + "\(notIncluded.count) not included"
-        let body = [
-            f.block(id: "appendix-sources", title: "Data sources", body: sources.isEmpty
-                ? "<p class=\"empty\">No snapshots were read.</p>"
-                : f.renderTable(headers: ["Source", "Newest snapshot"], rows: sources)),
+        // The definitions and the policy are of Jamf Pro figures, and wording the stale rule
+        // reads the `computers` snapshot: a Protect-only report has neither.
+        let jamfPro = inputs.protectOnly ? [] : [
             f.block(id: "appendix-definitions", title: "Metric definitions",
                     body: definitionList(inputs, glance: glance)),
             f.block(id: "appendix-policy", title: "Security policy in effect",
                     body: securityPolicyTable()),
+        ]
+        let body = ([
+            f.block(id: "appendix-sources", title: "Data sources", body: sources.isEmpty
+                ? "<p class=\"empty\">No snapshots were read.</p>"
+                : f.renderTable(headers: ["Source", "Newest snapshot"], rows: sources)),
+        ] + jamfPro + [
             f.block(id: "appendix-omitted", title: "Not included in this report",
                     body: f.renderList(items: notIncluded)),
-        ].joined(separator: "\n")
+        ]).joined(separator: "\n")
         return """
         <section class="group-section">
         <details class="group" id="audit-appendix"\(expandAll ? " open" : "")>

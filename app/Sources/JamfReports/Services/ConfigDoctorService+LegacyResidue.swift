@@ -70,7 +70,7 @@ extension ConfigDoctorService {
             title: L("Jamf Pro backups on shared storage"),
             detail: L("Backups with Jamf Pro configuration: \(listed(count, entries.count)), newest \(newest.map(dayText) ?? "unknown"). This workspace is \(place).")
                 + (unreadable > 0 ? " " + L("Backups that could not be read: \(unreadable).") : ""),
-            hint: L("A Jamf Pro backup can hold LDAP, SMTP and API-client secrets. If your organization's storage policy does not allow that here, move them off the shared folder yourself; the app never moves or deletes them."))]
+            hint: L("A Jamf Pro backup can hold LDAP, SMTP and API-client secrets. From jamf-cli 1.40 it also holds the action log, with names. If your organization's storage policy does not allow that here, move the backups off the shared folder yourself; the app never moves or deletes them."))]
     }
 
     /// R3: `computers_*.csv` copies `charts.archive_current_csv` wrote before 2.11.

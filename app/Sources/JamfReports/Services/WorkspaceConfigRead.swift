@@ -44,8 +44,9 @@ struct WorkspaceConfigRead: Sendable {
         var environment = configURL.map {
             EnvironmentProfiles.read(configURL: $0, workspace: profile)
         } ?? EnvironmentProfiles.resolve(config: nil, workspace: profile)
-        if environment.isProtectOnly, !environment.showsProtectOnly(
-            workspace: profile, persist: true) {
+        // A refused block stays as written: naming a Jamf Pro login here would lift the refusal.
+        if environment.isProtectOnly, environment.refusal(workspace: profile) == nil,
+           !environment.showsProtectOnly(workspace: profile, persist: true) {
             environment.jamfPro = profile
         }
         return EnvironmentRead(

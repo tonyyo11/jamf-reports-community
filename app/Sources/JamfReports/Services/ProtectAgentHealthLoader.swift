@@ -58,12 +58,13 @@ enum ProtectAgentHealthLoader {
     }
 
     /// The saved rows: `id` a digit string or a whole number, `created` an ISO 8601 time; a row
-    /// missing either is skipped. Nil for anything but an array.
+    /// missing either is skipped. Nil for anything but an array, and for one with no row read:
+    /// that is a file not understood, not a tenant that published nothing.
     static func decodePublished(_ data: Data) -> [ProtectAgentHealth.PublishedSignature]? {
         guard let rows = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else {
             return nil
         }
-        return rows.compactMap { item in
+        let published = rows.compactMap { item -> ProtectAgentHealth.PublishedSignature? in
             guard let row = item as? [String: Any],
                   let created = (row["created"] as? String).flatMap(ISO8601Time.parse)
             else { return nil }
@@ -79,6 +80,7 @@ enum ProtectAgentHealthLoader {
             }
             return id.map { ProtectAgentHealth.PublishedSignature(id: $0, created: created) }
         }
+        return published.isEmpty && !rows.isEmpty ? nil : published
     }
 
     static func loadInstaller(
@@ -108,12 +110,14 @@ enum ProtectAgentHealthLoader {
         return .value(.init(version: version, firstSeen: firstSeen))
     }
 
-    /// The `installerVersion` of each saved row; nil for anything but an array of objects.
+    /// The `installerVersion` of each saved row; nil for anything but an array of objects, and
+    /// for rows of which none holds one.
     static func installerVersions(_ data: Data) -> [String]? {
         guard let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
             return nil
         }
-        return rows.compactMap { $0["installerVersion"] as? String }
+        let versions = rows.compactMap { $0["installerVersion"] as? String }
+        return versions.isEmpty && !rows.isEmpty ? nil : versions
     }
 
     /// The filename stamp of the oldest snapshot holding `version`, a stamp later than `now`

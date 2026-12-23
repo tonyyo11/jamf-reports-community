@@ -24,9 +24,12 @@ enum FleetWorkbookEmitter {
         summariesFor: (String) -> [DailySummary] = FleetReportEmitter.defaultSummaries
     ) throws -> URL? {
         let byProfile = group.workspaces.map { (profile: $0, summaries: summariesFor($0)) }
+        let protectOnly = Set(group.workspaces.filter {
+            EnvironmentProfiles.showsProtectOnlyReport(workspace: $0)
+        })
         guard let model = FleetWorkbookModel.build(
             groupName: group.name, summariesByProfile: byProfile,
-            lookbackDays: lookbackDays, timestamp: timestamp
+            lookbackDays: lookbackDays, timestamp: timestamp, protectOnly: protectOnly
         ) else { return nil }
 
         let dir = try outputDir ?? FleetReportEmitter.consolidatedDir()
@@ -107,7 +110,11 @@ enum FleetWorkbookEmitter {
         for (i, p) in model.perProfile.enumerated() {
             let r = i + 1
             ws.write(p.profile, row: r, col: 0, format: .cell)
-            ws.write(p.devices, row: r, col: 1, format: .int)
+            if let devices = p.devices {
+                ws.write(devices, row: r, col: 1, format: .int)
+            } else {
+                ws.write("—", row: r, col: 1, format: .cell)
+            }
             ws.write(pct(p.fileVaultPct), row: r, col: 2, format: .cell)
             ws.write(pct(p.sipPct), row: r, col: 3, format: .cell)
             ws.write(pct(p.firewallPct), row: r, col: 4, format: .cell)

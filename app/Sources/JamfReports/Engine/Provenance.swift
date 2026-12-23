@@ -38,17 +38,20 @@ extension Provenance {
     ///   - profile: Active workspace profile slug.
     ///   - jamfCLIURL: Path to the jamf-cli binary, or `nil` to skip version capture.
     ///   - dataDir: Workspace data directory; used to read the cached `overview` snapshot.
+    ///   - readsTenantURL: false for a confirmed Protect-only workspace, which has no tenant.
     /// - Returns: A fully populated `Provenance`.
     static func current(
         profile: String,
         jamfCLIURL: URL?,
-        dataDir: URL
+        dataDir: URL,
+        readsTenantURL: Bool = true
     ) async -> Provenance {
         let runID = UUID().uuidString
         let generatedAt = Date()
         let operatorUserHost = buildOperatorString()
         let jamfCLIVersion = await captureJamfCLIVersion(jamfCLIURL: jamfCLIURL)
-        let jamfTenantURL = readTenantURL(dataDir: dataDir)
+        // A Protect-only workspace has no Jamf Pro tenant; a leftover overview names a retired one.
+        let jamfTenantURL = readsTenantURL ? readTenantURL(dataDir: dataDir) : nil
 
         return Provenance(
             runID: runID,

@@ -111,6 +111,14 @@ struct ReportEngine: Sendable {
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) async throws -> GeneratedReport {
         let workspaceName = workspace?.name ?? ""
+        // Read-only: a report never writes the pin. A workspace this Mac has not accepted as
+        // Protect-only keeps the full workbook.
+        let protectOnly = EnvironmentProfiles.showsProtectOnlyReport(
+            config: config, workspace: workspaceName)
+        if let note = EnvironmentProfiles.reportRefusalNote(
+            config: config, workspace: workspaceName) {
+            onLine?(.init(timestamp: Date(), level: .warn, text: note))
+        }
 
         // PR-10 / threat-model T-11: strict-mode pre-flight. Abort before any
         // sheet writes if the workspace has tampered or corrupt-manifest
@@ -121,13 +129,15 @@ struct ReportEngine: Sendable {
         let accent = (config.branding ?? BrandingConfig()).sanitizedAccentColor
         let workbook = Workbook(accentColor: accent, percentFormat: config.percentFormat)
         // Read from the collect's verdict, never re-derived: this run may be hours later.
-        workbook.siteScopeNote = SiteScope.persisted(dataDir: dataDir).reportSentence
+        workbook.siteScopeNote = protectOnly
+            ? nil : SiteScope.persisted(dataDir: dataDir).reportSentence
 
         // Capture provenance once per run — jamf-cli version + tenant URL are best-effort.
         let prov = await Provenance.current(
             profile: workspaceName,
             jamfCLIURL: locateJamfCLI(),
-            dataDir: dataDir
+            dataDir: dataDir,
+            readsTenantURL: !protectOnly
         )
 
         // CoreDashboard sheets (jamf-cli JSON)
@@ -135,10 +145,6 @@ struct ReportEngine: Sendable {
         // template order rather than plan order. Unknown SheetID values are skipped
         // with a warning — they are engine-team follow-ups, not fatal errors.
         BoundedFile.resetSizeRefusals()
-        // Read-only: a report never writes the pin. A workspace this Mac has not accepted as
-        // Protect-only keeps the full workbook.
-        let protectOnly = EnvironmentProfiles.resolve(config: config, workspace: workspaceName)
-            .showsProtectOnly(workspace: workspaceName)
         // A Protect-only workbook ignores the template, as the Jamf School one does: every tab a
         // template could name besides these reads Jamf Pro data.
         let sheetTemplate: any ReportTemplate = protectOnly
@@ -529,6 +535,10 @@ struct ReportEngine: Sendable {
         changes: ScopedChanges? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> SummaryEmitOutcome {
+        if let workspace, EnvironmentProfiles.showsProtectOnlyReport(
+            config: config, workspace: workspace.name) {
+            return .protectOnlyWorkspace
+        }
         let fm = FileManager.default
         do {
             try fm.createDirectory(
@@ -795,13 +805,16 @@ struct ReportEngine: Sendable {
         case nothingToSummarize
         /// The summaries directory could not be created.
         case directoryUnavailable
+        /// A confirmed Protect-only workspace: its day's summary is written by the collect's own
+        /// finalize, and a report run has no Jamf Pro snapshot it may read for one.
+        case protectOnlyWorkspace
 
         /// The reason a caller should put behind the `[partial]` marker, or nil
         /// when there is nothing to say — either the summary is on disk, or the
         /// marker has already been emitted by the writer itself.
         var partialReason: String? {
             switch self {
-            case .wrote, .keptExisting, .writeFailed: nil
+            case .wrote, .keptExisting, .writeFailed, .protectOnlyWorkspace: nil
             case .nothingToSummarize: "no jamf-cli snapshots available to summarize"
             case .directoryUnavailable: "the summaries directory could not be created"
             }
@@ -2411,6 +2424,11 @@ struct ReportEngine: Sendable {
     /// The Jamf Pro log of mass actions (jamf-cli 1.40.0+), read as counts. Opt-in, and it keeps the
     /// run's kind limit: `--all` walks a log that only grows.
     static let actionLogsKind = "action-logs"
+    /// The arguments one kind's read runs with, for the collect and for its timing: only the
+    /// action log depends on the run's time.
+    static func runArguments(kind: String, _ base: [String], now: Date) -> [String] {
+        kind == actionLogsKind ? actionLogsArguments(base, now: now) : base
+    }
     /// The action log walk bounded server-side: rows created since the day before the reduction's
     /// window opens, or not in a finished status, so a waiting action of any age is still read.
     /// `out=` lists the finished statuses the server accepts on every release (a filter naming
@@ -3173,8 +3191,7 @@ struct ReportEngine: Sendable {
                 guard let collected = try await Self.collectOneKind(
                     kind: kind,
                     profile: Self.platformOnlyKinds.contains(kind) ? platformProfile : profile,
-                    arguments: kind == Self.actionLogsKind
-                        ? Self.actionLogsArguments(args, now: collectStart) : args,
+                    arguments: Self.runArguments(kind: kind, args, now: collectStart),
                     supportsQuietFlags: supportsQuietFlags, bin: bin, bridge: bridge,
                     dataDir: dataDir, recordManifest: recordManifest,
                     keepAccountNames: keepAccountNames,
@@ -4811,6 +4828,11 @@ struct ReportEngine: Sendable {
         guard ProfileService.isValid(profile) else {
             throw ReportEngineError.invalidProfile(profile)
         }
+        // The computers and EA snapshots a confirmed Protect-only workspace keeps are from before
+        // it dropped Jamf Pro: no export is built from them.
+        if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) {
+            throw ReportEngineError.noJamfPro(profile: profile, operation: "The inventory CSV")
+        }
         let dataDir = try workspacePaths.dataDir(for: profile)
 
         // Load the latest computers snapshot.
@@ -4933,8 +4955,13 @@ struct ReportEngine: Sendable {
             aiNarrative: aiNarrative, expandAll: false, locateJamfCLI: locateJamfCLI,
             now: now, onLine: onLine)
         let configProfile = workspace?.name ?? ""
+        if let note = EnvironmentProfiles.reportRefusalNote(
+            config: config, workspace: configProfile) {
+            onLine?(.init(timestamp: Date(), level: .warn, text: note))
+        }
         let written = try await report.generate(
-            outputURL: outputURL, profileName: configProfile, sections: template.htmlSections
+            outputURL: outputURL, profileName: configProfile,
+            sections: htmlSections(of: template, config: config, workspace: workspace)
         )
         // Never clears: the workbook of the same run may have raised it for another source.
         reportSizeRefusals(artifact: "sections", clearsWhenNone: false, onLine: onLine)
@@ -4951,6 +4978,21 @@ struct ReportEngine: Sendable {
         // stream so the GUI can show it in the "Report ready" toast.
         onLine?(sha256LogLine(hash: written.digest, artifact: outputURL))
         return written
+    }
+
+    /// The sections the HTML report and the PDF render. A confirmed Protect-only workspace keeps
+    /// the template's Protect sections and the ones that read no Jamf Pro file: every other
+    /// section builds from a Jamf Pro snapshot the workspace no longer reports on. A template
+    /// that lists no Protect section gets them all, or its report would hold nothing.
+    static func htmlSections(
+        of template: any ReportTemplate, config: ReportConfig, workspace: WorkspaceID?
+    ) -> [SectionID] {
+        guard let workspace, EnvironmentProfiles.showsProtectOnlyReport(
+            config: config, workspace: workspace.name) else { return template.htmlSections }
+        let kept: Set<SectionID> = [.needsAttention, .protectAlerts, .protectAgents, .auditAppendix]
+        let shown = template.htmlSections.filter(kept.contains)
+        if shown.contains(.protectAlerts) || shown.contains(.protectAgents) { return shown }
+        return FullInstanceTemplate().htmlSections.filter(kept.contains)
     }
 
     /// The HTML report for `template`: its display name for the header, the groups it opens,
@@ -5020,6 +5062,10 @@ struct ReportEngine: Sendable {
         try preflightStrictManifestCheck(config: config, dataDir: dataDir)
         // The HTML appendix lists the refusals of this run, not an earlier one's.
         BoundedFile.resetSizeRefusals()
+        if let note = EnvironmentProfiles.reportRefusalNote(
+            config: config, workspace: workspace?.name ?? "") {
+            onLine?(.init(timestamp: Date(), level: .warn, text: note))
+        }
         // The HTML goes to a temp file first; the PDF is rendered from its text.
         let tmpDir = FileManager.default.temporaryDirectory
         let tmpHTML = tmpDir.appendingPathComponent(
@@ -5034,7 +5080,7 @@ struct ReportEngine: Sendable {
         let written = try await report.generate(
             outputURL: tmpHTML,
             profileName: workspace?.name ?? "",
-            sections: template.htmlSections
+            sections: htmlSections(of: template, config: config, workspace: workspace)
         )
         defer { try? FileManager.default.removeItem(at: tmpHTML) }
         reportSizeRefusals(artifact: "PDF", clearsWhenNone: false, onLine: onLine)
@@ -6613,6 +6659,8 @@ enum ReportEngineError: Error, LocalizedError {
     case collectDead(profile: String, failedCount: Int, cause: ReportEngine.DeadRunCause = .outage)
     /// A Protect-only run whose `profiles.protect` is a shared value not yet confirmed here.
     case protectNotConfirmed(String)
+    /// An export that reads Jamf Pro snapshots, asked of a confirmed Protect-only workspace.
+    case noJamfPro(profile: String, operation: String)
     /// PR-10 / threat-model T-11: raised at run start when
     /// `jamf_cli.require_manifest: true` and at least one snapshot directory's
     /// newest JSON fails SHA-256 verification (mismatch or corrupt manifest).
@@ -6666,6 +6714,9 @@ enum ReportEngineError: Error, LocalizedError {
                 "No snapshot was written."
         case .protectNotConfirmed(let reason):
             return reason
+        case .noJamfPro(let profile, let operation):
+            return "'\(ConfigSchema.displayText(profile))' holds only a Jamf Protect profile; "
+                + "\(operation) needs Jamf Pro."
         case .collectDead(let p, let n, let cause):
             switch cause {
             case .outage:

@@ -362,7 +362,8 @@ protect:
 # BACKUPS
 # =============================================================================
 # A Jamf Pro backup contains LDAP, SMTP and API-client configuration and scripts
-# that can hold secrets. On storage other Macs reach (a sync provider, a network
+# that can hold secrets. From jamf-cli 1.40 it also holds the action log, with
+# names. On storage other Macs reach (a sync provider, a network
 # volume, a shared workspace) the operator chooses once per workspace whether
 # Jamf Pro is backed up there. Leave the key out to be asked: a workspace that
 # already ran scheduled backups keeps backing up for 3 more runs, then skips Jamf

@@ -526,7 +526,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
 
 ### T-30. Jamf Pro backup on synced storage (NEW, 2.12)
 - **Goal:** Read secrets that a configuration backup carries from a shared or synced folder.
-- **Path:** `pro backup` writes LDAP, SMTP and API-client configuration and scripts that can hold secrets; on a synced folder every Mac and the provider can read them.
+- **Path:** `pro backup` writes LDAP, SMTP and API-client configuration and scripts that can hold secrets, and from jamf-cli 1.40 the action log with names; on a synced folder every Mac and the provider can read them.
 - **Existing mitigations:** On shared storage the Jamf Pro part runs only when `backup.pro_on_synced_storage` was chosen and, on a shared workspace, confirmed per Mac; an unset key asks (three grace runs for a workspace that already backed up, then skips). Files are written 0600 in 0700 folders. Protect backups follow the same rule through `protect.backup_on_synced_storage`. A planted backup folder is not trusted for pruning (only folders stamped by this Mac are removed).
 - **Likelihood:** Low. **Impact:** Medium. **Priority: LOW–MEDIUM.**
 - **Residual:** The operator's storage policy decides; a Mac that confirmed `true` backs up there.

@@ -124,7 +124,10 @@ enum FleetReportEmitter {
         outputDir: URL? = nil,
         summariesFor: (String) -> [DailySummary] = defaultSummaries
     ) throws -> URL? {
-        let lists = group.workspaces.map(summariesFor)
+        // A Protect-only workspace has no Jamf Pro figure to add, and an older day of its is not one.
+        let lists = group.workspaces
+            .filter { !EnvironmentProfiles.showsProtectOnlyReport(workspace: $0) }
+            .map(summariesFor)
         guard let rollup = rollup(for: group, summariesByProfile: lists, lookbackDays: lookbackDays) else {
             return nil
         }

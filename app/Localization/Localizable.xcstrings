@@ -34268,82 +34268,82 @@
         }
       }
     },
-    "A Jamf Pro backup can hold LDAP, SMTP and API-client secrets. If your organization's storage policy does not allow that here, move them off the shared folder yourself; the app never moves or deletes them." : {
+    "A Jamf Pro backup can hold LDAP, SMTP and API-client secrets. From jamf-cli 1.40 it also holds the action log, with names. If your organization's storage policy does not allow that here, move the backups off the shared folder yourself; the app never moves or deletes them." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Jamf-Pro-Backup kann LDAP-, SMTP- und API-Client-Geheimnisse enthalten. Erlaubt die Speicherrichtlinie Ihrer Organisation das hier nicht, verschieben Sie sie selbst aus dem geteilten Ordner; die App verschiebt oder löscht sie nie."
+            "value" : "Ein Jamf-Pro-Backup kann LDAP-, SMTP- und API-Client-Geheimnisse enthalten. Ab jamf-cli 1.40 enthält es außerdem das Aktionsprotokoll mit Namen. Erlaubt die Speicherrichtlinie Ihrer Organisation das hier nicht, verschieben Sie die Backups selbst aus dem geteilten Ordner; die App verschiebt oder löscht sie nie."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una copia de seguridad de Jamf Pro puede contener secretos de LDAP, SMTP y clientes de API. Si la política de almacenamiento de su organización no lo permite aquí, muévalas usted mismo fuera de la carpeta compartida; la app nunca las mueve ni las elimina."
+            "value" : "Una copia de seguridad de Jamf Pro puede contener secretos de LDAP, SMTP y clientes de API. A partir de jamf-cli 1.40 contiene además el registro de acciones, con nombres. Si la política de almacenamiento de su organización no lo permite aquí, mueva usted mismo las copias fuera de la carpeta compartida; la app nunca las mueve ni las elimina."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une sauvegarde Jamf Pro peut contenir des secrets LDAP, SMTP et de clients API. Si la politique de stockage de votre organisation ne l’autorise pas ici, déplacez-les vous-même hors du dossier partagé ; l’app ne les déplace ni ne les supprime jamais."
+            "value" : "Une sauvegarde Jamf Pro peut contenir des secrets LDAP, SMTP et de clients API. Depuis jamf-cli 1.40, elle contient aussi le journal des actions, avec des noms. Si la politique de stockage de votre organisation ne l’autorise pas ici, déplacez les sauvegardes vous-même hors du dossier partagé ; l’app ne les déplace ni ne les supprime jamais."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un backup di Jamf Pro può contenere segreti LDAP, SMTP e di client API. Se la policy di archiviazione della sua organizzazione non lo consente qui, li sposti lei stesso fuori dalla cartella condivisa; l’app non li sposta né li elimina mai."
+            "value" : "Un backup di Jamf Pro può contenere segreti LDAP, SMTP e di client API. Da jamf-cli 1.40 contiene anche il log delle azioni, con i nomi. Se la policy di archiviazione della sua organizzazione non lo consente qui, sposti lei stesso i backup fuori dalla cartella condivisa; l’app non li sposta né li elimina mai."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Proのバックアップには、LDAP、SMTP、APIクライアントのシークレットが含まれることがあります。組織のストレージポリシーでここへの保存が認められていない場合は、ご自身で共有フォルダの外へ移動してください。アプリがそれらを移動または削除することはありません。"
+            "value" : "Jamf Proのバックアップには、LDAP、SMTP、APIクライアントのシークレットが含まれることがあります。jamf-cli 1.40以降では、名前を含むアクションログも保存されます。組織のストレージポリシーでここへの保存が認められていない場合は、ご自身でバックアップを共有フォルダの外へ移動してください。アプリがそれらを移動または削除することはありません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um backup do Jamf Pro pode conter segredos de LDAP, SMTP e clientes de API. Se a política de armazenamento da sua organização não permite isso aqui, mova-os você mesmo para fora da pasta compartilhada; o app nunca os move nem os exclui."
+            "value" : "Um backup do Jamf Pro pode conter segredos de LDAP, SMTP e clientes de API. A partir do jamf-cli 1.40, ele também contém o log de ações, com nomes. Se a política de armazenamento da sua organização não permite isso aqui, mova os backups você mesmo para fora da pasta compartilhada; o app nunca os move nem os exclui."
           }
         }
       }
     },
-    "A Jamf Pro backup contains LDAP, SMTP and API-client configuration and scripts that can hold secrets." : {
+    "A Jamf Pro backup contains LDAP, SMTP and API-client configuration and scripts that can hold secrets. From jamf-cli 1.40 it also holds the action log, with names." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Jamf Pro-Backup enthält LDAP-, SMTP- und API-Client-Konfigurationen sowie Skripte, die vertrauliche Daten enthalten können."
+            "value" : "Ein Jamf Pro-Backup enthält LDAP-, SMTP- und API-Client-Konfigurationen sowie Skripte, die vertrauliche Daten enthalten können. Ab jamf-cli 1.40 enthält es außerdem das Aktionsprotokoll mit Namen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una copia de seguridad de Jamf Pro contiene configuración de LDAP, SMTP y clientes de API, y scripts que pueden contener secretos."
+            "value" : "Una copia de seguridad de Jamf Pro contiene configuración de LDAP, SMTP y clientes de API, y scripts que pueden contener secretos. A partir de jamf-cli 1.40 contiene además el registro de acciones, con nombres."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une sauvegarde Jamf Pro contient la configuration LDAP, SMTP et des clients API, ainsi que des scripts pouvant renfermer des secrets."
+            "value" : "Une sauvegarde Jamf Pro contient la configuration LDAP, SMTP et des clients API, ainsi que des scripts pouvant renfermer des secrets. Depuis jamf-cli 1.40, elle contient aussi le journal des actions, avec des noms."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un backup di Jamf Pro contiene configurazioni LDAP, SMTP e client API e script che possono contenere segreti."
+            "value" : "Un backup di Jamf Pro contiene configurazioni LDAP, SMTP e client API e script che possono contenere segreti. Da jamf-cli 1.40 contiene anche il log delle azioni, con i nomi."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Proのバックアップには、LDAP、SMTP、APIクライアントの設定と、シークレットを含む可能性のあるスクリプトが含まれます。"
+            "value" : "Jamf Proのバックアップには、LDAP、SMTP、APIクライアントの設定と、シークレットを含む可能性のあるスクリプトが含まれます。jamf-cli 1.40以降では、名前を含むアクションログも保存されます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um backup do Jamf Pro contém configurações de LDAP, SMTP e de clientes de API, além de scripts que podem conter segredos."
+            "value" : "Um backup do Jamf Pro contém configurações de LDAP, SMTP e de clientes de API, além de scripts que podem conter segredos. A partir do jamf-cli 1.40, ele também contém o log de ações, com nomes."
           }
         }
       }
@@ -34388,42 +34388,42 @@
         }
       }
     },
-    "A Jamf Pro workspace's Jamf Pro backup is held back until you allow it in Backups, because it can hold LDAP, SMTP and API-client secrets. Where config.yaml makes no choice for it and scheduled backups already ran here, they continue for up to %lld runs while you decide." : {
+    "A Jamf Pro workspace's Jamf Pro backup is held back until you allow it in Backups, because it can hold LDAP, SMTP and API-client secrets. From jamf-cli 1.40 it also holds the action log, with names. Where config.yaml makes no choice for it and scheduled backups already ran here, they continue for up to %lld runs while you decide." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Jamf Pro-Backup eines Jamf Pro-Arbeitsbereichs wird zurückgehalten, bis Sie es unter „Backups“ erlauben, weil es LDAP-, SMTP- und API-Client-Geheimnisse enthalten kann. Wenn config.yaml dazu keine Festlegung enthält und hier bereits geplante Backups liefen, laufen diese noch höchstens %lld Läufe weiter, während Sie entscheiden."
+            "value" : "Das Jamf Pro-Backup eines Jamf Pro-Arbeitsbereichs wird zurückgehalten, bis Sie es unter „Backups“ erlauben, weil es LDAP-, SMTP- und API-Client-Geheimnisse enthalten kann. Ab jamf-cli 1.40 enthält es außerdem das Aktionsprotokoll mit Namen. Wenn config.yaml dazu keine Festlegung enthält und hier bereits geplante Backups liefen, laufen diese noch höchstens %lld Läufe weiter, während Sie entscheiden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La copia de seguridad de Jamf Pro de un espacio de trabajo de Jamf Pro se retiene hasta que la permita en «Copias de seguridad», porque puede contener secretos de LDAP, SMTP y clientes de API. Si config.yaml no establece ninguna opción al respecto y ya se ejecutaron copias programadas aquí, estas continúan durante un máximo de %lld ejecuciones mientras decide."
+            "value" : "La copia de seguridad de Jamf Pro de un espacio de trabajo de Jamf Pro se retiene hasta que la permita en «Copias de seguridad», porque puede contener secretos de LDAP, SMTP y clientes de API. A partir de jamf-cli 1.40 contiene además el registro de acciones, con nombres. Si config.yaml no establece ninguna opción al respecto y ya se ejecutaron copias programadas aquí, estas continúan durante un máximo de %lld ejecuciones mientras decide."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La sauvegarde Jamf Pro d’un espace de travail Jamf Pro est retenue jusqu’à ce que vous l’autorisiez dans « Sauvegardes », car elle peut contenir des secrets LDAP, SMTP et de clients API. Lorsque config.yaml ne fait aucun choix à ce sujet et que des sauvegardes planifiées ont déjà été exécutées ici, elles continuent pendant %lld exécutions au maximum, le temps que vous décidiez."
+            "value" : "La sauvegarde Jamf Pro d’un espace de travail Jamf Pro est retenue jusqu’à ce que vous l’autorisiez dans « Sauvegardes », car elle peut contenir des secrets LDAP, SMTP et de clients API. Depuis jamf-cli 1.40, elle contient aussi le journal des actions, avec des noms. Lorsque config.yaml ne fait aucun choix à ce sujet et que des sauvegardes planifiées ont déjà été exécutées ici, elles continuent pendant %lld exécutions au maximum, le temps que vous décidiez."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il backup Jamf Pro di uno spazio di lavoro Jamf Pro viene trattenuto finché non lo consente in «Backup», perché può contenere segreti LDAP, SMTP e di client API. Se config.yaml non indica alcuna scelta in merito e qui sono già stati eseguiti backup pianificati, questi continuano per un massimo di %lld esecuzioni mentre decide."
+            "value" : "Il backup Jamf Pro di uno spazio di lavoro Jamf Pro viene trattenuto finché non lo consente in «Backup», perché può contenere segreti LDAP, SMTP e di client API. Da jamf-cli 1.40 contiene anche il log delle azioni, con i nomi. Se config.yaml non indica alcuna scelta in merito e qui sono già stati eseguiti backup pianificati, questi continuano per un massimo di %lld esecuzioni mentre decide."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Proワークスペースの Jamf Pro バックアップは、LDAP、SMTP、APIクライアントのシークレットを含む可能性があるため、「バックアップ」で許可するまで保留されます。config.yaml にこの選択がなく、ここですでにスケジュールバックアップが実行されている場合、決定するまでの間、最大%lld回の実行まで継続します。"
+            "value" : "Jamf Proワークスペースの Jamf Pro バックアップは、LDAP、SMTP、APIクライアントのシークレットを含む可能性があるため、「バックアップ」で許可するまで保留されます。jamf-cli 1.40以降では、名前を含むアクションログも保存されます。config.yaml にこの選択がなく、ここですでにスケジュールバックアップが実行されている場合、決定するまでの間、最大%lld回の実行まで継続します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O backup do Jamf Pro de um espaço de trabalho do Jamf Pro fica retido até você permiti-lo em “Backups”, porque pode conter segredos de LDAP, SMTP e de clientes de API. Quando o config.yaml não define essa escolha e já houve backups agendados aqui, eles continuam por até %lld execuções enquanto você decide."
+            "value" : "O backup do Jamf Pro de um espaço de trabalho do Jamf Pro fica retido até você permiti-lo em “Backups”, porque pode conter segredos de LDAP, SMTP e de clientes de API. A partir do jamf-cli 1.40, ele também contém o log de ações, com nomes. Quando o config.yaml não define essa escolha e já houve backups agendados aqui, eles continuam por até %lld execuções enquanto você decide."
           }
         }
       }
@@ -165370,6 +165370,86 @@
         }
       }
     },
+    "The Protect agent files could not be read, so the report was written without them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Dateien zu den Protect-Agenten konnten nicht gelesen werden, daher wurde der Bericht ohne sie erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los archivos de los agentes de Protect no se pudieron leer, así que el informe se generó sin ellos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fichiers des agents Protect sont illisibles : le rapport a été créé sans eux."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I file degli agenti Protect non sono leggibili, quindi il report è stato creato senza di essi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect エージェントのファイルを読み取れなかったため、レポートはそれを除いて作成されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os arquivos dos agentes do Protect não puderam ser lidos, então o relatório foi gerado sem eles."
+          }
+        }
+      }
+    },
+    "The Protect alerts file could not be read, so the report was written without it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Protect-Warnungsdatei konnte nicht gelesen werden, daher wurde der Bericht ohne sie erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo de alertas de Protect no se pudo leer, así que el informe se generó sin él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier des alertes Protect est illisible : le rapport a été créé sans lui."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il file degli avvisi di Protect non è leggibile, quindi il report è stato creato senza di esso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect のアラートファイルを読み取れなかったため、レポートはそれを除いて作成されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O arquivo de alertas do Protect não pôde ser lido, então o relatório foi gerado sem ele."
+          }
+        }
+      }
+    },
     "The Protect profile may belong to another environment, Protect may be installed on Macs this %@ does not manage, or the two products may report different hardware identifiers." : {
       "localizations" : {
         "de" : {
@@ -203420,6 +203500,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "resposta mais lenta %@, caminho desconhecido (solicitações paralelas)"
+          }
+        }
+      }
+    },
+    "slowest response at least %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "langsamste Antwort mindestens %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "respuesta más lenta: al menos %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "réponse la plus lente : au moins %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "risposta più lenta almeno %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最も遅い応答 %@以上"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "resposta mais lenta de pelo menos %@"
           }
         }
       }

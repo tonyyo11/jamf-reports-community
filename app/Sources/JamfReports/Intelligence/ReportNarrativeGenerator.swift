@@ -139,7 +139,9 @@ enum ReportNarrative {
               let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return nil }
         let configURL = workspace.appendingPathComponent("config.yaml")
 
-        guard let input = await detachedInput(configURL: configURL, dataDir: dataDir) else {
+        guard let input = await detachedInput(
+            configURL: configURL, dataDir: dataDir, workspace: profile
+        ) else {
             return nil
         }
 
@@ -151,23 +153,31 @@ enum ReportNarrative {
     /// runs detached and off the main actor. `build` is a test seam for the hop itself, which
     /// drops the caller's task-locals (its `Localization` scope); `input` sets its own.
     nonisolated static func detachedInput(
-        configURL: URL, dataDir: URL,
-        build: @escaping @Sendable (URL, URL) -> ReportNarrativeInput? = {
-            ReportNarrative.input(configURL: $0, dataDir: $1)
-        }
+        configURL: URL, dataDir: URL, workspace: String,
+        build: (@Sendable (URL, URL) -> ReportNarrativeInput?)? = nil
     ) async -> ReportNarrativeInput? {
-        await Task.detached(priority: .userInitiated) { build(configURL, dataDir) }.value
+        await Task.detached(priority: .userInitiated) {
+            build?(configURL, dataDir) ?? ReportNarrative.input(
+                configURL: configURL, dataDir: dataDir, workspace: workspace)
+        }.value
     }
 
     /// The aggregates the paragraph is written from, in English: the prompt is model input, not
     /// screen text. A detached task does not inherit the caller's `Localization.english` scope,
     /// so this sets its own (the scope note names its whole-fleet figures with `L`). A config.yaml
     /// that is there and does not load gives the default thresholds, with one warning.
-    nonisolated static func input(configURL: URL, dataDir: URL) -> ReportNarrativeInput? {
+    nonisolated static func input(
+        configURL: URL, dataDir: URL, workspace: String
+    ) -> ReportNarrativeInput? {
         Localization.english {
             let config = ConfigLoader.loadBestEffort(
                 from: configURL, defaultsEffect: "the narrative uses the default thresholds")
                 ?? ReportConfig()
+            // A Protect-only workspace may still hold Jamf Pro snapshots; none of their figures go
+            // to a model. The profile name, not the folder's: a folder name is encoded.
+            guard !EnvironmentProfiles.showsProtectOnlyReport(
+                config: config, workspace: workspace)
+            else { return nil }
             let metrics = CoreDashboard.executiveMetrics(config: config, dataDir: dataDir)
             guard ReportNarrativeInput.hasAnyData(metrics) else { return nil }
             return ReportNarrativeInput(metrics: metrics, percentFormat: config.percentFormat)

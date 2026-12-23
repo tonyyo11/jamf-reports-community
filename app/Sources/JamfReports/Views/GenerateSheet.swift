@@ -75,13 +75,33 @@ final class GenerateSheetState {
         }
     }
 
+    /// The engine will write the Cover and Protect workbook only: a Protect-only workspace whose
+    /// `profiles.protect` this Mac has confirmed (`EnvironmentProfiles.showsProtectOnlyReport`,
+    /// the engine's own test). Not `noJamfPro`: that is also true of an unconfirmed peer edit and
+    /// of a Platform-only workspace, whose workbook is the full one.
+    var protectOnlyWorkbook = false
+
     var offeredTypes: [GenerateOutputType] {
-        schoolWorkspace ? [.xlsx, .csvFolder] : Array(GenerateOutputType.allCases)
+        schoolWorkspace ? [.xlsx, .csvFolder]
+            : protectOnlyWorkbook ? GenerateOutputType.allCases.filter { $0 != .csv }
+            : Array(GenerateOutputType.allCases)
     }
 
     var offeredTemplates: [any ReportTemplate] {
         schoolWorkspace ? [SchoolTemplate()]
             : noJamfPro ? TemplateResolver.allTemplates.filter { $0.identifier == Self.customTemplateID } : TemplateResolver.allTemplates
+    }
+
+    /// The sheet groups the Custom template's checklist lists. A Protect-only workbook
+    /// lists the sheets it can hold (`CoreDashboard.protectOnlySheetIDs`): a Jamf Pro
+    /// sheet picked there would be left out of the workbook.
+    var offeredSheetGroups: [CustomSheetGroup] {
+        guard protectOnlyWorkbook, !schoolWorkspace else { return CustomSheetGroup.allGroups }
+        let kept = Set(CoreDashboard.protectOnlySheetIDs)
+        return CustomSheetGroup.allGroups.compactMap { group in
+            let sheets = group.sheets.filter(kept.contains)
+            return sheets.isEmpty ? nil : CustomSheetGroup(name: group.name, sheets: sheets)
+        }
     }
 
     /// Custom sheet selection for the "custom" template, persisted across app launches
@@ -427,6 +447,18 @@ struct PartialReportBanner: View {
         .background(Theme.Surface.raised)
         .preferredColorScheme(.dark)
 }
+
+/// A confirmed Protect-only workspace: the Custom template alone, no CSV, only the Cover and the
+/// Protect sheets in the checklist.
+#Preview("Generate: Protect-only workspace") {
+    GenerateSheet(
+        profile: "preview", bridge: CLIBridge(), freshness: nil, noJamfPro: true,
+        protectOnlyWorkbook: true, onGenerated: {})
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: 540, height: 760)
+        .background(Theme.Surface.raised)
+        .preferredColorScheme(.dark)
+}
 #endif
 
 // MARK: - Sheet view
@@ -446,7 +478,7 @@ struct GenerateSheet: View {
     /// first frame; nil (demo mode) leaves it on.
     init(
         profile: String, bridge: CLIBridge, freshness: SnapshotFreshness.Decision?,
-        schoolWorkspace: Bool = false, noJamfPro: Bool = false,
+        schoolWorkspace: Bool = false, noJamfPro: Bool = false, protectOnlyWorkbook: Bool = false,
         onGenerated: @escaping @MainActor () -> Void
     ) {
         self.profile = profile
@@ -455,6 +487,7 @@ struct GenerateSheet: View {
         let state = GenerateSheetState()
         state.schoolWorkspace = schoolWorkspace
         state.noJamfPro = noJamfPro
+        state.protectOnlyWorkbook = protectOnlyWorkbook
         if let freshness { state.applySnapshotFreshness(freshness) }
         _state = State(initialValue: state)
     }
@@ -712,7 +745,7 @@ struct GenerateSheet: View {
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
-                    ForEach(CustomSheetGroup.allGroups, id: \.name) { group in
+                    ForEach(state.offeredSheetGroups, id: \.name) { group in
                         sheetGroupSection(group)
                     }
                 }
@@ -732,7 +765,7 @@ struct GenerateSheet: View {
                 .font(Theme.Fonts.label.weight(.medium))
                 .foregroundStyle(Theme.Text.primary)
                 .padding(.horizontal, 12)
-                .padding(.top, group.name == CustomSheetGroup.allGroups.first?.name ? 8 : 4)
+                .padding(.top, group.name == state.offeredSheetGroups.first?.name ? 8 : 4)
 
             ForEach(group.sheets, id: \.self) { sheet in
                 customSheetRow(sheet)

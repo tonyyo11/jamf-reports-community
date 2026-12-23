@@ -281,7 +281,7 @@ extension ConfigDoctorService {
         guard let choice, choice.setting != .allowed,
               choice.setting != .configUnreadable else { return [] }
         let key = SharedConfigPin.Key.proBackupOnSyncedStorage.rawValue
-        let secrets = L("A Jamf Pro backup contains LDAP, SMTP and API-client configuration and scripts that can hold secrets.")
+        let secrets = L("A Jamf Pro backup contains LDAP, SMTP and API-client configuration and scripts that can hold secrets. From jamf-cli 1.40 it also holds the action log, with names.")
         let title: String
         let consequence: String
         let hint: String

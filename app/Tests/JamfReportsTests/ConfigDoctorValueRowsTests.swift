@@ -443,7 +443,8 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
 
     func testSheetNamesOnAProtectOnlyWorkspaceAreMatchedAgainstItsTabs() throws {
         let protectOnly = "profiles:\n  protect: po\n"
-        let found = try rows(protectOnly + "sheets:\n  skip: [Fleet Overview, Protect Alerts, cover]\n")
+        let skip = "sheets:\n  skip: [Fleet Overview, Protect Alerts, cover]\n"
+        let found = try rows(protectOnly + skip, profile: "po")
         XCTAssertEqual(titles(found), ["sheets.skip"])
         XCTAssertEqual(detail(found, "sheets.skip"),
                        "\"Fleet Overview\" matches no sheet, so the app ignores it.")
@@ -452,6 +453,8 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
             workbook: Workbook(), protectOnly: true, now: .testNoon)
         XCTAssertEqual(dash.sheetPlan.map(\.name), CoreDashboard.protectOnlySheetNames,
                        "the list the Doctor matches against is the plan")
+        // A refused block (it names another workspace) confirms nothing: the Jamf Pro tabs count.
+        XCTAssertEqual(try rows("profiles:\n  protect: other\n" + skip, profile: "po"), [])
     }
 
     func testAnOnlyListThatMatchesNoSheetIsStatedAsIgnoredWhole() throws {

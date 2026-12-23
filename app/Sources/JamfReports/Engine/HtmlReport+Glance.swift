@@ -290,6 +290,20 @@ extension HtmlReport {
         for text in Self.protectAgentSentences(inputs.protectAgents.health) {
             add(.protectAgents, .security, text)
         }
+        // With no Jamf Pro figure either, silence here would read as "all clear".
+        if inputs.protectOnly {
+            for text in inputs.protectAgents.notCheckedSentences {
+                add(.protectAgents, .security, text)
+            }
+            if let gap = inputs.protectAlertsGap {
+                add(.protectAlerts, .security, gap.sentence)
+            }
+            let open = inputs.openProtectAlerts
+            if open > 0 {
+                add(.protectAlerts, .security, open == 1
+                    ? "1 Protect alert is open." : "\(open) Protect alerts are open.")
+            }
+        }
         let p0 = inputs.p0 ?? 0
         if p0 > 0 {
             // The Macs behind the gaps, when the device rows account for every gap.

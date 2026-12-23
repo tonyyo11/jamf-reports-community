@@ -291,12 +291,41 @@ struct EnvironmentProfiles: Equatable, Sendable {
     /// A `profiles:` block with a `protect` slot and neither MDM slot.
     var isProtectOnly: Bool { source == .profilesBlock && mdm == nil && protect != nil }
 
-    /// Protect-only, and this Mac has confirmed the `profiles.protect` change: the one test for
-    /// treating a workspace as having no Jamf Pro where a peer's unconfirmed edit must not count.
+    /// Whether a report, summary or model input for this workspace has no Jamf Pro to read:
+    /// `showsProtectOnly`, which never writes the pin here (a report never confirms a peer's
+    /// edit). One answer for the workbook, the HTML report, the narrative, the daily summary and
+    /// Config Doctor's sheet names, so none reads a leftover Jamf Pro snapshot.
+    static func showsProtectOnlyReport(config: ReportConfig, workspace: String) -> Bool {
+        resolve(config: config, workspace: workspace).showsProtectOnly(workspace: workspace)
+    }
+
+    /// The same answer for a caller with no loaded config: the Generate sheet's lists and the
+    /// inventory CSV, which must agree with what the engine writes.
+    static func showsProtectOnlyReport(workspace: String) -> Bool {
+        read(workspace: workspace).showsProtectOnly(workspace: workspace)
+    }
+
+    /// What a report of a refused `profiles:` block says, or nil. Only a run refuses it, so the
+    /// report names why it was not treated as the block says.
+    static func reportRefusalNote(config: ReportConfig, workspace: String) -> String? {
+        let environment = resolve(config: config, workspace: workspace)
+        return environment.refusal(workspace: workspace).map {
+            // Accepted as Protect-only before the edit, or the record of that cannot be read.
+            environment.showsProtectOnly(workspace: workspace)
+                ? "[warn] config.yaml's profiles block is refused; this report holds the "
+                    + "Protect sections only: \($0)"
+                : "[warn] config.yaml's profiles block is refused, so this report keeps every "
+                    + "section: \($0)"
+        }
+    }
+
+    /// Protect-only, not refused, and this Mac has confirmed the `profiles.protect` change: the
+    /// one test for treating a workspace as having no Jamf Pro where a peer's unconfirmed edit
+    /// must not count. A refused block confirms nothing, and pins nothing.
     func isConfirmedProtectOnly(
         workspace: String, appSupport: URL = AppSupport.directory(), persist: Bool = true
     ) -> Bool {
-        isProtectOnly && SharedConfigPin.protectAllowed(
+        isProtectOnly && refusal(workspace: workspace) == nil && SharedConfigPin.protectAllowed(
             profile: workspace, name: protect ?? "", appSupport: appSupport, persist: persist)
     }
 

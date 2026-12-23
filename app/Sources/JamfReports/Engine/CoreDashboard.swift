@@ -45,7 +45,10 @@ struct CoreDashboard: Sendable {
     /// What the fleet scope counts (`CoreDashboard+FleetScope`), decided once per report; nil
     /// with the switch off, so a report with it off reads nothing extra.
     private let scopeRunCache = OnceCache<SummaryScopeRun?>()
-    var scopeRun: SummaryScopeRun? { scopeRunCache.value { makeScopeRun() } }
+    var scopeRun: SummaryScopeRun? {
+        // The unmanaged scope counts Jamf Pro rows; a Protect-only run's would be leftovers.
+        protectOnly ? nil : scopeRunCache.value { makeScopeRun() }
+    }
     private let scopeNoteCache = OnceCache<FleetScopeNote?>()
     /// What the scope left out, for the cells and prompts that say so; nil with the switch off.
     var scopeNote: FleetScopeNote? { scopeNoteCache.value { makeScopeNote() } }

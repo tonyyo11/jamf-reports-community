@@ -660,7 +660,7 @@ row_A6() {
 # kinds. These are the controls (F1, F2) and the Protect case of the refused newest file (F3).
 
 JT_SCHOOL_CONFIG="output:\n  timestamp_outputs: false\nprofiles:\n  jamf_school: ${JT_PROFILE}"
-JT_PROTECT_CONFIG="output:\n  timestamp_outputs: false\nprofiles:\n  protect: ${JT_PROFILE}-protect\nprotect:\n  enabled: true"
+JT_PROTECT_CONFIG="output:\n  timestamp_outputs: false\nprofiles:\n  protect: ${JT_PROFILE}\nprotect:\n  enabled: true"
 
 jt_row F1 "School-only workspace, clean: the School workbook is written, no Jamf Pro tab, no partial"
 row_F1() {
@@ -710,12 +710,15 @@ row_F2() {
 }
 
 # A Protect-only workspace writes only that product's tabs (a workspace adapts to the product it
-# has). F2 is the control for the Protect tabs; this is the other half. The Cover is not checked:
-# it lists the tabs written, and no ruling says a Protect-only workbook has none.
-jt_row F5 "Protect-only workspace, clean: no Jamf Pro tab is written"
+# has). F2 is the control for the Protect tabs; this is the other half. The Cover's list of tabs is
+# not checked: no ruling says a Protect-only workbook has none.
+jt_row F5 "Protect-only workspace: no Jamf Pro tab, tenant URL or unmanaged note is written"
 row_F5() {
   jt_new F5
-  jt_config "${JT_PROTECT_CONFIG}"
+  # Old Jamf Pro files are on disk, and the switch that reads them is on.
+  jt_config "${JT_PROTECT_CONFIG}\ndevices:\n  exclude_unmanaged: true"
+  jt_stage_base
+  jt_put_text overview 1 '[{"jamf_url":"https://retired.example.com"}]'
   jt_put protect-alerts 1 "${JT_FIXTURES}/protect-alerts/alerts_happy.json"
   jt_put protect-computers 1 "${JT_FIXTURES}/protect-computers/computers_happy.json"
   W
@@ -724,6 +727,38 @@ row_F5() {
   expect_no_sheet "Compliance Posture"
   expect_no_sheet "Patch Velocity"
   expect_no_sheet "OS Currency"
+  expect_workbook_lacks "retired.example.com"
+  expect_workbook_lacks "Unmanaged Devices"
+}
+
+# A workspace that dropped Jamf Pro keeps the old Jamf Pro snapshots in its data folder. Nothing it
+# reports or records may be sourced from them.
+jt_row F6 "Protect-only workspace holding old Jamf Pro snapshots: the HTML report builds nothing from them"
+row_F6() {
+  jt_new F6
+  jt_config "${JT_PROTECT_CONFIG}"
+  jt_stage_base
+  jt_put protect-alerts 1 "${JT_FIXTURES}/protect-alerts/alerts_happy.json"
+  H
+  expect_exit 0
+  expect_html_file
+  expect_html_lacks 'security-controls'
+  # The appendix lists every snapshot the report read.
+  expect_html_lacks 'Security report (security)'
+}
+
+jt_row F7 "Protect-only workspace holding old Jamf Pro snapshots: a report run writes no daily summary from them"
+row_F7() {
+  jt_new F7
+  jt_config "${JT_PROTECT_CONFIG}"
+  jt_stage_base
+  jt_put protect-alerts 1 "${JT_FIXTURES}/protect-alerts/alerts_happy.json"
+  W
+  expect_exit 0
+  expect_workbook
+  local found
+  found="$(find "${WS}" -name 'summary_*.json' -type f 2>/dev/null | head -n 1)"
+  [[ -z "${found}" ]] || jt_fail "a daily summary was written for a Protect-only workspace: ${found:t}"
 }
 
 jt_row F3 "Protect-only workspace, newest Protect alerts snapshot is a link: refused and left out, the older one not used"

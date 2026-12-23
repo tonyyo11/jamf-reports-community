@@ -95,6 +95,16 @@ final class ActionLogsCollectTests: XCTestCase {
         XCTAssertNil(try saved())
     }
 
+    // Source timing reads the log under collect's bound for its own run time, never the whole log.
+    func testSourceTimingBoundsTheActionLogWalk() throws {
+        let runTime = Date(timeIntervalSince1970: 1_797_940_800)  // 2026-12-22T12:00:00Z
+        let argv = CLICommand.timing(kind: kind, profile: "p", staleDays: 30, at: runTime).argv
+        let at = try XCTUnwrap(argv.firstIndex(of: "--filter"), "\(argv)")
+        XCTAssertEqual(
+            argv[at + 1],
+            "createdTime=ge=2026-11-21T00:00:00.000Z,status=out=(COMPLETED,FAILED,MIXED,CANCELED)")
+    }
+
     // Row 9: listed, but jamf-cli is older than 1.40.0.
     func testAnOlderJamfCLIMakesNoCall() async throws {
         try writeConfig(optIn: "[action-logs]")
@@ -122,25 +132,44 @@ final class ActionLogsCollectTests: XCTestCase {
     func testNoNameIsWrittenAnywhere() async throws {
         let started = Date()
         try writeConfig(optIn: "[action-logs]")
-        _ = try await collect()
-        let sentinels = ["Made Up Requestor", "Lab Mac 04", "requestor", "deviceCount",
-                         "DEVICES", "\"id\""]
+        // Names only this run holds, so the whole temp folder can be searched for them while
+        // another run of this suite writes its own files there.
+        let tag = UUID().uuidString
+        let names = ["Made Up Requestor \(tag)", "Lab Mac \(tag)"]
+        let answer = root.appendingPathComponent("raw-answer.json")
+        try String(contentsOfFile: fixture("action-logs-list-synthetic-unobserved.json"),
+                   encoding: .utf8)
+            .replacingOccurrences(of: "Made Up Requestor", with: names[0])
+            .replacingOccurrences(of: "Lab Mac 04", with: names[1])
+            .write(to: answer, atomically: true, encoding: .utf8)
+        _ = try await collect(answer: "cat \"\(answer.path)\"")
+        // The stub script and its answer are the test's own files.
+        let own = ["stub-cli", "raw-answer.json"]
+        let sentinels = names + ["requestor", "deviceCount", "DEVICES", "\"id\""]
         var scanned = 0
-        for url in Self.regularFiles(since: started, under: [root!, URL(
-            fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)]) {
-            // The stub script names the fixture file, not its rows.
-            guard url.lastPathComponent != "stub-cli",
-                  let data = try? Data(contentsOf: url) else { continue }
+        for url in Self.regularFiles(since: started, under: [root!])
+        where !own.contains(url.lastPathComponent) {
+            guard let data = try? Data(contentsOf: url) else { continue }
             scanned += 1
             let text = String(decoding: data, as: UTF8.self)
             for sentinel in sentinels {
                 XCTAssertFalse(text.contains(sentinel), "\(sentinel) in \(url.lastPathComponent)")
             }
         }
-        XCTAssertGreaterThan(scanned, 2, "the scan reached the run's files")
-        for sentinel in ["Made Up Requestor", "Lab Mac 04"] {
-            XCTAssertFalse(logText.contains(sentinel), "\(sentinel) in the run log")
+        XCTAssertGreaterThan(scanned, 1, "the scan reached the run's files")
+        let temp = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+        for url in Self.regularFiles(since: started, under: [temp])
+        where !own.contains(url.lastPathComponent) {
+            guard let data = try? Data(contentsOf: url) else { continue }
+            let text = String(decoding: data, as: UTF8.self)
+            for name in names {
+                XCTAssertFalse(text.contains(name), "a name in \(url.lastPathComponent)")
+            }
         }
+        for name in names {
+            XCTAssertFalse(logText.contains(name), "a name in the run log")
+        }
+        XCTAssertNotNil(try saved(), "the collect landed the counts")
     }
 
     /// Files under `bases` written since `start`, under 5 MB.

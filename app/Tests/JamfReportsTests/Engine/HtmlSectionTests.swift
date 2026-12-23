@@ -880,7 +880,7 @@ final class HtmlSectionTests: XCTestCase {
 
         let block = makeReport().buildProtectAlerts(protectDataDir: tmp)
         XCTAssertTrue(block.html.isEmpty)
-        XCTAssertEqual(block.omission, "no Protect alerts in the snapshot")
+        XCTAssertEqual(block.omission, "no protect-alerts snapshot collected")
         XCTAssertFalse(block.omission?.contains("jamf-cli protect collect") == true,
             "the reason must not name a command jamf-cli does not have")
     }
