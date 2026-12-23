@@ -253,7 +253,7 @@ final class BackupRetryTests: XCTestCase {
         }
         func item() -> AttentionItem? {
             BackupFreshness.item(
-                profile: workspaceName, now: at(28, 9), schedules: [backup()],
+                profile: workspaceName, logins: .init([]), now: at(28, 9), schedules: [backup()],
                 tickState: TickState())
         }
         try keep("old", at(7, 7))

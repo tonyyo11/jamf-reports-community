@@ -248,7 +248,8 @@ final class StaleBackupCardTests: XCTestCase {
         }) {
             _ = ExecutableLocator.locate("control")
             return BackupFreshness.check(
-                profile: workspaceName, now: start, schedules: [schedule], tickState: TickState())
+                profile: workspaceName, logins: .init([]), now: start, schedules: [schedule],
+                tickState: TickState())
         }
         XCTAssertNotNil(found)
         XCTAssertEqual(asked.withLock { $0 }, ["control"], "the watch works, and saw nothing else")

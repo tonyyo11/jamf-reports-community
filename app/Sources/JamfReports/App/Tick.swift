@@ -220,7 +220,8 @@ func runTick(
                     handBuiltUnreadable: stored == nil)
                 // Last: a backups folder on a share that stalls must not hold the heartbeat.
                 await ScheduledRunSignals.notifyStaleBackups(
-                    profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces))
+                    profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces),
+                    check: BackupFreshness.checker(for: profiles))
             }
         })
     // After the runs and the digest, so a schedule never waits on it. A run that outlasted the
