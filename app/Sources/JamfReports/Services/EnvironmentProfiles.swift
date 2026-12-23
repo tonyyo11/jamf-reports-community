@@ -310,10 +310,10 @@ struct EnvironmentProfiles: Equatable, Sendable {
     static func reportRefusalNote(config: ReportConfig, workspace: String) -> String? {
         let environment = resolve(config: config, workspace: workspace)
         return environment.refusal(workspace: workspace).map {
-            // This Mac may have accepted the workspace as Protect-only before the edit.
+            // Accepted as Protect-only before the edit, or the record of that cannot be read.
             environment.showsProtectOnly(workspace: workspace)
-                ? "[warn] config.yaml's profiles block is refused, so this report keeps the "
-                    + "Protect-only view this Mac accepted: \($0)"
+                ? "[warn] config.yaml's profiles block is refused; this report holds the "
+                    + "Protect sections only, as before the edit: \($0)"
                 : "[warn] config.yaml's profiles block is refused, so this report keeps every "
                     + "section: \($0)"
         }
