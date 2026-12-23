@@ -201,7 +201,7 @@ enum PatchVelocityBuilder {
             case let (l?, r?) where l != r: return l > r        // more days behind first.
             case (_?, nil): return true                          // known before nil.
             case (nil, _?): return false
-            default: return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+            default: return ReportOrder.precedes(lhs.title, rhs.title)
             }
         }
         return (sorted, allVersions, versionDates, now)
