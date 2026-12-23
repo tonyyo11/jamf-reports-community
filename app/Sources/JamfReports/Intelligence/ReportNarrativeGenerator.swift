@@ -168,6 +168,11 @@ enum ReportNarrative {
             let config = ConfigLoader.loadBestEffort(
                 from: configURL, defaultsEffect: "the narrative uses the default thresholds")
                 ?? ReportConfig()
+            // The workspace folder is the config's parent (`makeForGUIGenerate`). A Protect-only
+            // workspace may still hold Jamf Pro snapshots; none of their figures go to a model.
+            guard !EnvironmentProfiles.isConfirmedProtectOnlyReport(
+                config: config, workspace: configURL.deletingLastPathComponent().lastPathComponent)
+            else { return nil }
             let metrics = CoreDashboard.executiveMetrics(config: config, dataDir: dataDir)
             guard ReportNarrativeInput.hasAnyData(metrics) else { return nil }
             return ReportNarrativeInput(metrics: metrics, percentFormat: config.percentFormat)

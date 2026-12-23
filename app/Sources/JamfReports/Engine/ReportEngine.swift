@@ -111,6 +111,10 @@ struct ReportEngine: Sendable {
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) async throws -> GeneratedReport {
         let workspaceName = workspace?.name ?? ""
+        // Read-only: a report never writes the pin. A workspace this Mac has not accepted as
+        // Protect-only keeps the full workbook.
+        let protectOnly = EnvironmentProfiles.isConfirmedProtectOnlyReport(
+            config: config, workspace: workspaceName)
 
         // PR-10 / threat-model T-11: strict-mode pre-flight. Abort before any
         // sheet writes if the workspace has tampered or corrupt-manifest
@@ -121,13 +125,15 @@ struct ReportEngine: Sendable {
         let accent = (config.branding ?? BrandingConfig()).sanitizedAccentColor
         let workbook = Workbook(accentColor: accent, percentFormat: config.percentFormat)
         // Read from the collect's verdict, never re-derived: this run may be hours later.
-        workbook.siteScopeNote = SiteScope.persisted(dataDir: dataDir).reportSentence
+        workbook.siteScopeNote = protectOnly
+            ? nil : SiteScope.persisted(dataDir: dataDir).reportSentence
 
         // Capture provenance once per run — jamf-cli version + tenant URL are best-effort.
         let prov = await Provenance.current(
             profile: workspaceName,
             jamfCLIURL: locateJamfCLI(),
-            dataDir: dataDir
+            dataDir: dataDir,
+            readsTenantURL: !protectOnly
         )
 
         // CoreDashboard sheets (jamf-cli JSON)
@@ -135,10 +141,6 @@ struct ReportEngine: Sendable {
         // template order rather than plan order. Unknown SheetID values are skipped
         // with a warning — they are engine-team follow-ups, not fatal errors.
         BoundedFile.resetSizeRefusals()
-        // Read-only: a report never writes the pin. A workspace this Mac has not accepted as
-        // Protect-only keeps the full workbook.
-        let protectOnly = EnvironmentProfiles.resolve(config: config, workspace: workspaceName)
-            .showsProtectOnly(workspace: workspaceName)
         // A Protect-only workbook ignores the template, as the Jamf School one does: every tab a
         // template could name besides these reads Jamf Pro data.
         let sheetTemplate: any ReportTemplate = protectOnly
@@ -529,6 +531,10 @@ struct ReportEngine: Sendable {
         changes: ScopedChanges? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> SummaryEmitOutcome {
+        if let workspace, EnvironmentProfiles.isConfirmedProtectOnlyReport(
+            config: config, workspace: workspace.name) {
+            return .protectOnlyWorkspace
+        }
         let fm = FileManager.default
         do {
             try fm.createDirectory(
@@ -795,13 +801,16 @@ struct ReportEngine: Sendable {
         case nothingToSummarize
         /// The summaries directory could not be created.
         case directoryUnavailable
+        /// A confirmed Protect-only workspace: its day's summary is written by the collect's own
+        /// finalize, and a report run has no Jamf Pro snapshot it may read for one.
+        case protectOnlyWorkspace
 
         /// The reason a caller should put behind the `[partial]` marker, or nil
         /// when there is nothing to say — either the summary is on disk, or the
         /// marker has already been emitted by the writer itself.
         var partialReason: String? {
             switch self {
-            case .wrote, .keptExisting, .writeFailed: nil
+            case .wrote, .keptExisting, .writeFailed, .protectOnlyWorkspace: nil
             case .nothingToSummarize: "no jamf-cli snapshots available to summarize"
             case .directoryUnavailable: "the summaries directory could not be created"
             }
@@ -4934,7 +4943,8 @@ struct ReportEngine: Sendable {
             now: now, onLine: onLine)
         let configProfile = workspace?.name ?? ""
         let written = try await report.generate(
-            outputURL: outputURL, profileName: configProfile, sections: template.htmlSections
+            outputURL: outputURL, profileName: configProfile,
+            sections: htmlSections(of: template, config: config, workspace: workspace)
         )
         // Never clears: the workbook of the same run may have raised it for another source.
         reportSizeRefusals(artifact: "sections", clearsWhenNone: false, onLine: onLine)
@@ -4951,6 +4961,18 @@ struct ReportEngine: Sendable {
         // stream so the GUI can show it in the "Report ready" toast.
         onLine?(sha256LogLine(hash: written.digest, artifact: outputURL))
         return written
+    }
+
+    /// The sections the HTML report and the PDF render. A confirmed Protect-only workspace keeps
+    /// the template's Protect sections and the ones that read no Jamf Pro file: every other
+    /// section builds from a Jamf Pro snapshot the workspace no longer reports on.
+    static func htmlSections(
+        of template: any ReportTemplate, config: ReportConfig, workspace: WorkspaceID?
+    ) -> [SectionID] {
+        guard let workspace, EnvironmentProfiles.isConfirmedProtectOnlyReport(
+            config: config, workspace: workspace.name) else { return template.htmlSections }
+        let kept: Set<SectionID> = [.needsAttention, .protectAlerts, .protectAgents, .auditAppendix]
+        return template.htmlSections.filter(kept.contains)
     }
 
     /// The HTML report for `template`: its display name for the header, the groups it opens,
@@ -5034,7 +5056,7 @@ struct ReportEngine: Sendable {
         let written = try await report.generate(
             outputURL: tmpHTML,
             profileName: workspace?.name ?? "",
-            sections: template.htmlSections
+            sections: htmlSections(of: template, config: config, workspace: workspace)
         )
         defer { try? FileManager.default.removeItem(at: tmpHTML) }
         reportSizeRefusals(artifact: "PDF", clearsWhenNone: false, onLine: onLine)

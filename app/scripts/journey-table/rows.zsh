@@ -726,6 +726,34 @@ row_F5() {
   expect_no_sheet "OS Currency"
 }
 
+# A workspace that dropped Jamf Pro keeps the old Jamf Pro snapshots in its data folder. Nothing it
+# reports or records may be sourced from them.
+jt_row F6 "Protect-only workspace holding old Jamf Pro snapshots: the HTML report builds nothing from them"
+row_F6() {
+  jt_new F6
+  jt_config "${JT_PROTECT_CONFIG}"
+  jt_stage_base
+  jt_put protect-alerts 1 "${JT_FIXTURES}/protect-alerts/alerts_happy.json"
+  H
+  expect_exit 0
+  expect_html_file
+  expect_html_lacks 'security-controls'
+}
+
+jt_row F7 "Protect-only workspace holding old Jamf Pro snapshots: a report run writes no daily summary from them"
+row_F7() {
+  jt_new F7
+  jt_config "${JT_PROTECT_CONFIG}"
+  jt_stage_base
+  jt_put protect-alerts 1 "${JT_FIXTURES}/protect-alerts/alerts_happy.json"
+  W
+  expect_exit 0
+  expect_workbook
+  local found
+  found="$(find "${WS}" -name 'summary_*.json' -type f 2>/dev/null | head -n 1)"
+  [[ -z "${found}" ]] || jt_fail "a daily summary was written for a Protect-only workspace: ${found:t}"
+}
+
 jt_row F3 "Protect-only workspace, newest Protect alerts snapshot is a link: refused and left out, the older one not used"
 row_F3() {
   jt_new F3

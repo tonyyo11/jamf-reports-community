@@ -84,6 +84,18 @@ final class GenerateSheetState {
             : noJamfPro ? TemplateResolver.allTemplates.filter { $0.identifier == Self.customTemplateID } : TemplateResolver.allTemplates
     }
 
+    /// The sheet groups the Custom template's checklist lists. A workspace with no Jamf Pro
+    /// lists the sheets its workbook can hold (`CoreDashboard.protectOnlySheetIDs`): a Jamf Pro
+    /// sheet picked there would be left out of the workbook.
+    var offeredSheetGroups: [CustomSheetGroup] {
+        guard noJamfPro, !schoolWorkspace else { return CustomSheetGroup.allGroups }
+        let kept = Set(CoreDashboard.protectOnlySheetIDs)
+        return CustomSheetGroup.allGroups.compactMap { group in
+            let sheets = group.sheets.filter(kept.contains)
+            return sheets.isEmpty ? nil : CustomSheetGroup(name: group.name, sheets: sheets)
+        }
+    }
+
     /// Custom sheet selection for the "custom" template, persisted across app launches
     /// via UserDefaults. Stored, not computed over UserDefaults, so `@Observable` sees a
     /// tap. The serialized order is rawValue-alphabetical (`.sorted()`), not tap order.
@@ -712,7 +724,7 @@ struct GenerateSheet: View {
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
-                    ForEach(CustomSheetGroup.allGroups, id: \.name) { group in
+                    ForEach(state.offeredSheetGroups, id: \.name) { group in
                         sheetGroupSection(group)
                     }
                 }
@@ -732,7 +744,7 @@ struct GenerateSheet: View {
                 .font(Theme.Fonts.label.weight(.medium))
                 .foregroundStyle(Theme.Text.primary)
                 .padding(.horizontal, 12)
-                .padding(.top, group.name == CustomSheetGroup.allGroups.first?.name ? 8 : 4)
+                .padding(.top, group.name == state.offeredSheetGroups.first?.name ? 8 : 4)
 
             ForEach(group.sheets, id: \.self) { sheet in
                 customSheetRow(sheet)

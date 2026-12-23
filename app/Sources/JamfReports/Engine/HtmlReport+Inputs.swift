@@ -238,6 +238,10 @@ extension HtmlReport {
 
     /// Loads what the sections in `sections` and the figures at the top need.
     func loadInputs(for sections: Set<SectionID>) -> Inputs {
+        if let workspace, EnvironmentProfiles.isConfirmedProtectOnlyReport(
+            config: config, workspace: workspace.name) {
+            return loadProtectOnlyInputs(for: sections)
+        }
         var inputs = Inputs()
         var sources: [DataSource] = []
         // The file each `rows` call picked, by kinds, so a reader of the same rows asks which.
@@ -646,6 +650,25 @@ extension HtmlReport {
 }
 
 extension HtmlReport {
+    /// A confirmed Protect-only workspace's inputs: the Protect agents and the daily summaries,
+    /// which are written for the product it reports on. No Jamf Pro snapshot that is still in the
+    /// data folder from before the workspace dropped Jamf Pro is read.
+    private func loadProtectOnlyInputs(for sections: Set<SectionID>) -> Inputs {
+        var inputs = Inputs()
+        var sources: [DataSource] = []
+        if sections.contains(.protectAgents) || sections.contains(.needsAttention) {
+            inputs.protectAgents = loadProtectAgents()
+        }
+        inputs.summaries = loadDailySummaries()
+        if let latest = inputs.summaries.last {
+            sources.append(.init(
+                label: "Daily summaries", kind: "snapshots/summaries", date: latest.parsedDate))
+        }
+        inputs.sources = sources
+        inputs.staleSources = staleSources(in: sources)
+        return inputs
+    }
+
     /// The newest `protect-computers` file through this report's picker, measured once; the
     /// Protect agents section and the attention sentences both read it.
     func loadProtectAgents() -> ProtectAgentsInput {

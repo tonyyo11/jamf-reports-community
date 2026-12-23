@@ -58,7 +58,8 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         let html = try String(contentsOf: out, encoding: .utf8)
         // The leftover security file's figures: its section anchor and the FileVault line.
         XCTAssertFalse(html.contains("security-controls"), "a security section is built from it")
-        XCTAssertFalse(html.contains("FileVault"), "a figure is sourced from the leftover file")
+        // The report's fixed definitions name FileVault, so the check is the section, not the word.
+        XCTAssertFalse(html.contains("102 P"), "a Needs attention sentence counts the leftover Macs")
     }
 
     /// (c) The narrative's figures go to a model, so a Jamf Pro figure from the leftover
@@ -74,16 +75,24 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.xlsx")
         try await ReportEngine(config: config, dataDir: dataDir, workspace: WorkspaceID(ws))
             .generate(outputURL: out, locateJamfCLI: { nil })
+        // Collect's finalize writes a Protect-only day's summary; a report run writes none, so
+        // the folder is absent or holds no summary of today.
         let dir = try WorkspacePaths.summariesDir(for: ws)
-        let files = try FileManager.default.contentsOfDirectory(atPath: dir.path)
-            .filter { $0.hasPrefix("summary_") }
-        let file = try XCTUnwrap(files.first, "no summary was written")
-        let summary = try SummaryJSONParser.decode(Data(contentsOf: dir.appendingPathComponent(file)))
-        XCTAssertEqual(summary.totalDevices, 0)
-        XCTAssertNil(summary.fileVaultPct)
-        XCTAssertNil(summary.compliancePct)
-        XCTAssertNil(summary.staleCount)
-        XCTAssertNil(summary.osCurrentPct)
-        XCTAssertNil(summary.patchPct)
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        XCTAssertEqual(files.filter { $0.hasPrefix("summary_") }, [])
+    }
+
+    /// (e) The Cover and the manifest name a tenant URL read from the newest `overview`: a
+    /// Protect-only workspace has no tenant, and a leftover file names a retired one.
+    func testTheCoverNamesNoTenantFromALeftoverOverview() async throws {
+        let (config, _, dataDir) = try makeWorkspace()
+        try Data(#"[{"jamf_url":"https://retired.example.com"}]"#.utf8).write(
+            to: dataDir.appendingPathComponent("overview/overview_20990101T000000.json"))
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.xlsx")
+        try await ReportEngine(config: config, dataDir: dataDir, workspace: WorkspaceID(ws))
+            .generate(outputURL: out, locateJamfCLI: { nil })
+        let cover = try XCTUnwrap(XLSXReader.tabs(of: out).first)
+        XCTAssertFalse(
+            cover.rows.flatMap { $0 }.map(\.description).joined().contains("retired.example.com"))
     }
 }

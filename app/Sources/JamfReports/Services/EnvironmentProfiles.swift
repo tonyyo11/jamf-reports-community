@@ -291,6 +291,15 @@ struct EnvironmentProfiles: Equatable, Sendable {
     /// A `profiles:` block with a `protect` slot and neither MDM slot.
     var isProtectOnly: Bool { source == .profilesBlock && mdm == nil && protect != nil }
 
+    /// Whether a report, summary or model input for this workspace has no Jamf Pro to read: the
+    /// confirmed Protect-only test, read without writing the pin (a report never confirms a
+    /// peer's edit). One answer for the workbook, the HTML report, the narrative, the daily
+    /// summary and Config Doctor's sheet names, so none reads a leftover Jamf Pro snapshot.
+    static func isConfirmedProtectOnlyReport(config: ReportConfig, workspace: String) -> Bool {
+        resolve(config: config, workspace: workspace)
+            .isConfirmedProtectOnly(workspace: workspace, persist: false)
+    }
+
     /// Protect-only, and this Mac has confirmed the `profiles.protect` change: the one test for
     /// treating a workspace as having no Jamf Pro where a peer's unconfirmed edit must not count.
     func isConfirmedProtectOnly(
