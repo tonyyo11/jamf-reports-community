@@ -291,11 +291,17 @@ extension HtmlReport {
             guard let url = CoreDashboard.newestComplianceSnapshot(dataDir: dataDir) else {
                 return []
             }
+            let bytes = BoundedFile.readNewestSnapshotLogged(
+                url, kind: CoreDashboard.complianceKinds, inside: dataDir)
             guard let found = ReportEngine.snapshotRows(
-                BoundedFile.readNewestSnapshotLogged(
-                    url, kind: CoreDashboard.complianceKinds, inside: dataDir),
-                kinds: CoreDashboard.complianceKinds)
+                bytes, kinds: CoreDashboard.complianceKinds)
             else {
+                // A read that failed was recorded by the read; a file that read and is not a
+                // list is recorded here, as the other readers of the kind do.
+                if bytes != nil {
+                    BoundedFile.noteOtherRefusal(
+                        kind: CoreDashboard.complianceKinds[0], reason: BoundedFile.notAListReason)
+                }
                 ManagementReport.noteComplianceUnreadable(onLine: onLine)
                 return []
             }
@@ -515,7 +521,11 @@ extension HtmlReport {
            let url = track("Extension attribute results", "ea-results"),
            let data = BoundedFile.readNewestSnapshotLogged(
                url, kind: ["ea-results"], inside: dataDir) {
-            inputs.eaRows = EAResultRow.decodeSnapshot(data).rows
+            let decoded = EAResultRow.decodeSnapshot(data)
+            if decoded.rows == nil {
+                BoundedFile.noteOtherRefusal(kind: "ea-results", reason: BoundedFile.notAListReason)
+            }
+            inputs.eaRows = decoded.rows
         }
         inputs.siteScope = SiteScope.persisted(dataDir: dataDir)
         // The section and the attention sentences are its only readers.
@@ -640,10 +650,14 @@ extension HtmlReport {
                 ? .notCollected : .unreadable
         }
         guard let data = BoundedFile.readNewestSnapshotLogged(
-                file, kind: ["protect-computers"], inside: dir),
-              let rows = try? JSONDecoder().decode(
+                file, kind: ["protect-computers"], inside: dir) else { return .unreadable }
+        guard let rows = try? JSONDecoder().decode(
                   [ProtectComputerRow].self, from: data.nullAsEmptyList)
-        else { return .unreadable }
+        else {
+            BoundedFile.noteOtherRefusal(
+                kind: "protect-computers", reason: BoundedFile.notAListReason)
+            return .unreadable
+        }
         guard let result = ProtectAgentHealthLoader.load(
             dataDir: dir, computers: rows, computersFile: file) else { return .noComputers }
         return .health(result.health)

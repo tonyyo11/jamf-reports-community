@@ -906,6 +906,7 @@ extension HtmlReport {
             AppLogger.platform.debug(
                 "loadProtectJSON: JSON parse failed for '\(newest.path, privacy: .private)'"
             )
+            BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
             return nil
         }
         return result
