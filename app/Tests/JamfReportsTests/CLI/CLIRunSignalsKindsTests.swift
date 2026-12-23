@@ -91,9 +91,9 @@ final class CLIRunSignalsKindsTests: XCTestCase {
         let signals = CLIRunSignals.begin(profile: profile, kind: .backup)
 
         _ = await signals.finishBackup(
-            code: 3, keptNothing: true, failureDetail: "failed", failureCause: .keychainLocked)
+            code: 1, keptNothing: true, failureDetail: "failed", failureCause: .serverUnreachable)
 
-        XCTAssertEqual(try status(.backup)["failure_cause"] as? String, "keychainLocked")
+        XCTAssertEqual(try status(.backup)["failure_cause"] as? String, "serverUnreachable")
     }
 
     func testABackupThatStoodIsOK() async throws {

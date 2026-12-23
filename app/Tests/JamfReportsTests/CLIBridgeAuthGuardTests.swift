@@ -155,6 +155,18 @@ extension CLIBridgeAuthGuardTests {
         guard case .serverUnreachable = probe else { return XCTFail("got \(probe)") }
     }
 
+    /// A refusal beside a network line means the server answered, so the guard stops the run.
+    func test_probeToken_aRefusalBesideANetworkLineIsAnInvalidToken() async throws {
+        let dir = try SleepingCLIStub.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let stub = try failingStub(
+            in: dir, stderr: "Error: 401 unauthorized; dial tcp: lookup x: no such host", exit: 3)
+        let probe = await CLIBridge().probeToken(
+            for: "refused-probe", executable: stub, timeout: Self.patientLimit)
+        guard case .status(let status) = probe else { return XCTFail("got \(probe)") }
+        XCTAssertEqual(status?.isValid, false)
+    }
+
     func test_probeToken_otherFailureStaysAnInvalidToken() async throws {
         let dir = try SleepingCLIStub.makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }

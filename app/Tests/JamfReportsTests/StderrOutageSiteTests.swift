@@ -1,4 +1,5 @@
 import XCTest
+import os
 @testable import JamfReports
 
 /// jamf-cli can say the server is unreachable on stderr alone, with nothing on stdout and exit 3.
@@ -112,18 +113,31 @@ final class StderrOutageSiteTests: XCTestCase {
     func testARefusedHealthAuditStaysARefusal() async throws {
         let bin = try stub(
             listFor: "token", list: #"{"token":"t"}"#, others: "Error: 401 unauthorized")
+        let said = OSAllocatedUnfairLock(initialState: [String]())
 
-        let codes = try await auditCodes(bin: bin)
+        let codes = try await auditCodes(bin: bin) { line in said.withLock { $0.append(line.text) } }
 
         XCTAssertEqual(codes, [3, 3])
+        // Both commands ran: a 3 from the sign-in check alone would never print this.
+        let refusals = said.withLock { $0.filter { $0.contains("401 unauthorized") } }
+        XCTAssertEqual(refusals.count, 2, "\(said.withLock { $0 })")
     }
 
-    private func auditCodes(bin: URL) async throws -> [Int32] {
+    func testAHealthAuditOutageSaidOnStdoutIsNotReturnedAsARefusedSignIn() async throws {
+        let codes = try await auditCodes(
+            bin: try stub(others: "Error: failed", stdout: offlineEnvelope))
+
+        XCTAssertEqual(codes, [1, 1])
+    }
+
+    private func auditCodes(
+        bin: URL, onLine: @escaping @Sendable (CLIBridge.LogLine) -> Void = { _ in }
+    ) async throws -> [Int32] {
         let bridge = await MainActor.run { CLIBridge() }
         let audit = try await bridge.audit(
-            profile: profile, category: nil, _testExecutable: bin, onLine: { _ in })
+            profile: profile, category: nil, _testExecutable: bin, onLine: onLine)
         let groups = try await bridge.groupHygiene(
-            profile: profile, _testExecutable: bin, onLine: { _ in })
+            profile: profile, _testExecutable: bin, onLine: onLine)
         return [audit, groups]
     }
 
@@ -246,10 +260,7 @@ final class StderrOutageSiteTests: XCTestCase {
 
         let object = try XCTUnwrap(
             JSONSerialization.jsonObject(with: filled) as? [String: Any])
-        let unreachable = FailureCause.classify(
-            exitCode: 3, stdout: Data(),
-            stderrSignals: ConnectionSignals().reading(outage)).label
-        XCTAssertEqual(object["historyError"] as? String, unreachable)
+        XCTAssertEqual(object["historyError"] as? String, FailureCause.unreachableLabel)
     }
 
     func testTheTitleByTitlePatchWalkRecordsAnOutage() async throws {

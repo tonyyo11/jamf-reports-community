@@ -25,6 +25,17 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
         }
     }
 
+    func testARefusalAndANetworkLineInDifferentStreamsStayARefusal() throws {
+        let refusal = "authentication failed (HTTP 401)"
+        for (stderr, stdout) in [(network, refusal), (refusal, network)] {
+            let cause = FailureCause.classify(
+                exitCode: 3, stdout: try envelope(stdout),
+                stderrSignals: ConnectionSignals().reading(stderr))
+
+            XCTAssertNotEqual(cause.kind, .serverUnreachable, "\(stderr) | \(stdout)")
+        }
+    }
+
     func testANetworkLineOnItsOwnIsAnOutage() throws {
         let cause = FailureCause.classify(exitCode: 3, stdout: try envelope(network))
 
