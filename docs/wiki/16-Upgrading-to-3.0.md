@@ -169,6 +169,14 @@ read", "Jamf Pro backup" and "Changes".
   Partial.
 - A relative `branding.logo_path` that leaves the workspace with `..` is no longer read. Use a
   full path.
+- A `schedules.json` or `connections.json` that cannot be read is no longer taken for an empty
+  list. That includes one that is a link to a missing file, for example on a disk that is not
+  connected. Connect the disk, or restore a copy of the file.
+- While `schedules.json` cannot be read, the managed schedules still run, the hand-built ones do
+  not, and the Schedules screen says so.
+- While `connections.json` cannot be read, the Connection card on Data Sources says so and the
+  file stays as it is. If it is damaged, **Start a connection** there begins a new list and first
+  keeps the old file beside it, named `connections.json.broken-` and the date.
 
 New settings, all optional:
 
@@ -205,6 +213,9 @@ A workspace is shared when another Mac or a sync provider can reach it.
 - If the app cannot tell that a folder is shared, use **Treat as shared** in Config Doctor or
   `jamf-reports treat-as-shared --profile <name>`. The command only lists what would change
   until you add `--apply`.
+- If this Mac saves newly accepted settings while you choose **Stop treating as shared**, the
+  stop does not go through. The newer settings stay, and the older ones are kept beside them.
+  Reload Config Doctor and try again.
 - Jamf Pro and Jamf Protect backups need your choice before they write to shared storage. See
   [Exit codes](#exit-codes) for the Jamf Pro backups that still run while you decide.
 - The app does not save settings when the workspaces folder is a link into shared or synced
