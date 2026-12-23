@@ -39,6 +39,8 @@ final class CLIBridgePartialReportTests: XCTestCase {
     private static let schoolConfig =
         "output:\n  timestamp_outputs: false\nprofiles:\n  jamf_school: partialrun\n"
     private static let proConfig = "output:\n  timestamp_outputs: false\n"
+    private static let failureTabsOnly = proConfig
+        + "sheets:\n  only:\n    - Patch Failures\n    - Update Failures\n"
 
     private func withWorkspace(
         config: String = schoolConfig, isolation: isolated (any Actor)? = #isolation,
@@ -139,6 +141,36 @@ final class CLIBridgePartialReportTests: XCTestCase {
                     lines.all.contains { $0.contains("[fail] Update Failures") }, partial,
                     "\(text): \(lines.all)")
             }
+        }
+    }
+
+    /// A selection of only the two failure tabs: a scan that cannot be read still leaves its tab,
+    /// with the sentence, as the workbook and the run partial. Nothing else counts as written
+    /// there, and the run said "no cached data" and kept no file.
+    func testAWorkbookOfOnlyFailureTabsKeepsTheTabOfAScanThatCannotBeRead() async throws {
+        for (kind, tab) in [("patch-device-failures", "Patch Failures"),
+                            ("update-device-failures", "Update Failures")] {
+            try await withWorkspace(config: Self.failureTabsOnly) { fixture in
+                try fixture.save(kind, "null")
+                let lines = Lines()
+                let exit = try await CLIBridge().generate(
+                    profile: fixture.profile, onLine: lines.add)
+                XCTAssertEqual(exit, CLIBridge.exitCodePartialFailure, "\(kind): \(lines.all)")
+                XCTAssertEqual(fixture.workbooks.count, 1, "\(kind): \(lines.all)")
+                XCTAssertTrue(
+                    lines.all.contains { $0.contains("[fail] \(tab)") }, "\(kind): \(lines.all)")
+            }
+        }
+    }
+
+    /// The same selection with no scan collected has nothing to write, as before.
+    func testAWorkbookOfOnlyFailureTabsWithNoScanStillWritesNothing() async throws {
+        try await withWorkspace(config: Self.failureTabsOnly) { fixture in
+            let lines = Lines()
+            let exit = try await CLIBridge().generate(
+                profile: fixture.profile, onLine: lines.add)
+            XCTAssertNotEqual(exit, 0, "\(lines.all)")
+            XCTAssertEqual(fixture.workbooks.count, 0, "\(lines.all)")
         }
     }
 
