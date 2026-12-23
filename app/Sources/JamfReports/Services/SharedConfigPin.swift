@@ -675,8 +675,9 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     }
 
     /// What stands at the pin's name while a removal is under way. It does not decode as a pin,
-    /// so every reader finds an unreadable one and holds every value, and a removal that cannot
-    /// finish leaves the workspace held, not released. A Confirm in Config Doctor replaces it.
+    /// so every reader finds an unreadable one and holds every key `check` holds, and a removal
+    /// that cannot finish leaves the workspace held, not released. A Confirm in Config Doctor
+    /// replaces it.
     private static let removalMarker = Data("removal pending: this is not a pin\n".utf8)
 
     /// Removes the pin at `url` only if it is `shown`. The file is moved aside first, so what is
@@ -708,7 +709,10 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             try AtomicInstall.write(removalMarker, to: url, mode: 0o600, exclusive: true)
         } catch {
             // A look wrote a pin in the gap (another process's pin stands until this one is put
-            // back over it), or no marker can be written: the removal does not start.
+            // back over it), or no marker can be written: the removal does not start. The error
+            // is logged first, since a put-back that fails too throws `pinNotRestored` instead.
+            AppLogger.collect.error(
+                "SharedConfigPin: the removal marker was not written: \(error.englishDescription, privacy: .private)")
             try putBack(aside, at: url)
             if let cocoa = error as? CocoaError, cocoa.code == .fileWriteFileExists {
                 throw ConfirmError.changedSinceShown
@@ -724,13 +728,26 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             try putBack(aside, at: url)
             throw ConfirmError.changedSinceShown
         }
-        // Only the marker this call wrote is removed: anything else at the name is another
-        // process's pin, which stands.
-        guard bytes(at: url) == removalMarker else {
-            try? FileManager.default.removeItem(at: aside)
+        // Only the marker is removed. Another process's pin at the name stands, and the aside is
+        // dropped; anything else (the name unreadable or gone, bytes that are no pin) is not a
+        // pin that replaced this one, so the pin this Mac held goes back.
+        let standing = bytes(at: url)
+        guard standing == removalMarker else {
+            if standing != nil, decoded(at: url).pin != nil {
+                try? FileManager.default.removeItem(at: aside)
+            } else {
+                try putBack(aside, at: url)
+            }
             throw ConfirmError.changedSinceShown
         }
-        try FileManager.default.removeItem(at: url)
+        // A marker that cannot be removed leaves the workspace held, and the pin goes back
+        // where it was, not left under a staging name a sweep deletes.
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch {
+            try putBack(aside, at: url)
+            throw error
+        }
         try? FileManager.default.removeItem(at: aside)
     }
 

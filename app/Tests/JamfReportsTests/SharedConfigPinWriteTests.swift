@@ -233,8 +233,8 @@ final class SharedConfigPinWriteTests: XCTestCase {
         }
     }
 
-    /// While the pin is aside a look finds none and may write a first pin from config.yaml. The
-    /// pin that was there is the one this Mac confirmed, so it is the one that comes back.
+    /// A first pin written over the marker while the pin is aside (another process's look) is not
+    /// this Mac's confirmed one: the pin that was there is the one that comes back.
     func testAPinTakenAsideComesBackOverAFirstPinWrittenInTheMeantime() throws {
         let shown = try firstPin()
         var older = shown
@@ -343,20 +343,62 @@ final class SharedConfigPinWriteTests: XCTestCase {
         XCTAssertEqual(try folderListing(), [url.lastPathComponent])
     }
 
+    /// A name that is not the marker and not a pin (the marker unreadable, bytes that decode as
+    /// nothing) is not a pin that replaced this one: the pin this Mac held goes back, and the
+    /// stop is not done, instead of the pin being deleted unread.
+    func testAStopPutsThePinBackWhenTheNameHoldsNeitherTheMarkerNorAPin() throws {
+        let shown = try firstPin()
+        try save(shown)
+        let url = try pinURL()
+        try XCTSkipIf(geteuid() == 0, "a file at mode 0 is readable by root")
+        let changes: [(URL) -> Void] = [
+            { try? self.fileManager.setAttributes([.posixPermissions: 0], ofItemAtPath: $0.path) },
+            { try? Data("not a pin".utf8).write(to: $0) },
+        ]
+        for change in changes {
+            XCTAssertThrowsError(try SharedConfigPin.removePin(
+                at: url, ifEqualTo: shown, whileAside: { _ in change(url) })
+            ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .changedSinceShown) }
+            XCTAssertEqual(stored(), shown)
+            XCTAssertEqual(try folderListing(), [url.lastPathComponent], "no aside is left")
+        }
+    }
+
+    /// A marker that cannot be removed leaves the workspace held and the pin under a recovered
+    /// name, said as `pinNotRestored`, not a raw error with the pin left under its staging name
+    /// for a sweep to delete a day later. An immutable marker fails the removal and the swap.
+    func testAMarkerThatCannotBeRemovedLeavesThePinUnderARecoveredNameAndSaysSo() throws {
+        let shown = try firstPin()
+        try save(shown)
+        let url = try pinURL()
+        addTeardownBlock { _ = chflags(url.path, 0) }
+        XCTAssertThrowsError(try SharedConfigPin.removePin(
+            at: url, ifEqualTo: shown,
+            whileAside: { _ in _ = chflags(url.path, UInt32(UF_IMMUTABLE)) })
+        ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .pinNotRestored) }
+        _ = chflags(url.path, 0)
+        guard case .unreadable = SharedConfigPin.read(profile: profile, appSupport: appSupport)
+        else { return XCTFail("the marker stands, so the workspace is held") }
+        let listing = try folderListing()
+        XCTAssertEqual(
+            listing.filter { $0.contains(".recovered-") }.count, 1,
+            "the pin is kept under a recovered name: \(listing)")
+    }
+
     /// A look that pins the workspace between the move and the marker is not overwritten by the
     /// marker: the stop does not start and the pin this Mac held comes back.
     func testAStopDoesNotStartWhenAPinAppearsBeforeTheMarker() throws {
+        // The pin held is the one shown, so the stop would go through if the marker replaced the
+        // look's pin; it must stop at the marker instead, and the held pin comes back.
         let shown = try firstPin()
-        var older = shown
-        older.notifyDetail = "older"
-        try save(older)
+        try save(shown)
         var intruder = shown
         intruder.notifyDetail = "intruder"
         let url = try pinURL()
         XCTAssertThrowsError(try SharedConfigPin.removePin(
             at: url, ifEqualTo: shown, beforeMarker: { try? self.save(intruder) })
         ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .changedSinceShown) }
-        XCTAssertEqual(stored()?.notifyDetail, "older")
+        XCTAssertEqual(stored(), shown)
         XCTAssertEqual(try folderListing(), [url.lastPathComponent])
     }
 
