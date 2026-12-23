@@ -30,6 +30,16 @@ final class CLIBridgePartialReportTests: XCTestCase {
             try Data(text.utf8).write(to: file)
         }
 
+        /// A file over the read limit that takes no disk.
+        func saveOversized(_ kind: String) throws {
+            try save(kind, "")
+            let file = workspace.appendingPathComponent(
+                "jamf-cli-data/\(kind)/\(kind)_20261201T080000.json")
+            let handle = try FileHandle(forWritingTo: file)
+            try handle.truncate(atOffset: UInt64(BoundedFile.limit(forKind: kind) + 1))
+            try handle.close()
+        }
+
         var workbooks: [String] {
             ((try? FileManager.default.contentsOfDirectory(atPath: reports.path)) ?? [])
                 .filter { $0.hasSuffix(".xlsx") }
@@ -186,6 +196,25 @@ final class CLIBridgePartialReportTests: XCTestCase {
             XCTAssertNotEqual(exit, 0, "\(lines.all)")
             XCTAssertNotEqual(exit, CLIBridge.exitCodePartialFailure, "\(lines.all)")
             XCTAssertEqual(fixture.workbooks.count, 0, "\(lines.all)")
+        }
+    }
+
+    /// The Charts tab reads `ea-results` after the other tabs: what it refuses is said too.
+    func testARefusalFoundWhileTheChartsAreDrawnIsSaid() async throws {
+        let config = Self.proConfig
+            + "sheets:\n  only:\n    - Charts\n"
+            + "charts:\n  enabled: true\n  save_png: false\n"
+            + "compliance:\n  baselines:\n    - name: STIG\n"
+            + "      failures_count_column: stig\n"
+        try await withWorkspace(config: config) { fixture in
+            try fixture.saveOversized("ea-results")
+            let lines = Lines()
+            _ = try? await CLIBridge().generate(profile: fixture.profile, onLine: lines.add)
+            XCTAssertTrue(
+                lines.all.contains {
+                    $0.contains("ea-results") && $0.hasSuffix("left out of the tabs")
+                },
+                "\(lines.all)")
         }
     }
 

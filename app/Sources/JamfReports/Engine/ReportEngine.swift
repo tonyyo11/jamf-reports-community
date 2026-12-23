@@ -183,7 +183,6 @@ struct ReportEngine: Sendable {
         }
 
         let eaWritten = eaSheets?.writeAll(sheets: sheets) ?? []
-        Self.reportSizeRefusals(artifact: "tabs", onLine: onLine)
 
         // Chart sheet — render PNG charts from trend summaries and embed in workbook.
         // Standalone PNGs land next to the xlsx via ExportNaming conventions.
@@ -201,6 +200,8 @@ struct ReportEngine: Sendable {
             renderChartSheet(workbook: workbook, summariesDir: summariesDir,
                              pngOutputDir: pngDir, profile: workspaceName)
         }
+        // After the chart block: it reads snapshots too, and what it refuses is said.
+        Self.reportSizeRefusals(artifact: "tabs", onLine: onLine)
         // Nothing to write: no jamf-cli sheet had data, no EA tab, and no Charts tab that stays.
         // A sheet that failed after its tab was written (a scan it could not read) left a tab
         // that says so: the workbook is saved, and the run ends partial.
