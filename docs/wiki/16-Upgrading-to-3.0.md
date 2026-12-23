@@ -318,22 +318,22 @@ it or make sense of it. It is not the same as "not collected yet".
 - **Patch Compliance** and **OS Updates** show a card, "Patch status could not be read" or
   "Update status could not be read", with the command that collects it again.
 - **Devices** says which inventory could not be read, and why. It does not show an older file in its place.
-- In a report, what comes from that file is left out or marked as not read, and the run log says
-  so. Whether the run ends Partial (exit 7) depends on the file. A file is **refused** when it is
-  a link, is larger than 256 MB or has a folder in its place. It is **damaged** when it is cut off
-  or is not a list.
+- In a report, what comes from that file is left out. The report and the run log usually say so,
+  but not for every file. Whether the run ends Partial (exit 7) depends on the file. A file is
+  **refused** when it is a link, is larger than 256 MB or has a folder in its place. It is
+  **damaged** when it is cut off or is not a list.
   - **Computers list:** damaged exits 7. Refused exits 0.
   - **Audit, and the patch and update device failure scans:** refused or damaged exits 7, where
     the report shows them.
   - **Other files,** such as the security or patch status file: an HTML or PDF report exits 0. A
     workbook exits 7 only if a tab fails.
-  - Exit 0 alone does not prove that every source was read. The HTML report's **Not included in
-    this report** list, in its **Audit appendix**, names each file it left out.
+  - Exit 0 alone does not prove that every source was read. Check the **Not included in this
+    report** list in the HTML report's **Audit appendix**. That list does not cover every file.
 - For the exit 7 cases of an HTML or PDF report made on its own, the Generate sheet names each
   missing source, and so does the webhook card of `jamf-reports html` with `notify.detail: full`.
   The HTML that `html.with_workbook` writes beside a workbook does not change the run's result or
   add its sources to either.
-- A data file a report could not read also raises a **Needs attention** item.
+- Most data files a report could not read also raise a **Needs attention** item.
 
 To fix it, collect again. If it still happens, check that the data folder holds an ordinary folder
 for that data, with a file this Mac can open. A leftover link or file under an old folder name
