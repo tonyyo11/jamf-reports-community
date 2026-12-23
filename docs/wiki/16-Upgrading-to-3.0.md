@@ -169,6 +169,9 @@ read", "Jamf Pro backup" and "Changes".
 ## Command line, files and new settings
 
 - New command: `jamf-reports treat-as-shared`.
+- `jamf-reports check` now tells apart two security agents, or two mSCP baselines, whose long
+  names read alike once cut: the later one ends with ` (2)`, as on the screens. A script that
+  matches a check line by name sees the new ending.
 - `html` and `backup` now write a Run History record and post the `notify:` cards, as
   `collect` and `generate` do.
 - Error messages printed by the command line are redacted, as Run History already was.
@@ -357,8 +360,8 @@ rejected sign-in. A certificate the Mac cannot verify counts as this too, so che
 and any proxy before you change a secret.
 
 **Names that could not be hidden.** The app hides names, such as those of your other
-workspaces, in text that is made to be shared. It now tells you when a workspaces folder or a
-config file that lists such names cannot be read:
+workspaces, in text that is made to be shared. It now tells you when something that lists such
+names cannot be read:
 
 - With `notify.detail: full`, the failure card and the "No recent backup" card say "Not sent" in
   place of the error. Read the error in the app on that Mac.
