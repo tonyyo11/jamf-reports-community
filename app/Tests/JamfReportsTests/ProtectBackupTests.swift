@@ -1017,7 +1017,7 @@ final class ProtectBackupTests: XCTestCase {
     func test_backup_aRefusalBesideAnOutageLineStaysARefusal() async throws {
         let ctx = try makeContext(
             config: nil, protect: .ok, proExit: 3,
-            proStderr: "Error: 401 unauthorized\n" + Self.offlineLine)
+            proStderr: "Error: request failed (HTTP 401): unauthorized\n" + Self.offlineLine)
 
         let run = try await failedRun(ctx)
 
