@@ -983,6 +983,8 @@ versions in this repository map to git tags.
   skipping it points to Report History › Generated, and the AI summary goes into the Jamf Pro
   workbook and HTML report, not the PDF.
 - When every sheet of a report fails, the run now names the sheets ("No sheet of this report could be written: Inventory Summary. The run log says why.") in the run log, on the failure card and on every screen that builds a report, where it could tell you to collect first or give only the exit code. No workbook is saved and the run ends with exit 1, so the last report stays the newest. The Jamf School report follows the same rule.
+- Config Doctor no longer says "0 left" for a removal of account names that was stopped before it reached a file. The message for a timeout says what to check before you try again, and a refresh that gives up waiting for another run points you to Run History.
+- The copy kept of a `schedules.json` or `connections.json` that is not valid data is now named `<file>.broken-<date>-<time>-<id>`. The id gives each copy a name of its own, so two saves in the same second on a network volume cannot take each other's copy.
 
 ## [2.12.0] - 2026-11-23
 
