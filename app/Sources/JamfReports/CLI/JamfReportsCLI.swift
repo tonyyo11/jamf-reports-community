@@ -138,8 +138,9 @@ final class CheckMasker: @unchecked Sendable {
         // prefix would cut `contoso_prod` in two. A product word is no name either: a login called
         // `protect` is hidden where a line names it as a login (the rules below), not in every
         // "Protect".
-        // A name typed as a path or with escapes is no name of a workspace, so its pieces are not
-        // words of one.
+        // A login spelled like a word of the run's name stays readable as well (the filter on
+        // `rules` below). A name typed as a path or with escapes is no name of a workspace, so its
+        // pieces are not words of one.
         let isPlainName = ProfileName.pathComponent(profile) == profile
         let ownWords = Set(isPlainName ? own.flatMap { name in
             name.split { !$0.isLetter && !$0.isNumber }.map(String.init)
@@ -153,7 +154,8 @@ final class CheckMasker: @unchecked Sendable {
             foundScopeIDs?($0) ?? DiagnosticBundleService.scopeIDs(profile: $0)
         }
         // The login rules hide the short logins and the ones spelled like a log word, where a
-        // line names them. `treat-as-shared` lists the logins for a person to review.
+        // line names them. `treat-as-shared` lists the logins for a person to review, a linked
+        // workspace's too: it shares the typed one's config.yaml, so they are the same values.
         let rules = showingConfigValues ? [] : linked.map { workspace in
             RunRecordLogins(
                 logins: EnvironmentProfiles.read(workspace: workspace)
