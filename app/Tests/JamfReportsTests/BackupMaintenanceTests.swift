@@ -19,10 +19,14 @@ final class BackupMaintenanceTests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: rootCopy) }
     }
 
-    private func makeBackup(name: String, label: String, age: TimeInterval) throws {
+    private func makeBackup(
+        name: String, label: String, age: TimeInterval, files: Int? = 3,
+        made: String = "2026-06-01T00:00:00Z"
+    ) throws {
         let dir = backupsRoot.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let manifest: [String: Any] = ["label": label, "created_at": "2026-06-01T00:00:00Z"]
+        var manifest: [String: Any] = ["label": label, "created_at": made]
+        manifest["file_count"] = files
         let data = try JSONSerialization.data(withJSONObject: manifest)
         try data.write(to: dir.appendingPathComponent("manifest.json"))
         try FileManager.default.setAttributes(
@@ -110,6 +114,50 @@ final class BackupMaintenanceTests: XCTestCase {
         XCTAssertTrue(
             lines.contains { $0.hasPrefix("[warn] 2 backup folder(s) dated in the future") },
             "\(lines)")
+    }
+
+    /// At the limit, a folder that is no recovery point must not push out a real older backup: one
+    /// that names no files, and one whose manifest is dated ahead though its name is not (a run
+    /// reads the clock once for each).
+    func testOnlyARecoveryPointTakesAPlaceInTheCleanUp() throws {
+        let odd: [(files: Int?, made: String)] = [
+            (0, "2026-05-09T01:01:01Z"), (nil, "2026-05-09T01:01:01Z"), (3, "2099-01-01T00:00:00Z"),
+        ]
+        for (files, made) in odd {
+            let what = "\(String(describing: files)) files, made \(made)"
+            for name in try FileManager.default.contentsOfDirectory(atPath: backupsRoot.path) {
+                try FileManager.default.removeItem(at: backupsRoot.appendingPathComponent(name))
+            }
+            for day in ["01", "02", "03"] {
+                try makeBackup(name: "202605\(day)T010101", label: "scheduled-\(day)", age: 0)
+            }
+            try makeBackup(
+                name: "20260509T010101", label: "scheduled-odd", age: 0, files: files, made: made)
+
+            BackupMaintenance.pruneScheduledBackups(profile: profile, keep: 2)
+            XCTAssertEqual(
+                try FileManager.default.contentsOfDirectory(atPath: backupsRoot.path).sorted(),
+                ["20260502T010101", "20260503T010101", "20260509T010101"], what)
+            let points = try XCTUnwrap(BackupMaintenance.keptJamfProBackups(in: backupsRoot))
+            XCTAssertEqual(
+                points.map(\.url.lastPathComponent).sorted(),
+                ["20260502T010101", "20260503T010101"], "the alert and the size say the same: \(what)")
+        }
+    }
+
+    /// Left alone, not for good: once the places are full of newer backups it goes like any other.
+    func testAnEmptyBackupGoesOnceNewerOnesFillThePlaces() throws {
+        try makeBackup(name: "20260501T010101", label: "scheduled-01", age: 0, files: 0)
+        for day in ["02", "03"] {
+            try makeBackup(name: "202605\(day)T010101", label: "scheduled-\(day)", age: 0)
+        }
+        BackupMaintenance.pruneScheduledBackups(profile: profile, keep: 3)
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: backupsRoot.path).count, 3)
+        BackupMaintenance.pruneScheduledBackups(profile: profile, keep: 2)
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: backupsRoot.path).sorted(),
+            ["20260502T010101", "20260503T010101"])
     }
 
     /// The Backups screen's "latest", and what Diff compares with, is the first of the list.

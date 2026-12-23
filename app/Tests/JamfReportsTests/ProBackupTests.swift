@@ -543,7 +543,7 @@ final class ProBackupTests: XCTestCase {
         try FileManager.default.createDirectory(at: planted, withIntermediateDirectories: true)
         try Data("some-other-mac".utf8).write(
             to: planted.appendingPathComponent(BackupMaintenance.ownerStampName))
-        try JSONSerialization.data(withJSONObject: ["label": "scheduled-x"])
+        try JSONSerialization.data(withJSONObject: ["label": "scheduled-x", "file_count": 3])
             .write(to: planted.appendingPathComponent("manifest.json"))
         XCTAssertFalse(BackupMaintenance.hasScheduledJamfProBackup(profile: ctx.profile))
 
@@ -946,7 +946,7 @@ final class ProBackupTests: XCTestCase {
                 : BackupProductResult(state: .skipped, reason: "x").manifestValue
             let ok = BackupProductResult(state: .ok, exitCode: 0, objectCounts: ["plans": 1])
             let manifest: [String: Any] = [
-                "label": "scheduled-x", "products": ["pro": pro, "protect": ok.manifestValue]]
+                "label": "scheduled-x", "file_count": 3, "products": ["pro": pro, "protect": ok.manifestValue]]
             let dir = backups.appendingPathComponent(name, isDirectory: true)
             try FileManager.default.createDirectory(
                 at: dir.appendingPathComponent("protect"), withIntermediateDirectories: true)
@@ -983,7 +983,7 @@ final class ProBackupTests: XCTestCase {
             let pro = BackupProductResult(state: .skipped, reason: "x").manifestValue
             let protect = BackupProductResult(state: .ok, exitCode: 0).manifestValue
             try JSONSerialization.data(withJSONObject: [
-                "label": "scheduled-x", "products": ["pro": pro, "protect": protect]])
+                "label": "scheduled-x", "file_count": 3, "products": ["pro": pro, "protect": protect]])
                 .write(to: dir.appendingPathComponent("manifest.json"))
             if files { try Data("{}".utf8).write(to: dir.appendingPathComponent("computers.json")) }
         }
@@ -1252,7 +1252,7 @@ final class ProBackupTests: XCTestCase {
         let dir = ctx.workspace.appendingPathComponent("backups", isDirectory: true)
             .appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        var manifest: [String: Any] = ["label": "scheduled-old"]
+        var manifest: [String: Any] = ["label": "scheduled-old", "file_count": 3]
         if let pro { manifest["products"] = ["pro": ["state": pro]] }
         try JSONSerialization.data(withJSONObject: manifest)
             .write(to: dir.appendingPathComponent("manifest.json"))

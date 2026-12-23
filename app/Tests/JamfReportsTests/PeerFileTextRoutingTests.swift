@@ -137,7 +137,7 @@ final class PeerFileTextRoutingTests: XCTestCase {
         for name in ["20260501T010101-1\n", "20260502T010101", "20260503T010101"] {
             let dir = backups.appendingPathComponent(name, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try JSONSerialization.data(withJSONObject: ["label": "scheduled-x"])
+            try JSONSerialization.data(withJSONObject: ["label": "scheduled-x", "file_count": 3])
                 .write(to: dir.appendingPathComponent("manifest.json"))
         }
         let lines = LineBox()

@@ -219,7 +219,7 @@ enum BackupMaintenance {
         }
 
         // Neither counted nor removed: counted, it would hold a place no real backup can take back.
-        let current = stamped.filter { !isDatedAhead($0.key.0, now: now) }
+        let current = stamped.filter { !isDatedAhead($0.url, manifestObject(of: $0.url), now: now) }
         if current.count < stamped.count {
             onLine?(.init(
                 timestamp: Date(), level: .warn,
@@ -292,7 +292,17 @@ enum BackupMaintenance {
             ))
         }
 
-        for url in scheduled.dropFirst(keep) + superseded {
+        // Only a recovery point takes one of the places. Another folder is left alone until the
+        // places are full of newer ones, so it never costs a real backup and never stays for good.
+        var kept = 0
+        let expired = scheduled.filter { url in
+            if kept >= keep { return true }
+            if let manifest = manifestObject(of: url), isRecoveryPoint(url, manifest, now: now) {
+                kept += 1
+            }
+            return false
+        }
+        for url in expired + superseded {
             do {
                 try fm.removeItem(at: url)
                 onLine?(.init(
@@ -370,6 +380,28 @@ enum BackupMaintenance {
         date > now.addingTimeInterval(86_400)
     }
 
+    /// The same of a backup's folder, by both dates it has: the one in its name and its manifest's.
+    /// A run reads the clock once for each, and either can be the wrong one.
+    static func isDatedAhead(
+        _ folder: URL, _ manifest: [String: Any]?, now: Date = Date()
+    ) -> Bool {
+        [BackupRecord.dateInName(folder.lastPathComponent), made(manifest)]
+            .contains { date in date.map { isDatedAhead($0, now: now) } ?? false }
+    }
+
+    private static func made(_ manifest: [String: Any]?) -> Date? {
+        (manifest?["created_at"] as? String).flatMap(ISO8601Time.parse)
+    }
+
+    /// Whether a backup can be gone back to: a run finished it with files in it, and its date has
+    /// come. The one rule for a place in the clean-up, the size of the next backup and the
+    /// missing-backup alert. Which folders the clean-up may remove is its own question.
+    static func isRecoveryPoint(
+        _ folder: URL, _ manifest: [String: Any], now: Date = Date()
+    ) -> Bool {
+        (manifest["file_count"] as? Int ?? 0) > 0 && !isDatedAhead(folder, manifest, now: now)
+    }
+
     /// The backups in `root` that hold a Jamf Pro part, whichever Mac made them: a failed or
     /// skipped part, one dated ahead, and a folder whose manifest is missing or names no files (an
     /// interrupted run, or a folder someone put there) are left out. Nil when `root` cannot be
@@ -378,14 +410,12 @@ enum BackupMaintenance {
         in root: URL, now: Date = Date()
     ) -> [(url: URL, made: Date)]? {
         finishedFolders(in: root)?.compactMap { url in
-            guard let manifest = manifestObject(of: url),
-                  (manifest["file_count"] as? Int ?? 0) > 0,
+            guard let manifest = manifestObject(of: url), isRecoveryPoint(url, manifest, now: now),
                   BackupProductResult.pro(inManifest: manifest)?.leavesNoJamfProBackup != true
             else { return nil }
-            let made = BackupRecord.created(
-                manifest: (manifest["created_at"] as? String).flatMap(ISO8601Time.parse),
-                name: url.lastPathComponent, modified: mtime(url))
-            return isDatedAhead(made, now: now) ? nil : (url, made)
+            let date = BackupRecord.created(
+                manifest: made(manifest), name: url.lastPathComponent, modified: mtime(url))
+            return isDatedAhead(date, now: now) ? nil : (url, date)
         }
     }
 

@@ -257,7 +257,7 @@ final class WorkspaceConfinementTests: XCTestCase {
         for hour in 1...4 {
             let dir = elsewhere.appendingPathComponent("2026082\(hour)T010000", isDirectory: true)
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-            try #"{"label":"scheduled-20260825"}"#.write(
+            try #"{"label":"scheduled-20260825","file_count":3}"#.write(
                 to: dir.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
         }
         try link("backups")

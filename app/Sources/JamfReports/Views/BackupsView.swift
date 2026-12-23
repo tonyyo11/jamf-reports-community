@@ -995,7 +995,8 @@ struct BackupLibrary {
         return current + rest
     }
 
-    /// Finished when a manifest gives the number of files, 0 for a backup that kept none.
+    /// Finished when a manifest gives the number of files. Unlike `isRecoveryPoint`, 0 counts: a
+    /// backup that kept none is the latest one, and its notes on what failed are read from there.
     private func record(from url: URL, root: URL, now: Date) -> BackupRecord? {
         guard let dir = WorkspacePathGuard.validate(url, under: root) else { return nil }
         let manifest = readManifest(dir.appendingPathComponent("manifest.json"), root: root)
@@ -1017,6 +1018,8 @@ struct BackupLibrary {
             noJamfPro: manifest.pro?.isNoJamfPro == true,
             isCurrent: (manifest.fileCount ?? -1) >= 0
                 && !BackupMaintenance.isDatedAhead(created, now: now)
+                && BackupRecord.dateInName(dir.lastPathComponent)
+                    .map { BackupMaintenance.isDatedAhead($0, now: now) } != true
         )
     }
 
