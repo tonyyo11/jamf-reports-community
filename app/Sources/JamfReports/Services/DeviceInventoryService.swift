@@ -26,8 +26,10 @@ enum DeviceInventoryService {
     private static func loadFromDisk(profile: String) -> DeviceInventorySnapshot {
         guard let root = validatedWorkspaceRoot(profile: profile) else {
             return emptySnapshot(
-                warning: "Workspace is missing or not contained in "
-                    + "\(WorkspaceRootStore.displayPath(profile: profile))/"
+                warning: L("""
+                    Workspace is missing or not contained in \
+                    \(WorkspaceRootStore.displayPath(profile: profile))/
+                    """)
             )
         }
 
@@ -327,8 +329,9 @@ extension DeviceInventoryService {
         let url = root.appendingPathComponent("config.yaml")
         guard ConfigLoader.isPresent(url) else { return [:] }
         guard let file = validatedFile(url, root: root) else {
-            warnings.append("config.yaml is not a regular file inside the workspace; "
-                + "its settings were not read")
+            warnings.append(L("""
+                config.yaml is not a regular file inside the workspace; its settings were not read
+                """))
             return nil
         }
         let before = warnings.count
@@ -338,14 +341,14 @@ extension DeviceInventoryService {
         else {
             // `readData` names a size or type refusal itself.
             if warnings.count == before {
-                warnings.append("config.yaml could not be read; its settings were not read")
+                warnings.append(L("config.yaml could not be read; its settings were not read"))
             }
             return nil
         }
         do {
             return try ConfigLoader.rawMapping(fromYAML: text)
         } catch {
-            warnings.append("config.yaml is not valid YAML; its settings were not read")
+            warnings.append(L("config.yaml is not valid YAML; its settings were not read"))
             return nil
         }
     }
@@ -386,15 +389,20 @@ fileprivate extension DeviceInventoryService {
             dataDir.appendingPathComponent($0, isDirectory: true)
         }
         let linked = folders.filter(isLink).map {
-            "Ignoring \(displayPath($0, root: root)) — it is a symbolic link, and Devices reads "
-                + "only real folders, since another Mac on a shared folder could plant a link. "
-                + "Replace it with the folder itself."
+            L("""
+                Ignoring \(displayPath($0, root: root)) — it is a symbolic link, and Devices \
+                reads only real folders, since another Mac on a shared folder could plant a link. \
+                Replace it with the folder itself.
+                """)
         }
         // A plain file where a folder belongs, or a folder the app cannot list, reads as none.
         let unusable = folders.filter { !isLink($0) && FileManager.kindFolderProblem($0) != nil }
             .map {
-                "Ignoring \(displayPath($0, root: root)) — it is not a folder Devices can read "
-                    + "(a plain file, or a folder it cannot list). Replace it with the folder itself."
+                L("""
+                    Ignoring \(displayPath($0, root: root)) — it is not a folder Devices can \
+                    read (a plain file, or a folder it cannot list). Replace it with the folder \
+                    itself.
+                    """)
             }
         return linked + unusable
     }
@@ -405,7 +413,7 @@ fileprivate extension DeviceInventoryService {
         guard let dataDir, names.contains(where: {
             FileManager.kindFolderProblem(dataDir.appendingPathComponent($0, isDirectory: true)) != nil
         }) else { return nil }
-        return "its folder is a link, a plain file or cannot be listed"
+        return L("its folder is a link, a plain file or cannot be listed")
     }
 
     static func validatedDirectory(_ url: URL, root: URL) -> URL? {
@@ -775,14 +783,14 @@ private extension DeviceInventoryService {
         warnings: inout [String]
     ) -> [[String: Any]]? {
         guard let file = validatedFile(url, root: root) else {
-            warnings.append("Skipped \(shownName(url)); it is not a regular file")
+            warnings.append(L("Skipped \(shownName(url)); it is not a regular file"))
             return nil
         }
         guard let data = readData(
             file, root: root, maxBytes: BoundedFile.limit(for: file), warnings: &warnings)
         else { return nil }
         guard let rows = rows(decoding: data, nullIsEmpty: nullIsEmpty) else {
-            warnings.append("Could not parse \(shownName(url))")
+            warnings.append(L("Could not parse \(shownName(url))"))
             return nil
         }
         return rows
@@ -800,7 +808,7 @@ private extension DeviceInventoryService {
         // UTF-8 only, as `ConfigLoader.readText` reads a config.yaml: a file the loader refuses
         // must not give the screens and the report a scope.
         guard let text = String(data: data, encoding: .utf8) else {
-            warnings.append("Skipped \(shownName(url)); it is not UTF-8 text")
+            warnings.append(L("Skipped \(shownName(url)); it is not UTF-8 text"))
             return nil
         }
         return text
@@ -818,11 +826,12 @@ private extension DeviceInventoryService {
         do {
             return try BoundedFile.read(file, limit: maxBytes, followSymlinks: false, inside: root)
         } catch BoundedFile.Failure.tooLarge {
-            warnings.append("Skipped \(shownName(file)); file is larger than \(maxBytes / 1_048_576) MB")
+            let megabytes = maxBytes / 1_048_576
+            warnings.append(L("Skipped \(shownName(file)); file is larger than \(megabytes) MB"))
         } catch BoundedFile.Failure.notRegular {
-            warnings.append("Skipped \(shownName(file)); it is not a regular file")
+            warnings.append(L("Skipped \(shownName(file)); it is not a regular file"))
         } catch {
-            warnings.append("Could not read \(shownName(file))")
+            warnings.append(L("Could not read \(shownName(file))"))
         }
         return nil
     }
@@ -1085,6 +1094,15 @@ extension DeviceInventoryService {
     static func readComputerRecordsSplit(
         profile: String, scope: FleetScope = .whole, keys resolved: UnmanagedKeys? = nil
     ) -> ComputerRecordsRead {
+        // What this read finds wrong goes to the log only, which stays English.
+        Localization.english {
+            computerRecordsSplit(profile: profile, scope: scope, keys: resolved)
+        }
+    }
+
+    private static func computerRecordsSplit(
+        profile: String, scope: FleetScope, keys resolved: UnmanagedKeys?
+    ) -> ComputerRecordsRead {
         guard let root = validatedWorkspaceRoot(profile: profile) else { return .absent }
         var warnings: [String] = []
         let config = loadConfigHints(root: root, warnings: &warnings)
@@ -1165,7 +1183,7 @@ extension DeviceInventoryService {
     ) -> [[String: Any]] {
         guard let url = latestCachedJSON(dataDir: dataDir, names: names, root: root) else {
             if let why = unusableFolderReason(dataDir: dataDir, names: names) {
-                warnings.append("Could not read \(names[0]): \(why)")
+                warnings.append(L("Could not read \(names[0]): \(why)"))
             }
             return []
         }
@@ -1176,9 +1194,16 @@ extension DeviceInventoryService {
     /// warning must not carry a device name.
     static func leftOutWarnings(_ rows: [String: Int]) -> [String] {
         rows.sorted { $0.key < $1.key }.map { source, count in
-            "\(ConfigSchema.displayText(source)): left out \(count) "
-                + "\(count == 1 ? "row" : "rows") that could not be matched to one Mac, because "
-                + "the serial, ID or name they carry fits more than one."
+            let name = ConfigSchema.displayText(source)
+            return count == 1
+                ? L("""
+                    \(name): left out \(count) row that could not be matched to one Mac, because \
+                    the serial, ID or name they carry fits more than one.
+                    """)
+                : L("""
+                    \(name): left out \(count) rows that could not be matched to one Mac, because \
+                    the serial, ID or name they carry fits more than one.
+                    """)
         }
     }
 }
