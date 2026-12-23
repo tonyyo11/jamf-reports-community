@@ -907,7 +907,8 @@ versions in this repository map to git tags.
 - Send test notification also stops, and says why, when an earlier save was refused because another Mac changed the notification settings and the card has since reloaded them. Before, the next press posted to the reloaded address and said Delivered.
 - The result of a test notification and of a diagnostic bundle stays with the workspace it was made for, instead of showing on another one you switched to while it ran.
 - In demo mode, a demo workspace with the same name as one of yours no longer shows percentages with your workspace's number of decimals.
-- The message for a command that timed out no longer says "the next run tries again": a run a person started is not run again, and a scheduled collect backs off after two timeouts in a row.
+- The message for a command that timed out no longer says "the next run tries again": a run a person started is not run again, and a scheduled collect backs off after two timeouts in a row. It also no longer says jamf-cli "was stopped", since jamf-cli may have ended the wait itself; a source whose failure jamf-cli explained says that jamf-cli gave up waiting for the server.
+- A run that failed because jamf-cli is not installed no longer says "nothing was collected", which a backup never does, and one that failed on config.yaml says the file could not be loaded, since a file that was read but is not valid YAML gives the same failure.
 - The message for a run that ended because a folder or file could not be made or moved now says so and names a full disk as one cause, where it said only that a folder was refused.
 - A failed write of the background item's state file now puts the error's domain and code in the system log, where Console shows them; the error's own words stay private there.
 

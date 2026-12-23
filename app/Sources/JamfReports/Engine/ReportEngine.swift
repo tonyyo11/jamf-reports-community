@@ -2161,7 +2161,7 @@ struct ReportEngine: Sendable {
 
     static func exitText(_ code: Int32) -> String {
         code == CLIBridge.exitCodeTimedOut
-            ? "timed out (jamf-cli did not answer and was stopped)"
+            ? "timed out (jamf-cli did not answer within its time limit)"
             : "exit \(code)"
     }
 

@@ -158,7 +158,7 @@ final class RunFailureCauseTests: XCTestCase {
     func testNeitherSentenceClaimsWhenTheRunStoppedOrThatNothingWasWritten() {
         XCTAssertEqual(
             RunFailureCause.configUnreadable.text(operation: "Last run"),
-            "Last run failed: config.yaml could not be read, so the run stopped. "
+            "Last run failed: config.yaml could not be loaded, so the run stopped. "
                 + "Config Doctor says why.")
         XCTAssertEqual(
             RunFailureCause.folderRefused.text(operation: "Last run"),
@@ -175,6 +175,42 @@ final class RunFailureCauseTests: XCTestCase {
         XCTAssertTrue(text.contains("did not answer within its time limit"), text)
         XCTAssertFalse(text.contains("next run"), text)
         XCTAssertFalse(text.contains("tries again"), text)
+    }
+
+    /// `exitCodeTimedOut` is the app's own limit, and also what a walk counts jamf-cli's own
+    /// server timeout as (`exitCountingServerTimeout`), so a sentence keyed on the code alone
+    /// cannot say that jamf-cli "was stopped": it may have given up by itself.
+    func testATimeoutSentenceKeyedOnTheCodeAloneDoesNotSayWhoEndedTheCall() {
+        let timedOut = CLIBridge.exitCodeTimedOut
+        for text in [
+            CLIBridge.explainExit(timedOut, operation: "Collect"),
+            RunFailureCause.timedOut.text(operation: "Last run"),
+            ReportEngine.exitText(timedOut),
+            FailureCause.classify(exitCode: timedOut, stdout: Data()).label,
+        ] {
+            XCTAssertTrue(text.contains("timed out"), text)
+            XCTAssertFalse(text.contains("was stopped"), text)
+        }
+    }
+
+    /// A cause that carries jamf-cli's own server timeout says so, whatever the exit code.
+    func testAServerTimeoutCauseSaysJamfCLIGaveUpWaitingForTheServer() {
+        let cause = FailureCause.classify(
+            exitCode: 1,
+            stdout: Data(#"{"error":"error","message":"the server did not answer in time"}"#.utf8))
+        XCTAssertEqual(cause.serverTimedOut, true)
+        XCTAssertTrue(cause.label.contains("gave up waiting for the server"), cause.label)
+    }
+
+    /// A backup run collects nothing, and the status record does not say which kind of run
+    /// failed, so the sentence says only that the run stopped. A config.yaml that read fine and
+    /// did not parse is not one that "could not be read".
+    func testNoSentenceNamesWhatTheRunWasDoingOrHowTheConfigFailed() {
+        let missing = RunFailureCause.jamfCLIMissing.text(operation: "Last run")
+        XCTAssertFalse(missing.contains("collected"), missing)
+        XCTAssertTrue(missing.contains("so the run stopped"), missing)
+        let config = RunFailureCause.configUnreadable.text(operation: "Last run")
+        XCTAssertFalse(config.contains("could not be read"), config)
     }
 
     /// Tony's wording for a rotated secret: say where to check it. A School key and a Protect

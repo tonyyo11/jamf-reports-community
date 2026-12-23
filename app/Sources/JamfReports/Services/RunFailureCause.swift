@@ -76,11 +76,11 @@ enum RunFailureCause: String, Sendable, CaseIterable {
         case .keychainLocked:
             L("\(operation) failed: \(CLIBridge.keychainLockedDetail)")
         case .jamfCLIMissing:
-            L("\(operation) failed: jamf-cli was not found on this Mac, so nothing was collected. Install it; the next run starts as normal.")
+            L("\(operation) failed: jamf-cli was not found on this Mac, so the run stopped. Install it; the next run starts as normal.")
         case .jamfCLITooOld:
             L("\(operation) failed: the installed jamf-cli is older than this version of Jamf Reports can run. Update it in Settings.")
         case .configUnreadable:
-            L("\(operation) failed: config.yaml could not be read, so the run stopped. Config Doctor says why.")
+            L("\(operation) failed: config.yaml could not be loaded, so the run stopped. Config Doctor says why.")
         case .folderRefused:
             L("\(operation) failed: a folder or file the run uses was refused or could not be created or moved, for example because the disk is full. Check the workspace folder, the folders set in config.yaml and the free space on the disk.")
         }

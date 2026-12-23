@@ -5469,82 +5469,82 @@
         }
       }
     },
-    "%@ failed: config.yaml could not be read, so the run stopped. Config Doctor says why." : {
+    "%@ failed: config.yaml could not be loaded, so the run stopped. Config Doctor says why." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fehlgeschlagen: config.yaml konnte nicht gelesen werden, daher wurde der Lauf abgebrochen. Config Doctor nennt den Grund."
+            "value" : "%@ fehlgeschlagen: config.yaml konnte nicht geladen werden, daher wurde der Lauf abgebrochen. Config Doctor nennt den Grund."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ha fallado: no se pudo leer config.yaml, por lo que la ejecución se detuvo. Config Doctor indica el motivo."
+            "value" : "%@ ha fallado: no se pudo cargar config.yaml, por lo que la ejecución se detuvo. Config Doctor indica el motivo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec de %@ : config.yaml n’a pas pu être lu, l’exécution s’est donc arrêtée. Config Doctor en indique la raison."
+            "value" : "Échec de %@ : config.yaml n’a pas pu être chargé, l’exécution s’est donc arrêtée. Config Doctor en indique la raison."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non riuscito: non è stato possibile leggere config.yaml, quindi l’esecuzione si è interrotta. Config Doctor ne indica il motivo."
+            "value" : "%@ non riuscito: non è stato possibile caricare config.yaml, quindi l’esecuzione si è interrotta. Config Doctor ne indica il motivo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は失敗: config.yamlを読み取れなかったため、実行は停止しました。理由はConfig Doctorで確認できます。"
+            "value" : "%@は失敗: config.yamlを読み込めなかったため、実行は停止しました。理由はConfig Doctorで確認できます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ falhou: não foi possível ler o config.yaml, então a execução parou. O Config Doctor indica o motivo."
+            "value" : "%@ falhou: não foi possível carregar o config.yaml, então a execução parou. O Config Doctor indica o motivo."
           }
         }
       }
     },
-    "%@ failed: jamf-cli was not found on this Mac, so nothing was collected. Install it; the next run starts as normal." : {
+    "%@ failed: jamf-cli was not found on this Mac, so the run stopped. Install it; the next run starts as normal." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fehlgeschlagen: jamf-cli wurde auf diesem Mac nicht gefunden, daher wurde nichts erfasst. Installieren Sie es; der nächste Lauf startet dann wie gewohnt."
+            "value" : "%@ fehlgeschlagen: jamf-cli wurde auf diesem Mac nicht gefunden, daher wurde der Lauf abgebrochen. Installieren Sie es; der nächste Lauf startet dann wie gewohnt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ha fallado: no se encontró jamf-cli en este Mac, por lo que no se recopiló nada. Instálelo; la siguiente ejecución se iniciará con normalidad."
+            "value" : "%@ ha fallado: no se encontró jamf-cli en este Mac, por lo que la ejecución se detuvo. Instálelo; la siguiente ejecución se iniciará con normalidad."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec de %@ : jamf-cli est introuvable sur ce Mac, donc rien n’a été collecté. Installez-le ; la prochaine exécution démarrera normalement."
+            "value" : "Échec de %@ : jamf-cli est introuvable sur ce Mac, l’exécution s’est donc arrêtée. Installez-le ; la prochaine exécution démarrera normalement."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non riuscito: jamf-cli non è stato trovato su questo Mac, quindi non è stato raccolto nulla. Installarlo; l’esecuzione successiva partirà normalmente."
+            "value" : "%@ non riuscito: jamf-cli non è stato trovato su questo Mac, quindi l’esecuzione si è interrotta. Installarlo; l’esecuzione successiva partirà normalmente."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は失敗: このMacでjamf-cliが見つからなかったため、何も収集されませんでした。インストールしてください。次回の実行は通常どおり開始されます。"
+            "value" : "%@は失敗: このMacでjamf-cliが見つからなかったため、実行は停止しました。インストールしてください。次回の実行は通常どおり開始されます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ falhou: o jamf-cli não foi encontrado neste Mac, então nada foi coletado. Instale-o; a próxima execução começará normalmente."
+            "value" : "%@ falhou: o jamf-cli não foi encontrado neste Mac, então a execução parou. Instale-o; a próxima execução começará normalmente."
           }
         }
       }
@@ -193356,6 +193356,46 @@
         }
       }
     },
+    "jamf-cli gave up waiting for the server, which did not answer in time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli hat das Warten auf den Server aufgegeben, der nicht rechtzeitig geantwortet hat"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli dejó de esperar al servidor, que no respondió a tiempo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli a cessé d’attendre le serveur, qui n’a pas répondu à temps"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli ha smesso di attendere il server, che non ha risposto in tempo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サーバが時間内に応答しなかったため、jamf-cliは待機を打ち切りました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o jamf-cli desistiu de esperar pelo servidor, que não respondeu a tempo"
+          }
+        }
+      }
+    },
     "jamf-cli has no connection check for this login" : {
       "localizations" : {
         "de" : {
@@ -204314,82 +204354,82 @@
         }
       }
     },
-    "timed out and was stopped" : {
+    "timed out" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zeitlimit überschritten, gestoppt"
+            "value" : "Zeitlimit überschritten"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ha superado el tiempo de espera y se ha detenido"
+            "value" : "tiempo de espera agotado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "délai dépassé, arrêté"
+            "value" : "délai dépassé"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "scaduto e interrotto"
+            "value" : "scaduto"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "タイムアウトし、停止されました"
+            "value" : "タイムアウト"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "excedeu o tempo e foi interrompido"
+            "value" : "tempo esgotado"
           }
         }
       }
     },
-    "timed out: jamf-cli did not answer within its time limit and was stopped. The server may be overloaded or unreachable." : {
+    "timed out: jamf-cli did not answer within its time limit. The server may be overloaded or unreachable." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zeitlimit überschritten: jamf-cli hat nicht innerhalb seines Zeitlimits geantwortet und wurde gestoppt. Der Server ist möglicherweise überlastet oder nicht erreichbar."
+            "value" : "Zeitlimit überschritten: jamf-cli hat nicht innerhalb seines Zeitlimits geantwortet. Der Server ist möglicherweise überlastet oder nicht erreichbar."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "tiempo de espera agotado: jamf-cli no ha respondido dentro de su límite de tiempo y se ha detenido. Puede que el servidor esté sobrecargado o inaccesible."
+            "value" : "tiempo de espera agotado: jamf-cli no ha respondido dentro de su límite de tiempo. Puede que el servidor esté sobrecargado o inaccesible."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "délai dépassé : jamf-cli n’a pas répondu dans le temps imparti et a été arrêté. Le serveur est peut-être surchargé ou injoignable."
+            "value" : "délai dépassé : jamf-cli n’a pas répondu dans le temps imparti. Le serveur est peut-être surchargé ou injoignable."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "scaduto: jamf-cli non ha risposto entro il limite di tempo ed è stato interrotto. Il server potrebbe essere sovraccarico o non raggiungibile."
+            "value" : "scaduto: jamf-cli non ha risposto entro il limite di tempo. Il server potrebbe essere sovraccarico o non raggiungibile."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "タイムアウト: jamf-cliが制限時間内に応答せず、停止されました。サーバが過負荷か、到達できない可能性があります。"
+            "value" : "タイムアウト: jamf-cliが制限時間内に応答しませんでした。サーバが過負荷か、到達できない可能性があります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "tempo esgotado: o jamf-cli não respondeu dentro do limite de tempo e foi interrompido. O servidor pode estar sobrecarregado ou inacessível."
+            "value" : "tempo esgotado: o jamf-cli não respondeu dentro do limite de tempo. O servidor pode estar sobrecarregado ou inacessível."
           }
         }
       }
