@@ -207,7 +207,7 @@ final class CheckMaskRoundTwoTests: XCTestCase {
     /// words of one: the workspace they name still hides.
     func testAProfileTypedAsAPathLeavesNoWordOfItReadable() throws {
         try workspace("Globex", config: "profiles:\n  jamf_pro: Globex\n")
-        let masker = CheckMasker.prepared(for: "/Users/someone/Globex")
+        let masker = CheckMasker.prepared(for: "/srv/someone/Globex")
         XCTAssertFalse(masker.mask("workspace Globex is listed").contains("Globex"))
     }
 
