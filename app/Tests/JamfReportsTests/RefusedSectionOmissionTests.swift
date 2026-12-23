@@ -446,7 +446,8 @@ final class RefusedSectionOmissionTests: XCTestCase {
         let unread = try await ReportEngine.generatePDF(
             config: ReportConfig(), dataDir: data,
             outputURL: root.appendingPathComponent("audit.pdf"),
-            workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
+            workspace: try WorkspaceID(validating: "refused"), limits: .patient,
+            locateJamfCLI: { nil },
             onLine: { _ in })
         XCTAssertEqual(unread.count, 1, "\(unread)")
         XCTAssertEqual(
@@ -459,7 +460,8 @@ final class RefusedSectionOmissionTests: XCTestCase {
         let clean = try await ReportEngine.generatePDF(
             config: ReportConfig(), dataDir: root.appendingPathComponent("none"),
             outputURL: root.appendingPathComponent("clean.pdf"),
-            workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
+            workspace: try WorkspaceID(validating: "refused"), limits: .patient,
+            locateJamfCLI: { nil },
             onLine: { _ in })
         XCTAssertTrue(clean.isEmpty, "a folder with no audit is not an unread audit: \(clean)")
     }
@@ -504,7 +506,8 @@ final class RefusedSectionOmissionTests: XCTestCase {
             _ = try await ReportEngine.generatePDF(
                 config: ReportConfig(), dataDir: data,
                 outputURL: root.appendingPathComponent("clean.pdf"),
-                workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
+                workspace: try WorkspaceID(validating: "refused"), limits: .patient,
+                locateJamfCLI: { nil },
                 onLine: { _ in })
         }
         XCTAssertNil(log.changes[.snapshotNotRead], "\(log.changes)")
