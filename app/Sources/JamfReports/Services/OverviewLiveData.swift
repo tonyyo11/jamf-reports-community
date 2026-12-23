@@ -169,17 +169,17 @@ enum OverviewLiveDataLoader {
             || (wanted.contains(.securityAgents) && !agents.isEmpty)
             || (wanted.contains(.recentActivity) && baseline != nil)
         try Task.checkCancellation()
-        let results = needsEA ? loadEARows(dataDir: dataDir) : (rows: nil, cutOff: false)
+        let results = needsEA ? loadEARows(dataDir: dataDir) : (rows: nil, unread: false)
         let eaRows = results.rows
         if wanted.contains(.topFailingRules) {
             loadFailingRules(into: &data, benchmarks: benchmarks, baseline: baseline,
-                             eaRows: eaRows, cutOff: results.cutOff)
+                             eaRows: eaRows, unread: results.unread)
         }
         if wanted.contains(.securityAgents) {
             let labels = MetricLabelInputs.agentLabels(
                 agentNames: (config?.securityAgents ?? []).map(\.name))
             loadAgents(into: &data, agents: agents, labels: labels, eaRows: eaRows,
-                       cutOff: results.cutOff)
+                       unread: results.unread)
             if scope.excludesUnmanaged {
                 data.overviewUnmanagedMacs = SiteScope.fleetTotal(
                     SummaryScopeRun.overviewRows(dataDir: dataDir), resource: "Unmanaged Computers")
@@ -223,7 +223,7 @@ enum OverviewLiveDataLoader {
         benchmarks: ComplianceBenchmarksService.Snapshot,
         baseline: ComplianceBaselineConfig?,
         eaRows: [EAResultRow]?,
-        cutOff: Bool = false
+        unread: Bool = false
     ) {
         if !benchmarks.rules.isEmpty {
             let built = failingRules(benchmarks: benchmarks)
@@ -248,7 +248,7 @@ enum OverviewLiveDataLoader {
             return
         }
         guard let eaRows else {
-            data.unavailable[.topFailingRules] = noEAResults(cutOff: cutOff)
+            data.unavailable[.topFailingRules] = noEAResults(unread: unread)
             return
         }
         let built = failingRules(rows: eaRows, listColumn: listColumn, baseline: baseline.name)
@@ -270,7 +270,7 @@ enum OverviewLiveDataLoader {
         agents: [SecurityAgentConfig],
         labels: [String: String],
         eaRows: [EAResultRow]?,
-        cutOff: Bool
+        unread: Bool
     ) {
         guard !agents.isEmpty else {
             data.unavailable[.securityAgents] = OverviewUnavailable(
@@ -279,7 +279,7 @@ enum OverviewLiveDataLoader {
             return
         }
         guard let eaRows else {
-            data.unavailable[.securityAgents] = noEAResults(cutOff: cutOff)
+            data.unavailable[.securityAgents] = noEAResults(unread: unread)
             return
         }
         let coverage = SecurityAgentCoverage.compute(rows: eaRows, agents: agents)
@@ -543,19 +543,26 @@ enum OverviewLiveDataLoader {
             defaultsEffect: "the Overview names no compliance baseline or security agents")
     }
 
-    /// A cut-off file gives no rows: a count from it would leave some Macs out.
-    private static func loadEARows(dataDir: URL) -> (rows: [EAResultRow]?, cutOff: Bool) {
-        guard let raw = try? ReportEngine.loadLatestSnapshotData(
-            kind: "ea-results", dataDir: dataDir) else { return (nil, false) }
+    /// A file that cannot be read or was cut off gives no rows: a count would leave Macs out.
+    private static func loadEARows(dataDir: URL) -> (rows: [EAResultRow]?, unread: Bool) {
+        let raw: Data
+        do {
+            raw = try ReportEngine.loadLatestSnapshotData(kind: "ea-results", dataDir: dataDir)
+        } catch {
+            return (nil, ReportEngine.snapshotWasRefused(
+                kind: "ea-results", error: error, dataDir: dataDir))
+        }
         let decoded = EAResultRow.decodeSnapshot(raw)
-        let cutOff = EAResultRow.isSalvageReason(decoded.reason)
-        return (cutOff ? nil : decoded.rows, cutOff)
+        guard let rows = decoded.rows, !EAResultRow.isSalvageReason(decoded.reason) else {
+            return (nil, true)
+        }
+        return (rows, false)
     }
 
-    private static func noEAResults(cutOff: Bool) -> OverviewUnavailable {
+    private static func noEAResults(unread: Bool) -> OverviewUnavailable {
         OverviewUnavailable(
-            reason: cutOff
-                ? L("The newest extension-attribute results file was cut short, so this is not shown. The next collect replaces it.")
+            reason: unread
+                ? L("The newest extension-attribute results file could not be read, so this is not shown.")
                 : L("No extension-attribute results yet. They are collected with the inventory."),
             remedy: .sources)
     }

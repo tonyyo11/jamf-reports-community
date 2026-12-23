@@ -196,7 +196,7 @@ struct RiskScoringService: Sendable {
     /// Empty when no agent column is configured, no ea-results snapshot
     /// exists, or the snapshot has no rows for that column. The risk factor is
     /// then never triggered (absence of data is not a finding). Nil when the newest snapshot
-    /// was cut short, so the caller can say the factor is left out.
+    /// is there and cannot be read or was cut off, so the caller can say the factor is left out.
     static func agentStatusLookup(profile: String, eaColumn: String) -> [String: String]? {
         let column = eaColumn.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !column.isEmpty,
@@ -204,14 +204,14 @@ struct RiskScoringService: Sendable {
             return [:]
         }
         let resultsDir = dataDir.appendingPathComponent("ea-results", isDirectory: true)
-        guard let url = FileManager.newestJSONFile(in: resultsDir),
-              let data = BoundedFile.readLogged(url, inside: dataDir) else {
-            return [:]
-        }
+        if FileManager.isUnreadableSnapshotFolder(resultsDir) { return nil }
+        guard let url = FileManager.newestJSONFile(in: resultsDir) else { return [:] }
+        guard let data = BoundedFile.readLogged(url, inside: dataDir) else { return nil }
         let decoded = EAResultRow.decodeSnapshot(data)
         // A cut-off file lacks some Macs, so a score would differ by where the file stopped.
-        if EAResultRow.isSalvageReason(decoded.reason) { return nil }
-        guard let rows = decoded.rows else { return [:] }
+        guard let rows = decoded.rows, !EAResultRow.isSalvageReason(decoded.reason) else {
+            return nil
+        }
 
         var lookup: [String: String] = [:]
         for row in rows {

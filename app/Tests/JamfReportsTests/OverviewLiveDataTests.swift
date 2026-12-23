@@ -306,9 +306,20 @@ final class OverviewLiveDataTests: XCTestCase {
         }
     }
 
-    /// A cut-off ea-results file lacks some Macs: the cards that count them say so instead.
-    func testCardsBuiltFromACutOffResultsFileSayItWasCutShort() async throws {
-        try workspace(profile: "acme", config: """
+    /// A results file that cannot be read, or is cut off and so lacks some Macs: the cards
+    /// that count them say so instead of counting, or of saying nothing was collected.
+    func testCardsBuiltFromAResultsFileNotReadInFullSayItCouldNotBeRead() async throws {
+        let files = [
+            """
+            [{"device": "mac-1", "ea_name": "Falcon - Status", "value": "Running"},
+             {"device": "mac-2", "ea_na
+            """,
+            #"[{"device": "mac-1", "ea_na"#,
+            "5",
+        ]
+        for (index, results) in files.enumerated() {
+        let profile = "acme\(index)"
+        try workspace(profile: profile, config: """
             compliance:
               enabled: true
               failures_count_column: "STIG Count"
@@ -317,16 +328,14 @@ final class OverviewLiveDataTests: XCTestCase {
               - name: "CrowdStrike Falcon"
                 column: "Falcon - Status"
                 connected_value: "Running"
-            """, eaResults: """
-            [{"device": "mac-1", "ea_name": "Falcon - Status", "value": "Running"},
-             {"device": "mac-2", "ea_na
-            """)
+            """, eaResults: results)
         let sections: Set<OverviewSection> = [.securityAgents, .topFailingRules]
-        let data = try await OverviewLiveDataLoader.load(profile: "acme", sections: sections)
+        let data = try await OverviewLiveDataLoader.load(profile: profile, sections: sections)
         for section in sections {
             let reason = data.unavailable[section]?.reason ?? ""
-            XCTAssertTrue(reason.contains("cut short"), "\(section): \(reason)")
+            XCTAssertTrue(reason.contains("could not be read"), "\(index) \(section): \(reason)")
         }
         XCTAssertTrue(data.agents.isEmpty)
+        }
     }
 }

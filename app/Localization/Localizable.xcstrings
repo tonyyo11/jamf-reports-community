@@ -170408,82 +170408,82 @@
         }
       }
     },
-    "The newest extension-attribute results file was cut short, so risk scores leave out the security agent. The next collect replaces it." : {
+    "The newest extension-attribute results file could not be read, so risk scores leave out the security agent." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die neueste Datei mit den Ergebnissen der Erweiterungsattribute wurde abgeschnitten, daher berücksichtigen die Risikobewertungen den Sicherheitsagenten nicht. Die nächste Erfassung ersetzt sie."
+            "value" : "Die neueste Datei mit den Ergebnissen der Erweiterungsattribute konnte nicht gelesen werden, daher berücksichtigen die Risikobewertungen den Sicherheitsagenten nicht."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El archivo más reciente de resultados de atributos de extensión está cortado, así que las puntuaciones de riesgo no incluyen el agente de seguridad. La próxima recopilación lo sustituye."
+            "value" : "No se pudo leer el archivo más reciente de resultados de atributos de extensión, así que las puntuaciones de riesgo no incluyen el agente de seguridad."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le fichier de résultats d’attributs d’extension le plus récent est tronqué ; les scores de risque ne tiennent donc pas compte de l’agent de sécurité. La prochaine collecte le remplace."
+            "value" : "Le fichier de résultats d’attributs d’extension le plus récent n’a pas pu être lu ; les scores de risque ne tiennent donc pas compte de l’agent de sécurité."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il file più recente dei risultati degli attributi di estensione è stato troncato, quindi i punteggi di rischio non includono l’agente di sicurezza. La prossima raccolta lo sostituisce."
+            "value" : "Non è stato possibile leggere il file più recente dei risultati degli attributi di estensione, quindi i punteggi di rischio non includono l’agente di sicurezza."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最新の拡張属性結果ファイルが途中で切れていたため、リスクスコアにはセキュリティエージェントが反映されていません。次回の収集で置き換えられます。"
+            "value" : "最新の拡張属性結果ファイルを読み込めなかったため、リスクスコアにはセキュリティエージェントが反映されていません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O arquivo mais recente de resultados de atributos de extensão foi cortado, então as pontuações de risco não incluem o agente de segurança. A próxima coleta o substitui."
+            "value" : "Não foi possível ler o arquivo mais recente de resultados de atributos de extensão, então as pontuações de risco não incluem o agente de segurança."
           }
         }
       }
     },
-    "The newest extension-attribute results file was cut short, so this is not shown. The next collect replaces it." : {
+    "The newest extension-attribute results file could not be read, so this is not shown." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die neueste Datei mit den Ergebnissen der Erweiterungsattribute wurde abgeschnitten, daher wird dies nicht angezeigt. Die nächste Erfassung ersetzt sie."
+            "value" : "Die neueste Datei mit den Ergebnissen der Erweiterungsattribute konnte nicht gelesen werden, daher wird dies nicht angezeigt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El archivo más reciente de resultados de atributos de extensión está cortado, así que no se muestra. La próxima recopilación lo sustituye."
+            "value" : "No se pudo leer el archivo más reciente de resultados de atributos de extensión, así que no se muestra."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le fichier de résultats d’attributs d’extension le plus récent est tronqué ; cet élément n’est donc pas affiché. La prochaine collecte le remplace."
+            "value" : "Le fichier de résultats d’attributs d’extension le plus récent n’a pas pu être lu ; cet élément n’est donc pas affiché."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il file più recente dei risultati degli attributi di estensione è stato troncato, quindi questo non viene mostrato. La prossima raccolta lo sostituisce."
+            "value" : "Non è stato possibile leggere il file più recente dei risultati degli attributi di estensione, quindi questo non viene mostrato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最新の拡張属性結果ファイルが途中で切れていたため、これは表示されません。次回の収集で置き換えられます。"
+            "value" : "最新の拡張属性結果ファイルを読み込めなかったため、これは表示されません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O arquivo mais recente de resultados de atributos de extensão foi cortado, então isto não é exibido. A próxima coleta o substitui."
+            "value" : "Não foi possível ler o arquivo mais recente de resultados de atributos de extensão, então isto não é exibido."
           }
         }
       }
