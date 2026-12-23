@@ -859,7 +859,7 @@ extension WorkspaceStore {
                   at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
         else { return nil }
         let fileExtension = kind == ReportEngine.dashboardKind ? "html" : "json"
-        let candidates = entries.filter { $0.pathExtension == fileExtension }
+        let candidates = entries.filter { $0.pathExtension.lowercased() == fileExtension }
         guard let date = FileManager.newestSnapshotDate(among: candidates, now: now) else {
             return nil
         }
