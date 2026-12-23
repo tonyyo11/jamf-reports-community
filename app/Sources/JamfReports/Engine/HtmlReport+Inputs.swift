@@ -650,19 +650,15 @@ extension HtmlReport {
 }
 
 extension HtmlReport {
-    /// A confirmed Protect-only workspace's inputs: the Protect agents and the daily summaries,
-    /// which are written for the product it reports on. No Jamf Pro snapshot that is still in the
-    /// data folder from before the workspace dropped Jamf Pro is read.
+    /// A confirmed Protect-only workspace's inputs: the Protect agents. No Jamf Pro snapshot that
+    /// is still in the data folder from before the workspace dropped Jamf Pro is read, and no
+    /// daily summary: the newest can be a Jamf Pro day, and the sentences and header facts that
+    /// read it (devices, stale Macs) are Jamf Pro figures.
     private func loadProtectOnlyInputs(for sections: Set<SectionID>) -> Inputs {
         var inputs = Inputs()
         var sources: [DataSource] = []
         if sections.contains(.protectAgents) || sections.contains(.needsAttention) {
             inputs.protectAgents = loadProtectAgents()
-        }
-        inputs.summaries = loadDailySummaries()
-        if let latest = inputs.summaries.last {
-            sources.append(.init(
-                label: "Daily summaries", kind: "snapshots/summaries", date: latest.parsedDate))
         }
         inputs.sources = sources
         inputs.staleSources = staleSources(in: sources)

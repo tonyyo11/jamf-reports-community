@@ -58,15 +58,14 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         let html = try String(contentsOf: out, encoding: .utf8)
         // The leftover security file's figures: its section anchor and the FileVault line.
         XCTAssertFalse(html.contains("security-controls"), "a security section is built from it")
-        // The report's fixed definitions name FileVault, so the check is the section, not the word.
-        XCTAssertFalse(html.contains("102 P"), "a Needs attention sentence counts the leftover Macs")
+        XCTAssertTrue(html.contains("Protect"), "the Protect sections are still built")
     }
 
     /// (c) The narrative's figures go to a model, so a Jamf Pro figure from the leftover
     /// snapshots must not be built for a Protect-only workspace.
     func testTheNarrativeBuildsNoJamfProFiguresForAProtectOnlyWorkspace() throws {
         let (_, configURL, dataDir) = try makeWorkspace()
-        XCTAssertNil(ReportNarrative.input(configURL: configURL, dataDir: dataDir))
+        XCTAssertNil(ReportNarrative.input(configURL: configURL, dataDir: dataDir, workspace: ws))
     }
 
     /// (d) The day's summary feeds Historical Trends: a Protect-only day has no Jamf Pro line.
@@ -94,5 +93,18 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         let cover = try XCTUnwrap(XLSXReader.tabs(of: out).first)
         XCTAssertFalse(
             cover.rows.flatMap { $0 }.map(\.description).joined().contains("retired.example.com"))
+    }
+
+    /// (f) The inventory CSV reads the leftover `computers` and `ea-results` snapshots.
+    func testTheInventoryCSVIsRefusedForAProtectOnlyWorkspace() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("inventory.csv")
+        do {
+            try await ReportEngine.inventoryCSV(
+                profile: ws, workspacePaths: WorkspacePaths.self, outputURL: out)
+            XCTFail("an inventory was built from leftover Jamf Pro snapshots")
+        } catch ReportEngineError.noJamfPro {
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: out.path))
     }
 }

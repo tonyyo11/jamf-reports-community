@@ -76,7 +76,9 @@ final class GenerateSheetState {
     }
 
     var offeredTypes: [GenerateOutputType] {
-        schoolWorkspace ? [.xlsx, .csvFolder] : Array(GenerateOutputType.allCases)
+        schoolWorkspace ? [.xlsx, .csvFolder]
+            : noJamfPro ? GenerateOutputType.allCases.filter { $0 != .csv }
+            : Array(GenerateOutputType.allCases)
     }
 
     var offeredTemplates: [any ReportTemplate] {

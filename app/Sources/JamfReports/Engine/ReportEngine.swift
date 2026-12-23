@@ -4820,6 +4820,12 @@ struct ReportEngine: Sendable {
         guard ProfileService.isValid(profile) else {
             throw ReportEngineError.invalidProfile(profile)
         }
+        // The computers and EA snapshots a confirmed Protect-only workspace keeps are from before
+        // it dropped Jamf Pro: no export is built from them.
+        if EnvironmentProfiles.read(workspace: profile)
+            .isConfirmedProtectOnly(workspace: profile, persist: false) {
+            throw ReportEngineError.noJamfPro(profile: profile, operation: "The inventory CSV")
+        }
         let dataDir = try workspacePaths.dataDir(for: profile)
 
         // Load the latest computers snapshot.
@@ -6635,6 +6641,8 @@ enum ReportEngineError: Error, LocalizedError {
     case collectDead(profile: String, failedCount: Int, cause: ReportEngine.DeadRunCause = .outage)
     /// A Protect-only run whose `profiles.protect` is a shared value not yet confirmed here.
     case protectNotConfirmed(String)
+    /// An export that reads Jamf Pro snapshots, asked of a confirmed Protect-only workspace.
+    case noJamfPro(profile: String, operation: String)
     /// PR-10 / threat-model T-11: raised at run start when
     /// `jamf_cli.require_manifest: true` and at least one snapshot directory's
     /// newest JSON fails SHA-256 verification (mismatch or corrupt manifest).
@@ -6688,6 +6696,9 @@ enum ReportEngineError: Error, LocalizedError {
                 "No snapshot was written."
         case .protectNotConfirmed(let reason):
             return reason
+        case .noJamfPro(let profile, let operation):
+            return "'\(ConfigSchema.displayText(profile))' holds only a Jamf Protect profile; "
+                + "\(operation) needs Jamf Pro."
         case .collectDead(let p, let n, let cause):
             switch cause {
             case .outage:
