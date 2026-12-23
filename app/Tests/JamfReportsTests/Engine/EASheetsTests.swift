@@ -410,6 +410,58 @@ final class EASheetsTests: XCTestCase {
         }
     }
 
+    /// The general items leave out a kind by its name in the EA item's text, so no other kind's
+    /// name may occur there: every kind a collect saves or a sheet or section reads by name is
+    /// still listed beside each EA item. The text is a plain string, so no language changes it.
+    func testTheEAItemsTextHidesNoOtherKind() throws {
+        defer { BoundedFile.resetSizeRefusals() }
+        let eaKinds = ["ea-results", "computer-extension-attributes"]
+        let engine = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../Sources/JamfReports/Engine").standardizedFileURL
+        var kinds = Set(ReportEngine.knownCollectKinds + DataFreshnessHealth.protectKinds
+            + DataFreshnessHealth.securityCloudKinds + DataFreshnessHealth.schoolKinds
+            + CoreDashboard.computersKinds + CoreDashboard.complianceKinds
+            + CoreDashboard.inventorySummaryKinds + CoreDashboard.patchFailureKinds
+            + CoreDashboard.updateFailureKinds)
+        let listed = kinds.count
+        for file in try FileManager.default.contentsOfDirectory(
+            at: engine, includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for list in source.matches(of: /names: \[([^\]]*)\]/) {
+                for name in list.output.1.matches(of: /"([a-z][a-z0-9_-]+)"/) {
+                    kinds.insert(String(name.output.1))
+                }
+            }
+        }
+        XCTAssertGreaterThan(kinds.count, listed, "the scan found the spellings read by name")
+        XCTAssertTrue(kinds.isSuperset(of: eaKinds))
+
+        for eaKind in eaKinds {
+            try rawSnapshot(eaKind, "not json")
+            var config = ReportConfig()
+            config.customEas = [CustomEAConfig(name: "One", column: "One", type: .text)]
+            for kind in kinds.subtracting([eaKind]).sorted() {
+                BoundedFile.resetSizeRefusals()
+                BoundedFile.noteOtherRefusal(kind: kind, reason: "damaged")
+                // As the record spells it, which is what the item prints.
+                let printed = try XCTUnwrap(BoundedFile.allOtherRefusals.first?.kind)
+                let log = AttentionLog(profile: "p", usesAppRecord: false)
+                AttentionLog.$current.withValue(log) {
+                    _ = EASheets.load(config: config, workbook: Workbook(), dataDir: dataDir)
+                    ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: { _ in })
+                }
+                XCTAssertEqual(
+                    log.changes[.eaSnapshotUnreadable], .raised("\(eaKind) snapshot unreadable"))
+                XCTAssertEqual(
+                    log.changes[.snapshotNotRead],
+                    .raised(
+                        "Not read, so left out of reports: \(printed). See the run log for why."),
+                    "\(kind) beside \(eaKind)")
+            }
+            try FileManager.default.removeItem(at: dataDir.appendingPathComponent(eaKind))
+        }
+    }
+
     func testUnreadableDefinitionsAreNotReportedAsNoValuesCollected() throws {
         try results([("A", "Present", "x")])
         try rawSnapshot("computer-extension-attributes", #"{"not": "a list"}"#)
