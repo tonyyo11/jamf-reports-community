@@ -835,20 +835,21 @@ final class CollectHonestyTests: XCTestCase {
             honesty.observe("[info] collecting security")
             honesty.observe(marker)
             XCTAssertFalse(
-                ScheduledRunSignals.evaluatesAlertsAfterFullRun(mode: .jamfCLIFull, honesty: honesty),
+                ScheduledRunSignals.evaluatesAlertsAfterRun(mode: .jamfCLIFull, honesty: honesty),
                 "no alerts after: \(marker)")
         }
         let healthy = CollectHonestyWatcher()
         healthy.observe("[info] collecting security")
         XCTAssertTrue(
-            ScheduledRunSignals.evaluatesAlertsAfterFullRun(mode: .jamfCLIFull, honesty: healthy))
+            ScheduledRunSignals.evaluatesAlertsAfterRun(mode: .jamfCLIFull, honesty: healthy))
         XCTAssertFalse(
-            ScheduledRunSignals.evaluatesAlertsAfterFullRun(mode: .jamfCLIOnly, honesty: healthy),
+            ScheduledRunSignals.evaluatesAlertsAfterRun(mode: .jamfCLIOnly, honesty: healthy),
             "jamf-cli-only generates from cache: its summary is not just produced")
     }
 
-    /// A write that fails after this run wrote the summary (the early one, the collect's, an
-    /// overlay rewrite, generate's rebuild) leaves this run's own file on disk, so its alerts run.
+    /// A write that fails after this run wrote the summary (the early one, the collect's,
+    /// generate's rebuild) leaves this run's own file on disk, so its alerts run; an overlay
+    /// rewrite after a failed write is in `AlertsEveryRunTests`.
     /// A stand-down after a write is still a run with nothing new to alert on.
     func testAScheduledFullRunKeepsAlertsWhenAWriteFailsAfterItsOwn() {
         for written in [ReportEngine.earlySummaryWrittenLine,
@@ -857,28 +858,29 @@ final class CollectHonestyTests: XCTestCase {
             failedLater.observe(written)
             failedLater.observe("\(ReportEngine.summaryNotWrittenMarker) disk full")
             XCTAssertTrue(
-                ScheduledRunSignals.evaluatesAlertsAfterFullRun(
+                ScheduledRunSignals.evaluatesAlertsAfterRun(
                     mode: .jamfCLIFull, honesty: failedLater),
                 "this run wrote the file the alerts read: \(written)")
             let failedFirst = CollectHonestyWatcher()
             failedFirst.observe("\(ReportEngine.summaryNotWrittenMarker) disk full")
             failedFirst.observe(written)
             XCTAssertTrue(
-                ScheduledRunSignals.evaluatesAlertsAfterFullRun(
+                ScheduledRunSignals.evaluatesAlertsAfterRun(
                     mode: .jamfCLIFull, honesty: failedFirst),
                 "a later write that landed makes the file this run's: \(written)")
             let stood = CollectHonestyWatcher()
             stood.observe(written)
             stood.observe(ReportEngine.standDownLine(reason: "[info] peer collected recently"))
             XCTAssertFalse(
-                ScheduledRunSignals.evaluatesAlertsAfterFullRun(mode: .jamfCLIFull, honesty: stood))
+                ScheduledRunSignals.evaluatesAlertsAfterRun(mode: .jamfCLIFull, honesty: stood))
         }
     }
 
     /// The three places that start a metric alert evaluation are the three this class knows:
-    /// the scheduled snapshot-only run, the scheduled full run (gated on the function above) and
-    /// the included CLI's collect. A fourth, or the full run's gate put back to a stand-down
-    /// check, fails here; each hold says so in the run log through `alertsHeldLine`.
+    /// the scheduled snapshot-only run, the scheduled full run and the included CLI's collect,
+    /// and all three ask the function above. A fourth, or the snapshot-only run's gate put back
+    /// to the success card's, fails here; each hold says so in the run log through
+    /// `alertsHeldLine`.
     func testEveryAlertEvaluationSiteIsGatedAndSaysWhenItHolds() throws {
         let sources = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -893,9 +895,23 @@ final class CollectHonestyTests: XCTestCase {
         XCTAssertEqual(try RunActivityCallerScanTests.calls(evaluation, in: signals), 1)
         XCTAssertEqual(
             try RunActivityCallerScanTests.calls(
-                #"if ScheduledRunSignals\.evaluatesAlertsAfterFullRun\(mode: mode, honesty: honesty\) "#
-                    + #"\{\s+await ScheduledRunSignals\.notifyMetricAlerts\("#, in: headless), 1,
-            "the full run asks the function before it evaluates")
+                #"if ScheduledRunSignals\.evaluatesAlertsAfterRun\(mode: mode, honesty: honesty\) "#
+                    + #"\{\s+await ScheduledRunSignals\.notifyMetricAlerts\("#, in: headless), 2,
+            "the snapshot-only run and the full run ask the function before they evaluate")
+        XCTAssertEqual(
+            try RunActivityCallerScanTests.calls(
+                #"if honesty\.producedFreshSnapshot \{\s+if postsCard"#, in: headless), 0,
+            "the success card's gate does not hold the alert rules back")
+        // A sibling, not a block inside the card's: same indentation as the card's `if`.
+        XCTAssertEqual(
+            try RunActivityCallerScanTests.calls(
+                #"(?m)^( +)if honesty\.producedFreshSnapshot, postsCard \{\n(?:\1 .*\n)+?\1\}\n"#
+                    + #"\1if ScheduledRunSignals\.evaluatesAlertsAfterRun\("#, in: headless), 1,
+            "the snapshot-only run's alert gate is a sibling of the card's")
+        XCTAssertEqual(
+            try RunActivityCallerScanTests.calls(
+                #"ScheduledRunSignals\.evaluatesAlertsAfterRun\("#, in: signals), 1,
+            "the CLI collect asks it too")
         let held = #"alertsHeldLine\(config:"#
         XCTAssertEqual(try RunActivityCallerScanTests.calls(held, in: headless), 2)
         XCTAssertEqual(

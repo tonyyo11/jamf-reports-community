@@ -71,9 +71,25 @@ extension FileManager {
         return true
     }
 
+    /// `isUnreadableSnapshotFolder` for the folder of each spelling of one kind under `dataDir`:
+    /// the question a report asks before it says a kind was never collected. The freshness sweep
+    /// does not ask it: a fresh collect does not repair a link where the folder should be.
+    static func hasUnreadableSnapshotFolder(kinds: [String], in dataDir: URL) -> Bool {
+        kinds.contains {
+            isUnreadableSnapshotFolder(dataDir.appendingPathComponent($0, isDirectory: true))
+        }
+    }
+
     private static func unreadableSnapshotFolderReason(
         _ dir: URL, fileExtension: String
     ) -> String? {
+        kindFolderProblem(dir)
+            ?? plantedNewestSnapshot(in: dir, fileExtension: fileExtension)
+    }
+
+    /// Why `dir`, a kind folder, cannot be listed as one: it is a link or a plain file, or it
+    /// cannot be listed. Nil for a folder that is not there, which is a kind never collected.
+    static func kindFolderProblem(_ dir: URL) -> String? {
         var info = stat()
         // ENOTDIR: a folder above `dir` is a plain file, so the data folder is not one.
         guard lstat(dir.path, &info) == 0 else {
@@ -83,7 +99,7 @@ extension FileManager {
         guard snapshotFolderEntries(in: dir, includingPropertiesForKeys: nil) != nil else {
             return "it cannot be listed"
         }
-        return plantedNewestSnapshot(in: dir, fileExtension: fileExtension)
+        return nil
     }
 
     /// `lstat`, so a link is not followed.
@@ -159,7 +175,7 @@ extension FileManager {
         guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) else {
             return false
         }
-        guard let data = BoundedFile.readLogged(url, inside: dataDir),
+        guard let data = BoundedFile.readNewestSnapshotLogged(url, kind: kinds, inside: dataDir),
               let object = try? JSONSerialization.jsonObject(
                 with: data, options: .fragmentsAllowed)
         else { return true }

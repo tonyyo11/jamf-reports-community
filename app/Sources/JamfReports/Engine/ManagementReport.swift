@@ -22,13 +22,16 @@ enum ManagementReport {
     /// Macs the shares count, so it is left out of `records`. A Mac whose rows disagree about its
     /// management facts keeps none (it stays in the managed population and is in no share). A row
     /// that fits more than one Mac is left out, as in the Devices load, and the run's log
-    /// (`onLine`) and the app log say how many (counts only).
+    /// (`onLine`) and the app log say how many (counts only). `complianceDate` is the day of the
+    /// `compliance` snapshot, which a check-in day count is true on (`ContactGap`); nil when the
+    /// file's date is unreadable, which leaves the counts with no time.
     static func merged(
-        computers: [[String: Any]], compliance: [[String: Any]], now: Date,
+        computers: [[String: Any]], compliance: [[String: Any]], complianceDate: Date?, now: Date,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> Merged {
         let merger = DeviceInventoryService.records(
-            computerRows: computers, complianceRows: compliance, snapshotDate: now)
+            computerRows: computers, complianceRows: compliance, snapshotDate: now,
+            complianceDate: complianceDate)
         for line in DeviceInventoryService.leftOutWarnings(merger.leftOutRows) {
             AppLogger.event(.report, .notice, "management health: \(line)")
             onLine?(.init(
@@ -66,7 +69,9 @@ enum ManagementReport {
     }
 
     /// The health of the Macs in a raw `computers` snapshot, one per Mac (`merged`); nil with no
-    /// rows or no field judged.
+    /// rows or no field judged. The caller has the compliance rows and not their file, so their
+    /// counts have no time (`complianceDate` nil); the shares read no count, and these records
+    /// never reach `ContactGap`, which `Interventions` reads from its own `merged`.
     static func health(
         computers: [[String: Any]], compliance: [[String: Any]], rule: StaleRule,
         warningDays: Int, now: Date, serverVersion: BinaryVersion? = nil,
@@ -75,7 +80,9 @@ enum ManagementReport {
     ) -> ManagementHealth? {
         guard !computers.isEmpty else { return nil }
         return health(
-            merged: merged(computers: computers, compliance: compliance, now: now, onLine: onLine),
+            merged: merged(
+                computers: computers, compliance: compliance, complianceDate: nil, now: now,
+                onLine: onLine),
             rule: rule,
             warningDays: warningDays, now: now, serverVersion: serverVersion, sections: sections,
             diskLevels: diskLevels)
@@ -190,25 +197,25 @@ enum ManagementReport {
         }
 
         /// What the follow-up list reads of a raw row: its dates, the count of days since the
-        /// check-in that `device-compliance` gives a Mac whose row has no check-in of its own,
-        /// and whether the Jamf binary is missing.
+        /// check-in that `device-compliance` gives a Mac whose row has no check-in of its own and
+        /// the day that count is true on, and whether the Jamf binary is missing.
         struct RowFacts {
             let dates: ComputerDates
             let checkInDays: Int?
+            let checkInDaysAsOf: Date?
             let binaryMissing: Bool
         }
 
-        /// The row's Mac as the Management Health card counts it: the merged record's dates when
-        /// a record claims the row, so a check-in only `device-compliance` carries keeps the Mac
-        /// off "Jamf binary missing" and lets its findings list it. The merge can only clear that
-        /// state: the row's own flag still says whether the Mac is unmanaged, so a flag-less row
-        /// that only `device-compliance` calls unmanaged is not binary missing here, as the scope
-        /// counts and the Outreach filter read it (`SummaryScopeRun`).
+        /// The row's Mac as the Management Health card counts it: the merged record's dates and
+        /// managed state when a record claims the row. A check-in only `device-compliance` carries
+        /// keeps the Mac off "Jamf binary missing" and lets its findings list it, and a row with no
+        /// managed flag that only `device-compliance` calls unmanaged is binary missing, as on the
+        /// Devices list and Outreach. A row no record claims is judged on its own.
         func facts(of item: [String: Any]) -> RowFacts {
             var dates = ComputerDates(item: item)
             guard let id = owners[ManagementReport.rowKey(dates)], let record = records[id] else {
                 return RowFacts(
-                    dates: dates, checkInDays: nil,
+                    dates: dates, checkInDays: nil, checkInDaysAsOf: nil,
                     binaryMissing: BinaryMissing.isMissing(computer: item))
             }
             // A row that dates its own check-in is aged from that date, as before; the count
@@ -219,7 +226,8 @@ enum ManagementReport {
             dates.contact = record.contactDate
             return RowFacts(
                 dates: dates, checkInDays: ownCheckIn ? nil : record.daysSinceContact,
-                binaryMissing: record.isBinaryMissing && BinaryMissing.isMissing(computer: item))
+                checkInDaysAsOf: ownCheckIn ? nil : record.checkInDaysAsOf,
+                binaryMissing: record.isBinaryMissing)
         }
 
         init(merged: Merged, health: ManagementHealth?) {

@@ -340,8 +340,8 @@ final class ManagementReadersMergedTests: XCTestCase {
     func testARowThatFitsTwoMacsIsLeftOutAndCounted() {
         let run = RunLog()
         let records = ManagementReport.merged(
-            computers: rowsWithOneThatFitsTwoMacs, compliance: [], now: Date(),
-            onLine: { run.add($0) }).records
+            computers: rowsWithOneThatFitsTwoMacs, compliance: [], complianceDate: nil,
+            now: Date(), onLine: { run.add($0) }).records
         XCTAssertEqual(records.count, 2)
         let line = LogBuffer.shared.snapshot(minLevel: .notice, limit: 50).first {
             $0.message.hasPrefix("management health: ")
@@ -753,10 +753,11 @@ final class ManagementReadersMergedTests: XCTestCase {
         XCTAssertNil(spelling("patch-status_20261217T120000.json"))
     }
 
-    /// The merge only clears "Jamf binary missing", never adds it: a row with no managed flag of
-    /// its own that only `device-compliance` calls unmanaged stays out of it, as the scope's
-    /// counts and the Outreach filter read the row. The count and the list agree on it.
-    func testAFlagLessRowOnlyComplianceCallsUnmanagedIsNotJamfBinaryMissing() throws {
+    /// "Jamf binary missing" is judged on the merged Mac, as on the Devices list and Outreach
+    /// (`BinaryMissingTests`): a row with no managed flag of its own that only `device-compliance`
+    /// calls unmanaged, and that never checked in, is missing it, in the count and on the list.
+    /// This replaces the check in 89561e2c that kept the row's own flag as a second condition.
+    func testAFlagLessRowOnlyComplianceCallsUnmanagedIsJamfBinaryMissing() throws {
         var row = mac(9, profile: 400, approved: true)
         var general = row["general"] as? [String: Any] ?? [:]
         general["lastCheckIn"] = NSNull()
@@ -766,12 +767,28 @@ final class ManagementReadersMergedTests: XCTestCase {
         let pair = try inputs(try dataDir(
             [mac(1, profile: 400, approved: true), row],
             compliance: [complianceRow(9, managed: false)], folder: "jamf-cli-data"))
-        XCTAssertEqual(pair.1.binaryMissingCount, 0)
+        XCTAssertEqual(pair.1.binaryMissingCount, 1)
         let macs = pair.0.interventionMacs(
             pair.1.computers, now: Date(), interventions: pair.1.interventions)
-        XCTAssertFalse(macs.map(\.reason).contains("Jamf binary missing"), "\(macs.map(\.reason))")
-        // Still on the list, as a Mac that never checked in: the flag decides what it is not.
-        XCTAssertEqual(macs.map(\.isStale), [true])
+        XCTAssertEqual(macs.map(\.reason), ["Jamf binary missing"])
+        XCTAssertEqual(macs.map(\.isStale), [false], "it is not also a stale Mac")
+    }
+
+    /// The row calls the Mac managed and `device-compliance` calls it unmanaged: unmanaged by
+    /// either source counts, so the Mac that never checked in is missing the binary.
+    func testSourcesThatDisagreeOnManagedStateMakeTheHtmlListCallTheMacUnmanaged() throws {
+        var row = mac(9, profile: 400, approved: true)
+        var general = row["general"] as? [String: Any] ?? [:]
+        general["lastCheckIn"] = NSNull()
+        general["managed"] = true
+        row["general"] = general
+        let pair = try inputs(try dataDir(
+            [mac(1, profile: 400, approved: true), row],
+            compliance: [complianceRow(9, managed: false)], folder: "jamf-cli-data"))
+        XCTAssertEqual(pair.1.binaryMissingCount, 1)
+        let macs = pair.0.interventionMacs(
+            pair.1.computers, now: Date(), interventions: pair.1.interventions)
+        XCTAssertEqual(macs.map(\.reason), ["Jamf binary missing"])
     }
 
     /// A Mac the scope leaves out is not on the follow-up list because the merge cleared its

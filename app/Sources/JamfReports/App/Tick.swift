@@ -108,12 +108,15 @@ func runTick(
     case .writeFailed:
         // Not a queue: nobody holds the lock. Running without it is pointless, since
         // `TickState.save` writes beside it, and a blocked stamp would hide the overdue warning.
-        let message = "lock file not writable (\(lock.url.path))"
-        fputs("[error] tick: \(message)\n", stderr)
+        // The record lands in every workspace's Run History, which can sit on shared storage:
+        // it names the file, and the full path stays on stderr and in the private log.
+        reportTickError("lock file not writable (\(lock.url.path))")
         let failures = TickFailureLog(
             profiles: environment.profiles(), now: now,
             stampRoot: environment.stateURL.deletingLastPathComponent())
-        failures.recordInEveryWorkspaceOncePerDay(message, marker: "tick-lock-unwritable")
+        failures.recordInEveryWorkspaceOncePerDay(
+            "lock file not writable (\(lock.url.lastPathComponent))",
+            marker: "tick-lock-unwritable")
         failures.finish()
         return 1
     }
@@ -212,7 +215,8 @@ func runTick(
                 // A Run now (the GUI, `schedules run`) is not the background item's own wake.
                 guard !isRunNow else { return }
                 await ScheduledRunSignals.notifyHeartbeats(
-                    profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces))
+                    profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces),
+                    handBuiltUnreadable: stored == nil)
             }
         })
     // After the runs and the digest, so a schedule never waits on it. A run that outlasted the
@@ -408,10 +412,10 @@ enum TickLoop {
             } catch {
                 state = before
                 failed = true
-                let message = "skipped \(label): its start could not be recorded — "
-                    + "could not write tick-state.json: \(error.englishDescription)"
-                reportTickError(message)
-                recordFailure(run.schedule, message)
+                let text = stateWriteFailure(
+                    "skipped \(label): its start could not be recorded", error)
+                reportTickError(text.log)
+                recordFailure(run.schedule, text.record)
                 continue
             }
             // The start is on disk, so the request is honoured. Cleared before the
@@ -437,8 +441,10 @@ enum TickLoop {
             if scheduled, continuing {
                 if splitChanged || outcomesChanged {
                     do { try save(state) } catch {
-                        AppLogger.schedule.warning(
-                            "tick: \(label, privacy: .private) split collect not recorded")
+                        AppLogger.schedule.warning("""
+                            tick: \(label, privacy: .private) split collect not recorded: \
+                            \(error.englishDescription, privacy: .private)
+                            """)
                     }
                 }
             } else if scheduled, outcome.endsRetries {
@@ -447,10 +453,10 @@ enum TickLoop {
                     try save(state)
                 } catch {
                     failed = true
-                    let message = "\(label) succeeded, but the success could not be recorded — "
-                        + "could not write tick-state.json: \(error.englishDescription)"
-                    reportTickError(message)
-                    recordFailure(run.schedule, message)
+                    let text = stateWriteFailure(
+                        "\(label) succeeded, but the success could not be recorded", error)
+                    reportTickError(text.log)
+                    recordFailure(run.schedule, text.record)
                 }
             } else if scheduled {
                 let verdictChanged = state.noteRetry(label, couldHelp: outcome.retryCouldHelp)
@@ -458,8 +464,10 @@ enum TickLoop {
                 // a retry runs every profile.
                 if verdictChanged || outcomesChanged || splitChanged {
                     do { try save(state) } catch {
-                        AppLogger.schedule.warning(
-                            "tick: \(label, privacy: .private) retry verdict not recorded")
+                        AppLogger.schedule.warning("""
+                            tick: \(label, privacy: .private) retry verdict not recorded: \
+                            \(error.englishDescription, privacy: .private)
+                            """)
                     }
                 }
             }
@@ -587,6 +595,17 @@ final class TickFailureLog {
         recorders[profile] = recorder
         return recorder
     }
+}
+
+/// The text for a tick-state write that failed. Run History sits in the workspace, which other
+/// Macs can read, and Foundation's description of a failed write can name a folder of this Mac's,
+/// so the record gets the error's domain and code; stderr and the unified log keep the description.
+private func stateWriteFailure(
+    _ lead: String, _ error: Error
+) -> (log: String, record: String) {
+    let ns = error as NSError
+    let what = "\(lead) — could not write tick-state.json"
+    return ("\(what): \(error.englishDescription)", "\(what) (\(ns.domain) \(ns.code))")
 }
 
 /// stderr reaches only a Run now caller that streams the tick's output; the bundled

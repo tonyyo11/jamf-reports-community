@@ -92,4 +92,45 @@ final class DeviceInventoryManifestExclusionTests: XCTestCase {
         let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
         XCTAssertEqual(snapshot.devices.first?.serial, "ODD007")
     }
+    /// The computers file's own day is carried to the enrollment check, whatever newer source
+    /// sits beside it: that day is what the rows are, not the newest file in the workspace.
+    func testTheInventoryCarriesTheDayOfTheComputersFileItRead() throws {
+        let kindDir = root
+            .appendingPathComponent(profile, isDirectory: true)
+            .appendingPathComponent("jamf-cli-data", isDirectory: true)
+        try write(
+            #"[{"general": {"name": "Mac", "id": "1"}, "hardware": {"serialNumber": "S1"}}]"#,
+            to: kindDir.appendingPathComponent("computers/computers_20260825T090000.json"),
+            modified: Date())
+        try write(
+            #"[{"serial": "S1", "name": "Mac", "managed": true}]"#,
+            to: kindDir.appendingPathComponent(
+                "device-compliance/device-compliance_20260827T090000.json"),
+            modified: Date())
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        let day = try XCTUnwrap(snapshot.computersDate)
+        XCTAssertEqual(
+            Calendar.current.dateComponents([.year, .month, .day], from: day),
+            DateComponents(year: 2026, month: 8, day: 25))
+    }
+
+    /// A computers file that did not read dates nothing: rows that came from another source are
+    /// not the device list's inventory of that file's day (the enrollment check asks).
+    func testAComputersFileThatDidNotReadGivesNoInventoryDate() throws {
+        let kindDir = root
+            .appendingPathComponent(profile, isDirectory: true)
+            .appendingPathComponent("jamf-cli-data", isDirectory: true)
+        try write(
+            "{\"truncated",
+            to: kindDir.appendingPathComponent("computers/computers_20260825T090000.json"),
+            modified: Date())
+        try write(
+            #"[{"serial": "COMP001", "name": "Mac", "managed": true}]"#,
+            to: kindDir.appendingPathComponent(
+                "device-compliance/device-compliance_20260825T090000.json"),
+            modified: Date())
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertNotNil(snapshot.unreadable["computers"])
+        XCTAssertNil(snapshot.computersDate)
+    }
 }

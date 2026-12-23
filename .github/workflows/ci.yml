@@ -101,6 +101,14 @@ jobs:
         shell: zsh {0}
         run: zsh app/scripts/test-spawn-constraint.zsh
 
+      # The damaged-workspace journey table runs the built CLI on staged workspaces (cached
+      # snapshots only: no jamf-cli, no network) and checks each run's exit code, files and log.
+      # The binary is the one the build step just made.
+      - name: Run the damaged-workspace journey table
+        timeout-minutes: 10
+        shell: zsh {0}
+        run: zsh app/scripts/journey-table.zsh --no-build
+
       # A test run logs thousands of lines and the tail is what a log viewer
       # shows, so on failure repeat just the compiler errors and failed tests,
       # from the build log too: when the build fails the test step never runs.

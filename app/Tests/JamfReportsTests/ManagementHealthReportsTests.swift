@@ -350,6 +350,42 @@ final class ManagementHealthReportsTests: XCTestCase {
         XCTAssertNil(all.first { $0[0] == "SER1" })
     }
 
+    /// A computers snapshot a read refused (over the size limit) is not an empty fleet: the net
+    /// is not judged, never judged against no Macs on the refused file's day.
+    func testARefusedComputersSnapshotLeavesTheSafetyNetNotJudged() throws {
+        addTeardownBlock { BoundedFile.resetSizeRefusals() }
+        let dash = try dashboard(computers: fleet)
+        try addSafetyNet(to: dash, serials: ["SER1", "NEW9"], held: [])
+        let folder = dash.dataDir.appendingPathComponent("computers", isDirectory: true)
+        for file in try FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "json" {
+            let handle = try FileHandle(forWritingTo: file)
+            try handle.truncate(atOffset: UInt64(BoundedFile.inventoryLimit + 1))
+            try handle.close()
+        }
+        try dash.writeManagementHealth()
+        let all = try rows(dash)
+        XCTAssertTrue(all.contains { $0[0] == "Not judged: inventory could not be read" },
+                      "\(all)")
+        XCTAssertNil(all.first { $0[0] == "Assigned, never enrolled (Macs)" })
+    }
+
+    /// A link or a plain file where the computers folder should be is an inventory that was not
+    /// read, not one nobody collected.
+    func testAnUnusableComputersFolderLeavesTheSafetyNetNotJudged() throws {
+        addTeardownBlock { BoundedFile.resetSizeRefusals() }
+        let dash = try dashboard(computers: fleet)
+        try addSafetyNet(to: dash, serials: ["SER1", "NEW9"], held: [])
+        let folder = dash.dataDir.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.removeItem(at: folder)
+        try Data("not a folder".utf8).write(to: folder)
+        try dash.writeManagementHealth()
+        let all = try rows(dash)
+        XCTAssertTrue(all.contains { $0[0] == "Not judged: inventory could not be read" },
+                      "\(all)")
+        XCTAssertNil(all.first { $0[0] == "Assigned, never enrolled (Macs)" })
+    }
+
     /// Finding B rows follow finding A's under the same headers, with the push date.
     func testFindingBRowsCarryThePushDate() throws {
         let dash = try dashboard(computers: fleet)

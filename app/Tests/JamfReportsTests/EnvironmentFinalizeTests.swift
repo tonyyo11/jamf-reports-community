@@ -516,6 +516,13 @@ final class EnvironmentFinalizeTests: XCTestCase {
         try await run(proFile, o)
         XCTAssertFalse(o.lines.all.contains { $0.contains("will reflect this run") })
         XCTAssertTrue(o.lines.all.contains { $0.contains("added environment fields") })
+        // The run's alert gate reads these very lines: the overlay's own rewrite counts as written.
+        let honesty = CollectHonestyWatcher()
+        for line in o.lines.all { honesty.observe(line) }
+        XCTAssertTrue(honesty.summaryWriteFailed)
+        XCTAssertTrue(honesty.rewroteSummaryWithEnvironment)
+        XCTAssertTrue(
+            ScheduledRunSignals.evaluatesAlertsAfterRun(mode: .snapshotOnly, honesty: honesty))
     }
 
     // MARK: platform slot (P9-R1)

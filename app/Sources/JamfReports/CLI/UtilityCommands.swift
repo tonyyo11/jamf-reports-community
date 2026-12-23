@@ -18,7 +18,7 @@ struct Backup: AsyncParsableCommand {
         // the same refusal and ArgumentParser would print it again as an error.
         let refusal: String?
         do { refusal = try Self.refusal(profile: profile) } catch {
-            CLIRun.fail(CLIRun.undecodableConfigText(error))
+            CLIRun.fail(CLIRun.undecodableConfigRefusal(error, profile: profile))
         }
         if let refusal { CLIRun.fail(refusal) }
         let (code, outcome, detail) = try await CLIRun.exclusively(profile: profile) {

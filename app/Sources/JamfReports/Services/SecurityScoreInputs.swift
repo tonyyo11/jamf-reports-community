@@ -89,7 +89,8 @@ enum SecurityScoreInputs {
         if !kinds.isDisjoint(with: [.secureBoot, .bootstrapToken, .osCurrent, .xprotectCurrent]) {
             // The Macs the scope counts, as the daily summary's score reads them.
             let computers = newest("computers").flatMap { data -> Data? in
-                guard scope.excludesUnmanaged, let rows = ReportEngine.snapshotRows(data)
+                guard scope.excludesUnmanaged,
+                      let rows = ReportEngine.snapshotRows(data, kinds: ["computers"])
                 else { return data }
                 return try? JSONSerialization.data(
                     withJSONObject: scope.keptComputers(rows, keys: keys))
@@ -323,10 +324,11 @@ struct ComputerScoreFacts: Decodable, Sendable, Equatable {
         }
     }
 
-    /// A `computers` snapshot: a bare array, or a `results` envelope.
+    /// A `computers` snapshot: a bare array, or a `results` envelope. A `null` is a damaged file,
+    /// not a fleet of no Macs (`emptyIsNeverNullKinds`).
     static func decodeSnapshot(_ data: Data) -> [ComputerScoreFacts]? {
         if let rows = try? JSONDecoder().decode(
-            [ComputerScoreFacts].self, from: data.nullAsEmptyList) {
+            [ComputerScoreFacts].self, from: ReportEngine.listBytes(data, kinds: ["computers"])) {
             return rows
         }
         return (try? JSONDecoder().decode(Envelope.self, from: data))?.results

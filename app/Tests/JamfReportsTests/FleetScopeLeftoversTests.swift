@@ -28,14 +28,15 @@ final class FleetScopeLeftoversTests: XCTestCase {
                        "only the unmanaged Mac with no check-in; a compliance-only Mac has no dates")
     }
 
-    func testAComplianceOnlyUnmanagedFlagIsNotCountedAsBinaryMissing() throws {
-        // The row has no managed flag, so Outreach does not list it as binary missing even
-        // though device-compliance marks it unmanaged and it never checked in.
+    /// The Mac Outreach lists as binary missing (`BinaryMissingTests`): the row has no managed
+    /// flag, device-compliance marks it unmanaged and it never checked in. It is left out of the
+    /// figures and counted with the ones that stay under Outreach.
+    func testAComplianceOnlyUnmanagedFlagIsCountedAsBinaryMissing() throws {
         let bare: [String: Any] = ["id": "9", "hardware": ["serialNumber": "S9"]]
         let keys = try XCTUnwrap(on.unmanagedKeys(
             computers: [bare], compliance: [["serial": "S9", "managed": false]]))
         XCTAssertEqual(keys.unmanagedCount, 1)
-        XCTAssertEqual(keys.unmanagedNoBinaryCount, 0)
+        XCTAssertEqual(keys.unmanagedNoBinaryCount, 1)
         XCTAssertLessThanOrEqual(keys.unmanagedNoBinaryCount, keys.unmanagedCount)
     }
 

@@ -208,7 +208,7 @@ final class OnboardingUnreadableConfigTests: XCTestCase {
     /// marked like the others, not skipped because `fileExists` follows the link.
     func testTheMigrationListsAWorkspaceWhoseConfigIsADanglingLink() throws {
         try linkDangling()
-        let defaults = UserDefaults(suiteName: "JRC.Onboarding.\(UUID().uuidString)")!
+        let defaults = InMemoryDefaults(suiteName: "JRC.Onboarding.\(UUID().uuidString)")!
         let result = WorkspaceMigration.run(defaults: defaults)
         XCTAssertEqual(result.profiles.map(\.profile), [profile])
     }

@@ -430,7 +430,7 @@ final class DiagnosticRedactor {
             // Each file is parsed whole; release it before the next, or a workspace of large
             // snapshots holds them all until the loop ends.
             autoreleasepool {
-                guard let data = BoundedFile.readLogged(url),
+                guard let data = BoundedFile.readLogged(url, record: false),
                       let obj = try? JSONSerialization.jsonObject(with: data) else { return }
                 harvest(obj, into: &sets)
             }
@@ -1214,7 +1214,7 @@ enum DiagnosticBundleService {
                 continue
             }
             guard let data = BoundedFile.readLogged(
-                    url, limit: SummaryJSONParser.maxSummaryFileBytes),
+                    url, limit: SummaryJSONParser.maxSummaryFileBytes, record: false),
                   let obj = try? JSONSerialization.jsonObject(with: data) else {
                 entries.append(.skipped(path: arcname, reason: "could not parse summary"))
                 continue

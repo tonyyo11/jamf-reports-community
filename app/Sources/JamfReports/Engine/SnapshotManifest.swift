@@ -233,7 +233,8 @@ enum SnapshotManifest {
             && !$0.lastPathComponent.hasSuffix(fileName)
         }
         for snapshot in candidates {
-            guard let data = BoundedFile.readSnapshotLogged(snapshot) else { continue }
+            guard let data = BoundedFile.readSnapshotLogged(snapshot, record: false)
+            else { continue }
             switch verify(snapshot: snapshot, data: data) {
             case .verified: summary.verified += 1
             case .absent:   summary.absent += 1

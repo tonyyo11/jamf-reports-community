@@ -159,7 +159,7 @@ extension SummaryScopeRun {
     /// The rows of the newest snapshot of `kinds` of any age, by the pick the workbook makes
     /// (`CoreDashboard.newestSnapshot`); nil when none could be read.
     private static func newestRows(_ kinds: [String], in dataDir: URL) -> [[String: Any]]? {
-        ReportEngine.snapshotRows(newestData(kinds, in: dataDir))
+        ReportEngine.snapshotRows(newestData(kinds, in: dataDir), kinds: kinds)
     }
 
     /// The bytes of that pick; an unreadable newest file is nil, never an older spelling's file.
@@ -178,19 +178,24 @@ extension SummaryScopeRun {
 }
 
 extension ReportEngine {
-    /// The rows of a `computers` or `device-compliance` snapshot: a bare array, `null` (jamf-cli's
-    /// empty list), or an envelope with `results`; nil when absent or none of those, so
-    /// "unreadable" is never an empty list.
-    static func snapshotRows(_ data: Data?) -> [[String: Any]]? {
+    /// The rows of a `computers` or `device-compliance` snapshot: a bare array, `null` (an empty
+    /// list for `device-compliance`; a damaged file for `computers`, see the object form), or an
+    /// envelope with `results`; nil when absent or none of those, so "unreadable" is never an
+    /// empty list. A caller reading `computers` passes its kinds.
+    static func snapshotRows(_ data: Data?, kinds: [String]) -> [[String: Any]]? {
         guard let data,
               let object = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
         else { return nil }
-        return snapshotRows(object: object)
+        return snapshotRows(object: object, kinds: kinds)
     }
 
-    /// The same, from a snapshot already parsed.
-    static func snapshotRows(object: Any?) -> [[String: Any]]? {
-        if object is NSNull { return [] }
+    /// The same, from a snapshot already parsed. A `null` is no rows, except for a snapshot of a
+    /// kind in `emptyIsNeverNullKinds` (the Jamf Pro computers, whose empty list is `[]`): that is
+    /// a damaged file, nil, so a fleet is not read as 0 Macs.
+    static func snapshotRows(object: Any?, kinds: [String]) -> [[String: Any]]? {
+        if object is NSNull {
+            return kinds.contains(where: emptyIsNeverNullKinds.contains) ? nil : []
+        }
         return (object as? [[String: Any]])
             ?? (object as? [String: Any]).flatMap { $0["results"] as? [[String: Any]] }
     }

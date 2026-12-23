@@ -193,7 +193,19 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
         _ entry: [String: Any], for snapshot: URL, in dir: URL,
         version: Int? = StaleAgesStore.version
     ) throws {
-        let key = StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn], version: version)
+        let key = StaleAgesStore.key(
+            snapshot, computers: nil, basis: [.checkIn], in: dir, version: version)
+        let folder = AppSupport.directory().appendingPathComponent("stale-ages", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent(PerMacStoreKey.forDataDir(dir) + ".json")
+        try JSONSerialization.data(withJSONObject: [key: entry]).write(to: file)
+        roots.append(file)
+    }
+
+    /// `entry` under a key written out in full, as a build before the path key wrote it.
+    private func plantRawEntry(
+        _ entry: [String: Any], key: String, in dir: URL
+    ) throws {
         let folder = AppSupport.directory().appendingPathComponent("stale-ages", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appendingPathComponent(PerMacStoreKey.forDataDir(dir) + ".json")
@@ -229,8 +241,38 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
         // load's save merges over that memory, which never deletes, so the drop must reach it.
         XCTAssertEqual(
             try storedKeys(for: dir),
-            [StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn])],
+            [StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn], in: dir)],
             "one entry per snapshot and basis: the old key is gone from the file")
+    }
+
+    /// Two different files can share a name and a size: a nested snapshot and a flat one of the
+    /// same name. The cache is keyed on the path under the data folder, so the file measured
+    /// first never answers for the one that replaced it.
+    func testAFileOfTheSameNameAndSizeAtAnotherPathIsMeasuredNotServedFromTheCache() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-active-\(UUID().uuidString)", isDirectory: true)
+        roots.append(dir)
+        func mac(age: String) throws -> Data {
+            try JSONSerialization.data(withJSONObject: [
+                ["name": "Mac-0", "serial": "S0", "managed": true, "stale": false,
+                 "days_since_contact": age] as [String: Any],
+            ])
+        }
+        let nested = dir.appendingPathComponent(
+            "device-compliance/device-compliance_20261201T120000.json")
+        try FileManager.default.createDirectory(
+            at: nested.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try mac(age: "10").write(to: nested)
+        let rule = StaleRule(days: 30)
+        let first = try XCTUnwrap(TrendStore.snapshotStaleAges(
+            days: ["2026-12-01"], rule: rule, dataDir: dir)["2026-12-01"])
+        XCTAssertEqual(first.active(atDays: 30), 1, "set up: a Mac 10 days out is active at 30")
+        try FileManager.default.removeItem(at: nested.deletingLastPathComponent())
+        let flat = dir.appendingPathComponent("device-compliance_20261201T120000.json")
+        try mac(age: "40").write(to: flat)
+        let second = try XCTUnwrap(TrendStore.snapshotStaleAges(
+            days: ["2026-12-01"], rule: rule, dataDir: dir)["2026-12-01"])
+        XCTAssertEqual(second.active(atDays: 30), 0, "a Mac 40 days out is not")
     }
 
     /// The version, not the shape, says whether an entry is current: one under the current key
@@ -249,7 +291,8 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
     func testASaveDoesNotPutBackAKeyAnotherLoadForgot() throws {
         let (dir, snapshot) = try dataDir()
         try plantOldShapeEntry(for: snapshot, in: dir)
-        let legacy = StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn], version: nil)
+        let legacy = StaleAgesStore.key(
+            snapshot, computers: nil, basis: [.checkIn], in: dir, version: nil)
         let opened = StaleAgesStore(dataDir: dir)
         XCTAssertTrue(opened.entry(legacy) != nil, "set up: the entry is in the file")
         let forgetting = StaleAgesStore(dataDir: dir)
@@ -272,7 +315,28 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
         XCTAssertEqual(measured.total, 3)
         XCTAssertEqual(
             try storedKeys(for: dir),
-            [StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn])])
+            [StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn], in: dir)])
+    }
+
+    /// A key an earlier build wrote names the file by its name alone, whatever folder it is in:
+    /// version 2 under its tag, and before versions began with none. Neither is read as the
+    /// current entry of a nested file, and both are gone after one load, which measures again.
+    func testAnEntryKeyedByFileNameAloneIsDroppedAndMeasuredAgain() throws {
+        for tag in ["|v2", ""] {
+            let (dir, snapshot) = try dataDir()
+            let size = try XCTUnwrap(
+                FileManager.default.attributesOfItem(atPath: snapshot.path)[.size] as? Int)
+            try plantRawEntry(
+                ["days": ["5": 1], "older": 0, "flagged": 0],
+                key: "\(snapshot.lastPathComponent):\(size)||checkIn\(tag)", in: dir)
+            let measured = try XCTUnwrap(TrendStore.snapshotStaleAges(
+                days: ["2026-12-01"], rule: StaleRule(days: 30), dataDir: dir)["2026-12-01"])
+            XCTAssertEqual(measured.total, 3, "tag `\(tag)`: measured, not served from the old key")
+            XCTAssertEqual(
+                try storedKeys(for: dir),
+                [StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn], in: dir)],
+                "tag `\(tag)`: the old key is gone")
+        }
     }
 
     /// A remembered measurement with a count past the range is dropped when the memory is read,

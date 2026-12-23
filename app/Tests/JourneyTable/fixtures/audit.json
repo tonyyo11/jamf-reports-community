@@ -1,0 +1,16 @@
+[
+  {
+    "category": "security",
+    "severity": "critical",
+    "name": "Journey fixture: FileVault off",
+    "affected": 3,
+    "recommendation": "Synthetic finding for the journey table."
+  },
+  {
+    "category": "policy",
+    "severity": "warning",
+    "name": "Journey fixture: stale policy",
+    "affected": 1,
+    "recommendation": "Synthetic finding for the journey table."
+  }
+]

@@ -25,7 +25,11 @@ extension CoreDashboard {
             if health == nil { throw CoreDashboardError.noCachedData(names: names) }
         } catch {
             // The safety net has rows of its own, so a fleet with no computers still gets them.
-            guard let net = enrollmentSafetyNet(computers: unreadable ? nil : computers)
+            // A file a read refused, or a folder that cannot be used, is no empty fleet: the net
+            // is not judged on it.
+            let unread = unreadable || newestSnapshotUnreadable(names: names)
+            guard let net = enrollmentSafetyNet(
+                computers: unread ? nil : computers, day: newestSnapshotDay(names: names))
             else { throw error }
             let ws = workbook.addSheet("Management Health")
             let row = writeManagementHeader(ws, warningDays: warningDays, now: now)
@@ -44,7 +48,8 @@ extension CoreDashboard {
         row = writeManagementDetail(ws, ManagementReport.detailRows(health, now: now),
                                     judgedGapsOrWarnings: health.judgedGapsOrWarnings,
                                     row: row + 1)
-        if let net = enrollmentSafetyNet(computers: computers) {
+        if let net = enrollmentSafetyNet(
+            computers: computers, day: newestSnapshotDay(names: names)) {
             writeSafetyNet(ws, net, row: row + 1)
         }
     }
@@ -55,7 +60,8 @@ extension CoreDashboard {
     func managementCompliance() -> [[String: Any]] {
         do {
             if let rows = ReportEngine.snapshotRows(
-                object: try loadLatestJSON(names: Self.complianceKinds)) { return rows }
+                object: try loadLatestJSON(names: Self.complianceKinds),
+                kinds: Self.complianceKinds) { return rows }
         } catch CoreDashboardError.noCachedData {
             // Not collected is quiet; a newest file a read refused (too large, a link, a read
             // error) is not "no cached data", as the HTML report and the summary say it.
@@ -89,12 +95,16 @@ extension CoreDashboard {
 
     /// The safety net over the same computers rows the tab read (nil: they could not be read);
     /// nil when the ADE list was never attempted.
-    private func enrollmentSafetyNet(computers: [[String: Any]]?) -> EnrollmentSafetyNet? {
+    private func enrollmentSafetyNet(
+        computers: [[String: Any]]?, day: Date?
+    ) -> EnrollmentSafetyNet? {
         EnrollmentSafetyNet.load(
             dataDir: dataDir,
-            records: computers?.map {
-                DeviceInventoryService.recordFromComputer($0, source: "computers", now: now)
-            },
+            inventory: computers.map { rows in .init(
+                records: rows.map {
+                    DeviceInventoryService.recordFromComputer($0, source: "computers", now: now)
+                },
+                day: day) },
             maxCacheAgeHours: ReportConfig.cacheAgeHours(config), now: now)
     }
 

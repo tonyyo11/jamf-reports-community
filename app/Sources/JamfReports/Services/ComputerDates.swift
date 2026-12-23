@@ -131,7 +131,8 @@ struct ComputerDates: Sendable, Hashable {
     /// The Macs of a `computers` snapshot: a bare array, or an envelope with `results`.
     /// Nil when the data is neither.
     static func decodeSnapshot(_ data: Data, security: Bool = false) -> [ComputerDates]? {
-        ReportEngine.snapshotRows(data).map { decodeSnapshot(rows: $0, security: security) }
+        ReportEngine.snapshotRows(data, kinds: CoreDashboard.computersKinds)
+            .map { decodeSnapshot(rows: $0, security: security) }
     }
 
     /// The Macs of rows `ReportEngine.snapshotRows` already parsed, for a caller that also needs

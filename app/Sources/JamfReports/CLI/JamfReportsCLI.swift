@@ -441,10 +441,18 @@ enum CLIRun {
         LogRedactor.redact(ConfigLoader.undecodableText(error))
     }
 
+    /// `undecodableConfigText` and where to look next, for a command that names a profile.
+    /// `check` prints the plain text: it is the command the pointer names.
+    static func undecodableConfigRefusal(_ error: Error, profile: String) -> String {
+        let text = undecodableConfigText(error)
+        return (text.hasSuffix(".") ? text : text + ".")
+            + " Run `jamf-reports check --profile \(profile)` for what to fix."
+    }
+
     /// `routingConfig(profile:)`, or exit 1 with the decode error.
     static func routingConfigOrFail(profile: String) -> ReportConfig? {
         do { return try routingConfig(profile: profile) } catch {
-            fail(undecodableConfigText(error))
+            fail(undecodableConfigRefusal(error, profile: profile))
         }
     }
 
@@ -481,13 +489,20 @@ enum CLIRun {
 
     /// Load a profile's parsed config + snapshot data dir — the setup the
     /// `generate`/`html` commands share. A missing workspace is an operator
-    /// error (immediate exit); config decode errors propagate to ArgumentParser.
+    /// error (immediate exit), and so is a config.yaml that does not load.
     static func loadProfile(_ profile: String) throws -> (config: ReportConfig, dataDir: URL) {
         guard let workspace = ProfileService.workspaceURL(for: profile) else {
             fail("no workspace for profile '\(profile)'")
         }
         CLIBridge.sayLinkedRun(profile: profile, onLine: printLogLine)
-        let config = try ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
+        // Before any report folder or lock: a config.yaml that does not load is one error line, and
+        // `check` says what to fix.
+        let config: ReportConfig
+        do {
+            config = try ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
+        } catch {
+            fail(undecodableConfigRefusal(error, profile: profile))
+        }
         // Before the first folder is resolved, so a drifted shared-config folder reads as its
         // safe value from here on.
         SharedConfigPin.checkpoint(profile: profile, onLine: printLogLine)

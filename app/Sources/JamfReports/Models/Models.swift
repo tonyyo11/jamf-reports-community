@@ -549,6 +549,11 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
     var lastContact: String
     var lastInventory: String
     var daysSinceContact: Int?
+    /// The instant `daysSinceContact` was true: the snapshot day of a count read from
+    /// `device-compliance` (`days_since_contact`), or the `now` a count was worked out from a date
+    /// against. Nil means the time is unknown (a snapshot with no readable date), and a count with
+    /// no time rules nothing out in `ContactGap.of`. `StaleRule` reads the count as it is.
+    var checkInDaysAsOf: Date? = nil
     var stale: Bool
     var fileVault: String
     var sip: String
@@ -578,6 +583,10 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
     var carriesDates = false
     /// `NeverInventoried` held for the `computers` item: no inventory date and no OS version.
     var neverInventoried = false
+    /// A source merged into this Mac called it unmanaged, whichever text `managedState` kept.
+    /// Only the binary-missing judgement reads it (`isBinaryMissing`); the text stays the first
+    /// row's, which the Managed column and the scope's keys read.
+    var unmanagedInAnySource = false
     /// The management fields of the `computers` row (`ManagementHealth`); nil from any other source.
     var management: ManagementFacts? = nil
     /// Two rows of this Mac disagreed about `management` (`merge`), so it stays nil.
@@ -638,10 +647,14 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
         site = firstNonEmpty(site, other.site)
         ipAddress = firstNonEmpty(ipAddress, other.ipAddress)
         assetTag = firstNonEmpty(assetTag, other.assetTag)
+        unmanagedInAnySource = unmanagedInAnySource || other.unmanagedInAnySource
+            || BinaryMissing.anyUnmanaged(managedState, other.managedState)
         managedState = firstNonEmpty(managedState, other.managedState)
         lastContact = newestDateLabel(lastContact, other.lastContact)
         lastInventory = newestDateLabel(lastInventory, other.lastInventory)
-        daysSinceContact = minKnown(daysSinceContact, other.daysSinceContact)
+        let kept = Self.keptCount((daysSinceContact, checkInDaysAsOf),
+                                  (other.daysSinceContact, other.checkInDaysAsOf))
+        (daysSinceContact, checkInDaysAsOf) = (kept.days, kept.asOf)
         stale = stale || other.stale
         fileVault = firstNonEmpty(fileVault, other.fileVault)
         sip = firstNonEmpty(sip, other.sip)
@@ -664,6 +677,31 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
                 if !acc.contains(item) { acc.append(item) }
             }
             .joined(separator: " + ")
+    }
+
+    /// Of two counts of days since the check-in, the one that dates the later check-in (its day
+    /// minus its count). Counts are whole days, so two check-ins less than a day apart are the
+    /// same reading and keep the smaller count (the later day for equal counts), as the merge
+    /// always has: `StaleRule` reads the count as it is, and it must not flip with the hour a
+    /// snapshot was taken. A count with a known day beats one without, whose check-in cannot be
+    /// dated; two without keep the smaller count.
+    private static func keptCount(
+        _ mine: (days: Int?, asOf: Date?), _ theirs: (days: Int?, asOf: Date?)
+    ) -> (days: Int?, asOf: Date?) {
+        guard let first = mine.days else { return theirs }
+        guard let second = theirs.days else { return mine }
+        switch (mine.asOf, theirs.asOf) {
+        case let (mineAt?, theirsAt?):
+            let mineDay = mineAt.addingTimeInterval(-Double(first) * 86_400)
+            let theirsDay = theirsAt.addingTimeInterval(-Double(second) * 86_400)
+            let apart = theirsDay.timeIntervalSince(mineDay)
+            if abs(apart) >= 86_400 { return apart > 0 ? theirs : mine }
+            if second != first { return second < first ? theirs : mine }
+            return theirsAt > mineAt ? theirs : mine
+        case (_?, nil): return mine
+        case (nil, _?): return theirs
+        case (nil, nil): return second < first ? theirs : mine
+        }
     }
 
     /// One fact of two merged rows. A row without it takes the other's, equal values stand, and
@@ -739,8 +777,9 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
     func contactGap(rule: StaleRule, gapDays: Int, now: Date) -> ContactGap? {
         guard !isBinaryMissing else { return nil }
         return ContactGap.of(
-            checkIn: checkInDate, checkInDays: daysSinceContact, inventory: inventoryDate,
-            contact: contactDate, staleDays: rule.days, gapDays: gapDays, now: now)
+            checkIn: checkInDate, checkInDays: daysSinceContact, checkInDaysAsOf: checkInDaysAsOf,
+            inventory: inventoryDate, contact: contactDate, staleDays: rule.days,
+            gapDays: gapDays, now: now)
     }
 }
 
@@ -751,6 +790,9 @@ struct DeviceInventorySnapshot: Sendable {
     var warnings: [String]
     var generatedAt: String
     var generatedDate: Date?
+    /// The date of the `computers` snapshot the rows came from, which the safety net judges the
+    /// inventory's day by; `generatedDate` is the newest of every source and may be another's.
+    var computersDate: Date?
     var isDemo: Bool
     /// The workspace's `security_policy`, which every gap and risk on the screen follows.
     var securityPolicy: SecurityControlPolicy = .default
@@ -1024,15 +1066,6 @@ private func firstNonEmpty(_ lhs: String, _ rhs: String) -> String {
 private func firstNonEmpty(_ lhs: String?, _ rhs: String?) -> String? {
     let trimmed = lhs?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     return trimmed.isEmpty ? rhs : lhs
-}
-
-private func minKnown(_ lhs: Int?, _ rhs: Int?) -> Int? {
-    switch (lhs, rhs) {
-    case (.some(let a), .some(let b)): min(a, b)
-    case (.some(let a), .none): a
-    case (.none, .some(let b)): b
-    case (.none, .none): nil
-    }
 }
 
 /// The label whose date is later; a readable date beats text that is not one.

@@ -5,7 +5,8 @@ import XCTest
 /// (registering or unregistering the background item, a write, a merge plan, the tick) reads
 /// through `ScheduleStore.read()`, which throws. The sites below read through `loadOrEmpty()`
 /// or `loadSchedules`, which list nothing for an unreadable file: each is a screen or a figure
-/// built from the list, never a decision to remove or skip anything. A count must equal its
+/// built from the list, never a decision to remove or skip anything. A screen that counts or
+/// words the list reads through `loadScheduleList`, whose reason it shows. A count must equal its
 /// allowance: a new site decides which side it is on, and is listed here with its reason.
 final class ScheduleStoreReadScanTests: XCTestCase {
     private static let sources = URL(fileURLWithPath: #filePath)
@@ -42,9 +43,11 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         "Services/ScheduleStore.swift": 1,
         // Groups the schedules by workspace for a screen.
         "Services/ProfileService.swift": 1,
-        // `loadSchedules` itself (the list the app and the CLI show), its three callers in the
-        // store, and the demo cleanup, which has nothing to remove from a list it cannot read.
-        "Services/WorkspaceStore.swift": 5,
+        // The demo cleanup, which has nothing to remove from a list it cannot read. The
+        // store's own screens (its launch, a reload, a profile switch) read `loadScheduleList`,
+        // which says why a list is missing, so the Schedules screen and the sidebar do not count
+        // zero for a file nobody could read.
+        "Services/WorkspaceStore.swift": 1,
         // Whether a backup schedule has run on this Mac: `ProBackup.plan` keeps Jamf Pro backups
         // on synced storage for a workspace that relied on them. An unreadable store counts as
         // no history, which holds the run and says so (`scheduleListUnreadable`) and never runs
@@ -59,6 +62,45 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         // and the app-wide banner says why (the failure is logged).
         "Views/AutomationView.swift": 1,
     ]
+
+    /// A writer that moved an unusable file aside returns it, and a caller that talks to the user
+    /// says so. A bare `try ...upsert(` or `.remove(label:` in `Sources` drops that: bind the
+    /// result (`let aside = try ...`, `noteSetAside(try ...)` on the Schedules screen, or `_ =`
+    /// with a reason where there is no screen to tell).
+    private static let bareWrites = try! NSRegularExpression(
+        pattern: #"(?<!= )(?<!noteSetAside\()try[?!]? "#
+            + #"(ScheduleStore\([^)]*\)|store)\.(upsert|remove)\("#)
+
+    func testTheScanSeesABareWriteAndNotABoundOne() {
+        func hits(_ line: String) -> Int {
+            Self.bareWrites.numberOfMatches(
+                in: line, range: NSRange(location: 0, length: line.utf16.count))
+        }
+        XCTAssertEqual(hits("do { try ScheduleStore().upsert(record) } catch {"), 1)
+        XCTAssertEqual(hits("    try store.remove(label: label)"), 1)
+        XCTAssertEqual(hits("try? ScheduleStore(url: url).upsert(record)"), 1)
+        XCTAssertEqual(hits("try! store.remove(label: label)"), 1)
+        XCTAssertEqual(hits("let aside = try ScheduleStore().upsert(record)"), 0)
+        XCTAssertEqual(hits("_ = try store.upsert(record)"), 0)
+        XCTAssertEqual(hits("do { noteSetAside(try ScheduleStore().upsert(record)) } catch {"), 0)
+    }
+
+    func testNoWriterInSourcesDropsTheSetAsideFile() throws {
+        let files = try XCTUnwrap(FileManager.default.enumerator(
+            at: Self.sources, includingPropertiesForKeys: nil))
+        var found: [String] = []
+        for case let url as URL in files where url.pathExtension == "swift" {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            let bare = text.split(separator: "\n").filter {
+                Self.bareWrites.firstMatch(
+                    in: String($0), range: NSRange(location: 0, length: $0.utf16.count)) != nil
+            }
+            if !bare.isEmpty {
+                found.append(String(url.path.dropFirst(Self.sources.path.count + 1)))
+            }
+        }
+        XCTAssertEqual(found, [], "bind the writer's result and tell the user")
+    }
 
     func testNoSiteReadsTheStoreAsEmptyWithoutAReason() throws {
         let files = try XCTUnwrap(FileManager.default.enumerator(

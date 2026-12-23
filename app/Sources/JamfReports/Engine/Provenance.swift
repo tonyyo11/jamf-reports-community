@@ -104,7 +104,7 @@ extension Provenance {
             let subdir = dataDir.appendingPathComponent("overview", isDirectory: true)
             if let files = FileManager.snapshotFolderEntries(in: subdir) {
                 result.append(contentsOf: files.filter {
-                    $0.pathExtension == "json"
+                    $0.pathExtension.lowercased() == "json"
                     && $0.lastPathComponent.lowercased() != SnapshotManifest.fileName
                 })
             }

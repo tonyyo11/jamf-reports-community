@@ -118,9 +118,9 @@ final class InMemoryDefaultsTests: XCTestCase {
         let path = makePath()
         let d = try XCTUnwrap(InMemoryDefaults(suiteName: path))
         d.set("kept", forKey: key)
-        XCTAssertNil(UserDefaults(suiteName: path)?.object(forKey: key))
+        XCTAssertNil(try XCTUnwrap(UserDefaults(suiteName: path)).object(forKey: key))
         d.removeObject(forKey: key)
-        XCTAssertNil(UserDefaults(suiteName: path)?.object(forKey: key))
+        XCTAssertNil(try XCTUnwrap(UserDefaults(suiteName: path)).object(forKey: key))
     }
 
     /// Each worker owns a key and writes, reads and removes it while others take a snapshot, so

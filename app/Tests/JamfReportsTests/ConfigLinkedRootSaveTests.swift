@@ -146,8 +146,7 @@ final class ConfigLinkedRootSaveTests: XCTestCase {
 
     func testChoosingTheFolderAgainInSettingsMakesTheSaveWork() throws {
         let suite = "jrc.linkedroot.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = try XCTUnwrap(InMemoryDefaults(suiteName: suite))
         let target = try folder("real-root")
         let root = try mountPath()
         try link(root, to: target)

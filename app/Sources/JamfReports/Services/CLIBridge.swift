@@ -144,7 +144,9 @@ final class CLIBridge {
             // The pickers' rules: no manifest or sync-conflict copy, newest by the filename
             // stamp (a sync provider restamps mtimes), dated by that stamp.
             let selectable = entries
-                .filter { $0.pathExtension == "json" && FileManager.isSelectableSnapshot($0) }
+                .filter {
+                    $0.pathExtension.lowercased() == "json" && FileManager.isSelectableSnapshot($0)
+                }
             return Array(FileManager.sortedBySnapshotAge(selectable, newestFirst: true) { $0 }
                 .map { (url: $0, modified: FileManager.snapshotDate(of: $0) ?? .distantPast) }
                 // Lazily, so a file that cannot be read gives its place to the next one.
@@ -913,6 +915,21 @@ try await ReportEngine.schoolGenerateReport(
     /// retains what it wrote, and only the verdict changes.
     nonisolated static func reportExit(sheetFailures: Int) -> Int32 {
         sheetFailures == 0 ? 0 : exitCodePartialFailure
+    }
+
+    /// The line for a written HTML or PDF report: `[ok]`, or `[partial]` naming the sources it
+    /// says it could not read (the report's own sentences say why; for HTML so does the engine's
+    /// `[warn]` line).
+    nonisolated static func reportWrittenLine(
+        _ what: String, file: String, unreadSources: [String]
+    ) -> LogLine {
+        guard !unreadSources.isEmpty else {
+            return .init(timestamp: Date(), level: .ok, text: "[ok] \(what) written: \(file)")
+        }
+        return .init(
+            timestamp: Date(), level: .warn,
+            text: "[partial] \(what) written without \(unreadSources.count) unread source(s): "
+                + unreadSources.joined(separator: ", "))
     }
 
     /// True when a `generate`, `schoolGenerate` or `collectThenGenerate` exit left a workbook on
@@ -1699,7 +1716,7 @@ try await ReportEngine.schoolGenerateReport(
             }
         }
         do {
-            try await Localization.english {
+            let unread = try await Localization.english {
 try await ReportEngine.generateHTML(
                 config: config,
                 dataDir: dataDir,
@@ -1708,14 +1725,15 @@ try await ReportEngine.generateHTML(
                 template: template,
                 aiNarrative: aiNarrative,
                 onLine: onLine
-            )
+            ).unreadSources
 }
-            onLine(.init(timestamp: Date(), level: .ok,
-                         text: "[ok] HTML report written: \(outputURL.lastPathComponent)"))
+            onLine(Self.reportWrittenLine(
+                "HTML report", file: outputURL.lastPathComponent, unreadSources: unread))
             await RunArtifacts.record(
                 [outputURL], in: written, config: config, profile: profile, onLine: onLine)
-            await tightenOnSuccess(0, profile: profile)
-            return 0
+            let exit = Self.reportExit(sheetFailures: unread.count)
+            await tightenOnSuccess(exit, profile: profile)
+            return exit
         } catch {
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] html generation failed: \(error.englishDescription)"))
@@ -1774,7 +1792,7 @@ try await ReportEngine.generateHTML(
             }
         }
         do {
-            try await Localization.english {
+            let unread = try await Localization.english {
 try await ReportEngine.generatePDF(
                 config: config,
                 dataDir: dataDir,
@@ -1784,13 +1802,14 @@ try await ReportEngine.generatePDF(
                 onLine: onLine
             )
 }
-            onLine(.init(timestamp: Date(), level: .ok,
-                         text: "[ok] PDF report written: \(outputURL.lastPathComponent)"))
+            onLine(Self.reportWrittenLine(
+                "PDF report", file: outputURL.lastPathComponent, unreadSources: unread))
             await RunArtifacts.record(
                 [outputURL], in: written, config: config, profile: profile,
                 copiesLatest: copiesLatest, onLine: onLine)
-            await tightenOnSuccess(0, profile: profile)
-            return 0
+            let exit = Self.reportExit(sheetFailures: unread.count)
+            await tightenOnSuccess(exit, profile: profile)
+            return exit
         } catch {
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] pdf generation failed: \(error.englishDescription)"))
@@ -2036,10 +2055,13 @@ try await ReportEngine.inventoryCSV(
             throw CLIBridgeError.executableNotFound
         }
         let args = Self.groupAnalyzeArguments(profile: profile)
+        // Bounded as `audit` is: the call holds the Mac awake, so a hung one would hold it until
+        // the app quit.
         let (code, data) = try await runAndCapture(
             executable: bin,
             arguments: args,
             environment: Self.environmentForJamfCLI(),
+            timeout: ReportEngine.collectKindTimeout,
             onLine: onLine
         )
         if code == 0, !data.isEmpty {

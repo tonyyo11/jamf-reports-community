@@ -65,8 +65,7 @@ final class NeedsAttentionBannerTests: XCTestCase {
 
     func testDismissHidesAnItemUntilItClearsAndOpensAgain() throws {
         let suite = "attention-dismiss-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = try XCTUnwrap(InMemoryDefaults(suiteName: suite))
         let open = item(.webhookRejected, "HTTP 404")
         AttentionDismissals.dismiss([open], in: defaults)
         XCTAssertTrue(AttentionDismissals.isDismissed(open, in: defaults))

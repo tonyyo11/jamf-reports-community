@@ -91,10 +91,19 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
 
     // MARK: - Loading
 
-    /// Nil when the ADE device list was never attempted. `records` is the inventory (nil: the
-    /// `computers` snapshot could not be read); only the rows it described count as in it.
+    /// The inventory rows the net joins and the day of the snapshot they were read from, in one
+    /// value: the net picks no file of its own, so rows and day cannot come from two picks of a
+    /// folder a collect wrote to between them. A nil `day` is a reader that cannot say, and the
+    /// section is not judged.
+    struct Inventory {
+        let records: [DeviceInventoryRecord]
+        let day: Date?
+    }
+
+    /// Nil when the ADE device list was never attempted. `inventory` is the `computers` snapshot
+    /// the caller read (nil: it could not be read); only the rows it described count as in it.
     static func load(
-        dataDir: URL, records: [DeviceInventoryRecord]?, maxCacheAgeHours: Int?,
+        dataDir: URL, inventory: Inventory?, maxCacheAgeHours: Int?,
         now: Date = Date()
     ) -> EnrollmentSafetyNet? {
         let devices = ServerHealth.loadFact(
@@ -106,16 +115,12 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
             kind: ReportEngine.prestageScopeKind, dataDir: dataDir, now: now,
             maxAgeHours: maxCacheAgeHours
         ) { object, stale in decodeScope(object).map { .value(.enrollment($0), stale: stale) } }
-        // The day of the file the inventory rows came from: the newest across the spellings, as
-        // every caller's rows are, not the canonical folder's.
-        let computersDay = CoreDashboard.newestSnapshot(
-                names: CoreDashboard.computersKinds, dataDir: dataDir)
-            .flatMap { FileManager.snapshotDate(of: $0, now: now) }.map { min($0, now) }
+        let computersDay = inventory?.day.map { min($0, now) }
         let siteScope = (try? WorkspacePaths.confinedFolder(["state"], under: dataDir))
             .flatMap { SiteScopeRecord.loadRecord(stateDir: $0) }
         return judge(
             devices: devices, scope: scope, computersDay: computersDay,
-            records: records, siteScope: siteScope)
+            records: inventory?.records, siteScope: siteScope)
     }
 
     static func decodeDevices(_ object: Any) -> Input? {

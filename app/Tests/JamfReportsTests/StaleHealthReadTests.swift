@@ -308,7 +308,7 @@ final class StaleHealthReadTests: XCTestCase {
         addTeardownBlock { defaults.set(savedImport, forKey: ScheduleImport.defaultsKey) }
         let mine = dailyScheduleFiringAtTen(profile: "alpha")
         var record = try XCTUnwrap(ScheduleRecord(schedule: mine))
-        try ScheduleStore().upsert(record)
+        _ = try ScheduleStore().upsert(record)
         let store = makeStore(discovering: ["alpha"])
         store.profile = "alpha"
         func row() -> Schedule? {
@@ -320,7 +320,7 @@ final class StaleHealthReadTests: XCTestCase {
         XCTAssertEqual(row()?.next, row()?.nextDate.map(FileDisplay.date))
 
         record.enabled = false
-        try ScheduleStore().upsert(record)
+        _ = try ScheduleStore().upsert(record)
         store.reloadFromDisk()
         await store.refreshAutomationHealth()
         XCTAssertNil(row()?.nextDate, "a disabled schedule has no next run")

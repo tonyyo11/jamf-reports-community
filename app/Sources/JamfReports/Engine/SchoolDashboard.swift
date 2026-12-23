@@ -751,7 +751,7 @@ struct SchoolDashboard: Sendable {
             let subdir = dataDir.appendingPathComponent(name, isDirectory: true)
             if let files = FileManager.snapshotFolderEntries(in: subdir) {
                 candidates.append(contentsOf: files.filter {
-                    $0.pathExtension == "json"
+                    $0.pathExtension.lowercased() == "json"
                     && $0.lastPathComponent.lowercased() != SnapshotManifest.fileName
                 })
             }

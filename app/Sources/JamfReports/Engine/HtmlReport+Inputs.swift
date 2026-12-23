@@ -49,8 +49,19 @@ extension HtmlReport {
         /// failures.
         var unreadableFailureScans: [String] = []
         var auditFindings: [[String: Any]] = []
+        /// The Platform checks `auditFindings` holds beyond the audit's own rows. The Jamf fleet
+        /// dashboard is built from the audit and never shows these.
+        var platformOnlyFindings: [[String: Any]] = []
+        /// What the audit section lists when that is not all of `auditFindings`: with the
+        /// dashboard embedded, the Platform checks alone, since the dashboard shows the audit's
+        /// own rows. The glance and Needs attention count `auditFindings`, not this.
+        var auditSectionFindings: [[String: Any]]?
+        var auditShown: [[String: Any]] { auditSectionFindings ?? auditFindings }
         /// The Platform checks belong in `auditFindings` but their snapshot was not read.
         var platformAuditNotRead = false
+        /// The Platform checks' snapshot is there (or a link stands where its folder should be)
+        /// and cannot be read: `platformAuditNotRead` without the case of nothing collected.
+        var platformAuditUnreadable = false
         /// The newest `audit` snapshot is not a list of rows (`null`, truncated, an object): not the
         /// `[]` an empty audit saves.
         var auditNotRead = false
@@ -167,6 +178,22 @@ extension HtmlReport {
         var deploymentLevels = DeploymentHealth.Levels.defaults
         /// Protect agent currency over the newest `protect-computers` file, or why there is none.
         var protectAgents: ProtectAgentsInput = .notConfigured
+
+        /// The sources the report prints a "not read" sentence for, in the report's order, for the
+        /// sections it shows: the flags the sentences come from, so the run says what the report
+        /// says. A source never collected is not among them, and neither is one whose section a
+        /// template leaves out.
+        func unreadSources(for sections: Set<SectionID>) -> [String] {
+            var names: [String] = []
+            if sections.contains(.auditEvidence) {
+                if auditNotRead { names.append("the audit snapshot") }
+                if platformAuditUnreadable { names.append("the Platform audit checks") }
+            }
+            if sections.contains(.recentFailures) {
+                names += unreadableFailureScans.map { "the \($0) failure scan" }
+            }
+            return names
+        }
     }
 
     enum ProtectAgentsInput {
@@ -204,6 +231,8 @@ extension HtmlReport {
     func loadInputs(for sections: Set<SectionID>) -> Inputs {
         var inputs = Inputs()
         var sources: [DataSource] = []
+        // The file each `rows` call picked, by kinds, so a reader of the same rows asks which.
+        var pickedFiles: [[String]: URL] = [:]
 
         func track(_ label: String, _ kind: String) -> URL? {
             guard let url = newestSnapshotURL(kind: kind) else { return nil }
@@ -213,12 +242,25 @@ extension HtmlReport {
         /// The newest snapshot of `kinds`, whichever spelling it is saved under, as rows; an empty
         /// or unreadable newest file is no rows, not a reason to read an older one.
         func rows(_ label: String, _ kinds: [String]) -> [[String: Any]] {
-            guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir),
-                  let data = BoundedFile.readNewestSnapshotLogged(
-                    url, kind: kinds, inside: dataDir),
-                  let parsed = (try? JSONSerialization.jsonObject(with: data))
-                    as? [[String: Any]], !parsed.isEmpty
+            guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir)
             else { return [] }
+            pickedFiles[kinds] = url
+            guard let data = BoundedFile.readNewestSnapshotLogged(
+                url, kind: kinds, inside: dataDir) else { return [] }
+            let object = try? JSONSerialization.jsonObject(
+                with: data, options: .fragmentsAllowed)
+            // `null` is the empty answer of a list some kinds print that way. A file that is cut
+            // off or is not a list is a read that failed: recorded as a refused one is, so the
+            // section, the run log and Needs attention say it was not read, not that it is clear.
+            guard let parsed = object as? [[String: Any]] else {
+                if !(object is NSNull) {
+                    BoundedFile.noteOtherRefusal(
+                        kind: CoreDashboard.spelling(of: url, in: kinds) ?? kinds[0],
+                        reason: "not a list of rows")
+                }
+                return []
+            }
+            guard !parsed.isEmpty else { return [] }
             sources.append(.init(
                 label: label, kind: CoreDashboard.spelling(of: url, in: kinds) ?? kinds[0],
                 date: FileManager.snapshotDate(of: url)))
@@ -228,23 +270,26 @@ extension HtmlReport {
         /// `device-compliance` as the workbook and the summary read it: the newest snapshot of
         /// either spelling (`CoreDashboard.newestComplianceSnapshot`), a list or a `results`
         /// envelope. A file there that is neither is said in the run's log, not read as no rows.
+        var complianceDate: Date?
         func complianceRows() -> [[String: Any]] {
             guard let url = CoreDashboard.newestComplianceSnapshot(dataDir: dataDir) else {
                 return []
             }
             guard let found = ReportEngine.snapshotRows(
                 BoundedFile.readNewestSnapshotLogged(
-                    url, kind: CoreDashboard.complianceKinds, inside: dataDir))
+                    url, kind: CoreDashboard.complianceKinds, inside: dataDir),
+                kinds: CoreDashboard.complianceKinds)
             else {
                 ManagementReport.noteComplianceUnreadable(onLine: onLine)
                 return []
             }
             guard !found.isEmpty else { return [] }
+            complianceDate = FileManager.snapshotDate(of: url)
             sources.append(.init(
                 label: "Device compliance",
                 kind: CoreDashboard.spelling(of: url, in: CoreDashboard.complianceKinds)
                     ?? CoreDashboard.complianceKinds[0],
-                date: FileManager.snapshotDate(of: url)))
+                date: complianceDate))
             return found
         }
 
@@ -259,11 +304,24 @@ extension HtmlReport {
             rows("App status", ["app-status"]), uniqueKey: "unique_apps")
         inputs.deviceCompliance = complianceRows()
         /// A failure scan's rows. An empty list is no failures; a file there that cannot be
-        /// read, holds `null` or is not a list of rows, is named in `unreadableFailureScans`, beside
-        /// the rows another file of the same scan holds.
-        func scanRows(_ label: String, _ kinds: [String], scan: String) -> [[String: Any]] {
+        /// read, holds `null`, is not a list of rows or is not `isScan` (the screen's own test of
+        /// the scan's shape; an update scan is refused when it is an empty list, which is no
+        /// scan), is named in `unreadableFailureScans`, beside the rows another file of the same
+        /// scan holds.
+        func scanRows(
+            _ label: String, _ kinds: [String], scan: String,
+            isScan: (Any) -> Bool = { _ in true }
+        ) -> [[String: Any]] {
             var unreadable = false
             defer { if unreadable { inputs.unreadableFailureScans.append(scan) } }
+            // The report says the scan was not read; the run log says which check refused it, as
+            // the workbook's scan tab does.
+            func refuse(_ why: String) -> [[String: Any]] {
+                unreadable = true
+                AppLogger.collect.warning(
+                    "\(kinds[0], privacy: .public) scan not usable in the HTML report: \(why, privacy: .public)")
+                return []
+            }
             // A link or a plain file where a scan folder should be hides its files, so no scan
             // is picked or another spelling's older file stands in for it: unread, as the
             // workbook's `loadScan` says. A folder that is not there is no scan. A refused file
@@ -272,22 +330,29 @@ extension HtmlReport {
                 let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
                 return FileManager.snapshotFolderEntries(in: folder) == nil
                     && FileManager.isUnreadableSnapshotFolder(folder)
-            }) { unreadable = true; return [] }
+            }) { return refuse("its folder is a link, a plain file or cannot be listed") }
             // The newest file of any spelling is the scan, the workbook's pick: an older
             // spelling's failure list is not today's when today's scan is a clean `[]`.
             guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir)
             else { return [] }
             guard let data = BoundedFile.readNewestSnapshotLogged(
-                    url, kind: kinds, inside: dataDir),
-                  let object = try? JSONSerialization.jsonObject(
-                    with: data, options: .fragmentsAllowed)
-            else { unreadable = true; return [] }
+                    url, kind: kinds, inside: dataDir)
+            else { return refuse("the newest file was not read") }
+            guard let object = try? JSONSerialization.jsonObject(
+                with: data, options: .fragmentsAllowed)
+            else { return refuse("the newest file is not valid JSON") }
             // The app writes `[]` for a clean scan, so `null` is a damaged file, not no failures.
-            guard let parsed = object as? [[String: Any]] else { unreadable = true; return [] }
+            guard let parsed = object as? [[String: Any]] else {
+                return refuse("the newest file is not a list of rows")
+            }
+            guard isScan(parsed) else {
+                return refuse("the newest file is not in the shape the screen reads")
+            }
             guard !parsed.isEmpty else { return [] }
+            // One scan under every spelling, stamped with the first: only that name has a
+            // collection tier, so a weekly scan is not judged by the cache limit and listed stale.
             sources.append(.init(
-                label: label, kind: CoreDashboard.spelling(of: url, in: kinds) ?? kinds[0],
-                date: FileManager.snapshotDate(of: url)))
+                label: label, kind: kinds[0], date: FileManager.snapshotDate(of: url)))
             return parsed
         }
         inputs.patchFailures = scanRows(
@@ -295,7 +360,7 @@ extension HtmlReport {
         inputs.updateFailures = Self.updateFailureRows(
             from: scanRows(
                 "Update device failures", CoreDashboard.updateFailureKinds,
-                scan: "update"))
+                scan: "update", isScan: CoreDashboard.isUpdateScan))
         let auditKinds = ["audit-findings", "audit"]
         inputs.auditFindings = rows("Audit", auditKinds)
         // `rows` reads the newest file across both spellings and skips one that is not a list, so
@@ -304,11 +369,13 @@ extension HtmlReport {
         inputs.auditNotRead = (inputs.auditFindings.isEmpty
                 && newestSnapshotIsNotAList(kinds: auditKinds))
             || BoundedFile.refusalSentence(forAnyOf: auditKinds) != nil
+            || FileManager.hasUnreadableSnapshotFolder(kinds: auditKinds, in: dataDir)
         if let workspace, AuditRows.includesPlatform(config: config, workspace: workspace.name) {
             // Not `rows`: an empty list is the checks all passing, not a missing snapshot. A `null`
             // file is neither: the empty answer is `[]`, so `null` is not read.
             let kind = ReportEngine.platformAuditKind
-            if let url = newestSnapshotURL(kind: kind),
+            let platformFile = newestSnapshotURL(kind: kind)
+            if let url = platformFile,
                let data = BoundedFile.readNewestSnapshotLogged(
                    url, kind: [kind], inside: dataDir),
                let platform = (try? JSONSerialization.jsonObject(
@@ -317,11 +384,15 @@ extension HtmlReport {
                 sources.append(.init(
                     label: "Platform audit checks", kind: kind,
                     date: FileManager.snapshotDate(of: url)))
-                inputs.auditFindings = AuditRows.merged(inputs.auditFindings, platform: platform)
+                let own = inputs.auditFindings
+                inputs.auditFindings = AuditRows.merged(own, platform: platform)
+                inputs.platformOnlyFindings = Array(inputs.auditFindings.dropFirst(own.count))
                 inputs.platformAuditStamp = AuditRows.platformStamp(
                     dataDir: dataDir, snapshot: FileManager.snapshotDate(of: url))
             } else {
                 inputs.platformAuditNotRead = true
+                inputs.platformAuditUnreadable = platformFile != nil
+                    || FileManager.hasUnreadableSnapshotFolder(kinds: [kind], in: dataDir)
             }
         }
 
@@ -356,8 +427,8 @@ extension HtmlReport {
         let warningDays = config.thresholds?.resolvedCertWarningDays
             ?? ManagementHealth.defaultWarningDays
         let merged = ManagementReport.merged(
-            computers: inputs.computers, compliance: inputs.deviceCompliance, now: now,
-            onLine: onLine)
+            computers: inputs.computers, compliance: inputs.deviceCompliance,
+            complianceDate: complianceDate, now: now, onLine: onLine)
         inputs.management = ManagementReport.health(
             merged: merged, rule: config.staleRule, warningDays: warningDays,
             now: now, serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
@@ -391,22 +462,26 @@ extension HtmlReport {
             dataDir: dataDir, warningDays: warningDays, now: now)
         if sections.contains(.needsAttention) {
             // A computers snapshot that is there but does not read as a list is not an empty
-            // inventory (`rows` returns [] for both); a saved `null` is the empty list.
+            // inventory (`rows` returns [] for both), and a saved `null` is not one either: the
+            // list of computers is `[]` when empty (`emptyIsNeverNullKinds`). With no pick at
+            // all, a kind folder the picker refused is unread, not uncollected.
+            let computersFile = pickedFiles[CoreDashboard.computersKinds]
             let computersRead = !inputs.computers.isEmpty
-                || CoreDashboard.newestSnapshot(
-                    names: CoreDashboard.computersKinds, dataDir: dataDir
-                ).map { url in
+                || computersFile.map { url in
                     BoundedFile.readNewestSnapshotLogged(
                         url, kind: CoreDashboard.computersKinds, inside: dataDir
                     ).flatMap {
                         try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed)
-                    }.map { $0 is NSNull || $0 is [Any] } ?? false
-                } ?? true
+                    }.map { $0 is [Any] } ?? false
+                } ?? (BoundedFile.refusalSentence(forAnyOf: CoreDashboard.computersKinds) == nil)
             inputs.safetyNet = EnrollmentSafetyNet.load(
                 dataDir: dataDir,
-                records: computersRead ? inputs.computers.map {
-                    DeviceInventoryService.recordFromComputer($0, source: "computers", now: now)
-                } : nil,
+                inventory: computersRead ? .init(
+                    records: inputs.computers.map {
+                        DeviceInventoryService.recordFromComputer($0, source: "computers", now: now)
+                    },
+                    day: computersFile.flatMap { FileManager.snapshotDate(of: $0, now: now) }
+                ) : nil,
                 maxCacheAgeHours: ReportConfig.cacheAgeHours(config), now: now)
         }
         let optIn = workspace.map {
@@ -539,7 +614,10 @@ extension HtmlReport {
     /// Protect agents section and the attention sentences both read it.
     func loadProtectAgents() -> ProtectAgentsInput {
         guard let dir = protectDir else { return .notConfigured }
-        guard let file = newestSnapshotURL(kind: "protect-computers") else { return .notCollected }
+        guard let file = newestSnapshotURL(kind: "protect-computers") else {
+            return BoundedFile.refusalSentence(forAnyOf: ["protect-computers"]) == nil
+                ? .notCollected : .unreadable
+        }
         guard let data = BoundedFile.readNewestSnapshotLogged(
                 file, kind: ["protect-computers"], inside: dir),
               let rows = try? JSONDecoder().decode(

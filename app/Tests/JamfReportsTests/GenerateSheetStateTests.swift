@@ -271,6 +271,26 @@ final class GenerateSheetStateTests: XCTestCase {
         }
     }
 
+    /// A PDF written without a source it could not read ends exit 7 (the HTML report does the
+    /// same), so the Reports screen's PDF button reads its exit through `reportWasWritten` and
+    /// toasts through `Toast.reportWritten`: reading `== 0` showed a failure for a file on disk.
+    func testThePDFButtonWordsAnExit7ThroughReportWritten() throws {
+        let file = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/ReportsView.swift")
+        let text = try String(contentsOf: file, encoding: .utf8)
+        let call = try XCTUnwrap(text.range(of: "try await bridge.generatePDF("))
+        let branch = try XCTUnwrap(text.range(
+            of: "if CLIBridge.reportWasWritten(exit: code) {",
+            range: call.upperBound..<text.endIndex))
+        XCTAssertTrue(
+            text[branch.upperBound...].prefix(400).contains("Toast.reportWritten("),
+            "a written PDF toasts through reportWritten")
+        XCTAssertFalse(
+            text[call.upperBound..<branch.lowerBound].contains("code == 0"),
+            "the PDF exit is not read as a bare == 0 before the guard")
+    }
+
     func testSummarizeEmptyResultReturnsZeroAndNilMessage() {
         let result = GenerateAllResult()
         let (count, message, _) = GenerateSheetState.summarize(result)
@@ -299,6 +319,20 @@ final class GenerateSheetStateTests: XCTestCase {
         let idle = GenerateSheetState.footerTitles(isRunning: false)
         XCTAssertEqual(idle.dismiss, "Done")
         XCTAssertEqual(idle.generate, "Generate")
+    }
+
+    /// The footer buttons take their labels from `footerTitles`, once each: a title typed into
+    /// the view brings back the second "Running…". The view cannot be built here, so the source
+    /// is read.
+    func testTheFooterButtonsTakeTheirTitlesFromFooterTitles() throws {
+        let view = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/GenerateSheet.swift")
+        let text = try String(contentsOf: view, encoding: .utf8)
+        for part in ["dismiss", "generate"] {
+            let call = "GenerateSheetState.footerTitles(isRunning: state.isRunning).\(part)"
+            XCTAssertEqual(text.components(separatedBy: call).count - 1, 1, call)
+        }
     }
 
     func testAnAuditThatExitsZeroEndsWithAnOkLine() {

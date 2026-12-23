@@ -24,16 +24,20 @@ enum PeriodEAReader {
         let dir = dataDir.appendingPathComponent("ea-results", isDirectory: true)
         let files = FileManager.snapshotFolderEntries(
             in: dir, includingPropertiesForKeys: nil, options: []) ?? []
-        let candidate = files
-            .filter { $0.pathExtension == "json" && $0.lastPathComponent != "manifest.json" }
+        let dated = files
+            .filter {
+                $0.pathExtension.lowercased() == "json" && $0.lastPathComponent != "manifest.json"
+            }
             .compactMap { url -> (Date, URL)? in
                 guard let d = CloudStorage.snapshotTimestamp(of: url) else { return nil }
                 return (d, url)
             }
-            .filter { $0.0 <= date }
-            .sorted { $0.0 < $1.0 }
-            .last
-        guard let candidate, let data = BoundedFile.readLogged(candidate.1, inside: dataDir) else { return nil }
+        let candidate = dated.filter { $0.0 <= date }.sorted { $0.0 < $1.0 }.last
+        // A period that ends before the newest file reads an older day: a file too large is
+        // logged by name, and is the kind's refusal only when it is the newest.
+        guard let candidate, let data = BoundedFile.readLogged(
+            candidate.1, inside: dataDir, record: candidate.0 == dated.map(\.0).max())
+        else { return nil }
         return snapshot(from: data, at: candidate.0)
     }
 }

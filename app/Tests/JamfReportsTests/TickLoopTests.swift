@@ -144,7 +144,9 @@ final class TickLoopTests: XCTestCase {
     // MARK: - Run History (#226 5d)
 
     /// The agent's stderr goes nowhere, so each stamp failure is also handed to Run History
-    /// with the schedule it belongs to and why tick-state.json could not be written.
+    /// with the schedule it belongs to and the error's domain and code. Run History sits in the
+    /// workspace, which other Macs can read, so the error's text (here it names this Mac's home
+    /// folder, as Foundation's can) stays out of the record.
     func testAFailedStartStampIsRecordedForItsSchedule() async throws {
         let recorder = TickLoopRecorder(failingSaves: [1])
         _ = await runDue([due("first"), due("second")], recorder: recorder)
@@ -152,8 +154,9 @@ final class TickLoopTests: XCTestCase {
         XCTAssertEqual(recorder.failures.map(\.label), [label("first")])
         let message = try XCTUnwrap(recorder.failures.first?.message)
         XCTAssertTrue(message.contains("skipped \(label("first"))"), message)
-        XCTAssertTrue(message.contains("tick-state.json"), message)
-        XCTAssertTrue(message.contains(TickLoopRecorder.saveErrorText), message)
+        XCTAssertTrue(message.contains("tick-state.json (TickLoopTests 1)"), message)
+        XCTAssertFalse(message.contains(NSHomeDirectory()), message)
+        XCTAssertFalse(message.contains(TickLoopRecorder.saveErrorText), message)
     }
 
     func testAFailedSuccessStampIsRecordedForItsSchedule() async throws {
@@ -164,7 +167,9 @@ final class TickLoopTests: XCTestCase {
         let message = try XCTUnwrap(recorder.failures.first?.message)
         XCTAssertTrue(message.contains("succeeded, but the success could not be recorded"),
                       message)
-        XCTAssertTrue(message.contains(TickLoopRecorder.saveErrorText), message)
+        XCTAssertTrue(message.contains("tick-state.json (TickLoopTests 1)"), message)
+        XCTAssertFalse(message.contains(NSHomeDirectory()), message)
+        XCTAssertFalse(message.contains(TickLoopRecorder.saveErrorText), message)
     }
 
     func testACleanTickRecordsNoFailure() async {
@@ -304,8 +309,9 @@ private final class TickLoopRecorder: @unchecked Sendable {
     private var _markerOnDisk: [Bool] = []
     private var _failures: [(label: String, message: String)] = []
 
-    /// What a failed save throws, so a test can find it in the recorded message.
-    static let saveErrorText = "disk full in the test"
+    /// What a failed save throws; it names the home folder, as Foundation's text can, so a
+    /// test can check the recorded message leaves it out.
+    static let saveErrorText = "disk full in \(NSHomeDirectory())/Library"
 
     init(failingSaves: Set<Int> = []) {
         self.failingSaves = failingSaves

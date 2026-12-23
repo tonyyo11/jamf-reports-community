@@ -757,14 +757,20 @@ final class CoreDashboardTests: XCTestCase {
 
     // MARK: - Audit Summary (no fixture — expected to throw)
 
+    /// An audit never collected is the quiet skip, not a failure: the run ends clean and the
+    /// tab is not written. An audit that is there and cannot be read is another test's case.
     func testWriteAuditSummaryThrowsWhenNoFixture() throws {
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-empty-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tmp) }
 
-        let dash = makeDashboard(dataDir: tmp)
-        XCTAssertThrowsError(try dash.writeAuditSummary())
+        let workbook = Workbook()
+        let dash = CoreDashboard(config: ReportConfig(), dataDir: tmp, workbook: workbook)
+        XCTAssertThrowsError(try dash.writeAuditSummary()) {
+            XCTAssertTrue($0 is SheetSkippable, "\($0)")
+        }
+        XCTAssertNil(workbook.sheet(named: "Audit Summary"))
     }
 
     // MARK: - Sheet plan ordering

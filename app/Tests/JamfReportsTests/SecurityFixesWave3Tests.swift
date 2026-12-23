@@ -71,7 +71,7 @@ final class SecurityFixesWave3Tests: XCTestCase {
         setenv("JRC_TEST_WORKSPACES_ROOT", tempRoot.path, 1)
         addTeardownBlock { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
 
-        let defaults = UserDefaults(suiteName: "JRC.SF5.\(UUID().uuidString)")!
+        let defaults = InMemoryDefaults(suiteName: "JRC.SF5.\(UUID().uuidString)")!
         let result = WorkspaceMigration.run(defaults: defaults)
         XCTAssertTrue(result.allSucceeded)
         XCTAssertTrue(result.failedProfiles.isEmpty)
@@ -105,7 +105,7 @@ final class SecurityFixesWave3Tests: XCTestCase {
             )
         }
 
-        let defaults = UserDefaults(suiteName: "JRC.SF5h.\(UUID().uuidString)")!
+        let defaults = InMemoryDefaults(suiteName: "JRC.SF5h.\(UUID().uuidString)")!
         let result = WorkspaceMigration.run(defaults: defaults)
         XCTAssertEqual(result.profiles.count, 2)
         XCTAssertTrue(result.allSucceeded)
@@ -159,7 +159,7 @@ final class SecurityFixesWave3Tests: XCTestCase {
             ofItemAtPath: realFile.path
         )
 
-        let defaults = UserDefaults(suiteName: "JRC.C13.\(UUID().uuidString)")!
+        let defaults = InMemoryDefaults(suiteName: "JRC.C13.\(UUID().uuidString)")!
         let result = WorkspaceMigration.run(defaults: defaults)
 
         // Only the real profile was processed.

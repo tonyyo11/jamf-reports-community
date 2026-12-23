@@ -189,7 +189,10 @@ struct ReportEngine: Sendable {
                              pngOutputDir: pngDir, profile: workspaceName)
         }
         // Nothing to write: no jamf-cli sheet had data, no EA tab, and no Charts tab that stays.
-        if writtenCore.isEmpty, eaWritten.isEmpty,
+        // A sheet that failed after its tab was written (a scan it could not read) left a tab
+        // that says so: the workbook is saved, and the run ends partial.
+        let keptFailedTab = coreFailures.contains { workbook.sheet(named: $0.sheet) != nil }
+        if writtenCore.isEmpty, !keptFailedTab, eaWritten.isEmpty,
            workbook.sheet(named: Self.chartsSheetName) == nil
             || !sheets.keeps(Self.chartsSheetName) {
             throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
@@ -797,6 +800,10 @@ struct ReportEngine: Sendable {
     /// Prefix of the line `writeSummaryFile` emits once the day's summary is on disk.
     static let summaryWrittenMarker = "[ok] wrote "
 
+    /// The middle of the `[info]` line the environment overlay logs when it rewrote a summary that
+    /// was already on disk; `CollectHonestyWatcher` reads it as a write of this run's fields.
+    static let environmentFieldsAddedInfix = " added environment fields: "
+
     /// The line a run logs when it wrote the day's summary early, before its slow sources.
     static let earlySummaryWrittenLine = "[info] summary written before the slow sources"
 
@@ -903,8 +910,9 @@ struct ReportEngine: Sendable {
         let scope = FleetScope(config: config)
         let scopeKeys: UnmanagedKeys? = scope.excludesUnmanaged
             ? scope.unmanagedKeys(
-                computers: Self.snapshotRows(cachedData(kind: "computers")),
-                compliance: Self.snapshotRows(cachedData(kind: "device-compliance")))
+                computers: Self.snapshotRows(cachedData(kind: "computers"), kinds: ["computers"]),
+                compliance: Self.snapshotRows(
+                    cachedData(kind: "device-compliance"), kinds: CoreDashboard.complianceKinds))
             : nil
         // The matched shares finalize adds count the Macs this summary did (`LandedSources`).
         Self.landedSources?.scopeKeys = scopeKeys
@@ -1124,7 +1132,7 @@ struct ReportEngine: Sendable {
             // The numerator and the denominator come from the kept rows of one snapshot, so the
             // share cannot read past 100 from two. No readable `computers` is no share, never
             // the whole fleet's under a kept marker.
-            if let items = Self.snapshotRows(cachedData(kind: "computers")) {
+            if let items = Self.snapshotRows(cachedData(kind: "computers"), kinds: ["computers"]) {
                 let kept = macScope.keptComputers(items, keys: scopeKeys)
                 let osCounts = kept.reduce(into: [String: Int]()) {
                     $0[ComputerDates(item: $1).osVersion ?? "", default: 0] += 1
@@ -1197,7 +1205,7 @@ struct ReportEngine: Sendable {
         let computersData = cachedData(kind: "computers")
         // A scoped score reads the kept Macs' rows; the agent and mSCP factors stay whole fleet.
         let scoreComputers: Data? = securityScoped
-            ? Self.snapshotRows(computersData).flatMap {
+            ? Self.snapshotRows(computersData, kinds: ["computers"]).flatMap {
                 try? JSONSerialization.data(
                     withJSONObject: macScope.keptComputers($0, keys: scopeKeys))
             } ?? computersData
@@ -2162,12 +2170,18 @@ struct ReportEngine: Sendable {
     static let auditKinds: Set<String> = ["audit", platformAuditKind]
 
     /// Kinds whose empty list is `[]`, never `null`: the app writes the file (the failure scans,
-    /// the per-device scan, the merged benchmark payload) or saves the command's empty answer as
-    /// `[]` (`auditPayload`). A saved `null` there is a damaged or unfinished file, so no reader
-    /// takes it as no rows or as checks that completed with no findings.
+    /// the per-device scan, the merged benchmark payload), saves the command's empty answer as
+    /// `[]` (`auditPayload`), or the command was captured printing `[]` for no rows (the Jamf Pro
+    /// computer list, captured 2026-12-20, and `pro report duplicate-serials`, captured
+    /// 2026-12-21; both at `jamf-cli-json-shapes.md:21`, "An empty list"). A saved `null` there
+    /// is a damaged or unfinished file, so no reader takes it as no rows or as checks that
+    /// completed with no findings, and a fleet is never read as 0 Macs from it. A kind with no
+    /// capture of its empty form (`group-tools-analyze`, source only) keeps the default that
+    /// `null` is no rows.
     static let emptyIsNeverNullKinds: Set<String> = auditKinds.union([
         "patch-device-failures", "update-device-failures", "ddm-device-status",
         "mdm-command-health", "compliance-devices", "compliance-rules",
+        "computers", "computers-list", "computers_list", "duplicate-serials",
     ])
 
     /// `data` for a decode of the list a snapshot of `kinds` holds: a `null` file reads as no rows
@@ -4724,6 +4738,10 @@ struct ReportEngine: Sendable {
         } catch {
             throw ReportEngineError.snapshotParseError("computers: \(error.englishDescription)")
         }
+        // The computer list prints `[]` when empty, so a `null` file is a damaged one, and an empty
+        // CSV would read as a fleet of no Macs (`emptyIsNeverNullKinds`). The export fails with the
+        // workbook's own sentence and writes no file.
+        if raw is NSNull { throw SnapshotHoldsNullError(names: ["computers"]) }
         guard var rows = recordRows(of: raw) else {
             throw ReportEngineError.snapshotParseError("computers: unexpected JSON shape")
         }
@@ -4819,7 +4837,7 @@ struct ReportEngine: Sendable {
         locateJamfCLI: @Sendable () -> URL? = { ExecutableLocator.locate("jamf-cli") },
         now: Date = Date(),
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
-    ) async throws -> String {
+    ) async throws -> HtmlReport.Written {
         // PR-10 / threat-model T-11: strict-mode pre-flight applies to HTML
         // generation too — otherwise the GUI's "Require snapshot manifest"
         // toggle would be a false promise for users who generate HTML reports.
@@ -4830,17 +4848,23 @@ struct ReportEngine: Sendable {
             aiNarrative: aiNarrative, expandAll: false, locateJamfCLI: locateJamfCLI,
             now: now, onLine: onLine)
         let configProfile = workspace?.name ?? ""
-        let digest = try await report.generate(
+        let written = try await report.generate(
             outputURL: outputURL, profileName: configProfile, sections: template.htmlSections
         )
         // Never clears: the workbook of the same run may have raised it for another source.
         reportSizeRefusals(artifact: "sections", clearsWhenNone: false, onLine: onLine)
+        // The report says each of these in its own sections; the run says it too, so a log that
+        // is read without the file does. The caller decides what that does to the run.
+        if !written.unreadSources.isEmpty {
+            onLine?(.init(timestamp: Date(), level: .warn, text: "[warn] HTML report: "
+                + written.unreadSources.joined(separator: ", ") + " could not be read"))
+        }
         // Write SHA-256 manifest alongside the HTML artifact.
         writeManifestStatic(for: outputURL, profile: configProfile, template: template.identifier)
         // T-13 integrity envelope: surface the embedded fingerprint via the log
         // stream so the GUI can show it in the "Report ready" toast.
-        onLine?(sha256LogLine(hash: digest, artifact: outputURL))
-        return digest
+        onLine?(sha256LogLine(hash: written.digest, artifact: outputURL))
+        return written
     }
 
     /// The HTML report for `template`: its display name for the header, the groups it opens,
@@ -4891,7 +4915,9 @@ struct ReportEngine: Sendable {
     ///   - workspace: The workspace the report is for (its name heads the report).
     ///   - template: The `ReportTemplate` controlling sections and pagination strategy.
     ///   - limits: How long WebKit may take to load the HTML and to print it.
+    /// - Returns: The sources the PDF says it could not read, as `generateHTML` reports them.
     @MainActor
+    @discardableResult
     static func generatePDF(
         config: ReportConfig,
         dataDir: URL,
@@ -4901,7 +4927,7 @@ struct ReportEngine: Sendable {
         limits: PDFExporter.PrintLimits = .standard,
         locateJamfCLI: @Sendable () -> URL? = { ExecutableLocator.locate("jamf-cli") },
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
-    ) async throws {
+    ) async throws -> [String] {
         // PR-10 / threat-model T-11: strict-mode pre-flight applies to PDF
         // generation too. PDF is built on top of HTML; the underlying snapshot
         // data must be verified before either artifact is produced.
@@ -4919,7 +4945,7 @@ struct ReportEngine: Sendable {
             config: config, dataDir: dataDir, workspace: workspace,
             template: template, expandAll: true, locateJamfCLI: locateJamfCLI)
         report.pdfFileName = outputURL.lastPathComponent
-        try await report.generate(
+        let written = try await report.generate(
             outputURL: tmpHTML,
             profileName: workspace?.name ?? "",
             sections: template.htmlSections
@@ -4940,6 +4966,7 @@ struct ReportEngine: Sendable {
         let digest = writeManifestStatic(
             for: outputURL, profile: workspace?.name ?? "", template: template.identifier)
         if let digest { onLine?(sha256LogLine(hash: digest, artifact: outputURL)) }
+        return written.unreadSources
     }
 
     // MARK: - Pagination helper

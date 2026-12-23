@@ -35,8 +35,7 @@ final class OverviewIssuesPlacementTests: XCTestCase {
 
     func testASavedScoreCardSelectionReadsAndWritesBackUnchanged() throws {
         let suite = "OverviewIssuesPlacementTests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = try XCTUnwrap(InMemoryDefaults(suiteName: suite))
         let saved = "stability,fileVault,osCurrent"
         defaults.set(saved, forKey: WorkspaceStore.scoreCardsKey)
         let cards = try XCTUnwrap(WorkspaceStore.loadPersistedScoreCards(defaults: defaults))

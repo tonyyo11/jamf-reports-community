@@ -43,6 +43,44 @@ existing ones can only shrink.
 New services and business-logic functions should have a corresponding
 `<ServiceName>Tests.swift`.
 
+## The damaged-workspace journey table
+
+`app/scripts/journey-table.zsh` runs the built `jamf-reports` CLI on workspaces staged in a stated
+condition and checks, for each, the exit code, what is and is not on disk, and what the run log
+says. Unit tests pin the pieces; this pins the whole run from the binary, where "a run ends clean,
+or writes nothing, when a file cannot be read" shows. Each row is a function in
+`app/scripts/journey-table/rows.zsh`: build the workspace (a cached-snapshot workspace only, so no
+jamf-cli and no network), run the CLI (`W` is `generate`, `H` is `html`), then `expect_*` the
+outcome. Rows never assert on a date, since `generate` and `html` have no clock option; snapshots
+are named relative to the day the table runs.
+
+```bash
+zsh app/scripts/journey-table.zsh             # builds the debug product, then runs every row
+zsh app/scripts/journey-table.zsh --no-build B1 A4   # the built product as it is, two rows
+zsh app/scripts/journey-table.zsh --list
+```
+
+It exits 0 when every row passed. A row in `JT_KNOWN_RED` states a contract the product does not
+meet yet and must still fail; one that starts to pass is reported until it comes off the list.
+Each run gets its own folder under `app/.build/journey-table/` (`--keep` leaves it), and a
+workspace's own state (tick lock, schedules file) sits under that folder, never in the Mac's own
+Application Support. The debug binary reads `JRC_TEST_WORKSPACES_ROOT` for that. A row that needs
+a jamf-cli that is not installed (G2) is skipped on a Mac that has one. CI runs the table after the
+Swift tests, on the binary the build made. The fixtures it adds are under `app/Tests/JourneyTable/`
+and are synthetic; most kinds come from the fixtures the unit tests already use.
+
+### What the table does not cover
+
+- `CLIBridge.reportExit` (`CLIBridge.swift:548,696`, the GUI's mapping of a run's exit to a toast):
+  changing it turns no row red. Unit tests cover it. The CLI's own exits are the rows' `expect_exit`.
+- The inventory CSV export has no CLI command; `NullListSnapshotTests` covers it through
+  `CLIBridge.exportInventoryCSV`.
+- D1's warning about a link into shared storage: the attribute cannot be staged from a script.
+- A tenant. Rows stage cached snapshots; none runs a live jamf-cli collect, and the one that needs
+  jamf-cli absent (G2) is skipped on a Mac that has it.
+- Needs attention beyond the status file a CLI `generate` writes into an existing `automation/`
+  folder (B7, B8); how the app shows the items is the GUI's.
+
 ## What the harness guarantees
 
 - A test never launches jamf-cli: under XCTest in a debug build the locator and the Homebrew

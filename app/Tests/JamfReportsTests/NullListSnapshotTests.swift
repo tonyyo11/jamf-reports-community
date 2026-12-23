@@ -3,9 +3,10 @@ import XCTest
 
 /// A command can print `null` for an empty list (captured for Jamf School; Jamf Pro's computer
 /// list printed `[]`, so each command is its own case). A listing reader of a command with no
-/// capture still treats a saved `null` as no rows, as it treats `[]`, until a registry of the
-/// commands captured printing it replaces that default; a reader of an object, of an audit or
-/// of a file the app wrote keeps it unreadable. Foundation refuses a top-level `null` unless
+/// capture of its empty form treats a saved `null` as no rows, as it treats `[]`. A reader of a
+/// kind in `ReportEngine.emptyIsNeverNullKinds` (an object, an audit, a file the app wrote, a
+/// command captured printing `[]`: the Jamf Pro computers) keeps `null` unreadable, so a damaged
+/// file is never a fleet of no Macs. Foundation refuses a top-level `null` unless
 /// `.fragmentsAllowed` is passed, so each test here saves the bytes `null` and reads them back
 /// the way a screen or a collect does.
 class NullListSnapshotCase: XCTestCase {
@@ -15,9 +16,11 @@ class NullListSnapshotCase: XCTestCase {
     override func setUp() {
         super.setUp()
         root = GoldenFleetWorkspace.freshRoot()
+        BoundedFile.resetSizeRefusals()
     }
 
     override func tearDown() {
+        BoundedFile.resetSizeRefusals()
         try? FileManager.default.removeItem(at: root)
         super.tearDown()
     }
@@ -40,18 +43,19 @@ final class NullListSnapshotLoaderTests: NullListSnapshotCase {
     }
 
     /// Every section that loads a saved list through the dashboard's loader read a `null` file
-    /// as a failed section (`[fail] <sheet>: unexpected error`, the run `[partial]`).
+    /// as a failed section (`[fail] <sheet>: unexpected error`, the run `[partial]`). Jamf School's
+    /// devices list is captured printing `null` for an empty list, so it reads as no rows.
     func testTheDashboardLoaderReadsASavedNullAsNoRows() throws {
-        try save("computers", "null")
-        let object = try dashboard().loadLatestJSON(names: ["computers"])
+        try save("school-devices", "null")
+        let object = try dashboard().loadLatestJSON(names: ["school-devices"])
         XCTAssertEqual((object as? [Any])?.count, 0, "\(object)")
     }
 
     func testTheLoaderParsesANullFileOnceLikeAnyOther() throws {
-        try save("computers", "null")
+        try save("school-devices", "null")
         let dash = try dashboard()
-        _ = try dash.loadLatestJSON(names: ["computers"])
-        _ = try dash.loadLatestJSON(names: ["computers", "computers-list"])
+        _ = try dash.loadLatestJSON(names: ["school-devices"])
+        _ = try dash.loadLatestJSON(names: ["school-devices", "school-devices-list"])
         XCTAssertEqual(dash.snapshotLoadCounts.parses, 1)
     }
 
@@ -82,14 +86,63 @@ final class NullListSnapshotLoaderTests: NullListSnapshotCase {
         }
     }
 
-    /// The five kinds the layer-32 review named, and the two a failed check scan and an audit save,
-    /// are all in the set: a kind added to the app's writers joins it or is argued out of it here.
+    /// The five kinds the layer-32 review named, the two a failed check scan and an audit save, and
+    /// the two listings captured printing `[]` for no rows (`jamf-cli-json-shapes.md:21`, "An
+    /// empty list": the Jamf Pro computers under each spelling the app reads, captured
+    /// 2026-12-20, and `pro report duplicate-serials`, captured 2026-12-21) are all in the set. A kind added to the app's writers, or
+    /// captured printing `[]`, joins it or is argued out of it here; `group-tools-analyze` has no
+    /// capture of its empty form, and Jamf School's devices list is captured printing `null`.
     func testTheKindsTheAppWritesAreInTheStrictSet() {
         XCTAssertEqual(
             ReportEngine.emptyIsNeverNullKinds,
             ["patch-device-failures", "update-device-failures", "ddm-device-status",
              "mdm-command-health", "compliance-devices", "compliance-rules", "audit",
-             ReportEngine.platformAuditKind])
+             ReportEngine.platformAuditKind,
+             "computers", "computers-list", "computers_list", "duplicate-serials"])
+        XCTAssertEqual(
+            Set(CoreDashboard.computersKinds).subtracting(ReportEngine.emptyIsNeverNullKinds), [],
+            "every spelling the app reads the Mac list under is in the set")
+    }
+
+    /// A `null` where the computers list belongs is a damaged file for every reader of it: none
+    /// reads a fleet of no Macs from it. `[]` is the empty answer and stays one.
+    func testNoComputersReaderTakesANullFileAsAFleetOfNoMacs() throws {
+        let null = Data("null".utf8), empty = Data("[]".utf8)
+        XCTAssertNil(ReportEngine.snapshotRows(null, kinds: CoreDashboard.computersKinds))
+        XCTAssertEqual(ReportEngine.snapshotRows(empty, kinds: CoreDashboard.computersKinds)?.count, 0)
+        XCTAssertEqual(
+            ReportEngine.snapshotRows(null, kinds: CoreDashboard.complianceKinds)?.count, 0,
+            "device-compliance has no capture of its empty form")
+        XCTAssertNil(ComputerDates.decodeSnapshot(null))
+        XCTAssertEqual(ComputerDates.decodeSnapshot(empty)?.count, 0)
+        XCTAssertNil(ComputerDateIndex(snapshot: null))
+        XCTAssertNil(ComputerScoreFacts.decodeSnapshot(null))
+        XCTAssertEqual(ComputerScoreFacts.decodeSnapshot(empty)?.count, 0)
+        XCTAssertNil(DeviceInventoryService.rows(decoding: null, nullIsEmpty: false))
+        XCTAssertEqual(DeviceInventoryService.rows(decoding: empty, nullIsEmpty: false)?.count, 0)
+    }
+
+    /// The Mac list read through the inventory loader of the Devices tab and the HTML report: a
+    /// `null` file is named unreadable, not shown as a fleet with no Macs.
+    func testTheDevicesLoadNamesANullComputersFileUnreadable() throws {
+        let workspaces = root.appendingPathComponent("workspaces", isDirectory: true)
+        let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
+        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        defer {
+            if let saved { setenv("JRC_TEST_WORKSPACES_ROOT", saved, 1) }
+            else { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        }
+        let dir = try WorkspacePaths.dataDir(for: "testonly-null-devices")
+            .appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("null".utf8).write(to: dir.appendingPathComponent("computers_20261201T060000.json"))
+        let file = dir.appendingPathComponent("computers_20261201T060000.json")
+        let loaded = DeviceInventoryService.load(profile: "testonly-null-devices", demoMode: false)
+        XCTAssertNotNil(loaded.unreadable["computers"], "a null file is unreadable")
+        XCTAssertTrue(loaded.devices.isEmpty)
+        try Data("[]".utf8).write(to: file)
+        let empty = DeviceInventoryService.load(profile: "testonly-null-devices", demoMode: false)
+        XCTAssertNil(empty.unreadable["computers"], "an empty list is a fleet of no Macs")
     }
 
     func testTheTypedLoaderRefusesANullFileOfAKindTheAppWrites() throws {
@@ -240,12 +293,17 @@ final class NullListSnapshotReaderTests: NullListSnapshotCase {
         try save("overview", "null")
         try save("computers", "null")
         XCTAssertEqual(SummaryScopeRun.overviewRows(dataDir: dataDir)?.count, 0)
-        XCTAssertEqual(ReportEngine.snapshotRows(Data("null".utf8))?.count, 0)
-        XCTAssertEqual(ReportEngine.snapshotRows(object: NSNull())?.count, 0)
-        XCTAssertNil(ReportEngine.snapshotRows(Data("nul".utf8)), "unreadable is not empty")
+        XCTAssertEqual(ReportEngine.snapshotRows(Data("null".utf8), kinds: [])?.count, 0)
+        XCTAssertEqual(ReportEngine.snapshotRows(object: NSNull(), kinds: [])?.count, 0)
+        XCTAssertNil(
+            ReportEngine.snapshotRows(object: NSNull(), kinds: CoreDashboard.computersKinds))
+        XCTAssertNil(
+            ReportEngine.snapshotRows(Data("nul".utf8), kinds: []), "unreadable is not empty")
     }
 
-    func testASiteScopeCheckReadsANullComputersListAsNoComputers() throws {
+    /// A `null` computers list is a damaged file, not a site that sees no Macs: the scope stays
+    /// unknown and nothing is recorded, where it used to read "0 of 4 Macs seen".
+    func testASiteScopeCheckDoesNotReadANullComputersListAsNoComputersSeen() throws {
         try GoldenFleetWorkspace.writeSnapshot(
             kind: "overview", dataDir: dataDir, at: Date(),
             rows: overviewRows(computers: 4, mobile: 0))
@@ -254,12 +312,21 @@ final class NullListSnapshotReaderTests: NullListSnapshotCase {
             workspacePaths: WorkspacePaths.self, profile: "testonly-null-site",
             auth: .other("password"), dataDir: dataDir, savedKinds: ["overview", "computers"],
             onLine: { _ in })
-        let record = SiteScopeRecord.loadRecord(
-            stateDir: dataDir.appendingPathComponent("state", isDirectory: true))
-        XCTAssertNotNil(record?.scope.summary, "0 of 4 Macs seen is a site-limited login")
+        let stateDir = dataDir.appendingPathComponent("state", isDirectory: true)
+        XCTAssertNil(SiteScopeRecord.loadRecord(stateDir: stateDir), "nothing is recorded")
+        try save("computers", "[]")
+        ReportEngine.recordSiteScope(
+            workspacePaths: WorkspacePaths.self, profile: "testonly-null-site",
+            auth: .other("password"), dataDir: dataDir, savedKinds: ["overview", "computers"],
+            onLine: { _ in })
+        XCTAssertNotNil(
+            SiteScopeRecord.loadRecord(stateDir: stateDir)?.scope.summary,
+            "an empty list is a login that sees none of the 4 Macs")
     }
 
-    func testTheSafetyNetJudgesANullComputersListAsAnEmptyInventory() throws {
+    /// An unread newest computers list leaves the safety net unjudged, as a list that is not a
+    /// list does; `[]` is an empty inventory, judged.
+    func testTheSafetyNetIsNotJudgedOnANullComputersList() throws {
         let stamp = GoldenFleetClock.stamp(Date())
         try save(ReportEngine.adeDevicesKind, #"{"instances":1,"rows":[]}"#, stamp: stamp)
         let stateDir = dataDir.appendingPathComponent("state", isDirectory: true)
@@ -273,7 +340,10 @@ final class NullListSnapshotReaderTests: NullListSnapshotCase {
         }
         let empty = try net("[]")
         XCTAssertEqual(empty.section, .judged, "an empty inventory is judged")
-        XCTAssertEqual(try net("null").section, empty.section)
+        let damaged = try net("null")
+        guard case .notJudged = damaged.section else {
+            return XCTFail("a null file is not an empty inventory: \(damaged.section)")
+        }
     }
 
     /// The safety net asks whether the computers list the report read was a list, of the same
@@ -296,7 +366,7 @@ final class NullListSnapshotReaderTests: NullListSnapshotCase {
         XCTAssertNotEqual(net.section, .judged, "an unread newest list is not an empty inventory")
     }
 
-    func testTheInventoryCSVOfANullListIsTheCSVOfAnEmptyOne() async throws {
+    func testTheInventoryCSVOfANullComputersFileFailsInsteadOfExportingNoMacs() async throws {
         let workspaces = root.appendingPathComponent("workspaces", isDirectory: true)
         let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
         setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
@@ -315,10 +385,57 @@ final class NullListSnapshotReaderTests: NullListSnapshotCase {
                 profile: profile, workspacePaths: WorkspacePaths.self, outputURL: output)
             return try String(contentsOf: output, encoding: .utf8)
         }
-        let empty = try await csv("[]", profile: "testonly-null-csv-a")
-        let null = try await csv("null", profile: "testonly-null-csv-b")
-        XCTAssertEqual(null, empty)
+        _ = try await csv("[]", profile: "testonly-null-csv-a")
+        do {
+            _ = try await csv("null", profile: "testonly-null-csv-b")
+            XCTFail("a null computers file exported as a CSV of no Macs")
+        } catch let error as SnapshotHoldsNullError {
+            XCTAssertEqual(error.names, ["computers"])
+        }
     }
+
+    /// What the Reports screen's CSV button runs. A `null` computers file ends the export with
+    /// exit 1, the workbook's own sentence in the `[error]` line, and no file at the chosen path;
+    /// `[]` still writes the header-only file for a fleet of no Macs.
+    func testTheCSVExportOfANullComputersFileExitsOneAndWritesNoFile() async throws {
+        let workspaces = root.appendingPathComponent("workspaces", isDirectory: true)
+        let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
+        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        defer {
+            if let saved { setenv("JRC_TEST_WORKSPACES_ROOT", saved, 1) }
+            else { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        }
+        func export(_ text: String, profile: String) async throws -> (Int32, [String], URL) {
+            let computers = try WorkspacePaths.dataDir(for: profile)
+                .appendingPathComponent("computers", isDirectory: true)
+            try FileManager.default.createDirectory(at: computers, withIntermediateDirectories: true)
+            try Data(text.utf8).write(
+                to: computers.appendingPathComponent("computers_20261201T060000.json"))
+            let output = workspaces.appendingPathComponent("\(profile).csv")
+            let lines = CSVLines()
+            let code = try await CLIBridge().exportInventoryCSV(
+                profile: profile, outFile: output.path, onLine: { lines.append($0.text) })
+            return (code, lines.all, output)
+        }
+        let empty = try await export("[]", profile: "testonly-null-csv-c")
+        XCTAssertEqual(empty.0, 0, "\(empty.1)")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: empty.2.path))
+        let null = try await export("null", profile: "testonly-null-csv-d")
+        XCTAssertEqual(null.0, 1, "\(null.1)")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: null.2.path))
+        XCTAssertTrue(
+            null.1.contains(
+                "[error] inventory-csv failed: "
+                    + "The newest computers snapshot holds null instead of a list"),
+            "\(null.1)")
+    }
+}
+
+private final class CSVLines: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [String] = []
+    func append(_ line: String) { lock.lock(); storage.append(line); lock.unlock() }
+    var all: [String] { lock.lock(); defer { lock.unlock() }; return storage }
 }
 
 /// The text a jamf-cli list command prints, read before it is saved or acted on.

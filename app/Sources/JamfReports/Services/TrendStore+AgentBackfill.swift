@@ -85,7 +85,9 @@ extension TrendStore {
     private nonisolated static func decodedAgentCounts(
         at url: URL, agents: [SecurityAgentConfig], inside root: URL
     ) -> [String: Int] {
-        guard let data = BoundedFile.readLogged(url, inside: root, category: .report) else {
+        guard let data = BoundedFile.readLogged(
+            url, inside: root, category: .report, record: false)
+        else {
             return [:]
         }
         let decoded = EAResultRow.decodeSnapshot(data)

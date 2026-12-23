@@ -166,7 +166,8 @@ struct HtmlReport: Sendable {
     ///   - profileName: The workspace's name for the header. Empty leaves it out.
     ///   - sections: The sections to render, as the active `ReportTemplate.htmlSections`
     ///     lists them. `nil` renders every section (`FullInstanceTemplate`).
-    /// - Returns: The embedded SHA-256 source fingerprint.
+    /// - Returns: The embedded SHA-256 source fingerprint, and the sources the report says it
+    ///   could not read.
     ///
     /// The digest is the hash of the placeholder-version bytes (before the real hash is
     /// substituted in). Verifiers reproduce it by replacing the embedded hash with 64 zeros
@@ -176,9 +177,9 @@ struct HtmlReport: Sendable {
         outputURL: URL,
         profileName: String = "",
         sections: [SectionID]? = nil
-    ) async throws -> String {
+    ) async throws -> Written {
         // The report's own `charts.palette`, not the screen's active workspace.
-        let html = ChartPalette.$reportColourSet.withValue(config.chartColourSet) {
+        let (html, unreadSources) = ChartPalette.$reportColourSet.withValue(config.chartColourSet) {
             buildTemplatedHTML(
                 outputURL: outputURL,
                 profileName: profileName,
@@ -204,7 +205,15 @@ struct HtmlReport: Sendable {
             of: HTMLReportSHA256Placeholder, with: digestHex
         )
         try finalHTML.write(to: outputURL, atomically: true, encoding: .utf8)
-        return digestHex
+        return Written(digest: digestHex, unreadSources: unreadSources)
+    }
+
+    /// What `generate` wrote: the fingerprint embedded in the file, and the sources the report
+    /// prints a "not read" sentence for (an audit that is there and cannot be read, which no
+    /// section can show as zero findings). A run that wrote the report ends partial on them.
+    struct Written {
+        let digest: String
+        let unreadSources: [String]
     }
 
     // MARK: - Section builders
@@ -925,19 +934,20 @@ struct HtmlReport: Sendable {
     // MARK: - Data helpers
 
     /// Load the newest JSON file for any of the given kind names from `dataDir`.
-    /// Returns an empty array if no file is found or it cannot be parsed.
+    /// Returns an empty array if no file is found or it cannot be parsed. A file that is cut off
+    /// or is not a list is recorded as a refused one is (`null` is the empty answer of a list some
+    /// kinds print that way), so the section that leaves it out says it was not read.
     func loadJSONList(kinds: [String]) -> [[String: Any]] {
         for kind in kinds {
-            if let result = loadJSON(kind: kind) as? [[String: Any]], !result.isEmpty {
-                return result
+            guard let data = loadJSONData(kind: kind) else { continue }
+            let object = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+            if let result = object as? [[String: Any]] {
+                if !result.isEmpty { return result }
+            } else if !(object is NSNull) {
+                BoundedFile.noteOtherRefusal(kind: kind, reason: "not a list of rows")
             }
         }
         return []
-    }
-
-    private func loadJSON(kind: String) -> Any? {
-        guard let data = loadJSONData(kind: kind) else { return nil }
-        return try? JSONSerialization.jsonObject(with: data)
     }
 
     func loadJSONData(kind: String) -> Data? { loadJSONData(kinds: [kind]) }
