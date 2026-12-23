@@ -141,6 +141,7 @@ struct Collect: AsyncParsableCommand {
         // profile that belongs to another product. A School login nobody has collected has no
         // config.yaml yet, so it passes here and `prepared` below writes its School config.
         if let refusal = Self.refusalBeforeWorkspace(profile: profile, config: config) {
+            CollectRouter.sayUnreadablePin(ofRefused: profile, config: config)
             CLIRun.fail(refusal)
         }
         let tiers = try CLIRun.parseTiers(tiers)

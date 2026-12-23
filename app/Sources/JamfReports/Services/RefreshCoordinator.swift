@@ -236,7 +236,7 @@ final class RefreshCoordinator {
         }
         // A Protect-only environment lands no Jamf Pro kind, so `overview` would stay stale.
         if EnvironmentProfiles.resolve(config: config, workspace: profile)
-            .isConfirmedProtectOnly(workspace: profile) {
+            .showsProtectOnly(workspace: profile, persist: true) {
             return "protect-overview"
         }
         return ProfileProductType.detect(from: config, profile: profile).type == .jamfSchool

@@ -19,15 +19,21 @@ final class SharedConfigPinUnsavedHoldReadersTests: XCTestCase {
         root = fileManager.temporaryDirectory
             .appendingPathComponent("jrc-pinhold-\(UUID().uuidString)", isDirectory: true)
         workspace = root.appendingPathComponent(profile, isDirectory: true)
+        // The app's own folder under a test root: most readers here take no other.
         appSupport = root.appendingPathComponent(".app-support", isDirectory: true)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         let root = root!
         let support = appSupport!
         addTeardownBlock {
             unsetenv("JRC_TEST_WORKSPACES_ROOT")
-            try? FileManager.default.setAttributes(
-                [.posixPermissions: 0o700], ofItemAtPath: support.path)
+            // Before any test sets the flag, so a test that fails half way still clears it: nothing
+            // can remove an immutable folder that is left behind.
+            _ = chflags(support.path, 0)
+            var info = stat()
+            XCTAssertEqual(lstat(support.path, &info), 0)
+            XCTAssertEqual(info.st_flags & UInt32(UF_IMMUTABLE), 0, "the lock is gone")
             try? FileManager.default.removeItem(at: root)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: root.path), "and so is the root")
         }
         try fileManager.createDirectory(at: workspace, withIntermediateDirectories: true)
         try fileManager.createDirectory(at: appSupport, withIntermediateDirectories: true)
@@ -65,15 +71,17 @@ final class SharedConfigPinUnsavedHoldReadersTests: XCTestCase {
         """.write(to: configURL, atomically: true, encoding: .utf8)
     }
 
+    /// Immutable, not read-only: every call to `AppSupport.directory()` sets this folder's mode
+    /// again, one from another class's leftover work included, and that undoes a mode.
     private func lock() throws {
-        try fileManager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: appSupport.path)
+        XCTAssertEqual(chflags(appSupport.path, UInt32(UF_IMMUTABLE)), 0)
         // Root, or a filesystem that ignores the mode, writes anyway: nothing to test there.
         try XCTSkipIf(
             fileManager.isWritableFile(atPath: appSupport.path), "the folder stayed writable")
     }
 
     private func unlock() throws {
-        try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: appSupport.path)
+        XCTAssertEqual(chflags(appSupport.path, 0), 0)
     }
 
     private func check(persist: Bool = true) -> SharedConfigPin.Check {
@@ -115,6 +123,43 @@ final class SharedConfigPinUnsavedHoldReadersTests: XCTestCase {
         XCTAssertEqual(reading.drifts.map(\.key), SharedConfigPin.Key.allCases)
         XCTAssertTrue(SharedConfigPin.pathOverrides(workspace: workspace).outputDir)
         XCTAssertTrue(SharedConfigPin.hasPin(profile: profile, appSupport: appSupport))
+    }
+
+    /// Every read after the first answers from the product cache, which holds no unsaved look.
+    func testTheProductOfAFailedFirstLookIsReadEveryTime() throws {
+        try failTheFirstSave()
+        try write(redirected: true, product: "jamf_school")
+        for read in 1...3 {
+            XCTAssertEqual(
+                SharedConfigPin.pinnedProduct(profile: profile, appSupport: appSupport), .jamfPro,
+                "read \(read)")
+        }
+    }
+
+    /// A key a later look adopted and could not save is remembered beside the stored pin. A stop
+    /// that kept it would leave the workspace held with no pin on disk to stop again.
+    func testStoppingForgetsAnAdoptionThatWasNotSaved() throws {
+        try write(redirected: false, sharing: false)
+        try SharedConfigPin.treatAsShared(
+            profile: profile,
+            shown: try XCTUnwrap(SharedConfigPin.previewTreatAsShared(
+                profile: profile, appSupport: appSupport)),
+            appSupport: appSupport)
+        var older = try XCTUnwrap(SharedConfigPin.load(profile: profile, appSupport: appSupport))
+        older.pinnedKeys.removeAll { $0 == SharedConfigPin.Key.notifyDetail.rawValue }
+        try SharedConfigPin.save(older, profile: profile, appSupport: appSupport)
+        try lock()
+        XCTAssertTrue(
+            check().drifts.contains { $0.key == .notifyDetail && heldAsNotSaved($0) }, "set up")
+        try unlock()
+
+        try SharedConfigPin.stopTreatingAsShared(
+            profile: profile,
+            shown: try XCTUnwrap(SharedConfigPin.previewStopTreatingAsShared(
+                profile: profile, appSupport: appSupport)),
+            appSupport: appSupport)
+        XCTAssertFalse(SharedConfigPin.hasPin(profile: profile, appSupport: appSupport))
+        XCTAssertTrue(check(persist: false).isLocal)
     }
 
     // MARK: - The folder and file readers

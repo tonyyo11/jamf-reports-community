@@ -49,15 +49,16 @@ enum CollectSourcesPlanAssembly {
             configured: config?.jamfCli?.collectOptIn, profile: profile, appSupport: appSupport)
         var inputs = CollectSourcesPlan.Inputs(product: detected.type, profile: profile)
         inputs.protectProfile = environment.protect
-        inputs.protectOnly = environment.isConfirmedProtectOnly(
-            workspace: profile, appSupport: appSupport)
+        inputs.protectOnly = environment.showsProtectOnly(
+            workspace: profile, appSupport: appSupport, persist: true)
         // A login a peer changed in the shared config.yaml is held until it is confirmed on this
         // Mac, as `CollectRouter` holds it: no row, and so no `-p` for it, in Data Sources or
         // in Source timing.
         inputs.protectRefusal = environment.protect.flatMap { name in
             SharedConfigPin.protectAllowed(profile: profile, name: name, appSupport: appSupport)
                 ? authResolver(name)?.protectRefusal(profile: name)
-                : CollectRouter.protectNotConfirmedReason(environment)
+                : CollectRouter.protectNotConfirmedReason(
+                    environment, profile: profile, appSupport: appSupport)
         }
         inputs.securityCloudProfile = environment.securityCloud
         inputs.securityCloudRefusal = environment.securityCloud.flatMap { name in

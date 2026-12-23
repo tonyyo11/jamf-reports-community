@@ -322,7 +322,7 @@ enum AtomicInstall {
         return now.timeIntervalSince(stagingAgeStamp(info)) > staleStagingAge
     }
 
-    private static func isRealFolder(_ url: URL) -> Bool {
+    static func isRealFolder(_ url: URL) -> Bool {
         var info = stat()
         return lstat(url.path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFDIR
     }

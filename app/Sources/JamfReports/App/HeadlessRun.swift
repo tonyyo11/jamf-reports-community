@@ -365,15 +365,30 @@ private func scheduledRunSingleBody(
             profile: profile, operation: "Scheduled \(mode.rawValue) run", config: earlyConfig,
             beforeWorkspaceSetup: true, schoolCheck: schoolCheck)
     }
-    if let refusal = caseVariant ?? ProfileService.connectedProfileRefusal(of: profile)
-        ?? productRefusal() {
+    let notItsOwn = caseVariant ?? ProfileService.connectedProfileRefusal(of: profile)
+    if let refusal = notItsOwn ?? productRefusal() {
+        // A login that waits for a Confirm is not one to take off the schedule.
+        let waits = notItsOwn == nil
+            && CollectRouter.waitsForProtectConfirm(profile: profile, config: earlyConfig)
         let message = "[skip] scheduled \(mode.rawValue) run skipped for '\(profile)': "
-            + "\(refusal). Not a failure. Exclude this profile from the schedule to stop "
-            + "scheduling it."
+            + "\(refusal). Not a failure. "
+            + (waits ? "Confirm it there and the schedule runs again."
+                : "Exclude this profile from the schedule to stop scheduling it.")
         fputs(message + "\n", stderr)
         AppLogger.schedule.notice("\(LogRedactor.redact(message), privacy: .private)")
         if ownsFolder, ConfigLoader.isPresent(configURL),
            let refusedRecorder = ScheduledRunRecorder(workspace: workspace, label: runLabel) {
+            if waits {
+                // The run ends before its checkpoint, and this workspace is the one that has to
+                // hear what the checkpoint says.
+                AttentionLog.current?.record(
+                    into: refusedRecorder.statusURL,
+                    runLog: refusedRecorder.logURL.lastPathComponent)
+                SharedConfigPin.checkpoint(profile: profile) { line in
+                    fputs(line.text + "\n", stderr)
+                    refusedRecorder.record(line.text)
+                }
+            }
             refusedRecorder.record(message)
             refusedRecorder.finish(outcome: .skipped, refused: true)
         }

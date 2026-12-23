@@ -16,7 +16,9 @@ final class SharedConfigPinWriteTests: XCTestCase {
         root = fileManager.temporaryDirectory
             .appendingPathComponent("jrc-pinwrite-\(UUID().uuidString)", isDirectory: true)
         workspace = root.appendingPathComponent(profile, isDirectory: true)
-        appSupport = root.appendingPathComponent(".app-support", isDirectory: true)
+        // Not `.app-support`: that is the app's own folder under a test root, and any call to
+        // `AppSupport.directory()` sets its mode again, which undoes a lock on it.
+        appSupport = root.appendingPathComponent("support", isDirectory: true)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         let root = root!
         addTeardownBlock {
@@ -226,6 +228,26 @@ final class SharedConfigPinWriteTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: url), Data("not a pin".utf8))
     }
 
+    /// Two stops on this Mac at once, with the same preview or an older one: the first removes the
+    /// pin, the second says it changed, and no marker stays to hold the workspace.
+    func testASecondStopWhileOneIsUnderWayLeavesTheFirstToFinish() throws {
+        let shown = try firstPin()
+        var stale = shown
+        stale.notifyDetail = "older"
+        let url = try pinURL()
+        for second in [shown, stale] {
+            try save(shown)
+            var refused: (any Error)?
+            try SharedConfigPin.removePin(at: url, ifEqualTo: shown, whileAside: { _ in
+                do {
+                    try SharedConfigPin.removePin(at: url, ifEqualTo: second)
+                } catch { refused = error }
+            })
+            XCTAssertEqual(refused as? SharedConfigPin.ConfirmError, .changedSinceShown)
+            XCTAssertEqual(try folderListing(), [], "no marker and no copy")
+        }
+    }
+
     func testAStopForAPinThatIsGoneSaysNoPinIsHeld() throws {
         let url = try pinURL()
         XCTAssertThrowsError(try SharedConfigPin.removePin(at: url, ifEqualTo: firstPin())) {
@@ -233,22 +255,84 @@ final class SharedConfigPinWriteTests: XCTestCase {
         }
     }
 
-    /// A first pin written over the marker while the pin is aside (another process's look) is not
-    /// this Mac's confirmed one: the pin that was there is the one that comes back.
-    func testAPinTakenAsideComesBackOverAFirstPinWrittenInTheMeantime() throws {
+    private func recovered() throws -> [URL] {
+        try folderListing().filter { $0.contains(".recovered-") }
+            .map { appSupport.appendingPathComponent($0) }
+    }
+
+    /// A pin saved over the marker while the older one is aside is the newer statement of what
+    /// this Mac accepted: it stands, and the older one is kept under a name no sweep removes.
+    func testAPinSavedWhileAnotherIsAsideStandsAndTheOlderOneIsKept() throws {
         let shown = try firstPin()
         var older = shown
         older.notifyDetail = "older"
         try save(older)
-        var intruder = shown
-        intruder.notifyDetail = "intruder"
+        var newer = shown
+        newer.notifyDetail = "newer"
         let url = try pinURL()
+        let bytes = try Data(contentsOf: url)
         XCTAssertThrowsError(try SharedConfigPin.removePin(
             at: url, ifEqualTo: shown,
-            whileAside: { _ in try? self.save(intruder) })
+            whileAside: { _ in try? self.save(newer) })
         ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .changedSinceShown) }
-        XCTAssertEqual(stored()?.notifyDetail, "older")
+        XCTAssertEqual(stored()?.notifyDetail, "newer")
+        let kept = try recovered()
+        XCTAssertEqual(try kept.map { try Data(contentsOf: $0) }, [bytes])
+        AtomicInstall.removeStaleStaging(
+            in: appSupport, now: Date().addingTimeInterval(3 * 86_400), scope: .workspace)
+        XCTAssertEqual(try recovered(), kept)
+    }
+
+    func testTheSamePinSavedWhileItIsAsideLeavesNoCopy() throws {
+        let shown = try firstPin()
+        var older = shown
+        older.notifyDetail = "older"
+        try save(older)
+        let url = try pinURL()
+        XCTAssertThrowsError(try SharedConfigPin.removePin(
+            at: url, ifEqualTo: shown, whileAside: { _ in try? self.save(older) }))
+        XCTAssertEqual(stored(), older)
         XCTAssertEqual(try folderListing(), [url.lastPathComponent])
+    }
+
+    /// The put-back swaps the marker out in one step; a pin saved just before that swap is what
+    /// comes out, and it gets its name back.
+    func testAPinSavedJustBeforeTheSwapGetsItsNameBack() throws {
+        var older = try firstPin()
+        older.notifyDetail = "older"
+        var newer = older
+        newer.notifyDetail = "newer"
+        let url = try pinURL()
+        try save(older)
+        let copy = appSupport.appendingPathComponent("\(url.lastPathComponent).recovered-test")
+        try fileManager.moveItem(at: url, to: copy)
+        try Data("not a pin".utf8).write(to: url)
+        try SharedConfigPin.restore(copy, at: url, beforeSwap: { try? self.save(newer) })
+        XCTAssertEqual(stored()?.notifyDetail, "newer")
+        XCTAssertEqual(
+            try JSONDecoder().decode(SharedConfigPin.self, from: Data(contentsOf: copy)), older)
+    }
+
+    /// The same rule where a newer pin goes back: one saved after it stands, and it is kept.
+    func testAThirdPinStandsWhereTheNewerOneWouldGoBack() throws {
+        let older = try firstPin()
+        let url = try pinURL()
+        var copies: [URL] = []
+        for detail in ["older", "newer"] {
+            var pin = older
+            pin.notifyDetail = detail
+            try save(pin)
+            let copy = appSupport.appendingPathComponent(
+                "\(url.lastPathComponent).recovered-\(detail)")
+            try fileManager.moveItem(at: url, to: copy)
+            copies.append(copy)
+        }
+        var third = older
+        third.notifyDetail = "third"
+        try save(third)
+        try SharedConfigPin.putBackNewer(copies[1], orOlder: copies[0], at: url)
+        XCTAssertEqual(stored()?.notifyDetail, "third")
+        XCTAssertEqual(try recovered().map(\.lastPathComponent), [copies[1].lastPathComponent])
     }
 
     /// A pin that cannot go back is kept under a name no staging sweep matches, and the stop

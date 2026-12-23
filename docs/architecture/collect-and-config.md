@@ -70,7 +70,8 @@ dashboard: Protect left out: …`), and the daily summary, which reads a turned-
 (`ReportEngine.turnedOffKinds`; its figures and score factor drop out, never last week's data as
 today's). A Jamf Pro scan round records the kinds off when it started (`DeviceScanRound.turnedOff`)
 and is not continued across a change, and a pass never reads an off kind's snapshot. The
-Protect-only lock is `isConfirmedProtectOnly` everywhere. Data Sources' "jamf-cli
+Protect-only lock is `showsProtectOnly` where it is shown or saved and `isConfirmedProtectOnly` in
+a run. Data Sources' "jamf-cli
 · live" card has a switch per source (`CollectSourcesPlan.switchState`: locked for a core
 source, none for one skipped for another reason, off-and-held for a `patch-status` dependent);
 `CollectSkipConfigWriter.setCollecting` writes it (through `saveBlock`, the file's list now, other
@@ -510,10 +511,12 @@ rules (`TabVisibility.limited(to:)`). A workspace with `profiles: {protect: <nam
 is Protect-only (`EnvironmentProfiles.isProtectOnly`): it collects Protect alone, the environment
 finalize writes its summary (`totalDevices` 0, every other figure nil, then the Protect figures), and Jamf
 Pro commands refuse it (`proCommandRefusal`). `isConfirmedProtectOnly(workspace:)` (Protect-only and
-`protectAllowed` for its name) is the test for anything that changes this Mac's behaviour (tabs, expected
-kinds, backups, `ProfileService.isProtectOnlyWorkspace`); an unconfirmed `profiles.protect` leaves the
-workspace as it was, `WorkspaceStore.environmentProducts` shows Jamf Pro, and `CollectRouter.runRefusal`
-refuses it, like a Protect login that jamf-cli knows is another product, as a refused run (`[skip]`,
+`protectAllowed` for its name) is the test for anything that runs or lists the workspace (expected
+kinds, backups, `ProfileService.isProtectOnlyWorkspace`). `showsProtectOnly(workspace:)` is the test for
+what is shown or built from data already collected (tabs, Data Sources, the workbook): it also counts a
+workspace accepted as Protect-only (its record holds that product and the workspace's own name as the Protect login) while the login
+waits for a Confirm, and one whose record cannot be read, where the product follows the file. A workspace this Mac accepted as Jamf Pro
+stays one until its product is confirmed. `CollectRouter.runRefusal` refuses an unconfirmed login, like a Protect login that jamf-cli knows is another product, as a refused run (`[skip]`,
 exit 0, no retry, health `.failing` with the reason; the two automatic collectors stand down before a Run
 History record), where `collectProtectOnly` would otherwise throw after the record opened. A config.yaml
 that cannot be read with a Protect login reads as Protect-only. A Protect-only workspace keeps the Trends
@@ -523,8 +526,11 @@ scan, EA card or command matrix (`environmentProducts.has(.jamfPro)`).
 that another workspace's environment names (a merged-away Platform profile, a Protect login), so a
 stale schedule cannot recreate its folder; `runRefusal` applies it first, so CLI collect and backup,
 `schedules add`, the scheduled run and the health reader (`scheduleRunRefusal`, every mode) share it.
-`CollectRouter` refuses an unconfirmed Protect-only block before the pin checkpoint, the claim and
-retention. Discovery (`droppingPairedProductProfiles`) lists a Protect-only folder that awaits a
+`CollectRouter` and the scheduled run refuse an unconfirmed Protect-only block after the pin checkpoint
+(its lines and the Needs attention item for an unreadable record are what the person gets) and before
+the claim and retention; the failure card is held too when the record cannot be read, since the webhook
+is one of the values it holds. The app's automatic collect and CLI `collect` refuse before a run record
+opens, so they list the item themselves (`CollectRouter.sayUnreadablePin`). Discovery (`droppingPairedProductProfiles`) lists a Protect-only folder that awaits a
 Confirm, so a second Mac on the shared root can open it and confirm; `runnableWorkspaces` still needs
 the Confirm. The redactor seeds no MDM slot name from config.yaml and drops a login name `isValid`
 refuses, and `DiagnosticRedactor.redactText` masks workspace and login names last, after the
@@ -534,7 +540,7 @@ and Protect alike (a School `jamf-cli-full` run still forces its collect past th
 reports add a "Products: Jamf Pro (Example), ..." header line with profile names, and success and
 heartbeat webhook cards add a `Products` fact (product names, never profile names) in `full` detail.
 
-The Protect-only workbook is the Cover and the six Protect tabs: `ReportEngine.generateReportBody` reads `isConfirmedProtectOnly(workspace:persist: false)` and hands `CoreDashboard(protectOnly:)`, whose plan holds only those tabs, so the Jamf Pro tabs, the EA tabs and the Charts tab are not written (see Workbook sheet settings in `app-architecture.md`). An unconfirmed Protect-only workspace keeps the full workbook.
+The Protect-only workbook is the Cover and the six Protect tabs: `ReportEngine.generateReportBody` reads `showsProtectOnly(workspace:)` and hands `CoreDashboard(protectOnly:)`, whose plan holds only those tabs, so the Jamf Pro tabs, the EA tabs and the Charts tab are not written (see Workbook sheet settings in `app-architecture.md`). A workspace this Mac has not accepted as Protect-only keeps the full workbook.
 
 **Jamf Security Cloud (2.12, environment model P12, slice 1).** An operator who ran `jamf-cli security setup` in Terminal attaches that login to a Jamf Pro or Jamf School environment: Data Sources' "Profiles not in an environment" card offers **Add to this environment** for a `.securityCloud` login (`UnassignedProfilesCard`, enabled by `EnvironmentCardState.acceptsSecurityCloud`, off in demo mode), which writes `profiles.security_cloud` through `ProfilesConfigWriter.save(.securityCloud, ...)` and confirms it in `SharedConfigPin` (`Key.securityCloudProfile`, `SharedConfigPin.securityCloudAllowed`; held unconfirmed at first sight like `profiles.platform` (D18), also in a pin that predates the key, and a later change is a Config Doctor confirm row; until Confirm the collect is skipped with one `[skip] Jamf Security Cloud not collected` line; attaching from Data Sources confirms it). The login is still never a workspace (`isNeverAWorkspace`; `ExistingCLISetupFlow.securityCloudReason` says where to add it), and the app has no in-app `security setup`. `CollectRouter` runs `ReportEngine.securityCollect` after the MDM collect under Protect's rules (after `.collected` or a collect verdict failure, never after a stand-down or `.alreadyCollected`, never in a Protect-only environment; a failure is a `[partial] … did not land` line or `securityCollectFailedMarker` and never replaces the MDM error): `-p <slot> --no-input security risk list --output json` with `collectKindTimeout`, the only Security Cloud command the app runs (never `risk override`, `device-lifecycle purge`, `stream`, `verification trigger` or any write). A login `securityCloudRefusal` knows to be another product gets one `[warn] Jamf Security Cloud not collected: …`; an unresolved or unknown one runs. The rows are reduced before they reach disk (`reducingSecurityRisk`): only `guid`, `externalId`, `riskCategory`, `status`, `connectorState`, `deploymentState`, `lastDnsTraffic` and `hardwareSpec.osType` are saved, never the user, phone number, location, device name, connector payload or app objects; a kept key holds only a string, number or boolean, and a top-level `null` reads as an empty list; an empty array lands an empty `security-risk` snapshot. `security-risk` is optional in `jamf_cli.collect_skip` (`ReportEngine.optionalKinds`), `DataFreshnessHealth.securityCloudKinds` (refresh tier), `expectedKinds` (only where the collect would run) and `CollectSourcesPlan` ("Jamf Security Cloud" group). Slice 2 (below) adds the device match and the summary fields.
 

@@ -1287,6 +1287,7 @@ extension WorkspaceStore {
             profile: profile, operation: "Automatic collect", config: config) else { return false }
         AppLogger.collect.info(
             "Automatic collect stood down for \(profile, privacy: .private): \(refusal, privacy: .private)")
+        CollectRouter.sayUnreadablePin(ofRefused: profile, config: config)
         return true
     }
 

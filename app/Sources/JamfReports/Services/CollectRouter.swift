@@ -253,17 +253,18 @@ enum CollectRouter {
             throw CLIBridgeError.wrongProduct(
                 "'\(ConfigSchema.displayText(profile))' names no Jamf Pro or Jamf School profile")
         }
-        // Before the claim, retention and the run's first write: a peer's planted or edited
-        // Protect-only block gets nothing from this Mac until it is confirmed.
+        // Shared workspace: say which pinned config.yaml keys changed on this Mac, or that its
+        // record of them cannot be read, before any collect reads them and before the refusal
+        // below, for Jamf Pro, Protect and Jamf School alike.
+        SharedConfigPin.checkpoint(profile: profile, onLine: onLine)
+        // Before the claim, retention and the run's first write in the workspace: a peer's
+        // planted or edited Protect-only block gets nothing from this Mac until it is confirmed.
         if environment.isProtectOnly, !SharedConfigPin.protectAllowed(
             profile: profile, name: environment.protect ?? "") {
-            let reason = protectNotConfirmedReason(environment)
+            let reason = protectNotConfirmedReason(environment, profile: profile)
             onLine(.init(timestamp: Date(), level: .fail, text: "[error] \(reason)"))
             throw ReportEngineError.protectNotConfirmed(reason)
         }
-        // Shared workspace: say which pinned config.yaml keys changed on this Mac before any
-        // collect reads them, for Jamf Pro, Protect and Jamf School alike.
-        SharedConfigPin.checkpoint(profile: profile, onLine: onLine)
         // Decided once for every product of the run, after the checkpoint.
         let collectSkip = SharedConfigPin.collectSkip(
             configured: config?.jamfCli?.collectSkip, profile: profile,
@@ -573,7 +574,7 @@ enum CollectRouter {
         let profile = workspace.name
         let protectProfile = environment.protect ?? ""
         guard SharedConfigPin.protectAllowed(profile: profile, name: protectProfile) else {
-            let reason = protectNotConfirmedReason(environment)
+            let reason = protectNotConfirmedReason(environment, profile: profile)
             onLine(.init(timestamp: Date(), level: .fail, text: "[error] \(reason)"))
             throw ReportEngineError.protectNotConfirmed(reason)
         }
@@ -778,7 +779,10 @@ enum CollectRouter {
         if environment.isProtectOnly {
             let name = environment.protect ?? ""
             guard SharedConfigPin.protectAllowed(profile: profile, name: name, appSupport: appSupport)
-            else { return protectNotConfirmedReason(environment) }
+            else {
+                return protectNotConfirmedReason(
+                    environment, profile: profile, appSupport: appSupport)
+            }
             return resolved(name)?.protectRefusal(profile: name)
         }
         guard !environment.isSchool, let jamfPro = environment.jamfPro else { return nil }
@@ -826,9 +830,37 @@ enum CollectRouter {
     static let securityCloudNotConfirmedReason =
         "profiles.security_cloud changed in the shared config.yaml and is not confirmed on this Mac"
 
-    static func protectNotConfirmedReason(_ environment: EnvironmentProfiles) -> String {
-        "\(environment.protectKey) was changed in the shared config.yaml and is awaiting "
+    /// Why the Protect login of a pinned workspace is not used. With a record that cannot be
+    /// read nobody knows of a change, so none is claimed.
+    static func protectNotConfirmedReason(
+        _ environment: EnvironmentProfiles, profile: String,
+        appSupport: URL = AppSupport.directory()
+    ) -> String {
+        if SharedConfigPin.isUnreadable(profile: profile, appSupport: appSupport) {
+            return "This Mac cannot read its record of the shared settings it accepted, so "
+                + "\(environment.protectKey) is awaiting confirmation on this Mac (Config Doctor)"
+        }
+        return "\(environment.protectKey) was changed in the shared config.yaml and is awaiting "
             + "confirmation on this Mac (Config Doctor)"
+    }
+
+    /// For an entry point that refuses a run before its record opens: lists a pin that cannot be
+    /// read in Needs attention, and takes the item away once it reads. Nothing for any other
+    /// refusal.
+    static func sayUnreadablePin(
+        ofRefused profile: String, config: ReportConfig?,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
+    ) {
+        guard waitsForProtectConfirm(profile: profile, config: config) else { return }
+        SharedConfigPin.checkpointOutsideARun(profile: profile, onLine: onLine)
+    }
+
+    /// Whether a run of `profile` is refused only because its Protect-only login waits for a
+    /// Confirm on this Mac, which ends the refusal; `runRefusal` gives the sentence.
+    static func waitsForProtectConfirm(profile: String, config: ReportConfig?) -> Bool {
+        let environment = EnvironmentProfiles.resolve(config: config, workspace: profile)
+        return environment.refusal(workspace: profile) == nil && environment.isProtectOnly
+            && !environment.isConfirmedProtectOnly(workspace: profile)
     }
 
     /// The sentence for a backup of a Jamf School login nobody has collected: no config.yaml says

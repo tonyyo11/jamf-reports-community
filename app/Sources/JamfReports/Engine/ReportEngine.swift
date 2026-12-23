@@ -135,10 +135,10 @@ struct ReportEngine: Sendable {
         // template order rather than plan order. Unknown SheetID values are skipped
         // with a warning — they are engine-team follow-ups, not fatal errors.
         BoundedFile.resetSizeRefusals()
-        // Read-only: a report never writes the pin. Without the Mac's confirmation of
-        // `profiles.protect` the workspace keeps the full workbook.
+        // Read-only: a report never writes the pin. A workspace this Mac has not accepted as
+        // Protect-only keeps the full workbook.
         let protectOnly = EnvironmentProfiles.resolve(config: config, workspace: workspaceName)
-            .isConfirmedProtectOnly(workspace: workspaceName, persist: false)
+            .showsProtectOnly(workspace: workspaceName)
         // A Protect-only workbook ignores the template, as the Jamf School one does: every tab a
         // template could name besides these reads Jamf Pro data.
         let sheetTemplate: any ReportTemplate = protectOnly
