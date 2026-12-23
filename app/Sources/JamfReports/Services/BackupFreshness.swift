@@ -67,11 +67,26 @@ enum BackupFreshness {
         }
     }
 
+    /// What a look at one workspace found.
+    enum Look: Sendable {
+        /// Nothing to say: the backups arrive, or none is promised or expected.
+        case nothing
+        /// None is kept and a run started less than `noneKeptGrace` ago: too early to say.
+        case tooEarly
+        /// `newestKept` is nil when none is kept.
+        case stale(item: AttentionItem, newestKept: Date?)
+
+        var item: AttentionItem? {
+            guard case .stale(let item, _) = self else { return nil }
+            return item
+        }
+    }
+
     /// `check` for each of `profiles`, as the background item asks it.
     static func checker(
         for profiles: [JamfCLIProfile], schedules: [Schedule]? = nil,
         tickState: @escaping () -> TickState = { TickState.load() }
-    ) -> (String, Date) -> (item: AttentionItem, newestKept: Date?)? {
+    ) -> (String, Date) -> Look {
         let logins = Logins(profiles)
         return { profile, now in
             check(
@@ -104,16 +119,15 @@ enum BackupFreshness {
     ) -> AttentionItem? {
         check(
             profile: profile, logins: logins, now: now, schedules: schedules,
-            tickState: tickState)?.item
+            tickState: tickState).item
     }
 
-    /// `item` with the date of the newest backup kept, nil when none is. Reads this Mac's own
-    /// files and the workspace's, and starts no process. A schedule for this one workspace is
-    /// judged whether or not `logins` names it.
+    /// Reads this Mac's own files and the workspace's, and starts no process. A schedule for this
+    /// one workspace is judged whether or not `logins` names it.
     static func check(
         profile: String, logins: Logins, now: Date = Date(),
         schedules: [Schedule]? = nil, tickState: TickState = TickState.load()
-    ) -> (item: AttentionItem, newestKept: Date?)? {
+    ) -> Look {
         // Hand-built schedules that cannot be read are said on the Schedules screen; the managed
         // ones are still judged here.
         let named = BackupMaintenance.backupSchedules(
@@ -122,7 +136,7 @@ enum BackupFreshness {
         guard !named.isEmpty, !logins.notJamfPro.contains(profile),
               let kept = BackupMaintenance.keptJamfProBackupDates(
                 profile: profile, now: now)
-        else { return nil }
+        else { return .nothing }
         // A workspace whose config.yaml is gone is left out of that run too, but the backups kept
         // show that it was in it.
         let inMultiRuns = logins.inMultiRuns.contains(profile)
@@ -133,7 +147,7 @@ enum BackupFreshness {
                 .flatMap(longestGapDays)
         }
         guard let everyDays = gaps.min(), expectsJamfProBackup(profile: profile) else {
-            return nil
+            return .nothing
         }
         let newest = kept.max()
         let lastStarted = covering.compactMap { $0.launchAgentLabel }
@@ -141,13 +155,13 @@ enum BackupFreshness {
             .flatMap { wasThere(profile, at: $0, now: now) ? $0 : nil }
         guard let stale = evaluate(
             newestKept: newest, lastStarted: lastStarted, everyDays: everyDays, now: now)
-        else { return nil }
+        else { return newest == nil && lastStarted != nil ? .tooEarly : .nothing }
         // The operator's no on shared storage is an answer: the old backups are meant to age.
-        guard ProBackup.currentSkipKind(profile: profile) != .declined else { return nil }
+        guard ProBackup.currentSkipKind(profile: profile) != .declined else { return .nothing }
         let item = AttentionItem(
             code: .backupStale, message: message(profile: profile, stale: stale),
             firstSeen: stale.since, lastSeen: now, count: 1, profile: profile, runLog: nil)
-        return (item, newest)
+        return .stale(item: item, newestKept: newest)
     }
 
     /// Whether `profile`'s workspace was there when a schedule started: that run could not back up

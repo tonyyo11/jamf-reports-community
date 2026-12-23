@@ -334,7 +334,7 @@ final class BackupFreshnessTests: XCTestCase {
             let started = state
             let check = BackupFreshness.checker(
                 for: logins, schedules: [schedule], tickState: { started })
-            XCTAssertEqual(logins.compactMap { check($0.name, now)?.item.message }, [])
+            XCTAssertEqual(logins.compactMap { check($0.name, now).item?.message }, [])
         }
     }
 
@@ -375,7 +375,7 @@ final class BackupFreshnessTests: XCTestCase {
             let check = BackupFreshness.checker(
                 for: [listed(workspaceName, product)], schedules: [schedule()],
                 tickState: { started })
-            return check(workspaceName, now) != nil
+            return check(workspaceName, now).item != nil
         }
         for config in [true, false] {
             if !config {
@@ -425,7 +425,28 @@ final class BackupFreshnessTests: XCTestCase {
         let check = BackupFreshness.checker(
             for: [listed(workspaceName)], schedules: [schedule(all: true)],
             tickState: { started })
-        XCTAssertNotNil(check(workspaceName, now), "the card is sent for it too")
+        XCTAssertNotNil(check(workspaceName, now).item, "the card is sent for it too")
+    }
+
+    /// With none kept, a look inside the wait after a run's start says so, and nothing else does.
+    func testALookInsideTheWaitIsTooEarly() throws {
+        func look(hours: Double) -> String {
+            var state = TickState()
+            state.lastStarted = ["com.example.backup": now.addingTimeInterval(-hours * 3600)]
+            let started = state
+            let check = BackupFreshness.checker(
+                for: [listed(workspaceName)], schedules: [schedule("Daily 02:00")],
+                tickState: { started })
+            switch check(workspaceName, now) {
+            case .nothing: return "nothing"
+            case .tooEarly: return "too early"
+            case .stale: return "stale"
+            }
+        }
+        XCTAssertEqual(look(hours: 3.9), "too early")
+        XCTAssertEqual(look(hours: 4), "stale")
+        try backup("fresh", daysAgo: 1)
+        XCTAssertEqual(look(hours: 1), "nothing")
     }
 
     /// A group filter's members are not known here, and a schedule with no label never runs.

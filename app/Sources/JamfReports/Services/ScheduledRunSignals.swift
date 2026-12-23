@@ -485,7 +485,7 @@ enum ScheduledRunSignals {
         stateRoot: URL = AppSupport.directory()
             .appendingPathComponent("stale-backups", isDirectory: true),
         now: Date = Date(),
-        check: (String, Date) -> (item: AttentionItem, newestKept: Date?)?
+        check: (String, Date) -> BackupFreshness.Look
     ) async {
         let today = SummaryJSONParser.dateFormatter.string(from: now)
         for target in notifyTargets(in: profiles.filter { !excluded.contains($0) }) { _ in false } {
@@ -493,7 +493,12 @@ enum ScheduledRunSignals {
             let file = StaleBackupMark.File(
                 url: stateRoot.appendingPathComponent(id.pathComponent, isDirectory: true))
             guard let before = file.readable(), before.lookedOn != today else { continue }
-            let found = check(target.profile, now)
+            let look = check(target.profile, now)
+            // Not looked at for today: where each day's first wake is the run itself, every look
+            // would fall inside this wait and the card would never go out.
+            if case .tooEarly = look { continue }
+            var found: (item: AttentionItem, newestKept: Date?)?
+            if case .stale(let item, let newest) = look { found = (item, newest) }
             let after = before.looked(on: today, now: now, found: found.map { $0.newestKept })
             // Before the send: a mark that cannot be kept would let every later wake send again.
             guard file.write(after), let found, after.sentFor != before.sentFor else { continue }

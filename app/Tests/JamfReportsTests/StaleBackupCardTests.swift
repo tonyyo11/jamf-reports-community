@@ -61,8 +61,29 @@ final class StaleBackupCardTests: XCTestCase {
         await ScheduledRunSignals.notifyStaleBackups(
             profiles: [workspaceName], excluding: excluding, stateRoot: cards,
             now: start.addingTimeInterval(days * day)
-        ) { _, _ in looked = true; return found }
+        ) { _, _ in
+            looked = true
+            return found.map { .stale(item: $0.item, newestKept: $0.newestKept) } ?? .nothing
+        }
         return looked
+    }
+
+    /// Where each day's first wake is the run itself, the first looks fall inside the wait after
+    /// it. None of them is that day's look, or the card would never go out.
+    func testALookThatIsTooEarlyIsNotTheDaysLook() async {
+        let missing = stale(newest: nil)
+        for (hours, look) in [
+            (0.0, BackupFreshness.Look.tooEarly), (2, .tooEarly),
+            (4, .stale(item: missing.item, newestKept: nil)),
+        ] {
+            await ScheduledRunSignals.notifyStaleBackups(
+                profiles: [workspaceName], stateRoot: cards,
+                now: start.addingTimeInterval(hours * 3600)
+            ) { _, _ in look }
+            XCTAssertEqual(WebhookCapture.posted.count, hours < 4 ? 0 : 1, "after \(hours) h")
+        }
+        let looked = await wake(4.5 / 24, finds: missing)
+        XCTAssertFalse(looked, "that one was the day's look")
     }
 
     // MARK: - Once for each stale spell
@@ -251,7 +272,7 @@ final class StaleBackupCardTests: XCTestCase {
                 profile: workspaceName, logins: .init([]), now: start, schedules: [schedule],
                 tickState: TickState())
         }
-        XCTAssertNotNil(found)
+        XCTAssertNotNil(found.item)
         XCTAssertEqual(asked.withLock { $0 }, ["control"], "the watch works, and saw nothing else")
     }
 }
