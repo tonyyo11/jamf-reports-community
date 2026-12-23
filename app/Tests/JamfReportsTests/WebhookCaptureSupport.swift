@@ -14,15 +14,23 @@ final class WebhookCapture: URLProtocol, @unchecked Sendable {
     /// The HTTP status the stand-in webhook answers with; `start()` resets it to 200.
     static func respond(with code: Int) { lock.withLock { status = code } }
 
+    nonisolated(unsafe) private static var hook: (@Sendable () -> Void)?
+
+    /// Runs `body` as each request arrives, before it is answered; `start()` takes it away.
+    static func onRequest(_ body: @escaping @Sendable () -> Void) { lock.withLock { hook = body } }
+
     /// The request bodies seen since `start()`.
     static var posted: [String] { lock.withLock { bodies } }
 
     static func start() {
-        lock.withLock { bodies = []; status = 200 }
+        lock.withLock { bodies = []; status = 200; hook = nil }
         HTTPSession.testProtocolClasses = [WebhookCapture.self]
     }
 
-    static func stop() { HTTPSession.testProtocolClasses = nil }
+    static func stop() {
+        onRequest {}
+        HTTPSession.testProtocolClasses = nil
+    }
 
     override class func canInit(with request: URLRequest) -> Bool {
         request.url?.host == captureHost
@@ -45,7 +53,7 @@ final class WebhookCapture: URLProtocol, @unchecked Sendable {
             data = collected
         }
         let body = String(decoding: data ?? Data(), as: UTF8.self)
-        Self.lock.withLock { Self.bodies.append(body) }
+        Self.lock.withLock { Self.bodies.append(body); return Self.hook }?()
         let response = HTTPURLResponse(
             url: request.url!, statusCode: Self.lock.withLock { Self.status }, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)

@@ -455,6 +455,7 @@ final class BackupFreshnessTests: XCTestCase {
                 tickState: { started })
             switch check(workspaceName, now) {
             case .nothing: return "nothing"
+            case .healthy: return "healthy"
             case .tooEarly: return "too early"
             case .stale: return "stale"
             }
@@ -462,7 +463,7 @@ final class BackupFreshnessTests: XCTestCase {
         XCTAssertEqual(look(hours: 3.9), "too early")
         XCTAssertEqual(look(hours: 4), "stale")
         try backup("fresh", daysAgo: 1)
-        XCTAssertEqual(look(hours: 1), "nothing")
+        XCTAssertEqual(look(hours: 1), "healthy")
     }
 
     /// A group filter's members are not known here, and a schedule with no label never runs.

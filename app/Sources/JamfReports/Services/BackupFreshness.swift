@@ -69,8 +69,10 @@ enum BackupFreshness {
 
     /// What a look at one workspace found.
     enum Look: Sendable {
-        /// Nothing to say: the backups arrive, or none is promised or expected.
+        /// Nothing to say: none is promised or expected, or it cannot be told.
         case nothing
+        /// The backups arrive.
+        case healthy(newestKept: Date)
         /// None is kept and a run started less than `noneKeptGrace` ago: too early to say.
         case tooEarly
         /// `newestKept` is nil when none is kept.
@@ -155,7 +157,8 @@ enum BackupFreshness {
             .flatMap { wasThere(profile, at: $0, now: now) ? $0 : nil }
         guard let stale = evaluate(
             newestKept: newest, lastStarted: lastStarted, everyDays: everyDays, now: now)
-        else { return newest == nil && lastStarted != nil ? .tooEarly : .nothing }
+        else { return newest.map { .healthy(newestKept: $0) }
+            ?? (lastStarted == nil ? .nothing : .tooEarly) }
         // The operator's no on shared storage is an answer: the old backups are meant to age.
         guard ProBackup.currentSkipKind(profile: profile) != .declined else { return .nothing }
         let item = AttentionItem(
