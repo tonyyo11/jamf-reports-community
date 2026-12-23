@@ -1070,6 +1070,21 @@ and a mark that cannot be read or written sends nothing; a card that was not del
 the next day. The look reads files only. The item speaks for this Mac's schedules only and says "this Mac": another Mac on
 the workspace judges its own, and a Mac that is off tells nobody until it wakes.
 
+**One same-day retry of a failed backup (3.0).** A fire whose backup timed out, met a locked login
+keychain or did not reach the server (`RunFailureCause.backupRetryCouldHelp`; the last from jamf-cli's
+own text, since `pro backup` in 1.40 exits 1 for that as for a rejected sign-in; a run that says both,
+or wording the app does not know, plans no retry) plans one more try an hour after the failure, on the
+local day the schedule's run started (`BackupRetry.time`, `RunProgress.scheduleStart`). The run decides it where it sends the failure
+card, so the card's "Next" line is there only when a retry is. `TickState.backupRetry[label]` keeps
+the time and the profiles that failed, and only those run (`DueRun.onlyProfiles`). It goes when the
+retry or the next fire starts, or a Run now made the backup; `backupRetriedOn` keeps a second fire on
+the same day from planning another. A retry that cannot be saved is recorded in Run History, since the
+card promised it. The state is per Mac: on a shared workspace the Mac whose run failed tries again. A
+Run now, a CLI backup and a run that is Partial plan none. A Run now that failed the same way earlier
+that day has used the day's card, so the fire's retry then runs without one. A promised retry is lost
+when the Mac stays off, or when the same run's other workspaces keep it going past midnight; the next
+scheduled day, the stale-backup item and its card cover that.
+
 **Per-device scan phase (2.8.0).** `ReportEngine+DeviceScan.runDeviceScanPhase`
 runs at the end of `collect` — after `enforceCollectVerdicts`, before
 `finalizeCollect` — for the scan tier only, and is skipped by

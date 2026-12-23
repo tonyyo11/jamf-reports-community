@@ -21,7 +21,8 @@ struct TickEnvironment: Sendable {
         ) {
             await runSchedule(
                 run.schedule, verbose: false, skipping: run.skipProfiles,
-                continuing: run.continuing)
+                continuing: run.continuing, only: run.onlyProfiles,
+                triesBackupAgain: run.mayRetryBackup)
         }
     }
     /// This Mac's own cleanup after the due runs (`perMacCleanup(now:)`), under the tick's lock.
@@ -426,8 +427,18 @@ enum TickLoop {
             // run, never after: see `TickRunner.clearRunNowMarker`.
             if runNowLabels.contains(label) { clearRunNowMarker(label) }
             let ran = await perform(run)
-            // A Run now pays no day and ends no retries.
+            // A Run now pays no day and ends no retries, but a backup it made leaves nothing for
+            // the planned retry to do.
             let scheduled = run.reason != .runNow
+            if !scheduled, ran.outcome == .ok, state.backupRetry[label] != nil {
+                state.backupRetry[label] = nil
+                do { try save(state) } catch {
+                    AppLogger.schedule.warning("""
+                        tick: \(label, privacy: .private) planned retry not dropped: \
+                        \(error.englishDescription, privacy: .private)
+                        """)
+                }
+            }
             let outcomesChanged = state.noteProfileOutcomes(
                 label, ran.profiles, considered: ran.considered, reason: run.reason)
             // A retry of some profiles still answers for all of them, one that ran none included.
@@ -464,7 +475,9 @@ enum TickLoop {
                     recordFailure(run.schedule, text.record)
                 }
             } else if scheduled {
+                state.backupRetry[label] = ran.backupRetry
                 let verdictChanged = state.noteRetry(label, couldHelp: outcome.retryCouldHelp)
+                    || ran.backupRetry != nil
                 // Best-effort: unrecorded, the hourly retries run as if a retry could help and
                 // a retry runs every profile.
                 if verdictChanged || outcomesChanged || splitChanged {
@@ -474,6 +487,15 @@ enum TickLoop {
                             tick: \(label, privacy: .private) retry verdict not recorded: \
                             \(error.englishDescription, privacy: .private)
                             """)
+                        // The failure card has promised this one.
+                        if ran.backupRetry != nil {
+                            failed = true
+                            let text = stateWriteFailure(
+                                "\(label): the second try of its backup today could not be "
+                                    + "recorded, so it will not run", error)
+                            reportTickError(text.log)
+                            recordFailure(run.schedule, text.record)
+                        }
                     }
                 }
             }

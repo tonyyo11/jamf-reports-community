@@ -211,4 +211,8 @@ counts as files in `manifest.json` like any other, and `computer-inventory-colle
 and `jamf-pro-account-preferences` lose their older-version fallback path in that backup. The
 catalog fixture moved to `commands-1.40.0.json` with the action logs slice (1,817 rows, not 1,798),
 and `CLIHelpContractTests` passes whole against it, so every command and flag the app builds
-exists in 1.40.0.
+exists in 1.40.0. `pro backup` exits 1 both when it reached no server and when the sign-in was
+refused; only its `WARNING: failed to list …` lines on stderr differ, and
+`FailureCause.unreachableServerMarkers` reads them. `BackupRetryTests` holds the lines captured from
+1.40.0: capture them again (an empty home folder, a made-up host, dummy credentials) when the floor
+moves.

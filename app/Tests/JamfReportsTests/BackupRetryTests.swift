@@ -1,0 +1,456 @@
+import XCTest
+@testable import JamfReports
+
+/// A scheduled backup that failed in a way one more try could get past is tried once more the
+/// same day, at least an hour later, by the Mac whose run failed. Never twice, and the failure
+/// card names the retry only when there is one.
+final class BackupRetryTests: XCTestCase {
+
+    nonisolated(unsafe) private var root: URL!
+    private let workspaceName = "retry"
+    private let label = "com.github.tonyyo11.jamf-reports-community.retry.backup"
+
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-backup-retry-\(UUID().uuidString)", isDirectory: true)
+        let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        let folder = workspaces.appendingPathComponent(workspaceName)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        WebhookCapture.start()
+        try "notify:\n  enabled: true\n  provider: teams\n  url: \"\(WebhookCapture.webhookURL)\"\n"
+            .write(to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+    }
+
+    override func tearDownWithError() throws {
+        WebhookCapture.stop()
+        unsetenv("JRC_TEST_WORKSPACES_ROOT")
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    private func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        Calendar.current.date(from: DateComponents(
+            year: 2026, month: 9, day: day, hour: hour, minute: minute))!
+    }
+
+    /// Weekly on Monday 7 September 2026.
+    private func backup(all: Bool = false) -> Schedule {
+        var made = Schedule(
+            name: "backup", profile: all ? "" : workspaceName, schedule: "Mon 07:00",
+            cadence: "custom", mode: .backup, next: "—", last: "—", lastStatus: .ok,
+            artifacts: [], enabled: true, launchAgentLabel: label)
+        if all { made.multiTarget = MultiTarget(scope: .all) }
+        return made
+    }
+
+    private func due(_ state: TickState, _ now: Date, all: Bool = false) -> [TickScheduler.DueRun] {
+        TickScheduler.due(schedules: [backup(all: all)], state: state, runNowLabels: [], now: now)
+    }
+
+    /// The tick's loop over whatever is due at `now`: the state it saved last.
+    private func tick(
+        _ state: TickState, _ now: Date, ends outcome: ScheduleRunOutcome
+    ) async -> (ran: [TickScheduler.Reason], state: TickState) {
+        nonisolated(unsafe) var saved = state
+        nonisolated(unsafe) var ran: [TickScheduler.Reason] = []
+        _ = await TickLoop.runDue(
+            due(state, now), state: state, runNowLabels: [], clock: { now },
+            save: { saved = $0 }, clearRunNowMarker: { _ in },
+            perform: { ran.append($0.reason); return outcome },
+            recordFailure: { _, _ in }, notifyOverdue: {})
+        return (ran, saved)
+    }
+
+    private func failed(retryAt: Date?) -> ScheduleRunOutcome {
+        var outcome = ScheduleRunOutcome(exitCode: 1, incomplete: false)
+        outcome.backupRetry = retryAt.map { BackupRetry(at: $0, profiles: [workspaceName]) }
+        return outcome
+    }
+
+    // MARK: - Which failures
+
+    func testOnlyACauseASecondTryCanGetPastIsRetried() {
+        let retried = RunFailureCause.allCases.filter {
+            RunFailureCause.backupRetryCouldHelp($0, exit: 1)
+        }
+        XCTAssertEqual(retried, [.timedOut, .keychainLocked])
+        // The exit code alone says too little: 3 is a rejected sign-in or a server not reached.
+        for exit: Int32? in [0, 1, 2, 3, 4, 5, 6, 7, 8, nil] {
+            XCTAssertFalse(
+                RunFailureCause.backupRetryCouldHelp(nil, exit: exit), "\(String(describing: exit))")
+        }
+        for exit: Int32 in [1, 3] {
+            XCTAssertTrue(
+                RunFailureCause.backupRetryCouldHelp(nil, exit: exit, serverUnreachable: true))
+        }
+        XCTAssertFalse(
+            RunFailureCause.backupRetryCouldHelp(.keychainLocked, exit: 7, serverUnreachable: true),
+            "a partial export was kept")
+    }
+
+    func testTheRetryIsAnHourAfterTheFailureAndNeverOnAnotherDay() {
+        XCTAssertEqual(
+            BackupRetry.time(failedAt: at(7, 9, 10), startedAt: at(7, 7)), at(7, 10, 10),
+            "measured from the failure: a run can take hours to time out")
+        XCTAssertNil(BackupRetry.time(failedAt: at(7, 23, 5), startedAt: at(7, 23)))
+        XCTAssertNil(BackupRetry.time(failedAt: at(8, 0, 30), startedAt: at(7, 23)))
+    }
+
+    // MARK: - Once a day
+
+    func testAFailedBackupIsTriedOnceMoreAndNeverTwice() async throws {
+        var (ran, state) = await tick(TickState(), at(7, 7), ends: failed(retryAt: at(7, 8)))
+        XCTAssertEqual(ran, [.fire])
+        XCTAssertTrue(due(state, at(7, 7, 55)).isEmpty, "not within the hour")
+
+        (ran, state) = await tick(state, at(7, 8, 5), ends: failed(retryAt: nil))
+        XCTAssertEqual(ran, [.retry])
+        for hour in [9, 12, 23] {
+            XCTAssertTrue(due(state, at(7, hour)).isEmpty, "a second retry at \(hour):00")
+        }
+        XCTAssertTrue(due(state, at(8, 7)).isEmpty, "nor the next day")
+        XCTAssertEqual(due(state, at(14, 7)).map(\.reason), [.fire], "the next fire is its own")
+    }
+
+    /// The state on disk is what a restarted background item reads: the wait survives it, and a
+    /// retry that has started is spent even when the run behind it never came back.
+    func testARestartNeitherLosesNorRepeatsTheRetry() async throws {
+        let file = root.appendingPathComponent("tick-state.json")
+        var (_, state) = await tick(TickState(), at(7, 7), ends: failed(retryAt: at(7, 8)))
+        try state.save(url: file)
+        state = TickState.load(url: file)
+        XCTAssertEqual(due(state, at(7, 8, 5)).map(\.reason), [.retry])
+
+        state.noteStarted(label, at: at(7, 8, 5), reason: .retry)
+        try state.save(url: file)
+        XCTAssertTrue(due(TickState.load(url: file), at(7, 9, 30)).isEmpty)
+    }
+
+    /// The state is this Mac's own, so on a shared workspace a Mac whose run did not fail, or that
+    /// ran none, tries nothing again.
+    func testAnotherMacOnTheWorkspaceTriesNothing() {
+        XCTAssertTrue(due(TickState(), at(7, 8, 5)).isEmpty)
+        var fine = TickState()
+        fine.noteStarted(label, at: at(7, 7), reason: .fire)
+        fine.noteSucceeded(label, startedAt: at(7, 7))
+        XCTAssertTrue(due(fine, at(7, 8, 5)).isEmpty)
+    }
+
+    func testAMissedRetryIsNotMadeUpTheNextDay() async {
+        let (_, state) = await tick(TickState(), at(7, 7), ends: failed(retryAt: at(7, 8)))
+        XCTAssertTrue(due(state, at(8, 6)).isEmpty)
+    }
+
+    /// The retry names the workspaces that failed, not the ones to leave out: one added or
+    /// excluded within the hour must not make it run any other.
+    func testARetryOfAllWorkspacesRunsOnlyTheOnesThatFailed() {
+        var state = TickState()
+        state.noteStarted(label, at: at(7, 7), reason: .fire)
+        state.backupRetry[label] = BackupRetry(at: at(7, 8), profiles: ["two"])
+        let run = due(state, at(7, 8, 5), all: true).first
+        XCTAssertEqual(run?.reason, .retry)
+        XCTAssertEqual(run?.onlyProfiles, ["two"])
+    }
+
+    /// A second fire on the day the retry ran: the clock set back, or the schedule moved later.
+    func testASecondFireOnTheSameDayPlansNoSecondRetry() async throws {
+        XCTAssertEqual(due(TickState(), at(7, 7)).first?.mayRetryBackup, true)
+        var (_, state) = await tick(TickState(), at(7, 7), ends: failed(retryAt: at(7, 8)))
+        (_, state) = await tick(state, at(7, 8, 5), ends: failed(retryAt: nil))
+        state.lastStarted[label] = at(6, 7)
+        let again = try XCTUnwrap(due(state, at(7, 7, 5)).first)
+        XCTAssertEqual(again.reason, .fire)
+        XCTAssertFalse(again.mayRetryBackup)
+        XCTAssertEqual(due(state, at(14, 7)).first?.mayRetryBackup, true, "the next week's may")
+    }
+
+    func testARunNowThatMadeTheBackupDropsThePlannedRetryAndAnyOtherKeepsIt() async {
+        let (_, planned) = await tick(TickState(), at(7, 7), ends: failed(retryAt: at(7, 8)))
+        for (outcome, stays) in [
+            (ScheduleRunOutcome(exitCode: 0, incomplete: false), false),
+            (failed(retryAt: nil), true),
+            (ScheduleRunOutcome(exitCode: 0, incomplete: false, outcome: .skipped), true),
+        ] {
+            nonisolated(unsafe) var saved = planned
+            _ = await TickLoop.runDue(
+                [TickScheduler.DueRun(schedule: backup(), reason: .runNow)], state: planned,
+                runNowLabels: [label], clock: { self.at(7, 7, 30) }, save: { saved = $0 },
+                clearRunNowMarker: { _ in }, perform: { _ in outcome },
+                recordFailure: { _, _ in }, notifyOverdue: {})
+            XCTAssertEqual(due(saved, at(7, 8, 5)).map(\.reason), stays ? [.retry] : [])
+        }
+    }
+
+    func testARunNowOnceTheRetryIsDueRunsEveryWorkspace() async throws {
+        let (_, state) = await tick(TickState(), at(7, 7), ends: failed(retryAt: at(7, 8)))
+        let run = try XCTUnwrap(TickScheduler.due(
+            schedules: [backup(all: true)], state: state, runNowLabels: [label],
+            now: at(7, 8, 5)).first)
+        XCTAssertEqual(run.reason, .retry)
+        XCTAssertNil(run.onlyProfiles)
+    }
+
+    /// The card promised it, so a retry that could not be kept is not only a log line.
+    func testARetryThatCannotBeSavedIsRecorded() async {
+        struct Full: Error {}
+        nonisolated(unsafe) var saves = 0
+        nonisolated(unsafe) var recorded: [String] = []
+        let code = await TickLoop.runDue(
+            due(TickState(), at(7, 7)), state: TickState(), runNowLabels: [],
+            clock: { self.at(7, 7) },
+            save: { _ in saves += 1; if saves > 1 { throw Full() } },
+            clearRunNowMarker: { _ in }, perform: { _ in self.failed(retryAt: self.at(7, 8)) },
+            recordFailure: { recorded.append($1) }, notifyOverdue: {})
+        XCTAssertEqual(code, 1)
+        XCTAssertEqual(recorded.filter { $0.contains("will not run") }.count, 1, "\(recorded)")
+    }
+
+    func testAStateFileWithNoRetryOrADamagedOneKeepsItsStamps() throws {
+        for extra in ["", #","backupRetry":"junk","backupRetriedOn":7"#] {
+            let text = #"{"lastStarted":{"x":"2026-09-07T07:00:00Z"}\#(extra)}"#
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            let state = try decoder.decode(TickState.self, from: Data(text.utf8))
+            XCTAssertNotNil(state.lastStarted["x"])
+            XCTAssertTrue(state.backupRetry.isEmpty && state.backupRetriedOn.isEmpty)
+        }
+    }
+
+    // MARK: - The day after a retry that worked
+
+    /// The retry's success is the schedule's result, and the failure stays as its own row.
+    func testASuccessfulRetryIsTheResultAndTheFailureStaysInRunHistory() async throws {
+        var (_, state) = await tick(TickState(), at(7, 7), ends: failed(retryAt: at(7, 8)))
+        (_, state) = await tick(
+            state, at(7, 8, 5), ends: ScheduleRunOutcome(exitCode: 0, incomplete: false))
+        XCTAssertEqual(state.lastSucceeded[label], at(7, 8, 5))
+        XCTAssertTrue(state.backupRetry.isEmpty)
+
+        let folder = try XCTUnwrap(ProfileService.workspaceURL(for: workspaceName))
+        let first = try XCTUnwrap(ScheduledRunRecorder(workspace: folder, label: label, now: at(7, 7)))
+        first.finish(outcome: .failed, exitCode: 1, failureCause: .timedOut)
+        let second = try XCTUnwrap(
+            ScheduledRunRecorder(workspace: folder, label: label, now: at(7, 8, 5)))
+        second.finish(outcome: .ok)
+        XCTAssertEqual(
+            RunHistoryService.list(profile: workspaceName).map(\.status), [.ok, .fail])
+        let status = try Data(contentsOf: folder.appendingPathComponent(
+            "automation/\(label)_status.json"))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: status) as? [String: Any])
+        XCTAssertEqual(json["success"] as? Bool, true)
+    }
+
+    func testABackupTheRetryMadeClearsTheStaleItem() throws {
+        let folder = try XCTUnwrap(ProfileService.workspaceURL(for: workspaceName))
+        try "profiles:\n  jamf_pro: \(workspaceName)\n".write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        func keep(_ name: String, _ made: Date) throws {
+            let backup = folder.appendingPathComponent("backups/\(name)")
+            try FileManager.default.createDirectory(at: backup, withIntermediateDirectories: true)
+            let stamp = ISO8601DateFormatter().string(from: made)
+            try #"{"label":"scheduled-x","created_at":"\#(stamp)","file_count":3}"#.write(
+                to: backup.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
+        }
+        func item() -> AttentionItem? {
+            BackupFreshness.item(
+                profile: workspaceName, now: at(28, 9), schedules: [backup()],
+                tickState: TickState())
+        }
+        try keep("old", at(7, 7))
+        XCTAssertNotNil(item())
+        try keep("retried", at(28, 8, 5))
+        XCTAssertNil(item())
+    }
+
+    // MARK: - The card
+
+    private func card(
+        triedAgain: Bool, error: String = "Scheduled backup timed out", sentAfter: TimeInterval = 0
+    ) async throws {
+        let config = try ConfigLoader.load(from: try XCTUnwrap(
+            ProfileService.workspaceURL(for: workspaceName)).appendingPathComponent("config.yaml"))
+        await ScheduledRunSignals.notifyScheduledRunFailure(
+            config: config, profile: workspaceName, mode: .backup,
+            errorDescription: error, recorder: nil, scheduleKey: label,
+            isTriedAgain: triedAgain, cardDay: Date.testNoon,
+            stateRoot: root.appendingPathComponent("cards"),
+            now: Date.testNoon.addingTimeInterval(sentAfter))
+    }
+
+    func testTheFirstCardNamesTheRetryAndTheRetrysSameFailureSendsNoSecondOne() async throws {
+        try await card(triedAgain: true)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertTrue(
+            WebhookCapture.posted[0].contains(ScheduledRunSignals.triedAgainFact),
+            WebhookCapture.posted[0])
+        try await card(triedAgain: false)
+        XCTAssertEqual(WebhookCapture.posted.count, 1, "the retry failed the same way")
+    }
+
+    func testACardWithNoRetryPromisesNoneAndADifferentSecondFailureIsSent() async throws {
+        try await card(triedAgain: false)
+        XCTAssertFalse(WebhookCapture.posted[0].contains("tried once more"))
+        try await card(triedAgain: false, error: "Scheduled backup failed: permission denied")
+        XCTAssertEqual(WebhookCapture.posted.count, 2)
+    }
+
+    /// A retry that ends past midnight belongs to the day its run started.
+    func testARetryThatFailsPastMidnightSendsNoSecondCard() async throws {
+        try await card(triedAgain: true)
+        try await card(triedAgain: false, sentAfter: 14 * 3600)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+    }
+
+    // MARK: - jamf-cli's own words
+
+    /// stderr lines of jamf-cli 1.40.0's `pro backup`, captured with a made-up host and login.
+    /// Each run exited 1.
+    private enum Captured {
+        static let noSuchHost = "WARNING: failed to list classic-policies: getting auth token: "
+            + #"token exchange request failed: Post "https://jamf.example.invalid/api/oauth/token": "#
+            + "dial tcp: lookup jamf.example.invalid: no such host"
+        static let refusedConnection = "WARNING: failed to list scripts: fetching page 0: "
+            + "getting auth token: token exchange request failed: "
+            + #"Post "https://127.0.0.1:9/api/oauth/token": "#
+            + "dial tcp 127.0.0.1:9: connect: connection refused"
+        static let rejectedSignIn = "WARNING: failed to list classic-policies: getting auth token: "
+            + "OAuth2 token exchange failed: invalid client credentials, "
+            + "verify your client-id and client-secret are correct"
+    }
+
+    func testJamfCLI140sLinesForAServerNotReachedAreKnownAndARejectedSignInIsNotOne() {
+        XCTAssertTrue(FailureCause.mentionsUnreachableServer(Captured.noSuchHost))
+        XCTAssertTrue(FailureCause.mentionsUnreachableServer(Captured.refusedConnection))
+        XCTAssertFalse(FailureCause.mentionsUnreachableServer(Captured.rejectedSignIn))
+    }
+
+    // MARK: - Whole runs, with a script in jamf-cli's place
+
+    /// Runs `schedule` with jamf-cli replaced by a script that says `text` and exits `code`; for
+    /// a workspace named in `fine` it writes a backup and exits 0.
+    private func run(
+        _ schedule: Schedule, says text: String, exits code: Int32, fine: String = "none",
+        mayRetry: Bool = true, only: Set<String>? = nil, startedAt: Date = Date()
+    ) async throws -> ScheduleRunOutcome {
+        let script = root.appendingPathComponent("stand-in-cli")
+        let words = root.appendingPathComponent("stand-in-says")
+        try (text + "\n").write(to: words, atomically: true, encoding: .utf8)
+        try """
+        #!/bin/sh
+        case "$*" in
+          *"-p \(fine) "*)
+            while [ $# -gt 0 ]; do [ "$1" = "--output" ] && out="$2"; shift; done
+            mkdir -p "$out"; echo "a: 1" > "$out/scripts.yaml"; exit 0;;
+        esac
+        cat "\(words.path)" >&2
+        exit \(code)
+        """.write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o700], ofItemAtPath: script.path)
+        let probe = JamfCLIInstaller.installedVersionProbe
+        JamfCLIInstaller.installedVersionProbe = { nil }
+        defer { JamfCLIInstaller.installedVersionProbe = probe }
+        return await ExecutableLocator.$standIn.withValue(script) {
+            await runSchedule(
+                schedule, verbose: false, only: only, triesBackupAgain: mayRetry,
+                startedAt: startedAt)
+        }
+    }
+
+    /// jamf-cli exits 1 both for a server it could not reach and for a rejected sign-in; its text
+    /// tells them apart, and the card promises a retry for the first only.
+    func testAServerThatWasNotReachedIsTriedAgain() async throws {
+        let before = Date()
+        let away = try await run(backup(), says: Captured.noSuchHost, exits: 1)
+        // Within an hour of midnight there is no retry to plan, and then none is promised.
+        let expected = BackupRetry.time(failedAt: Date(), startedAt: before) != nil
+        XCTAssertEqual(away.backupRetry?.profiles, expected ? [workspaceName] : nil)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertEqual(WebhookCapture.posted[0].contains("tried once more"), expected)
+    }
+
+    func testARejectedSignInWithTheSameExitCodeIsNot() async throws {
+        let refused = try await run(backup(), says: Captured.rejectedSignIn, exits: 1)
+        XCTAssertEqual(refused.exitCode, 1)
+        XCTAssertNil(refused.backupRetry)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertFalse(WebhookCapture.posted[0].contains("tried once more"))
+    }
+
+    /// A Mac that wakes: the first requests fail on the network, the rest on the credentials.
+    func testARejectedSignInAfterANetworkErrorIsNotTriedAgain() async throws {
+        let outcome = try await run(
+            backup(), says: Captured.noSuchHost + "\n" + Captured.rejectedSignIn, exits: 1)
+        XCTAssertEqual(outcome.exitCode, 1)
+        XCTAssertNil(outcome.backupRetry)
+        XCTAssertFalse(WebhookCapture.posted[0].contains("tried once more"))
+    }
+
+    /// A run of every workspace that passes midnight: a workspace that fails after it has no
+    /// "today" left, whenever its own part started.
+    func testAWorkspaceThatFailsPastMidnightIsPromisedNoRetry() async throws {
+        let yesterday = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: -1, to: Date()))
+        for all in [false, true] {
+            let outcome = try await run(
+                backup(all: all), says: Captured.noSuchHost, exits: 1, startedAt: yesterday)
+            XCTAssertNil(outcome.backupRetry, "all workspaces: \(all)")
+        }
+        XCTAssertFalse(WebhookCapture.posted.isEmpty)
+        XCTAssertFalse(WebhookCapture.posted.contains { $0.contains("tried once more") })
+    }
+
+    /// A later jamf-cli may word it differently: that costs the retry, never the alert.
+    func testWordingTheAppDoesNotKnowStillSendsTheCardAndPromisesNoRetry() async throws {
+        let outcome = try await run(
+            backup(), says: "WARNING: failed to list scripts: the server is away", exits: 1)
+        XCTAssertEqual(outcome.exitCode, 1)
+        XCTAssertNil(outcome.backupRetry)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertFalse(WebhookCapture.posted[0].contains("tried once more"))
+    }
+
+    /// A Run now, the retry itself and a CLI run pass no leave to plan one.
+    func testARunThatMayNotRetryPlansNoneAndPromisesNone() async throws {
+        let outcome = try await run(
+            backup(), says: Captured.refusedConnection, exits: 1, mayRetry: false)
+        XCTAssertNotEqual(outcome.exitCode, 0)
+        XCTAssertNil(outcome.backupRetry)
+        XCTAssertFalse(WebhookCapture.posted[0].contains("tried once more"))
+    }
+
+    private func addWorkspace(_ name: String) throws {
+        let folder = root.appendingPathComponent("Jamf-Reports/\(name)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "profiles:\n  jamf_pro: \(name)\n".write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+    }
+
+    func testARunOfEveryWorkspacePlansTheRetryForTheOnesThatFailed() async throws {
+        try addWorkspace("fine")
+        try addWorkspace("away")
+        let before = Date()
+        let outcome = try await run(
+            backup(all: true), says: Captured.refusedConnection, exits: 1, fine: "fine")
+        try XCTSkipIf(
+            BackupRetry.time(failedAt: Date(), startedAt: before) == nil, "too near midnight")
+        XCTAssertEqual(outcome.profiles.filter { $0.exitCode == 0 }.map(\.profile), ["fine"])
+        XCTAssertEqual(outcome.backupRetry?.profiles, [workspaceName, "away"])
+
+        let again = try await run(
+            backup(all: true), says: Captured.refusedConnection, exits: 1, only: ["away"])
+        XCTAssertEqual(again.profiles.map(\.profile), ["away"])
+        let gone = try await run(
+            backup(all: true), says: "not reached", exits: 1, only: ["excluded since"])
+        XCTAssertEqual(gone.outcome, .skipped)
+        XCTAssertTrue(gone.profiles.isEmpty, "none left to try again is not a run of them all")
+    }
+
+    /// With no jamf-cli to find: the run ends on an error no retry can fix.
+    func testAFailureNoRetryCanFixPlansNoneAndPromisesNone() async throws {
+        let outcome = await runSchedule(backup(), verbose: false, triesBackupAgain: true)
+        XCTAssertNotEqual(outcome.exitCode, 0)
+        XCTAssertNil(outcome.backupRetry)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertFalse(WebhookCapture.posted[0].contains("tried once more"))
+    }
+}

@@ -146,7 +146,8 @@ struct FailureCause: Codable, Equatable, Sendable {
     }
 
     /// Go's network error text, which jamf-cli passes through when no HTTP answer came back
-    /// ("dial tcp: lookup <host>: no such host").
+    /// ("dial tcp: lookup <host>: no such host"). `BackupRetryTests` pins it to lines captured
+    /// from jamf-cli 1.40.0.
     static let unreachableServerMarkers = [
         "dial tcp", "no such host", "connection refused", "network is unreachable",
         "no route to host", "TLS handshake timeout",
@@ -169,6 +170,10 @@ struct FailureCause: Codable, Equatable, Sendable {
     static func isRejectedSignIn(exitCode: Int32?, cause: Kind?) -> Bool {
         exitCode == CLIBridge.exitCodeUnauthorized && cause != .serverUnreachable
     }
+
+    /// jamf-cli's token exchange with an API client the server refuses, which names no HTTP status
+    /// ("OAuth2 token exchange failed: invalid client credentials, ...").
+    static let rejectedClientMarker = "invalid client credentials"
 
     /// True for a jamf-cli line that says the server refused the credentials (HTTP 401). A bare
     /// 401 is not enough: it can be a device ID ("device 401 not found").
@@ -363,6 +368,7 @@ final class StderrSignalWatcher: Sendable {
         var keychainLocked = false
         var auditCheckFailed = false
         var unreachableServer = false
+        var rejectedSignIn = false
     }
     private let flags = Mutex(Flags())
 
@@ -372,6 +378,11 @@ final class StderrSignalWatcher: Sendable {
     /// "All checks passed" with no check that failed to run.
     var sawNoAuditFindings: Bool { flags.withLock { $0.noAuditFindings && !$0.auditCheckFailed } }
     var sawUnreachableServer: Bool { flags.withLock { $0.unreachableServer } }
+    /// The server was not reached and never answered with a rejected sign-in: a Mac that wakes can
+    /// fail its first requests on the network and the rest on the credentials.
+    var sawOnlyUnreachableServer: Bool {
+        flags.withLock { $0.unreachableServer && !$0.rejectedSignIn }
+    }
     var sawNoDeclarationData: Bool { flags.withLock { $0.noDeclarationData } }
     var sawSoftwareUpdatePlansOff: Bool { flags.withLock { $0.softwareUpdatePlansOff } }
     /// jamf-cli's "no update data" line with no fetch warning before or after it.
@@ -411,6 +422,8 @@ final class StderrSignalWatcher: Sendable {
                 if text.hasPrefix(FailureCause.auditCheckFailedStderrPrefix),
                    text.contains("failed:") { flags.auditCheckFailed = true }
                 if FailureCause.mentionsUnreachableServer(text) { flags.unreachableServer = true }
+                if text.contains(FailureCause.rejectedClientMarker)
+                    || FailureCause.mentionsUnauthorized(text) { flags.rejectedSignIn = true }
             }
             onLine(line)
         }

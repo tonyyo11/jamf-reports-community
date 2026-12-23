@@ -70,6 +70,19 @@ enum RunFailureCause: String, Sendable, CaseIterable {
         }
     }
 
+    /// Whether trying a failed backup again later the same day could get past it: jamf-cli timed
+    /// out, the login keychain was locked, or jamf-cli's own text says the server was not reached
+    /// (`serverUnreachable`; its exit code is the same for a rejected sign-in, so the code alone
+    /// says neither). Everything else, wording this app does not know included, waits for a
+    /// person: no retry, and the card promises none. A partial export (exit 7) was kept. `exit`
+    /// is nil for a run that ended on an error, not on jamf-cli's exit code.
+    static func backupRetryCouldHelp(
+        _ cause: RunFailureCause?, exit: Int32?, serverUnreachable: Bool = false
+    ) -> Bool {
+        guard exit != CLIBridge.exitCodePartialFailure else { return false }
+        return serverUnreachable || cause == .timedOut || cause == .keychainLocked
+    }
+
     /// The sentence for a row or a banner, in the app's language: `operation` failed, and why.
     /// A permission or a timeout reads as its exit code does.
     func text(operation: String) -> String {

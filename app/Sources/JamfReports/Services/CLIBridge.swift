@@ -17,6 +17,7 @@ enum ExecutableLocator {
     static func locate(_ binary: String) -> URL? {
         #if DEBUG
         asked?(binary)
+        if binary == "jamf-cli", let standIn { return standIn }
         if binary == "jamf-cli", withholdsInstalledJamfCLI() { return nil }
         #endif
         for dir in candidatePaths {
@@ -35,6 +36,9 @@ enum ExecutableLocator {
     /// Told of every lookup in the current task, so a test can show that code which must start
     /// no process does not even ask for one.
     @TaskLocal static var asked: (@Sendable (String) -> Void)?
+
+    /// A script a test puts in jamf-cli's place, to drive a whole scheduled run.
+    @TaskLocal static var standIn: URL?
 
     /// Whether this debug run must not find the jamf-cli installed on this Mac: a test (CI has
     /// none, and a test that needs one injects a stub) and a run a harness isolated with its own
@@ -2188,6 +2192,8 @@ try await ReportEngine.inventoryCSV(
         let folder: URL?
         /// jamf-cli could not open the login keychain, which its exit code does not say.
         var keychainLocked = false
+        /// jamf-cli said the server could not be reached, and nothing about a rejected sign-in.
+        var serverUnreachable = false
         /// For a run that kept no folder and did not fail: which parts wait for an answer.
         var nothingKeptReason: String?
 
@@ -2357,6 +2363,7 @@ try await ReportEngine.inventoryCSV(
         }
         var exit: Int32
         var keychainLocked = false
+        var serverUnreachable = false
         if proSkip == nil, let jamfProProfile {
             let stderr = StderrSignalWatcher()
             do {
@@ -2374,6 +2381,7 @@ try await ReportEngine.inventoryCSV(
                 throw error
             }
             keychainLocked = exit != 0 && stderr.sawKeychainLocked
+            serverUnreachable = exit != 0 && stderr.sawOnlyUnreachableServer
             if exit == Self.exitCodeTimedOut {
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] backup stopped after the "
@@ -2406,7 +2414,9 @@ try await ReportEngine.inventoryCSV(
             guard cleared else {
                 discardStaging(validatedTemp, onLine: onLine)
                 await tightenOnSuccess(exit, profile: profile)
-                return BackupRun(exit: exit, folder: nil, keychainLocked: keychainLocked)
+                return BackupRun(
+                exit: exit, folder: nil, keychainLocked: keychainLocked,
+                serverUnreachable: serverUnreachable)
             }
         }
 
@@ -2435,6 +2445,7 @@ try await ReportEngine.inventoryCSV(
         // pruned like a partial Jamf Pro backup.
         if noJamfPro, let protectResult {
             keychainLocked = protectResult.keychainLocked
+            serverUnreachable = protectResult.serverUnreachable
             if protectResult.state == .failed {
                 exit = protectResult.exitCode ?? ReportEngine.launchFailureExitCode
             } else if protectResult.state == .partial, protectResult.exitCode != 0 {
@@ -2445,7 +2456,9 @@ try await ReportEngine.inventoryCSV(
         if proFailed, (protectResult?.objectTotal ?? 0) == 0 {
             discardStaging(validatedTemp, protect: protectResult, onLine: onLine)
             await tightenOnSuccess(exit, profile: profile)
-            return BackupRun(exit: exit, folder: nil, keychainLocked: keychainLocked)
+            return BackupRun(
+                exit: exit, folder: nil, keychainLocked: keychainLocked,
+                serverUnreachable: serverUnreachable)
         }
         // A skipped Jamf Pro part with no Jamf Protect objects leaves nothing to restore from,
         // so no folder is written; the skip line, the Partial line and the attention item above
@@ -2458,6 +2471,7 @@ try await ReportEngine.inventoryCSV(
             await tightenOnSuccess(exit, profile: profile)
             return BackupRun(
                 exit: exit, folder: nil, keychainLocked: keychainLocked,
+                serverUnreachable: serverUnreachable,
                 nothingKeptReason: Self.nothingKeptReason(pro: proSkip, protect: protectResult))
         }
 
@@ -2548,7 +2562,9 @@ try await ReportEngine.inventoryCSV(
                          text: "[error] Jamf Pro backup failed; kept the Jamf Protect part in "
                              + validatedFinal.lastPathComponent))
             await tightenOnSuccess(exit, profile: profile)
-            return BackupRun(exit: exit, folder: validatedFinal, keychainLocked: keychainLocked)
+            return BackupRun(
+            exit: exit, folder: validatedFinal, keychainLocked: keychainLocked,
+            serverUnreachable: serverUnreachable)
         }
         let protectIncomplete = protectResult?.isIncomplete == true
         onLine(.init(
@@ -2569,7 +2585,9 @@ try await ReportEngine.inventoryCSV(
                 : "[ok] backup written: \(validatedFinal.lastPathComponent)"
         ))
         await tightenOnSuccess(exit, profile: profile)
-        return BackupRun(exit: exit, folder: validatedFinal, keychainLocked: keychainLocked)
+        return BackupRun(
+            exit: exit, folder: validatedFinal, keychainLocked: keychainLocked,
+            serverUnreachable: serverUnreachable)
     }
 
     /// The failure card's sentence for a backup that kept nothing because a part waits for an

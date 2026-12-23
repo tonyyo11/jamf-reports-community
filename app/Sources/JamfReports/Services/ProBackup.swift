@@ -143,7 +143,7 @@ enum ProBackup {
     }
 
     /// The `[partial]` line that makes the run Partial (a skip is not a failure: no `[error]`,
-    /// no failure record, and backup mode never retries).
+    /// no failure record, and a skip is no failure a retry could fix).
     static func partialLine(for kind: SkipKind) -> String {
         kind == .unreadable
             ? "[partial] Jamf Pro configuration is not backed up; config.yaml could not be read"
