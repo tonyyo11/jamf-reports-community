@@ -10,7 +10,8 @@ is the short overview.
 
 A native SwiftUI app (macOS 15+) that collects data, generates reports, schedules
 unattended runs, and tracks fleet health — all from a GUI. Read these pages in this order
-(the number in a page's name is its place in the wiki, not in this list):
+(the number in a page's name is its place in the wiki, not in this list).
+Upgrading from 2.12? Read [Upgrading to 3.0](https://github.com/tonyyo11/jamf-reports-community/wiki/16-Upgrading-to-3.0) first.
 
 - [Getting Started](https://github.com/tonyyo11/jamf-reports-community/wiki/00-Getting-Started) — zero-context path to a first report
 - [Installation](https://github.com/tonyyo11/jamf-reports-community/wiki/01-Installation) — install the app and `jamf-cli`
