@@ -174,11 +174,10 @@ struct SchoolOverviewView: View {
                 let scanOff = ReportEngine.schoolScanTurnedOff(profile: profile)
                 // A list that cannot be read says nothing about hand-built schedules: not "none".
                 let stored = ScheduleStore().readLogged()
-                let hasAgent = (stored ?? []).map { $0.toSchedule() }
-                    .contains { $0.profile == profile }
                 let policy = AutomationPolicy.current()
                 let scheduled = scheduleCovered(
-                    hasAgent: hasAgent, policyIsManaged: policy.isManaged,
+                    hasAgent: hasRunnableSchedule(stored, profile: profile),
+                    policyIsManaged: policy.isManaged,
                     excluded: policy.excludedWorkspaces.contains(profile))
                 let reported = !ReportLibrary().list(profile: profile).isEmpty
                 let summaries = TrendStore.readSummaries(profile: profile)

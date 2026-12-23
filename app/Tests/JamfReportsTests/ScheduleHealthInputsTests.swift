@@ -97,6 +97,35 @@ final class ScheduleHealthInputsTests: XCTestCase {
         XCTAssertNil(inputs.first?.expectedFire)
     }
 
+    /// A stored time the app cannot parse (an imported "3× weekly · Mon 08:00") never comes due,
+    /// so it reads as failing with its reason instead of raising nothing.
+    func testAnUnreadableCadenceIsAFaultThatQuotesItSafely() {
+        let now = date(2026, 9, 7, 14, 30)
+        let stored = "3× weekly · Mon 08:00\u{1B}[31m" + String(repeating: "x", count: 100)
+        let inputs = LaunchAgentService.healthInputs(
+            schedules: [
+                schedule("com.github.tonyyo11.jamf-reports-community.alpha.x",
+                         profile: "alpha", multi: false, cadence: stored),
+                schedule("com.github.tonyyo11.jamf-reports-community.alpha.y",
+                         profile: "alpha", multi: false, cadence: "Daily 06:20"),
+            ],
+            statusProfile: nil, now: now, refusal: { _ in nil }, warning: { _ in nil })
+
+        XCTAssertEqual(inputs.map(\.runs), [false, true])
+        let issues = AutomationHealth.evaluate(inputs: Array(inputs.prefix(1)), now: now)
+        XCTAssertEqual(issues.map(\.kind), [.failing])
+        let reason = issues.first?.reason ?? ""
+        XCTAssertTrue(reason.contains("3× weekly · Mon 08:00"), reason)
+        XCTAssertTrue(reason.contains(ConfigSchema.displayText(stored)), reason)
+        XCTAssertFalse(reason.contains("\u{1B}"), reason)
+        // A schedule the product guard refuses says that instead: it is the thing to fix first.
+        let refused = LaunchAgentService.healthInputs(
+            schedules: [schedule("com.github.tonyyo11.jamf-reports-community.alpha.x",
+                                 profile: "alpha", multi: false, cadence: stored)],
+            statusProfile: nil, now: now, refusal: { _ in "no login" }, warning: { _ in nil })
+        XCTAssertEqual(refused.first?.refusal, "no login")
+    }
+
     /// A managed (multi) schedule records its status once per profile under one
     /// label. `statusProfile` must read THAT profile's own record: a fleet-wide
     /// caller takes the newest finish, but a per-profile screen must keep

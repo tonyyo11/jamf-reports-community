@@ -363,6 +363,11 @@ versions in this repository map to git tags.
 - When this Mac cannot read its record of the shared settings it accepted, the skip lines, the refused run, the note after an export and the Config Doctor row now say so. They said that a setting had changed. A setting that only waits for your Confirm is now called not confirmed, not changed.
 - On shared or synced storage where nobody has chosen whether Jamf Pro may be backed up, a scheduled backup that wrote nothing (no room for it, or the server was not reached) no longer uses up one of the three that still run. One that wrote a file there still counts, kept or not.
 - The Config screen's "saved" and "save failed" marks, and the result of Run now on the Schedules screen, are shown only for the workspace they belong to. Before, they stayed on screen after a switch to another workspace.
+- A schedule with a time the app cannot read (one imported from before 2.8, or edited by hand) is
+  now reported as failing: the app's banner names it, and Automation and the Overview say it will
+  not run on schedule. Before, it was skipped without a word.
+- The getting-started card on the Jamf Pro and Jamf School Overviews no longer ticks “Set up a
+  schedule” for a workspace whose only schedule is switched off or has a time the app cannot read.
 - The free-space check before a backup and the "Latest" tile in Backups no longer count folders that are not finished backups. They and the clean-up of old scheduled backups no longer count one whose date is still to come.
 - A server whose certificate cannot be verified is now reported as one that could not be reached, not as a rejected sign-in, so it does not send you to change credentials that are fine.
 - The line under a monthly schedule's name no longer repeats its time ("1st 06:00 at 06:00").
