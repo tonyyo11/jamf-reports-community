@@ -174,6 +174,21 @@ final class CLIBridgePartialReportTests: XCTestCase {
         }
     }
 
+    /// A sheet that fails before it adds its tab leaves nothing to keep: the run still writes no
+    /// file and is not the partial run of a kept failure tab (exit 1, not 7).
+    func testAFailedSheetThatLeavesNoTabIsNotAKeptFailureTab() async throws {
+        let config = Self.proConfig + "sheets:\n  only:\n    - Inventory Summary\n"
+        try await withWorkspace(config: config) { fixture in
+            try fixture.save("inventory-summary", "not json")
+            let lines = Lines()
+            let exit = try await CLIBridge().generate(
+                profile: fixture.profile, onLine: lines.add)
+            XCTAssertNotEqual(exit, 0, "\(lines.all)")
+            XCTAssertNotEqual(exit, CLIBridge.exitCodePartialFailure, "\(lines.all)")
+            XCTAssertEqual(fixture.workbooks.count, 0, "\(lines.all)")
+        }
+    }
+
     func testASchoolWorkbookWithNoFailedSheetStillExitsZero() async throws {
         try await withWorkspace { fixture in
             try fixture.save(SchoolFleetService.userGroupsKind, "[]")
