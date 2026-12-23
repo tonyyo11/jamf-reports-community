@@ -103,4 +103,62 @@ final class ReportUnreadInputsTests: XCTestCase {
         let page = try await html()
         for kind in kinds { assertNamed(kind, in: page) }
     }
+
+    // MARK: - Daily summaries
+
+    private let staleSentence = "7 Macs have not checked in"
+    private let gapSentence = "3 P0 security gaps"
+
+    func testAReadableNewestSummaryStatesItsFiguresAndIsNotNamed() async throws {
+        try writeSummary(day(2))
+        try writeSummary(day(0))
+        let page = try await html()
+        XCTAssertTrue(attention(page).contains(staleSentence))
+        XCTAssertTrue(attention(page).contains(gapSentence))
+        XCTAssertFalse(page.contains("daily-summaries data"))
+    }
+
+    func testAnUnreadableNewestSummaryStatesNoOlderDaysFigures() async throws {
+        try writeSummary(day(2))
+        try write("{", to: summaries.appendingPathComponent("summary_\(day(0)).json"))
+        let page = try await html()
+        assertNamed("daily-summaries", in: page)
+        XCTAssertFalse(attention(page).contains(staleSentence))
+        XCTAssertFalse(attention(page).contains(gapSentence))
+        XCTAssertTrue(page.contains("the newest daily summary could not be read"))
+        XCTAssertFalse(page.contains("a collect writes one"))
+    }
+
+    func testAnOversizedOrLinkedNewestSummaryIsNamed() async throws {
+        try writeSummary(day(2))
+        let newest = summaries.appendingPathComponent("summary_\(day(0)).json")
+        try write(String(repeating: " ", count: SummaryJSONParser.maxSummaryFileBytes + 1),
+                  to: newest)
+        assertNamed("daily-summaries", in: try await html())
+
+        try FileManager.default.removeItem(at: newest)
+        try FileManager.default.createSymbolicLink(
+            at: newest, withDestinationURL: root.appendingPathComponent("nowhere.json"))
+        assertNamed("daily-summaries", in: try await html())
+    }
+
+    func testALinkedSummariesFolderIsNotCalledNoSummaryYet() async throws {
+        let elsewhere = root.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: summaries.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: summaries, withDestinationURL: elsewhere)
+        let page = try await html()
+        assertNamed("daily-summaries", in: page)
+        XCTAssertFalse(page.contains("a collect writes one"))
+    }
+
+    /// A summary dated past tomorrow is left out on purpose, so it is not one "not read".
+    func testAFutureDatedSummaryIsNotCountedAsTheNewest() async throws {
+        try writeSummary(day(0))
+        try write("{", to: summaries.appendingPathComponent("summary_2099-01-01.json"))
+        let page = try await html()
+        XCTAssertTrue(attention(page).contains(staleSentence))
+        XCTAssertFalse(page.contains("daily-summaries data"))
+    }
 }

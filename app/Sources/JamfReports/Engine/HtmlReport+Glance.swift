@@ -81,8 +81,11 @@ extension HtmlReport {
     /// days earlier (`FleetReportEmitter.priorSummary`, the lookback the fleet report uses;
     /// the caption names the date it found). The change is worded as the Trends screen does.
     func buildAtAGlance(_ inputs: Inputs) -> Glance {
-        guard let current = inputs.summaries.last else {
-            return Glance(html: "", omission: "no daily summary yet; a collect writes one",
+        guard let current = inputs.latestSummary else {
+            let why = inputs.newestSummaryNotRead
+                ? "the newest daily summary could not be read"
+                : "no daily summary yet; a collect writes one"
+            return Glance(html: "", omission: why,
                           asOf: nil, since: nil, missing: [])
         }
         let prior = FleetReportEmitter.priorSummary(inputs.summaries, lookbackDays: 7)
@@ -141,7 +144,7 @@ extension HtmlReport {
     /// neither measured one (no snapshot, or one that could not be read): that is no figure, not
     /// "0 Macs idle".
     static func staleFigure(_ inputs: Inputs) -> (count: Int, includingBinaryMissing: Int)? {
-        if let count = inputs.summaries.last?.staleCount {
+        if let count = inputs.latestSummary?.staleCount {
             return (count, inputs.staleIncludedBinaryMissing)
         }
         return inputs.computers.isEmpty ? nil : (inputs.staleMacCount, 0)
@@ -150,7 +153,7 @@ extension HtmlReport {
     /// The rule `staleFigure` was counted under: the newest day's own when the figure is that
     /// day's count (`DailySummary.countedRule`), else the configured one the per-Mac count uses.
     static func staleFigureRule(_ inputs: Inputs, configured: StaleRule) -> StaleRule {
-        guard let latest = inputs.summaries.last, latest.staleCount != nil else {
+        guard let latest = inputs.latestSummary, latest.staleCount != nil else {
             return configured
         }
         return latest.countedRule(orElse: configured)
@@ -239,7 +242,7 @@ extension HtmlReport {
     func attentionItems(
         _ inputs: Inputs, shown: Set<SectionID>
     ) -> [(text: String, anchor: String?)] {
-        let latest = inputs.summaries.last
+        let latest = inputs.latestSummary
         let rule = config.staleRule
         var items: [(text: String, anchor: String?)] = []
         func add(_ id: SectionID, _ group: HtmlDetailGroup, _ text: String) {

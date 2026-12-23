@@ -79,7 +79,7 @@ extension HtmlReport {
                 + SecurityScoreFactor.weightText($0.weight)
         }.joined(separator: ", ")
         let compliance: String
-        switch inputs.summaries.last?.complianceIsProxy {
+        switch inputs.latestSummary?.complianceIsProxy {
         case true?:
             compliance = "The share of Macs with none of the four security controls failing. "
                 + "A proxy: no benchmark failure count is configured."

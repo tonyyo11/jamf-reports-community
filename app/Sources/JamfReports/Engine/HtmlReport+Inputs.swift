@@ -75,6 +75,10 @@ extension HtmlReport {
         var wholeFleet: SecurityFleetCounts?
         /// Oldest first, as `SummaryJSONParser.parseDirectory` returns them.
         var summaries: [DailySummary] = []
+        var newestSummaryNotRead = false
+        /// The newest day's summary, for a figure stated as current. Nil while the newest file
+        /// on disk is not read: an older day's count would pass for this one's.
+        var latestSummary: DailySummary? { newestSummaryNotRead ? nil : summaries.last }
         /// Catalog object counts, only the kinds the workspace has.
         var catalogCounts: [(label: String, count: Int)] = []
         var sources: [DataSource] = []
@@ -144,14 +148,14 @@ extension HtmlReport {
         /// summary's total last.
         var macCount: Int? {
             if let kept = scopeRun?.keptMacs { return kept }
-            return [macRows.count, totalDevices, summaries.last?.totalDevices ?? 0]
+            return [macRows.count, totalDevices, latestSummary?.totalDevices ?? 0]
                 .first { $0 > 0 }
         }
         /// The binary-missing Macs the stale figure includes. The figure is the newest summary's,
         /// so its scope decides: a whole-fleet day holds every one, a scoped day only the kept
         /// Macs', which this run can name only when it is scoped too (else none is claimed).
         var staleIncludedBinaryMissing: Int {
-            guard summaries.last?.fleetScope?.scopesMacs == true else { return binaryMissingCount }
+            guard latestSummary?.fleetScope?.scopesMacs == true else { return binaryMissingCount }
             return scopeRun?.macsScoped == true ? keptBinaryMissingCount ?? 0 : 0
         }
         /// The `computers` rows through `ManagementHealth`; nil with no snapshot.
@@ -647,8 +651,9 @@ extension HtmlReport {
             inputs.deploymentLevels = config.thresholds?.resolvedDeploymentLevels ?? .defaults
         }
         inputs.summaries = loadDailySummaries()
-        inputs.p0 = inputs.summaries.last?.actionItemsP0 ?? inputs.wholeFleet?.p0
-        if let latest = inputs.summaries.last {
+        inputs.newestSummaryNotRead = noteNewestSummary()
+        inputs.p0 = inputs.latestSummary?.actionItemsP0 ?? inputs.wholeFleet?.p0
+        if let latest = inputs.latestSummary {
             sources.append(.init(
                 label: "Daily summaries", kind: "snapshots/summaries", date: latest.parsedDate))
         }
@@ -719,6 +724,49 @@ extension HtmlReport {
         return TrendStore.resolvingStale(
             patched, rule: config.staleRule, dataDir: dataDir,
             computersMaxAgeHours: ReportConfig.cacheAgeHours(config))
+    }
+
+    /// Whether the newest daily summary on disk cannot be read, recorded as a refused snapshot
+    /// is. `loadDailySummaries` skips such a file with a log line only, which left the report
+    /// showing an older day's figures, or saying no collect had written a summary.
+    private func noteNewestSummary() -> Bool {
+        let kind = "daily-summaries"
+        func refused(_ reason: String) -> Bool {
+            BoundedFile.noteOtherRefusal(kind: kind, reason: reason)
+            return true
+        }
+        guard let (dir, root) = summariesFolder else {
+            return refused(BoundedFile.folderNotUsedReason)
+        }
+        guard let files = FileManager.snapshotFolderEntries(
+            in: dir, includingPropertiesForKeys: nil)
+        else {
+            // No folder is no summary yet; one that is there and is not listed is not read.
+            return (try? FileManager.default.attributesOfItem(atPath: dir.path)) != nil
+                && refused(BoundedFile.folderNotUsedReason)
+        }
+        // The names sort by day. One dated past tomorrow is left out of the report on purpose.
+        let limit = SummaryJSONParser.dateFormatter.string(
+            from: now.addingTimeInterval(CloudStorage.futureStampLimit))
+        let newest = files.filter {
+            CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent)
+                && $0.lastPathComponent <= "summary_\(limit).json"
+        }.max { $0.lastPathComponent < $1.lastPathComponent }
+        guard let newest else {
+            AttentionLog.noteReadable([kind])
+            return false
+        }
+        switch BoundedFile.readLoggedResult(
+            newest, limit: SummaryJSONParser.maxSummaryFileBytes, inside: root, sizeKind: kind) {
+        case .failure(.tooLarge): return true  // the reader recorded the size
+        case .failure(let failure): return refused(failure.refusalReason)
+        case .success(let data):
+            guard let day = try? SummaryJSONParser.decode(data).date,
+                  newest.lastPathComponent == "summary_\(day).json"
+            else { return refused(BoundedFile.unexpectedShapeReason) }
+            AttentionLog.noteReadable([kind])
+            return false
+        }
     }
 
     /// The catalog's object kinds, each under every spelling the report reads it by.

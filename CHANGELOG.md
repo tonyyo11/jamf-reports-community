@@ -1003,6 +1003,7 @@ versions in this repository map to git tags.
 - When restoring the default config fails on a network share that cannot refuse to replace a file, your old config.yaml stays where it was moved and the message names it. Putting it back there could have replaced a config.yaml another Mac had just written.
 - The app is more careful about names in text it stores or hands on.
 - The HTML report now names a server health, Mac section or patch title file that is dated too far ahead to trust, instead of leaving it out without a word.
+- When the newest daily summary cannot be read, the HTML report now says so and counts from the current snapshots, instead of stating an older day's stale and P0 figures or saying no collect had written a summary.
 
 ## [2.12.0] - 2026-11-23
 
