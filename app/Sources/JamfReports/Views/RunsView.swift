@@ -575,3 +575,7 @@ struct RunsView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Run History") { sortedPagePreview(RunsView(), sorts: [:]) }
+#endif
