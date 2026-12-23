@@ -233,6 +233,42 @@ final class SharedConfigPinUnsavedHoldReadersTests: XCTestCase {
         XCTAssertEqual(list.effective, [])
     }
 
+    /// A first look at a config that names no product holds none: no reader gets a default one.
+    /// The file's product applies as it does for a saved pin with none, and the look that saves
+    /// the pin takes it as a first sight, listed for review and not as a change.
+    func testAFirstLookThatSawNoProductHoldsNone() throws {
+        try writeNamingNoProduct()
+        try failTheFirstSave()
+        XCTAssertNil(SharedConfigPin.pinnedProduct(profile: profile, appSupport: appSupport))
+        XCTAssertEqual(try resolved().product, nil)
+
+        try write(redirected: false, product: "jamf_school")
+        XCTAssertNil(SharedConfigPin.pinnedProduct(profile: profile, appSupport: appSupport))
+        XCTAssertTrue(try resolved().isSchool)
+
+        try unlock()
+        let saved = check()
+        XCTAssertFalse(saved.isDrifted(.product), "\(saved.drifts.map(\.key))")
+        XCTAssertTrue(saved.review.contains { $0.key == .product })
+        XCTAssertEqual(
+            SharedConfigPin.pinnedProduct(profile: profile, appSupport: appSupport), .jamfSchool)
+    }
+
+    private func writeNamingNoProduct() throws {
+        try """
+        shared_workspace:
+          enabled: true
+        profiles:
+          platform: "\(profile)-platform"
+        """.write(to: configURL, atomically: true, encoding: .utf8)
+    }
+
+    private func resolved() throws -> EnvironmentProfiles {
+        EnvironmentProfiles.resolve(
+            config: try ConfigLoader.load(from: configURL), workspace: profile,
+            appSupport: appSupport)
+    }
+
     // MARK: - A pin that could not take a new key
 
     /// The other failed save: a pin exists and lacks a key this build learned.

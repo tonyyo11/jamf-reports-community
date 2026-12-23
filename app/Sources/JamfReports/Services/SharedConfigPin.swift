@@ -689,44 +689,29 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// replaces it.
     private static let removalMarker = Data("removal pending: this is not a pin\n".utf8)
 
-    /// Removes the pin at `url` only if it is `shown`. The file is moved aside first, so what is
-    /// compared is the very file taken away: a pin written since the preview is put back, not
-    /// deleted unread. A marker takes its place at once, so no reader finds the workspace with no
+    /// Removes the pin at `url` only if it is `shown`. The pin and a marker trade places in one
+    /// step, so what is compared is the very file taken away (a pin written since the preview is
+    /// put back, not deleted unread) and no reader finds the workspace with no
     /// pin (which reads as local, and lets values and a webhook another Mac wrote take effect)
     /// while the pin is checked, and a stop that stops half way, or whose put-back fails, still
     /// holds every value. States of the pin's name: the pin; the marker, with the pin aside; no
-    /// entry, after the aside is removed. `notPinned` for no file; `pinUnreadable` and
+    /// entry, once the marker is moved aside to be deleted. A pin saved between the last read of
+    /// the marker and that move leaves the name empty only until it is put back.
+    /// `notPinned` for no file; `pinUnreadable` and
     /// `changedSinceShown` put the pin back as it was, and `pinNotRestored` says it could not be
-    /// put back. `beforeMarker` and `whileAside` run with the pin aside, before and after the
-    /// marker is written, for a test that stands in for another process.
+    /// put back. `whileAside` runs with the pin aside and `beforeRemoval` after the marker is
+    /// read, for a test that stands in for another process.
     static func removePin(
-        at url: URL, ifEqualTo shown: SharedConfigPin, beforeMarker: () -> Void = {},
-        whileAside: (URL) -> Void = { _ in }
+        at url: URL, ifEqualTo shown: SharedConfigPin,
+        whileAside: (URL) -> Void = { _ in }, beforeRemoval: () -> Void = {}
     ) throws {
-        let aside = AtomicInstall.stagedURL(for: url)
+        let aside = keptName(for: url)
+        try AtomicInstall.write(removalMarker, to: aside, mode: 0o600, exclusive: true)
         do {
-            try FileManager.default.moveItem(at: url, to: aside)
-        } catch let error as CocoaError
-            where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
-            throw ConfirmError.notPinned
-        }
-        // A rename keeps the pin's old mtime and a sweep in another process reads that as a
-        // crash leftover; touching the aside makes it as new as it is.
-        lutimes(aside.path, nil)
-        beforeMarker()
-        do {
-            try AtomicInstall.write(removalMarker, to: url, mode: 0o600, exclusive: true)
+            try AtomicInstall.exchange(aside, url)
         } catch {
-            // A look wrote a pin in the gap (another process's pin stands until this one is put
-            // back over it), or no marker can be written: the removal does not start. The error
-            // is logged first, since a put-back that fails too throws `pinNotRestored` instead.
-            AppLogger.collect.error(
-                "SharedConfigPin: the removal marker was not written: \(error.englishDescription, privacy: .private)")
-            try putBack(aside, at: url)
-            if let cocoa = error as? CocoaError, cocoa.code == .fileWriteFileExists {
-                throw ConfirmError.changedSinceShown
-            }
-            throw error
+            drop(aside)
+            throw (error as? POSIXError)?.code == .ENOENT ? ConfirmError.notPinned : error
         }
         whileAside(aside)
         guard let taken = decoded(at: aside).pin else {
@@ -743,35 +728,95 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         let standing = bytes(at: url)
         guard standing == removalMarker else {
             if standing != nil, decoded(at: url).pin != nil {
-                try? FileManager.default.removeItem(at: aside)
+                drop(aside)
             } else {
                 try putBack(aside, at: url)
             }
             throw ConfirmError.changedSinceShown
         }
-        // A marker that cannot be removed leaves the workspace held, and the pin goes back
-        // where it was, not left under a staging name a sweep deletes.
+        beforeRemoval()
+        // Moved aside before it is deleted, so what is deleted is the entry that was read: a pin
+        // another process saved since the read above goes back. A marker that cannot be moved
+        // leaves the workspace held, and the pin goes back where it was.
+        let last = keptName(for: url)
         do {
-            try FileManager.default.removeItem(at: url)
+            try FileManager.default.moveItem(at: url, to: last)
         } catch {
+            let gone = !AtomicInstall.isEntry(url)
             try putBack(aside, at: url)
-            throw error
+            throw gone ? ConfirmError.changedSinceShown : error
         }
-        try? FileManager.default.removeItem(at: aside)
+        guard bytes(at: last) == removalMarker else {
+            if decoded(at: last).pin != nil {
+                try putBackNewer(last, orOlder: aside, at: url)
+            } else {
+                noteKept(last, ConfirmError.pinUnreadable)
+                try putBack(aside, at: url)
+            }
+            throw ConfirmError.changedSinceShown
+        }
+        drop(last)
+        drop(aside)
+    }
+
+    /// Removes a copy a finished removal needs no more, and says where one that stays is.
+    private static func drop(_ copy: URL) {
+        do { try FileManager.default.removeItem(at: copy) } catch {
+            AppLogger.collect.error(
+                "SharedConfigPin: a copy no longer needed is still at \(copy.path, privacy: .private): \(error.englishDescription, privacy: .private)")
+        }
+    }
+
+    /// Returns the pin another process saved to its place and drops the older one. When it cannot
+    /// go back the older one does, so the name does not stay empty, which reads as no pin.
+    static func putBackNewer(_ newer: URL, orOlder aside: URL, at url: URL) throws {
+        do {
+            try AtomicInstall.install(newer, at: url)
+        } catch {
+            noteKept(newer, error)
+            return try putBack(aside, at: url)
+        }
+        drop(aside)
+    }
+
+    /// No entry at the pin's name reads as no pin, which releases what the pin held: a name a
+    /// failed put-back left empty gets the marker again.
+    private static func holdEmptyName(_ url: URL) {
+        guard !AtomicInstall.isEntry(url) else { return }
+        do {
+            try AtomicInstall.write(removalMarker, to: url, mode: 0o600, exclusive: true)
+        } catch {
+            AppLogger.collect.error(
+                "SharedConfigPin: the pin's name stays empty: \(error.englishDescription, privacy: .private)")
+        }
     }
 
     /// Returns a pin taken aside to its place, over the marker or a pin a look wrote there in the
     /// meantime: the aside is the one this Mac held, and the other was built from config.yaml as
-    /// it is. A pin that cannot go back is kept under a name no staging sweep matches (`recover`
-    /// logs where) and the caller is told, not left to report the pin as unchanged. The marker
-    /// stays at the pin's name, so the workspace is held until a Confirm.
+    /// it is. A pin that cannot go back stays under `keptName`, the log says where, and the
+    /// caller is told, not left to report the pin as unchanged. The marker stays at the pin's
+    /// name, so the workspace is held until a Confirm.
     private static func putBack(_ aside: URL, at url: URL) throws {
         do {
             try AtomicInstall.install(aside, at: url)
         } catch {
-            _ = AtomicInstall.recover(aside, of: url)
+            noteKept(aside, error)
+            holdEmptyName(url)
             throw ConfirmError.pinNotRestored
         }
+    }
+
+    /// The name a pin is moved aside to: one the staging sweep never matches, from the start,
+    /// since whatever stops a pin going back can stop a rename to a kept name too. A stop that
+    /// is killed half way leaves it there, and the marker holds the workspace.
+    private static func keptName(for url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent(
+            "\(url.lastPathComponent).recovered-\(UUID().uuidString)")
+    }
+
+    private static func noteKept(_ pin: URL, _ error: any Error) {
+        AppLogger.collect.error(
+            "SharedConfigPin: a pin could not be put back; it is at \(pin.path, privacy: .private): \(error.englishDescription, privacy: .private)")
     }
 
     // MARK: - Who caused a first sight
@@ -993,7 +1038,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         }
         switch read(profile: profile, appSupport: appSupport) {
         case .absent:
-            // Nil: another process pinned first; its pin stands and this look is judged against it.
+            // Nil: a pin is on disk now, and this look is judged against it.
             return firstLook(
                 current: current, workspace: workspace, profile: profile, appSupport: appSupport,
                 persist: persist, origin: origin)
@@ -1056,7 +1101,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
 
     /// `check` for a workspace this Mac holds no pin for. The first pin is the first sight of
     /// this process: one an earlier look could not save is the one saved and compared here, so a
-    /// change made since reads as a change. Nil when another process saved a pin first.
+    /// change made since reads as a change. Nil when a pin is on disk now to judge against:
+    /// that one, or one another process saved first.
     private static func firstLook(
         current: SharedConfigPin, workspace: URL, profile: String, appSupport: URL,
         persist: Bool, origin: FirstSightOrigin?
@@ -1089,13 +1135,13 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 remember(first, why: why, profile: profile, appSupport: appSupport)
                 return notSaved(why)
             }
+            // The pin saved is the earlier look's: this one is judged against it as any pin is.
+            if earlier != nil { return nil }
         } else if let earlier {
             return notSaved(earlier.why)
         }
         return Check(workspace: workspace, pinned: first,
-                     drifts: unconfirmedDrifts(
-                        pin: first, current: current,
-                        among: diff(pinned: first, current: current)),
+                     drifts: unconfirmedDrifts(pin: first, current: current, among: []),
                      review: reviewEntries(pin: first, current: current))
     }
 
