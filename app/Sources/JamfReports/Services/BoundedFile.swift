@@ -364,6 +364,7 @@ enum BoundedFile {
     static let unexpectedShapeReason = "not in the shape the report reads"
     static let folderNotUsedReason = "its folder is a link, a plain file or cannot be listed"
     static let nullListReason = "null where a list is expected"
+    static let undatedReason = "its date cannot be trusted"
 
     /// Files a refusal of the newest snapshot of `kind` that the read itself does not carry: a
     /// kind folder the picker cannot use, or a file that is not a list of rows. `reason` is fixed

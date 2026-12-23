@@ -413,8 +413,11 @@ extension DeploymentHealth {
             AttentionLog.noteNone([kind], in: dataDir)
             return failed ? .unreadable : .notCollected
         }
-        guard let stamp = FileManager.snapshotDate(of: url, now: now),
-              let data = BoundedFile.readNewestSnapshotLogged(
+        guard let stamp = FileManager.snapshotDate(of: url, now: now) else {
+            BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.undatedReason)
+            return .unreadable
+        }
+        guard let data = BoundedFile.readNewestSnapshotLogged(
                   url, kind: [kind], inside: dataDir)
         else { return .unreadable }
         let object = try? JSONSerialization.jsonObject(with: data)

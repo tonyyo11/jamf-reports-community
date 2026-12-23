@@ -1002,6 +1002,7 @@ versions in this repository map to git tags.
 - A run that sent cards for several hundred expiring credentials at once could leave a record of them too large to read back, so all of them, and any sent before, went out again. The record now keeps the newest 200.
 - When restoring the default config fails on a network share that cannot refuse to replace a file, your old config.yaml stays where it was moved and the message names it. Putting it back there could have replaced a config.yaml another Mac had just written.
 - The app is more careful about names in text it stores or hands on.
+- The HTML report now names a server health, Mac section or patch title file that is dated too far ahead to trust, instead of leaving it out without a word.
 
 ## [2.12.0] - 2026-11-23
 

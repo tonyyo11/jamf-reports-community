@@ -441,7 +441,10 @@ struct ServerHealth: Sendable, Equatable {
         if cause?.kind == .notConfiguredOnServer { return (.notConfigured, asOf) }
         if let url = newest {
             // No trusted date, so no way to say how old the value is: not read as current.
-            guard asOf != nil else { return (.unreadable, nil) }
+            guard asOf != nil else {
+                BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.undatedReason)
+                return (.unreadable, nil)
+            }
             guard let data = BoundedFile.readNewestSnapshotLogged(
                 url, kind: [kind], inside: dataDir)
             else { return (.unreadable, asOf) }
