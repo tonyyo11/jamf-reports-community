@@ -19,10 +19,10 @@ struct JamfCLIErrorEnvelope: Decodable, Equatable, Sendable {
 /// can carry at once: a refused sign-in beats a network line, since a refusal proves the server
 /// answered. Every place that reads either signal reads it here.
 struct ConnectionSignals: Sendable, Equatable {
+    /// jamf-cli itself reports that the server refused the sign-in. Other lines carry tenant
+    /// names, so only its `Error:` and `WARNING:` lines and its error envelope count, and only in
+    /// a form a refusal takes.
     private(set) var rejectedSignIn = false
-    /// A refusal jamf-cli reports on a `WARNING:` or `Error:` line, not a word that may be part
-    /// of a name it lists: the only one sure enough to name as a run's cause.
-    private(set) var reportedRefusal = false
     private var networkLine = false
     private var noAnswerLine = false
 
@@ -33,25 +33,37 @@ struct ConnectionSignals: Sendable, Equatable {
     /// collect keeps its timeout as the cause, which the hold after two in a row counts.
     var isOutageOrNoAnswer: Bool { (networkLine || noAnswerLine) && !rejectedSignIn }
 
-    mutating func read(_ text: String) {
-        if FailureCause.mentionsRejectedSignIn(text) {
-            rejectedSignIn = true
-            if text.hasPrefix("WARNING:") || text.hasPrefix("Error:"),
-               FailureCause.mentionsRefusedCredentials(text) { reportedRefusal = true }
-        }
-        if FailureCause.mentionsUnreachableServer(text) { networkLine = true }
-        if text.contains(FailureCause.noAnswerMarker) { noAnswerLine = true }
+    /// One line jamf-cli printed.
+    mutating func read(_ line: String) {
+        note(line, ownReport: line.hasPrefix("Error:") || line.hasPrefix("WARNING:"))
     }
 
+    /// Captured output, line by line.
     func reading(_ text: String) -> ConnectionSignals {
         var signals = self
-        signals.read(text)
+        for line in text.split(whereSeparator: \.isNewline) { signals.read(String(line)) }
         return signals
     }
 
-    /// The same over a call's captured output.
+    /// jamf-cli's own error message: its envelope's, or the one error line a screen holds.
+    func reading(message: String) -> ConnectionSignals {
+        var signals = self
+        signals.note(message, ownReport: true)
+        return signals
+    }
+
+    /// A call's captured stdout: the error envelope's message when it is one, else its lines.
     func reading(_ output: Data) -> ConnectionSignals {
-        reading(String(decoding: output, as: UTF8.self))
+        guard let message = JamfCLIErrorEnvelope.parse(output)?.message else {
+            return reading(String(decoding: output, as: UTF8.self))
+        }
+        return reading(message: message)
+    }
+
+    private mutating func note(_ text: String, ownReport: Bool) {
+        if ownReport, FailureCause.mentionsRefusedCredentials(text) { rejectedSignIn = true }
+        if FailureCause.mentionsUnreachableServer(text) { networkLine = true }
+        if text.contains(FailureCause.noAnswerMarker) { noAnswerLine = true }
     }
 }
 
@@ -188,10 +200,13 @@ struct FailureCause: Codable, Equatable, Sendable {
     /// Go's network error text, which jamf-cli passes through when no HTTP answer came back
     /// ("dial tcp: lookup <host>: no such host"). `BackupRetryTests` pins it to lines captured
     /// from jamf-cli 1.40.0; "x509:" is Go's certificate error, pinned by the captures in
-    /// `RejectedSignInPrecedenceTests` and `BackupRetryTests`.
+    /// `RejectedSignInPrecedenceTests` and `BackupRetryTests`. jamf-cli says "token exchange
+    /// request failed" only when no HTTP answer came back (auth.go; a refusal says "token
+    /// exchange failed"), and Protect's SDK "requesting token:" for the same (client.go).
     static let unreachableServerMarkers = [
         "dial tcp", "no such host", "connection refused", "network is unreachable",
-        "no route to host", "TLS handshake timeout", "x509:",
+        "no route to host", "TLS handshake timeout", "x509:", "token exchange request failed",
+        "jamfprotect: authentication failed: requesting token:",
     ]
 
     /// Go's text for a request that got no answer, in jamf-cli's lines for a list that gave up and
@@ -210,16 +225,8 @@ struct FailureCause: Codable, Equatable, Sendable {
         text.contains(serverTimeoutMarker) || text.lowercased().contains(/\b(timed out|timeout)\b/)
     }
 
-    /// True for a jamf-cli line that says the server refused the sign-in: an HTTP 401, or a
-    /// token exchange that refuses the client ("invalid client credentials", `invalid_client`).
-    static func mentionsRejectedSignIn(_ text: String) -> Bool {
-        let lower = text.lowercased()
-        return mentionsUnauthorized(text) || lower.contains("invalid client")
-            || lower.contains("invalid_client")
-    }
-
-    /// The forms only a refusal takes. The bare word "unauthorized" can be in a server's own
-    /// error body, which a `WARNING:` line carries too.
+    /// The forms only a refusal takes (HTTP 401, an invalid client). The bare word
+    /// "unauthorized" is in tenant names and server bodies.
     static func mentionsRefusedCredentials(_ text: String) -> Bool {
         let lower = text.lowercased()
         return lower.contains("invalid client") || lower.contains("invalid_client")
@@ -237,13 +244,6 @@ struct FailureCause: Codable, Equatable, Sendable {
     /// reads a recorded or live exit code as a rejected sign-in.
     static func isRejectedSignIn(exitCode: Int32?, cause: Kind?) -> Bool {
         exitCode == CLIBridge.exitCodeUnauthorized && cause != .serverUnreachable
-    }
-
-    /// True for a jamf-cli line that says the server refused the credentials (HTTP 401). A bare
-    /// 401 is not enough: it can be a device ID ("device 401 not found").
-    static func mentionsUnauthorized(_ text: String) -> Bool {
-        let lower = text.lowercased()
-        return lower.contains("unauthorized") || lower.contains(/\b(http|status)[ :]*401\b/)
     }
 
     /// jamf-cli reports an unreadable `keychain:` credential as
@@ -344,7 +344,8 @@ struct FailureCause: Codable, Equatable, Sendable {
         }
         // Also before the exit-code rules: jamf-cli exits 3 when the token exchange cannot connect.
         // A successful call's own data is not an error message, so it is read on failure only.
-        let signals = exitCode == 0 ? stderrSignals : stderrSignals.reading(message)
+        let signals = exitCode == 0
+            ? stderrSignals : stderrSignals.reading(message: message)
         if signals.isOutage { return cause(.serverUnreachable) }
         if message.contains(retiredGatewayMarker) {
             return cause(.retiredGateway, hintOverride: retiredGatewayHint)

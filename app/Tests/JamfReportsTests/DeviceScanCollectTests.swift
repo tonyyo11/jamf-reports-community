@@ -379,13 +379,26 @@ final class DeviceScanCollectTests: XCTestCase {
     func testAnUnansweredProbeDoesNotExcuseACallThatWasRefused() async throws {
         try writeComputers([("1", "A", "m1", false)])
         try answer("hist-1", "", exit: Int(CLIBridge.exitCodeUnauthorized))
-        try "Error: 401 unauthorized\n".write(
+        try "Error: authentication failed (HTTP 401)\n".write(
             to: answers.appendingPathComponent("hist-1.err"), atomically: true, encoding: .utf8)
 
         let lines = try await runScan(probe: { _, _ in .unconfirmed })
 
         XCTAssertTrue(lines.contains { $0.contains("credentials rejected") }, "\(lines)")
         XCTAssertFalse(lines.contains { $0.contains("could not reach the server") }, "\(lines)")
+        let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        XCTAssertNotEqual(store.cause(for: "mdm-command-health")?.kind, .serverUnreachable)
+    }
+
+    /// The same refusal said on stdout, in the error envelope, is as much the server's answer.
+    func testAnUnansweredProbeDoesNotExcuseARefusalSaidOnStdout() async throws {
+        try writeComputers([("1", "A", "m1", false)])
+        try answer(
+            "hist-1", #"{"error":"authentication","message":"authentication failed (HTTP 401)"}"#,
+            exit: Int(CLIBridge.exitCodeUnauthorized))
+
+        _ = try await runScan(probe: { _, _ in .unconfirmed })
+
         let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
         XCTAssertNotEqual(store.cause(for: "mdm-command-health")?.kind, .serverUnreachable)
     }

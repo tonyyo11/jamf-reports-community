@@ -2499,7 +2499,7 @@ try await ReportEngine.inventoryCSV(
             }
             keychainLocked = exit != 0 && stderr.sawKeychainLocked
             outage = exit != 0 && stderr.connection.isOutageOrNoAnswer
-            refusedSignIn = exit != 0 && stderr.connection.reportedRefusal
+            refusedSignIn = exit != 0 && stderr.connection.rejectedSignIn
             if exit == Self.exitCodeTimedOut {
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] backup stopped after the "

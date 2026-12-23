@@ -160,7 +160,7 @@ extension CLIBridgeAuthGuardTests {
         let dir = try SleepingCLIStub.makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
         let stub = try failingStub(
-            in: dir, stderr: "Error: 401 unauthorized; dial tcp: lookup x: no such host", exit: 3)
+            in: dir, stderr: "Error: authentication failed (HTTP 401); dial tcp: lookup x: no such host", exit: 3)
         let probe = await CLIBridge().probeToken(
             for: "refused-probe", executable: stub, timeout: Self.patientLimit)
         guard case .status(let status) = probe else { return XCTFail("got \(probe)") }
@@ -177,6 +177,29 @@ extension CLIBridgeAuthGuardTests {
         let probe = await CLIBridge().probeToken(
             for: "certificate-probe", executable: stub, timeout: Self.patientLimit)
         guard case .serverUnreachable = probe else { return XCTFail("got \(probe)") }
+    }
+
+    private static let namedHost =
+        "Error: dial tcp: lookup unauthorized.example.com: no such host"
+
+    func test_probeToken_aHostNamedLikeARefusalIsNotReached() async throws {
+        let dir = try SleepingCLIStub.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let stub = try failingStub(in: dir, stderr: Self.namedHost, exit: 3)
+        let probe = await CLIBridge().probeToken(
+            for: "host-probe", executable: stub, timeout: Self.patientLimit)
+        guard case .serverUnreachable = probe else { return XCTFail("got \(probe)") }
+    }
+
+    func test_confirmationProbe_aHostNamedLikeARefusalIsUnconfirmed() async throws {
+        let dir = try SleepingCLIStub.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let stub = try failingStub(in: dir, stderr: Self.namedHost, exit: 3)
+
+        let result = await ReportEngine.authConfirmationProbe(timeout: Self.patientLimit)(
+            "host-probe", stub)
+
+        guard case .unconfirmed = result else { return XCTFail("got \(result)") }
     }
 
     func test_probeToken_otherFailureStaysAnInvalidToken() async throws {

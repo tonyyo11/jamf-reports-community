@@ -407,12 +407,12 @@ final class BackupRetryTests: XCTestCase {
     func testARefusedSignInIsNamedOnlyFromJamfCLIsOwnReport() {
         var named = ConnectionSignals()
         named.read(#"exported policy "Unauthorized USB""#)
-        XCTAssertFalse(named.reportedRefusal, "a name it lists is no refusal")
+        XCTAssertFalse(named.rejectedSignIn, "a name it lists is no refusal")
         named.read(
             #"WARNING: failed to list scripts: request failed (HTTP 503): {"message":"Unauthorized"}"#)
-        XCTAssertFalse(named.reportedRefusal, "what the server wrote is no refusal")
+        XCTAssertFalse(named.rejectedSignIn, "what the server wrote is no refusal")
         named.read(Captured.rejectedSignIn)
-        XCTAssertTrue(named.reportedRefusal)
+        XCTAssertTrue(named.rejectedSignIn)
 
         func cause(_ exit: Int32) -> RunFailureCause? {
             CLIBridge.BackupRun(exit: exit, folder: nil, refusedSignIn: true).cause

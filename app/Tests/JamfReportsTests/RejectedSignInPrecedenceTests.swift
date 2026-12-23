@@ -46,7 +46,7 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
         for (stderr, stdout) in [(network, refusal), (refusal, network)] {
             let cause = FailureCause.classify(
                 exitCode: 3, stdout: try envelope(stdout),
-                stderrSignals: ConnectionSignals().reading(stderr))
+                stderrSignals: ConnectionSignals().reading("Error: \(stderr)"))
 
             XCTAssertNotEqual(cause.kind, .serverUnreachable, "\(stderr) | \(stdout)")
         }
@@ -66,6 +66,67 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
             XCTAssertFalse(FailureCause.isRejectedSignIn(exitCode: exit, cause: cause.kind))
             XCTAssertEqual(FailureCause.exitCountingOutage(exit, said.reading(data)), 1)
             XCTAssertFalse(said.reading(data).rejectedSignIn)
+        }
+    }
+
+    /// jamf-cli prints tenant names on some lines; one holding the word cannot refuse a sign-in.
+    func testAPrintedNameDoesNotCancelAnOutage() {
+        for name in ["Unauthorized Access", "HTTP 401 alerts"] {
+            let said = ConnectionSignals()
+                .reading(#"  skipped override for "\#(name)": absent or not Jamf-managed"#)
+                .reading("Error: dial tcp: lookup jamf.example.com: no such host")
+
+            XCTAssertTrue(said.isOutage, name)
+        }
+    }
+
+    /// Built from jamf-cli 1.40.0's format strings (auth.go), not captured: no answer came back.
+    func testATokenExchangeWithNoAnswerIsAnOutage() throws {
+        let url = #"Post "https://jamf.example.com/api/oauth/token": "#
+        for line in [
+            "getting auth token: token exchange request failed: " + url + "EOF",
+            "getting auth token: token exchange request failed: " + url
+                + "read tcp: read: connection reset by peer",
+            "platform token exchange request failed: " + url + "unexpected EOF",
+        ] {
+            let said = ConnectionSignals().reading("Error: " + line)
+            let cause = FailureCause.classify(exitCode: 3, stdout: try envelope(line))
+
+            XCTAssertEqual(FailureCause.exitCountingOutage(3, said), 1, line)
+            XCTAssertEqual(cause.kind, .serverUnreachable, line)
+        }
+    }
+
+    /// Built from jamfprotect-go-sdk 0.4.0's format strings, not captured: no answer came back.
+    func testAProtectTokenRequestWithNoAnswerIsAnOutage() {
+        let said = ConnectionSignals().reading(
+            "Error: jamfprotect: authentication failed: requesting token: Post "
+                + "https://x.example.com/token: EOF")
+
+        XCTAssertTrue(said.isOutage)
+        XCTAssertFalse(said.rejectedSignIn)
+    }
+
+    /// Each form a refusal takes is one on its own.
+    func testEachFormOfARefusalCounts() {
+        for line in [
+            "Error: invalid client credentials", #"Error: {"error":"invalid_client"}"#,
+            "Error: authentication failed (HTTP 401)", "Error: request failed: status 401",
+        ] {
+            XCTAssertTrue(ConnectionSignals().reading(line).rejectedSignIn, line)
+        }
+        XCTAssertFalse(ConnectionSignals().reading("Error: HTTP 403").rejectedSignIn)
+    }
+
+    /// What jamf-cli prints for a refused exchange stays a refused sign-in.
+    func testARefusedExchangeStaysARefusal() throws {
+        for line in [
+            "OAuth2 token exchange failed: invalid client credentials, verify your client-id",
+            #"OAuth2 token exchange failed (HTTP 400): {"error":"invalid_client"}"#,
+        ] {
+            let cause = FailureCause.classify(exitCode: 3, stdout: try envelope(line))
+
+            XCTAssertTrue(FailureCause.isRejectedSignIn(exitCode: 3, cause: cause.kind), line)
         }
     }
 

@@ -8,7 +8,7 @@ import XCTest
 final class ProtectBackupTests: XCTestCase {
 
     private enum ProtectMode {
-        case ok, partial, partialExit1, failed, hang, empty, keychain, offline
+        case ok, partial, partialExit1, failed, hang, empty, keychain, offline, refused
     }
 
     private let connectedConfig = """
@@ -1062,6 +1062,32 @@ final class ProtectBackupTests: XCTestCase {
             }, "\(lines.texts)")
     }
 
+    /// The line stands in: Protect's own refusal ("jamfprotect: authentication failed: token
+    /// request returned <status>") is not matched yet.
+    func test_backup_aRefusedProtectSignInIsNamed() async throws {
+        let ctx = try makeContext(config: schoolConfig, protect: .refused)
+
+        let run = try await failedRun(ctx)
+
+        XCTAssertEqual(run.cause, .signInRejected)
+    }
+
+    func test_backup_aRefusedBackupSaysSoInItsLog() async throws {
+        let ctx = try makeContext(
+            config: nil, protect: .ok, proExit: 1,
+            proStderr: "Error: authentication failed (HTTP 401)")
+        let lines = Lines()
+
+        _ = try await CLIBridge().backupRun(
+            profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub
+        ) { lines.append($0) }
+
+        XCTAssertTrue(
+            lines.texts.contains {
+                $0.hasPrefix("[error]") && $0.contains("sign-in was rejected")
+            }, "\(lines.texts)")
+    }
+
     // MARK: - Permissions
 
     func test_backupKeepsCredentialFilesOwnerOnly() async throws {
@@ -1156,6 +1182,8 @@ final class ProtectBackupTests: XCTestCase {
             protectBody = "mkdir -p \"$out\"\nexit 0"
         case .keychain:
             protectBody = "echo 'Error: reading keychain item jamf-cli/x: exit status 36' >&2\nexit 1"
+        case .refused:
+            protectBody = "echo 'Error: authentication failed (HTTP 401)' >&2\nexit 1"
         case .offline:
             protectBody = "echo '\(Self.offlineLine)' >&2\nexit 3"
         }
