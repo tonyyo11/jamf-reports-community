@@ -1066,7 +1066,8 @@ reads as none kept. `ScheduledRunSignals.notifyStaleBackups` sends one webhook c
 stale spell from the background item, so it does not need the app open. `StaleBackupMark` (this Mac's
 Application Support, one per workspace) keeps the day it last looked, so it looks once a day, and the
 newest backup kept at the last card; only a newer one ends the spell. It is written before the send,
-and a mark that cannot be read or written sends nothing. The look reads files only. The item speaks for this Mac's schedules only and says "this Mac": another Mac on
+and a mark that cannot be read or written sends nothing; a card that was not delivered is tried again
+the next day. The look reads files only. The item speaks for this Mac's schedules only and says "this Mac": another Mac on
 the workspace judges its own, and a Mac that is off tells nobody until it wakes.
 
 **Per-device scan phase (2.8.0).** `ReportEngine+DeviceScan.runDeviceScanPhase`

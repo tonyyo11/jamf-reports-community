@@ -471,7 +471,7 @@ enum ScheduledRunSignals {
                 url: stateRoot.appendingPathComponent(id.pathComponent, isDirectory: true))
             guard let before = file.readable(), before.lookedOn != today else { continue }
             let found = check(target.profile, now)
-            let after = before.looked(on: today, found: found.map { $0.newestKept })
+            let after = before.looked(on: today, now: now, found: found.map { $0.newestKept })
             // Before the send: a mark that cannot be kept would let every later wake send again.
             guard file.write(after), let found, after.sentFor != before.sentFor else { continue }
             let failure = WebhookNotifier.DeliveryFailure()
@@ -488,8 +488,9 @@ enum ScheduledRunSignals {
                 return sent
             }
             guard !sent else { continue }
-            // Nothing went out, so the next wake tries again.
-            _ = file.write(before)
+            // Tried again tomorrow, not at the next wake: a webhook that took the card and
+            // answered too late would get it every five minutes, and each try reads the folder.
+            _ = file.write(StaleBackupMark(lookedOn: today, sentFor: before.sentFor))
             let message = "[warn] missing-backup notification failed for "
                 + "'\(target.profile)': " + (failure.reason ?? "unknown")
             fputs(message + "\n", stderr)

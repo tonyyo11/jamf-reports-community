@@ -15,15 +15,22 @@ final class BackupSpaceTests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
     }
 
-    private func backup(_ name: String, bytes: Int, daysAgo: Double) throws {
+    /// A finished backup the way a run leaves it; returns the size of its files.
+    @discardableResult
+    private func backup(
+        _ name: String, bytes: Int, daysAgo: Double, pro: String = "ok", manifest: Bool = true
+    ) throws -> Int64 {
         let folder = root.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        if bytes > 0 {
-            try Data(count: bytes).write(to: folder.appendingPathComponent("scripts.yaml"))
-        }
-        try FileManager.default.setAttributes(
-            [.modificationDate: Date().addingTimeInterval(-daysAgo * 86_400)],
-            ofItemAtPath: folder.path)
+        try Data(count: bytes).write(to: folder.appendingPathComponent("scripts.yaml"))
+        guard manifest else { return Int64(bytes) }
+        let made = ISO8601DateFormatter().string(
+            from: Date(timeIntervalSince1970: 1_800_000_000 - daysAgo * 86_400))
+        let text = #"{"created_at":"\#(made)","file_count":\#(bytes == 0 ? 0 : 1),"#
+            + #""products":{"pro":{"state":"\#(pro)"}}}"#
+        try text.write(
+            to: folder.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
+        return Int64(bytes + text.utf8.count)
     }
 
     private func shortfall(free: Int64?) -> BackupSpace.Shortfall? {
@@ -37,36 +44,40 @@ final class BackupSpaceTests: XCTestCase {
             .init(free: BackupSpace.margin - 1, need: BackupSpace.margin))
     }
 
-    func testTheNewestBackupWithFilesSizesTheNextOne() throws {
+    func testTheNewestBackupWithAJamfProPartSizesTheNextOne() throws {
         try backup("old", bytes: 900_000, daysAgo: 9)
-        try backup("newest", bytes: 5_000, daysAgo: 2)
+        let newest = try backup("newest", bytes: 5_000, daysAgo: 2)
         try backup("empty", bytes: 0, daysAgo: 1)
+        try backup("protect-only", bytes: 40, daysAgo: 1, pro: "skipped")
         try backup(".tmp-crashed", bytes: 700_000, daysAgo: 0)
-        XCTAssertEqual(shortfall(free: 0)?.need, BackupSpace.margin + 5_000)
-        XCTAssertNil(shortfall(free: BackupSpace.margin + 5_000))
+        XCTAssertEqual(shortfall(free: 0)?.need, BackupSpace.margin + newest)
+        XCTAssertNil(shortfall(free: BackupSpace.margin + newest))
     }
 
-    /// A newer folder that holds only Jamf Protect says nothing about a Jamf Pro backup's size.
-    func testAFolderWithNoJamfProPartDoesNotSizeTheNextOne() throws {
-        try backup("pro", bytes: 9_000, daysAgo: 5)
-        try backup("protect-only", bytes: 40, daysAgo: 1)
-        try #"{"file_count":1,"products":{"pro":{"state":"skipped"}}}"#.write(
-            to: root.appendingPathComponent("protect-only/manifest.json"),
-            atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes(
-            [.modificationDate: Date()],
-            ofItemAtPath: root.appendingPathComponent("protect-only").path)
-        XCTAssertEqual(shortfall(free: 0)?.need, BackupSpace.margin + 9_000)
+    /// A folder someone put in the shared backups folder is no backup: it must not stop this
+    /// Mac's, whatever its size.
+    func testAFolderWithNoManifestSaysNothingAboutTheSize() throws {
+        let kept = try backup("kept", bytes: 5_000, daysAgo: 2)
+        try backup("dropped here", bytes: 900_000, daysAgo: 0, manifest: false)
+        XCTAssertEqual(shortfall(free: 0)?.need, BackupSpace.margin + kept)
+    }
+
+    /// Sparse files that claim more than a size can hold end the sum, not the app.
+    func testASumOfSizesStopsAtTheLargestNumber() {
+        XCTAssertEqual(BackupSpace.sum(5, 7), 12)
+        XCTAssertEqual(BackupSpace.sum(.max, 1), .max)
+        XCTAssertEqual(BackupSpace.sum(.max / 2 + 1, .max / 2 + 1), .max)
+    }
+
+    func testASizeReadsTheSameInEveryLanguage() {
+        XCTAssertEqual(BackupSpace.text(1_200_000_000), "1.2 GB")
+        XCTAssertEqual(BackupSpace.text(100_000_000), "100 MB")
     }
 
     func testTwoBackupsOfTheSameMomentAlwaysSizeTheSame() throws {
-        for (name, bytes) in [("20260901-b", 7_000), ("20260901-a", 3_000)] {
-            try backup(name, bytes: bytes, daysAgo: 1)
-            try FileManager.default.setAttributes(
-                [.modificationDate: Date(timeIntervalSince1970: 1_780_000_000)],
-                ofItemAtPath: root.appendingPathComponent(name).path)
-        }
-        XCTAssertEqual(shortfall(free: 0)?.need, BackupSpace.margin + 7_000, "the later name")
+        let later = try backup("20260901-b", bytes: 7_000, daysAgo: 1)
+        try backup("20260901-a", bytes: 3_000, daysAgo: 1)
+        XCTAssertEqual(shortfall(free: 0)?.need, BackupSpace.margin + later, "the later name")
     }
 
     /// A figure of 0 is a share that cannot say, and never a full disk.

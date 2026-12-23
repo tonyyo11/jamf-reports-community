@@ -2840,7 +2840,7 @@ try await ReportEngine.inventoryCSV(
             guard let values = try? item.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
                   values.isRegularFile == true else { continue }
             fileCount += 1
-            sizeBytes += Int64(values.fileSize ?? 0)
+            sizeBytes = BackupSpace.sum(sizeBytes, Int64(values.fileSize ?? 0))
         }
         return (fileCount, sizeBytes)
     }

@@ -107,6 +107,37 @@ final class StaleBackupCardTests: XCTestCase {
         XCTAssertTrue(WebhookCapture.posted.isEmpty)
     }
 
+    /// A webhook that refuses the card, or takes it and answers too late, is tried once a day and
+    /// not at every wake.
+    func testACardThatWasNotDeliveredIsTriedAgainTheNextDay() async {
+        WebhookCapture.respond(with: 500)
+        await wake(0, finds: stale(newest: start))
+        let again = await wake(0.01, finds: stale(newest: start))
+        XCTAssertFalse(again)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        WebhookCapture.respond(with: 200)
+        await wake(1, finds: stale(newest: start))
+        await wake(2, finds: stale(newest: start))
+        XCTAssertEqual(WebhookCapture.posted.count, 2, "delivered, so the spell is said")
+    }
+
+    /// A card sent while this Mac's clock ran a year ahead does not mute the next year's.
+    func testAMarkFromAClockThatRanAheadDoesNotMuteLaterCards() async {
+        await wake(400, finds: stale(newest: start.addingTimeInterval(365 * day)))
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        await wake(1, finds: stale(newest: start))
+        await wake(2, finds: stale(newest: start))
+        XCTAssertEqual(WebhookCapture.posted.count, 2)
+    }
+
+    /// A look while the clock is set back finds nothing and does not forget the card already sent.
+    func testAClockSetBackForADayDoesNotSendTheSameSpellAgain() async {
+        await wake(0, finds: stale(newest: start))
+        await wake(-100, finds: nil)
+        await wake(1, finds: stale(newest: start))
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+    }
+
     // MARK: - The mark
 
     func testAMarkThatCannotBeReadSendsNothing() async throws {

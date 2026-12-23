@@ -117,7 +117,7 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
         case .backupWithoutPro(let name):
             return L("Backup \(name) has no Jamf Pro part (its Jamf Pro backup failed or was skipped), so there is nothing to compare. Choose two backups that hold a Jamf Pro backup.")
         case .notEnoughSpace(let free, let need):
-            return L("Not enough free space for a backup: \(FileDisplay.size(free)) free, about \(FileDisplay.size(need)) needed. Free up space, or remove older backups in Backups.")
+            return L("Not enough free space for a backup: \(BackupSpace.text(free)) free, about \(BackupSpace.text(need)) needed. Free up space, or remove older backups in Backups.")
         case .directoryOperationFailed:
             // Path omitted: may contain the home directory or workspace layout.
             return L("A required directory could not be created or moved — check available disk space and folder permissions.")

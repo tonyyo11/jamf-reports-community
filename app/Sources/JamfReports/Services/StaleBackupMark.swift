@@ -13,8 +13,12 @@ struct StaleBackupMark: Equatable, Sendable {
 
     /// The mark after a look on `day`. `found` is nil for a workspace that is not stale, else the
     /// newest backup it keeps.
-    func looked(on day: String, found: Date??) -> StaleBackupMark {
-        var after = StaleBackupMark(lookedOn: day, sentFor: sentFor)
+    func looked(on day: String, now: Date, found: Date??) -> StaleBackupMark {
+        // A card sent while this Mac's clock was ahead must not mute the ones after it is right.
+        // Left out of the comparison only: the clock now may be the one that is wrong.
+        let limit = Int(now.timeIntervalSince1970) + 86_400
+        let sentFor = sentFor.flatMap { $0 <= limit ? $0 : nil }
+        var after = StaleBackupMark(lookedOn: day, sentFor: self.sentFor)
         if let found {
             let newest = found.map { Int($0.timeIntervalSince1970) } ?? 0
             if sentFor.map({ newest > $0 }) ?? true { after.sentFor = newest }

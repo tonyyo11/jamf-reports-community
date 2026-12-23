@@ -350,20 +350,25 @@ enum BackupMaintenance {
         }
     }
 
-    /// When each backup in `profile`'s backups folder that holds a Jamf Pro part was made,
-    /// whichever Mac made it: a failed or skipped part, an empty folder and one with no manifest
-    /// (an interrupted run) are left out. Nil when the folder is there and cannot be listed: that
-    /// is not "none kept".
+    /// When each backup in `profile`'s backups folder that holds a Jamf Pro part was made. Nil
+    /// when the folder is there and cannot be listed: that is not "none kept".
     static func keptJamfProBackupDates(profile: String) -> [Date]? {
         guard let root = backupsRoot(for: profile) else { return [] }
-        return finishedFolders(in: root)?.compactMap { url in
+        return keptJamfProBackups(in: root)?.map(\.made)
+    }
+
+    /// The backups in `root` that hold a Jamf Pro part, whichever Mac made them: a failed or
+    /// skipped part, an empty folder and one with no manifest (an interrupted run, or a folder
+    /// someone put there) are left out. Nil when `root` cannot be listed.
+    static func keptJamfProBackups(in root: URL) -> [(url: URL, made: Date)]? {
+        finishedFolders(in: root)?.compactMap { url in
             guard let manifest = manifestObject(of: url),
                   (manifest["file_count"] as? Int) != 0,
                   BackupProductResult.pro(inManifest: manifest)?.leavesNoJamfProBackup != true
             else { return nil }
-            return BackupRecord.created(
+            return (url, BackupRecord.created(
                 manifest: (manifest["created_at"] as? String).flatMap(ISO8601Time.parse),
-                name: url.lastPathComponent, modified: mtime(url))
+                name: url.lastPathComponent, modified: mtime(url)))
         }
     }
 

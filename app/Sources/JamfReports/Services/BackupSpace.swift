@@ -17,7 +17,7 @@ enum BackupSpace {
     /// whichever Mac made it.
     static func shortfall(in backupsRoot: URL, free: (URL) -> Int64? = Self.free) -> Shortfall? {
         guard let available = free(backupsRoot) else { return nil }
-        let need = (newestKeptSize(in: backupsRoot) ?? 0) + margin
+        let need = sum(newestKeptSize(in: backupsRoot) ?? 0, margin)
         return available < need ? Shortfall(free: available, need: need) : nil
     }
 
@@ -39,17 +39,24 @@ enum BackupSpace {
         return plain.flatMap { $0 > 0 ? Int64($0) : nil }
     }
 
+    /// A sparse file can claim any size, so a sum stops at the most a size can be.
+    static func sum(_ size: Int64, _ more: Int64) -> Int64 {
+        let (sum, overflows) = size.addingReportingOverflow(more)
+        return overflows ? .max : sum
+    }
+
+    /// By the date the backup was made, then its name, so two of the same moment always give the
+    /// same answer.
     private static func newestKeptSize(in backupsRoot: URL) -> Int64? {
-        let folders = BackupMaintenance.finishedFolders(in: backupsRoot) ?? []
-        func modified(_ url: URL) -> Date {
-            (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate ?? .distantPast
-        }
-        // By folder date, then name, so two of the same moment always give the same answer.
-        return folders.filter {
-            BackupProductResult.pro(inBackup: $0)?.leavesNoJamfProBackup != true
-        }.map { (modified($0), $0.lastPathComponent, $0) }
-            .sorted { ($0.0, $0.1) > ($1.0, $1.1) }.lazy.map(\.2)
-            .map { CLIBridge.directoryStats($0) }.first { $0.fileCount > 0 }?.sizeBytes
+        (BackupMaintenance.keptJamfProBackups(in: backupsRoot) ?? [])
+            .max { ($0.made, $0.url.lastPathComponent) < ($1.made, $1.url.lastPathComponent) }
+            .map { CLIBridge.directoryStats($0.url).sizeBytes }
+    }
+
+    /// `bytes` as "1.2 GB" whatever language this Mac is set to: the sentence it goes into is
+    /// also a log line and a webhook card, which are English.
+    static func text(_ bytes: Int64) -> String {
+        bytes.formatted(
+            .byteCount(style: .file).locale(Locale(identifier: "en_US_POSIX")))
     }
 }
