@@ -483,9 +483,11 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         }
         let found = try rows("exceptions:\n"
             + exception("E-1", expires: "12/31/2026") + exception("E-2", expires: "2026-13-45")
-            + exception("E-3", expires: "2026-12-31") + exception("E-4", expires: ""))
+            + exception("E-3", expires: "2026-12-31") + exception("E-4", expires: "")
+            + exception("E-5", expires: "26-12-31"))
         XCTAssertEqual(titles(found),
-                       ["exceptions[0].expires_date", "exceptions[1].expires_date"])
+                       ["exceptions[0].expires_date", "exceptions[1].expires_date",
+                        "exceptions[4].expires_date"])
         XCTAssertEqual(found.first?.detail, "\"12/31/2026\" is not a yyyy-MM-dd date. The report "
                        + "never marks this exception expired.")
     }

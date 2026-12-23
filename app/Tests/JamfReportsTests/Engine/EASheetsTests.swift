@@ -234,6 +234,65 @@ final class EASheetsTests: XCTestCase {
         XCTAssertEqual(days, "10")
     }
 
+    // MARK: - Two-digit years
+
+    private final class Lines: @unchecked Sendable {
+        private let lock = NSLock()
+        private var items: [String] = []
+        func add(_ line: CLIBridge.LogLine) { lock.lock(); items.append(line.text); lock.unlock() }
+        var all: [String] { lock.lock(); defer { lock.unlock() }; return items }
+    }
+
+    func testADateWithATwoDigitYearStaysAsTypedWithNoDaysOrStatus() throws {
+        try results([("Mac-1", "Cert", "13/01/26"), ("Mac-2", "Cert", "01/02/26"),
+                     ("Mac-3", "Cert", "13/01/2099"), ("Mac-4", "Cert", "2099-01-13"),
+                     ("Mac-5", "Cert", "01/13/2099")])
+        var config = ReportConfig()
+        config.customEas = [CustomEAConfig(name: "Cert", column: "Cert", type: .date)]
+        let lines = Lines()
+        let workbook = Workbook()
+        let sheets = try XCTUnwrap(EASheets.load(
+            config: config, workbook: workbook, dataDir: dataDir, onLine: lines.add))
+        _ = sheets.writeAll(sheets: SheetsConfig())
+        let cells = try grid(workbook, "Cert")
+        for (mac, typed) in [("Mac-1", "13/01/26"), ("Mac-2", "01/02/26")] {
+            let found = try row(cells, mac)
+            XCTAssertEqual(found[2], typed)
+            XCTAssertEqual(found[3] ?? "", "", "no Days Until for \(typed)")
+            XCTAssertEqual(found[4] ?? "", "", "no Status for \(typed)")
+        }
+        XCTAssertEqual(try row(cells, "Mac-3")[4], "Unknown", "a day-first date is unread as before")
+        XCTAssertEqual(try row(cells, "Mac-4")[4], "OK")
+        XCTAssertEqual(try row(cells, "Mac-5")[4], "OK")
+        XCTAssertEqual(lines.all.count, 2, "\(lines.all)")
+        XCTAssertEqual(
+            lines.all.first, "[warn] 2 dates in 'Cert' have a two-digit year and were not read")
+        XCTAssertTrue(
+            lines.all.last?.hasPrefix("[warn] date field 'Cert' has 1 value") == true,
+            "13/01/2099 is the one day-first value: \(lines.all)")
+    }
+
+    func testOneTwoDigitYearIsNamedInTheSingularAndFourDigitsSayNothing() throws {
+        /// Every line the load logged, so a second warning for one value fails.
+        func warns(_ value: String, field: String = "Cert") throws -> [String] {
+            var config = ReportConfig()
+            config.customEas = [CustomEAConfig(name: field, column: field, type: .date)]
+            try results([("Mac-1", field, value)])
+            let lines = Lines()
+            _ = EASheets.load(
+                config: config, workbook: Workbook(), dataDir: dataDir, onLine: lines.add)
+            return lines.all
+        }
+        XCTAssertEqual(
+            try warns("1/2/26"), ["[warn] 1 date in 'Cert' has a two-digit year and was not read"])
+        XCTAssertEqual(try warns("2099-01-13T10:00:00Z"), [])
+        XCTAssertEqual(try warns("01/13/2099"), [])
+        XCTAssertEqual(try warns("13/01/26").count, 1, "no day-first line beside it")
+        let hostile = try warns("13/01/26", field: "Cert\n[partial] x")
+        XCTAssertEqual(hostile.count, 1)
+        XCTAssertFalse(hostile.first?.contains("\n") ?? true, "a name cannot start a log line")
+    }
+
     // MARK: - Matching
 
     func testEANameMatchesIgnoringCaseAndPadding() throws {

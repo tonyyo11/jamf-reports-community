@@ -1,0 +1,52 @@
+import XCTest
+@testable import JamfReports
+
+/// A `yyyy` formatter reads "13/01/26" as the year 13. No century is guessed: such a date is not
+/// read by either date reader.
+final class ShortYearDateTests: XCTestCase {
+
+    func testNeitherReaderTakesADateWithAShortYear() {
+        for text in ["13/01/26", "01/02/26", "1/2/26", "26-01-02", "26/1/2", "01.02.26",
+                     "01/02/026", " 01/02/26", "01/02/26 10:30", "26-01-02T10:00:00Z",
+                     "01 02 26", "01,02,26", "01 - 02 - 26", "01/02/6", "13-Jan-26", "13 January 26",
+                     "Jan 13, 26", "\u{200E}01/02/26"] {
+            XCTAssertNil(DateParser().parse(text), text)
+            XCTAssertNil(DeviceInventoryService.parseDate(text), text)
+        }
+    }
+
+    /// These stay "Unknown" in a date field: the run log does not call them two-digit years.
+    func testATimeOrAVersionIsNotCountedAsAShortYear() {
+        for text in ["10:30:45", "1.2.3", "14.6.1", "10.0.1.5"] {
+            XCTAssertFalse(DeviceInventoryService.hasShortYear(text), text)
+        }
+    }
+
+    func testAShortYearDateIsNotTakenForADayCount() {
+        let record = DeviceInventoryService.recordFromCompliance(
+            ["name": "Mac-1", "last_contact": "13 01 26"], source: "device-compliance")
+        XCTAssertNil(record.daysSinceContact)
+    }
+
+    func testAnExceptionExpiryWithAShortYearIsNotExpired() throws {
+        let config = try ConfigLoader.loadFromString("""
+        exceptions:
+          - id: "EX-1"
+            description: "d"
+            signed_off_by: "A"
+            signed_off_date: "2026-01-01"
+            expires_date: "26-01-02"
+        """)
+        let report = HtmlReport(config: config, dataDir: URL(fileURLWithPath: "/tmp/nonexistent"))
+        let html = report.buildExceptionList().html
+        XCTAssertTrue(html.contains("26-01-02"), "the date stays as typed")
+        XCTAssertFalse(html.contains("Expired"), "the year 26 is not read")
+    }
+
+    func testFourDigitYearsReadAsBefore() {
+        for text in ["2026-01-13", "2026-01-13 10:30:00", "01/13/2026", "01/13/2026 10:30",
+                     "2026-01-13T10:30:00Z", "2015-02-17T21:33:23.712Z", "0001-01-01"] {
+            XCTAssertNotNil(DateParser().parse(text), text)
+        }
+    }
+}

@@ -584,7 +584,8 @@ extension HtmlReport {
 
         let tableRows: [String] = exceptions.map { ex -> String in
             let isExpired: Bool
-            if let raw = ex.expiresDate, let date = isoDF.date(from: raw) {
+            if let raw = ex.expiresDate, !DeviceInventoryService.lacksFullYear(raw),
+               let date = isoDF.date(from: raw) {
                 isExpired = date < today
             } else {
                 isExpired = false
