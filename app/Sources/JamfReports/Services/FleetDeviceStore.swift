@@ -432,8 +432,11 @@ final class FleetDeviceStore {
     /// stamp, as `FileManager.snapshotDate` reads it.
     private nonisolated static func snapshotStamp(dataDir: URL, kinds: [String]) -> Date? {
         for kind in kinds {
-            if let folder = kindFolder(kind, in: dataDir),
-               let file = FileManager.newestJSONFile(in: folder) {
+            let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+            // A folder that cannot be read, or a newer link in it, dates nothing: an older file
+            // behind it is not what was collected.
+            if FileManager.isUnreadableSnapshotFolder(folder) { return nil }
+            if let file = FileManager.newestJSONFile(in: folder) {
                 return FileManager.snapshotDate(of: file)
             }
         }

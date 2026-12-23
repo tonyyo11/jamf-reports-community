@@ -129,6 +129,22 @@ final class DataFolderRefusalTests: XCTestCase {
         }
     }
 
+    /// The School and Mobile screens: a refused folder is lists that could not be read, not a
+    /// product that collected nothing.
+    func testARefusedDataFolderIsUnreadableToTheSchoolAndMobileScreens() throws {
+        _ = try workspace(dataDir: "/etc")
+        let school = SchoolFleetService.load(profile: profile)
+        XCTAssertTrue(school.unreadable.contains(SchoolFleetService.devicesKind))
+        XCTAssertFalse(school.nothingCollected)
+        XCTAssertNotNil(SchoolDeviceHealth(school, scanTurnedOff: false))
+        XCTAssertTrue(MobileFleetService.load(profile: profile).inventoryUnreadable)
+
+        for none in ["noworkspaceprof", "../escape"] {
+            XCTAssertTrue(SchoolFleetService.load(profile: none).nothingCollected, none)
+            XCTAssertFalse(MobileFleetService.load(profile: none).inventoryUnreadable, none)
+        }
+    }
+
     func testTheDefaultDataFolderIsNotReadAsUnreadable() throws {
         _ = try workspace(dataDir: "jamf-cli-data")
         XCTAssertFalse(PatchStatusService.load(profile: profile).summaryUnreadable)

@@ -135,14 +135,17 @@ struct PatchStatusService: Sendable {
     /// `load(profile:)` over an explicit data directory, so tests need no workspace.
     static func load(dataDir dir: URL) -> Snapshot {
         let patchDir = dir.appendingPathComponent("patch-status", isDirectory: true)
-        let failuresDir = dir.appendingPathComponent("patch-device-failures", isDirectory: true)
+        // The workbook's pick, under every name the scan is saved as.
+        let failureKinds = CoreDashboard.patchFailureKinds
 
         // As `UpdateStatusService.load(dataDir:)`: a folder that cannot be read as one is not
         // "never collected", and a planted link at the newest stamp does not let an older file
         // stand in. The summary's folder is asked as the scan's is.
         let summaryFolderUnreadable = FileManager.isUnreadableSnapshotFolder(patchDir)
-        let scanFolderUnreadable = FileManager.isUnreadableSnapshotFolder(failuresDir)
-        let failuresURL = scanFolderUnreadable ? nil : FileManager.newestJSONFile(in: failuresDir)
+        let scanFolderUnreadable = CoreDashboard.hasUnusableSnapshotFolder(
+            names: failureKinds, dataDir: dir)
+        let failuresURL = scanFolderUnreadable
+            ? nil : CoreDashboard.newestSnapshot(names: failureKinds, dataDir: dir)
         let titlesURL = summaryFolderUnreadable ? nil : FileManager.newestJSONFile(in: patchDir)
         let loaded = titlesURL.flatMap { load(from: $0, failuresURL: failuresURL) }
         var snapshot = loaded ?? .empty

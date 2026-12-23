@@ -473,8 +473,12 @@ struct MobileFleetService: Sendable {
     /// when no data is available — that's a normal state for tenants that don't
     /// manage mobile devices.
     static func load(profile: String) -> Snapshot {
-        guard let dir = (try? WorkspacePaths.dataDir(for: profile)) else {
-            return .empty
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
+            // A refused data folder is an inventory that could not be read, not one never run.
+            guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
+            var refused = Snapshot.empty
+            refused.inventoryUnreadable = true
+            return refused
         }
         return load(dataDir: dir)
     }
