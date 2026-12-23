@@ -1,32 +1,8 @@
 import Foundation
 
 extension Schedule {
-    /// Plain-language summary of this schedule's mode and cadence.
-    var plainLanguageSummary: String {
-        let cadenceSummary: String
-        if schedule.contains("Daily") {
-            cadenceSummary = L("daily")
-        } else if schedule.contains("Weekdays") {
-            cadenceSummary = L("every weekday")
-        } else if schedule.lowercased().contains("sun") ||
-                  schedule.lowercased().contains("mon") ||
-                  schedule.lowercased().contains("tue") ||
-                  schedule.lowercased().contains("wed") ||
-                  schedule.lowercased().contains("thu") ||
-                  schedule.lowercased().contains("fri") ||
-                  schedule.lowercased().contains("sat") {
-            // Check if it's multiple times per week
-            if schedule.contains("×") || schedule.contains("x") {
-                cadenceSummary = L("multiple times per week")
-            } else {
-                cadenceSummary = L("weekly")
-            }
-        } else if schedule.contains("×") || schedule.contains("x") {
-            cadenceSummary = L("multiple times per week")
-        } else {
-            cadenceSummary = schedule.lowercased()
-        }
-
+    /// Plain-language summary of this schedule's cadence and mode.
+    func plainLanguageSummary(locale: Locale = .autoupdatingCurrent) -> String {
         let modeSummary: String
         switch mode {
         case .snapshotOnly:
@@ -38,14 +14,9 @@ extension Schedule {
         case .backup:
             modeSummary = L("backs up Jamf Pro configuration objects")
         }
-
-        let time = schedule.firstMatch(of: #/\d{2}:\d{2}/#).map { String($0.0) }
-
-        // Capitalize only the first character of the cadence summary
-        let capitalizedCadence = cadenceSummary.prefix(1).uppercased() + cadenceSummary.dropFirst()
-
-        guard let time else { return L("\(capitalizedCadence) — \(modeSummary)") }
-        return L("\(capitalizedCadence) at \(time) — \(modeSummary)")
+        // A cadence shown as stored ("manual") still starts the line with a capital.
+        let cadence = ScheduleCadenceText.shown(schedule, locale: locale)
+        return L("\(cadence.prefix(1).uppercased() + cadence.dropFirst()) — \(modeSummary)")
     }
 
     /// True if this schedule predates PR-20 and should show migration nudge.

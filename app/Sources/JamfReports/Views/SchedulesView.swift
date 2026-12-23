@@ -39,15 +39,17 @@ struct SchedulesView: View {
         let scoped = profileFilter == "All"
             ? workspace.schedules
             : workspace.schedules.filter { $0.profile == profileFilter }
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return scoped }
-        return scoped.filter { schedule in
-            schedule.name.lowercased().contains(trimmed)
-                || schedule.profile.lowercased().contains(trimmed)
-                || schedule.schedule.lowercased().contains(trimmed)
-                || schedule.cadence.lowercased().contains(trimmed)
-                || schedule.mode.rawValue.lowercased().contains(trimmed)
-        }
+        return scoped.filter { Self.matches($0, trimmed) }
+    }
+
+    /// Accent- and case-blind, over the stored text and the sentence the screen shows.
+    nonisolated static func matches(_ schedule: Schedule, _ query: String) -> Bool {
+        [
+            schedule.name, schedule.profile, schedule.schedule,
+            ScheduleCadenceText.shown(schedule.schedule), schedule.cadence, schedule.mode.rawValue,
+        ].contains { $0.localizedStandardContains(query) }
     }
 
     private var sort: Binding<[TableSort<Schedule>]> {
@@ -380,7 +382,8 @@ struct SchedulesView: View {
                         .foregroundStyle(Theme.Colors.fg)
                     HStack(spacing: 4) {
                         if let s = next {
-                            Mono(text: "\(s.schedule) · \(s.mode.rawValue) · ", size: 11.5)
+                            let cadence = ScheduleCadenceText.shown(s.schedule)
+                            Mono(text: "\(cadence) · \(s.mode.rawValue) · ", size: 11.5)
                             Text(s.profile).font(Theme.Fonts.mono(11.5)).foregroundStyle(Theme.Colors.goldBright)
                         }
                     }
@@ -426,14 +429,12 @@ struct SchedulesView: View {
             ? L("Hand-built schedules are not listed") : L("No schedules enabled")
     }
 
-    nonisolated static func countdownString(now: Date, next: Date?) -> String {
+    nonisolated static func countdownString(
+        now: Date, next: Date?, locale: Locale = Localization.languageLocale
+    ) -> String {
         guard let next, next > now else { return "—" }
-        let total = Int(next.timeIntervalSince(now))
-        let days = total / 86_400
-        let hours = (total % 86_400) / 3600
-        let minutes = (total % 3600) / 60
-        if days > 0 { return String(format: "%dd %02dh %02dm", days, hours, minutes) }
-        return String(format: "%02dh %02dm", hours, minutes)
+        return ScheduleCadenceText.remaining(
+            seconds: Int(next.timeIntervalSince(now)), locale: locale)
     }
 
     nonisolated static func intervalProgress(now: Date, next: Date?, last: Date?) -> Double {
@@ -524,7 +525,7 @@ struct SchedulesView: View {
                 TableColumn("Schedule", sortUsing: token(.schedule)) { s in
                     VStack(alignment: .leading, spacing: 1) {
                         Text(s.name).font(.callout.weight(.semibold))
-                        Text(s.plainLanguageSummary)
+                        Text(s.plainLanguageSummary())
                             .font(.caption)
                             .foregroundStyle(Theme.Text.secondary)
                         if s.needsMigrationNudge {
@@ -539,7 +540,7 @@ struct SchedulesView: View {
                         }
                         Mono(text: labelText(for: s), size: 10.5)
                     }
-                    .help(Text(verbatim: "\(s.name) · \(s.plainLanguageSummary)"))
+                    .help(Text(verbatim: "\(s.name) · \(s.plainLanguageSummary())"))
                 }
                 .width(min: 160, ideal: 180)
 
@@ -1166,7 +1167,8 @@ private struct NewScheduleSheet: View {
                         Toggle(L("Enabled"), isOn: $form.enabled).labelsHidden()
                     }
 
-                    FieldHelp(text: L("Cadence preview: \(form.scheduleString)"))
+                    let cadence = ScheduleCadenceText.shown(form.scheduleString)
+                    FieldHelp(text: L("Cadence preview: \(cadence)"))
                 }
                 .padding(18)
             }

@@ -524,12 +524,14 @@ final class TableSortWiringTests: XCTestCase {
     func testTheCountdownReadsDaysHoursAndMinutesAndADashWhenNothingIsAhead() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func text(_ seconds: Double?) -> String {
-            SchedulesView.countdownString(now: now, next: seconds.map(now.addingTimeInterval))
+            SchedulesView.countdownString(
+                now: now, next: seconds.map(now.addingTimeInterval),
+                locale: Locale(identifier: "en"))
         }
         let day: Double = 86_400, hour: Double = 3_600, minute: Double = 60
-        XCTAssertEqual(text(2 * day + 3 * hour + 5 * minute), "2d 03h 05m")
-        XCTAssertEqual(text(3 * hour + 5 * minute), "03h 05m")
-        XCTAssertEqual(text(59), "00h 00m")
+        XCTAssertEqual(text(2 * day + 3 * hour + 5 * minute), "2d 3h 5m")
+        XCTAssertEqual(text(3 * hour + 5 * minute), "3h 5m")
+        XCTAssertEqual(text(59), "0m")
         XCTAssertEqual(text(0), "—", "due now is not ahead")
         XCTAssertEqual(text(-60), "—")
         XCTAssertEqual(text(nil), "—")
