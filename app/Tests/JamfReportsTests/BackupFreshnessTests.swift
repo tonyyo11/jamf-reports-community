@@ -250,6 +250,17 @@ final class BackupFreshnessTests: XCTestCase {
         XCTAssertNil(item([schedule()]))
     }
 
+    /// Turning Jamf Pro backups off on shared storage is an answer, not a backup that is missing;
+    /// not having answered yet still leaves the workspace without one.
+    func testBackupsTurnedOffOnSharedStorageAreNotMissing() throws {
+        try backup("old", daysAgo: 30)
+        let shared = "shared_workspace:\n  enabled: true\nprofiles:\n  jamf_pro: \(workspaceName)\n"
+        try writeConfig(shared + "backup:\n  pro_on_synced_storage: false\n")
+        XCTAssertNil(item([schedule()]))
+        try writeConfig(shared)
+        XCTAssertNotNil(item([schedule()]))
+    }
+
     func testAConfigThatDoesNotReadRaisesNothing() throws {
         try backup("old", daysAgo: 30)
         try writeConfig("profiles: [this, is, not, a, mapping\n")

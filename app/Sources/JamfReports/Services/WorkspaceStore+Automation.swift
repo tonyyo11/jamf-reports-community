@@ -868,8 +868,9 @@ extension WorkspaceStore {
         // shown whichever workspace is open, named, since nothing else would point at it.
         let others = profiles.map(\.name).filter { $0 != profile }
         let attention = await Task.detached(priority: .utility) {
-            // Backups kept in the folder are read at each refresh: no run raises this item.
-            let stale = BackupFreshness.item(profile: profile).map { [$0] } ?? []
+            // Read from the backups kept, at each refresh: no run raises this item. For every
+            // workspace, each named in its sentence, since one schedule can cover them all.
+            let stale = ([profile] + others).compactMap { BackupFreshness.item(profile: $0) }
             return AttentionLog.openItems(profile: profile) + stale + others.flatMap { other in
                 AttentionLog.openItems(profile: other)
                     .filter { $0.code == .jamfCLIProfileMissing }

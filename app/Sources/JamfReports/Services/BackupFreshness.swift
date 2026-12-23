@@ -11,7 +11,8 @@ enum BackupFreshness {
         let ageDays: Int?
         /// The schedule's own longest gap between two backups, in days.
         let everyDays: Int
-        /// When it became stale: the same instant on every evaluation, so a dismissal holds.
+        /// When it became stale, which a dismissal is tied to: fixed for a backup that ages;
+        /// with none kept, each run that keeps nothing again is a new one.
         let since: Date
     }
 
@@ -79,6 +80,8 @@ enum BackupFreshness {
         guard let stale = evaluate(
             newestKept: newest, lastStarted: lastStarted, everyDays: everyDays, now: now)
         else { return nil }
+        // The operator's no on shared storage is an answer: the old backups are meant to age.
+        guard ProBackup.currentSkipKind(profile: profile) != .declined else { return nil }
         return AttentionItem(
             code: .backupStale, message: message(profile: profile, stale: stale),
             firstSeen: stale.since, lastSeen: now, count: 1, profile: profile, runLog: nil)
