@@ -63,6 +63,18 @@ struct JamfReportsCLI: AsyncParsableCommand {
         return subcommandNames.contains(firstArgument) && firstArgument != "verify"
     }
 
+    /// The start-up both CLI paths share, `runIncludedCLI` and `schedules add` (which saves a
+    /// schedule after the first bootstrap ran): import the old schedule agents and register the
+    /// background item. A run a harness has isolated with its own root does neither, so no row
+    /// of the journey table unloads the developer's agents or reaches Login Items.
+    static func bootstrapTicker(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        bootstrap: () -> Void = { WorkspaceStore.bootstrapTickerHeadless() }
+    ) {
+        guard !WorkspaceRootStore.isIsolatedTestRun(environment: environment) else { return }
+        bootstrap()
+    }
+
     /// The root-guard message for euid 0, nil otherwise or when `argv[1]` is help or version.
     /// Stays English: it is CLI output, outside the catalog.
     static func rootRefusal(effectiveUID: uid_t, arguments: [String]) -> String? {

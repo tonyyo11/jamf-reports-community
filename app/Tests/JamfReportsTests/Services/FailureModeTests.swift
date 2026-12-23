@@ -41,6 +41,20 @@ final class FailureModeTests: XCTestCase {
         XCTAssertNil(result, "Locating an absent binary must return nil")
     }
 
+    /// The jamf-cli installed on this Mac is withheld from a test and from a harness run that has
+    /// its own root; a release-style run (no test variable, no XCTest) finds it.
+    func testTheInstalledJamfCLIIsWithheldFromTestsAndIsolatedRunsOnly() {
+        XCTAssertTrue(
+            ExecutableLocator.withholdsInstalledJamfCLI(environment: [:], underXCTest: true))
+        XCTAssertTrue(ExecutableLocator.withholdsInstalledJamfCLI(
+            environment: ["JRC_TEST_WORKSPACES_ROOT": "/row"], underXCTest: false))
+        XCTAssertFalse(
+            ExecutableLocator.withholdsInstalledJamfCLI(environment: [:], underXCTest: false))
+        XCTAssertFalse(ExecutableLocator.withholdsInstalledJamfCLI(
+            environment: ["JRC_TEST_WORKSPACES_ROOT": "", "JRC_WORKSPACES_ROOT": "/x"],
+            underXCTest: false))
+    }
+
     func testLocateKnownSystemBinarySucceeds() {
         // /bin/sh is guaranteed on every macOS system.
         let result = ExecutableLocator.locate("sh")

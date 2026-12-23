@@ -181,7 +181,7 @@ struct Schedules: AsyncParsableCommand {
             // The launch-time bootstrap ran before this record existed, so on
             // a zero-schedule host the ticker isn't registered yet; this call
             // is idempotent and picks it up now instead of the next launch.
-            WorkspaceStore.bootstrapTickerHeadless()
+            JamfReportsCLI.bootstrapTicker()
             print("saved \(record.label)")
             Schedules.reportSetAside(aside)
             let status = LoginItemsCall.run { SMAppServiceRegistrar().status }
