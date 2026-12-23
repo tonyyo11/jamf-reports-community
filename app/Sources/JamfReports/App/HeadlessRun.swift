@@ -534,9 +534,7 @@ private func scheduledRunSingleBody(
         let backupDetected = ProfileProductType.detect(from: routingConfig, profile: profile)
         let environment = EnvironmentProfiles.resolve(config: routingConfig, workspace: profile)
         let protectOnly = environment.isConfirmedProtectOnly(workspace: profile)
-        // A refused block is named by the backup itself; this warning is about confirmation.
-        if environment.isProtectOnly, !protectOnly,
-           environment.refusal(workspace: profile) == nil {
+        if environment.isProtectOnly, !protectOnly {
             let warning = "[warn] profiles.protect for '\(profile)' was changed in the shared "
                 + "config.yaml and is not confirmed on this Mac (Config Doctor); the backup is "
                 + "refused until it is"

@@ -345,6 +345,7 @@ versions in this repository map to git tags.
 - A date custom EA whose values look day-first ("13/02/2026") now gets one warning in the run log naming the field: the app reads slash dates month-first, so such values are dropped and others may be read as a different day. Nothing in the reports changes.
 - An exception whose `expires_date` cannot be read, for example "26-12-31" or "12/31/2026", is now marked "Not valid" in the HTML report instead of looking in force, and Config Doctor names the exception and the date. Write it as yyyy-MM-dd.
 - A `profiles:` block the app refuses no longer counts as a Protect-only workspace: its reports keep every section and the run log says why, and its scheduled backup now fails and names the reason, where it was skipped.
+- A `profiles:` block the app refuses no longer counts as a Protect-only workspace: its reports keep every section and the run log says why. Its scheduled runs are skipped with that reason, as before.
 - The backup warnings and the example config now say that a Jamf Pro backup made with jamf-cli 1.40.0 or later also holds the action log, with names.
 
 ### Removed
