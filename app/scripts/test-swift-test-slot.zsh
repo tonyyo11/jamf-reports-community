@@ -20,7 +20,7 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 export JRC_SWIFT_SLOT_DIR="${tmp}/slots"
-unset JRC_SWIFT_SLOTS JRC_SWIFT_SLOT_HELD
+unset JRC_SWIFT_SLOTS JRC_SWIFT_SLOT_HELD JRC_SWIFT_SLOT_PID
 
 # Two scratch checkouts: each is a git repo with an app/ folder.
 for r in a b c; do
@@ -117,7 +117,7 @@ bounded() {
     my $pid = fork;
     if (!$pid) { setpgrp(0, 0); exec @ARGV; exit 127 }
     $SIG{ALRM} = sub { kill "KILL", -$pid; exit 142 };
-    alarm 20; waitpid($pid, 0); my $st = $?;
+    alarm($ENV{BOUND} || 20); waitpid($pid, 0); my $st = $?;
     exit($st & 127 ? 128 + ($st & 127) : $st >> 8)' "$@" 2>&1)
 }
 bounded a /bin/sh -c 'kill -KILL $$' >/dev/null
@@ -152,6 +152,86 @@ expect "a marker without a held lock takes the locks again" 0 \
   "$(print -r -- "${stale}" | grep -c 'running inside the slot its parent holds')"
 expect "a marker without a held lock still runs its command" "0 1" \
   "${stale_rc} $(print -r -- "${stale}" | grep -c '^ran-stale$')"
+
+# A leftover marker while another run holds checkout a's lock: the run queues behind the holder
+# instead of running beside it. No fixed wait: the loop ends when the run has either run its command
+# or joined the lock's queue (the status line lists more than the holder's one pid), and a run that
+# did neither leaves "?" and fails. Sets queued="<ran early> <ran at all> <ran in parent's slot>".
+leftover_run_queues() {
+  local marker_pid="$1" word="$2" holder holder_pid="" early="?" run line out="${tmp}/$2.out"
+  (cd "${tmp}/a" && zsh "${SCRIPT}" --slots 2 -- sleep 600) &
+  holder=$!
+  for _ in {1..60}; do
+    holder_pid="$(cd "${tmp}/a" && zsh "${SCRIPT}" --slots 2 --status 2>&1 |
+      sed -n 's/^checkout a (this checkout): held by pid \([0-9][0-9]*\)$/\1/p')"
+    [[ -n "${holder_pid}" ]] && break
+    sleep 0.5
+  done
+  [[ "${marker_pid}" == holder ]] && marker_pid="${holder_pid}"
+  (BOUND=600 JRC_SWIFT_SLOT_HELD="${tmp:A}/a" JRC_SWIFT_SLOT_PID="${marker_pid}" \
+    bounded a zsh "${SCRIPT}" --slots 2 -- echo "ran-${word}" >"${out}" 2>&1) &
+  run=$!
+  if [[ -n "${holder_pid}" ]]; then
+    for _ in {1..240}; do
+      grep -q "^ran-${word}\$" "${out}" 2>/dev/null && { early=1; break }
+      line="$(cd "${tmp}/a" && zsh "${SCRIPT}" --slots 2 --status 2>&1 | grep '^checkout a')"
+      [[ "${line}" == *"held by pid "*" "* ]] && { early=0; break }
+      sleep 0.5
+    done
+  fi
+  kill "${holder}"
+  wait "${holder}" 2>/dev/null
+  wait "${run}"
+  queued="${early} $(grep -c "^ran-${word}\$" "${out}") $(grep -c 'running inside the slot its parent holds' "${out}")"
+}
+
+# The pid of a process that does not hold the lock (pid 1 stands for it).
+leftover_run_queues 1 leftover
+expect "a marker whose pid does not hold the lock queues behind the holder" "0 1 0" "${queued}"
+# The pid that does hold the lock, carried by a process outside that pid's tree.
+leftover_run_queues holder unrelated
+expect "a marker with the holder's pid in a process outside its tree queues behind it" "0 1 0" \
+  "${queued}"
+
+# The pid of an ancestor that does not hold the lock (this test shell).
+leftover_run_queues $$ ancestor
+expect "a marker with an ancestor's pid that does not hold the lock queues behind the holder" "0 1 0" \
+  "${queued}"
+
+# Runs a command under an alarm that kills its whole process group (exit 142), so a nested run that
+# queues behind itself fails a case instead of hanging the test.
+cat >"${tmp}/alarmed.pl" <<'EOF'
+my $pid = fork;
+if (!$pid) { setpgrp(0, 0); exec @ARGV; exit 127 }
+$SIG{ALRM} = sub { kill "KILL", -$pid; exit 142 };
+alarm 20; waitpid($pid, 0); my $st = $?;
+exit($st & 127 ? 128 + ($st & 127) : $st >> 8);
+EOF
+
+# Without `ps` (a sandbox refuses it) a nested run still knows its parent's lock.
+mkdir -p "${tmp}/no-ps"
+printf '#!/bin/sh\nexit 1\n' >"${tmp}/no-ps/ps"
+chmod +x "${tmp}/no-ps/ps"
+# A command follows the nested run, or sh would exec it under the pid that holds the lock.
+out="$(PATH="${tmp}/no-ps:${PATH}" nested 'zsh "$0" --slots 1 -- echo ran-no-ps; r=$?; exit $r')"
+no_ps_rc=$?
+expect "a nested run returns when ps cannot be run" "0 1" \
+  "${no_ps_rc} $(print -r -- "${out}" | grep -c '^ran-no-ps$')"
+
+# A process that outlives the slot's command but kept its lock descriptor still holds the checkout
+# lock, so a slot run it starts must not queue behind itself. Its parent pid no longer leads to the
+# holder.
+cat >"${tmp}/orphan.zsh" <<'EOF'
+sleep 1
+perl "$2" zsh "$1" --slots 1 -- echo ran-orphan
+echo "done $?"
+EOF
+orphan_out="${tmp}/orphan.out"
+(cd "${tmp}/a" && zsh "${SCRIPT}" --slots 1 -- /bin/sh -c 'zsh "$0" "$1" "$2" >"$3" 2>&1 &' \
+  "${tmp}/orphan.zsh" "${SCRIPT}" "${tmp}/alarmed.pl" "${orphan_out}")
+for _ in {1..120}; do grep -q '^done ' "${orphan_out}" 2>/dev/null && break; sleep 0.5; done
+expect "a leftover that still holds the lock is not queued behind itself" "done 0 1" \
+  "$(grep '^done ' "${orphan_out}") $(grep -c '^ran-orphan$' "${orphan_out}")"
 
 # --status ignores the marker, with the checkout's lock held (the case where a run would be let
 # through on it): the output is the same with and without it.
