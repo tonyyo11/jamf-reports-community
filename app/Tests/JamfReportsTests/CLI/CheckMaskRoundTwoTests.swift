@@ -3,8 +3,9 @@ import XCTest
 @testable import JamfReports
 
 /// The second round of `check` masking, driven the way `CheckRunMaskingTests` is: a real
-/// workspaces folder, a mask prepared for it, and the text a row prints. Each test below is red
-/// on the code before the round and green after it.
+/// workspaces folder, a mask prepared for it, and the text a row prints. Each test is red on the
+/// code before the round and green after it, except the guards that say so: the old-pattern
+/// comparison and the lines that hold the readable words of a run.
 final class CheckMaskRoundTwoTests: XCTestCase {
 
     private var workspacesRoot: URL?
@@ -53,7 +54,7 @@ final class CheckMaskRoundTwoTests: XCTestCase {
         for file in conflictFiles {
             guard let before = previousOwner(file) else { continue }
             found += 1
-            XCTAssertEqual(ConfigDoctorService.conflictCopyOwner(file), before, file)
+            XCTAssertEqual(ConfigDoctorService.conflictCopyOwners(file).first, before, file)
         }
         XCTAssertEqual(found, 4, "set up: the previous pattern matched four of the seven")
     }
@@ -67,16 +68,23 @@ final class CheckMaskRoundTwoTests: XCTestCase {
                 "Ava\u{2019}s MacBook",
         ]
         for (file, name) in named {
-            XCTAssertEqual(ConfigDoctorService.conflictCopyOwner(file), name, file)
+            XCTAssertEqual(ConfigDoctorService.conflictCopyOwners(file), [name], file)
         }
     }
 
     func testACheckLineHidesAConflictCopysMacName() {
         let file = "summary (Avas-Studio (2)'s conflicted copy 2026-08-20).json"
-        let owner = ConfigDoctorService.conflictCopyOwner(file)
-        let shown = CheckMasker().mask("Files such as \(file).", names: owner.map { [$0] } ?? [])
+        let owners = ConfigDoctorService.conflictCopyOwners(file)
+        let shown = CheckMasker().mask("Files such as \(file).", names: owners)
         XCTAssertFalse(shown.contains("Avas-Studio"), shown)
         XCTAssertTrue(shown.contains("summary"), "the rest of the line stays: \(shown)")
+    }
+
+    /// A copy that conflicted again holds one marker for each Mac.
+    func testACopyThatConflictedTwiceNamesBothMacs() {
+        let file = "f (Ava's MBP's conflicted copy 2026-08-20) "
+            + "(Bob's iMac's conflicted copy 2026-08-21).json"
+        XCTAssertEqual(ConfigDoctorService.conflictCopyOwners(file), ["Ava's MBP", "Bob's iMac"])
     }
 
     // MARK: - a plist label embeds a profile name
@@ -118,6 +126,42 @@ final class CheckMaskRoundTwoTests: XCTestCase {
         XCTAssertTrue(shown.contains("Fabrikam"), shown)
     }
 
+    /// The same login with a name a name seed leaves alone (under four characters, or a word a
+    /// log is full of): hidden where a line names it as a login, as the product logins are.
+    func testAShortOrLogWordLoginThatConfigNamesAsTheMDMIsHiddenWhereNamed() throws {
+        for login in ["np1", "prod"] {
+            try workspace("Fabrikam", config: "jamf_cli:\n  profile: \(login)\n")
+            let masker = CheckMasker.prepared(for: "Fabrikam")
+            let named = masker.mask(
+                "config.yaml sets jamf_cli.profile to '\(login)' but this workspace is 'Fabrikam'.")
+            XCTAssertFalse(named.contains("'\(login)'"), named)
+            XCTAssertTrue(masker.mask("the \(login) folder is full").contains(login),
+                          "\(login) is left where no line names it as a login")
+        }
+        try workspace("Globex", config: "profiles:\n  jamf_pro: np2\n")
+        let block = CheckMasker.prepared(for: "Globex").mask("Jamf Pro profile: np2")
+        XCTAssertFalse(block.contains("np2"), block)
+    }
+
+    /// Under `treat-as-shared` the logins are listed for a person to review, so no rule hides one.
+    func testTheLoginRulesAreSkippedWhenConfigValuesAreShown() throws {
+        try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n  protect: np1\n")
+        let masker = CheckMasker()
+        masker.prepare(profile: "Fabrikam", showingConfigValues: true)
+        XCTAssertTrue(masker.mask("'np1' is not in jamf-cli's profiles").contains("'np1'"))
+    }
+
+    /// What `check` reads when nothing is injected: the connections a run recorded.
+    func testTheRecordedScopeIDsOfTheRunsProfileAreHiddenByDefault() throws {
+        try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        try ConnectionStore().recordMember(
+            profile: "Fabrikam", scopeID: "t8f2c01d9b4e", product: .pro, region: .us,
+            level: .environment)
+        let shown = CheckMasker.prepared(for: "Fabrikam")
+            .mask("Environment 't8f2c01d9b4e' not found")
+        XCTAssertFalse(shown.contains("t8f2c01d9b4e"), shown)
+    }
+
     func testTheScopeIDsOfTheRunsProfileAreHidden() throws {
         try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
         let masker = CheckMasker()
@@ -149,6 +193,24 @@ final class CheckMaskRoundTwoTests: XCTestCase {
                        "set up: the login is still hidden where a line names it")
     }
 
+    /// A workspace named for two words, with a login that is one of them: the login rule must not
+    /// cut the name the run is printing.
+    func testALoginThatIsAWordOfTheRunsNameLeavesTheNameWhole() throws {
+        try workspace(
+            "Contoso Prod",
+            config: "profiles:\n  jamf_pro: Contoso Prod\n  protect: Contoso\n")
+        let masker = CheckMasker.prepared(for: "Contoso Prod")
+        XCTAssertEqual(masker.mask("workspace Contoso Prod"), "workspace Contoso Prod")
+    }
+
+    /// A profile typed as a path is not a name of a workspace, so the words of the path are not
+    /// words of one: the workspace they name still hides.
+    func testAProfileTypedAsAPathLeavesNoWordOfItReadable() throws {
+        try workspace("Globex", config: "profiles:\n  jamf_pro: Globex\n")
+        let masker = CheckMasker.prepared(for: "/Users/someone/Globex")
+        XCTAssertFalse(masker.mask("workspace Globex is listed").contains("Globex"))
+    }
+
     // MARK: - an id keeps its fixed words
 
     func testAPartInsideAFixedWordOfAnIdIsLeftAlone() throws {
@@ -161,6 +223,26 @@ final class CheckMaskRoundTwoTests: XCTestCase {
         XCTAssertEqual(shown.components(separatedBy: "workspace-").count, 2, shown)
     }
 
+    /// A name that stands before the fixed words and again where it belongs is found at the
+    /// second place: the fixed word is not the part.
+    func testAPartThatAlsoSpellsAFixedWordIsFoundAtItsOwnSegment() throws {
+        try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        try workspace("drift", config: "profiles:\n  jamf_pro: drift\n")
+        let shown = CheckMasker.prepared(for: "Fabrikam")
+            .maskID("accuracy.coverage_drift.drift", parts: ["drift"])
+        XCTAssertTrue(shown.hasPrefix("accuracy.coverage_drift.workspace-"), shown)
+    }
+
+    /// A declared part found only inside a fixed word is not the name the id holds, so the rest
+    /// of the id is hidden rather than printed.
+    func testAPartTheIdDoesNotHoldAsASegmentHidesTheRest() throws {
+        try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        let shown = CheckMasker.prepared(for: "Fabrikam")
+            .maskID("custom_ea.results.ea_results", parts: ["res"])
+        XCTAssertTrue(shown.hasPrefix("custom_ea."), shown)
+        XCTAssertFalse(shown.contains("results"), shown)
+    }
+
     func testAnIdOfARowThatDeclaresNoPartsIsHiddenWhenItHoldsOddCharacters() throws {
         try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
         try workspace("Globex", config: "profiles:\n  jamf_pro: Globex\n")
@@ -169,8 +251,14 @@ final class CheckMaskRoundTwoTests: XCTestCase {
         XCTAssertTrue(shown.hasPrefix("custom_ea."), shown)
         XCTAssertFalse(shown.contains("Globex") || shown.contains("ea_results"), shown)
         for fixed in ["shared_config.first_sight_review", "automation.legacy_plist.2",
-                      "config.value.thresholds.stale_device_days", "environment.profile_shared"] {
+                      "config.value.thresholds.stale_device_days", "environment.profile_shared",
+                      "config.value.custom_eas[0].warning_days",
+                      "config.value.jamf_cli.collect_skip.optIn",
+                      "config.value.thresholds.notList"] {
             XCTAssertEqual(masker.maskID(fixed), fixed)
+        }
+        for odd in ["custom_ea.Fab rikam.x", "custom_ea.a/b.x", "custom_ea.caf\u{E9}.x"] {
+            XCTAssertNotEqual(masker.maskID(odd), odd, "\(odd) holds more than the fixed alphabet")
         }
     }
 }

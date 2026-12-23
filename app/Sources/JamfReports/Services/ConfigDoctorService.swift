@@ -1487,16 +1487,19 @@ extension ConfigDoctorService {
 
     // MARK: Conflict copies
 
-    /// The Mac Dropbox names in a conflict copy (`name (Fabrikam Mac's conflicted copy …).json`).
-    /// The other providers' markers carry no name that is told apart from the file's own. A Mac
-    /// named `Avas-Studio (2)` holds one level of parentheses, and the marker's case is the
-    /// provider's, as `CloudStorage.isLikelySyncConflict` reads it.
-    static func conflictCopyOwner(_ file: String) -> String? {
-        guard let match = file.range(
-            of: #"(?<=\()(?:[^()]|\([^()]*\))+?(?=['\u2019]s conflicted copy)"#,
-            options: [.regularExpression, .caseInsensitive])
-        else { return nil }
-        return String(file[match])
+    private static let conflictOwner = try! NSRegularExpression(
+        pattern: #"(?<=\()(?:[^()]|\([^()]*\))+?(?=['\u2019]s conflicted copy)"#,
+        options: .caseInsensitive)
+
+    /// The Macs Dropbox names in a conflict copy (`name (Fabrikam Mac's conflicted copy …).json`),
+    /// one for each marker: a copy that conflicted again holds two. The other providers' markers
+    /// carry no name that is told apart from the file's own. A Mac named `Avas-Studio (2)` holds
+    /// one level of parentheses, and the marker's case is the provider's, as
+    /// `CloudStorage.isLikelySyncConflict` reads it.
+    static func conflictCopyOwners(_ file: String) -> [String] {
+        conflictOwner.matches(in: file, range: NSRange(file.startIndex..., in: file)).compactMap {
+            Range($0.range, in: file).map { String(file[$0]) }
+        }
     }
 
     private static func conflictRows(_ inputs: CloudStorageInputs) -> [DoctorRow] {
@@ -1521,7 +1524,7 @@ extension ConfigDoctorService {
                 ? L("Files such as \(sample) (+\(inputs.conflictCopies.count - 3) more). \(cause)")
                 : L("Files such as \(sample). \(cause)"),
             hint: hint,
-            names: inputs.conflictCopies.compactMap(Self.conflictCopyOwner)
+            names: inputs.conflictCopies.flatMap(Self.conflictCopyOwners)
         )]
     }
 

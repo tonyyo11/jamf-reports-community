@@ -11,25 +11,45 @@ final class DoctorRowIdPartsScanTests: XCTestCase {
     /// Ids whose interpolation is a config key the app itself names, not text a file chose.
     private static let fixedKeyIds = ["config.value."]
 
-    private static let idLine = try! NSRegularExpression(
-        pattern: #"\b(?:id: |let id = )"[^"]*\\\(([^)]*)\)"#)
+    /// The text of an id's string literal, after `id: ` or `let id = `.
+    private static let idLiteral = try! NSRegularExpression(
+        pattern: #"\b(?:id: |let id = )"((?:[^"\\]|\\.)*)""#)
 
-    /// The ids `lines` build from text, by line number (from 1), each with whether `idParts` within
-    /// the next two lines names what it interpolates.
+    /// Each `\(...)` in a literal, one level of parentheses inside.
+    private static let interpolation = try! NSRegularExpression(
+        pattern: #"\\\(((?:[^()]|\([^()]*\))*)\)"#)
+
+    /// The names a row declares in the first `idParts: [...]` of `text`, whole tokens.
+    private static func declaredParts(in text: String) -> Set<String> {
+        guard let key = text.range(of: #"idParts(?:: | = )\["#, options: .regularExpression),
+              let end = text[key.upperBound...].firstIndex(of: "]") else { return [] }
+        return Set(text[key.upperBound..<end].split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) })
+    }
+
+    /// The ids `lines` build from text, by line number (from 1), each with whether the
+    /// `idParts` within the next two lines names every value the id interpolates.
     static func idSites(in lines: [String]) -> [(number: Int, declared: Bool)] {
         var sites: [(number: Int, declared: Bool)] = []
         for (number, line) in lines.enumerated() {
-            let range = NSRange(line.startIndex..., in: line)
-            guard let hit = idLine.firstMatch(in: line, range: range),
-                  let inner = Range(hit.range(at: 1), in: line) else { continue }
-            // A row's own position in a list is a number, not text from a file.
-            if line[inner].hasPrefix("index") { continue }
-            if fixedKeyIds.contains(where: line.contains) { continue }
+            let whole = NSRange(line.startIndex..., in: line)
+            guard let hit = idLiteral.firstMatch(in: line, range: whole),
+                  let literalRange = Range(hit.range(at: 1), in: line) else { continue }
+            let literal = String(line[literalRange])
+            let inner = NSRange(literal.startIndex..., in: literal)
+            let values = interpolation.matches(in: literal, range: inner).compactMap {
+                Range($0.range(at: 1), in: literal).map { String(literal[$0]) }
+            }
+            // A row's own position in a list is a number, not text from a file, and the keys of
+            // the `config.value.` family are the ones this app names.
+            let fixedKey = fixedKeyIds.contains { literal.hasPrefix($0) }
+            let fromText = fixedKey ? [] : values.filter {
+                $0.range(of: #"^index( \+ \d+)?$"#, options: .regularExpression) == nil
+            }
+            guard !fromText.isEmpty else { continue }
             let window = lines[number..<min(number + 3, lines.count)].joined(separator: "\n")
-            // What follows `idParts` must name the value the id interpolates, so a
-            // neighbouring row's declaration does not stand in for this one's.
-            let declared = window.range(of: "idParts").map { String(window[$0.upperBound...]) }
-            sites.append((number + 1, declared?.contains(String(line[inner])) == true))
+            let declared = declaredParts(in: window)
+            sites.append((number + 1, fromText.allSatisfy(declared.contains)))
         }
         return sites
     }
@@ -64,7 +84,7 @@ final class DoctorRowIdPartsScanTests: XCTestCase {
                         + "declaring it in idParts")
             }
         }
-        XCTAssertGreaterThanOrEqual(sites, 10, "the scan matched too few sites to be reading them")
+        XCTAssertGreaterThanOrEqual(sites, 8, "the scan matched too few sites to be reading them")
     }
 
     /// The scan can fail: a row that builds its id from a name and declares nothing is found, and
@@ -81,5 +101,21 @@ final class DoctorRowIdPartsScanTests: XCTestCase {
             Self.undeclaredIDSites(in: neighbours), [1], "the wrong name is no declaration")
         let position = [#"DoctorRow(id: "alerts.rule.\(index)", severity: .fail,"#]
         XCTAssertEqual(Self.undeclaredIDSites(in: position), [])
+        let counted = [#"DoctorRow(id: "alerts.rule.\(index + 1)", severity: .fail,"#]
+        XCTAssertEqual(Self.undeclaredIDSites(in: counted), [])
+        let named = [#"DoctorRow(id: "alerts.rule.\(indexName)", severity: .fail,"#]
+        XCTAssertEqual(Self.undeclaredIDSites(in: named), [1], "only `index` itself is a position")
+    }
+
+    /// An id with two interpolations is declared only when both are, whole token for whole token.
+    func testTheScanHoldsEveryInterpolationAndWholeTokensOnly() {
+        let one = [#"DoctorRow(id: "x.\(a).\(b)", idParts: [b], severity: .warn,"#]
+        XCTAssertEqual(Self.undeclaredIDSites(in: one), [1], "`a` is not declared")
+        let both = [#"DoctorRow(id: "x.\(a).\(b)", idParts: [a, b], severity: .warn,"#]
+        XCTAssertEqual(Self.undeclaredIDSites(in: both), [])
+        let empty = [#"DoctorRow(id: "x.\(ea.name)", idParts: [], title: ea.name,"#]
+        XCTAssertEqual(Self.undeclaredIDSites(in: empty), [1], "a name outside the list is not one")
+        let prefix = [#"DoctorRow(id: "x.\(k)", idParts: [key], severity: .warn,"#]
+        XCTAssertEqual(Self.undeclaredIDSites(in: prefix), [1], "`k` is not `key`")
     }
 }

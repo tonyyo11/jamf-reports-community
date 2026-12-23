@@ -128,9 +128,12 @@ final class CheckMasker: @unchecked Sendable {
         // prefix would cut `contoso_prod` in two. A product word is no name either: a login called
         // `protect` is hidden where a line names it as a login (the rules below), not in every
         // "Protect".
-        let ownWords = Set(own.flatMap { name in
+        // A name typed as a path or with escapes is no name of a workspace, so its pieces are not
+        // words of one.
+        let isPlainName = ProfileName.pathComponent(profile) == profile
+        let ownWords = Set(isPlainName ? own.flatMap { name in
             name.split { !$0.isLetter && !$0.isNumber }.map(String.init)
-        })
+        } : [])
         let foundNames = (localWorkspaces() + fromConfig).filter {
             let name = $0.lowercased()
             return !own.contains(name) && !ownWords.contains(name)
@@ -139,7 +142,10 @@ final class CheckMasker: @unchecked Sendable {
         let ids = foundScopeIDs?(profile) ?? DiagnosticBundleService.scopeIDs(profile: profile)
         // The login rules hide the short logins and the ones spelled like a log word, where a
         // line names them. `treat-as-shared` lists the logins for a person to review.
-        let rules = showingConfigValues ? [] : [RunRecordLogins(profile: profile)]
+        let rules = showingConfigValues ? [] : [RunRecordLogins(
+            logins: RunRecordLogins.logins(workspace: profile)
+                .filter { !ownWords.contains($0.login.lowercased()) },
+            own: profile)]
         lock.lock()
         defer { lock.unlock() }
         hosts = foundHosts
@@ -225,9 +231,12 @@ final class CheckMasker: @unchecked Sendable {
         let rest = dot.map { Substring(scalars[scalars.index(after: $0)...]) } ?? Substring(id)
         // Longest first, so a part inside another loses the tie at the same position.
         let wanted = parts.filter { !$0.isEmpty }.sorted { $0.count > $1.count }
-        let undeclared = wanted.isEmpty
+        // `config.value.<key>` ids interpolate a key this app names, some with capitals.
+        let undeclared = wanted.isEmpty && !id.hasPrefix("config.value.")
             && !rest.unicodeScalars.allSatisfy(Self.fixedIDScalars.contains)
-        let unfound = wanted.contains { Self.segment(of: $0, in: rest, from: rest.startIndex) == nil }
+        let unfound = wanted.contains {
+            Self.segment(of: $0, in: rest, from: rest.startIndex) == nil
+        }
         if undeclared || unfound {
             let all = String(rest)
             return CLIRun.readableBackEscape(family)

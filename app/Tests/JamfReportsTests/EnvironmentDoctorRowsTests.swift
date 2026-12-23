@@ -346,6 +346,10 @@ final class EnvironmentDoctorRowsTests: XCTestCase {
         let match = try XCTUnwrap(matchRows(block, 1, of: 8).first)
         XCTAssertTrue(match.hint?.contains("Check profiles.protect in config.yaml.") == true,
                       match.hint ?? "")
+        let old = try XCTUnwrap(
+            matchRows("protect:\n  enabled: true\n  profile: ws-P\n", 1, of: 8).first)
+        XCTAssertTrue(old.hint?.contains("Check protect.profile in config.yaml.") == true,
+                      old.hint ?? "")
         let (_, legacy) = try env("jamf_cli:\n  profile: other\n")
         let owner = try XCTUnwrap(
             ConfigDoctorService.profileOwnerRows(profile: "ws", config: legacy).first)

@@ -11,7 +11,8 @@ import Foundation
 struct RunRecordLogins: Sendable {
     static let productWords = Set(
         "jamf pro protect school platform security cloud".split(separator: " ").map(String.init))
-    private static let productOrder = ["PLATFORM", "PROTECT", "SECURITY_CLOUD", "SCHOOL"]
+    private static let productOrder = [
+        "JAMF_PRO", "PLATFORM", "PROTECT", "SECURITY_CLOUD", "SCHOOL"]
 
     /// A login inside a longer name or a host name is not this login; a sentence's period is.
     private static let notAfter = #"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])"#
@@ -34,10 +35,18 @@ struct RunRecordLogins: Sendable {
     }
 
     init(profile: String) {
-        self.init(
-            logins: EnvironmentProfiles.read(workspace: profile)
-                .seedLoginProducts(workspace: profile),
-            own: profile)
+        self.init(logins: Self.logins(workspace: profile), own: profile)
+    }
+
+    /// The logins `workspace`'s config.yaml names besides its own name, with their products. The
+    /// MDM login when it is not the workspace's own name (a `jamf_pro` that names another login,
+    /// or a legacy `jamf_cli.profile` that does) is among them, hidden like the other products'.
+    static func logins(workspace: String) -> [(login: String, product: String)] {
+        let environment = EnvironmentProfiles.read(workspace: workspace)
+        let mdm = environment.isSchool ? "SCHOOL" : "JAMF_PRO"
+        let others = [environment.mdm, environment.namedOwner].compactMap { $0 }
+            .filter { $0 != workspace }.map { (login: $0, product: mdm) }
+        return environment.seedLoginProducts(workspace: workspace) + others
     }
 
     init(logins: [(login: String, product: String)], own: String) {
