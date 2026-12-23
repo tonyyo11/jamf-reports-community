@@ -713,6 +713,12 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             drop(aside)
             throw (error as? POSIXError)?.code == .ENOENT ? ConfirmError.notPinned : error
         }
+        // Another stop on this Mac got here first: what was taken is its marker, and the one now
+        // at the name is the same bytes, so that stop finishes as if this one never ran.
+        if bytes(at: aside) == removalMarker {
+            drop(aside)
+            throw ConfirmError.changedSinceShown
+        }
         whileAside(aside)
         guard let taken = decoded(at: aside).pin else {
             try putBack(aside, at: url)
@@ -767,16 +773,53 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         }
     }
 
-    /// Returns the pin another process saved to its place and drops the older one. When it cannot
-    /// go back the older one does, so the name does not stay empty, which reads as no pin.
+    /// Returns the pin another process saved to its place, unless a newer one stands there, and
+    /// drops the older one. When it cannot go back the older one does, so the name does not stay
+    /// empty, which reads as no pin.
     static func putBackNewer(_ newer: URL, orOlder aside: URL, at url: URL) throws {
         do {
-            try AtomicInstall.install(newer, at: url)
+            try restore(newer, at: url)
         } catch {
             noteKept(newer, error)
             return try putBack(aside, at: url)
         }
         drop(aside)
+    }
+
+    /// Puts `copy` at the pin's name unless a pin stands there: one saved in the meantime is, but
+    /// for two stops at once, the newer statement of what this Mac accepted, so it stays and
+    /// `copy` keeps its own name, or goes when its bytes are the same. The marker and anything
+    /// else that is no pin are replaced in one step, so the name is never empty, and what comes
+    /// out is looked at: a pin saved between the look and the swap gets the name back.
+    /// `beforeSwap` runs in that gap, for a test that stands in for another process.
+    static func restore(_ copy: URL, at url: URL, beforeSwap: () -> Void = {}) throws {
+        var last = POSIXError(.EEXIST)
+        for _ in 0..<3 {
+            if decoded(at: url).pin != nil { return setAside(copy, for: url) }
+            // A swap would take a folder and what is in it.
+            if AtomicInstall.isRealFolder(url) { throw POSIXError(.EISDIR) }
+            do {
+                guard AtomicInstall.isEntry(url) else {
+                    return try AtomicInstall.installExclusive(copy, at: url)
+                }
+                beforeSwap()
+                try AtomicInstall.exchange(copy, url)
+                guard decoded(at: copy).pin != nil else { return drop(copy) }
+                // shortcut: a pin saved between these two swaps comes out here and is the one kept
+                // aside. No pin is lost; rank the two if that ever happens.
+                try AtomicInstall.exchange(copy, url)
+            } catch let error as POSIXError where [.EEXIST, .ENOENT].contains(error.code)
+                && AtomicInstall.isEntry(copy) {
+                last = error  // the name was taken or went in between: look again
+            }
+        }
+        throw last
+    }
+
+    private static func setAside(_ copy: URL, for standing: URL) {
+        if let held = bytes(at: copy), held == bytes(at: standing) { return drop(copy) }
+        AppLogger.collect.notice(
+            "SharedConfigPin: another pin stands; the one not put back is at \(copy.path, privacy: .private)")
     }
 
     /// No entry at the pin's name reads as no pin, which releases what the pin held: a name a
@@ -791,14 +834,13 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         }
     }
 
-    /// Returns a pin taken aside to its place, over the marker or a pin a look wrote there in the
-    /// meantime: the aside is the one this Mac held, and the other was built from config.yaml as
-    /// it is. A pin that cannot go back stays under `keptName`, the log says where, and the
-    /// caller is told, not left to report the pin as unchanged. The marker stays at the pin's
-    /// name, so the workspace is held until a Confirm.
+    /// Returns a pin taken aside to its place, over the marker but not over a pin saved in the
+    /// meantime (`restore`). A pin that cannot go back stays under `keptName`, the log says where,
+    /// and the caller is told, not left to report the pin as unchanged. The marker stays at the
+    /// pin's name, so the workspace is held until a Confirm.
     private static func putBack(_ aside: URL, at url: URL) throws {
         do {
-            try AtomicInstall.install(aside, at: url)
+            try restore(aside, at: url)
         } catch {
             noteKept(aside, error)
             holdEmptyName(url)
