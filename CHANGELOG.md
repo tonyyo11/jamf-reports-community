@@ -965,6 +965,9 @@ versions in this repository map to git tags.
 - A date written with a two-digit year, such as "13/01/26" or "13-Jan-26", is no longer read as the year 13 or 26. No century is guessed; write four-digit years. In the workbook's custom date fields a numeric one keeps the text as typed, leaves "Days Until" and "Status" blank and is counted in the run log per field; one with a month name shows "Unknown".
 - The HTML report says when no Protect alerts snapshot was collected, instead of that the snapshot holds no alerts.
 - Source timing shows the slowest response as "at least" the part it knows when it cannot tell which call waited, instead of a shorter time.
+- Three texts now match what the app does: Jamf School's first run collects before it generates,
+  skipping it points to Report History › Generated, and the AI summary goes into the Jamf Pro
+  workbook and HTML report, not the PDF.
 
 ## [2.12.0] - 2026-11-23
 

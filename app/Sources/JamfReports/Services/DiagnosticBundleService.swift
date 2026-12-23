@@ -1527,7 +1527,7 @@ enum DiagnosticBundleService {
         ]
         if redactor != nil, LogRedactor.gapSoFar {
             manifest["notes"] = [
-                "A workspaces folder or a config file could not be read, so some names may not "
+                "Something that lists names to hide could not be read, so some names may not "
                     + "be hidden."
             ]
         }

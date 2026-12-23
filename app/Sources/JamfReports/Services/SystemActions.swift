@@ -129,11 +129,11 @@ enum SystemActions {
         canonicalize(url, profile: profile, runLogsOf: runLogsOf) != nil
     }
 
-    /// Beside a Copy or Export made while a workspaces folder or a config file cannot be read
+    /// Beside a Copy or Export made while something that lists names to hide cannot be read
     /// (`LogRedactor.noticingGaps`, around the redaction).
     static func warnOfSharingGap(isListed: Bool) {
         guard !isListed else { return }
-        notify(L("A workspaces folder or a config file could not be read, so some names may not be hidden."))
+        notify(L("Something that lists names to hide could not be read, so some names may not be hidden."))
     }
 
     /// Copy a string to the general pasteboard.

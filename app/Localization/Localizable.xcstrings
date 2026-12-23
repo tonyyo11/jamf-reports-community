@@ -36646,46 +36646,6 @@
         }
       }
     },
-    "A workspaces folder or a config file could not be read, so some names may not be hidden." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Ordner der Arbeitsbereiche oder eine Konfigurationsdatei konnte nicht gelesen werden, daher sind manche Namen möglicherweise nicht ausgeblendet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo leer una carpeta de espacios de trabajo o un archivo de configuración, por lo que puede que no se oculten algunos nombres."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un dossier d’espaces de travail ou un fichier de configuration n’a pas pu être lu : certains noms peuvent ne pas être masqués."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile leggere una cartella degli spazi di lavoro o un file di configurazione: alcuni nomi potrebbero non essere nascosti."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ワークスペースのフォルダまたは設定ファイルを読み取れなかったため、一部の名前が隠されていない可能性があります。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível ler uma pasta de espaços de trabalho ou um arquivo de configuração; alguns nomes podem não ser ocultados."
-          }
-        }
-      }
-    },
     "ACTIVE" : {
       "localizations" : {
         "de" : {
@@ -40101,42 +40061,42 @@
         }
       }
     },
-    "Adds a model-written paragraph to the HTML and PDF reports you generate here. It can misstate a figure; scheduled reports never include it." : {
+    "Adds a model-written paragraph to the Jamf Pro workbook and HTML report you generate here. It can misstate a figure; scheduled reports never include it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fügt den HTML- und PDF-Berichten, die Sie hier erstellen, einen von einem Modell verfassten Absatz hinzu. Er kann eine Zahl falsch wiedergeben; geplante Berichte enthalten ihn nie."
+            "value" : "Fügt der Jamf Pro-Arbeitsmappe und dem HTML-Bericht, die Sie hier erstellen, einen von einem Modell verfassten Absatz hinzu. Er kann eine Zahl falsch wiedergeben; geplante Berichte enthalten ihn nie."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añade un párrafo redactado por un modelo a los informes HTML y PDF que genere aquí. Puede expresar mal una cifra; los informes programados nunca lo incluyen."
+            "value" : "Añade un párrafo redactado por un modelo al libro y al informe HTML de Jamf Pro que genere aquí. Puede expresar mal una cifra; los informes programados nunca lo incluyen."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajoute un paragraphe rédigé par un modèle aux rapports HTML et PDF que vous générez ici. Il peut présenter un chiffre de façon erronée ; les rapports planifiés ne l’incluent jamais."
+            "value" : "Ajoute un paragraphe rédigé par un modèle au classeur et au rapport HTML Jamf Pro que vous générez ici. Il peut présenter un chiffre de façon erronée ; les rapports planifiés ne l’incluent jamais."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aggiunge un paragrafo scritto da un modello ai report HTML e PDF generati qui. Può riportare una cifra in modo errato; i report pianificati non lo includono mai."
+            "value" : "Aggiunge un paragrafo scritto da un modello alla cartella di lavoro e al report HTML di Jamf Pro generati qui. Può riportare una cifra in modo errato; i report pianificati non lo includono mai."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ここで生成するHTMLおよびPDFレポートに、モデルが書いた段落を追加します。数値を誤って記述することがあります。スケジュールされたレポートには含まれません。"
+            "value" : "ここで生成するJamf ProのワークブックとHTMLレポートに、モデルが書いた段落を追加します。数値を誤って記述することがあります。スケジュールされたレポートには含まれません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adiciona um parágrafo escrito por modelo aos relatórios HTML e PDF gerados aqui. Ele pode errar um número; relatórios agendados nunca o incluem."
+            "value" : "Adiciona um parágrafo escrito por modelo à pasta de trabalho e ao relatório HTML do Jamf Pro gerados aqui. Ele pode errar um número; relatórios agendados nunca o incluem."
           }
         }
       }
@@ -56296,6 +56256,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Detalhes da coleta"
+          }
+        }
+      }
+    },
+    "Collects a snapshot, then generates the first report." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfasst einen Snapshot und erstellt dann den ersten Bericht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recopila una instantánea y después genera el primer informe."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collecte un instantané, puis génère le premier rapport."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccoglie uno snapshot, poi genera il primo report."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スナップショットを収集してから、最初のレポートを生成します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coleta um snapshot e depois gera o primeiro relatório."
           }
         }
       }
@@ -159327,6 +159327,46 @@
         }
       }
     },
+    "Something that lists names to hide could not be read, so some names may not be hidden." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Quelle auszublendender Namen konnte nicht gelesen werden, daher sind manche Namen möglicherweise nicht ausgeblendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer una fuente de los nombres que se deben ocultar, por lo que puede que no se oculten algunos nombres."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une source de noms à masquer n’a pas pu être lue : certains noms peuvent ne pas être masqués."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere una fonte dei nomi da nascondere: alcuni nomi potrebbero non essere nascosti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隠すべき名前の参照元を読み取れなかったため、一部の名前が隠されていない可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler uma fonte dos nomes a ocultar; alguns nomes podem não ser ocultados."
+          }
+        }
+      }
+    },
     "Source timing" : {
       "localizations" : {
         "de" : {
@@ -167276,46 +167316,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O disco está cheio. Libere espaço ou remova backups antigos em Backups e tente novamente."
-          }
-        }
-      }
-    },
-    "The final step runs generate for the new profile and streams output here." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der letzte Schritt erstellt einen Bericht für das neue Profil und gibt die Ausgabe hier fortlaufend aus."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El último paso ejecuta generate para el nuevo perfil y muestra aquí la salida."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La dernière étape exécute generate pour le nouveau profil et affiche la sortie ici."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il passaggio finale esegue generate per il nuovo profilo e mostra qui l’output."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最後のステップでは、新しいプロファイルに対してgenerateを実行し、出力をここにストリーミングします。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A etapa final executa generate para o novo perfil e exibe a saída aqui."
           }
         }
       }
@@ -187791,42 +187791,42 @@
         }
       }
     },
-    "Your workspace is fully set up. Skip if the generate output below looks off — you can run reports later from the Reports tab." : {
+    "Your workspace is fully set up. Skip if the generate output below looks off — you can run reports later from Report History › Generated." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ihr Arbeitsbereich ist vollständig eingerichtet. Überspringen Sie den Schritt, wenn die Ausgabe der Erstellung unten nicht stimmt – Sie können Berichte später im Tab „Reports“ ausführen."
+            "value" : "Ihr Arbeitsbereich ist vollständig eingerichtet. Überspringen Sie den Schritt, wenn die Ausgabe der Erstellung unten nicht stimmt – Sie können Berichte später unter Berichtsverlauf › Erstellt ausführen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Su espacio de trabajo está totalmente configurado. Omita este paso si el resultado de generación de abajo parece incorrecto; puede ejecutar informes más tarde desde la pestaña Informes."
+            "value" : "Su espacio de trabajo está totalmente configurado. Omita este paso si el resultado de generación de abajo parece incorrecto; puede ejecutar informes más tarde desde Historial de informes › Generado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre espace de travail est entièrement configuré. Passez si la sortie de génération ci-dessous semble incorrecte ; vous pourrez exécuter les rapports plus tard depuis l’onglet Rapports."
+            "value" : "Votre espace de travail est entièrement configuré. Passez si la sortie de génération ci-dessous semble incorrecte ; vous pourrez exécuter les rapports plus tard depuis Historique › Généré."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo spazio di lavoro è completamente configurato. Saltare se l’output della generazione qui sotto sembra anomalo: i report possono essere eseguiti in seguito dalla scheda Report."
+            "value" : "Lo spazio di lavoro è completamente configurato. Saltare se l’output della generazione qui sotto sembra anomalo: i report possono essere eseguiti in seguito da Cronologia report › Generato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ワークスペースの設定は完了しています。下の生成結果がおかしい場合はスキップしてください。レポートは後でレポートタブから実行できます。"
+            "value" : "ワークスペースの設定は完了しています。下の生成結果がおかしい場合はスキップしてください。レポートは後で「レポート履歴 › 生成済み」から実行できます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seu espaço de trabalho está totalmente configurado. Pule se a saída da geração abaixo parecer estranha — você pode executar relatórios depois na aba Relatórios."
+            "value" : "Seu espaço de trabalho está totalmente configurado. Pule se a saída da geração abaixo parecer estranha — você pode executar relatórios depois em Histórico › Gerado."
           }
         }
       }

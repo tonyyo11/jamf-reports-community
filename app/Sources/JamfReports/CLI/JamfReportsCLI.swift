@@ -119,7 +119,7 @@ final class CheckMasker: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return unlisted
-            ? "A workspaces folder or a config file could not be read, so some names may not "
+            ? "Something that lists names to hide could not be read, so some names may not "
                 + "be hidden."
             : nil
     }

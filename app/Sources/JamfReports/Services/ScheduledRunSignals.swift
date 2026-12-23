@@ -78,7 +78,7 @@ func failureFacts(
     facts.append(.init(
         label: "Error",
         value: listed ? scrubbed
-            : "Not sent: a workspaces folder or a config file could not be read, so names in "
+            : "Not sent: something that lists names to hide could not be read, so names in "
                 + "the error could not be hidden."))
     return facts
 }
@@ -402,8 +402,8 @@ enum ScheduledRunSignals {
             AppLogger.webhook.error("\(message, privacy: .private)")
         }
         if held, outcome == .sent {
-            let message = "[warn] failure card for '\(profile)' sent without the error text: a "
-                + "workspaces folder or a config file could not be read"
+            let message = "[warn] failure card for '\(profile)' sent without the error text: "
+                + "something that lists names to hide could not be read"
             fputs(message + "\n", stderr)
             recorder?.record(message)
             AppLogger.webhook.warning("\(message, privacy: .private)")
