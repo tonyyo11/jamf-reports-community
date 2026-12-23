@@ -49,6 +49,6 @@ enum ConnectionStarter {
         }
         return try store.recordMember(
             profile: profile, scopeID: scope?.id ?? "", product: .unknown,
-            region: region, level: scope?.level ?? .environment)
+            region: region, level: scope?.level ?? .environment, replacingInvalid: true)
     }
 }

@@ -265,16 +265,15 @@ final class WorkspaceStoreRecoveryTests: XCTestCase {
     /// the toast says that, never that the default was restored.
     func testAResetThatFindsAnotherConfigSaysItWasKept() async throws {
         let (store, root) = try brokenConfig("peer")
-        let theirs = "jamf_cli:\n  data_dir: jamf-cli-data\n"
+        let theirs = "jamf_cli:\n  profile: theirs\n  data_dir: jamf-cli-data\n"
         let failure = await store.restoreDefaultConfig(reseed: { profile in
             try Data(theirs.utf8).write(to: root.appendingPathComponent("config.yaml"))
             return try await CLIBridge().ensureWorkspace(
-                profile: profile, onLine: CLIBridge.noOpOnLine)
+                profile: profile, leavingExistingAsIs: true, onLine: CLIBridge.noOpOnLine)
         })
         XCTAssertNil(failure)
         XCTAssertEqual(try configFiles(root)["broken"], "{{{{ mine")
-        XCTAssertTrue(
-            try XCTUnwrap(configFiles(root)["config.yaml"]).contains("data_dir: jamf-cli-data"))
+        XCTAssertEqual(try configFiles(root)["config.yaml"], theirs, "not one byte changed")
         let toast = try XCTUnwrap(store.toast)
         XCTAssertTrue(
             toast.message.hasPrefix("Another config.yaml was already in the workspace"),

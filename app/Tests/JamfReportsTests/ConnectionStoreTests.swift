@@ -124,6 +124,45 @@ final class ConnectionStoreTests: XCTestCase {
         XCTAssertEqual(try copies(of: store), [])
     }
 
+    /// Each read of a damaged list is a redaction gap, not only the one that logs it.
+    func testConnectionEveryReadOfADamagedListIsARedactionGap() throws {
+        let store = try store()
+        try "[]".write(to: store.url, atomically: true, encoding: .utf8)
+        XCTAssertTrue(LogRedactor.noticingGaps { store.load() }.listed)
+        try "{ not json".write(to: store.url, atomically: true, encoding: .utf8)
+        for _ in 0..<2 { XCTAssertFalse(LogRedactor.noticingGaps { store.load() }.listed) }
+    }
+
+    /// Only starting a connection replaces a damaged list. Recording a member (a refresh after
+    /// new credentials, setup) would leave a list of that member alone.
+    func testConnectionRecordingAMemberNeverReplacesADamagedList() throws {
+        let store = try store()
+        try "{ not json".write(to: store.url, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try store.recordMember(
+            profile: "prod", scopeID: Self.prodID, product: .pro, region: .eu, level: .environment
+        )) { XCTAssertEqual($0 as? ConnectionStore.WriteFailure, .unreadable) }
+        XCTAssertEqual(try String(contentsOf: store.url, encoding: .utf8), "{ not json")
+        XCTAssertEqual(try copies(of: store), [])
+        try store.recordMember(
+            profile: "prod", scopeID: Self.prodID, product: .pro, region: .eu,
+            level: .environment, replacingInvalid: true)
+        XCTAssertEqual(store.load().map(\.name), ["prod"])
+        XCTAssertEqual(try copies(of: store).count, 1)
+    }
+
+    /// A link to a file that is not there now is a list nobody can read, not a list of none: no
+    /// change is reported as made, and no save puts a file in the link's place.
+    func testConnectionADanglingLinkIsUnreadAndStays() throws {
+        let store = try store()
+        let target = store.url.deletingLastPathComponent().appendingPathComponent("elsewhere.json")
+        try FileManager.default.createSymbolicLink(at: store.url, withDestinationURL: target)
+        XCTAssertTrue(store.read().unreadable)
+        XCTAssertThrowsError(try store.rename(id: UUID(), name: "x", labels: [:]))
+        XCTAssertThrowsError(try store.upsert(connection("One", profiles: Self.both)))
+        XCTAssertEqual(
+            try FileManager.default.destinationOfSymbolicLink(atPath: store.url.path), target.path)
+    }
+
     /// The first save after it keeps one copy with the old bytes and then replaces the file; the
     /// next save finds a list and keeps none.
     func testConnectionSaveCopiesAnInvalidFileAsideOnceThenReplacesIt() throws {

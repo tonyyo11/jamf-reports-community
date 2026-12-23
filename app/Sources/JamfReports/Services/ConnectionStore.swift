@@ -46,7 +46,10 @@ struct ConnectionStore: Sendable {
     private func stored() -> Stored {
         let data: Data
         do { data = try BoundedFile.read(url, limit: ScheduleStore.readLimit) } catch
-            BoundedFile.Failure.unreadable(ENOENT) { return .list([]) } catch { return .unread }
+            BoundedFile.Failure.unreadable(ENOENT) {
+            // A link to a file that is not there now (a volume not mounted) is not "none".
+            return ConfigLoader.isPresent(url) ? .unread : .list([])
+        } catch { return .unread }
         do { return .list(try Self.decoder.decode([Connection].self, from: data)) } catch {
             return .invalid(data)
         }
@@ -224,13 +227,17 @@ struct ConnectionStore: Sendable {
 
     /// Records a profile that registered and validated. A profile already in a connection keeps
     /// it and its label, with its scope ID and product refreshed; any other starts a connection
-    /// named after the profile.
+    /// named after the profile. `replacingInvalid` is for the one caller that offers to start a
+    /// list (`ConnectionStarter`): without it a file that is no list is left as it is and this
+    /// throws, since a refresh of one member would put a list of that member in its place.
     @discardableResult
     func recordMember(
         profile: String, scopeID: String, product: Connection.Member.Product,
-        region: Connection.Region, level: Connection.Level, now: Date = Date()
+        region: Connection.Region, level: Connection.Level, replacingInvalid: Bool = false,
+        now: Date = Date()
     ) throws -> Connection {
         let start = try readForUpdate()
+        guard replacingInvalid || start.invalid == nil else { throw WriteFailure.unreadable }
         var all = start.all
         if let index = all.firstIndex(where: { $0.members.contains { $0.profile == profile } }),
            let slot = all[index].members.firstIndex(where: { $0.profile == profile }) {

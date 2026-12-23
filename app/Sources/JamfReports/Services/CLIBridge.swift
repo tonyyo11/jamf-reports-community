@@ -3022,12 +3022,15 @@ try await ReportEngine.inventoryCSV(
     /// config. Throws the reason the workspace can't be used, so callers need not
     /// guess one: a bare "not found" once hid a rejected profile name.
     /// True when this call wrote the config.yaml: false for one that was there, or that a peer's
-    /// sync put there meanwhile, which is left as it is.
+    /// sync put there meanwhile, which is left as it is. `leavingExistingAsIs` also keeps this
+    /// call from recording the profile in a file that was already there (Config's reset, which
+    /// tells the user that such a file was kept).
     @discardableResult
     func ensureWorkspace(
         profile: String,
         kind known: ProfilesConfigWriter.NewWorkspace? = nil,
         announcingLink: Bool = true,
+        leavingExistingAsIs: Bool = false,
         onLine: @Sendable @escaping (LogLine) -> Void,
         initialize: @Sendable (
             String, ProfilesConfigWriter.NewWorkspace, @Sendable @escaping (LogLine) -> Void
@@ -3088,7 +3091,9 @@ try await ReportEngine.inventoryCSV(
                 return false
             }
         }
-        try reconcileConfigProfile(config: config, profile: profile, onLine: onLine)
+        if wrote || !leavingExistingAsIs {
+            try reconcileConfigProfile(config: config, profile: profile, onLine: onLine)
+        }
         return wrote
     }
 

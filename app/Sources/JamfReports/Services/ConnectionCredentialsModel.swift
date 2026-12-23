@@ -195,6 +195,12 @@ final class ConnectionCredentialsModel {
             isRunning = false
             hasRun = true
         }
+        // Asked before anything is registered: a login the list cannot record would be left in
+        // jamf-cli under a connection that does not name it.
+        if mode == .addEnvironments, deps.store.read().unreadable {
+            runError = ConnectionStore.WriteFailure.unreadable.errorDescription
+            return
+        }
         guard let context = await deps.jamfCLI() else {
             runError = L("Could not find jamf-cli. Install it from the sidebar's setup step.")
             return

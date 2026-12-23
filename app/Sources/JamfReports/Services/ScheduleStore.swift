@@ -172,7 +172,8 @@ struct ScheduleStore: Sendable {
         let data: Data
         do {
             data = try BoundedFile.read(url, limit: Self.readLimit)
-        } catch BoundedFile.Failure.unreadable(ENOENT) {
+        } catch BoundedFile.Failure.unreadable(ENOENT) where !ConfigLoader.isPresent(url) {
+            // A link to a file that is not there now throws below: the list is unknown, not empty.
             return []
         } catch let failure as BoundedFile.Failure {
             throw ReadFailure(failure: failure)

@@ -995,7 +995,8 @@ final class WorkspaceStore {
     /// user-facing error message, or nil when the workspace has a config.yaml again.
     func restoreDefaultConfig(
         reseed: @MainActor (_ profile: String) async throws -> Bool = {
-            try await CLIBridge().ensureWorkspace(profile: $0, onLine: CLIBridge.noOpOnLine)
+            try await CLIBridge().ensureWorkspace(
+                profile: $0, leavingExistingAsIs: true, onLine: CLIBridge.noOpOnLine)
         }
     ) async -> String? {
         guard !demoMode else { return nil }
