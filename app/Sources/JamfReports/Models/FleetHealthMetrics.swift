@@ -18,8 +18,8 @@ struct SecurityScore: Sendable, Equatable {
 
     /// The text for the names of every factor this score lists, scored or not, numbered together:
     /// a screen that lists both kinds must not give one name two labels.
-    var targetLabels: [String: String] {
-        SecurityScoreFactor.targetLabels(parts.map(\.factor) + missing)
+    func targetLabels(configured: ConfiguredNames) -> [String: String] {
+        SecurityScoreFactor.targetLabels(parts.map(\.factor) + missing, configured: configured)
     }
 
     struct Part: Sendable, Equatable {

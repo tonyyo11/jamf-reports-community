@@ -42,13 +42,13 @@ final class ConfigDistinctDisplayTextTests: XCTestCase {
         XCTAssertEqual(labels["Agent (2)"], "Agent (2) (2)")
     }
 
-    /// The agent picker and the metric labels number a look-alike agent from one list, the EDR
-    /// agent first, so the same agent is never "X (2)" in one place and "X" in another.
-    func testThePickerAndTheMetricLabelsNumberTheEDRAgentFirst() {
-        let labels = MetricLabelInputs.agentLabels(
-            edrAgentName: beta, agentNames: [alpha, beta])
-        XCTAssertEqual(labels[beta], ConfigSchema.displayText(beta))
-        XCTAssertEqual(labels[alpha], ConfigSchema.displayText(alpha) + " (2)")
+    /// The agent picker and the metric labels number a look-alike agent from one list in
+    /// config.yaml's order, whichever agent is the EDR one, so the same agent is never "X (2)"
+    /// in one place and "X" in another.
+    func testThePickerAndTheMetricLabelsNumberInConfigOrderWhicheverIsTheEDRAgent() {
+        let labels = MetricLabelInputs.agentLabels(agentNames: [alpha, beta])
+        XCTAssertEqual(labels[alpha], ConfigSchema.displayText(alpha))
+        XCTAssertEqual(labels[beta], ConfigSchema.displayText(beta) + " (2)")
         let inputs = MetricLabelInputs(
             benchmarkLabel: nil, edrAgentName: beta, complianceIsProxy: false, staleDays: nil,
             agentNames: [alpha, beta])
@@ -115,9 +115,9 @@ final class DisplayCapLabelScanTests: XCTestCase {
     func testTheViewsThatNameAgentMetricsHandOverTheAgentList() throws {
         for path in ["Views/TrendsView.swift", "Views/OverviewView+Detail.swift",
                      "Services/PresentController.swift", "Views/OverviewCustomizeSheet.swift",
-                     "Views/TrendsSupport.swift"] {
+                     "Views/TrendsView+HeroChart.swift"] {
             let text = try source(path)
-            XCTAssertTrue(text.contains("agentNames:") && text.contains("compactMap(\\.agentName)"),
+            XCTAssertTrue(text.contains("agentNames:") && text.contains("configuredAgentNames"),
                           "\(path) names agent metrics without the list their labels are told apart in")
         }
     }

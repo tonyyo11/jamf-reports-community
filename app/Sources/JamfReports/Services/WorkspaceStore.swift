@@ -306,6 +306,10 @@ final class WorkspaceStore {
         return metrics.isEmpty ? nil : metrics
     }
 
+    /// Every `security_agents` name in config.yaml's order. Screens number look-alike agent
+    /// names from this one list (`MetricLabelInputs.agentLabels`).
+    var configuredAgentNames: [String] { configState.securityAgents.map(\.name) }
+
     /// One metric per configured `security_agents` entry other than the one the score counts
     /// as EDR (that one is `.edrAgent`), in config order, for the Overview's score cards and
     /// the Trends picker. None in demo mode, whose history has no per-agent series.

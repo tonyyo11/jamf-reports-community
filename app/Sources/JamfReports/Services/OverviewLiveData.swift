@@ -175,7 +175,9 @@ enum OverviewLiveDataLoader {
                              eaRows: eaRows)
         }
         if wanted.contains(.securityAgents) {
-            loadAgents(into: &data, agents: agents, eaRows: eaRows)
+            let labels = MetricLabelInputs.agentLabels(
+                agentNames: (config?.securityAgents ?? []).map(\.name))
+            loadAgents(into: &data, agents: agents, labels: labels, eaRows: eaRows)
             if scope.excludesUnmanaged {
                 data.overviewUnmanagedMacs = SiteScope.fleetTotal(
                     SummaryScopeRun.overviewRows(dataDir: dataDir), resource: "Unmanaged Computers")
@@ -265,6 +267,7 @@ enum OverviewLiveDataLoader {
     private static func loadAgents(
         into data: inout OverviewLiveData,
         agents: [SecurityAgentConfig],
+        labels: [String: String],
         eaRows: [EAResultRow]?
     ) {
         guard !agents.isEmpty else {
@@ -297,7 +300,7 @@ enum OverviewLiveDataLoader {
                 column: $0.column, trend: nil)
         }
         data.agentsWithoutValues = coverage.filter { $0.reporting == 0 }
-            .map { ConfigSchema.displayText($0.name) }
+            .map { labels[$0.name] ?? ConfigSchema.displayText($0.name) }
     }
 
     private static func loadRecentActivity(
@@ -370,7 +373,7 @@ enum OverviewLiveDataLoader {
         // Numbered over the configured names, as Trends and the EDR picker number them, so an
         // agent keeps its label when a name that sorts before it reports no value.
         let labels = MetricLabelInputs.agentLabels(
-            edrAgentName: edrAgentName, agentNames: agentNames ?? agents.map(\.name))
+            agentNames: (agentNames ?? []) + agents.map(\.name))
         return agents.map { agent in
             SecurityAgent(
                 name: agent.name, installed: agent.installed,

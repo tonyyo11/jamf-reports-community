@@ -190,7 +190,7 @@ struct TrendsHeroModel {
             highlights: highlights,
             definitionCaption: definitionCaption(
                 metric: metric, store: store, demoMode: demo, changes: changes,
-                edrAgentName: labels.edrAgentName),
+                labels: labels),
             change: TrendsView.trendChange(
                 metric: metric, series: changeValues, format: percentFormat),
             changeText: TrendsView.heroChangeText(
@@ -438,10 +438,11 @@ struct TrendsHeroModel {
     @MainActor
     private static func definitionCaption(
         metric: TrendSeries.Metric, store: TrendStore, demoMode: Bool, changes: [Date],
-        edrAgentName: String?
+        labels: MetricLabelInputs
     ) -> String? {
         if metric == .securityScore, !demoMode,
-           let note = store.securityScoreDefinitionNote(edrAgentName: edrAgentName) {
+           let note = store.securityScoreDefinitionNote(
+            edrAgentName: labels.edrAgentName, agentNames: labels.agentNames) {
             return note
         } else if metric.isDeployment, !demoMode,
                   let note = store.deploymentLevelsNote(metric: metric) {

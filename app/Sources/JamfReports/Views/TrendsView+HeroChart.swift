@@ -13,7 +13,8 @@ extension TrendsView {
                 benchmarkLabel: workspaceStore.complianceBenchmarkLabel,
                 edrAgentName: workspaceStore.edrAgentName,
                 staleDays: workspaceStore.configState.staleRule.days,
-                metrics: workspaceStore.availableMetrics)
+                metrics: workspaceStore.availableMetrics,
+                agentNames: workspaceStore.configuredAgentNames)
         }
     }
 }

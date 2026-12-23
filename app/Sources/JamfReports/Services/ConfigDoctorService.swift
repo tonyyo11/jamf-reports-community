@@ -378,12 +378,16 @@ enum ConfigDoctorService {
 
     private static func securityAgentStructuralRows(_ config: ReportConfig) -> [DoctorRow] {
         var rows: [DoctorRow] = []
-        for agent in config.securityAgents ?? [] {
+        let agents = config.securityAgents ?? []
+        // Numbered as every other screen numbers them, so a row names the agent meant.
+        let labels = MetricLabelInputs.agentLabels(agentNames: agents.map(\.name))
+        for agent in agents {
+            let title = L("Agent: \(labels[agent.name] ?? ConfigSchema.displayText(agent.name))")
             if agent.column.trimmingCharacters(in: .whitespaces).isEmpty {
                 rows.append(DoctorRow(
                     id: "security_agent.\(agent.name).column.structural", idParts: [agent.name],
                     severity: .warn,
-                    title: L("Agent: \(ConfigSchema.displayText(agent.name))"),
+                    title: title,
                     detail: L("No column configured."),
                     hint: L("Set the agent's status column.")
                 ))
@@ -392,7 +396,7 @@ enum ConfigDoctorService {
                 rows.append(DoctorRow(
                     id: "security_agent.\(agent.name).connected_value.structural",
                     idParts: [agent.name], severity: .warn,
-                    title: L("Agent: \(ConfigSchema.displayText(agent.name))"),
+                    title: title,
                     detail: L("No connected_value set."),
                     hint: L("Set connected_value for a precise match.")
                 ))
@@ -409,14 +413,17 @@ enum ConfigDoctorService {
     ) -> [DoctorRow] {
         guard !eaCoverageNames.isEmpty else { return [] }
         let seen = Set(eaCoverageNames.map { $0.lowercased() })
-        return config.compliance?.resolvedBaselines.compactMap { baseline -> DoctorRow? in
+        let baselines = config.compliance?.resolvedBaselines ?? []
+        let labels = MetricLabelInputs.agentLabels(agentNames: baselines.map(\.name))
+        return baselines.compactMap { baseline -> DoctorRow? in
+            let title = L("Baseline: \(labels[baseline.name] ?? ConfigSchema.displayText(baseline.name))")
             let column = baseline.failuresCountColumn.trimmingCharacters(in: .whitespaces)
             guard !column.isEmpty else { return nil }
             if seen.contains(column.lowercased()) {
                 return DoctorRow(
                     id: "compliance.baseline.\(baseline.name)", idParts: [baseline.name],
                     severity: .pass,
-                    title: L("Baseline: \(ConfigSchema.displayText(baseline.name))"),
+                    title: title,
                     detail: L("EA '\(ConfigSchema.displayText(column))' seen in cached ea-results."),
                     hint: nil
                 )
@@ -424,11 +431,11 @@ enum ConfigDoctorService {
             return DoctorRow(
                 id: "compliance.baseline.\(baseline.name)", idParts: [baseline.name],
                     severity: .warn,
-                title: L("Baseline: \(ConfigSchema.displayText(baseline.name))"),
+                title: title,
                 detail: L("Baseline EA '\(ConfigSchema.displayText(column))' not seen in cached ea-results."),
                 hint: L("Collect EA results, or fix the baseline column name.")
             )
-        } ?? []
+        }
     }
 
     // MARK: - Alerts (2.6 metric-threshold alerting)

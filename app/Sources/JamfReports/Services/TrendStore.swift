@@ -126,6 +126,10 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// mscpBands keys in the no-config fallback path.
     private(set) var mscpBaselineNames: [String] = []
 
+    /// Every baseline that list was built from, with or without history: two look-alike names
+    /// are numbered from it, so a baseline keeps the number the other screens give it.
+    private(set) var configuredBaselineNames: [String] = []
+
     /// The baseline whose series `mscpStackedSeries()` and `.mscpBandTrend`
     /// derivation read. Defaults to the first name; user-settable via
     /// `selectMSCPBaseline`. Nil only when no baseline has band history.
@@ -143,6 +147,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         var hasEverFetchedLive: Bool
         var bandSeries: [String: [MSCPChartDataBuilder.BandPoint]]
         var baselineNames: [String]
+        var configuredBaselineNames: [String] = []
     }
 
     init(summaries: [DailySummary] = [], range: TrendRange = .w4) {
@@ -155,6 +160,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         let built = Self.computeBandPoints(profile: nil, summaries: summaries)
         storeBandSeries(built.series)
         mscpBaselineNames = built.names
+        configuredBaselineNames = built.configured
         selectedMSCPBaseline = built.names.first
     }
 
@@ -196,7 +202,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             latestSnapshotDate: readLatestSnapshotMTime(profile: profile),
             hasEverFetchedLive: summaries.contains { $0.source == "jamf-cli" },
             bandSeries: built.series,
-            baselineNames: built.names
+            baselineNames: built.names,
+            configuredBaselineNames: built.configured
         )
     }
 
@@ -224,6 +231,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         hasEverFetchedLive = snapshot.hasEverFetchedLive
         storeBandSeries(snapshot.bandSeries)
         mscpBaselineNames = snapshot.baselineNames
+        configuredBaselineNames = snapshot.configuredBaselineNames
         // Preserve a still-valid selection across reloads; else default to first.
         let keepSelection = selectedMSCPBaseline.map(snapshot.baselineNames.contains) ?? false
         if !keepSelection { selectedMSCPBaseline = snapshot.baselineNames.first }
@@ -271,6 +279,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         filteredSummaries = []
         storeBandSeries([:])
         mscpBaselineNames = []
+        configuredBaselineNames = []
         selectedMSCPBaseline = nil
         latestSnapshotDate = nil
         hasEverFetchedLive = false
@@ -637,12 +646,17 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// A note for the Security Score chart when the visible days were scored from different
     /// inputs (`securityScoreBasis`): the score steps at that date because its definition did,
     /// not because the fleet did. Nil when every visible day shares one basis.
-    func securityScoreDefinitionNote(edrAgentName: String?) -> String? {
-        Self.securityScoreDefinitionNote(in: filteredSummaries, edrAgentName: edrAgentName)
+    func securityScoreDefinitionNote(
+        edrAgentName: String?, agentNames: [String] = []
+    ) -> String? {
+        Self.securityScoreDefinitionNote(
+            in: filteredSummaries, edrAgentName: edrAgentName,
+            configured: ConfiguredNames(agents: agentNames, baselines: configuredBaselineNames))
     }
 
     nonisolated static func securityScoreDefinitionNote(
-        in summaries: [DailySummary], edrAgentName: String?
+        in summaries: [DailySummary], edrAgentName: String?,
+        configured: ConfiguredNames = ConfiguredNames()
     ) -> String? {
         let scored = summaries.filter { $0.securityScore != nil }.sorted { $0.date < $1.date }
         guard let index = scored.indices.dropFirst().last(where: {
@@ -653,12 +667,15 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             before: before, basis: basis, date: scored[index].date) {
             return note
         }
-        let counted = SecurityScoreFactor.labels(inBasis: basis, edrAgentName: edrAgentName)
-            .joined(separator: ", ")
+        let named = { (basis: String) in
+            SecurityScoreFactor.labels(
+                inBasis: basis, edrAgentName: edrAgentName, configured: configured
+            ).joined(separator: ", ")
+        }
+        let counted = named(basis)
         // A score from before the basis was recorded weighed these three alone.
-        let before = scored[index - 1].securityScoreBasis.map {
-            SecurityScoreFactor.labels(inBasis: $0, edrAgentName: edrAgentName).joined(separator: ", ")
-        } ?? L("FileVault, SIP and Firewall")
+        let before = scored[index - 1].securityScoreBasis.map(named)
+            ?? L("FileVault, SIP and Firewall")
         return L("""
             The Security Score is measured differently from \(scored[index].date): it now weighs \
             \(counted). Before, it weighed \(before). Its factors or their weights changed in \
@@ -1050,10 +1067,13 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// - Returns: `series` keyed by baseline name, and `names` in display order
     ///   (config order when a config exists, else sorted summary keys). `names`
     ///   is filtered to baselines that actually produced points, so the picker
-    ///   never lists an empty series.
+    ///   never lists an empty series; `configured` keeps them all.
     nonisolated static func computeBandPoints(
         profile: String?, summaries: [DailySummary]
-    ) -> (series: [String: [MSCPChartDataBuilder.BandPoint]], names: [String]) {
+    ) -> (
+        series: [String: [MSCPChartDataBuilder.BandPoint]], names: [String],
+        configured: [String]
+    ) {
         // 1. Resolve the baseline list to use (config order preferred).
         let baselines: [ComplianceBaselineConfig]
         if let profile,
@@ -1066,7 +1086,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         } else {
             baselines = fallbackBaselines(from: summaries)
         }
-        guard !baselines.isEmpty else { return ([:], []) }
+        guard !baselines.isEmpty else { return ([:], [], []) }
 
         // 2. Resolve the data directory. With no profile, or a data_dir the path rules refuse,
         //    it is a URL that does not exist, so buildAllSeries reads summaries only and never
@@ -1078,7 +1098,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             baselines: baselines, dataDir: dataDir, summaries: summaries)
         // Preserve config order, but only keep baselines that produced points.
         let names = baselines.map(\.name).filter { !(series[$0]?.isEmpty ?? true) }
-        return (series, names)
+        return (series, names, baselines.map(\.name))
     }
 
     /// Synthesize baseline configs from ALL distinct mscpBands keys across

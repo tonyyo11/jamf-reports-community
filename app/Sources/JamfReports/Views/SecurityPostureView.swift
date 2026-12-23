@@ -266,13 +266,13 @@ struct SecurityPostureView: View {
                     } else {
                         ScoreBreakdownList(
                             score: score, staleDays: snapshot.staleDays,
-                            staleBasis: snapshot.staleBasis)
+                            staleBasis: snapshot.staleBasis, configured: snapshot.configured)
                     }
                     // The demo cannot collect, so it never tells its viewer to.
                     if !score.missing.isEmpty && !workspace.demoMode {
                         Text(Self.missingText(
                             score, fleet: snapshot.fleetCounts, staleDays: snapshot.staleDays,
-                            staleBasis: snapshot.staleBasis))
+                            staleBasis: snapshot.staleBasis, configured: snapshot.configured))
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
@@ -294,13 +294,14 @@ struct SecurityPostureView: View {
     /// carries it but the hardware rule left no Mac to score it over, gets its own reason.
     static func missingText(
         _ score: SecurityScore, fleet: SecurityFleetCounts, staleDays: Int? = nil,
-        staleBasis: [StaleBasis] = StaleBasis.default
+        staleBasis: [StaleBasis] = StaleBasis.default,
+        configured: ConfiguredNames = ConfiguredNames()
     ) -> String {
         // The hardware reason only when the rule dropped Macs; a FileVault no Mac reported is
         // "no data", as for any other factor.
         let fileVaultNotCounted = score.missing.contains { $0.kind == .fileVault }
             && fleet.fileVaultNotCountedByHardware > 0
-        let targets = score.targetLabels
+        let targets = score.targetLabels(configured: configured)
         let names = score.missing
             .filter { !(fileVaultNotCounted && $0.kind == .fileVault) }
             .map { $0.label(staleDays: staleDays, staleBasis: staleBasis, targetLabels: targets) }
@@ -850,11 +851,12 @@ struct ScoreBreakdownList: View {
     let score: SecurityScore
     let staleDays: Int?
     var staleBasis: [StaleBasis] = StaleBasis.default
+    let configured: ConfiguredNames
 
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let targets = score.targetLabels
+        let targets = score.targetLabels(configured: configured)
         return Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
             ForEach(score.parts, id: \.factor.key) { part in
                 let label = part.factor.label(
@@ -962,7 +964,7 @@ struct ScoreBreakdownList: View {
     ]
     return ScoreBreakdownList(
         score: SecurityScore(value: 98.7, grade: .aPlus, parts: parts, missing: []),
-        staleDays: nil)
+        staleDays: nil, configured: ConfiguredNames())
         .padding()
         .frame(width: 360)
         .background(Theme.Colors.winBG)
