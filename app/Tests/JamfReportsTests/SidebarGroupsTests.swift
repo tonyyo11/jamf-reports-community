@@ -118,7 +118,9 @@ final class SidebarGroupsTests: XCTestCase {
 
     func testTheGeneratedCountSitsOnTheReportHistoryRowOnly() {
         func badge(_ tab: Tab) -> String? {
-            Sidebar.badgeText(for: tab, trends: 3, reports: 12, schedules: 2, visibility: TabVisibility())
+            Sidebar.badgeText(
+                for: tab, trends: 3, reports: 12, schedules: 2, visibility: TabVisibility(),
+                schedulesUnreadable: false)
         }
         XCTAssertEqual(badge(.reportHistory), "12")
         XCTAssertEqual(badge(.trends), "3")
@@ -126,16 +128,19 @@ final class SidebarGroupsTests: XCTestCase {
         for tab in Tab.allCases where ![.reportHistory, .trends, .schedules].contains(tab) {
             XCTAssertNil(badge(tab), "\(tab) has no badge")
         }
-        XCTAssertNil(Sidebar.badgeText(for: .reportHistory, trends: 0, reports: 0, schedules: 0,
-            visibility: TabVisibility()))
+        XCTAssertNil(Sidebar.badgeText(
+            for: .reportHistory, trends: 0, reports: 0, schedules: 0, visibility: TabVisibility(),
+            schedulesUnreadable: false))
     }
 
     func testTheGeneratedCountHidesWithTheGeneratedPart() {
         var visibility = TabVisibility()
         visibility.toggle(.reports)
         XCTAssertNil(Sidebar.badgeText(
-            for: .reportHistory, trends: 3, reports: 12, schedules: 2, visibility: visibility))
+            for: .reportHistory, trends: 3, reports: 12, schedules: 2, visibility: visibility,
+            schedulesUnreadable: false))
         XCTAssertEqual(Sidebar.badgeText(
-            for: .trends, trends: 3, reports: 12, schedules: 2, visibility: visibility), "3")
+            for: .trends, trends: 3, reports: 12, schedules: 2, visibility: visibility,
+            schedulesUnreadable: false), "3")
     }
 }

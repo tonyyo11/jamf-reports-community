@@ -80,9 +80,9 @@ enum RunFailureCause: String, Sendable, CaseIterable {
         case .jamfCLITooOld:
             L("\(operation) failed: the installed jamf-cli is older than this version of Jamf Reports can run. Update it in Settings.")
         case .configUnreadable:
-            L("\(operation) failed: config.yaml could not be read, so the run stopped before it began. Config Doctor says why.")
+            L("\(operation) failed: config.yaml could not be read, so the run stopped. Config Doctor says why.")
         case .folderRefused:
-            L("\(operation) failed: a folder the run writes to was refused or cannot be used, so nothing was written. Check the workspace folder and output.output_dir.")
+            L("\(operation) failed: a folder the run uses was refused or cannot be used. Check the workspace folder and the folders set in config.yaml.")
         }
     }
 }

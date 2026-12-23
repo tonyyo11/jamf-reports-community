@@ -166,6 +166,46 @@ final class GlobalHealthBannerTests: XCTestCase {
         XCTAssertNil(GlobalHealthBanner.headline(freshness: [], automation: []))
     }
 
+    /// Both can be true at once: the list is unreadable and the background item is off. The
+    /// list's headline keeps the banner (its fix is a file the app cannot repair), and its
+    /// detail names the second fact, so "Automation is off" is not hidden until the file reads.
+    func testAnUnreadableListStillSaysTheBackgroundItemIsOff() throws {
+        let why = "schedules.json is not valid schedule data, so it was not read."
+        let disabled = AutomationHealthIssue(
+            label: AutomationHealth.tickerLabel, displayName: "Background item disabled",
+            kind: .tickerDisabled, isMulti: true, profile: "",
+            expectedFire: nil, lastRunFinishedAt: nil)
+        let both = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [disabled], scheduleStoreUnreadable: why))
+        XCTAssertEqual(both.text, "schedules.json could not be read")
+        XCTAssertEqual(
+            both.detail,
+            "\(why) Until it reads, hand-built schedules do not run, and JamfReports is not "
+                + "allowed to run in the background.")
+        let alone = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [schedule("a")], scheduleStoreUnreadable: why))
+        XCTAssertEqual(
+            alone.detail,
+            "\(why) Until it reads, hand-built schedules do not run and the background item "
+                + "is left as it is.")
+    }
+
+    /// The banner's `scheduleStoreUnreadable` defaults to nil, so deleting the argument at the
+    /// one place the app builds the banner still compiles and the unreadable-list headline
+    /// never shows. The tests above call `headline` directly; this pins the wiring.
+    func testTheAppPassesTheUnreadableListToTheBanner() throws {
+        let content = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/App/ContentView.swift"),
+            encoding: .utf8)
+        XCTAssertEqual(
+            content.components(separatedBy: "GlobalHealthBanner(").count - 1, 1,
+            "a second banner site needs its own pin")
+        let passed = #"scheduleStoreUnreadable:\s*AutomationHealthModel\.shared\.scheduleStoreUnreadable"#
+        XCTAssertNotNil(content.range(of: passed, options: .regularExpression))
+    }
+
     func testSharedConfigNamesAtMostThreeKeys() throws {
         let headline = try XCTUnwrap(GlobalHealthBanner.headline(
             freshness: [], automation: [],

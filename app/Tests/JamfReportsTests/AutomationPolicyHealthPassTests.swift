@@ -32,7 +32,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         // A stored hand-built schedule makes the ticker wanted; disabled, so no run is overdue.
         var off = dailyScheduleFiringAtTen(profile: "alpha")
         off.enabled = false
-        try ScheduleStore().upsert(XCTUnwrap(ScheduleRecord(schedule: off)))
+        _ = try ScheduleStore().upsert(XCTUnwrap(ScheduleRecord(schedule: off)))
         WebhookCapture.start()
         addTeardownBlock {
             WebhookCapture.stop()

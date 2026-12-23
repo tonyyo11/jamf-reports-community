@@ -121,6 +121,30 @@ struct ScheduleStore: Sendable {
         }
     }
 
+    /// The reader refuses a file past `readLimit`, so a write past it would leave a list the app
+    /// then calls unreadable and every hand-built schedule would stop.
+    enum WriteFailure: LocalizedError, Equatable {
+        case tooLarge
+
+        var errorDescription: String? {
+            L("""
+                The schedule list is larger than the app reads, so it was not saved. \
+                Remove schedules you do not use.
+                """)
+        }
+    }
+
+    /// A write that set a file aside and then could not save: the old list is in that file, and the
+    /// caller sees only this throw, so the text says where it is.
+    struct SaveFailedAfterSetAside: LocalizedError {
+        let setAside: URL
+        let underlying: Error
+
+        var errorDescription: String? {
+            L("\(underlying.localizedDescription) \(ScheduleStore.keptAsNotice(setAside))")
+        }
+    }
+
     static var defaultURL: URL { AppSupport.directory().appendingPathComponent("schedules.json") }
     let url: URL
 
@@ -146,11 +170,19 @@ struct ScheduleStore: Sendable {
     /// `read()` with the failure logged, nil when it fails: for a caller that goes on without
     /// an answer and must not mistake it for an empty store.
     func readLogged() -> [ScheduleRecord]? {
+        let read = loadWithReason()
+        return read.unreadable == nil ? read.records : nil
+    }
+
+    /// What a screen lists, and why when the file cannot be read (in the app's language): no
+    /// records is then "unknown", which the screen says instead of counting zero. The failure is
+    /// logged. Not for a decision.
+    func loadWithReason() -> (records: [ScheduleRecord], unreadable: String?) {
         do {
-            return try read()
+            return (try read(), nil)
         } catch {
             AppLogger.schedule.error("\(error.englishDescription, privacy: .private)")
-            return nil
+            return ([], error.localizedDescription)
         }
     }
 
@@ -159,11 +191,11 @@ struct ScheduleStore: Sendable {
 
     /// What a write starts from. A file that reads but is not valid schedule data is moved to
     /// `schedules.json.broken-<stamp>` first, since the save would replace it, and the write
-    /// starts empty. One that cannot be read, or cannot be moved, throws: a save never replaces
-    /// a file nobody saw.
-    func readForUpdate() throws -> [ScheduleRecord] {
+    /// starts empty; `setAside` names that file, for the caller to tell the user. One that cannot
+    /// be read, or cannot be moved, throws: a save never replaces a file nobody saw.
+    func readForUpdate() throws -> (records: [ScheduleRecord], setAside: URL?) {
         do {
-            return try read()
+            return (try read(), nil)
         } catch let failure as ReadFailure {
             if failure.cause == .undecodable, let aside = setAsideCorruptFile() {
                 AppLogger.schedule.error(
@@ -172,7 +204,7 @@ struct ScheduleStore: Sendable {
                     \(aside.lastPathComponent, privacy: .private)
                     """
                 )
-                return []
+                return ([], aside)
             }
             // The reason is fixed words with no path, so it is safe to show in the log.
             AppLogger.schedule.error(
@@ -196,18 +228,49 @@ struct ScheduleStore: Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(records)
+        guard data.count <= Self.readLimit else { throw WriteFailure.tooLarge }
         try data.write(to: url, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
-    func upsert(_ record: ScheduleRecord) throws {
-        var records = try readForUpdate().filter { $0.label != record.label }
+    /// Writes `record`. The result is the file the write set aside (see `readForUpdate`): a
+    /// caller that talks to the user says so with `setAsideNotice`. The compiler warns on a
+    /// dropped result, and `ScheduleStoreReadScanTests` fails on a bare call in `Sources`.
+    func upsert(_ record: ScheduleRecord) throws -> URL? {
+        let start = try readForUpdate()
+        var records = start.records.filter { $0.label != record.label }
         records.append(record)
-        try save(records.sorted { $0.label < $1.label })
+        try save(records.sorted { $0.label < $1.label }, setAside: start.setAside)
+        return start.setAside
     }
 
-    func remove(label: String) throws {
-        try save(readForUpdate().filter { $0.label != label })
+    /// Removes `label`; the result is as for `upsert`.
+    func remove(label: String) throws -> URL? {
+        let start = try readForUpdate()
+        try save(start.records.filter { $0.label != label }, setAside: start.setAside)
+        return start.setAside
+    }
+
+    /// `save` for a write that began with `readForUpdate`: a failure after a file was set aside
+    /// says where the old list is.
+    private func save(_ records: [ScheduleRecord], setAside: URL?) throws {
+        do { try save(records) } catch {
+            guard let setAside else { throw error }
+            throw SaveFailedAfterSetAside(setAside: setAside, underlying: error)
+        }
+    }
+
+    /// What a failed save adds when it left an unusable file set aside. No folder.
+    static func keptAsNotice(_ aside: URL) -> String {
+        L("The old schedule list was not valid data; it is kept as \(aside.lastPathComponent).")
+    }
+
+    /// What a write that set the file aside tells the user. The name carries no folder.
+    static func setAsideNotice(_ aside: URL) -> String {
+        L("""
+            The schedule list was not valid data, so it was kept as \(aside.lastPathComponent) \
+            and a new list was started.
+            """)
     }
 }
 

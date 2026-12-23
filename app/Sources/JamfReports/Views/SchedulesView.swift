@@ -23,6 +23,7 @@ struct SchedulesView: View {
     @State private var showDeleteConfirm = false
     @State private var writeError: String? = nil
     @State private var showWriteError = false
+    @State private var setAsideNotice: String?
     @State private var now = Date()
     private let countdownTick = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
@@ -75,10 +76,18 @@ struct SchedulesView: View {
         let shown = filteredSchedules
         return Self.subtitle(
             shown: shown.count, total: workspace.schedules.count,
-            enabled: shown.filter(\.enabled).count, profiles: Set(shown.map(\.profile)).count)
+            enabled: shown.filter(\.enabled).count, profiles: Set(shown.map(\.profile)).count,
+            handBuiltUnreadable: workspace.handBuiltUnreadable != nil)
     }
 
-    nonisolated static func subtitle(shown: Int, total: Int, enabled: Int, profiles: Int) -> String {
+    /// With `schedules.json` unreadable the managed schedules list and the hand-built ones are
+    /// unknown: a count of what is listed would read as the whole list, so none is given.
+    nonisolated static func subtitle(
+        shown: Int, total: Int, enabled: Int, profiles: Int, handBuiltUnreadable: Bool
+    ) -> String {
+        if handBuiltUnreadable {
+            return L("Hand-built schedules are not listed: schedules.json could not be read")
+        }
         let across = profiles == 1
             ? L("across \(profiles) jamf-cli profile") : L("across \(profiles) jamf-cli profiles")
         return L("\(countPhrase(shown: shown, total: total)) · \(enabled) enabled · \(across)")
@@ -160,10 +169,15 @@ struct SchedulesView: View {
                 if let s = pendingDelete { deleteSchedule(s) }
             }
         }
-        .alert("Write Error", isPresented: $showWriteError) {
+        .alert(
+            setAsideNotice == nil ? L("Write Error") : L("Schedule list replaced"),
+            isPresented: Binding(
+                get: { showWriteError },
+                set: { showWriteError = $0; if !$0 { setAsideNotice = nil } })
+        ) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(writeError ?? L("Unknown error"))
+            Text(setAsideNotice ?? writeError ?? L("Unknown error"))
         }
         .onReceive(countdownTick) { now = $0 }
     }
@@ -239,28 +253,63 @@ struct SchedulesView: View {
 
     // MARK: - Profile filter strip
 
+    /// "All · 3" and the per-profile pills count what is listed; with the hand-built schedules
+    /// unknown they carry no count, since a 0 beside a profile would read as none scheduled.
+    nonisolated static func allPillText(count: Int, handBuiltUnreadable: Bool) -> String {
+        handBuiltUnreadable ? LShown("All") : L("All · \(count)")
+    }
+
+    nonisolated static func profilePillText(
+        name: String, count: Int, handBuiltUnreadable: Bool
+    ) -> String {
+        handBuiltUnreadable ? name : "\(name) · \(count)"
+    }
+
+    nonisolated static func showAllLabel(count: Int, handBuiltUnreadable: Bool) -> String {
+        if handBuiltUnreadable { return L("Show all profiles") }
+        return count == 1
+            ? L("Show all profiles, \(count) schedule") : L("Show all profiles, \(count) schedules")
+    }
+
+    nonisolated static func filterLabel(
+        name: String, count: Int, handBuiltUnreadable: Bool
+    ) -> String {
+        if handBuiltUnreadable { return L("Filter by \(name)") }
+        return count == 1
+            ? L("Filter by \(name), \(count) schedule") : L("Filter by \(name), \(count) schedules")
+    }
+
     private var profileFilterStrip: some View {
-        HStack(spacing: 8) {
+        let unreadable = workspace.handBuiltUnreadable != nil
+        return HStack(spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     Kicker(text: L("JAMF-CLI PROFILE")).padding(.trailing, 4)
                     Button {
                         profileFilter = "All"
                     } label: {
-                        Pill(text: L("All · \(workspace.schedules.count)"), tone: profileFilter == "All" ? .gold : .muted)
+                        Pill(
+                            text: Self.allPillText(
+                                count: workspace.schedules.count, handBuiltUnreadable: unreadable),
+                            tone: profileFilter == "All" ? .gold : .muted)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(workspace.schedules.count == 1 ? L("Show all profiles, \(workspace.schedules.count) schedule") : L("Show all profiles, \(workspace.schedules.count) schedules"))
+                    .accessibilityLabel(Self.showAllLabel(
+                        count: workspace.schedules.count, handBuiltUnreadable: unreadable))
                     ForEach(workspace.profiles) { p in
                         let count = workspace.schedules.filter { $0.profile == p.name }.count
                         Button {
                             profileFilter = p.name
                         } label: {
-                            Pill(text: "\(p.name) · \(count)", tone: profileFilter == p.name ? .gold : .muted)
-                                .opacity(count > 0 ? 1 : 0.5)
+                            Pill(
+                                text: Self.profilePillText(
+                                    name: p.name, count: count, handBuiltUnreadable: unreadable),
+                                tone: profileFilter == p.name ? .gold : .muted)
+                                .opacity(count > 0 || unreadable ? 1 : 0.5)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(count == 1 ? L("Filter by \(p.name), \(count) schedule") : L("Filter by \(p.name), \(count) schedules"))
+                        .accessibilityLabel(Self.filterLabel(
+                            name: p.name, count: count, handBuiltUnreadable: unreadable))
                     }
                 }
             }
@@ -326,7 +375,8 @@ struct SchedulesView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Kicker(text: L("Next up"), tone: .gold)
-                    Text(next?.name ?? L("No schedules enabled"))
+                    Text(next?.name ?? Self.noNextUpText(
+                        handBuiltUnreadable: workspace.handBuiltUnreadable != nil))
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(Theme.Colors.fg)
                     HStack(spacing: 4) {
@@ -369,6 +419,12 @@ struct SchedulesView: View {
         .sheet(isPresented: $showRunLog) {
             runLogSheet
         }
+    }
+
+    /// "No schedules enabled" is a fact only when the list was read.
+    nonisolated static func noNextUpText(handBuiltUnreadable: Bool) -> String {
+        handBuiltUnreadable
+            ? L("Hand-built schedules are not listed") : L("No schedules enabled")
     }
 
     nonisolated static func countdownString(now: Date, next: Date?) -> String {
@@ -653,7 +709,7 @@ struct SchedulesView: View {
             writeError = L("This schedule cannot be edited here."); showWriteError = true; return
         }
         record.enabled.toggle()
-        do { try ScheduleStore().upsert(record) } catch {
+        do { noteSetAside(try ScheduleStore().upsert(record)) } catch {
             writeError = error.localizedDescription; showWriteError = true; return
         }
         workspace.reloadFromDisk()
@@ -667,7 +723,7 @@ struct SchedulesView: View {
             showWriteError = true
             return
         }
-        do { try ScheduleStore().remove(label: label) } catch {
+        do { noteSetAside(try ScheduleStore().remove(label: label)) } catch {
             writeError = error.localizedDescription; showWriteError = true; return
         }
         Task { await workspace.applyAutomationPolicy() }
@@ -680,12 +736,19 @@ struct SchedulesView: View {
             showWriteError = true
             return
         }
-        do { try ScheduleStore().upsert(record) } catch {
+        do { noteSetAside(try ScheduleStore().upsert(record)) } catch {
             writeError = L("Could not save schedule · \(error.localizedDescription)")
             showWriteError = true
             return
         }
         await workspace.applyAutomationPolicy()
+    }
+
+    /// A write that had to set an unusable `schedules.json` aside says so, once it has saved.
+    private func noteSetAside(_ aside: URL?) {
+        guard let aside else { return }
+        setAsideNotice = ScheduleStore.setAsideNotice(aside)
+        showWriteError = true
     }
 
     // MARK: - Helpers
@@ -1161,6 +1224,10 @@ extension SchedulesView {
 #Preview("Automation schedules") { sortedPagePreview(SchedulesView(), sorts: [:]) }
 #Preview("Automation schedules, Jamf School") {
     sortedPagePreview(SchedulesView(), sorts: [:], workspace: schoolPreviewWorkspace())
+}
+#Preview("Automation schedules, hand-built list unreadable") {
+    sortedPagePreview(
+        SchedulesView(), sorts: [:], workspace: unreadableScheduleListPreviewWorkspace())
 }
 #Preview("Automation schedules, sorted by next run") {
     sortedPagePreview(SchedulesView(), sorts: ["tableSort.schedules": "nextRun:asc"])

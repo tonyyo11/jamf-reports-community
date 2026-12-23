@@ -992,7 +992,7 @@ final class ProBackupTests: XCTestCase {
             name: "weekly", profile: ctx.profile, schedule: "Mon 07:00", cadence: "custom",
             mode: .backup, next: "—", last: "—", lastStatus: .ok, artifacts: [], enabled: true,
             launchAgentLabel: label)
-        try ScheduleStore().upsert(try XCTUnwrap(ScheduleRecord(schedule: schedule)))
+        _ = try ScheduleStore().upsert(try XCTUnwrap(ScheduleRecord(schedule: schedule)))
         var state = TickState.load()
         state.lastSucceeded[label] = Date()
         try state.save()

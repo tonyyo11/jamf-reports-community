@@ -55,6 +55,20 @@ final class CollectingLineTests: XCTestCase {
         XCTAssertEqual(model.scheduleCoveredIfKnown, false)
     }
 
+    /// Managed coverage comes from the policy, not from the hand-built list: with that list
+    /// unreadable a workspace the policy covers is still covered, and only "not covered" (which
+    /// a hand-built schedule could change) is unknown.
+    func testAnUnreadableHandBuiltListLeavesManagedCoverageKnown() {
+        let model = AutomationHealthModel.shared
+        let saved = (model.scheduleCovered, model.scheduleStoreUnreadable)
+        defer { (model.scheduleCovered, model.scheduleStoreUnreadable) = saved }
+        model.scheduleStoreUnreadable = "why"
+        model.scheduleCovered = true
+        XCTAssertEqual(model.scheduleCoveredIfKnown, true)
+        model.scheduleCovered = false
+        XCTAssertNil(model.scheduleCoveredIfKnown)
+    }
+
     func testSignalsAndTheClockPassThrough() {
         let read = inputs(evaluatedFor: "a", peer: "Mac B is running collect", collecting: true)
         XCTAssertEqual(read.peerText, "Mac B is running collect")

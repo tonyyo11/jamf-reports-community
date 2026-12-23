@@ -255,20 +255,23 @@ struct Sidebar: View {
             for: item,
             trends: workspace.demoMode ? DemoData.trendDates.count : liveTrendCount,
             reports: workspace.demoMode ? DemoData.generatedReports.count : liveReportCount,
-            schedules: workspace.schedules.count, visibility: visibility)
+            schedules: workspace.schedules.count, visibility: visibility,
+            schedulesUnreadable: workspace.handBuiltUnreadable != nil)
     }
 
     /// The Generated count sits on the Report History row, the trend count on Trends and the
     /// schedule count on Automation; no other row carries one. The Generated count shows only
     /// while the Generated part is visible, since it counts what that part lists.
     nonisolated static func badgeText(
-        for item: Tab, trends: Int, reports: Int, schedules: Int, visibility: TabVisibility
+        for item: Tab, trends: Int, reports: Int, schedules: Int, visibility: TabVisibility,
+        schedulesUnreadable: Bool
     ) -> String? {
         let count: Int
         switch item {
         case .trends: count = trends
         case .reportHistory: count = visibility.isVisible(.reports) ? reports : 0
-        case .schedules: count = schedules
+        // With the hand-built list unreadable the listed count is the managed part only.
+        case .schedules: count = schedulesUnreadable ? 0 : schedules
         default: return nil
         }
         return count > 0 ? "\(count)" : nil
@@ -495,6 +498,11 @@ struct Sidebar: View {
     sidebarPreview(.expanded, width: Theme.Metrics.sidebarWidthExpanded, profile: "meridianedu")
 }
 
+#Preview("Sidebar, schedule list unreadable") {
+    sidebarPreview(
+        .expanded, width: Theme.Metrics.sidebarWidthExpanded, scheduleListUnreadable: true)
+}
+
 #Preview("Sidebar, Jamf Protect only") {
     sidebarPreview(
         .expanded, width: Theme.Metrics.sidebarWidthExpanded,
@@ -505,9 +513,10 @@ struct Sidebar: View {
 @MainActor
 private func sidebarPreview(
     _ mode: SidebarMode, width: CGFloat, profile: String? = nil,
-    visibility: TabVisibility? = nil
+    visibility: TabVisibility? = nil, scheduleListUnreadable: Bool = false
 ) -> some View {
-    let workspace = WorkspaceStore(demoMode: true)
+    let workspace = scheduleListUnreadable
+        ? unreadableScheduleListPreviewWorkspace() : WorkspaceStore(demoMode: true)
     if let profile { workspace.setProfile(profile) }
     return Sidebar(activeTab: .constant(.overview), mode: mode, visibilityOverride: visibility)
         .environment(workspace)
