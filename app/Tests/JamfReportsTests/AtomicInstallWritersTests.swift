@@ -259,6 +259,27 @@ final class AtomicInstallWritersTests: XCTestCase {
             try kept.map { try String(contentsOf: $0, encoding: .utf8) }, ["first", "second"])
     }
 
+    /// Ten recoveries of one name in a window no longer use up the names: the next one is still
+    /// kept under `.recovered-`, not left under the staging name the sweep removes.
+    func testARecoveryAfterTenInTheSameWindowIsStillKeptUnderARecoveredName() throws {
+        let final = root.appendingPathComponent("state.json")
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        for _ in 0..<11 {
+            let aside = AtomicInstall.stagedURL(for: final)
+            try Data("old".utf8).write(to: aside)
+            let kept = AtomicInstall.recover(aside, of: final, now: now)
+            XCTAssertTrue(kept.lastPathComponent.contains(".recovered-"), kept.lastPathComponent)
+        }
+        let fd = open(root.path, O_RDONLY | O_DIRECTORY)
+        defer { close(fd) }
+        for _ in 0..<11 {
+            let aside = ".state.json.tmp-\(UUID().uuidString)"
+            try Data("old".utf8).write(to: root.appendingPathComponent(aside))
+            let kept = AtomicInstall.recover(aside, of: "folder.json", inFolder: fd, now: now)
+            XCTAssertTrue(kept.contains(".recovered-"), kept)
+        }
+    }
+
     /// A rewrite stages its bytes under the file's OLD mtime and swaps; the name then holds the
     /// original, also old by mtime. The swap changes the ctime, so a peer's sweep leaves both.
     func testTheStagingSweepJudgesAgeByCtimeNotMtime() throws {

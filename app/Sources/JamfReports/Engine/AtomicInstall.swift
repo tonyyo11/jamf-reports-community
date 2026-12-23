@@ -141,7 +141,7 @@ enum AtomicInstall {
     @discardableResult
     static func recover(_ aside: URL, of final: URL, now: Date = Date()) -> URL {
         let stamp = Int(now.timeIntervalSince1970)
-        let kept = (stamp..<stamp + 10).lazy
+        let kept = (stamp..<stamp + recoveryNames).lazy
             .map { final.deletingLastPathComponent().appendingPathComponent(
                 "\(final.lastPathComponent).recovered-\($0)") }
             .first { (try? installExclusive(aside, at: $0)) != nil } ?? aside
@@ -149,6 +149,11 @@ enum AtomicInstall {
             "AtomicInstall: \(final.lastPathComponent, privacy: .private) could not be put back; the earlier copy is at \(kept.path, privacy: .private)")
         return kept
     }
+
+    /// How many `.recovered-<stamp>` names a recovery tries (one a second onward) before it
+    /// leaves the entry under its staging name, which the sweep removes a day later. Two Macs
+    /// recovering one name in the same second are the only reason to try a second.
+    private static let recoveryNames = 1_000
 
     /// True when something, a dangling link included, is at `url`.
     static func isEntry(_ url: URL) -> Bool {
@@ -334,7 +339,7 @@ enum AtomicInstall {
         _ aside: String, of final: String, inFolder folder: Int32, now: Date = Date()
     ) -> String {
         let stamp = Int(now.timeIntervalSince1970)
-        let kept = (stamp..<stamp + 10).lazy
+        let kept = (stamp..<stamp + recoveryNames).lazy
             .map { "\(final).recovered-\($0)" }
             .first { (try? installExclusive(aside, as: $0, inFolder: folder)) != nil } ?? aside
         AppLogger.collect.error(
