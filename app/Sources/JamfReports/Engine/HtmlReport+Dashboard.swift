@@ -122,6 +122,10 @@ extension HtmlReport {
         if let problem = FileManager.plantedNewestSnapshot(in: dir, fileExtension: "html") {
             return .unreadable(problem)
         }
+        // A plain file or an unlistable folder lists no entries, so the check above passes it.
+        if FileManager.isUnreadableSnapshotFolder(dir, fileExtension: "html") {
+            return .unreadable("its folder is a link, a plain file or cannot be listed")
+        }
         guard let url = FileManager.newestHTMLSnapshot(in: dir) else {
             return .absent(Self.dashboardNotCollected)
         }

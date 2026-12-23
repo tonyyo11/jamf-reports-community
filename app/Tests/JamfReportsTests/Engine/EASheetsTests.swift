@@ -305,6 +305,19 @@ final class EASheetsTests: XCTestCase {
         return (workbook, sheets.writeAll(sheets: SheetsConfig()), lines.texts)
     }
 
+    /// A kind folder that is a plain file or a link is a snapshot the app refused, not one never
+    /// collected: the tabs say so and the log names the kind.
+    func testAKindFolderThatIsAPlainFileWarnsInsteadOfReadingAsNeverCollected() throws {
+        try Data("x".utf8).write(to: dataDir.appendingPathComponent("ea-results"))
+        let (wb, written, log) = try writeLogged([
+            CustomEAConfig(name: "One", column: "One", type: .text),
+        ])
+        XCTAssertEqual(written, ["EA Warnings"])
+        XCTAssertEqual(log.filter { $0.hasPrefix("[warn] ea-results") }.count, 1, "\(log)")
+        let reason = try XCTUnwrap(try row(try grid(wb, "EA Warnings"), "One")[2])
+        XCTAssertTrue(reason.hasPrefix("snapshot unreadable: ea-results"), reason)
+    }
+
     func testUnreadableResultsWarnsAndNamesTheReasonPerEA() throws {
         try rawSnapshot("ea-results", "this is not json")
         let (wb, written, log) = try writeLogged([

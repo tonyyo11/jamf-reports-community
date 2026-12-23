@@ -69,6 +69,10 @@ enum DeviceInventoryService {
             // Dates the rows only when they read: a file that did not describes none of them.
             if computerRows != nil { computersDate = fileDate }
             newestSourceDate = maxDate(newestSourceDate, fileDate)
+        } else if let why = unusableFolderReason(
+            dataDir: config.jamfCLIDataDir, names: ["computers-list", "computers_list", "computers"]
+        ) {
+            unreadable["computers"] = why
         }
 
         if let compliance = latestCachedJSON(
@@ -86,6 +90,10 @@ enum DeviceInventoryService {
             sourceFiles.append(displayPath(compliance, root: root))
             complianceDate = FileManager.snapshotDate(of: compliance)
             newestSourceDate = maxDate(newestSourceDate, complianceDate)
+        } else if let why = unusableFolderReason(
+            dataDir: config.jamfCLIDataDir, names: ["device-compliance", "device_compliance"]
+        ) {
+            unreadable["device-compliance"] = why
         }
 
         var merger = records(
@@ -106,6 +114,10 @@ enum DeviceInventoryService {
             sourceFiles.append(displayPath(patchFailures, root: root))
             newestSourceDate = maxDate(
                 newestSourceDate, FileManager.snapshotDate(of: patchFailures))
+        } else if let why = unusableFolderReason(
+            dataDir: config.jamfCLIDataDir, names: ["patch-device-failures", "patch_device_failures"]
+        ) {
+            unreadable["patch-device-failures"] = why
         }
 
         let patchTitles = loadPatchTitles(
@@ -363,11 +375,27 @@ fileprivate extension DeviceInventoryService {
         let folders = snapshotKinds.flatMap(\.names).map {
             dataDir.appendingPathComponent($0, isDirectory: true)
         }
-        return folders.filter(isLink).map {
+        let linked = folders.filter(isLink).map {
             "Ignoring \(displayPath($0, root: root)) — it is a symbolic link, and Devices reads "
                 + "only real folders, since another Mac on a shared folder could plant a link. "
                 + "Replace it with the folder itself."
         }
+        // A plain file where a folder belongs, or a folder the app cannot list, reads as none.
+        let unusable = folders.filter { !isLink($0) && FileManager.kindFolderProblem($0) != nil }
+            .map {
+                "Ignoring \(displayPath($0, root: root)) — it is not a folder Devices can read "
+                    + "(a plain file, or a folder it cannot list). Replace it with the folder itself."
+            }
+        return linked + unusable
+    }
+
+    /// Why a kind whose folders gave no file is not a kind never collected: one of its folders
+    /// is a link, a plain file or cannot be listed. Nil when none is, or no data folder is set.
+    static func unusableFolderReason(dataDir: URL?, names: [String]) -> String? {
+        guard let dataDir, names.contains(where: {
+            FileManager.kindFolderProblem(dataDir.appendingPathComponent($0, isDirectory: true)) != nil
+        }) else { return nil }
+        return "its folder is a link, a plain file or cannot be listed"
     }
 
     static func validatedDirectory(_ url: URL, root: URL) -> URL? {
