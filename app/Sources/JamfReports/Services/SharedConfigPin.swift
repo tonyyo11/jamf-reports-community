@@ -393,10 +393,15 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// A pin that holds no product (config.yaml named none when it was taken) takes the one the
     /// file names now as a first sight, listed once in `firstSightReview`: a product a peer
     /// completes there is seen, not drift, and every later edit is held against it.
+    /// `only` limits the adoption to the keys a person was shown (a Confirm): a key outside it
+    /// is not pinned at a value nobody saw, and the next look takes it at its own first sight.
     static func adoptingMissingKeys(
-        _ pin: SharedConfigPin, current: SharedConfigPin, workspace: URL, profile: String
+        _ pin: SharedConfigPin, current: SharedConfigPin, workspace: URL, profile: String,
+        only shown: Set<Key>? = nil
     ) -> SharedConfigPin? {
-        let missing = Set(Key.allCases.filter { !pin.pinnedKeys.contains($0.rawValue) })
+        let missing = Set(Key.allCases.filter {
+            !pin.pinnedKeys.contains($0.rawValue) && shown?.contains($0) ?? true
+        })
         var upgraded = pin
         for key in missing {
             key.copy(from: current, into: &upgraded)
@@ -410,7 +415,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         upgraded.unconfirmed += unconfirmedKeys(
             current: current, workspace: workspace, profile: profile, among: missing
         ).map(\.rawValue)
-        if upgraded.product.isEmpty, !current.product.isEmpty {
+        if upgraded.product.isEmpty, !current.product.isEmpty, shown?.contains(.product) ?? true {
             Key.product.copy(from: current, into: &upgraded)
             if !upgraded.firstSightReview.contains(Key.product.rawValue) {
                 upgraded.firstSightReview.append(Key.product.rawValue)
@@ -1234,8 +1239,13 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 $0.pinnedIsNote && ($0.pinned == pinNotSavedNote || $0.pinned == unreadableNote)
             }
         case .pin(let held):
+            // Only a row the person was shown, at the value it showed: another missing key is
+            // not pinned here at a value nobody saw, and the next look takes it at its first sight.
+            let shown = Set(drifts.filter { $0.key.token(of: current) == $0.currentToken }
+                .map(\.key))
             pin = adoptingMissingKeys(
-                held, current: current, workspace: workspace, profile: profile) ?? held
+                held, current: current, workspace: workspace, profile: profile, only: shown)
+                ?? held
         case .unreadable:
             pin = firstPin(current: current, workspace: workspace, profile: profile)
             needsEveryKey = true
@@ -1457,7 +1467,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         case .absent: pin = firstPin(current: current, workspace: workspace, profile: profile)
         case .pin(let held):
             pin = adoptingMissingKeys(
-                held, current: current, workspace: workspace, profile: profile) ?? held
+                held, current: current, workspace: workspace, profile: profile, only: keys)
+                ?? held
         case .unreadable: return
         }
         for key in keys {
