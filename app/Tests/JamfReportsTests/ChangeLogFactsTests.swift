@@ -513,15 +513,11 @@ final class ChangeLogFactsTests: XCTestCase {
         }
     }
 
-    /// The one reader of a snapshot's shape: `null` is an empty list in both modes.
-    func testTheSnapshotRowReaderTakesNullAsAnEmptyListInBothModes() {
-        for strict in [false, true] {
-            XCTAssertEqual(DeviceInventoryService.rows(decoding: Data("null".utf8), strict: strict)?
-                .count, 0, "strict \(strict)")
-            XCTAssertNil(DeviceInventoryService.rows(decoding: Data("7".utf8), strict: strict))
-        }
-        XCTAssertEqual(DeviceInventoryService.rows(decoding: Data("{}".utf8))?.count, 0)
-        XCTAssertNil(DeviceInventoryService.rows(decoding: Data("{}".utf8), strict: true))
+    /// The one reader of a snapshot's shape: `null` is an empty list, an unknown object is not.
+    func testTheSnapshotRowReaderTakesNullAsAnEmptyListAndNotAnObject() {
+        XCTAssertEqual(DeviceInventoryService.rows(decoding: Data("null".utf8))?.count, 0)
+        XCTAssertNil(DeviceInventoryService.rows(decoding: Data("7".utf8)))
+        XCTAssertNil(DeviceInventoryService.rows(decoding: Data("{}".utf8)))
     }
 
     func testSchoolRepeatedAndPositionalKeysAreLeftOutAndCounted() throws {

@@ -130,6 +130,17 @@ final class DeviceInventoryManifestExclusionTests: XCTestCase {
             "\(snapshot.warnings)")
     }
 
+    func testAPlainFileUnderAnyComputersSpellingIsUnreadable() throws {
+        for name in ["computers", "computers-list", "computers_list"] {
+            let file = dataFolder.appendingPathComponent(name)
+            try write("x", to: file, modified: Date())
+            XCTAssertNotNil(
+                DeviceInventoryService.load(profile: profile, demoMode: false).computersUnreadable,
+                name)
+            try FileManager.default.removeItem(at: file)
+        }
+    }
+
     /// The compliance and failure-scan folders say the same as the computers folder does.
     func testAPlainFileWhereAComplianceOrScanFolderBelongsIsUnreadable() throws {
         for kind in ["device-compliance", "patch-device-failures"] {
@@ -152,6 +163,22 @@ final class DeviceInventoryManifestExclusionTests: XCTestCase {
         XCTAssertNil(snapshot.computersUnreadable)
         XCTAssertEqual(snapshot.devices.first?.serial, "S1")
         XCTAssertTrue(snapshot.warnings.contains { $0.contains("computers_list") })
+    }
+
+    /// An empty computers list is no Macs, not a file that could not be read: a stray plain
+    /// file at another spelling does not change that for the card or its enrollment check.
+    func testAStrayPlainFileBesideAnEmptyComputersListIsNotAnUnreadInventory() throws {
+        try write("x", to: dataFolder.appendingPathComponent("computers_list"), modified: Date())
+        try write(
+            "[]",
+            to: dataFolder.appendingPathComponent("computers/computers_20260825T090000.json"),
+            modified: Date())
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertNil(snapshot.computersUnreadable)
+        XCTAssertTrue(
+            snapshot.warnings.contains { $0.contains("computers_list") },
+            "\(snapshot.warnings)")
+        XCTAssertFalse(ManagementCard.unreadableInventory(snapshot))
     }
 
     /// A computers file that did not read dates nothing: rows that came from another source are
