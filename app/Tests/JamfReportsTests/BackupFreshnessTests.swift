@@ -1,0 +1,320 @@
+import XCTest
+@testable import JamfReports
+
+/// A backup schedule on this Mac promises a Jamf Pro backup every cadence. The check reads the
+/// backups kept in the workspace folder, so it sees what a run record cannot: a run that read ok
+/// and kept nothing, a quiet skip, a backup deleted since. Two cadences without one is the alert.
+final class BackupFreshnessTests: XCTestCase {
+
+    private let workspaceName = "freshness"
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private let day: TimeInterval = 86_400
+    private var root: URL!
+    private var workspace: URL!
+
+    override func setUpWithError() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-freshness-\(UUID().uuidString)", isDirectory: true)
+        self.root = root
+        workspace = root.appendingPathComponent(workspaceName, isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("backups"), withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        try writeConfig("profiles:\n  jamf_pro: \(workspaceName)\n")
+    }
+
+    private func writeConfig(_ text: String) throws {
+        try text.write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+    }
+
+    /// A backup folder the way a run leaves it: a manifest with the date and the Jamf Pro part.
+    private func backup(
+        _ name: String, daysAgo: Double, pro: String? = "ok", fileCount: Int = 3,
+        hostStamp: String? = nil
+    ) throws {
+        let folder = workspace.appendingPathComponent("backups/\(name)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let created = ISO8601DateFormatter().string(from: now.addingTimeInterval(-daysAgo * day))
+        let products = pro.map { #","products":{"pro":{"state":"\#($0)"}}"# } ?? ""
+        let manifest = #"{"label":"scheduled-\#(name)","created_at":"\#(created)","# +
+            #""file_count":\#(fileCount)\#(products)}"#
+        try manifest.write(
+            to: folder.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
+        if let hostStamp {
+            try hostStamp.write(
+                to: folder.appendingPathComponent(BackupMaintenance.ownerStampName),
+                atomically: true, encoding: .utf8)
+        }
+    }
+
+    private func schedule(
+        _ cadence: String = "Mon 07:00", profile: String? = nil, all: Bool = false,
+        list: [String]? = nil, excluding: [String]? = nil, enabled: Bool = true,
+        mode: Schedule.RunMode = .backup, label: String = "com.example.backup"
+    ) -> Schedule {
+        var made = Schedule(
+            name: "backup", profile: profile ?? workspaceName, schedule: cadence,
+            cadence: "custom", mode: mode, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: enabled, launchAgentLabel: label)
+        if all { made.multiTarget = MultiTarget(scope: .all) }
+        if let list { made.multiTarget = MultiTarget(scope: .list(list)) }
+        made.excludedProfiles = excluding
+        return made
+    }
+
+    private func item(
+        _ schedules: [Schedule], started: [String: Date] = [:]
+    ) -> AttentionItem? {
+        var state = TickState()
+        state.lastStarted = started
+        return BackupFreshness.item(
+            profile: workspaceName, now: now, schedules: schedules, tickState: state)
+    }
+
+    // MARK: The cadence
+
+    func testTheLongestGapIsTheScheduleOwnGapBetweenTwoBackups() {
+        func entries(_ days: [Int]?) -> [[String: Int]] {
+            guard let days else { return [["Hour": 6, "Minute": 0]] }
+            return days.map { ["Weekday": $0, "Hour": 6, "Minute": 0] }
+        }
+        XCTAssertEqual(BackupFreshness.longestGapDays(entries(nil)), 1, "daily")
+        XCTAssertEqual(BackupFreshness.longestGapDays(entries([1])), 7, "weekly")
+        XCTAssertEqual(BackupFreshness.longestGapDays(entries([1, 2, 3, 4, 5])), 3, "weekdays")
+        XCTAssertEqual(BackupFreshness.longestGapDays(entries([1, 4])), 4, "Monday and Thursday")
+        XCTAssertEqual(BackupFreshness.longestGapDays(entries([0])), 7)
+        XCTAssertEqual(BackupFreshness.longestGapDays(entries([7])), 7, "Sunday is 0 or 7")
+        XCTAssertNil(BackupFreshness.longestGapDays([["Day": 1, "Hour": 3, "Minute": 0]]),
+                     "a monthly cadence is not judged")
+        XCTAssertNil(BackupFreshness.longestGapDays([]))
+    }
+
+    func testStaleAfterTwoGapsWeeklyFourteenDaysDailyTwo() {
+        func stale(_ age: Double, every: Int) -> BackupFreshness.Stale? {
+            BackupFreshness.evaluate(
+                newestKept: now.addingTimeInterval(-age * day), lastStarted: nil,
+                everyDays: every, now: now)
+        }
+        XCTAssertNil(stale(13.9, every: 7))
+        XCTAssertEqual(stale(14, every: 7)?.ageDays, 14)
+        XCTAssertNil(stale(1.9, every: 1))
+        XCTAssertEqual(stale(2, every: 1)?.ageDays, 2)
+        XCTAssertEqual(stale(20, every: 7)?.everyDays, 7)
+    }
+
+    func testNoneKeptWaitsOutARunAfterTheScheduleLastStarted() {
+        func stale(startedHoursAgo: Double?) -> BackupFreshness.Stale? {
+            BackupFreshness.evaluate(
+                newestKept: nil,
+                lastStarted: startedHoursAgo.map { now.addingTimeInterval(-$0 * 3600) },
+                everyDays: 7, now: now)
+        }
+        XCTAssertNil(stale(startedHoursAgo: nil), "never started: no promise yet")
+        XCTAssertNil(stale(startedHoursAgo: 2), "a backup may still be being written")
+        let late = stale(startedHoursAgo: 5)
+        XCTAssertNotNil(late)
+        XCTAssertNil(late?.ageDays)
+    }
+
+    func testTheStaleDateDoesNotMoveSoADismissalHolds() throws {
+        try backup("old", daysAgo: 20)
+        let first = try XCTUnwrap(item([schedule()]))
+        let later = try XCTUnwrap(BackupFreshness.item(
+            profile: workspaceName, now: now.addingTimeInterval(3 * day),
+            schedules: [schedule()], tickState: TickState()))
+        XCTAssertEqual(first.firstSeen, later.firstSeen)
+        let defaults = try XCTUnwrap(InMemoryDefaults(suiteName: "jrc-freshness"))
+        AttentionDismissals.dismiss([first], in: defaults)
+        XCTAssertTrue(AttentionDismissals.isDismissed(later, in: defaults))
+    }
+
+    // MARK: What is kept
+
+    func testABackupOlderThanTwoCadencesRaisesOneSentenceNamingAgeAndCadence() throws {
+        try backup("20261001", daysAgo: 20)
+        let raised = try XCTUnwrap(item([schedule()]))
+        XCTAssertEqual(raised.code, .backupStale)
+        XCTAssertEqual(raised.code.destination, .backups)
+        XCTAssertEqual(raised.profile, workspaceName)
+        XCTAssertEqual(
+            raised.message,
+            "The newest Jamf Pro backup of \(workspaceName) is 20 days old; "
+                + "this Mac is scheduled to make one every 7 days.")
+        XCTAssertLessThanOrEqual(raised.message.count, AttentionItem.maxMessageLength)
+        XCTAssertEqual(raised.firstSeen, now.addingTimeInterval(-6 * day), "14 days after it")
+    }
+
+    func testAFreshBackupRaisesNothing() throws {
+        try backup("recent", daysAgo: 3)
+        XCTAssertNil(item([schedule()]))
+    }
+
+    func testAnotherMacsBackupInTheSharedFolderKeepsThePromise() throws {
+        try backup("mine", daysAgo: 30, hostStamp: SharedWorkspace.currentHost.id)
+        try backup("theirs", daysAgo: 3, hostStamp: "another-mac")
+        XCTAssertNil(item([schedule()]))
+    }
+
+    /// Mac A made the backups and has been off since. Mac B, with no backup schedule of its own,
+    /// says nothing about A's; with one, its item speaks for itself.
+    func testAMacSaysNothingAboutAnotherMacsScheduleAndNamesItsOwn() throws {
+        try backup("theirs", daysAgo: 21, hostStamp: "another-mac")
+        XCTAssertNil(item([]))
+        let own = try XCTUnwrap(item([schedule()]))
+        XCTAssertTrue(own.message.contains("this Mac is scheduled"), own.message)
+    }
+
+    func testAJamfProPartThatFailedOrWasSkippedIsNotKept() throws {
+        try backup("old", daysAgo: 20)
+        try backup("failed", daysAgo: 1, pro: "failed")
+        try backup("skipped", daysAgo: 1, pro: "skipped")
+        try backup("empty", daysAgo: 1, fileCount: 0)
+        let raised = try XCTUnwrap(item([schedule()]))
+        XCTAssertTrue(raised.message.contains("is 20 days old"), raised.message)
+    }
+
+    func testABackupDatedInTheFutureDoesNotHideAStaleWorkspace() throws {
+        try backup("old", daysAgo: 20)
+        try backup("forged", daysAgo: -400)
+        XCTAssertNotNil(item([schedule()]))
+    }
+
+    func testNoneKeptSaysSoOnceTheRunHasHadTimeToEnd() throws {
+        let label = "com.example.backup"
+        XCTAssertNil(item([schedule()]), "never started: an overdue row covers a missed fire")
+        XCTAssertNil(item([schedule()], started: [label: now.addingTimeInterval(-2 * 3600)]))
+        let raised = try XCTUnwrap(item(
+            [schedule()], started: [label: now.addingTimeInterval(-2 * day)]))
+        XCTAssertEqual(
+            raised.message,
+            "No Jamf Pro backup of \(workspaceName) is kept; this Mac is scheduled to make one every 7 days.")
+    }
+
+    /// A daily schedule starts again within a day, so a wait of a day would never end.
+    func testADailyScheduleThatKeepsNothingIsSaidBetweenTwoRuns() throws {
+        let raised = try XCTUnwrap(item(
+            [schedule("Daily 02:00")],
+            started: ["com.example.backup": now.addingTimeInterval(-10 * 3600)]))
+        XCTAssertEqual(
+            raised.message,
+            "No Jamf Pro backup of \(workspaceName) is kept; this Mac is scheduled to make one every day.")
+    }
+
+    func testABackupsFolderThatCannotBeListedIsNotReadAsNoneKept() throws {
+        try backup("old", daysAgo: 30)
+        let folder = workspace.appendingPathComponent("backups")
+        addTeardownBlock { chmod(folder.path, 0o700) }
+        chmod(folder.path, 0)
+        try XCTSkipIf(
+            FileManager.default.isReadableFile(atPath: folder.path), "root lists it anyway")
+        XCTAssertNil(item(
+            [schedule()], started: ["com.example.backup": now.addingTimeInterval(-2 * day)]))
+    }
+
+    func testADailyScheduleReadsEveryDay() throws {
+        try backup("old", daysAgo: 3)
+        let raised = try XCTUnwrap(item([schedule("Daily 02:00")]))
+        XCTAssertEqual(
+            raised.message,
+            "The newest Jamf Pro backup of \(workspaceName) is 3 days old; "
+                + "this Mac is scheduled to make one every day.")
+    }
+
+    // MARK: Who is scheduled to back up
+
+    func testNoScheduleOnThisMacCoveringTheWorkspaceMeansNoAlert() throws {
+        try backup("old", daysAgo: 30)
+        XCTAssertNil(item([]), "no schedule, no alert")
+        XCTAssertNil(item([schedule(enabled: false)]))
+        XCTAssertNil(item([schedule(mode: .jamfCLIFull)]))
+        XCTAssertNil(item([schedule(profile: "another")]))
+        XCTAssertNil(item([schedule(all: true, excluding: [workspaceName])]))
+        XCTAssertNil(item([schedule(list: ["another"])]))
+        XCTAssertNotNil(item([schedule(all: true)]))
+        XCTAssertNotNil(item([schedule(list: [workspaceName])]))
+        XCTAssertNotNil(item([schedule(all: true, excluding: ["another"])]))
+    }
+
+    func testTheMostFrequentCoveringScheduleSetsTheCadence() throws {
+        try backup("old", daysAgo: 3)
+        let weekly = schedule(all: true, label: "weekly")
+        XCTAssertNil(item([weekly]))
+        XCTAssertNotNil(item([weekly, schedule("Daily 02:00", label: "daily")]))
+    }
+
+    func testAWorkspaceWithNoJamfProHasNoBackupToExpect() throws {
+        try backup("old", daysAgo: 30)
+        XCTAssertNotNil(item([schedule()]))
+        // Jamf Protect only: the scheduled backup quietly skips it ("Nothing to back up"), and
+        // that skip is neither a kept backup nor a missing one.
+        try writeConfig("profiles:\n  protect: \(workspaceName)\n")
+        let ranNineDaysAgo = ["com.example.backup": now.addingTimeInterval(-9 * day)]
+        XCTAssertNil(item([schedule()], started: ranNineDaysAgo))
+        try writeConfig("profiles:\n  jamf_school: \(workspaceName)\n")
+        XCTAssertNil(item([schedule()]))
+    }
+
+    /// Turning Jamf Pro backups off on shared storage is an answer, not a backup that is missing;
+    /// not having answered yet still leaves the workspace without one.
+    func testBackupsTurnedOffOnSharedStorageAreNotMissing() throws {
+        try backup("old", daysAgo: 30)
+        let shared = "shared_workspace:\n  enabled: true\nprofiles:\n  jamf_pro: \(workspaceName)\n"
+        try writeConfig(shared + "backup:\n  pro_on_synced_storage: false\n")
+        XCTAssertNil(item([schedule()]))
+        try writeConfig(shared)
+        XCTAssertNotNil(item([schedule()]))
+        try writeConfig(shared + "backup:\n  pro_on_synced_storage: true\n")
+        XCTAssertNotNil(item([schedule()]), "a choice this Mac has not confirmed makes no backup")
+    }
+
+    /// One schedule for every workspace: each that has gone stale is listed by name, whichever
+    /// is open.
+    func testEveryWorkspaceTheScheduleCoversIsChecked() throws {
+        let other = root.appendingPathComponent("elsewhere", isDirectory: true)
+        let kept = other.appendingPathComponent("backups/old", isDirectory: true)
+        try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+        try "profiles:\n  jamf_pro: elsewhere\n".write(
+            to: other.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let stamp = ISO8601DateFormatter().string(from: now.addingTimeInterval(-20 * day))
+        try #"{"label":"scheduled-x","created_at":"\#(stamp)","file_count":3}"#.write(
+            to: kept.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
+        try backup("fresh", daysAgo: 1)
+
+        let items = BackupFreshness.items(
+            profiles: [workspaceName, "elsewhere"], now: now, schedules: [schedule(all: true)],
+            tickState: TickState())
+        XCTAssertEqual(items.map(\.profile), ["elsewhere"])
+        XCTAssertTrue(items.first?.message.contains("elsewhere") == true)
+    }
+
+    /// A group filter's members are not known here, and a schedule with no label never runs.
+    func testAScheduleThatCannotBeTiedToTheWorkspaceIsNotJudged() throws {
+        try backup("old", daysAgo: 30)
+        var filtered = schedule()
+        filtered.multiTarget = MultiTarget(scope: .filter("group-*"))
+        XCTAssertNil(item([filtered]))
+        var unlabelled = schedule()
+        unlabelled.launchAgentLabel = nil
+        XCTAssertNil(item([unlabelled]))
+    }
+
+    func testWithNoneKeptTheLatestStartOfTheCoveringSchedulesCounts() throws {
+        let latest = now.addingTimeInterval(-6 * 3600)
+        let raised = try XCTUnwrap(item(
+            [schedule(label: "a"), schedule(label: "b")],
+            started: ["a": now.addingTimeInterval(-3 * day), "b": latest]))
+        XCTAssertEqual(
+            raised.firstSeen, latest.addingTimeInterval(BackupFreshness.noneKeptGrace))
+    }
+
+    func testAConfigThatDoesNotReadRaisesNothing() throws {
+        try backup("old", daysAgo: 30)
+        try writeConfig("profiles: [this, is, not, a, mapping\n")
+        XCTAssertNil(item([schedule()]))
+    }
+}

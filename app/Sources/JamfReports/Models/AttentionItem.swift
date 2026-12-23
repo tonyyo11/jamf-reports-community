@@ -17,6 +17,7 @@ enum AttentionCode: String, Codable, Sendable, CaseIterable {
     case snapshotNotRead
     case runLogNotWritten
     case sharedConfigPinUnreadable
+    case backupStale
 
     /// The screen where the fix, or the run that saw it, is.
     enum Destination: Sendable, Equatable {
@@ -26,7 +27,8 @@ enum AttentionCode: String, Codable, Sendable, CaseIterable {
     var destination: Destination {
         switch self {
         case .webhookRejected, .jamfCLIProfileMissing: .automation
-        case .protectBackupSkipped, .protectBackupPartial, .proBackupChoiceNeeded: .backups
+        case .protectBackupSkipped, .protectBackupPartial, .proBackupChoiceNeeded, .backupStale:
+            .backups
         case .schoolZeroDevices, .eaSnapshotUnreadable, .fleetDriftLargeChange,
              .lostModeStripFailed, .siteLimitedLogin, .snapshotTooLarge, .snapshotNotRead,
              .runLogNotWritten, .sharedConfigPinUnreadable: .runHistory

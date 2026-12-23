@@ -16,6 +16,7 @@ enum ExecutableLocator {
 
     static func locate(_ binary: String) -> URL? {
         #if DEBUG
+        asked?(binary)
         if binary == "jamf-cli", withholdsInstalledJamfCLI() { return nil }
         #endif
         for dir in candidatePaths {
@@ -31,6 +32,10 @@ enum ExecutableLocator {
     }
 
     #if DEBUG
+    /// Told of every lookup in the current task, so a test can show that code which must start
+    /// no process does not even ask for one.
+    @TaskLocal static var asked: (@Sendable (String) -> Void)?
+
     /// Whether this debug run must not find the jamf-cli installed on this Mac: a test (CI has
     /// none, and a test that needs one injects a stub) and a run a harness isolated with its own
     /// root (the journey table's rows use cached snapshots only, so no row runs the installed
@@ -524,7 +529,7 @@ final class CLIBridge {
                 )
                 onLine(.init(timestamp: Date(), level: .fail,
                     text: "[error] could not create output directory: \(error.englishDescription)"))
-                throw CLIBridgeError.directoryOperationFailed(path: dirPath)
+                throw CLIBridgeError.folderFailure(path: dirPath, error)
             }
         }
         do {
@@ -675,7 +680,7 @@ await engine.writeHTMLWithWorkbook(
                 )
                 onLine(.init(timestamp: Date(), level: .fail,
                     text: "[error] could not create output directory: \(error.englishDescription)"))
-                throw CLIBridgeError.directoryOperationFailed(path: dirPath)
+                throw CLIBridgeError.folderFailure(path: dirPath, error)
             }
         }
         do {
@@ -1736,7 +1741,7 @@ try await ReportEngine.schoolGenerateReport(
                 )
                 onLine(.init(timestamp: Date(), level: .fail,
                     text: "[error] could not create output directory: \(error.englishDescription)"))
-                throw CLIBridgeError.directoryOperationFailed(path: dirPath)
+                throw CLIBridgeError.folderFailure(path: dirPath, error)
             }
         }
         do {
@@ -1813,7 +1818,7 @@ try await ReportEngine.generateHTML(
                 )
                 onLine(.init(timestamp: Date(), level: .fail,
                     text: "[error] could not create output directory: \(error.englishDescription)"))
-                throw CLIBridgeError.directoryOperationFailed(path: dirPath)
+                throw CLIBridgeError.folderFailure(path: dirPath, error)
             }
         }
         do {
@@ -2183,6 +2188,8 @@ try await ReportEngine.inventoryCSV(
         let folder: URL?
         /// jamf-cli could not open the login keychain, which its exit code does not say.
         var keychainLocked = false
+        /// For a run that kept no folder and did not fail: which parts wait for an answer.
+        var nothingKeptReason: String?
 
         /// Why the run failed, for its record: nil when the exit code says it all.
         var cause: RunFailureCause? {
@@ -2207,6 +2214,7 @@ try await ReportEngine.inventoryCSV(
         resolved: @escaping @Sendable (String) -> ProfileAuthMethod.Resolved? = {
             ProfileAuthMethod.resolve(profile: $0)
         },
+        freeSpace: @escaping @Sendable (URL) -> Int64? = { BackupSpace.free($0) },
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> BackupRun {
         // Back up now takes no tick lock, so it asks on its own; inside a scheduled run it joins
@@ -2217,7 +2225,7 @@ try await ReportEngine.inventoryCSV(
             try await backupRecording(
                 profile: profile, label: label, timeout: timeout,
                 protectTimeout: protectTimeout, _testExecutable: _testExecutable,
-                resolved: resolved, onLine: onLine)
+                resolved: resolved, freeSpace: freeSpace, onLine: onLine)
         }
     }
 
@@ -2228,6 +2236,7 @@ try await ReportEngine.inventoryCSV(
         protectTimeout: TimeInterval,
         _testExecutable: URL?,
         resolved: @escaping @Sendable (String) -> ProfileAuthMethod.Resolved?,
+        freeSpace: @escaping @Sendable (URL) -> Int64?,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> BackupRun {
         guard ProfileService.isValid(profile) else {
@@ -2299,7 +2308,7 @@ try await ReportEngine.inventoryCSV(
             )
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] could not create backups directory: \(error.englishDescription)"))
-            throw CLIBridgeError.directoryOperationFailed(path: backupsRoot.path)
+            throw CLIBridgeError.folderFailure(path: backupsRoot.path, error)
         }
 
         // Create a temp dir inside the backups root so the atomic rename stays on-volume.
@@ -2317,7 +2326,7 @@ try await ReportEngine.inventoryCSV(
             )
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] could not create backup temp dir: \(error.englishDescription)"))
-            throw CLIBridgeError.directoryOperationFailed(path: validatedTemp.path)
+            throw CLIBridgeError.folderFailure(path: validatedTemp.path, error)
         }
 
         // On storage other Macs reach, the operator decides whether Jamf Pro is backed up here.
@@ -2329,6 +2338,23 @@ try await ReportEngine.inventoryCSV(
                 profile: profile, workspace: workspace, backupsRoot: backupsRoot,
                 isScheduled: trimmedLabel?.hasPrefix("scheduled-") == true, onLine: onLine)
         let proSkipped = proSkip != nil
+        // Only the Jamf Pro part is sized: a run that leaves it out writes little or nothing.
+        let (shortfall, isMeasured) = proSkipped ? (nil, true) : await Task.detached {
+            let free = freeSpace(backupsRoot)
+            return (BackupSpace.shortfall(in: backupsRoot) { _ in free }, free != nil)
+        }.value
+        if !isMeasured {
+            onLine(.init(timestamp: Date(), level: .info,
+                         text: "[info] free space on the backups folder's volume could not be "
+                             + "read; the backup runs without that check"))
+        }
+        if let shortfall {
+            discardStaging(validatedTemp, onLine: onLine)
+            let error = CLIBridgeError.notEnoughSpace(free: shortfall.free, need: shortfall.need)
+            onLine(.init(timestamp: Date(), level: .fail,
+                         text: "[error] backup not started: \(error.englishDescription)"))
+            throw error
+        }
         var exit: Int32
         var keychainLocked = false
         if proSkip == nil, let jamfProProfile {
@@ -2430,7 +2456,9 @@ try await ReportEngine.inventoryCSV(
                 noJamfPro: noJamfPro, proSkipIsPartial: proSkip?.isPartial == true,
                 protectSkipped: protectResult?.state == .skipped))
             await tightenOnSuccess(exit, profile: profile)
-            return BackupRun(exit: exit, folder: nil, keychainLocked: keychainLocked)
+            return BackupRun(
+                exit: exit, folder: nil, keychainLocked: keychainLocked,
+                nothingKeptReason: Self.nothingKeptReason(pro: proSkip, protect: protectResult))
         }
 
         // Rename temp dir to a timestamped final name.
@@ -2467,7 +2495,7 @@ try await ReportEngine.inventoryCSV(
             )
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] could not finalize backup directory: \(error.englishDescription)"))
-            throw CLIBridgeError.directoryOperationFailed(path: validatedFinal.path)
+            throw CLIBridgeError.folderFailure(path: validatedFinal.path, error)
         }
 
         // Write manifest.json so BackupLibrary can read label, date, and counts.
@@ -2542,6 +2570,21 @@ try await ReportEngine.inventoryCSV(
         ))
         await tightenOnSuccess(exit, profile: profile)
         return BackupRun(exit: exit, folder: validatedFinal, keychainLocked: keychainLocked)
+    }
+
+    /// The failure card's sentence for a backup that kept nothing because a part waits for an
+    /// answer; nil when there was nothing to keep, or when the operator turned Jamf Pro backups
+    /// off here: a Protect part held for the same storage then has its Needs attention item only.
+    nonisolated static func nothingKeptReason(
+        pro: ProSkip?, protect: BackupProductResult?
+    ) -> String? {
+        var parts: [String] = []
+        if let pro, !pro.isPartial, pro.reason != BackupProductResult.noJamfProReason { return nil }
+        if let pro, pro.isPartial { parts.append("Jamf Pro: \(pro.reason)") }
+        if let protect, protect.state == .skipped {
+            parts.append("Jamf Protect: \(protect.reason ?? "skipped")")
+        }
+        return parts.isEmpty ? nil : (["the backup kept nothing"] + parts).joined(separator: ". ")
     }
 
     /// The line for a run that keeps no folder because Jamf Pro was left out and Protect left
@@ -2785,7 +2828,7 @@ try await ReportEngine.inventoryCSV(
         return candidate
     }
 
-    private nonisolated static func directoryStats(_ url: URL) -> (fileCount: Int, sizeBytes: Int64) {
+    nonisolated static func directoryStats(_ url: URL) -> (fileCount: Int, sizeBytes: Int64) {
         guard let enumerator = FileManager.default.enumerator(
             at: url,
             includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
@@ -2797,7 +2840,7 @@ try await ReportEngine.inventoryCSV(
             guard let values = try? item.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
                   values.isRegularFile == true else { continue }
             fileCount += 1
-            sizeBytes += Int64(values.fileSize ?? 0)
+            sizeBytes = BackupSpace.sum(sizeBytes, Int64(values.fileSize ?? 0))
         }
         return (fileCount, sizeBytes)
     }
@@ -3004,10 +3047,10 @@ try await ReportEngine.inventoryCSV(
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] workspace init failed for \(profile): "
                                 + Self.runLogReason(error)))
-                // The linked folder's own refusal says where to choose another; a directory
-                // error would blame disk space.
+                // The linked folder's own refusal says where to choose another; a folder
+                // error would blame its permissions.
                 if case ConfigService.ConfigError.linkedWorkspacesFolder = error { throw error }
-                throw CLIBridgeError.directoryOperationFailed(path: workspace.path)
+                throw CLIBridgeError.folderFailure(path: workspace.path, error)
             }
             guard ConfigLoader.isPresent(config) else {
                 onLine(.init(timestamp: Date(), level: .fail,
@@ -3087,7 +3130,7 @@ try await ReportEngine.inventoryCSV(
             if let refused = error as? ConfigService.ConfigError {
                 throw Self.refusedWrite(refused, key: "jamf_cli.profile")
             }
-            throw CLIBridgeError.directoryOperationFailed(path: config.path)
+            throw CLIBridgeError.folderFailure(path: config.path, error)
         }
     }
 

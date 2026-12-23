@@ -529,15 +529,14 @@ private func scheduledRunSingleBody(
               !unpreparedSchool
         else {
             let reason = protectOnly
-                ? "'\(profile)' holds only a Jamf Protect profile; there is no Jamf Pro in this "
-                    + "environment"
+                ? "'\(profile)' holds only a Jamf Protect profile, and a workspace with only "
+                    + "Jamf Protect is not backed up by this app"
                 : unpreparedSchool
                     ? CollectRouter.unpreparedSchoolBackupReason(profile: profile)
                     : CollectRouter.schoolBackupReason(profile: profile)
             let message = "[skip] scheduled backup skipped for '\(profile)': "
-                + "\(reason). Nothing to back up — "
-                + "not a failure. Exclude this profile from the backup schedule to stop "
-                + "scheduling it."
+                + "\(reason). Not a failure. Exclude this profile from the backup schedule to "
+                + "stop scheduling it."
             print(message)
             recorder?.record(message)
             finish(.skipped)
@@ -590,7 +589,8 @@ private func scheduledRunSingleBody(
             // for every unattended backup failure and reads it as success.
             // Best-effort, after the recorder is finished so webhook latency
             // never blocks the exit path.
-            if let failureDetail {
+            // A run that kept nothing for want of an answer exits 0, and is told the same way.
+            if let failureDetail = failureDetail ?? run.nothingKeptReason {
                 await ScheduledRunSignals.notifyScheduledRunFailure(
                     config: routingConfig, profile: profile, mode: mode,
                     errorDescription: failureDetail, recorder: nil, fallbackNotify: routingNotify,
@@ -995,19 +995,14 @@ func runSchedule(
     let excluded = Set(schedule.excludedProfiles ?? [])
     let discovered = ProfileService.discoverLocal()
     let profiles = ProfileService.runnableWorkspaces(discovered, excluding: excluded)
-    for p in discovered where p.status == .error && !excluded.contains(p.name) {
-        let reason = p.unusableReason ?? "not usable"
+    let runnable = Set(profiles.map(\.name))
+    for p in discovered where !excluded.contains(p.name) && !runnable.contains(p.name) {
+        let reason = ProfileService.skippedReason(p)
         fputs("[info] skipping \(ConfigSchema.displayText(p.name)): \(reason)\n", stderr)
         // The background item's stderr goes nowhere; the log keeps the reason.
         AppLogger.schedule.notice(
             "skipping \(p.name, privacy: .private): \(reason, privacy: .private)"
         )
-    }
-    let runnable = Set(profiles.map(\.name))
-    for p in discovered where p.status != .error && !ProfileService.neverAWorkspace(p)
-        && !excluded.contains(p.name) && !runnable.contains(p.name) {
-        fputs("[info] skipping \(ConfigSchema.displayText(p.name)): no workspace (add it from Data Sources)\n", stderr)
-        AppLogger.schedule.notice("skipping \(p.name, privacy: .private): no workspace")
     }
     guard !profiles.isEmpty else {
         fputs("[error] \(label ?? "all-profiles"): no workspaces found\n", stderr)

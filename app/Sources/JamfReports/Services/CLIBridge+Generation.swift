@@ -43,7 +43,13 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
     case backupWithoutPro(String)
     /// A required directory could not be created or a file move failed.
     /// `path` is for private logging only — never interpolated into user-visible strings.
+    /// A full disk is `diskFull`: build this through `folderFailure` where there is an error to
+    /// ask, so neither message blames the other's cause.
     case directoryOperationFailed(path: String)
+    /// A folder or file could not be written because its volume has no room left.
+    case diskFull
+    /// The volume of the backups folder has less free than the next backup is expected to need.
+    case notEnoughSpace(free: Int64, need: Int64)
     /// Another live process — the bundled `--tick` agent — holds the tick lock, so the
     /// collect did not start. Nothing is queued.
     case tickLockHeld
@@ -80,6 +86,23 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
         (error as? CLIBridgeError)?.isCollectRefusal == true
     }
 
+    /// The error for a folder or file at `path` that could not be created, moved or written.
+    static func folderFailure(path: String, _ error: any Error) -> CLIBridgeError {
+        isDiskFull(error) ? .diskFull : .directoryOperationFailed(path: path)
+    }
+
+    /// Whether `error`, or the one under it, says the volume or this user's quota has no room.
+    static func isDiskFull(_ error: any Error) -> Bool {
+        let error = error as NSError
+        switch (error.domain, error.code) {
+        case (NSCocoaErrorDomain, NSFileWriteOutOfSpaceError),
+             (NSPOSIXErrorDomain, Int(ENOSPC)), (NSPOSIXErrorDomain, Int(EDQUOT)):
+            return true
+        default:
+            return (error.userInfo[NSUnderlyingErrorKey] as? NSError).map(isDiskFull) ?? false
+        }
+    }
+
     var errorDescription: String? {
         switch self {
         case .notImplemented(let detail):
@@ -114,9 +137,13 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
             return refusal
         case .backupWithoutPro(let name):
             return L("Backup \(name) has no Jamf Pro part (its Jamf Pro backup failed or was skipped), so there is nothing to compare. Choose two backups that hold a Jamf Pro backup.")
+        case .notEnoughSpace(let free, let need):
+            return L("Not enough free space for a backup: \(BackupSpace.text(free)) free, about \(BackupSpace.text(need)) needed. Free up space, or remove older backups in Backups.")
         case .directoryOperationFailed:
             // Path omitted: may contain the home directory or workspace layout.
-            return L("A required directory could not be created or moved — check available disk space and folder permissions.")
+            return L("A required directory could not be created or moved — check the folder permissions.")
+        case .diskFull:
+            return L("The disk is full. Free up space, or remove older backups in Backups, then try again.")
         case .tickLockHeld:
             return L("A scheduled run is in progress — try again when it finishes")
         case .collectInProgress:

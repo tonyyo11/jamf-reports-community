@@ -1,4 +1,5 @@
 import XCTest
+import os
 @testable import JamfReports
 
 /// The Jamf Pro half of a backup as an informed choice on synced storage
@@ -542,6 +543,104 @@ final class ProBackupTests: XCTestCase {
         let run = try await CLIBridge().backupRun(
             profile: kept.profile, label: "scheduled-t", _testExecutable: kept.stub) { _ in }
         XCTAssertEqual(run.folder?.lastPathComponent, try kept.onlyBackup().lastPathComponent)
+    }
+
+    /// A run that keeps nothing because a part waits for an answer exits 0, so nothing else tells
+    /// the webhook; the card names the part. A part the operator turned off is an answer, and a
+    /// run that keeps a folder is told by its Partial line.
+    func test_backupRun_saysWhichPartWasHeldBackWhenNothingWasKept() async throws {
+        let asking = try makeContext(config: shared)
+        let held = try await CLIBridge().backupRun(
+            profile: asking.profile, label: "scheduled-t", _testExecutable: asking.stub) { _ in }
+        let reason = try XCTUnwrap(held.nothingKeptReason)
+        XCTAssertTrue(reason.hasPrefix("the backup kept nothing. Jamf Pro: "), reason)
+        XCTAssertTrue(reason.contains("backup.pro_on_synced_storage"), reason)
+
+        let local = try makeContext(config: nil)
+        let kept = try await CLIBridge().backupRun(
+            profile: local.profile, label: "scheduled-t", _testExecutable: local.stub) { _ in }
+        XCTAssertNotNil(kept.folder)
+        XCTAssertNil(kept.nothingKeptReason)
+    }
+
+    /// Too little room: refused before jamf-cli runs and before anything is written.
+    func test_backupRun_doesNotStartWithoutRoomForIt() async throws {
+        let ctx = try makeContext(config: nil)
+        do {
+            _ = try await CLIBridge().backupRun(
+                profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub,
+                freeSpace: { _ in 1_000 }) { _ in }
+            XCTFail("the backup ran")
+        } catch {
+            XCTAssertEqual(
+                error as? CLIBridgeError,
+                .notEnoughSpace(free: 1_000, need: BackupSpace.margin))
+        }
+        XCTAssertEqual(try ctx.calls().count, 0)
+        XCTAssertEqual(try backupFolders(ctx), [])
+
+        // Free space nobody can read refuses nothing, and the run's log says it was not checked.
+        let unmeasured = try makeContext(config: nil)
+        let lines = OSAllocatedUnfairLock(initialState: [String]())
+        let ran = try await CLIBridge().backupRun(
+            profile: unmeasured.profile, label: "scheduled-t", _testExecutable: unmeasured.stub,
+            freeSpace: { _ in nil }) { line in lines.withLock { $0.append(line.text) } }
+        XCTAssertNotNil(ran.folder)
+        XCTAssertEqual(
+            lines.withLock { $0 }.filter { $0.contains("without that check") }.count, 1)
+
+        // With the Jamf Pro part left out there is nothing to size: its own line says why.
+        let asking = try makeContext(config: shared)
+        let held = try await CLIBridge().backupRun(
+            profile: asking.profile, label: "scheduled-t", _testExecutable: asking.stub,
+            freeSpace: { _ in 1_000 }) { _ in }
+        XCTAssertNotNil(held.nothingKeptReason)
+    }
+
+    /// There is room, and the backups folder cannot be written: the run ends on the folder, and
+    /// nothing it says blames the disk.
+    func test_backupRun_aFolderItCannotWriteIsNotAFullDisk() async throws {
+        let ctx = try makeContext(config: nil)
+        let backups = ctx.workspace.appendingPathComponent("backups", isDirectory: true)
+        try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true)
+        chmod(backups.path, 0o500)
+        addTeardownBlock { chmod(backups.path, 0o700) }
+        try XCTSkipIf(
+            FileManager.default.isWritableFile(atPath: backups.path), "the folder stayed writable")
+        let lines = OSAllocatedUnfairLock(initialState: [String]())
+        do {
+            _ = try await CLIBridge().backupRun(
+                profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub,
+                freeSpace: { _ in .max }) { line in lines.withLock { $0.append(line.text) } }
+            XCTFail("the backup ran")
+        } catch {
+            XCTAssertEqual(RunFailureCause(error: error), .folderRefused, "\(error)")
+        }
+        let said = lines.withLock { $0 }.joined(separator: "\n")
+        XCTAssertTrue(said.contains("could not create backup temp dir"), said)
+        XCTAssertFalse(said.contains("free") || said.contains("full"), said)
+        XCTAssertEqual(try ctx.calls().count, 0)
+    }
+
+    func test_nothingKeptReason_countsOnlyPartsThatWaitForAnAnswer() {
+        func reason(_ pro: CLIBridge.ProSkip?, _ protect: BackupProductResult?) -> String? {
+            CLIBridge.nothingKeptReason(pro: pro, protect: protect)
+        }
+        let declined = CLIBridge.ProSkip(reason: "turned off", isPartial: false)
+        let asking = CLIBridge.ProSkip(reason: "needs a choice", isPartial: true)
+        let skipped = BackupProductResult(state: .skipped, reason: "not allowed here")
+        XCTAssertNil(reason(declined, nil))
+        XCTAssertNil(reason(declined, BackupProductResult(state: .partial, exitCode: 0)))
+        XCTAssertEqual(
+            reason(asking, nil), "the backup kept nothing. Jamf Pro: needs a choice")
+        XCTAssertEqual(
+            reason(asking, skipped),
+            "the backup kept nothing. Jamf Pro: needs a choice. Jamf Protect: not allowed here")
+        XCTAssertNil(reason(declined, skipped), "no card at every run for a decision")
+        let school = CLIBridge.ProSkip(
+            reason: BackupProductResult.noJamfProReason, isPartial: false)
+        XCTAssertEqual(
+            reason(school, skipped), "the backup kept nothing. Jamf Protect: not allowed here")
     }
 
     /// A workspace on a local volume with no pin: the app cannot tell from config.yaml whether

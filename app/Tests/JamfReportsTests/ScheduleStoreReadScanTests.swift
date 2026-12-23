@@ -68,6 +68,10 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         // no history, which holds the run and says so (`scheduleListUnreadable`) and never runs
         // or deletes a backup unasked; the failure is logged.
         "Services/BackupMaintenance.swift": 1,
+        // Whether the backups a schedule promises still arrive: with the list unreadable only the
+        // managed schedules are judged. That the hand-built ones could not be read is told on the
+        // Schedules screen, in the app-wide banner, and by the background item in its own record.
+        "Services/BackupFreshness.swift": 1,
         // The overdue digest's list: an unreadable store leaves hand-built schedules out of it;
         // `overdueDigestListWarning` logs that, and the tick records the failure that wake.
         "App/HeadlessRun.swift": 1,
