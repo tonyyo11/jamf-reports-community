@@ -439,9 +439,11 @@ final class StaleRecountTests: XCTestCase {
         let (_, day) = try onlySnapshot(in: dir)
         let folder = dir.appendingPathComponent("computers", isDirectory: true)
         let name = try XCTUnwrap(fm.contentsOfDirectory(atPath: folder.path).first)
-        try fm.moveItem(at: folder.appendingPathComponent(name), to: dir.appendingPathComponent(name))
+        let flat = name.replacingOccurrences(of: "computers_", with: "computers-list_")
+        try fm.moveItem(at: folder.appendingPathComponent(name), to: dir.appendingPathComponent(flat))
         try fm.removeItem(at: folder)
-        try Data("x".utf8).write(to: dir.appendingPathComponent("computers"))
+        // An old spelling, so today's pick passes over its flat files.
+        try Data("x".utf8).write(to: dir.appendingPathComponent("computers-list"))
         XCTAssertNil(CoreDashboard.newestSnapshot(
             names: CoreDashboard.spellings(of: "computers"), dataDir: dir))
         XCTAssertNotNil(

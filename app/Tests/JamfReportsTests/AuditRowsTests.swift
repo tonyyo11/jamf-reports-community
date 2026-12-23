@@ -285,6 +285,17 @@ final class PlatformAuditReadTests: XCTestCase {
         return report.loadInputs(for: Set(SectionID.allCases))
     }
 
+    func testADamagedPlatformAuditIsOnRecordAsNotRead() throws {
+        let kind = ReportEngine.platformAuditKind
+        let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data(#"{"a":1}"#.utf8)
+            .write(to: dir.appendingPathComponent("\(kind)_20261201T060000.json"))
+        BoundedFile.resetSizeRefusals()
+        XCTAssertTrue(try htmlInputs().platformAuditUnreadable)
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), [kind])
+    }
+
     /// The Audit Summary tab's text and what writing it threw, if anything.
     private func auditSheetWrite() throws -> (cells: [String], error: Error?) {
         let workbook = Workbook()
