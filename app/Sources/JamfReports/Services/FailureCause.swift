@@ -181,7 +181,8 @@ struct FailureCause: Codable, Equatable, Sendable {
 
     /// Go's network error text, which jamf-cli passes through when no HTTP answer came back
     /// ("dial tcp: lookup <host>: no such host"). `BackupRetryTests` pins it to lines captured
-    /// from jamf-cli 1.40.0; "x509:" is Go's certificate error, which no capture covers.
+    /// from jamf-cli 1.40.0; "x509:" is Go's certificate error, pinned by the captures in
+    /// `RejectedSignInPrecedenceTests` and `BackupRetryTests`.
     static let unreachableServerMarkers = [
         "dial tcp", "no such host", "connection refused", "network is unreachable",
         "no route to host", "TLS handshake timeout", "x509:",

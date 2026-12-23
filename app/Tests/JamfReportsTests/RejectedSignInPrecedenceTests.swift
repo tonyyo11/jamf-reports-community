@@ -1,6 +1,22 @@
 import XCTest
 @testable import JamfReports
 
+/// What jamf-cli 1.40.0 printed on stdout for `pro computers-inventory list -o json` against a
+/// server whose certificate the Mac does not trust, captured with made-up logins; HOST stands
+/// for the address, and the list's query is shortened. stderr held only a deprecation warning.
+enum UntrustedCertificate {
+    static let tokenLogin = #"{"error": "general", "exitCode": 1, "exitCodeName": "general", "#
+        + #""message": "request failed after 3 retries: Get \"https://HOST/api/v4/"#
+        + #"computers-inventory?section=GENERAL\u0026page-size=2000\": tls: failed to verify "#
+        + #"certificate: x509: certificate signed by unknown authority"}"#
+    static let clientLogin = #"{"error": "authentication", "exitCode": 3, "#
+        + #""exitCodeName": "authentication", "message": "getting auth token: token exchange "#
+        + #"request failed: Post \"https://HOST/api/oauth/token\": tls: failed to verify "#
+        + #"certificate: x509: certificate signed by unknown authority"}"#
+    static let stderr = "`computers-inventory` is a deprecated name for `computer-inventory` "
+        + "and stops working after 2027-03-09. Use `pro computer-inventory`."
+}
+
 /// jamf-cli can say both that the server refused the sign-in and that it could not be reached.
 /// A refusal proves the server answered, so it wins; a network line on its own is an outage.
 final class RejectedSignInPrecedenceTests: XCTestCase {
@@ -33,6 +49,23 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
                 stderrSignals: ConnectionSignals().reading(stderr))
 
             XCTAssertNotEqual(cause.kind, .serverUnreachable, "\(stderr) | \(stdout)")
+        }
+    }
+
+    /// The client login exits 3 as "authentication", yet nothing was refused.
+    func testTheCapturedCertificateErrorsReadAsAServerNotReached() {
+        for (exit, stdout) in [
+            (Int32(1), UntrustedCertificate.tokenLogin), (3, UntrustedCertificate.clientLogin),
+        ] {
+            let data = Data(stdout.utf8)
+            let said = ConnectionSignals().reading(UntrustedCertificate.stderr)
+
+            let cause = FailureCause.classify(exitCode: exit, stdout: data, stderrSignals: said)
+
+            XCTAssertEqual(cause.kind, .serverUnreachable, "exit \(exit)")
+            XCTAssertFalse(FailureCause.isRejectedSignIn(exitCode: exit, cause: cause.kind))
+            XCTAssertEqual(FailureCause.exitCountingOutage(exit, said.reading(data)), 1)
+            XCTAssertFalse(said.reading(data).rejectedSignIn)
         }
     }
 
