@@ -21,6 +21,10 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 - **Check that `config.yaml` loads.** A file that cannot be read now stops the run with the
   error. 2.12 could carry on with default settings. `jamf-reports check --profile <name>` says
   what to fix.
+- **Check your dates.** A date with a two-digit year, such as `13/01/26` or `13-Jan-26`, is no
+  longer read, and no century is guessed. Look at custom date fields and at imported CSV files,
+  where a spreadsheet can shorten years when it saves. Write an exception's `expires_date` as
+  `yyyy-MM-dd`.
 
 ## What changes on first launch
 
@@ -153,6 +157,9 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Fleet Drift | Up to three new sections: FileVault changes, patch policy failures and benchmark rules newly failing. |
 | Period report | A "Measured differently" column marks figures whose rule changed. "Managed Macs" is now "Macs". |
 | Chart images | The footnote starts with "As of" and a date. |
+| Custom date fields | A value with a two-digit year keeps its text. "Days Until" is blank and "Status" is blank, or "Unknown" when the value names the month. The run log counts the numeric ones per field. |
+| HTML report exceptions | An expiry date the app cannot read is marked "Not valid". Config Doctor names the exception and the date. |
+| Order of rows | The patch velocity, fleet drift, security agent and security gap lists sort names the same way whatever the Mac's region. A Mac set to the US region sees no change. |
 | HTML report | New sections for deployments and patch policies, patch version history and Protect agents. Existing section links still work. |
 
 With `notify.detail: full`, the webhook success card can carry three more facts: "Sources not
@@ -297,6 +304,11 @@ Portuguese, Italian and Japanese, following your Mac's language. The translation
 machine and no fluent speaker has reviewed them. Reports, workbooks, CSV files, command line
 output, logs and webhook cards stay in English.
 
+**Dates on screen.** Dates and times on the app's screens follow your Mac's region: "22 Dec 2026
+at 14:05" in the United Kingdom, "Dec 22, 2026 at 2:05 PM" in the United States. A schedule's
+cadence reads as a sentence, such as "Every Monday at 07:30". Reports, logs, file names and
+command line output keep their fixed English form.
+
 **Partial runs.** A run ends as OK, Partial, Failed or Skipped. Partial means something did
 not arrive, and what did arrive is written. A collect where nothing arrives is Failed.
 
@@ -357,6 +369,9 @@ recounted.
 
 ## Known limits
 
+- Slash dates such as `03/04/2026` are read month-first. When a custom date field holds values
+  that look day-first, the run log warns: those dates are dropped, and others can be read as a
+  different day.
 - On network volumes such as SMB and NFS the app cannot swap a file in one step. A file another
   Mac adds in that moment can be lost.
 - A Jamf Pro login limited to some sites sees a server-wide overview, so the app may keep
