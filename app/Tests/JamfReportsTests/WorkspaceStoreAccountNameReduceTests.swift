@@ -175,7 +175,7 @@ final class WorkspaceStoreAccountNameReduceTests: XCTestCase {
             (.refused(.kept), "is true"),
             (.refused(.notBoolean), "other than true or false"),
             (.refused(.sharedFolderKeeps), "another workspace"),
-            (.refused(.sharedFolderKeeps), "could not tell from its config.yaml"),
+            (.refused(.sharedFolderKeeps), "could not check whether it does"),
             (.refused(.configUnreadable), "config.yaml cannot be read"),
             (.refused(.noDataFolder), "no data folder"),
             (.refused(.storageShared), "other Macs"),

@@ -42822,42 +42822,42 @@
         }
       }
     },
-    "Another workspace that uses this data folder keeps account names, or the app could not tell from its config.yaml whether it does, so the pass that removes them from snapshots saved before 2.12 removes nothing here." : {
+    "Another workspace that uses this data folder keeps account names, or the app could not check whether it does (for example, its config.yaml cannot be read), so the pass that removes them from snapshots saved before 2.12 removes nothing here." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein anderer Arbeitsbereich, der diesen Datenordner verwendet, behält Kontonamen, oder die App konnte anhand seiner config.yaml nicht feststellen, ob er das tut. Der Durchlauf, der sie aus vor 2.12 gespeicherten Snapshots entfernt, entfernt hier daher nichts."
+            "value" : "Ein anderer Arbeitsbereich, der diesen Datenordner verwendet, behält Kontonamen, oder die App konnte nicht prüfen, ob er das tut (zum Beispiel, weil seine config.yaml nicht gelesen werden kann). Der Durchlauf, der sie aus vor 2.12 gespeicherten Snapshots entfernt, entfernt hier daher nichts."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otro espacio de trabajo que usa esta carpeta de datos conserva los nombres de cuenta, o la app no pudo determinar por su config.yaml si lo hace, así que el proceso que los elimina de las instantáneas guardadas antes de la versión 2.12 no elimina nada aquí."
+            "value" : "Otro espacio de trabajo que usa esta carpeta de datos conserva los nombres de cuenta, o la app no pudo comprobar si lo hace (por ejemplo, su config.yaml no se puede leer), así que el proceso que los elimina de las instantáneas guardadas antes de la versión 2.12 no elimina nada aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un autre espace de travail qui utilise ce dossier de données conserve les noms de compte, ou l'app n'a pas pu déterminer d'après son config.yaml si c'est le cas : le traitement qui les retire des instantanés enregistrés avant la version 2.12 ne retire rien ici."
+            "value" : "Un autre espace de travail qui utilise ce dossier de données conserve les noms de compte, ou l'app n'a pas pu vérifier si c'est le cas (par exemple, son config.yaml ne peut pas être lu) : le traitement qui les retire des instantanés enregistrés avant la version 2.12 ne retire rien ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un altro spazio di lavoro che usa questa cartella dati conserva i nomi account, oppure l'app non ha potuto stabilire dal suo config.yaml se lo fa, quindi il passaggio che li rimuove dagli snapshot salvati prima della 2.12 qui non rimuove nulla."
+            "value" : "Un altro spazio di lavoro che usa questa cartella dati conserva i nomi account, oppure l'app non ha potuto verificare se lo fa (ad esempio, il suo config.yaml non può essere letto), quindi il passaggio che li rimuove dagli snapshot salvati prima della 2.12 qui non rimuove nulla."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このデータフォルダを使用する別のワークスペースがアカウント名を保持しているか、保持しているかどうかをその config.yaml から判断できなかったため、2.12 より前に保存されたスナップショットからそれらを削除する処理は、ここでは何も削除しません。"
+            "value" : "このデータフォルダを使用する別のワークスペースがアカウント名を保持しているか、保持しているかどうかを確認できなかったため（たとえば、その config.yaml を読み取れない場合）、2.12 より前に保存されたスナップショットからそれらを削除する処理は、ここでは何も削除しません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta, ou o app não conseguiu determinar pelo config.yaml dele se isso ocorre, então o processo que os remove dos snapshots salvos antes da versão 2.12 não remove nada aqui."
+            "value" : "Outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta, ou o app não conseguiu verificar se isso ocorre (por exemplo, o config.yaml dele não pode ser lido), então o processo que os remove dos snapshots salvos antes da versão 2.12 não remove nada aqui."
           }
         }
       }
@@ -122219,42 +122219,42 @@
         }
       }
     },
-    "Nothing was changed: another workspace that uses this data folder keeps account names, or the app could not tell from its config.yaml whether it does." : {
+    "Nothing was changed: another workspace that uses this data folder keeps account names, or the app could not check whether it does (for example, its config.yaml cannot be read)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nichts wurde geändert: Ein anderer Arbeitsbereich, der diesen Datenordner verwendet, behält Kontonamen, oder die App konnte anhand seiner config.yaml nicht feststellen, ob er das tut."
+            "value" : "Nichts wurde geändert: Ein anderer Arbeitsbereich, der diesen Datenordner verwendet, behält Kontonamen, oder die App konnte nicht prüfen, ob er das tut (zum Beispiel, weil seine config.yaml nicht gelesen werden kann)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se cambió nada: otro espacio de trabajo que usa esta carpeta de datos conserva los nombres de cuenta, o la app no pudo determinar por su config.yaml si lo hace."
+            "value" : "No se cambió nada: otro espacio de trabajo que usa esta carpeta de datos conserva los nombres de cuenta, o la app no pudo comprobar si lo hace (por ejemplo, su config.yaml no se puede leer)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n'a été modifié : un autre espace de travail qui utilise ce dossier de données conserve les noms de compte, ou l'app n'a pas pu déterminer d'après son config.yaml si c'est le cas."
+            "value" : "Rien n'a été modifié : un autre espace de travail qui utilise ce dossier de données conserve les noms de compte, ou l'app n'a pas pu vérifier si c'est le cas (par exemple, son config.yaml ne peut pas être lu)."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nulla è stato modificato: un altro spazio di lavoro che usa questa cartella dati conserva i nomi account, oppure l'app non ha potuto stabilire dal suo config.yaml se lo fa."
+            "value" : "Nulla è stato modificato: un altro spazio di lavoro che usa questa cartella dati conserva i nomi account, oppure l'app non ha potuto verificare se lo fa (ad esempio, il suo config.yaml non può essere letto)."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "何も変更されませんでした: このデータフォルダを使う別のワークスペースがアカウント名を保持しているか、保持しているかどうかをその config.yaml から判断できませんでした。"
+            "value" : "何も変更されませんでした: このデータフォルダを使う別のワークスペースがアカウント名を保持しているか、保持しているかどうかを確認できませんでした（たとえば、その config.yaml を読み取れない場合）。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada foi alterado: outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta, ou o app não conseguiu determinar pelo config.yaml dele se isso ocorre."
+            "value" : "Nada foi alterado: outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta, ou o app não conseguiu verificar se isso ocorre (por exemplo, o config.yaml dele não pode ser lido)."
           }
         }
       }
@@ -168708,42 +168708,42 @@
         }
       }
     },
-    "The run that was in progress has ended, so this refresh can start. Anything that run did not collect stays due." : {
+    "The run that was in progress has ended, so this refresh can start." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der laufende Lauf ist beendet, daher kann diese Aktualisierung beginnen. Was er nicht erfasst hat, bleibt fällig."
+            "value" : "Der laufende Lauf ist beendet, daher kann diese Aktualisierung beginnen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La ejecución que estaba en curso ha terminado, así que esta actualización puede empezar. Lo que esa ejecución no recopiló sigue pendiente."
+            "value" : "La ejecución que estaba en curso ha terminado, así que esta actualización puede empezar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’exécution en cours est terminée, cette actualisation peut donc commencer. Ce qu’elle n’a pas collecté reste à collecter."
+            "value" : "L’exécution en cours est terminée, cette actualisation peut donc commencer."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’esecuzione che era in corso è terminata, quindi questo aggiornamento può iniziare. Ciò che non ha raccolto resta da raccogliere."
+            "value" : "L’esecuzione che era in corso è terminata, quindi questo aggiornamento può iniziare."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "進行中だった実行が終了したため、この更新を開始できます。その実行で収集されなかったものは、引き続き収集の対象です。"
+            "value" : "進行中だった実行が終了したため、この更新を開始できます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A execução que estava em andamento terminou, então esta atualização pode começar. O que ela não coletou continua pendente."
+            "value" : "A execução que estava em andamento terminou, então esta atualização pode começar."
           }
         }
       }
@@ -204474,42 +204474,42 @@
         }
       }
     },
-    "timed out: jamf-cli did not answer within its time limit. The server may be overloaded or unreachable." : {
+    "timed out: no answer came within the time limit. The server may be overloaded or unreachable." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zeitlimit überschritten: jamf-cli hat nicht innerhalb seines Zeitlimits geantwortet. Der Server ist möglicherweise überlastet oder nicht erreichbar."
+            "value" : "Zeitlimit überschritten: Innerhalb des Zeitlimits kam keine Antwort. Der Server ist möglicherweise überlastet oder nicht erreichbar."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "tiempo de espera agotado: jamf-cli no ha respondido dentro de su límite de tiempo. Puede que el servidor esté sobrecargado o inaccesible."
+            "value" : "tiempo de espera agotado: no llegó ninguna respuesta dentro del límite de tiempo. Puede que el servidor esté sobrecargado o inaccesible."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "délai dépassé : jamf-cli n’a pas répondu dans le temps imparti. Le serveur est peut-être surchargé ou injoignable."
+            "value" : "délai dépassé : aucune réponse n’est arrivée dans le temps imparti. Le serveur est peut-être surchargé ou injoignable."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "scaduto: jamf-cli non ha risposto entro il limite di tempo. Il server potrebbe essere sovraccarico o non raggiungibile."
+            "value" : "scaduto: nessuna risposta è arrivata entro il limite di tempo. Il server potrebbe essere sovraccarico o non raggiungibile."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "タイムアウト: jamf-cliが制限時間内に応答しませんでした。サーバが過負荷か、到達できない可能性があります。"
+            "value" : "タイムアウト: 制限時間内に応答がありませんでした。サーバが過負荷か、到達できない可能性があります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "tempo esgotado: o jamf-cli não respondeu dentro do limite de tempo. O servidor pode estar sobrecarregado ou inacessível."
+            "value" : "tempo esgotado: nenhuma resposta chegou dentro do limite de tempo. O servidor pode estar sobrecarregado ou inacessível."
           }
         }
       }

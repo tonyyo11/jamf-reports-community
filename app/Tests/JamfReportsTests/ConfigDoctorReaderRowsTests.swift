@@ -127,6 +127,16 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         }
     }
 
+    /// Files that could not be checked keep a pass unfinished on their own, and are counted.
+    func testARecordWithOnlyUncheckedFilesGivesItsCounts() {
+        var unchecked = ReportEngine.AccountNameReduceRecord(startedAt: Date())
+        unchecked.skipped.unreadable = 3
+        for shared in [false, true] {
+            let detail = rows(record: unchecked, shared: shared).first?.detail ?? ""
+            XCTAssertTrue(detail.contains("0 left, 3 not checked"), detail)
+        }
+    }
+
     /// Every warn state carries the action; a kept or unreadable value never does.
     func testOnlyTheWarnStatesOfferTheAction() {
         let action = DoctorAction.reduceAccountNames(profile: "names")
@@ -297,7 +307,7 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
             // The gate also refuses for a peer whose config.yaml cannot be read, has neither
             // true nor false, or names no data folder.
             XCTAssertTrue(row.first?.detail.contains(
-                "could not tell from its config.yaml") ?? false, "\(shared)")
+                "could not check whether it does") ?? false, "\(shared)")
             XCTAssertFalse(row.first?.detail.contains("next collect") ?? true, "\(shared)")
             XCTAssertNil(row.first?.action, "\(shared)")
         }

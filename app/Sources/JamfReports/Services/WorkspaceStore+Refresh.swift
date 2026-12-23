@@ -346,8 +346,7 @@ extension WorkspaceStore {
                     || Self.automaticCollectsRunning.withLock({ $0 > 0 }) else {
                 toast = Toast(
                     message: L("""
-                        The run that was in progress has ended, so this refresh can start. \
-                        Anything that run did not collect stays due.
+                        The run that was in progress has ended, so this refresh can start.
                         """),
                     style: .info)
                 return true

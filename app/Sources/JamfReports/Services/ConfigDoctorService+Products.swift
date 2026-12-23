@@ -168,7 +168,7 @@ extension ConfigDoctorService {
             return [DoctorRow(
                 id: "snapshots.account_names", severity: .suggest,
                 title: L("Earlier snapshots may still hold account names"),
-                detail: L("Another workspace that uses this data folder keeps account names, or the app could not tell from its config.yaml whether it does, so the pass that removes them from snapshots saved before 2.12 removes nothing here."),
+                detail: L("Another workspace that uses this data folder keeps account names, or the app could not check whether it does (for example, its config.yaml cannot be read), so the pass that removes them from snapshots saved before 2.12 removes nothing here."),
                 hint: L("Set \(key) to true only if your own tools read those fields."))]
         }
         let complete = pass.record?.complete == true

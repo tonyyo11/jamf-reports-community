@@ -172,7 +172,7 @@ final class RunFailureCauseTests: XCTestCase {
     /// scheduled one, which backs off after two timeouts in a row: it promises no retry.
     func testTheTimedOutSentencePromisesNoRetry() {
         let text = CLIBridge.explainExit(CLIBridge.exitCodeTimedOut, operation: "Group analysis")
-        XCTAssertTrue(text.contains("did not answer within its time limit"), text)
+        XCTAssertTrue(text.contains("no answer came within the time limit"), text)
         XCTAssertFalse(text.contains("next run"), text)
         XCTAssertFalse(text.contains("tries again"), text)
     }
@@ -190,6 +190,8 @@ final class RunFailureCauseTests: XCTestCase {
         ] {
             XCTAssertTrue(text.contains("timed out"), text)
             XCTAssertFalse(text.contains("was stopped"), text)
+            // jamf-cli answered when it gave up by itself: it said the server did not.
+            XCTAssertFalse(text.contains("jamf-cli did not answer"), text)
         }
     }
 

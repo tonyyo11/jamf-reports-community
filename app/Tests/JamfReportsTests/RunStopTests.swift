@@ -187,6 +187,8 @@ final class RunStopTests: XCTestCase {
         let finishing = Task {
             try? await Task.sleep(for: .milliseconds(300))
             XCTAssertTrue(ManualRefreshRequest.pending() != .none, "the automatic collect is asked to stop")
+            let waiting = store.globalStatus ?? ""
+            XCTAssertTrue(waiting.contains("the run in progress"), waiting)
             WorkspaceStore.automaticCollectsRunning.withLock { $0 -= 1 }
         }
         let mayStart = await store.manualCollectMayStart(full: true)
