@@ -79,7 +79,13 @@ for kind in overview security patch-status policy-status computers-list \
   cp -R "${fixtures}/${kind}" "${ws}/jamf-cli-data/${dest}"
 done
 
-JRC_WORKSPACES_ROOT="${root}" "${bin}" html --profile persona-review >&2 || {
+# The binary gets the stage folder as its home and test root and nothing of this shell's
+# environment: Foundation's home follows CFFIXED_USER_HOME, so HOME alone would leave it reading
+# the Mac's own home (see app/scripts/lib/journey-lib.zsh, jt_run).
+mkdir -p "${root}/home" "${root}/tmp"
+/usr/bin/env -i PATH=/usr/bin:/bin HOME="${root}/home" CFFIXED_USER_HOME="${root}/home" \
+  TMPDIR="${root}/tmp/" JRC_TEST_WORKSPACES_ROOT="${root}" \
+  "${bin}" html --profile persona-review >&2 || {
   print -u2 "build-report: jamf-reports html exited $?"
   exit 1
 }

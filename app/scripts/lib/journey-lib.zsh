@@ -11,28 +11,22 @@ typeset -gi ROW_RUNS=0
 
 jt_fail() { ROW_FAILS+=("$1") }
 
+# Register a row: its id and title. The row is the function `row_<id>` in rows.zsh.
+jt_row() { JT_ROWS+=("$1"); JT_TITLE[$1]="$2" }
+
 # A row that cannot be staged on this machine says why and stops being counted.
 jt_skip() { ROW_SKIP="$1" }
-
-# The folders ExecutableLocator searches for jamf-cli; the locator has no override, so a row that
-# needs it missing runs only where it is.
-jt_has_jamf_cli() {
-  local dir
-  for dir in /opt/homebrew/bin /usr/local/bin /usr/bin /bin /usr/sbin /sbin; do
-    [[ -x "${dir}/jamf-cli" ]] && return 0
-  done
-  return 1
-}
 
 # A day-stamped snapshot name's date part: N days before today, in UTC, at 08:00:00. The CLI has
 # no clock option, so rows name their files relative to the day they run on.
 jt_stamp() { date -u -v-"${1}"d +%Y%m%dT080000 }
 
 # Fresh workspace for a row: its own root (so its own tick lock and schedules file, which the
-# debug build keeps under <root>/.app-support), the profile folder and an empty data folder.
+# debug build keeps under <root>/.app-support), the home and temp folders the binary is given
+# (jt_run), the profile folder and an empty data folder.
 jt_new() {
   ROW_ROOT="${JT_ROOT}/${1}"
-  mkdir -p "${ROW_ROOT}/home"
+  mkdir -p "${ROW_ROOT}/home" "${ROW_ROOT}/tmp"
   WS="${ROW_ROOT}/${JT_PROFILE}"
   DATA="${WS}/jamf-cli-data"
   ROW_RUNS=0
@@ -50,7 +44,7 @@ jt_config() {
 # Snapshot `$1` (a kind) stamped `$2` days ago, holding the contents of file `$3`.
 jt_put() {
   mkdir -p "${DATA}/${1}"
-  cp -- "$3" "${DATA}/${1}/${1}_$(jt_stamp "$2").json"
+  cp -- "$3" "${DATA}/${1}/${1}_$(jt_stamp "$2").json" || jt_fail "cannot stage ${1} from ${3}"
 }
 
 # The same with the text `$3` in place of a file.
@@ -62,7 +56,7 @@ jt_put_text() {
 # A link at the stamp: the file it points to sits outside the data folder.
 jt_put_link() {
   mkdir -p "${DATA}/${1}" "${ROW_ROOT}/outside"
-  cp -- "$3" "${ROW_ROOT}/outside/${1}.json"
+  cp -- "$3" "${ROW_ROOT}/outside/${1}.json" || jt_fail "cannot stage ${1} from ${3}"
   ln -s -- "${ROW_ROOT}/outside/${1}.json" "${DATA}/${1}/${1}_$(jt_stamp "$2").json"
 }
 
@@ -90,12 +84,20 @@ jt_stage_base() {
 
 # Run the built CLI on the row's root. Stdout and stderr go to one log, in order. The run is
 # bounded: a hung command is a failed row (exit 142), not a hung table.
+#
+# The binary gets only what it needs, so nothing of the caller's shell (XDG_CONFIG_HOME, a JRC_*
+# root, proxies) reaches it. The home it sees is the row's: Foundation's home folder follows
+# CFFIXED_USER_HOME and not HOME, so HOME alone left the old-agent import reading the Mac's own
+# ~/Library/LaunchAgents. The test root also makes a debug build skip that import and the
+# background item and find no installed jamf-cli (WorkspaceRootStore.isIsolatedTestRun).
 jt_run() {
   RC=0
   ROW_RUNS=$((ROW_RUNS + 1))
   ROW_LOG="${ROW_ROOT}/out-${ROW_RUNS}.log"
-  JRC_TEST_WORKSPACES_ROOT="${ROW_ROOT}" HOME="${ROW_ROOT}/home" \
-    perl -e 'alarm shift; exec @ARGV' "${JT_RUN_SECONDS}" "${JT_BIN}" "$@" >"${ROW_LOG}" 2>&1 || RC=$?
+  /usr/bin/env -i PATH=/usr/bin:/bin HOME="${ROW_ROOT}/home" CFFIXED_USER_HOME="${ROW_ROOT}/home" \
+    TMPDIR="${ROW_ROOT}/tmp/" JRC_TEST_WORKSPACES_ROOT="${ROW_ROOT}" \
+    /usr/bin/perl -e 'alarm shift; exec @ARGV' "${JT_RUN_SECONDS}" "${JT_BIN}" "$@" \
+    >"${ROW_LOG}" 2>&1 || RC=$?
 }
 
 # The newest report of a kind in the workspace's report folder; empty when there is none.
@@ -191,7 +193,14 @@ expect_nothing_written() {
 # record). The engine never creates that folder, so a row that checks attention makes it first.
 jt_stage_automation() { mkdir -p "${WS}/automation" }
 
-jt_attention_text() { cat -- "${WS}"/automation/*_status.json(N) 2>/dev/null }
+# With no status file the glob is empty and a bare `cat` would read the terminal, so the matches
+# are collected first.
+jt_attention_text() {
+  local -a found
+  found=("${WS}"/automation/*_status.json(N))
+  ((${#found})) || return 0
+  cat -- "${found[@]}" 2>/dev/null
+}
 
 expect_attention() {
   jt_attention_text | grep -Eq -- "$1" || jt_fail "Needs attention has no item matching: $1"
