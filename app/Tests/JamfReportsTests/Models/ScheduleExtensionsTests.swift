@@ -109,7 +109,7 @@ struct ScheduleExtensionsTests {
             enabled: true
         )
 
-        #expect(schedule.plainLanguageSummary(locale: Locale(identifier: "en_GB")) == "Multiple times per week at 8:00 — collects snapshots and builds a workbook")
+        #expect(schedule.plainLanguageSummary(locale: Locale(identifier: "en_GB")) == "5× weekly · Mon 08:00 — collects snapshots and builds a workbook")
     }
 
     @Test("A monthly cadence says the day once, and no suffix")

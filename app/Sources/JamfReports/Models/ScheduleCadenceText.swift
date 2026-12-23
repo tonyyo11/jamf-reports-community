@@ -6,16 +6,14 @@ import Foundation
 /// with the time in the Mac's region.
 enum ScheduleCadenceText {
     /// The cadence in `stored` as one sentence, or `stored` itself when the launch-agent writer
-    /// cannot read it ("manual", "Disabled", a hand-built cadence): a text it cannot say is shown
-    /// as it was written, never dropped.
+    /// cannot read it ("manual", "5× weekly · Mon 08:00"): the scheduler cannot run that either,
+    /// so it is shown as it was written, not as a sentence that reads like a working schedule.
     nonisolated static func shown(
         _ stored: String, locale: Locale = .autoupdatingCurrent
     ) -> String {
         guard let intervals = try? LaunchAgentWriter.calendarIntervals(for: stored),
               let first = intervals.first,
-              let hour = first["Hour"], let minute = first["Minute"] else {
-            return severalAWeek(stored, locale: locale) ?? stored
-        }
+              let hour = first["Hour"], let minute = first["Minute"] else { return stored }
         let clock = time(hour: hour, minute: minute, locale: locale)
         if intervals.count > 1 { return L("Every weekday at \(clock)") }
         if let weekday = first["Weekday"], (0...6).contains(weekday) {
@@ -25,15 +23,6 @@ enum ScheduleCadenceText {
         }
         if let day = first["Day"] { return L("Day \(day) of each month at \(clock)") }
         return L("Daily at \(clock)")
-    }
-
-    /// "5× weekly · Mon 08:00" is how a launch agent with several weekly times is read back, and
-    /// no cadence the writer takes: only the first time is in it.
-    private nonisolated static func severalAWeek(_ stored: String, locale: Locale) -> String? {
-        guard stored.contains("×"),
-              let match = stored.firstMatch(of: #/(\d{2}):(\d{2})/#),
-              let hour = Int(match.1), let minute = Int(match.2) else { return nil }
-        return L("Multiple times per week at \(time(hour: hour, minute: minute, locale: locale))")
     }
 
     /// A time of day in the Mac's region ("14:05" or "2:05 PM"). The zone is fixed so a daylight

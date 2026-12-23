@@ -16,7 +16,8 @@ extension Schedule {
         }
         // A cadence shown as stored ("manual") still starts the line with a capital.
         let cadence = ScheduleCadenceText.shown(schedule, locale: locale)
-        return L("\(cadence.prefix(1).uppercased() + cadence.dropFirst()) — \(modeSummary)")
+        let capitalized = cadence.prefix(1).uppercased() + cadence.dropFirst()
+        return L("\(capitalized) — \(modeSummary)")
     }
 
     /// True if this schedule predates PR-20 and should show migration nudge.

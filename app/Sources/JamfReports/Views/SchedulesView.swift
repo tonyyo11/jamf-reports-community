@@ -44,11 +44,11 @@ struct SchedulesView: View {
         return scoped.filter { Self.matches($0, trimmed) }
     }
 
-    /// Accent- and case-blind, over the stored text and the sentence the screen shows.
+    /// Accent- and case-blind, over the stored text and the line the screen shows.
     nonisolated static func matches(_ schedule: Schedule, _ query: String) -> Bool {
         [
             schedule.name, schedule.profile, schedule.schedule,
-            ScheduleCadenceText.shown(schedule.schedule), schedule.cadence, schedule.mode.rawValue,
+            schedule.plainLanguageSummary(), schedule.cadence, schedule.mode.rawValue,
         ].contains { $0.localizedStandardContains(query) }
     }
 
@@ -1003,6 +1003,11 @@ struct ScheduleFormState {
         }
     }
 
+    /// The line under the form: what Add Schedule will store, as the list will say it.
+    func cadencePreview(locale: Locale = .autoupdatingCurrent) -> String {
+        L("Cadence preview: \(ScheduleCadenceText.shown(scheduleString, locale: locale))")
+    }
+
     var isValid: Bool {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
         switch profileMode {
@@ -1179,8 +1184,7 @@ private struct NewScheduleSheet: View {
                         Toggle(L("Enabled"), isOn: $form.enabled).labelsHidden()
                     }
 
-                    let cadence = ScheduleCadenceText.shown(form.scheduleString)
-                    FieldHelp(text: L("Cadence preview: \(cadence)"))
+                    FieldHelp(text: form.cadencePreview())
                 }
                 .padding(18)
             }

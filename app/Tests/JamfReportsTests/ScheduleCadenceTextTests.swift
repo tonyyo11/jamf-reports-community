@@ -50,20 +50,14 @@ final class ScheduleCadenceTextTests: XCTestCase {
             ScheduleCadenceText.shown("21th 06:00", locale: gb), "Day 21 of each month at 6:00")
     }
 
-    /// Several weekly times are read back with the first one only.
-    func testSeveralWeeklyTimesAreOneSentence() {
-        XCTAssertEqual(
-            ScheduleCadenceText.shown("5× weekly · Mon 08:00", locale: Locale(identifier: "en_GB")),
-            "Multiple times per week at 8:00")
-    }
-
     /// The screen shows the sentence, so a search for a word in it finds the row; the stored
     /// text still matches, and accents and case do not count.
     func testSearchReadsTheStoredAndTheShownCadence() {
         var state = form(.weekly, weekday: 1)
         state.name = "Relevé hebdo"
+        state.mode = .jamfCLIFull
         let schedule = state.toSchedule()
-        for query in ["monday", "Mon 14", "releve", schedule.mode.rawValue.uppercased()] {
+        for query in ["monday", "Mon 14", "releve", "workbook", schedule.mode.rawValue.uppercased()] {
             XCTAssertTrue(SchedulesView.matches(schedule, query), query)
         }
         XCTAssertFalse(SchedulesView.matches(schedule, "tuesday"))
@@ -71,7 +65,9 @@ final class ScheduleCadenceTextTests: XCTestCase {
 
     /// A cadence the writer cannot read is shown as it was written, not dropped or invented.
     func testAnUnreadableCadenceIsShownAsItWas() {
-        for text in ["manual", "Disabled", "", "Fortnightly 06:00", "Daily 25:00"] {
+        // The scheduler cannot run "5× weekly …" either, so it must not read like one that runs.
+        for text in ["manual", "Disabled", "", "Fortnightly 06:00", "Daily 25:00",
+                     "5× weekly · Mon 08:00", "2× weekly · Day 1 06:00"] {
             XCTAssertEqual(ScheduleCadenceText.shown(text), text)
         }
     }
@@ -95,6 +91,12 @@ final class ScheduleCadenceTextTests: XCTestCase {
         XCTAssertEqual(
             ScheduleCadenceText.shown(form(.weekdays).scheduleString, locale: gb),
             "Every weekday at 14:05")
+    }
+
+    func testThePreviewLineIsTheSentence() {
+        XCTAssertEqual(
+            form(.daily).cadencePreview(locale: Locale(identifier: "en_GB")),
+            "Cadence preview: Daily at 14:05")
     }
 
     /// The stored cadence is the launch-agent writer's input and the CLI's output: pinned.
