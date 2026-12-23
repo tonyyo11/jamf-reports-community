@@ -21,7 +21,7 @@ struct OnboardingView: View {
     /// One profile holds one environment ID; an integration scoped to several needs one profile
     /// each, with the same client ID and secret.
     static var platformProfileNote: String {
-        L("A profile holds one environment. To report on more environments from the same integration, use Add environments in Data Sources after setup; they reuse this client ID and secret. jamf-cli's Jamf Pro and Classic commands that the gateway refuses need a separate Jamf Pro OAuth profile; Jamf Reports runs none of them.")
+        L("A profile holds one environment. To report on more environments from the same integration, use Add environments in Data Sources after setup; they reuse this client ID and secret. jamf-cli's Jamf Pro and Classic commands that the gateway refuses need a separate Jamf Pro OAuth profile; \(ProductName.display) runs none of them.")
     }
 
     /// The privileges for the commands a collect runs, each labelled with its source; the 1.31.1
@@ -173,7 +173,7 @@ struct OnboardingView: View {
 
     private var headerTitle: String {
         switch flow.currentStep {
-        case .welcome: L("Build your Jamf Reports workspace.")
+        case .welcome: L("Build your \(ProductName.display) workspace.")
         case .installCLI: L("Install the Jamf CLI.")
         case .workspace: L("Name the workspace.")
         case .authenticate:
@@ -201,7 +201,7 @@ struct OnboardingView: View {
         case .authenticate:
             flow.proConnectionType == .platformGateway
                 ? L("Registers a jamf-cli profile with Platform API auth. Secrets are passed over stdin and cleared immediately.")
-                : L("Jamf Reports passes the client secret to jamf-cli over stdin and clears it as soon as jamf-cli has saved the profile.")
+                : L("\(ProductName.display) passes the client secret to jamf-cli over stdin and clears it as soon as jamf-cli has saved the profile.")
         case .validate:
             L("jamf-cli validates the saved profile before report setup continues.")
         case .addProducts:

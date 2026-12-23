@@ -98,7 +98,7 @@ enum RunFailureCause: String, Sendable, CaseIterable {
         case .jamfCLIMissing:
             L("\(operation) failed: jamf-cli was not found on this Mac, so the run stopped. Install it; the next run starts as normal.")
         case .jamfCLITooOld:
-            L("\(operation) failed: the installed jamf-cli is older than this version of Jamf Reports can run. Update it in Settings.")
+            L("\(operation) failed: the installed jamf-cli is older than this version of \(ProductName.display) can run. Update it in Settings.")
         case .configUnreadable:
             L("\(operation) failed: config.yaml could not be loaded, so the run stopped. Config Doctor says why.")
         case .folderRefused:

@@ -134,7 +134,7 @@ struct Sidebar: View {
                     .foregroundStyle(Theme.Colors.fg)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                Text("Jamf Reports · v\(appVersion)")
+                Text("\(ProductName.display) · v\(appVersion)")
                     .font(.caption)
                     .lineLimit(1)
                     .truncationMode(.tail)

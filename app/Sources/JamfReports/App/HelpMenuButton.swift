@@ -10,7 +10,7 @@ struct HelpMenuButton: View {
     )!
 
     var body: some View {
-        Button("Jamf Reports Help") {
+        Button("\(ProductName.display) Help") {
             openURL(Self.wikiURL)
         }
         .keyboardShortcut("?", modifiers: .command)

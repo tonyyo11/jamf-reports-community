@@ -214,7 +214,7 @@ struct SettingsView: View {
                     .help(workspace.demoMode
                           ? DemoData.liveOnlyHelp
                           : workspaceRootManaged ? ManagedPreference.note
-                          : L("Pick the folder that holds your Jamf Reports workspaces."))
+                          : L("Pick the folder that holds your \(ProductName.display) workspaces."))
                     .accessibilityHint("Opens a folder picker for the workspace location.")
 
                     if !workspace.demoMode && WorkspaceRootStore.isCustomised() {
@@ -1011,11 +1011,11 @@ struct SettingsView: View {
 
     /// Names what a deployed logging profile sets for this app, or that none does.
     nonisolated static func managedLoggingText(_ managed: ManagedDebugLogging?) -> String {
-        guard let managed else { return L("No configuration profile sets logging for Jamf Reports.") }
+        guard let managed else { return L("No configuration profile sets logging for \(ProductName.display).") }
         func onOff(_ value: Bool?) -> String {
             value.map { $0 ? L("on") : L("off") } ?? L("not set")
         }
-        let base = L("A configuration profile sets logging for Jamf Reports: verbose logs \(onOff(managed.persistVerbose)), private data \(onOff(managed.revealPrivate)).")
+        let base = L("A configuration profile sets logging for \(ProductName.display): verbose logs \(onOff(managed.persistVerbose)), private data \(onOff(managed.revealPrivate)).")
         guard managed.revealPrivate == true else { return base }
         return L("\(base) Private values (server names, paths, account names) are written to this Mac's unified log.")
     }
