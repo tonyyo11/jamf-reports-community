@@ -1123,7 +1123,7 @@ struct SettingsView: View {
                 get: { aiConfig.includeInReports ?? false },
                 set: { aiConfig.includeInReports = $0; saveAIConfig() }))
                 .disabled(workspace.demoMode || AIPolicy.locksSettings())
-            Text("Adds a model-written paragraph to the HTML and PDF reports you generate here. It can misstate a figure; scheduled reports never include it.")
+            Text("Adds a model-written paragraph to the Jamf Pro workbook and HTML report you generate here. It can misstate a figure; scheduled reports never include it.")
                 .font(.caption)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .fixedSize(horizontal: false, vertical: true)

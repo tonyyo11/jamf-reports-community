@@ -208,7 +208,7 @@ struct OnboardingView: View {
             L("Optionally connect Jamf Protect. It is skippable — you can add it later from Data Sources. Jamf School uses its own workspace.")
         case .firstReport:
             flow.productPath == .school
-                ? L("The final step runs generate for the new profile and streams output here.")
+                ? L("Collects a snapshot, then generates the first report.")
                 : L("Collects a snapshot, then generates the first report. The per-device scans run later on their schedule, or via Collect now on Overview.")
         case .schoolConnect:
             L("Registers a jamf-cli Jamf School profile with your Network ID and API key over stdin, then sets this workspace to report on Jamf School.")
@@ -941,7 +941,7 @@ struct OnboardingView: View {
 
     nonisolated static func skipFinishText(validated: Bool) -> String {
         validated
-            ? L("Your workspace is fully set up. Skip if the generate output below looks off — you can run reports later from the Reports tab.")
+            ? L("Your workspace is fully set up. Skip if the generate output below looks off — you can run reports later from Report History › Generated.")
             : L("Your workspace is saved, but the profile did not validate, so the first run will probably fail. Skip it, fix the connection from Data Sources, then run reports from the Reports tab.")
     }
 

@@ -13,6 +13,13 @@ final class OnboardingConnectionCheckTests: XCTestCase {
         XCTAssertTrue(unvalidated.contains("did not validate"))
     }
 
+    /// The sidebar item and tab the text sends a person to are named as the app names them.
+    func test_skipFinishText_namesTheScreenThatGenerates() {
+        let text = OnboardingView.skipFinishText(validated: true)
+        let screen = "\(Tab.reportHistory.label) › \(Tab.reports.label)"
+        XCTAssertTrue(text.contains(screen), text)
+    }
+
     /// School has no Validate step: its Connect step is the check, so a connected School
     /// setup is never told its profile did not validate.
     func testASchoolSetupCountsItsConnectStepAsTheCheck() {

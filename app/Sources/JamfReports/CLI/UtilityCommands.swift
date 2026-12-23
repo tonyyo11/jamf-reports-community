@@ -354,7 +354,7 @@ struct DiagnosticBundleCommand: AsyncParsableCommand {
         }
         print(url.path)
         if !listed {
-            let warning = "warning: a workspaces folder or a config file could not be read, "
+            let warning = "warning: something that lists names to hide could not be read, "
                 + "so some names may not be hidden.\n"
             FileHandle.standardError.write(Data(warning.utf8))
         }
