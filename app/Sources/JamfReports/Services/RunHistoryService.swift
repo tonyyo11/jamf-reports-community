@@ -154,7 +154,7 @@ enum RunHistoryService {
     /// lists and writes its logs where the link leads, outside the workspaces roots. Only that
     /// link is followed: a linked `automation` or `logs` folder resolves elsewhere.
     static func isLinkedWorkspaceLogsFolder(_ folder: URL) -> Bool {
-        [ProfileService.workspacesRoot(), WorkspaceRootStore.defaultRoot].contains { root in
+        ProfileService.workspaceSearchRoots().contains { root in
             let workspaces = (try? ProfileService.rootEntries(of: root)) ?? []
             return workspaces.contains { workspace in
                 ProfileName.name(fromPathComponent: workspace.lastPathComponent)

@@ -72,6 +72,21 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         }
     }
 
+    /// A moved workspaces root leaves the default one behind: a workspace there that links to
+    /// this folder is found too.
+    func testAWorkspaceUnderTheOtherRootThatSharesTheFolderIsFound() throws {
+        let real = root.appendingPathComponent("real", isDirectory: true)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        let other = ProfileService.defaultSearchRoot
+        XCTAssertNotEqual(other, WorkspaceRootStore.defaultRoot, "tests list no real home folder")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: other) }
+        try FileManager.default.createSymbolicLink(
+            at: other.appendingPathComponent("stale"), withDestinationURL: real)
+
+        XCTAssertEqual(LogRedactor.workspacesSharingFolder(with: "real"), ["real", "stale"])
+    }
+
     /// A linked workspace folder lists the path the link leads to, outside the workspaces root;
     /// its log reads like any other, and a linked logs folder inside it still does not.
     func testALinkedWorkspacesLogReads() throws {

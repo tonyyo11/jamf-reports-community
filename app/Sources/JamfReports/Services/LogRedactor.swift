@@ -276,23 +276,30 @@ enum LogRedactor {
     static func workspacesSharingFolder(with profile: String) -> [String] {
         guard let own = ProfileService.workspaceURL(for: profile)?.resolvingSymlinksInPath().path
         else { return [profile] }
-        let entries: [URL]
-        do {
-            entries = try ProfileService.rootEntries(of: ProfileService.workspacesRoot())
-        } catch {
-            AppLogger.collect.warning(
-                """
-                redaction: workspaces folder not listed; linked workspaces not added: \
-                \(error.englishDescription, privacy: .private)
-                """)
-            return [profile]
+        var seen: Set<String> = [profile]
+        var sharing = [profile]
+        // Only the other root may be absent: a current root that cannot be listed is logged.
+        for root in ProfileService.workspaceSearchRoots()
+        where root == ProfileService.workspacesRoot() || ConfigLoader.isPresent(root) {
+            let entries: [URL]
+            do {
+                entries = try ProfileService.rootEntries(of: root)
+            } catch {
+                AppLogger.collect.warning(
+                    """
+                    redaction: workspaces folder not listed; linked workspaces not added: \
+                    \(error.englishDescription, privacy: .private)
+                    """)
+                continue
+            }
+            sharing += entries.compactMap { entry -> String? in
+                guard let name = ProfileName.name(fromPathComponent: entry.lastPathComponent),
+                      ProfileService.isValid(name), entry.resolvingSymlinksInPath().path == own,
+                      seen.insert(name).inserted else { return nil }
+                return name
+            }
         }
-        return [profile] + entries.compactMap { entry -> String? in
-            guard let name = ProfileName.name(fromPathComponent: entry.lastPathComponent),
-                  name != profile, ProfileService.isValid(name),
-                  entry.resolvingSymlinksInPath().path == own else { return nil }
-            return name
-        }
+        return sharing
     }
 
     /// Every name a run log can carry for `profiles`, for `DiagnosticRedactor.seedWorkspaceNames`:

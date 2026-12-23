@@ -816,8 +816,13 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertEqual(DiagnosticRedactor().redactText(LogRedactor.redact(log)), log)
     }
 
+    /// The logins `makeUndecodableLoginsWorkspace` names: connected, MDM slot and legacy.
+    private static let undecodableLogins = [
+        "Zenithapi", "Quasarshield", "Nimbusrisk", "Cobaltowner", "Vermilionschool", "Oldhollow",
+    ]
+
     /// A workspaces root (the test root until the caller unsets it) holding `Fabrikam`, whose
-    /// config.yaml is YAML the full decode rejects and names three logins unlike its own name.
+    /// config.yaml is YAML the full decode rejects and names `undecodableLogins`.
     private func makeUndecodableLoginsWorkspace() throws -> (root: URL, folder: URL) {
         let fm = FileManager.default
         let root = try makeTempDir()
@@ -826,15 +831,18 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         let config = folder.appendingPathComponent("config.yaml")
         try """
             profiles:
-              jamf_pro: Fabrikam
+              jamf_pro: Cobaltowner
+              jamf_school: Vermilionschool
               platform: Zenithapi
               protect: Quasarshield
               security_cloud: Nimbusrisk
+            jamf_cli:
+              profile: Oldhollow
             notify: "not a mapping"
             """.write(to: config, atomically: true, encoding: .utf8)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         // The cases fail for the right reason: the full decode throws, so the environment read
-        // holds no logins, while the reader the pin uses finds all three.
+        // holds no logins, while the reader the pin uses finds the connected three.
         XCTAssertThrowsError(try ConfigLoader.load(from: config))
         let environment = EnvironmentProfiles.read(workspace: "Fabrikam")
         XCTAssertNotNil(environment.unreadable)
@@ -851,7 +859,8 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         let fm = FileManager.default
         let (root, _) = try makeUndecodableLoginsWorkspace()
         defer { unsetenv("JRC_TEST_WORKSPACES_ROOT"); try? fm.removeItem(at: root) }
-        let line = "[info] collecting Zenithapi, Quasarshield and Nimbusrisk for Fabrikam\n"
+        let line = "[info] collecting \(Self.undecodableLogins.joined(separator: ", ")) "
+            + "for Fabrikam\n"
         let logName = "refresh.20261220-101500.log"
         let workspace = try makeWorkspace()
         defer { try? fm.removeItem(at: workspace.root) }
@@ -874,7 +883,7 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         let shared = LogRedactor.redactedForSharing(
             line, profile: "Fabrikam", scopeIDs: { _ in [] }, serverHosts: { _ in [] },
             localWorkspaces: { [] })
-        for login in ["Zenithapi", "Quasarshield", "Nimbusrisk"] {
+        for login in Self.undecodableLogins {
             XCTAssertFalse(log.contains(login), "\(login) in the bundle's log: \(log)")
             XCTAssertFalse(shared.contains(login), "\(login) in the shared copy: \(shared)")
         }
@@ -890,7 +899,7 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         }
         let seeds = LogRedactor.workspaceNameSeeds(
             profiles: ["Fabrikam"], localWorkspaces: { ["Elsewhere"] })
-        for name in ["Fabrikam", "Zenithapi", "Quasarshield", "Nimbusrisk", "Elsewhere"] {
+        for name in ["Fabrikam", "Elsewhere"] + Self.undecodableLogins {
             XCTAssertTrue(seeds.contains(name), "\(name) missing from \(seeds)")
         }
         XCTAssertEqual(

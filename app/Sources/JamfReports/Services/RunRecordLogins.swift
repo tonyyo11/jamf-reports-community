@@ -95,11 +95,15 @@ struct RunRecordLogins: Sendable {
     }
 
     /// `literal` anywhere and in any case for a distinct name, else only where a line names a
-    /// login.
+    /// login: after one of `whereNamed`, or starting the line as jamf-cli prefixes a profile
+    /// (`ops: …`, `ops=…`, `ops` and a tab).
     private static func expression(_ literal: String, distinct: Bool) -> NSRegularExpression {
-        DiagnosticRedactor.mustCompile(
-            (distinct ? anywhere : whereNamed) + NSRegularExpression.escapedPattern(for: literal)
-                + notAfter,
-            distinct ? [.caseInsensitive] : [])
+        let name = NSRegularExpression.escapedPattern(for: literal)
+        if distinct {
+            return DiagnosticRedactor.mustCompile(anywhere + name + notAfter, [.caseInsensitive])
+        }
+        let named = whereNamed + name + notAfter
+        let startsLine = #"(?<=^[ \t]{0,64})"# + name + #"(?=[ \t]*[:=]|\t)"#
+        return DiagnosticRedactor.mustCompile("(?:\(named)|\(startsLine))", [.anchorsMatchLines])
     }
 }
