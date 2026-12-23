@@ -394,7 +394,8 @@ extension HtmlReport {
         inputs.auditNotRead = (inputs.auditFindings.isEmpty
                 && newestSnapshotIsNotAList(kinds: auditKinds))
             || BoundedFile.refusalSentence(forAnyOf: auditKinds) != nil
-            || FileManager.hasUnreadableSnapshotFolder(kinds: auditKinds, in: dataDir)
+            || FileManager.hasUnreadableSnapshotFolderWithNothingPicked(
+                kinds: auditKinds, in: dataDir)
         if let workspace, AuditRows.includesPlatform(config: config, workspace: workspace.name) {
             // Not `rows`: an empty list is the checks all passing, not a missing snapshot. A `null`
             // file is neither: the empty answer is `[]`, so `null` is not read.
@@ -417,7 +418,8 @@ extension HtmlReport {
             } else {
                 inputs.platformAuditNotRead = true
                 inputs.platformAuditUnreadable = platformFile != nil
-                    || FileManager.hasUnreadableSnapshotFolder(kinds: [kind], in: dataDir)
+                    || FileManager.hasUnreadableSnapshotFolderWithNothingPicked(
+                        kinds: [kind], in: dataDir)
             }
         }
 

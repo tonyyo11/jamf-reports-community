@@ -84,6 +84,19 @@ extension FileManager {
             && CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) != nil)
     }
 
+    /// `hasUnreadableSnapshotFolder` for a report that reads the one newest snapshot of a kind, as
+    /// the audit does: a snapshot that can be picked, from either layout and any spelling, is the
+    /// file the reader opens and says it refused, so a link or plain file at another spelling's
+    /// folder, or an older entry that is not a file, does not make a good audit unread. The
+    /// folders are asked about only when nothing can be picked. A failure scan keeps the plain
+    /// question: a link at its folder hides files an older spelling's must not stand in for.
+    static func hasUnreadableSnapshotFolderWithNothingPicked(
+        kinds: [String], in dataDir: URL
+    ) -> Bool {
+        CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) == nil
+            && hasUnreadableSnapshotFolder(kinds: kinds, in: dataDir)
+    }
+
     private static func unreadableSnapshotFolderReason(
         _ dir: URL, fileExtension: String
     ) -> String? {
