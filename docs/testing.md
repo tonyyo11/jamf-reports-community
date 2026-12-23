@@ -103,8 +103,11 @@ environment, or a run can read the Mac's own home. Two such scripts live under `
 - A test never launches jamf-cli: under XCTest in a debug build the locator and the Homebrew
   lookup find none, and profile discovery reads no jamf-cli config file. A test that needs one
   injects a stub that is not named `jamf-cli`. A debug CLI run with `JRC_TEST_WORKSPACES_ROOT` set
-  (the journey table) gets the same locator and Homebrew answer; its jamf-cli config file and the
-  other home-relative paths are the row's own, through `CFFIXED_USER_HOME`.
+  (the journey table) gets the same locator and Homebrew answer, and also runs no `launchctl`,
+  no SOFA fetch and no start-up bootstrap (`WorkspaceRootStore.isIsolatedTestRun`; the GUI's own
+  import and registration are not gated). `IsolatedRunScanTests` names each site that asks. Its
+  jamf-cli config file and the other home-relative paths are the row's own, through
+  `CFFIXED_USER_HOME`.
 - A test never touches the real workspaces root, tick lock, schedule store or run-now markers:
   set `JRC_TEST_WORKSPACES_ROOT` for a workspace root (a debug build reads it), and under
   XCTest every build, a release-configuration one included, gives each test process its own

@@ -16,7 +16,6 @@ final class WorkspaceRootStoreTests: XCTestCase {
         }
     }
 
-
     private var defaults: UserDefaults!
     private var suiteName: String!
     private var scratch: URL!

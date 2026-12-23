@@ -184,6 +184,7 @@ row_E1() {
   expect_exit 1
   expect_log 'schedules\.json'
   expect_no_log 'no hand-built schedules'
+  expect_no_log 'leaving the background item'
 }
 
 # ScheduleStore.readForUpdate: a store that cannot be read is never replaced, and one that reads
@@ -209,6 +210,7 @@ row_E3() {
   jt_run schedules add --name "Journey" --profile "${JT_PROFILE}" --mode snapshot-only \
     --cadence "Daily 06:20"
   expect_exit 0
+  expect_no_log 'leaving the background item'
   local -a aside
   aside=("${ROW_ROOT}"/.app-support/schedules.json.broken-*(N))
   ((${#aside})) || jt_fail "no schedules.json.broken-* beside the store"

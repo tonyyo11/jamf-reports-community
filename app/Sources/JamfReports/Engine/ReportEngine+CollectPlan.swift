@@ -434,9 +434,11 @@ extension ReportEngine {
     typealias SOFARefresh = @Sendable (URL) async -> (SOFAFeedService.Snapshot, [String])
     static let defaultSOFARefresh: SOFARefresh = { dataDir in
         #if DEBUG
-        // Same guard as the jamf-cli locator: a test that forgot to inject `refreshSOFA` must
-        // not reach sofafeed.macadmins.io.
-        if NSClassFromString("XCTestCase") != nil { return (.empty, []) }
+        // Same guard as the jamf-cli locator: a test that forgot to inject `refreshSOFA`, and an
+        // isolated harness run, must not reach sofafeed.macadmins.io.
+        if NSClassFromString("XCTestCase") != nil || WorkspaceRootStore.isIsolatedTestRun() {
+            return (.empty, [])
+        }
         #endif
         return await SOFAFeedService.refresh(dataDir: dataDir)
     }
