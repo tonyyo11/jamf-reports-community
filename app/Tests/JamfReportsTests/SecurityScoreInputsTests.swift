@@ -186,6 +186,23 @@ final class SecurityScoreInputsTests: XCTestCase {
         XCTAssertEqual(listed.value, 100.0, accuracy: 0.0001)
     }
 
+    /// A quoted config name keeps its spaces; the factor's name arrives trimmed.
+    func testABaselineNameWithSurroundingSpacesIsStillScored() throws {
+        let spaced = Self.yaml.replacingOccurrences(
+            of: "name: Baseline A", with: "name: \" Baseline A \"")
+        try writeWorkspace(config: spaced + """
+
+            security_policy:
+              score_factors:
+                - {factor: mscp, weight: 10, baseline: Baseline A}
+            """)
+        let config = try load()
+        XCTAssertEqual(config.compliance?.resolvedBaselines.first?.name, " Baseline A ")
+        let result = try score(config)
+        XCTAssertEqual(result.available.map(\.kind), [.mscp])
+        XCTAssertEqual(result.value, 60.0, accuracy: 0.0001)
+    }
+
     func testAnAgentNoMacReportsIsMissingNotZero() throws {
         try writeWorkspace(config: Self.yaml.replacingOccurrences(
             of: "Falcon State", with: "Some Other EA"))

@@ -237,7 +237,9 @@ enum SecurityScoreInputs {
     ) -> SecurityScoreMeasure? {
         let baselines = config?.compliance?.resolvedBaselines ?? []
         let baseline = factor.target.map { name in
-            baselines.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+            baselines.first {
+                SecurityControlPolicy.configuredName(name, in: [$0.name]) != nil
+            }
         } ?? baselines.first
         guard let rows, let baseline,
               let result = MSCPComplianceService.evaluate(rows: rows, baselines: [baseline]).first,
