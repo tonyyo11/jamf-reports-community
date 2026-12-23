@@ -328,6 +328,7 @@ func workspaces(
 
 private func saveLastTick(_ state: TickState, to url: URL) {
     do { try state.save(url: url) } catch {
+        logStateWriteFailure(error)
         AppLogger.schedule.warning(
             "tick: wake time not recorded: \(error.englishDescription, privacy: .private)")
     }
@@ -441,6 +442,7 @@ enum TickLoop {
             if scheduled, continuing {
                 if splitChanged || outcomesChanged {
                     do { try save(state) } catch {
+                        logStateWriteFailure(error)
                         AppLogger.schedule.warning("""
                             tick: \(label, privacy: .private) split collect not recorded: \
                             \(error.englishDescription, privacy: .private)
@@ -464,6 +466,7 @@ enum TickLoop {
                 // a retry runs every profile.
                 if verdictChanged || outcomesChanged || splitChanged {
                     do { try save(state) } catch {
+                        logStateWriteFailure(error)
                         AppLogger.schedule.warning("""
                             tick: \(label, privacy: .private) retry verdict not recorded: \
                             \(error.englishDescription, privacy: .private)
@@ -597,12 +600,23 @@ final class TickFailureLog {
     }
 }
 
-/// The text for a tick-state write that failed. Run History sits in the workspace, which other
-/// Macs can read, and Foundation's description of a failed write can name a folder of this Mac's,
-/// so the record gets the error's domain and code; stderr and the unified log keep the description.
+/// The unified log holds a failed write's description as private, which reads as hidden unless
+/// private logging is on, and the bundled agent's stderr goes nowhere: every failed tick-state.json
+/// write also logs the error's domain and code unredacted.
+private func logStateWriteFailure(_ error: Error) {
+    let ns = error as NSError
+    AppLogger.schedule.error(
+        "tick-state.json could not be written (\(ns.domain, privacy: .public) \(ns.code))")
+}
+
+/// The text for a tick-state write that failed, and the log line for it. Run History sits in the
+/// workspace, which other Macs can read, and Foundation's description of a failed write can name
+/// a folder of this Mac's, so the record gets the error's domain and code; stderr gets the
+/// description.
 private func stateWriteFailure(
     _ lead: String, _ error: Error
 ) -> (log: String, record: String) {
+    logStateWriteFailure(error)
     let ns = error as NSError
     let what = "\(lead) — could not write tick-state.json"
     return ("\(what): \(error.englishDescription)", "\(what) (\(ns.domain) \(ns.code))")

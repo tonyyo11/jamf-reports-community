@@ -184,8 +184,8 @@ Cloud check) end before jamf-cli's first 120 s, as before. Four 180 s limits do 
 timing's call of them), `deviceCallTimeout` and `patchDefinitionTimeout` (per-device scan and
 patch-definition calls) and `deviceDetailTimeout` (the `pro device` lookup). Their 180 s was
 chosen so jamf-cli's own error, at 120 s, arrives first. With the retry the second attempt starts
-at 125 s, so the app stops the call mid-retry: it is recorded as `exitCodeTimedOut` ("timed out
-and was stopped"), not as exit 1 with `FailureCause.serverTimeoutHint`. Both count as a timeout
+at 125 s, so the app stops the call mid-retry: it is recorded as `exitCodeTimedOut` ("timed
+out"), not as exit 1 with `FailureCause.serverTimeoutHint`. Both count as a timeout
 for the streaks and the backoff. The app now sends `JAMF_CLI_TIMEOUT_RETRIES=0` (the variable,
 since a jamf-cli older than 1.40 ignores an unknown variable and rejects an unknown flag) to every
 child it stops sooner than 375 s, so jamf-cli's own error arrives at 120 s with its cause and a

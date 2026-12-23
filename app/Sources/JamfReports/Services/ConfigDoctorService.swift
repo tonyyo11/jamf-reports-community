@@ -1406,7 +1406,8 @@ extension ConfigDoctorService {
                 id: "cloud.claim",
                 severity: .suggest,
                 title: L("Stale claim left by \(claim.host.display)"),
-                detail: L("\(claim.host.display) started \(claim.operation) \(Localization.approximateAge(since: claim.startedAt, now: inputs.now)) and never released it — usually a Mac that slept or was shut down mid-run. It has expired, so the next run here takes it over automatically."),
+                // A renewal rewrites `startedAt`, so its age is the last write's, not the run's.
+                detail: L("The claim \(claim.host.display) holds for \(claim.operation) was last written \(Localization.approximateAge(since: claim.startedAt, now: inputs.now)) and is still there, usually because that Mac slept or was shut down mid-run. It has expired, so the next run here takes it over automatically."),
                 hint: nil,
                 names: [claim.host.display]
             )]

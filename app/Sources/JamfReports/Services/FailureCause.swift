@@ -238,7 +238,9 @@ struct FailureCause: Codable, Equatable, Sendable {
             L("jamf-cli's output was not in the form this app reads; update jamf-cli or the app")
         case .other:
             // The banners show the label, not the hint: "exit 0" would read as a success.
-            exitCode == CLIBridge.exitCodeTimedOut ? L("timed out and was stopped")
+            serverTimedOut == true
+                ? L("jamf-cli gave up waiting for the server, which did not answer in time")
+                : exitCode == CLIBridge.exitCodeTimedOut ? L("timed out")
                 : isSnapshotNotWritten
                 ? L("the snapshot could not be written") : L("exit \(exitCode)")
         }

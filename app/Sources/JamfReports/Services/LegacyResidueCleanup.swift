@@ -179,7 +179,8 @@ enum LegacyResidueCleanup {
             // Gone: the tick and the app swept together and the other one moved it.
             if lstat(folder.path, &now) == 0 {
                 deps.logOncePerDay("r6-kept-\(label)", "kept the pre-2.8 launchd log folder "
-                    + "\(label): it could not be moved to the Trash; the next sweep tries again")
+                    + "\(label): it could not be moved to the Trash; a sweep on a later day "
+                    + "tries again")
             }
             return false
         }
@@ -306,7 +307,7 @@ enum LegacyResidueCleanup {
                       inside: deps.agentsDir),
                   runs(own, bytes) else { return }
             deps.logOncePerDay("r5-kept-\(label)", "kept the pre-2.8 plist \(label): "
-                + "\(keptBecause); the next run that finishes tries again")
+                + "\(keptBecause); the next run that finishes all its work tries again")
             return
         }
         let result = LaunchAgentService.archiveAndRemove(
@@ -320,8 +321,8 @@ enum LegacyResidueCleanup {
                 + "background item runs this schedule\(notify)")
         } else if result.rejected == [label] {
             deps.logOncePerDay("r5-kept-\(label)", "kept the pre-2.8 plist \(label): "
-                + "\(result.causes[label] ?? "it was not removed"); the next successful run "
-                + "tries again")
+                + "\(result.causes[label] ?? "it was not removed"); the next run that finishes "
+                + "all its work tries again")
         }
     }
 

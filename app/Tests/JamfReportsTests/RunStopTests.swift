@@ -187,6 +187,8 @@ final class RunStopTests: XCTestCase {
         let finishing = Task {
             try? await Task.sleep(for: .milliseconds(300))
             XCTAssertTrue(ManualRefreshRequest.pending() != .none, "the automatic collect is asked to stop")
+            let waiting = store.globalStatus ?? ""
+            XCTAssertTrue(waiting.contains("the run in progress"), waiting)
             WorkspaceStore.automaticCollectsRunning.withLock { $0 -= 1 }
         }
         let mayStart = await store.manualCollectMayStart(full: true)
@@ -194,6 +196,31 @@ final class RunStopTests: XCTestCase {
         XCTAssertTrue(mayStart)
         XCTAssertFalse(ManualRefreshRequest.pending() != .none, "the request is withdrawn")
         XCTAssertNil(store.globalStatus)
+        // It may have finished by itself, so nothing says that it stopped for this refresh.
+        let ended = store.toast?.message ?? ""
+        XCTAssertTrue(ended.contains("has ended"), ended)
+        XCTAssertFalse(ended.contains("stopped"), ended)
+    }
+
+    /// Any run that holds the lock is waited for (a backup, a merge), so the toast after the
+    /// wait names no source and no collect.
+    @MainActor
+    func testARefreshThatWaitedInVainSaysOnlyThatARunIsStillWorking() async {
+        let lock = useTemporaryTickLock()
+        _ = lock
+        let store = WorkspaceStore(
+            demoMode: false, tickerRegistrar: StubTickerRegistrar(),
+            jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+        store.manualRefreshWait = 0.2
+        store.manualRefreshPoll = 0.05
+        WorkspaceStore.automaticCollectsRunning.withLock { $0 += 1 }
+        defer { WorkspaceStore.automaticCollectsRunning.withLock { $0 -= 1 } }
+        let mayStart = await store.manualCollectMayStart(full: true)
+        XCTAssertFalse(mayStart)
+        let waited = store.toast?.message ?? ""
+        XCTAssertTrue(waited.contains("still working"), waited)
+        XCTAssertFalse(waited.contains("source"), waited)
+        XCTAssertFalse(waited.contains("collect"), waited)
     }
 
     /// Trends advance before the slow part of a run, but only from a run with no failure so

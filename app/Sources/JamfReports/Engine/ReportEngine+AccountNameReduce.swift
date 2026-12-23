@@ -35,6 +35,11 @@ extension ReportEngine {
         var retries: Int {
             skipped.unreadable + skipped.writeFailed + skipped.placeholder + skipped.folderFailed
         }
+
+        /// Whether an incomplete record says what is left. It does not when the pass was
+        /// killed after the record it writes as it starts, nor when it is a finished pass
+        /// this Mac cannot vouch for (`trustedAccountNameRecord`).
+        var saysWhatIsLeft: Bool { left > 0 || retries > 0 }
     }
 
     private struct CheckedEntry: Codable, Equatable {

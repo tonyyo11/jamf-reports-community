@@ -168,7 +168,7 @@ extension ConfigDoctorService {
             return [DoctorRow(
                 id: "snapshots.account_names", severity: .suggest,
                 title: L("Earlier snapshots may still hold account names"),
-                detail: L("Another workspace that uses this data folder keeps account names, or its config.yaml cannot be read, so the pass that removes them from snapshots saved before 2.12 removes nothing here."),
+                detail: L("Another workspace that uses this data folder keeps account names, or the app could not check whether it does (for example, its config.yaml cannot be read), so the pass that removes them from snapshots saved before 2.12 removes nothing here."),
                 hint: L("Set \(key) to true only if your own tools read those fields."))]
         }
         let complete = pass.record?.complete == true
@@ -180,14 +180,18 @@ extension ConfigDoctorService {
             guard !complete || unusable > 0 else { return [] }
             if complete {
                 detail = unusableDetail
-            } else if let record = pass.record {
+            } else if let record = pass.record, record.saysWhatIsLeft {
                 detail = L("Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not finished (\(record.reduced) reduced, \(record.left) left, \(record.retries) not checked); the next collect continues it, or choose Remove account names to finish it now. The removal cannot be undone and does not reach a sync provider's history or a backup.")
+            } else if pass.record != nil {
+                detail = L("Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not finished; the next collect continues it, or choose Remove account names to finish it now. The removal cannot be undone and does not reach a sync provider's history or a backup.")
             } else {
                 detail = L("Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not run yet; the next collect runs it, or choose Remove account names to run it now. The removal cannot be undone and does not reach a sync provider's history or a backup.")
             }
         } else if !complete {
             let unfinished = pass.record.map {
-                L(" The last removal did not finish (\($0.reduced) reduced, \($0.left) left, \($0.retries) not checked).")
+                !$0.saysWhatIsLeft
+                    ? L(" This Mac has no record of a removal here that finished.")
+                    : L(" The last removal did not finish (\($0.reduced) reduced, \($0.left) left, \($0.retries) not checked).")
             } ?? ""
             detail = L("This workspace can be reached by other Macs or a sync provider, so snapshots saved before 2.12 here may hold account names and purchasing details, and this Mac does not change them on its own. Choose Remove account names once every Mac that collects here runs 2.12 or later. The removal changes files other Macs read, cannot be undone and does not reach the provider's history.") + unfinished
         } else if let peer = pass.olderPeer {

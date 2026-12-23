@@ -413,6 +413,9 @@ final class ConfigDoctorCloudStorageTests: XCTestCase {
         let row = rows.first { $0.id == "cloud.claim" }
         XCTAssertEqual(row?.severity, .suggest)
         XCTAssertTrue(row?.detail.contains("takes it over") == true)
+        // A renewal rewrites the start, and a release may not have synced here yet.
+        XCTAssertTrue(row?.detail.contains("was last written") == true, row?.detail ?? "")
+        XCTAssertFalse(row?.detail.contains("never released") == true, row?.detail ?? "")
     }
 
     func testClockSkewOnAPeerIsWarned() {

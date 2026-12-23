@@ -109,6 +109,34 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         XCTAssertTrue(partway.first?.detail.contains("4 reduced, 2 left") ?? false)
     }
 
+    /// A pass killed after its first record, and a finished pass another Mac wrote, have
+    /// nothing left and nothing to retry on record: zero counts would say a removal ran and
+    /// "did not finish" would be untrue of the second.
+    func testARecordThatDoesNotSayWhatIsLeftGivesNoCounts() {
+        var bare = ReportEngine.AccountNameReduceRecord(startedAt: Date())
+        for reduced in [0, 7] {
+            bare.reduced = reduced
+            let local = rows(record: bare).first?.detail ?? ""
+            XCTAssertTrue(local.contains("has not finished; the next collect"), local)
+            let shared = rows(record: bare, shared: true).first?.detail ?? ""
+            XCTAssertTrue(shared.contains("no record of a removal here that finished"), shared)
+            for detail in [local, shared] {
+                XCTAssertFalse(detail.contains("not checked"), detail)
+                XCTAssertFalse(detail.contains("did not finish"), detail)
+            }
+        }
+    }
+
+    /// Files that could not be checked keep a pass unfinished on their own, and are counted.
+    func testARecordWithOnlyUncheckedFilesGivesItsCounts() {
+        var unchecked = ReportEngine.AccountNameReduceRecord(startedAt: Date())
+        unchecked.skipped.unreadable = 3
+        for shared in [false, true] {
+            let detail = rows(record: unchecked, shared: shared).first?.detail ?? ""
+            XCTAssertTrue(detail.contains("0 left, 3 not checked"), detail)
+        }
+    }
+
     /// Every warn state carries the action; a kept or unreadable value never does.
     func testOnlyTheWarnStatesOfferTheAction() {
         let action = DoctorAction.reduceAccountNames(profile: "names")
@@ -276,8 +304,10 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
                 onSharedStorage: { shared })
             XCTAssertEqual(row.map(\.severity), [.suggest], "\(shared)")
             XCTAssertTrue(row.first?.detail.contains("Another workspace") ?? false, "\(shared)")
-            // The gate also refuses for a peer whose config.yaml cannot be read.
-            XCTAssertTrue(row.first?.detail.contains("cannot be read") ?? false, "\(shared)")
+            // The gate also refuses for a peer whose config.yaml cannot be read, has neither
+            // true nor false, or names no data folder.
+            XCTAssertTrue(row.first?.detail.contains(
+                "could not check whether it does") ?? false, "\(shared)")
             XCTAssertFalse(row.first?.detail.contains("next collect") ?? true, "\(shared)")
             XCTAssertNil(row.first?.action, "\(shared)")
         }
