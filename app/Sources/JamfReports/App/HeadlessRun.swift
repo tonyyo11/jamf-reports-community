@@ -1173,7 +1173,10 @@ func checkPathText(_ url: URL) -> String {
 /// name may show in them.
 private func prepareCheckLines(for profile: String, showingConfigValues: Bool = false) {
     CheckMasker.shared.prepare(profile: profile, showingConfigValues: showingConfigValues)
-    if let note = CheckMasker.shared.gapNote { checkLine(note) }
+    // Unmasked: this app's own words, and a config value could blank one of them.
+    if let note = CheckMasker.shared.gapNote {
+        CLIRun.write(note + "\n", to: .standardOutput)
+    }
 }
 
 /// One `check` line. A row's names and a `data_dir` path come from config.yaml, the EA results

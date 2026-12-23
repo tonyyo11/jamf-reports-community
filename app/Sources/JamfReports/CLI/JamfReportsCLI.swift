@@ -103,16 +103,19 @@ final class CheckMasker: @unchecked Sendable {
     private var loginRules: [RunRecordLogins] = []
     private var unlisted = false
 
-    /// The line a `check` command prints when a workspaces folder could not be listed while
+    /// What a `check` command says when a workspaces folder could not be listed while
     /// `prepare` gathered the names, as Copy, Export and the bundle say it; nil when all were.
-    var gapNote: String? {
+    var gap: String? {
         lock.lock()
         defer { lock.unlock() }
         return unlisted
-            ? "[warn] A workspaces folder could not be read, so names from a linked or other "
+            ? "A workspaces folder could not be read, so names from a linked or other "
                 + "workspace may not be hidden."
             : nil
     }
+
+    /// `gap` as a line of a command's output.
+    var gapNote: String? { gap.map { "[warn] \($0)" } }
 
     /// A masker for `profile`'s run, for a caller that is not the shared one (the JSON document).
     static func prepared(for profile: String) -> CheckMasker {

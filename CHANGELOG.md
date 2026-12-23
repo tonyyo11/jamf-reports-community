@@ -350,7 +350,7 @@ versions in this repository map to git tags.
 - When `config.yaml` is there but does not load, logs and diagnostic bundles now also hide the login under `profiles.jamf_pro` or `profiles.jamf_school`, and the one an older file names in `jamf_cli.profile` or `school_cli.profile`. A pinned Jamf Protect-only workspace keeps hiding the login it no longer runs.
 - A short login name that starts a line, as `ops:` or `ops=`, is now hidden.
 - Copy, Export and the diagnostic bundle now say when a workspaces folder cannot be read, since names from a linked or other workspace may then be left in them.
-- `check`, `check --json`, `school-check` and `treat-as-shared` now say when a workspaces folder cannot be read, since names from a linked or other workspace may then be left in what they print.
+- `check`, `check --json`, `school-check` and `treat-as-shared` now say when a workspaces folder cannot be read, since names from a linked or other workspace may then be left in what they print; `check --json` also says so in its document, under `notes`.
 - A OneDrive folder name with a bracket followed straight by letters, as `Acme)Finance`, is hidden whole.
 - The messages shown when a file or folder cannot be shown or opened are now translated.
 - A failure card leaves the error text out when a workspaces folder cannot be read, since names in it could then not be hidden.

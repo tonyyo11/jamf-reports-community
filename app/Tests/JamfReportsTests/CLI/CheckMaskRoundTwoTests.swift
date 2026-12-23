@@ -57,7 +57,14 @@ final class CheckMaskRoundTwoTests: XCTestCase {
     /// says that another workspace's name may show, as Copy and the bundle do.
     func testEveryCheckPathSaysWhenAWorkspacesFolderIsNotListed() throws {
         try XCTSkipIf(getuid() == 0, "mode 0 does not stop root")
-        try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        // A file prefix that is a word of the note: the note is this app's own text, so no
+        // config value masks a part of it.
+        try workspace("Fabrikam", config: """
+            profiles:
+              jamf_pro: Fabrikam
+            output:
+              file_prefix: hidden
+            """)
         let root = try XCTUnwrap(workspacesRoot)
         let support = root.deletingLastPathComponent().appendingPathComponent("support")
         let runs: [(String, () -> Void)] = [
@@ -71,6 +78,7 @@ final class CheckMaskRoundTwoTests: XCTestCase {
             let shown = try written(to: STDOUT_FILENO, run)
             XCTAssertFalse(shown.contains("may not be hidden"), "\(command): \(shown)")
         }
+        XCTAssertNil(try checkJSON().document["notes"])
         // Readable by path, not listable.
         let files = FileManager.default
         try files.setAttributes([.posixPermissions: 0o300], ofItemAtPath: root.path)
@@ -81,7 +89,15 @@ final class CheckMaskRoundTwoTests: XCTestCase {
         }
         let refusal = try XCTUnwrap(CheckMasker.maskedRefusal(for: "acme\n"))
         XCTAssertTrue(refusal.contains("may not be hidden"), refusal)
-        // `check --json` keeps its document and says it on stderr.
+        // `check --json` says it on stderr, and in the document: a redirected one is what is kept.
+        let json = try checkJSON()
+        XCTAssertTrue(json.errors.contains("may not be hidden"), json.errors)
+        let notes = try XCTUnwrap(json.document["notes"] as? [String])
+        XCTAssertTrue(notes.contains { $0.contains("may not be hidden") }, "\(notes)")
+    }
+
+    /// What `check --json` writes for `Fabrikam`: the document, and what went to stderr.
+    private func checkJSON() throws -> (document: [String: Any], errors: String) {
         let pipe = Pipe()
         let errors = try written(to: STDERR_FILENO) {
             try CheckJSON.write(
@@ -89,9 +105,9 @@ final class CheckMaskRoundTwoTests: XCTestCase {
                 masker: CheckMasker.prepared(for: "Fabrikam"), to: pipe.fileHandleForWriting)
         }
         try pipe.fileHandleForWriting.close()
-        let document = try XCTUnwrap(try pipe.fileHandleForReading.readToEnd())
-        XCTAssertTrue(errors.contains("may not be hidden"), errors)
-        XCTAssertNotNil(try JSONSerialization.jsonObject(with: document))
+        let data = try XCTUnwrap(try pipe.fileHandleForReading.readToEnd())
+        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return (try XCTUnwrap(object), errors)
     }
 
     // MARK: - a conflict copy names the Mac that lost the race
