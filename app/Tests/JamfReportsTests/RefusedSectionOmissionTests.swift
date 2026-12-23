@@ -225,8 +225,9 @@ final class RefusedSectionOmissionTests: XCTestCase {
     }
 
     /// jamf-cli prints `[]` for no Macs, so a computers file that holds `null` is damage and is
-    /// recorded as a cut-off one is; `[]` is a measured nothing. The audit kinds, which print
-    /// `[]` too, read the same way, and still end the run partial through `auditNotRead`.
+    /// recorded as a cut-off one is; `[]` is a measured nothing. The audit, which prints `[]`
+    /// too, already reports a `null` through `auditNotRead` and `unreadSources`, so the list
+    /// reader records no second refusal for it.
     func testANullListWhereTheKindIsNeverPrintedEmptyIsRecordedAndAnEmptyOneIsNot() throws {
         let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
         for kind in ["computers", "audit"] {
@@ -235,7 +236,8 @@ final class RefusedSectionOmissionTests: XCTestCase {
             let inputs = report.loadInputs(for: [])
             XCTAssertEqual(
                 BoundedFile.allOtherRefusals,
-                [.init(kind: kind, reason: "null where a list is expected")], kind)
+                kind == "audit" ? [] : [.init(kind: kind, reason: "null where a list is expected")],
+                kind)
             XCTAssertEqual(inputs.auditNotRead, kind == "audit", kind)
             BoundedFile.resetSizeRefusals()
             try damaged(kind, "[]")

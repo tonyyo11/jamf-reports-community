@@ -244,8 +244,12 @@ extension HtmlReport {
             return url
         }
         /// The newest snapshot of `kinds`, whichever spelling it is saved under, as rows; an empty
-        /// or unreadable newest file is no rows, not a reason to read an older one.
-        func rows(_ label: String, _ kinds: [String]) -> [[String: Any]] {
+        /// or unreadable newest file is no rows, not a reason to read an older one. `ownsNull`: the
+        /// caller already reports a `null` file as not read (the audit, through `auditNotRead` and
+        /// `unreadSources`), so it is not recorded as a refusal a second time.
+        func rows(
+            _ label: String, _ kinds: [String], ownsNull: Bool = false
+        ) -> [[String: Any]] {
             guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir)
             else { return [] }
             pickedFiles[kinds] = url
@@ -262,7 +266,8 @@ extension HtmlReport {
                 ?? (kinds == CoreDashboard.computersKinds
                     ? ReportEngine.snapshotRows(object: object, kinds: kinds) : nil)
             else {
-                let neverNull = kinds.contains(where: ReportEngine.emptyIsNeverNullKinds.contains)
+                let neverNull = !ownsNull
+                    && kinds.contains(where: ReportEngine.emptyIsNeverNullKinds.contains)
                 if !(object is NSNull) || neverNull {
                     BoundedFile.noteOtherRefusal(
                         kind: CoreDashboard.spelling(of: url, in: kinds) ?? kinds[0],
@@ -373,7 +378,7 @@ extension HtmlReport {
                 "Update device failures", CoreDashboard.updateFailureKinds,
                 scan: "update", isScan: CoreDashboard.isUpdateScan))
         let auditKinds = ["audit-findings", "audit"]
-        inputs.auditFindings = rows("Audit", auditKinds)
+        inputs.auditFindings = rows("Audit", auditKinds, ownsNull: true)
         // `rows` reads the newest file across both spellings and skips one that is not a list, so
         // with no findings a newest audit that is not a list is a read that failed, not a clean
         // audit; a refusal recorded under either spelling says the same.
