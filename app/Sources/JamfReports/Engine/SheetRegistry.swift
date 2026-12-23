@@ -34,6 +34,9 @@ struct SheetFailure: Sendable {
     let sheet: String
     /// Serialized error: `"\(type(of: error)): \(error.englishDescription)"`.
     let error: String
+    /// The error's own sentence, for a failure the run reports itself: its `[fail]` line is not an
+    /// unexpected error, and says so in plain words.
+    var plain: String? = nil
 }
 
 // MARK: - SheetRegistry
@@ -71,7 +74,8 @@ struct SheetRegistry: @unchecked Sendable {
     /// The `[fail]` line of a failure, to the run log when there is one, else to stdout. One
     /// formatter for a sheet that threw and for a failure the run itself reports.
     static func emit(_ failure: SheetFailure, onLine: (@Sendable (CLIBridge.LogLine) -> Void)?) {
-        let text = "  [fail] \(failure.sheet): unexpected error — \(failure.error)"
+        let text = "  [fail] \(failure.sheet): " + (failure.plain
+            ?? "unexpected error — \(failure.error)")
         if let onLine {
             onLine(.init(timestamp: Date(), level: .fail, text: text))
         } else {

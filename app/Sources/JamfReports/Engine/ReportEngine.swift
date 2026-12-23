@@ -2194,13 +2194,6 @@ struct ReportEngine: Sendable {
         kinds.contains(where: emptyIsNeverNullKinds.contains) ? data : data.nullAsEmptyList
     }
 
-    /// Whether `data` is the `null` that `listBytes` refuses to read as no rows: a kind in
-    /// `emptyIsNeverNullKinds` saved as `null` is a damaged file. A byte check, so a large file
-    /// costs nothing.
-    static func holdsNullForList(_ data: Data, kinds: [String]) -> Bool {
-        kinds.contains(where: emptyIsNeverNullKinds.contains) && data.isJSONNull
-    }
-
     /// Kinds Jamf Account cannot grant a tenant-level Platform API integration: it offers neither
     /// the Compliance Benchmarks nor the Blueprints permission at that level.
     static let environmentLevelKinds: Set<String> = [

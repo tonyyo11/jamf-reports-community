@@ -439,6 +439,63 @@ row_B12() {
   expect_log '\[partial\]'
 }
 
+# B10 to B12 for the other ways a computers file that was read fails to give a list (a refused one
+# keeps its own record: B1 to B3). One rule: whatever the content, the run is partial under every
+# template, and the line says so in plain words. Fleet Drift keeps its own skip line.
+jt_computers_unread_row() {
+  jt_new "$1"
+  jt_stage_base computers
+  jt_put inventory-summary 2 "${JT_FIXTURES}/inventory-summary/inventory-summary.json"
+  jt_put device-compliance 2 "${JT_FIXTURES}/device-compliance/device-compliance.json"
+  jt_put computers 3 "${JT_FIXTURES}/${JT_BASE[computers]}"
+}
+
+expect_computers_unread() {
+  expect_exit 7
+  expect_workbook
+  expect_log '\[fail\] Computers snapshot: The newest computers snapshot could not be read as a list'
+  expect_no_log '\[fail\] Computers snapshot: unexpected error'
+  expect_log '\[partial\]'
+}
+
+jt_row B13 "generate --template asset on a computers snapshot cut off mid-array: partial, in plain words"
+row_B13() {
+  jt_computers_unread_row B13
+  jt_put_text computers 1 '[{"name":"Mac-1","serialNumber":"C02A"},{"name":"Mac-2","serial'
+  jt_run generate --profile "${JT_PROFILE}" --template asset
+  expect_computers_unread
+  expect_log '\[skip\] Fleet Drift'
+}
+
+jt_row B14 "generate --template executive on a computers snapshot that is an object, not a list: partial"
+row_B14() {
+  jt_computers_unread_row B14
+  jt_put_text computers 1 '{"name":"Mac-1"}'
+  jt_run generate --profile "${JT_PROFILE}" --template executive
+  expect_computers_unread
+}
+
+jt_row B15 "generate on a computers snapshot cut off mid-array: the tab and the run name the file once"
+row_B15() {
+  jt_computers_unread_row B15
+  jt_put_text computers 1 '[{"name":"Mac-1","serialNumber":"C02A"},{"name":"Mac-2","serial'
+  W
+  expect_exit 7
+  expect_workbook
+  expect_log '\[fail\] Device Security State: unexpected error .*computers snapshot could not be read as a list'
+  expect_no_log '\[fail\] Computers snapshot'
+  expect_log '\[partial\]'
+}
+
+jt_row B16 "generate --template asset with no computers snapshot at all: not a failure of its own"
+row_B16() {
+  jt_new B16
+  jt_stage_base computers
+  jt_put inventory-summary 2 "${JT_FIXTURES}/inventory-summary/inventory-summary.json"
+  jt_run generate --profile "${JT_PROFILE}" --template asset
+  expect_no_log '\[fail\] Computers snapshot'
+}
+
 jt_row B5 "audit under two spellings, the newer one damaged: the report says the audit was not read"
 row_B5() {
   jt_new B5

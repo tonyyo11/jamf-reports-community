@@ -4257,38 +4257,42 @@ struct CoreDashboard: Sendable {
         return FileManager.snapshotDate(of: url, now: now)
     }
 
-    /// The newest computers snapshot holds `null`, a damaged file whichever tabs the template
-    /// holds: the scope, the dates, the score and the change counts read it as well, and each
-    /// goes unknown without a line of its own. The failure the run reports for it, so the run is
-    /// partial and the log names the file. Nil when the file is readable, absent or one the peek
-    /// cannot read (a link, a folder, a read error; none of them is recorded here, only a read of
-    /// the whole file through the logged reader leaves a refusal record), and when `failures`
-    /// already carries the same failure, as the Device Security State tab's does.
+    /// The newest computers snapshot was read and does not give a list of Macs: it holds `null`,
+    /// is cut off, is not JSON, is an object with no `results`, or has entries that are not
+    /// records. A damaged file whichever tabs the template holds: the scope, the dates, the score
+    /// and the change counts read it as well, and each goes unknown without a line of its own.
+    /// The failure the run reports for it, so the run is partial and the log says so. Nil when
+    /// the list reads (`[]` is no Macs), when there is no file, when a read refused the file
+    /// (past the size limit, a link, a folder: a refusal has its own record and the run stays
+    /// as it is), and when `failures` already carries the same failure, as the Device Security
+    /// State tab's does.
+    ///
+    /// The file is read whole through the logged reader, once per run: a tab that read it shares
+    /// its bytes and its parse, and only a parse tells a cut-off file from a list.
     func damagedComputersFailure(alreadyNamed failures: [SheetFailure]) -> SheetFailure? {
-        guard let head = computersFileHead(),
-              ReportEngine.holdsNullForList(head, kinds: Self.computersKinds)
-        else { return nil }
-        let error = SnapshotHoldsNullError(names: Self.computersKinds)
+        guard let error = computersListError() else { return nil }
         guard !failures.contains(where: { $0.error == SheetRegistry.failureText(error) })
         else { return nil }
-        return SheetRegistry.failure(sheet: "Computers snapshot", error: error)
+        var failure = SheetRegistry.failure(sheet: "Computers snapshot", error: error)
+        failure.plain = error.englishDescription
+        return failure
     }
 
-    /// The newest computers file's bytes when a tab already read it this run, else its first 64,
-    /// read without the logged reader: a template that never reads the file does not load it whole
-    /// (up to the inventory limit) or get a size-refusal record and warning for it. A link or a
-    /// longer file reads as nothing, and so does a file a tab already refused: its refusal is the
-    /// run's record, and a second open would log it twice or judge a file that took its name.
-    /// shortcut: a `null` padded past 64 bytes of whitespace is missed here, where the tab that
-    /// reads the whole file still fails on it.
-    private func computersFileHead() -> Data? {
+    private func computersListError() -> (any Error)? {
         let names = Self.computersKinds
-        guard let url = snapshotData.urls.withLock({ $0[names] })
-                ?? Self.newestSnapshot(names: names, dataDir: dataDir)
-        else { return nil }
-        if let read = snapshotData.data.withLock({ $0[url] }) { return read }
-        if snapshotData.failed.withLock({ $0.contains(url) }) { return nil }
-        return try? BoundedFile.read(url, limit: 64, followSymlinks: false, inside: dataDir)
+        let unread = SnapshotUnreadableError(names: names)
+        do {
+            let object = try loadLatestJSON(names: names)
+            return ReportEngine.snapshotRows(object: object, kinds: names) == nil ? unread : nil
+        } catch let error as SnapshotHoldsNullError {
+            return error
+        } catch CoreDashboardError.noCachedData {
+            // No file is not damage, and a refusal (past the size limit, a link, a folder) has its
+            // own record in the log and the report: the run stays as it is for those.
+            return nil
+        } catch {
+            return unread
+        }
     }
 
     /// Every JSON file under `dataDir` that could be the snapshot of one of `names`: the
@@ -4391,7 +4395,15 @@ struct CoreDashboard: Sendable {
     /// a sheet that does not catch it fails the sheet and the run is partial, as for any file that
     /// does not parse.
     private static func parseSnapshot(_ data: Data, kinds: [String]) throws -> Any {
-        let object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
+        let object: Any
+        do {
+            object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
+        } catch {
+            // The parser's own message tells an admin nothing; the run reports the Mac list in the
+            // same words (`damagedComputersFailure`), so a tab and the run name one file once.
+            guard kinds.contains(where: Self.computersKinds.contains) else { throw error }
+            throw SnapshotUnreadableError(names: kinds)
+        }
         guard object is NSNull else { return object }
         guard !kinds.contains(where: ReportEngine.emptyIsNeverNullKinds.contains) else {
             throw SnapshotHoldsNullError(names: kinds)
@@ -4694,6 +4706,15 @@ struct SnapshotHoldsNullError: Error, LocalizedError {
     let names: [String]
     var errorDescription: String? {
         "The newest \(names.first ?? "?") snapshot holds null instead of a list"
+    }
+}
+
+/// The newest snapshot of the Mac list was read and does not give a list: cut off, not JSON, or
+/// not a list of records. A failure to say, as `SnapshotHoldsNullError` is, not `SheetSkippable`.
+struct SnapshotUnreadableError: Error, LocalizedError {
+    let names: [String]
+    var errorDescription: String? {
+        "The newest \(names.first ?? "?") snapshot could not be read as a list"
     }
 }
 

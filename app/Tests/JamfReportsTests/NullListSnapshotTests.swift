@@ -438,121 +438,131 @@ private final class CSVLines: @unchecked Sendable {
     var all: [String] { lock.lock(); defer { lock.unlock() }; return storage }
 }
 
-/// The run's own failure for a computers file that holds `null`, which no tab has to carry: the
-/// Asset template reads the file through Fleet Drift (a skip) and the Executive template through
-/// no tab, and both ended clean on it. The journey table rows B10 to B12 run it through the CLI.
-final class NullListComputersFailureTests: NullListSnapshotCase {
+/// The run's own failure for a computers file that is there and does not read as a list (`null`,
+/// cut off, not JSON, not a list of records, refused by the reader), which no tab has to carry:
+/// the Asset template reads the file through Fleet Drift (a skip) and the Executive template
+/// through no tab, and both ended clean on it. One rule for every reason; the journey table rows
+/// B10 to B17 run it through the CLI.
+final class ComputersListFailureTests: NullListSnapshotCase {
 
     private func dashboard() throws -> CoreDashboard {
         CoreDashboard(
             config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook())
     }
 
-    private let sentence =
+    private let nullSentence =
         "SnapshotHoldsNullError: The newest computers snapshot holds null instead of a list"
+    private let unreadSentence =
+        "SnapshotUnreadableError: The newest computers snapshot could not be read as a list"
 
     func testANullComputersFileIsTheRunsOwnFailure() throws {
         try save("computers", "null")
         let failure = try XCTUnwrap(dashboard().damagedComputersFailure(alreadyNamed: []))
         XCTAssertEqual(failure.sheet, "Computers snapshot")
-        XCTAssertEqual(failure.error, sentence)
+        XCTAssertEqual(failure.error, nullSentence)
+        XCTAssertEqual(failure.plain, "The newest computers snapshot holds null instead of a list")
+    }
+
+    /// Whatever the reason, the same failure in plain words: a file cut off mid-array, text that
+    /// is not JSON, an object with no `results`, a list whose entries are not records.
+    func testAFileThatDoesNotReadAsAListIsTheRunsOwnFailure() throws {
+        let damaged = [
+            #"[{"name":"Mac-1"},{"name":"Mac-2","serial"#, "not json", #"{"name":"Mac-1"}"#,
+            #""text""#, "[1,2]", "", "   ",
+        ]
+        for text in damaged {
+            try save("computers", text)
+            let failure = try XCTUnwrap(
+                dashboard().damagedComputersFailure(alreadyNamed: []), "\(text)")
+            XCTAssertEqual(failure.sheet, "Computers snapshot", text)
+            XCTAssertEqual(failure.error, unreadSentence, text)
+            XCTAssertEqual(
+                failure.plain, "The newest computers snapshot could not be read as a list", text)
+        }
     }
 
     func testAnAbsentEmptyOrListedComputersFileIsNoFailure() throws {
         XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "no file")
         try save("computers", "[]")
         XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "[] is no Macs")
-        try save("computers", "[{\"name\":\"a\"}]", stamp: "20261202T060000")
+        try save("computers", #"{"results":[]}"#, stamp: "20261202T060000")
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "an envelope")
+        try save("computers", #"[{"name":"a"}]"#, stamp: "20261203T060000")
         XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "a list")
     }
 
     /// The Device Security State tab fails on the same file with the same sentence, and the run
-    /// does not count the file twice.
+    /// does not count the file twice, whether it holds `null` or is cut off.
     func testATabThatAlreadyFailedOnTheFileIsNotCountedAgain() throws {
         try save("computers", "null")
-        let tab = SheetFailure(sheet: "Device Security State", error: sentence)
+        let tab = SheetFailure(sheet: "Device Security State", error: nullSentence)
         XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: [tab]))
         let other = SheetFailure(sheet: "Patch Compliance", error: "Some other failure")
         XCTAssertNotNil(try dashboard().damagedComputersFailure(alreadyNamed: [other]))
+        try save("computers", #"[{"name":"#, stamp: "20261202T060000")
+        let cutOff = SheetFailure(sheet: "Device Security State", error: unreadSentence)
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: [cutOff]))
+        XCTAssertNotNil(try dashboard().damagedComputersFailure(alreadyNamed: [other]))
     }
 
-    /// Only the newest file counts, as for every reader: an older `null` day is history.
-    func testAnOlderNullDayIsNotTheNewestFile() throws {
-        try save("computers", "null", stamp: "20261201T060000")
-        try save("computers", "[]", stamp: "20261202T060000")
-        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []))
+    /// A tab that loads a cut-off computers file fails with the sentence the run uses, not the
+    /// parser's own message; any other kind keeps the parser's.
+    func testTheLoaderNamesACutOffComputersFileInPlainWords() throws {
+        try save("computers", #"[{"name":"#)
+        XCTAssertThrowsError(
+            try dashboard().loadLatestJSON(names: CoreDashboard.computersKinds)
+        ) { XCTAssertTrue($0 is SnapshotUnreadableError, "\($0)") }
+        try save("security", #"[{"name":"#)
+        XCTAssertThrowsError(try dashboard().loadLatestJSON(names: ["security"])) {
+            XCTAssertFalse($0 is SnapshotUnreadableError, "\($0)")
+        }
     }
 
-    /// The check peeks at the file instead of loading it: a link or a longer file is no `null`, and
-    /// no read goes through the logged reader, so none leaves a refusal or a failed mark.
-    func testThePeekReadsNoLinkAndNoLongFileAndLeavesNoMark() throws {
-        BoundedFile.resetSizeRefusals()
+    /// A newest file the reader refuses (a link, a folder, a plain file where the kind folder
+    /// belongs) has its own record in the log and the report, so the run stays as it is: no failure
+    /// of its own, and the check does not open the file a second time.
+    func testARefusedFileIsNoFailureOfTheRunAndNotOpenedAgain() throws {
         let dir = dataDir.appendingPathComponent("computers", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        // The target is inside the data folder, so only the peek's own refusal of a link stops it.
         let target = dataDir.appendingPathComponent("elsewhere/target.json")
         try FileManager.default.createDirectory(
             at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("null".utf8).write(to: target)
-        try FileManager.default.createSymbolicLink(
-            at: dir.appendingPathComponent("computers_20261203T060000.json"),
-            withDestinationURL: target)
+        let stamped = dir.appendingPathComponent("computers_20261203T060000.json")
+        try FileManager.default.createSymbolicLink(at: stamped, withDestinationURL: target)
         let linked = try dashboard()
-        XCTAssertNil(linked.damagedComputersFailure(alreadyNamed: []), "a link is not read")
-        XCTAssertFalse(linked.newestSnapshotUnreadable(names: CoreDashboard.computersKinds))
-        XCTAssertTrue(BoundedFile.allOtherRefusals.isEmpty, "the peek records no refusal")
-        XCTAssertTrue(BoundedFile.allSizeRefusals.isEmpty, "the peek records no size refusal")
+        XCTAssertThrowsError(try linked.loadLatestJSON(names: CoreDashboard.computersKinds))
+        let reads = linked.snapshotLoadCounts.reads
+        XCTAssertNil(linked.damagedComputersFailure(alreadyNamed: []), "a link")
+        XCTAssertEqual(linked.snapshotLoadCounts.reads, reads, "the refusal is not read again")
+        XCTAssertTrue(linked.newestSnapshotUnreadable(names: CoreDashboard.computersKinds))
 
-        try FileManager.default.removeItem(
-            at: dir.appendingPathComponent("computers_20261203T060000.json"))
-        try save("computers", "[" + String(repeating: "{\"name\":\"a\"},", count: 20) + "{}]")
-        let long = try dashboard()
-        XCTAssertNil(long.damagedComputersFailure(alreadyNamed: []), "a list is no null")
-        XCTAssertFalse(long.newestSnapshotUnreadable(names: CoreDashboard.computersKinds))
-        // The bound is 64 bytes: a `null` padded past it is not read, whatever its content.
-        try save("computers", "null" + String(repeating: " ", count: 100))
-        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "past the bound")
-        XCTAssertTrue(BoundedFile.allOtherRefusals.isEmpty, "the peek records no refusal")
-        XCTAssertTrue(BoundedFile.allSizeRefusals.isEmpty, "the peek records no size refusal")
+        try FileManager.default.removeItem(at: stamped)
+        try FileManager.default.createDirectory(at: stamped, withIntermediateDirectories: true)
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "a folder")
+
+        try FileManager.default.removeItem(at: dir)
+        try Data("[]".utf8).write(to: dir)
+        XCTAssertNil(
+            try dashboard().damagedComputersFailure(alreadyNamed: []), "a file for the folder")
     }
 
-    /// A file a tab already refused is not opened again by the check. The twin link makes the
-    /// tab's read refuse the file; once it is gone the file would read as `null`, so a check that
-    /// opened it again would report a failure the tab's refusal already stands for.
-    func testAFileATabRefusedIsNotPeekedAt() throws {
-        try save("computers", "null")
-        let file = dataDir.appendingPathComponent("computers/computers_20261201T060000.json")
-        let twin = root.appendingPathComponent("twin.json")
-        try FileManager.default.linkItem(at: file, to: twin)
-        let core = try dashboard()
-        XCTAssertThrowsError(try core.loadLatestJSON(names: CoreDashboard.computersKinds))
-        XCTAssertTrue(core.newestSnapshotUnreadable(names: CoreDashboard.computersKinds))
-        try FileManager.default.removeItem(at: twin)
-        XCTAssertNil(core.damagedComputersFailure(alreadyNamed: []))
+    /// Only the newest file counts, as for every reader: an older damaged day is history.
+    func testAnOlderDamagedDayIsNotTheNewestFile() throws {
+        try save("computers", "null", stamp: "20261201T060000")
+        try save("computers", #"[{"name":"#, stamp: "20261201T070000")
+        try save("computers", "[]", stamp: "20261202T060000")
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []))
     }
 
-    /// A tab that already read the file leaves its bytes in the run's cache; the check uses them.
+    /// A tab that read the file leaves its bytes in the run's cache; the check judges those, so a
+    /// file replaced since cannot change what the run's tabs were told.
     func testAFileATabAlreadyReadIsNotReadAgain() throws {
         try save("computers", "null")
         let core = try dashboard()
         XCTAssertThrowsError(try core.loadLatestJSON(names: CoreDashboard.computersKinds))
-        // The file is a list now: the bytes the tab judged are what the check judges.
         try save("computers", "[]")
         XCTAssertNotNil(core.damagedComputersFailure(alreadyNamed: []))
-    }
-
-    func testTheByteCheckAgreesWithTheListReader() {
-        for text in ["null", " null\n", "\r\nnull "] {
-            XCTAssertTrue(
-                ReportEngine.holdsNullForList(Data(text.utf8), kinds: ["computers"]), text)
-        }
-        for text in ["[]", "nullx", "{}", "[null]", "nul"] {
-            XCTAssertFalse(
-                ReportEngine.holdsNullForList(Data(text.utf8), kinds: ["computers"]), text)
-        }
-        XCTAssertFalse(
-            ReportEngine.holdsNullForList(Data("null".utf8), kinds: ["school-devices"]),
-            "a kind with no capture of its empty form keeps null as no rows")
     }
 }
 
