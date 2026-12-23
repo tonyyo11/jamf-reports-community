@@ -637,8 +637,9 @@ extension ReportEngine {
                 if stopped[.statusItems] == nil { stopped[.statusItems] = exit }
                 var cause = FailureCause.classify(
                     exitCode: exit, stdout: stdout, stderrSignals: connection)
-                // A probe with no answer is no proof that the credentials are dead.
-                if signInUnconfirmed {
+                // A probe with no answer is no proof that the credentials are dead; a call that
+                // was itself refused is.
+                if signInUnconfirmed, !connection.reading(stdout).rejectedSignIn {
                     cause = FailureCause(
                         kind: .serverUnreachable, names: [], hint: nil, exitCode: exit)
                 }
