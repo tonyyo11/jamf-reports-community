@@ -289,11 +289,24 @@ extension HtmlReport {
             rows("App status", ["app-status"]), uniqueKey: "unique_apps")
         inputs.deviceCompliance = complianceRows()
         /// A failure scan's rows. An empty list is no failures; a file there that cannot be
-        /// read, holds `null` or is not a list of rows, is named in `unreadableFailureScans`, beside
-        /// the rows another file of the same scan holds.
-        func scanRows(_ label: String, _ kinds: [String], scan: String) -> [[String: Any]] {
+        /// read, holds `null`, is not a list of rows or is not `isScan` (the screen's own test of
+        /// the scan's shape; an update scan is refused when it is an empty list, which is no
+        /// scan), is named in `unreadableFailureScans`, beside the rows another file of the same
+        /// scan holds.
+        func scanRows(
+            _ label: String, _ kinds: [String], scan: String,
+            isScan: (Any) -> Bool = { _ in true }
+        ) -> [[String: Any]] {
             var unreadable = false
             defer { if unreadable { inputs.unreadableFailureScans.append(scan) } }
+            // The report says the scan was not read; the run log says which check refused it, as
+            // the workbook's scan tab does.
+            func refuse(_ why: String) -> [[String: Any]] {
+                unreadable = true
+                AppLogger.collect.warning(
+                    "\(kinds[0], privacy: .public) scan not usable in the HTML report: \(why, privacy: .public)")
+                return []
+            }
             // A link or a plain file where a scan folder should be hides its files, so no scan
             // is picked or another spelling's older file stands in for it: unread, as the
             // workbook's `loadScan` says. A folder that is not there is no scan. A refused file
@@ -302,22 +315,29 @@ extension HtmlReport {
                 let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
                 return FileManager.snapshotFolderEntries(in: folder) == nil
                     && FileManager.isUnreadableSnapshotFolder(folder)
-            }) { unreadable = true; return [] }
+            }) { return refuse("its folder is a link, a plain file or cannot be listed") }
             // The newest file of any spelling is the scan, the workbook's pick: an older
             // spelling's failure list is not today's when today's scan is a clean `[]`.
             guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir)
             else { return [] }
             guard let data = BoundedFile.readNewestSnapshotLogged(
-                    url, kind: kinds, inside: dataDir),
-                  let object = try? JSONSerialization.jsonObject(
-                    with: data, options: .fragmentsAllowed)
-            else { unreadable = true; return [] }
+                    url, kind: kinds, inside: dataDir)
+            else { return refuse("the newest file was not read") }
+            guard let object = try? JSONSerialization.jsonObject(
+                with: data, options: .fragmentsAllowed)
+            else { return refuse("the newest file is not valid JSON") }
             // The app writes `[]` for a clean scan, so `null` is a damaged file, not no failures.
-            guard let parsed = object as? [[String: Any]] else { unreadable = true; return [] }
+            guard let parsed = object as? [[String: Any]] else {
+                return refuse("the newest file is not a list of rows")
+            }
+            guard isScan(parsed) else {
+                return refuse("the newest file is not in the shape the screen reads")
+            }
             guard !parsed.isEmpty else { return [] }
+            // One scan under every spelling, stamped with the first: only that name has a
+            // collection tier, so a weekly scan is not judged by the cache limit and listed stale.
             sources.append(.init(
-                label: label, kind: CoreDashboard.spelling(of: url, in: kinds) ?? kinds[0],
-                date: FileManager.snapshotDate(of: url)))
+                label: label, kind: kinds[0], date: FileManager.snapshotDate(of: url)))
             return parsed
         }
         inputs.patchFailures = scanRows(
@@ -325,7 +345,7 @@ extension HtmlReport {
         inputs.updateFailures = Self.updateFailureRows(
             from: scanRows(
                 "Update device failures", CoreDashboard.updateFailureKinds,
-                scan: "update"))
+                scan: "update", isScan: CoreDashboard.isUpdateScan))
         let auditKinds = ["audit-findings", "audit"]
         inputs.auditFindings = rows("Audit", auditKinds)
         // `rows` reads the newest file across both spellings and skips one that is not a list, so

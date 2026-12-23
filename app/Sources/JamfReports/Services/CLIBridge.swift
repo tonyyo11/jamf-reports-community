@@ -2047,10 +2047,13 @@ try await ReportEngine.inventoryCSV(
             throw CLIBridgeError.executableNotFound
         }
         let args = Self.groupAnalyzeArguments(profile: profile)
+        // Bounded as `audit` is: the call holds the Mac awake, so a hung one would hold it until
+        // the app quit.
         let (code, data) = try await runAndCapture(
             executable: bin,
             arguments: args,
             environment: Self.environmentForJamfCLI(),
+            timeout: ReportEngine.collectKindTimeout,
             onLine: onLine
         )
         if code == 0, !data.isEmpty {

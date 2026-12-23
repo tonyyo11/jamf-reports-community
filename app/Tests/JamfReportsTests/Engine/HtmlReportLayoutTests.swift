@@ -122,11 +122,15 @@ final class HtmlReportLayoutTests: XCTestCase {
             ["policy": "Zoom", "device": "Failing-\($0)", "serial": "F\($0)",
              "status_date": "2026-03-0\($0 + 1)"]
         })
+        // The shape jamf-cli writes: a `total`, and every field of every row as text.
         try write("update-device-failures", dataDir, [[
+            "total": fleet.updateFailures,
             "error_devices": NSNull(),
             "failed_plans": (0..<fleet.updateFailures).map {
-                ["name": "Plan-\($0)", "serial": "P\($0)", "version": "26.1",
-                 "updated": "2026-03-1\($0)"]
+                ["name": "Plan-\($0)", "serial": "P\($0)", "device_type": "Computer",
+                 "os_version": "26.1", "username": "", "state": "PlanFailed",
+                 "action": "DOWNLOAD_INSTALL", "version": "26.1", "error": "",
+                 "last_event": "", "updated": "2026-03-1\($0)"]
             },
         ]])
         try write("audit", dataDir, [
