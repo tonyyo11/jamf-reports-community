@@ -11,6 +11,8 @@ final class HalfCopiedBackupsTests: XCTestCase {
     private let fm = FileManager.default
     /// Far enough on that a folder made now is older than `minimumAge`.
     private var later: Date { Date().addingTimeInterval(2 * 3600) }
+    /// Past `AtomicInstall.staleStagingAge`, the quiet a folder needs when its walk did not finish.
+    private var dayLater: Date { Date().addingTimeInterval(25 * 3600) }
 
     override func setUpWithError() throws {
         root = fm.temporaryDirectory
@@ -73,10 +75,26 @@ final class HalfCopiedBackupsTests: XCTestCase {
         try "x".write(to: inner.appendingPathComponent("b"), atomically: true, encoding: .utf8)
         chmod(inner.path, 0)
         defer { chmod(inner.path, 0o700) }
-        let list = try found()
+        let list = try XCTUnwrap(HalfCopiedBackups.find(profile: profile, now: dayLater))
         XCTAssertEqual(list.folders.map(\.name), [hidden], "still listed")
         XCTAssertNil(list.folders[0].bytes)
         XCTAssertNil(list.totalBytes)
+    }
+
+    /// A walk that did not see every entry cannot say nothing inside was written lately, so such
+    /// a folder is listed only once it has been quiet for the day the staging sweep waits, not
+    /// for the hour a folder that was seen whole needs.
+    func testAFolderWhoseWalkDidNotFinishNeedsADayOfQuietToBeListed() throws {
+        let hidden = try halfCopy("scheduled-1", files: ["a": "12345"])
+        let inner = backups.appendingPathComponent(hidden).appendingPathComponent("locked")
+        try fm.createDirectory(at: inner, withIntermediateDirectories: true)
+        try "x".write(to: inner.appendingPathComponent("b"), atomically: true, encoding: .utf8)
+        chmod(inner.path, 0)
+        defer { chmod(inner.path, 0o700) }
+        XCTAssertNil(HalfCopiedBackups.find(profile: profile, now: later),
+                     "two hours is enough for a folder seen whole, not for this one")
+        XCTAssertEqual(
+            HalfCopiedBackups.find(profile: profile, now: dayLater)?.folders.map(\.name), [hidden])
     }
 
     func testAFileWrittenDeepInsideCountsAsAChange() throws {
@@ -95,10 +113,14 @@ final class HalfCopiedBackupsTests: XCTestCase {
         try halfCopy("scheduled-1", files: ["a": "1", "b": "2"])
         try halfCopy("scheduled-2", files: ["a": "1", "b": "2"])
         let list = try XCTUnwrap(
-            HalfCopiedBackups.find(profile: profile, now: later, entryBudget: 3))
+            HalfCopiedBackups.find(profile: profile, now: dayLater, entryBudget: 3))
         XCTAssertEqual(list.folders.count, 2, "both still listed")
         XCTAssertNotNil(list.folders[0].bytes)
         XCTAssertNil(list.folders[1].bytes, "past the budget a size is unknown")
+        let soon = try XCTUnwrap(
+            HalfCopiedBackups.find(profile: profile, now: later, entryBudget: 3))
+        XCTAssertEqual(soon.folders.count, 1, "the one the budget cut short waits for the day")
+        XCTAssertNotNil(soon.folders[0].bytes)
     }
 
     func testOnlyTheStagedShapeIsListed() throws {

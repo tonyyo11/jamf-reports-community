@@ -87,7 +87,10 @@ enum HalfCopiedBackups {
                 // so the newest one the size walk meets counts too.
                 let walk = size(of: url, budget: &budget)
                 let changed = max(AtomicInstall.stagingAgeStamp(info), walk.newest ?? .distantPast)
-                guard now.timeIntervalSince(changed) >= minimumAge else { return nil }
+                // A walk that did not finish saw only part of the folder, so a file written in
+                // the rest may be newer than `changed`: wait as long as the sweep does.
+                let quiet = walk.bytes == nil ? AtomicInstall.staleStagingAge : minimumAge
+                guard now.timeIntervalSince(changed) >= quiet else { return nil }
                 return Folder(name: url.lastPathComponent, bytes: walk.bytes, changed: changed)
             }
         return folders.isEmpty ? nil : Found(folders: folders)

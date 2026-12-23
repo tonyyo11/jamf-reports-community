@@ -875,6 +875,7 @@ versions in this repository map to git tags.
 - Stop treating a workspace as shared no longer lets the workspace read as having no pin while the stop runs. If this Mac's pin cannot be put back afterwards, every value stays held until you Confirm in Config Doctor, and the message now says so in the app's language.
 - Send test notification no longer posts to the old address when the URL you just typed could not be saved (for example because another Mac changed the notification settings); it stops and says so instead of reporting Delivered.
 - Moving half-copied backups into the merged folder is now refused, with a sentence saying why, when the workspaces folder is a link into shared storage or the workspace folder is a link inside a shared folder; nothing is created or changed first.
+- Config Doctor lists a half-copied backup folder it could not read through to the end only after it has sat unchanged for a day instead of an hour, so a folder a merge on another Mac may still be writing is not offered for moving.
 
 ## [2.12.0] - 2026-11-23
 
