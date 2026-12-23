@@ -939,6 +939,7 @@ versions in this repository map to git tags.
 - The Devices list reads the same Mac list as the reports. When the newest file is a link, or a link or plain file sits where the `computers` folder belongs, the list says the inventory could not be read, where it showed the Macs of an older file. The Jamf School workbook's tabs say the same of a School folder that is a link or a plain file, where they said no snapshot was found.
 - The workbook's Management Health tab and the daily summary now count a Mac's last check-in as the HTML report does when the Mac's check-in comes from the compliance report: a Mac last seen 40 days ago in the computer list and 3 days ago in the compliance report, with a profile expiring in 60 days, is under "still checking in" in both, not "also stale" in the workbook.
 - A report written without a source it could not read now says so in its own words. The Generate sheet names the source ("The audit snapshot could not be read, so the report was written without it.") where it said that some sheets could not be built, and the success card a `jamf-reports html` run posts lists "Sources not read" where it said "Sheets failed" with a count of sources. An HTML report has no sheets. That run's record also stores no failed sheets for it.
+- Leaving demo mode now says when the demo's schedules could not be removed from the schedule list, where it said they were removed. It tries again the next time you leave demo mode.
 
 ## [2.12.0] - 2026-11-23
 

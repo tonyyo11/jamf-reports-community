@@ -868,18 +868,16 @@ final class WorkspaceStore {
             // demo screens, and Config's Save reused the real YAML document.
             applyDemoConfig()
         } else {
-            let cleanupMessage = cleanupDemoProfileArtifacts()
+            let cleanup = cleanupDemoProfileArtifacts()
             // Back to the workspace open before the demo; the reload keeps it if it still exists.
             if let previous = profileBeforeDemo { profile = previous }
             profileBeforeDemo = nil
             reloadFromDisk()
-            if let cleanupMessage {
-                toast = Toast(message: cleanupMessage, style: .success)
-            }
+            if let cleanup { toast = cleanup }
         }
     }
 
-    private func cleanupDemoProfileArtifacts() -> String? {
+    private func cleanupDemoProfileArtifacts() -> Toast? {
         let demoProfile = DemoData.org.profile
         // A real jamf-cli profile can carry the demo's name. Its workspace and
         // schedules are the operator's, not what an older demo build left.
@@ -890,9 +888,21 @@ final class WorkspaceStore {
         let store = ScheduleStore()
         let all = store.loadOrEmpty()
         let kept = all.filter { $0.workspace != demoProfile }
-        let removedAgents = all.count - kept.count
+        var removedAgents = all.count - kept.count
+        var scheduleFailure: String?
         if removedAgents > 0 {
-            try? store.save(kept)
+            do { try store.save(kept) } catch {
+                removedAgents = 0
+                scheduleFailure = L("Could not remove the demo schedules: \(error.localizedDescription)")
+            }
+        }
+        // A schedule list that kept the demo's entries is said beside whatever else happened.
+        func result(_ message: String?, failed: Bool = false) -> Toast? {
+            let parts = [message, scheduleFailure].compactMap { $0 }
+            guard !parts.isEmpty else { return nil }
+            return Toast(
+                message: parts.joined(separator: " "),
+                style: failed || scheduleFailure != nil ? .warning : .success)
         }
         do {
             let removedWorkspace = try ProfileService.removeLocalWorkspace(profile: demoProfile)
@@ -905,17 +915,20 @@ final class WorkspaceStore {
                     parts.append(removedAgents == 1
                         ? L("\(removedAgents) demo schedule") : L("\(removedAgents) demo schedules"))
                 }
-                return L("Removed demo \(Localization.joined(parts)).")
+                return result(L("Removed demo \(Localization.joined(parts))."))
             }
         } catch {
             if removedAgents > 0 {
-                return removedAgents == 1
+                return result(removedAgents == 1
                     ? L("Removed \(removedAgents) demo schedule, but could not remove workspace \(demoProfile): \(error.localizedDescription)")
-                    : L("Removed \(removedAgents) demo schedules, but could not remove workspace \(demoProfile): \(error.localizedDescription)")
+                    : L("Removed \(removedAgents) demo schedules, but could not remove workspace \(demoProfile): \(error.localizedDescription)"),
+                    failed: true)
             }
-            return L("Could not remove demo workspace \(demoProfile): \(error.localizedDescription)")
+            return result(
+                L("Could not remove demo workspace \(demoProfile): \(error.localizedDescription)"),
+                failed: true)
         }
-        return nil
+        return result(nil)
     }
 
     nonisolated static func liveJamfCLIProfileNames() -> Set<String> {
