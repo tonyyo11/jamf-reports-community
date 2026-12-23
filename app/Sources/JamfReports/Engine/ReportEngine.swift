@@ -895,6 +895,9 @@ struct ReportEngine: Sendable {
             SharedConfigPin.collectSkip(
                 configured: config.jamfCli?.collectSkip, profile: $0.name, fleet: fleetSides)
         } ?? []).union(Self.kinds(of: fleetSides.skipped))
+        // Kinds whose newest snapshot is there and was refused (a link, an oversize file, an
+        // unusable folder): not the same as a kind with no file, which the callers may stand in for.
+        var refusedKinds: Set<String> = []
         func cachedData(kind: String) -> Data? {
             if turnedOff.contains(kind) {
                 recordSource(kind: kind, present: false)
@@ -915,6 +918,9 @@ struct ReportEngine: Sendable {
                 recordSource(kind: kind, present: false)
                 return nil
             } catch {
+                if Self.snapshotWasRefused(kind: kind, error: error, dataDir: dataDir) {
+                    refusedKinds.insert(kind)
+                }
                 recordSource(kind: kind, present: false)
                 return nil
             }
@@ -1112,7 +1118,7 @@ struct ReportEngine: Sendable {
             if staleRule.needsComputers {
                 let computersFile = cachedData(kind: "computers")
                 computerDates = computersFile.flatMap(ComputerDateIndex.init)
-                if computerDates == nil, computersFile != nil {
+                if computerDates == nil, computersFile != nil || refusedKinds.contains("computers") {
                     computersUnread = true
                 } else if computerDates == nil {
                     AppLogger.collect.notice("""
@@ -6288,6 +6294,15 @@ struct ReportEngine: Sendable {
     ) throws -> Data {
         try loadLatestSnapshot(
             kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now).data
+    }
+
+    /// Whether `error`, from loading the newest snapshot of `kind`, means a file that is there and
+    /// was refused (`BoundedFile` turned it away, or its folder is unusable), as opposed to no file.
+    static func snapshotWasRefused(kind: String, error: Error, dataDir: URL) -> Bool {
+        if error is BoundedFile.Failure { return true }
+        guard case ReportEngineError.snapshotParseError = error else { return false }
+        return CoreDashboard.hasUnusableSnapshotFolder(
+            names: CoreDashboard.spellings(of: kind), dataDir: dataDir)
     }
 
     /// The newest snapshot's bytes and its date, from one URL, so a chart drawn from the data

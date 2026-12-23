@@ -4380,6 +4380,12 @@ struct CoreDashboard: Sendable {
         return FileManager.newestSnapshot(among: listing.candidates)
     }
 
+    /// True when a folder a snapshot of `names` would be saved in is a link, a plain file or
+    /// cannot be listed: `newestSnapshot` then picks none, but the kind is there, not absent.
+    static func hasUnusableSnapshotFolder(names: [String], dataDir: URL) -> Bool {
+        !snapshotListing(names: names, dataDir: dataDir).unusable.isEmpty
+    }
+
     /// The newest `device-compliance` snapshot, whichever spelling it is saved under.
     static func newestComplianceSnapshot(dataDir: URL) -> URL? {
         newestSnapshot(names: complianceKinds, dataDir: dataDir)

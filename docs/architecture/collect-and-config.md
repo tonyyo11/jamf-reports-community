@@ -237,7 +237,8 @@ than the first not-stale one. The Devices list already gave a binary-missing Mac
 reads dates only `computers` has, with no `computers` snapshot, counts the check-in alone;
 `StaleRule.applied(computers:)` is that fallback for all four feeders, and the workbook's shared
 `isStale` helper uses it too. The daily summary takes that fallback only when there is no `computers`
-file: one that is there and holds no list (`null`, cut off) gives the day no stale count, ages, rule
+file: one that is there and holds no list (`null`, cut off), or that the app refuses to read (a link,
+an oversize file, an unusable folder: `snapshotWasRefused`), gives the day no stale count, ages, rule
 or source and one `[warn] stale count not recorded: ...` line, so Historical Trends shows a gap, not
 a check-in-only figure under a basis that counts more (`buildSummaryFromCLI`; a same-day rebuild
 keeps an earlier run's count through `filling`). The score's Checked in factor and the workbook

@@ -771,4 +771,32 @@ final class StaleRecountTests: XCTestCase {
         XCTAssertEqual(merged.staleRule, morning.staleRule)
         XCTAssertEqual(merged.staleAges, morning.staleAges)
     }
+
+    /// A computers file the app refuses to read (a folder where the newest file should be, or a
+    /// kind folder that is a plain file) is a file that is there, not a missing one: the day
+    /// records no check-in-only count under a basis that counts more, as for a `null` file.
+    func testARefusedComputersFileLeavesTheStaleFiguresOutLikeAnUnreadableOne() throws {
+        let stamp = "20260301T060000"
+        let layouts: [(String, (URL) throws -> Void)] = [
+            ("newest file is a folder", { dir in
+                try FileManager.default.createDirectory(
+                    at: dir.appendingPathComponent("computers/computers_\(stamp).json"),
+                    withIntermediateDirectories: true)
+            }),
+            ("kind folder is a plain file", { dir in
+                try Data("x".utf8).write(to: dir.appendingPathComponent("computers"))
+            })]
+        for (name, stage) in layouts {
+            let dir = try dataDir()
+            try stage(dir)
+            let (summary, lines) = try writtenWithLog(contactBasis, dataDir: dir)
+            XCTAssertNil(summary.staleCount, name)
+            XCTAssertNil(summary.staleRule, name)
+            XCTAssertNil(summary.staleSource, name)
+            let warns = lines.filter { $0.hasPrefix("[warn]") && $0.contains("stale count") }
+            XCTAssertEqual(warns.count, 1, "\(name): \(lines)")
+            let checkIn = try writtenWithLog("", dataDir: dir).summary
+            XCTAssertNotNil(checkIn.staleCount, "\(name): a check-in-only basis never reads it")
+        }
+    }
 }
