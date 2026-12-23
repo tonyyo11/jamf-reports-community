@@ -346,6 +346,37 @@ final class DeviceScanCollectTests: XCTestCase {
         XCTAssertNotNil(try latest("mdm-command-health", as: [MDMCommandHealthRecord].self))
     }
 
+    /// An outage said only on stderr stops the scan as unreachable, not as rejected credentials.
+    func testAnOutageSaidOnStderrStopsTheScanAsUnreachable() async throws {
+        try writeComputers([("1", "A", "m1", false)])
+        try answer("hist-1", "", exit: Int(CLIBridge.exitCodeUnauthorized))
+        try "dial tcp: lookup jamf.example.com: no such host\n".write(
+            to: answers.appendingPathComponent("hist-1.err"), atomically: true, encoding: .utf8)
+
+        let lines = try await runScan()
+
+        XCTAssertTrue(lines.contains { $0.contains("could not reach the server") }, "\(lines)")
+        XCTAssertEqual(historyCalls(for: "1"), 1, "no retry against a server that is not there")
+        XCTAssertFalse(callsLog().contains("auth token"), callsLog())
+        let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        XCTAssertEqual(store.cause(for: "mdm-command-health")?.kind, .serverUnreachable)
+    }
+
+    /// A call type already stopped for another reason keeps its own cause.
+    func testAnOutageDoesNotRewriteAnEarlierStopsCause() async throws {
+        try writeComputers([("1", "A", "m1", true)])
+        try answer("hist-1", "", exit: Int(CLIBridge.exitCodeRefusedByPolicy))
+        try answer("ddm-m1", "", exit: Int(CLIBridge.exitCodeUnauthorized))
+        try "dial tcp: lookup jamf.example.com: no such host\n".write(
+            to: answers.appendingPathComponent("ddm-m1.err"), atomically: true, encoding: .utf8)
+
+        _ = try await runScan()
+
+        let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        XCTAssertNotEqual(store.cause(for: "mdm-command-health")?.kind, .serverUnreachable)
+        XCTAssertEqual(store.cause(for: "ddm-device-status")?.kind, .serverUnreachable)
+    }
+
     func testExit3AfterExit8KeepsTheExit8Record() async throws {
         try writeComputers([("1", "A", "m1", true)])
         try answer("hist-1", "", exit: Int(CLIBridge.exitCodeRefusedByPolicy))

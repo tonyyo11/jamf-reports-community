@@ -320,6 +320,12 @@ extension ReportEngine {
         let prior: DeviceScanRound?
         /// Every target attempted, or a call type stopped.
         let roundEnds: Bool
+
+        /// The scan-wide cause, only for a call type that stopped with that exit: one already
+        /// stopped with another keeps its own.
+        func cause(for stopExit: Int32) -> FailureCause? {
+            stopCause.flatMap { $0.exitCode == stopExit ? $0 : nil }
+        }
     }
 
     /// A failed attempt still counts as an attempt for cadence purposes —
@@ -449,7 +455,7 @@ extension ReportEngine {
             await gate.noteLaunchFailure(type, onLine: onLine)
             return .launchFailed
         }
-        if result.exit == CLIBridge.exitCodeUnauthorized,
+        if result.exit == CLIBridge.exitCodeUnauthorized, !result.unreachable,
            !FailureCause.mentionsUnreachableServer(String(decoding: result.data, as: UTF8.self)),
            await gate.credentialsConfirmed(onLine: onLine) {
             guard let retry = await run(bridge, bin, args, timeout: timeout) else {
@@ -461,7 +467,7 @@ extension ReportEngine {
         let exit = FailureCause.exitCountingServerTimeout(result.exit, stdout: result.data)
         await gate.observe(
             exit, stdout: result.data, keychainLocked: result.keychainLocked,
-            for: type, onLine: onLine)
+            unreachable: result.unreachable, for: type, onLine: onLine)
         return .ran(exit: exit, data: result.data)
     }
 
@@ -492,7 +498,9 @@ extension ReportEngine {
         private var tokenCheckLogged = false
         private let limits: DeviceCallLimits
         private var timeoutStreak: [CallType: Int] = [:]
-        private var keychainStop: FailureCause?
+        /// Why the whole scan stopped, when one cause stops both call types; recorded with a
+        /// call type only when it stopped with that exit.
+        private var stopReason: FailureCause?
         private let off: Set<CallType>
 
         init(
@@ -513,8 +521,9 @@ extension ReportEngine {
 
         func stops() -> [CallType: Int32] { stopped }
 
-        /// Set when a locked login keychain stopped the scan, so the failure is recorded with it.
-        func stopCause() -> FailureCause? { keychainStop }
+        /// Set when a locked keychain or an unreachable server stopped the scan, so each call
+        /// type records the failure with that cause.
+        func stopCause() -> FailureCause? { stopReason }
 
         /// One forced token exchange shared by every device that hit exit 3 at the same
         /// moment; true means jamf-cli could still get a token.
@@ -544,8 +553,8 @@ extension ReportEngine {
         }
 
         func observe(
-            _ exit: Int32, stdout: Data, keychainLocked: Bool = false, for type: CallType,
-            onLine: @Sendable (CLIBridge.LogLine) -> Void
+            _ exit: Int32, stdout: Data, keychainLocked: Bool = false, unreachable: Bool = false,
+            for type: CallType, onLine: @Sendable (CLIBridge.LogLine) -> Void
         ) {
             guard stopped[type] == nil else { return }
             let kind = type.kind
@@ -555,7 +564,7 @@ extension ReportEngine {
                 for t in [CallType.history, .statusItems] where stopped[t] == nil {
                     stopped[t] = exit
                 }
-                keychainStop = FailureCause(
+                stopReason = FailureCause(
                     kind: .keychainLocked, names: [], hint: FailureCause.keychainLockedHint,
                     exitCode: exit)
                 onLine(.init(
@@ -600,11 +609,13 @@ extension ReportEngine {
                 // the OTHER call type must not clobber that earlier record.
                 if stopped[.history] == nil { stopped[.history] = exit }
                 if stopped[.statusItems] == nil { stopped[.statusItems] = exit }
-                let unreachable = FailureCause.classify(exitCode: exit, stdout: stdout).kind
-                    == .serverUnreachable
+                let cause = FailureCause.classify(
+                    exitCode: exit, stdout: stdout, sawUnreachableOnStderr: unreachable)
+                let offline = cause.kind == .serverUnreachable
+                if offline { stopReason = cause }
                 onLine(.init(
                     timestamp: Date(), level: .warn,
-                    text: unreachable
+                    text: offline
                         ? "[warn] device scan: could not reach the server (network, VPN or DNS) "
                             + "part-way through; stopping both call types"
                         : "[warn] device scan: credentials rejected (exit 3) "
@@ -767,8 +778,9 @@ extension ReportEngine {
         if pass.off.contains(.history) {
             // Turned off in this workspace: nothing written, nothing recorded.
         } else if let stopExit = pass.stops[.history] {
-            recordStopped(mdmCommandHealthKind, stopExit: stopExit, cause: pass.stopCause,
-                          stateStore: stateStore, collectStart: collectStart, onLine: onLine)
+            recordStopped(
+                mdmCommandHealthKind, stopExit: stopExit, cause: pass.cause(for: stopExit),
+                stateStore: stateStore, collectStart: collectStart, onLine: onLine)
         } else {
             let t = tally(
                 pass.results, outcome: \.history
@@ -796,8 +808,9 @@ extension ReportEngine {
         // it writes an empty snapshot, a real result the health strip must see.
         if pass.off.contains(.statusItems) { return (written, tallies) }
         if let stopExit = pass.stops[.statusItems] {
-            recordStopped(ddmDeviceStatusKind, stopExit: stopExit, cause: pass.stopCause,
-                          stateStore: stateStore, collectStart: collectStart, onLine: onLine)
+            recordStopped(
+                ddmDeviceStatusKind, stopExit: stopExit, cause: pass.cause(for: stopExit),
+                stateStore: stateStore, collectStart: collectStart, onLine: onLine)
             return (written, tallies)
         }
         let t = tally(

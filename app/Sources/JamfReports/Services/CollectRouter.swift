@@ -593,15 +593,17 @@ enum CollectRouter {
             + "Jamf Protect collect (no Jamf Pro or Jamf School in this environment)"))
         // Protect is this environment's whole collect: a cadence skip would land nothing and
         // read as a dead run, so every source runs.
+        let attempts = ReportEngine.OutcomeCollector()
         let kinds = try await ReportEngine.$addOnCollectForced.withValue(true) {
-            try await protectCollect(protectProfile, dataDir, collectSkip, onLine)
+            try await ReportEngine.$protectAttempts.withValue(attempts) {
+                try await protectCollect(protectProfile, dataDir, collectSkip, onLine)
+            }
         }
         // The signature and installer metadata alone measure nothing a report is built on.
         guard kinds.contains(where: ReportEngine.protectReportKinds.contains) else {
-            // The cause is wording only: a state folder that cannot be resolved keeps the outage.
+            // The cause is wording only.
             let cause = ReportEngine.protectDeadRunCause(
-                profile: profile, stateDir: try? workspacePaths.stateDir(for: profile),
-                landed: kinds, since: now)
+                attempts: attempts.outcomes, landed: kinds)
             throw ReportEngineError.collectDead(
                 profile: profile, failedCount: ReportEngine.protectReportKinds.count, cause: cause)
         }

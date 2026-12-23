@@ -63,7 +63,7 @@ final class LinkedRunGuardTests: XCTestCase {
     }
 
     private func warnings(_ lines: [String]) -> [String] {
-        lines.filter { $0.hasPrefix("[warn] ") && $0.contains("folder is a link") }
+        lines.filter { $0.hasPrefix("[warn] ") && $0.contains("could repoint") }
     }
 
     /// The permission sweep a run ends with writes wherever the folder leads, so a linked
@@ -241,6 +241,20 @@ final class LinkedRunGuardTests: XCTestCase {
         XCTAssertEqual(issues.first?.reason, "linked")
     }
 
+    /// A failed run through a linked folder says why it failed and where the runs write.
+    func testAFailedRunsRowCarriesTheWarningToo() {
+        let input = LaunchAgentService.ScheduleHealthInput(
+            label: "nightly", displayName: "nightly", enabled: true, expectedFire: nil,
+            lastRunFinishedAt: Date(timeIntervalSinceNow: -60), lastRunSuccess: false,
+            warning: "linked")
+
+        let issues = AutomationHealth.evaluate(inputs: [input])
+
+        XCTAssertEqual(issues.map(\.kind), [.failing])
+        XCTAssertTrue(
+            issues.first?.rowDetail.contains("linked") == true, issues.first?.rowDetail ?? "")
+    }
+
     /// One row says it for every schedule, and an overdue row carries it too.
     func testTheScheduleRowSaysALinkedFolderOnceAndOnAnOverdueRow() {
         func input(_ label: String, expected: Date? = nil) -> LaunchAgentService.ScheduleHealthInput {
@@ -255,6 +269,25 @@ final class LinkedRunGuardTests: XCTestCase {
 
         XCTAssertEqual(issues.map(\.kind), [.warning, .overdue])
         XCTAssertEqual(issues.map(\.reason), ["linked", "linked"])
+    }
+
+    /// A collect, an audit and each report format say the same folder warning; a run that shares
+    /// one sink shows it once, and leaves other repeats.
+    func testARunShowsTheLinkedFolderWarningOnce() throws {
+        for plant in [{ try self.linkedRoot() }, { _ = try self.linkedWorkspace() }] {
+            try plant()
+            let lines = Lines()
+            let onLine = CLIBridge.droppingRepeatedFolderWarnings { lines.value.append($0.text) }
+
+            CLIBridge.sayLinkedRun(profile: "ws", onLine: onLine)
+            CLIBridge.sayLinkedRun(profile: "ws", onLine: onLine)
+            onLine(.init(timestamp: Date(), level: .info, text: "[info] again"))
+            onLine(.init(timestamp: Date(), level: .info, text: "[info] again"))
+
+            XCTAssertEqual(warnings(lines.value).count, 1, "\(lines.value)")
+            XCTAssertEqual(lines.value.filter { $0 == "[info] again" }.count, 2)
+            try fileManager.removeItem(at: home.appendingPathComponent("Library"))
+        }
     }
 
     /// A new workspace is a config save, which a linked workspaces folder refuses: the reason,
@@ -290,7 +323,7 @@ final class LinkedRunGuardTests: XCTestCase {
             recorder.finish(outcome: .ok, exitCode: 0)
 
             let text = try String(contentsOf: recorder.logURL, encoding: .utf8)
-            let said = text.components(separatedBy: "\n").filter { $0.contains("folder is a link") }
+            let said = text.components(separatedBy: "\n").filter { $0.contains("could repoint") }
             XCTAssertEqual(said.count, 1, text)
             XCTAssertTrue(said.allSatisfy { $0.hasPrefix("[warn] ") && !$0.contains("/") }, text)
             try fileManager.removeItem(at: home.appendingPathComponent("Library"))

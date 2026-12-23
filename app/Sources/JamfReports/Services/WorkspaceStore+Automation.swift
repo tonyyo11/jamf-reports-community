@@ -53,6 +53,9 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
     /// Why the schedule can never run (the product guard's refusal), for a `.failing` issue that
     /// has no run record to explain it.
     let reason: String?
+    /// The linked-folder warning of a `.failing` run, whose row already says why it failed;
+    /// `.overdue` and `.warning` carry theirs in `reason`.
+    let folderNote: String?
 
     init(
         label: String,
@@ -64,7 +67,8 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
         lastRunFinishedAt: Date?,
         lastRunExitCode: Int32? = nil,
         lastRunCause: RunFailureCause? = nil,
-        reason: String? = nil
+        reason: String? = nil,
+        folderNote: String? = nil
     ) {
         self.label = label
         self.displayName = displayName
@@ -76,6 +80,7 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
         self.lastRunExitCode = lastRunExitCode
         self.lastRunCause = lastRunCause
         self.reason = reason
+        self.folderNote = folderNote
     }
 
     /// The failing run's cause in plain words: the recorded cause, else the exit code's, else
@@ -105,7 +110,7 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
             if let reason { return withRerunHint(reason) }
             let cause = failureCauseText(operation: L("Last run")).map { "\($0) (\(last))." }
                 ?? L("Last run reported failure — \(last).")
-            return withRerunHint(cause)
+            return withRerunHint(folderNote.map { "\(cause) \(LShown($0))" } ?? cause)
         case .warning:
             return reason.map(LShown) ?? ""
         case .tickerDisabled:
@@ -227,7 +232,8 @@ enum AutomationHealth {
                     expectedFire: input.expectedFire,
                     lastRunFinishedAt: input.lastRunFinishedAt,
                     lastRunExitCode: input.lastRunExitCode,
-                    lastRunCause: input.lastRunCause
+                    lastRunCause: input.lastRunCause,
+                    folderNote: input.warning
                 )
             }
 

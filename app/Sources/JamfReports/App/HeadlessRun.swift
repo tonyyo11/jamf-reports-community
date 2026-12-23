@@ -564,9 +564,8 @@ private func scheduledRunSingleBody(
             // Explain the exit code (cause + remediation) instead of a bare
             // integer — same translation the GUI's Backups screen already shows
             // for this identical failure.
-            let failureDetail: String? = exit == 0 ? nil : CLIBridge.explainExit(
-                exit, operation: "Scheduled backup for '\(profile)'"
-            )
+            let failureDetail: String? = exit == 0 ? nil : run.failureText(
+                operation: "Scheduled backup for '\(profile)'")
             // The Jamf Pro backup stands when only Protect fell short: exit stays 0 and the
             // `[partial]` line, kept inside the log tail Run History reads, makes it Partial.
             // Backup mode never retries within the day, so Partial does not repeat the run.
@@ -585,7 +584,7 @@ private func scheduledRunSingleBody(
                 RunOutcome.backup(
                     code: exit, keptNothing: run.folder == nil, incomplete: honesty.incomplete),
                 exitCode: exit,
-                failureCause: exit == CLIBridge.exitCodeTimedOut ? .timedOut : nil)
+                failureCause: run.cause)
             // Post the failure digest — backup returns before the outer catch, so
             // without this an operator watching the notify webhook gets silence
             // for every unattended backup failure and reads it as success.

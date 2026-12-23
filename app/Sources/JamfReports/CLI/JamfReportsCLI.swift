@@ -143,7 +143,8 @@ final class CheckMasker: @unchecked Sendable {
         // The login rules hide the short logins and the ones spelled like a log word, where a
         // line names them. `treat-as-shared` lists the logins for a person to review.
         let rules = showingConfigValues ? [] : [RunRecordLogins(
-            logins: RunRecordLogins.logins(workspace: profile)
+            logins: EnvironmentProfiles.read(workspace: profile)
+                .seedLoginProducts(workspace: profile)
                 .filter { !ownWords.contains($0.login.lowercased()) },
             own: profile)]
         lock.lock()
@@ -205,7 +206,7 @@ final class CheckMasker: @unchecked Sendable {
             DiagnosticBundleService.hidingLegacyLabelProfiles(in: text),
             profiles: [], redactor: redactor, otherNames: names + otherNames,
             otherHosts: hosts, namesFirst: names, extraScopeIDs: scopeIDs,
-            extraLoginRules: loginRules)
+            loginRules: loginRules)
     }
 
     /// A finding's `id`, which a script reads. Only the parts a row built from a name that came

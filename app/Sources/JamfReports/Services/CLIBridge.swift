@@ -792,8 +792,10 @@ try await ReportEngine.schoolGenerateReport(
         profile: String,
         narrative: (() async -> String?)? = nil,
         collectStopped: ((Int32) -> Void)? = nil,
-        onLine: @Sendable @escaping (LogLine) -> Void
+        onLine rawOnLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
+        // The collect and the generate both say a folder warning; the run shows it once.
+        let onLine = Self.droppingRepeatedFolderWarnings(rawOnLine)
         // Auth is checked inside collect(); skipping a separate probe here avoids calling
         // jamf-cli pro auth token twice for the combined collect+generate flow.
         onLine(.init(timestamp: Date(), level: .info, text: "[info] collecting jamf-cli snapshots for \(profile)"))
@@ -2013,7 +2015,11 @@ try await ReportEngine.inventoryCSV(
             let reason = result.map { code, data in
                 code == 0 ? "the answer held no findings list"
                     : Localization.english {
-                        "\(ReportEngine.exitText(code)), \(FailureCause.classify(exitCode: code, stdout: data).label)"
+                        let cause = FailureCause.classify(
+                            exitCode: code, stdout: data,
+                            sawKeychainLockedOnStderr: watcher.sawKeychainLocked,
+                            sawUnreachableOnStderr: watcher.sawUnreachableServer)
+                        return "\(ReportEngine.exitText(code)), \(cause.label)"
                     }
             } ?? "jamf-cli did not start"
             onLine(.init(timestamp: Date(), level: .warn,
@@ -2147,6 +2153,20 @@ try await ReportEngine.inventoryCSV(
     struct BackupRun: Sendable {
         let exit: Int32
         let folder: URL?
+        /// jamf-cli could not open the login keychain, which its exit code does not say.
+        var keychainLocked = false
+
+        /// Why the run failed, for its record: nil when the exit code says it all.
+        var cause: RunFailureCause? {
+            if exit == CLIBridge.exitCodeTimedOut { return .timedOut }
+            return exit != 0 && keychainLocked ? .keychainLocked : nil
+        }
+
+        /// The failure in words: the cause's, else the exit code's.
+        func failureText(operation: String) -> String {
+            cause?.text(operation: operation)
+                ?? CLIBridge.explainExit(exit, operation: operation)
+        }
     }
 
     /// `backup`, with the folder it finished, for a caller that stamps and prunes it.
@@ -2282,7 +2302,9 @@ try await ReportEngine.inventoryCSV(
                 isScheduled: trimmedLabel?.hasPrefix("scheduled-") == true, onLine: onLine)
         let proSkipped = proSkip != nil
         var exit: Int32
+        var keychainLocked = false
         if proSkip == nil, let jamfProProfile {
+            let stderr = StderrSignalWatcher()
             do {
                 exit = try await run(
                     executable: bin,
@@ -2290,13 +2312,14 @@ try await ReportEngine.inventoryCSV(
                         profile: jamfProProfile, outputDirectory: validatedTemp.path),
                     environment: Self.environmentForJamfCLI(),
                     timeout: timeout,
-                    onLine: onLine
+                    onLine: stderr.forwarding(to: onLine)
                 )
             } catch {
                 // Partial configuration must not stay: shared storage never sweeps staging.
                 discardStaging(validatedTemp, onLine: onLine)
                 throw error
             }
+            keychainLocked = exit != 0 && stderr.sawKeychainLocked
             if exit == Self.exitCodeTimedOut {
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] backup stopped after the "
@@ -2318,7 +2341,8 @@ try await ReportEngine.inventoryCSV(
             // bare exit code with no log line at all.
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] " + Localization.english {
-                             Self.explainExit(exit, operation: "Backup") }))
+                             BackupRun(exit: exit, folder: nil, keychainLocked: keychainLocked)
+                                 .failureText(operation: "Backup") }))
             // The unfinished Jamf Pro files are never kept; an empty staging folder lets
             // Protect still back up below. Not intermediate, so a name planted after the
             // removal fails the create and goes to the discard below.
@@ -2328,7 +2352,7 @@ try await ReportEngine.inventoryCSV(
             guard cleared else {
                 discardStaging(validatedTemp, onLine: onLine)
                 await tightenOnSuccess(exit, profile: profile)
-                return BackupRun(exit: exit, folder: nil)
+                return BackupRun(exit: exit, folder: nil, keychainLocked: keychainLocked)
             }
         }
 
@@ -2356,6 +2380,7 @@ try await ReportEngine.inventoryCSV(
         // part keeps its folder, so it reads as jamf-cli's partial exit, which is stamped and
         // pruned like a partial Jamf Pro backup.
         if noJamfPro, let protectResult {
+            keychainLocked = protectResult.keychainLocked
             if protectResult.state == .failed {
                 exit = protectResult.exitCode ?? ReportEngine.launchFailureExitCode
             } else if protectResult.state == .partial, protectResult.exitCode != 0 {
@@ -2366,7 +2391,7 @@ try await ReportEngine.inventoryCSV(
         if proFailed, (protectResult?.objectTotal ?? 0) == 0 {
             discardStaging(validatedTemp, protect: protectResult, onLine: onLine)
             await tightenOnSuccess(exit, profile: profile)
-            return BackupRun(exit: exit, folder: nil)
+            return BackupRun(exit: exit, folder: nil, keychainLocked: keychainLocked)
         }
         // A skipped Jamf Pro part with no Jamf Protect objects leaves nothing to restore from,
         // so no folder is written; the skip line, the Partial line and the attention item above
@@ -2377,7 +2402,7 @@ try await ReportEngine.inventoryCSV(
                 noJamfPro: noJamfPro, proSkipIsPartial: proSkip?.isPartial == true,
                 protectSkipped: protectResult?.state == .skipped))
             await tightenOnSuccess(exit, profile: profile)
-            return BackupRun(exit: exit, folder: nil)
+            return BackupRun(exit: exit, folder: nil, keychainLocked: keychainLocked)
         }
 
         // Rename temp dir to a timestamped final name.
@@ -2467,7 +2492,7 @@ try await ReportEngine.inventoryCSV(
                          text: "[error] Jamf Pro backup failed; kept the Jamf Protect part in "
                              + validatedFinal.lastPathComponent))
             await tightenOnSuccess(exit, profile: profile)
-            return BackupRun(exit: exit, folder: validatedFinal)
+            return BackupRun(exit: exit, folder: validatedFinal, keychainLocked: keychainLocked)
         }
         let protectIncomplete = protectResult?.isIncomplete == true
         onLine(.init(
@@ -2488,7 +2513,7 @@ try await ReportEngine.inventoryCSV(
                 : "[ok] backup written: \(validatedFinal.lastPathComponent)"
         ))
         await tightenOnSuccess(exit, profile: profile)
-        return BackupRun(exit: exit, folder: validatedFinal)
+        return BackupRun(exit: exit, folder: validatedFinal, keychainLocked: keychainLocked)
     }
 
     /// The line for a run that keeps no folder because Jamf Pro was left out and Protect left
@@ -2694,7 +2719,7 @@ try await ReportEngine.inventoryCSV(
             onLine(.init(
                 timestamp: Date(), level: .warn,
                 text: "[warn] backup: config.yaml sets jamf_cli.profile to "
-                    + "\(ConfigSchema.displayText(owner)); ignored, backing up this workspace's "
+                    + "'\(ConfigSchema.displayText(owner))'; ignored, backing up this workspace's "
                     + "profile \(ConfigSchema.displayText(workspace))"
             ))
         }

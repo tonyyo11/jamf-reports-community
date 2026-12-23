@@ -17,7 +17,8 @@ extension ConfigDoctorService {
     }
 
     /// A `.warn` row for each linked folder a run warns about (`WorkspacePaths.linkedRunWarning`):
-    /// the workspace's own inside a shared folder, or the workspaces folder into shared storage.
+    /// the workspace's own inside a shared folder, or a link on the workspaces folder's path that
+    /// sits in or leads to shared storage.
     static func linkedFolderRows(workspace: URL?, root: URL) -> [DoctorRow] {
         var rows: [DoctorRow] = []
         if let workspace, WorkspacePaths.isLinkedSharedFolder(workspace) {
@@ -33,8 +34,8 @@ extension ConfigDoctorService {
             rows.append(DoctorRow(
                 id: "workspace.linked_root",
                 severity: .warn,
-                title: L("The workspaces folder is a link"),
-                detail: L("It is a link into shared storage, so another Mac could change where this Mac writes."),
+                title: L("The workspaces folder is reached through a link"),
+                detail: L("The link sits in or leads to shared storage, so another Mac could change where this Mac writes."),
                 hint: L("Point Settings › Workspace at the folder it leads to.")
             ))
         }

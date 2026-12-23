@@ -44,6 +44,8 @@ enum SystemActions {
         /// Inside the allow-list, but nothing is there yet — a workspace folder
         /// the app creates on first use, such as run logs before the first run.
         case missingFolder
+        /// Something is there and it is not a folder Finder would list.
+        case notAFolder
     }
 
     /// The toast for a refused action. Pure, so tests can pin the wording.
@@ -54,6 +56,8 @@ enum SystemActions {
                 + "allowed folders (~/Jamf-Reports, LaunchAgents, Logs)."
         case .missingFolder:
             return "Can't \(verb) \"\(url.lastPathComponent)\" — the folder does not exist yet."
+        case .notAFolder:
+            return "Can't \(verb) \"\(url.lastPathComponent)\" — it is not a folder."
         }
     }
 
@@ -99,6 +103,13 @@ enum SystemActions {
             notify(refusalMessage(.missingFolder, url: url, verb: "open"))
             return
         }
+        // `open` launches whatever is at the path, so a file planted where a folder is expected,
+        // or an app bundle, is refused.
+        let kind = try? resolved.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        guard kind?.isDirectory == true, kind?.isPackage != true else {
+            notify(refusalMessage(.notAFolder, url: url, verb: "open"))
+            return
+        }
         NSWorkspace.shared.open(resolved)
     }
 
@@ -129,11 +140,21 @@ enum SystemActions {
         let resolved = url.resolvingSymlinksInPath().standardizedFileURL
         let resolvedPath = resolved.path
         if allowedParents().contains(where: { contains($0, resolvedPath) }) { return resolved }
+        if isLinkedRunLog(resolved) { return resolved }
         if let profile, let reports = WorkspacePaths.readableReportsDir(for: profile),
            contains(reports, resolvedPath) {
             return resolved
         }
         return nil
+    }
+
+    /// A workspace folder that is a link writes its run logs where the link leads: that logs
+    /// folder and the `.log` files in it are Run History's to show, and nothing else there is.
+    private static func isLinkedRunLog(_ resolved: URL) -> Bool {
+        let folder = resolved.pathExtension == "log" ? resolved.deletingLastPathComponent() : resolved
+        // The name check comes first: the listing costs, and Quick Look asks on every refresh.
+        return folder.path.hasSuffix("/automation/logs")
+            && RunHistoryService.isLinkedWorkspaceLogsFolder(folder)
     }
 
     private static func contains(_ parent: URL, _ resolvedPath: String) -> Bool {

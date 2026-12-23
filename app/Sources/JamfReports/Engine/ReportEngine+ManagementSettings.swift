@@ -41,12 +41,13 @@ extension ReportEngine {
             let arguments = settingsHistoryArguments(profile: profile, kind: kind)
                 + (supportsQuietFlags ? ["--no-hints", "--no-version-check"] : [])
             // jamf-cli's own lines stay out of the run log, so a refusal never reads like a
-            // failed `get`.
+            // failed `get`. They are still read, for the outage or the locked keychain.
+            let stderr = StderrSignalWatcher()
             let result = try? await bridge.runAndCapture(
                 executable: bin, arguments: arguments,
                 environment: CLIBridge.environmentForJamfCLI(),
                 timeout: callTimeout(for: kind, kindTimeout: kindTimeout),
-                onLine: CLIBridge.noOpOnLine)
+                onLine: stderr.forwarding(to: CLIBridge.noOpOnLine))
             if let (exitCode, data) = result, exitCode == 0,
                let json = jsonPayload(from: data),
                let object = try? JSONSerialization.jsonObject(
@@ -56,7 +57,10 @@ extension ReportEngine {
             } else {
                 history = nil
                 historyError = result.map {
-                    FailureCause.classify(exitCode: $0.0, stdout: $0.1).label
+                    FailureCause.classify(
+                        exitCode: $0.0, stdout: $0.1,
+                        sawKeychainLockedOnStderr: stderr.sawKeychainLocked,
+                        sawUnreachableOnStderr: stderr.sawUnreachableServer).label
                 } ?? "launch failed"
             }
         }
