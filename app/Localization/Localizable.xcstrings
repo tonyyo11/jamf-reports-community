@@ -3250,6 +3250,52 @@
         }
       }
     },
+    "%@ already points to %@, so it was left alone. Remove it yourself if you want this app's link there." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verweist bereits auf %@ und wurde daher nicht geändert. Entfernen Sie den Link selbst, wenn an dieser Stelle der Link dieser App stehen soll."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ already points to %2$@, so it was left alone. Remove it yourself if you want this app's link there."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya apunta a %@, así que no se modificó. Elimínelo usted mismo si quiere que el enlace de esta app esté ahí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pointe déjà vers %@ ; il n’a donc pas été modifié. Supprimez-le vous-même si vous voulez que le lien de cette app s’y trouve."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ punta già a %@, quindi è stato lasciato com’è. Rimuovilo tu se vuoi che lì ci sia il collegamento di questa app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はすでに %@ を指しているため、そのままにしました。このアプリのリンクを置きたい場合は、ご自身で削除してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ já aponta para %@, então foi mantido como está. Remova-o você mesmo se quiser que o link deste app fique ali."
+          }
+        }
+      }
+    },
     "%@ already uses the Jamf Protect profile %@. Change it from Data Sources." : {
       "localizations" : {
         "de" : {
@@ -43168,6 +43214,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anotado"
+          }
+        }
+      }
+    },
+    "Another %@ comes first on the system path, at %@. Terminal runs that one, not the link just installed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein anderes %@ steht im Systempfad weiter vorn, unter %@. Terminal führt dieses aus, nicht den soeben angelegten Link."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Another %1$@ comes first on the system path, at %2$@. Terminal runs that one, not the link just installed."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro %@ aparece antes en la ruta del sistema, en %@. Terminal ejecuta ese, no el enlace recién instalado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre %@ se trouve plus tôt dans le chemin système, à %@. Terminal exécute celui-là, pas le lien qui vient d’être installé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un altro %@ compare prima nel percorso di sistema, in %@. Terminale esegue quello, non il collegamento appena installato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システムパスの前方に別の%@があります（%@）。Terminalでは、いまインストールしたリンクではなくそちらが実行されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outro %@ vem antes no caminho do sistema, em %@. O Terminal executa esse, não o link recém-instalado."
           }
         }
       }

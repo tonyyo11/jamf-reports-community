@@ -319,13 +319,31 @@ struct SettingsView: View {
         .accessibilityLabel("Command-line tool")
     }
 
+    /// A same-named tool earlier on the system path runs instead of the link just made.
+    private func shadowNote() -> String {
+        guard let other = CLIInstaller.shadowingTool(
+            named: CLIInstaller.linkName, installedIn: CLIInstaller.defaultTargetDir,
+            searchPath: CLIInstaller.systemSearchPath()) else { return "" }
+        return "\n" + L("""
+            Another \(CLIInstaller.linkName) comes first on the system path, at \(other). \
+            Terminal runs that one, not the link just installed.
+            """)
+    }
+
     private func installCommandLineTool() {
         switch CLIInstaller.install() {
         case let .installed(path):
             cliInstallMessage = L("Installed — open a new Terminal and run `jamf-reports --help`. (\(path))")
+                + shadowNote()
             cliInstallCommand = nil
         case let .alreadyInstalled(path):
-            cliInstallMessage = L("Already installed at \(path).")
+            cliInstallMessage = L("Already installed at \(path).") + shadowNote()
+            cliInstallCommand = nil
+        case let .leftAlone(path, pointsTo):
+            cliInstallMessage = L("""
+                \(path) already points to \(pointsTo), so it was left alone. \
+                Remove it yourself if you want this app's link there.
+                """)
             cliInstallCommand = nil
         case let .manual(command):
             cliInstallMessage =

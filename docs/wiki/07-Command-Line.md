@@ -19,8 +19,12 @@ The app never uses administrator rights. If `/usr/local/bin` isn't writable by
 your account, the button shows the exact command to run yourself, for example:
 
 ```sh
-sudo mkdir -p "/usr/local/bin" && sudo ln -sf "/Applications/JamfReports.app/Contents/MacOS/JamfReports" "/usr/local/bin/jamf-reports"
+sudo mkdir -p "/usr/local/bin" && sudo ln -sn "/Applications/JamfReports.app/Contents/MacOS/JamfReports" "/usr/local/bin/jamf-reports"
 ```
+
+The app replaces only a link of its own. Anything else at that name is left alone,
+and the app says so; it also says when another `jamf-reports` comes earlier on the
+system path.
 
 Open a new Terminal window afterward so the updated `PATH` takes effect, then:
 
