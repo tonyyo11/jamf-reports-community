@@ -83,6 +83,21 @@ final class OlderFileRefusalTests: XCTestCase {
         XCTAssertEqual(BoundedFile.allSizeRefusals.map(\.kind), ["ea-results"])
     }
 
+    /// The kind's refusal belongs to the file the shared picker selects, not to the last file of
+    /// the builder's own date sort: an unstamped file takes its mtime as its date and sorts after
+    /// the stamped days, while the picker ranks every stamped file above it.
+    func testTheRefusalGoesToThePickedFileWhenAnUnstampedFileSortsAfterIt() throws {
+        try write("ea-results", monday)
+        try oversized("ea-results", tuesday)
+        try Data("[]".utf8).write(
+            to: data.appendingPathComponent("ea-results/ea-results_staging.json"))
+        _ = MSCPChartDataBuilder.buildAllSeries(
+            baselines: [ComplianceBaselineConfig(
+                name: "STIG", failuresCountColumn: "stig", ruleCount: nil)],
+            dataDir: data, summaries: [])
+        XCTAssertEqual(BoundedFile.allSizeRefusals.map(\.kind), ["ea-results"])
+    }
+
     /// Monday and Wednesday are read, Tuesday is left out of the history by name in the log, and
     /// nothing says the patch-status snapshot was refused: Wednesday's was read.
     func testTheVelocityHistorySkipsAnOversizedDayWithoutRefusingTheKind() throws {
