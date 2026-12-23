@@ -78,6 +78,52 @@ final class MobileListUnreadableSurfacesTests: XCTestCase {
         XCTAssertEqual(block.omission, "the mobile device list could not be read")
     }
 
+    // MARK: The report's "Left out of this report" list
+
+    /// A template with the mobile section and no catalog counts, which would name the profiles
+    /// file on their own.
+    private func wholeReport() async throws -> String {
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.html")
+        try await ReportEngine.generateHTML(
+            config: ReportConfig(), dataDir: dataDir, outputURL: out,
+            workspace: try WorkspaceID(validating: profile), template: ComplianceTemplate(),
+            locateJamfCLI: { nil }, onLine: { _ in })
+        return try String(contentsOf: out, encoding: .utf8)
+    }
+
+    /// A newest mobile file the report could not read is named in its list of what it left out,
+    /// whether it is a link, a file that may not be opened or one that is no list of rows.
+    func testAMobileFileTheReportCouldNotReadIsNamedAsLeftOut() async throws {
+        let named = [MobileFleetService.deviceKind, "classic-ios-profiles"]
+        for unread in ["link", "denied", "damaged"] {
+            // The older inventory snapshot is rows only, read by another path: only a link is
+            // asked of it here.
+            let kinds = unread == "link"
+                ? named + [MobileFleetService.legacyInventoryKind] : named
+            try? FileManager.default.removeItem(at: dataDir)
+            for kind in kinds {
+                try install(kind, "[]")
+                let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+                let newest = folder.appendingPathComponent("\(kind)_20261102T060000.json")
+                if unread == "link" {
+                    try FileManager.default.createSymbolicLink(
+                        at: newest, withDestinationURL: folder.appendingPathComponent(
+                            "\(kind)_20261101T060000.json"))
+                } else {
+                    try install(kind, unread == "damaged" ? "{" : "[]", stamp: "20261102T060000")
+                }
+                if unread == "denied" {
+                    try FileManager.default.setAttributes(
+                        [.posixPermissions: 0o000], ofItemAtPath: newest.path)
+                }
+            }
+            let report = try await wholeReport()
+            for kind in kinds {
+                XCTAssertTrue(report.contains("\(kind) data — "), "\(unread): \(kind)")
+            }
+        }
+    }
+
     // MARK: Workbook
 
     private func dashboard(_ lines: LineBox = LineBox()) -> CoreDashboard {

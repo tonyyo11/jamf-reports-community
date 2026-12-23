@@ -492,6 +492,10 @@ struct MobileFleetService: Sendable {
         func newest(_ kind: String) -> URL? {
             FileManager.newestJSONFile(in: dir.appendingPathComponent(kind, isDirectory: true))
         }
+        // The pick drops a link; this records one for the report's "Left out" list.
+        for kind in [deviceKind, legacyInventoryKind, "classic-ios-profiles"] {
+            _ = ServerHealth.newestIsPlanted(dataDir: dir, kind: kind)
+        }
         let listURL = newest(deviceKind)
         let candidates = [listURL, newest(legacyInventoryKind)].compactMap { $0 }
         let source = inventorySource(among: candidates, inside: dir)
@@ -723,11 +727,17 @@ struct MobileFleetService: Sendable {
 
     // MARK: - Internals
 
+    /// A file that is there and cannot be read is named in the report's "Left out" list.
+    private static func readNamed(_ url: URL, kind: String) -> Data? {
+        BoundedFile.readNewestSnapshotLogged(
+            url, kind: [kind], inside: url.deletingLastPathComponent().deletingLastPathComponent())
+    }
+
     private static func loadDeviceList(
         from url: URL?, success: inout Bool
     ) -> [MobileDeviceListRow] {
         guard let url else { return [] }
-        guard let data = BoundedFile.readSnapshotLogged(url) else { return [] }
+        guard let data = readNamed(url, kind: deviceKind) else { return [] }
         guard let devices = try? listRows(decoding: data) else {
             BoundedFile.noteOtherRefusal(kind: deviceKind, reason: BoundedFile.notAListReason)
             AppLogger.collect.info(
@@ -744,7 +754,7 @@ struct MobileFleetService: Sendable {
         from url: URL?, success: inout Bool
     ) -> [MobileConfigProfileRow] {
         guard let url else { return [] }
-        guard let data = BoundedFile.readSnapshotLogged(url) else { return [] }
+        guard let data = readNamed(url, kind: "classic-ios-profiles") else { return [] }
         if let profiles = try? JSONDecoder().decode(
             [MobileConfigProfileRow].self, from: data.nullAsEmptyList) {
             AttentionLog.noteReadable(["classic-ios-profiles"])
