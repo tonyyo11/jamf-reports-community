@@ -45,7 +45,7 @@ chmod +x "${work}/stub-release"
 table() {
   local rows="$1"
   shift
-  out="$(JT_BIN="${BIN:-${work}/stub}" JT_ROOT="${work}/root" JT_ROWS_FILE="${rows}" \
+  out="$(JT_BIN="${BIN:-${work}/stub}" JT_ROOT="${ROOT:-${work}/root}" JT_ROWS_FILE="${rows}" \
     zsh "${runner}" --no-build --keep "$@" 2>&1)"
   rc=$?
 }
@@ -142,22 +142,30 @@ row_P() {
 [[ ${rc} == 0 && "${out}" == *"1 passed"* ]]
 check "the binary sees the row's home and none of the caller's environment" $?
 
-# 12. A row's run folder is new, so a report an earlier run left cannot satisfy a row.
-table "$(rows ok2 'jt_row P "passes"
+# 12. A row's run folder is new, so a report an earlier run left cannot satisfy a row: two runs on
+# a parent of their own leave two folders, one each.
+ROOT="${work}/root12" table "$(rows ok2 'jt_row P "passes"
 row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
-first="${out}"
-table "$(rows ok2 'jt_row P "passes"
+first=("${work}"/root12/run.*(N/))
+ROOT="${work}/root12" table "$(rows ok2 'jt_row P "passes"
 row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
-folders=("${work}"/root/run.*(N/))
-((${#folders} >= 3))
-check "each table run gets a folder of its own" $?
+second=("${work}"/root12/run.*(N/))
+((${#first} == 1 && ${#second} == 2 && ${#${(@u)second}} == 2))
+check "each table run makes a new folder of its own" $?
 
-# 13. With no status file the attention reader returns at once instead of reading its input.
+# 13. With no status file the attention reader prints nothing and returns at once instead of
+# reading its input (the pipe stays open for 4 s, so a reader of it takes that long); with one it
+# prints the file. A missing function is a failure here, not a quick return.
 mkdir -p "${work}/ws/automation"
-elapsed="$( (sleep 4) | zsh -c 'source "$1"; WS="$2"; s=$SECONDS; jt_attention_text >/dev/null; print $((SECONDS - s))' \
-  _ "${lib}" "${work}/ws")"
-((elapsed < 2))
-check "the attention reader does not read the terminal when no status file exists" $?
+result="$( (sleep 4) | zsh -c 'source "$1"; WS="$2"
+  (($+functions[jt_attention_text])) || { print "no jt_attention_text"; exit 9 }
+  s=$SECONDS; jt_attention_text; print "rc=$? after $((SECONDS - s))s"' _ "${lib}" "${work}/ws")"
+[[ "${result}" == "rc=0 after "[01]"s" ]]
+check "the attention reader returns at once and prints nothing when no status file exists" $?
+print -r -- '{"items":["an item"]}' >"${work}/ws/automation/a_status.json"
+shown="$(zsh -c 'source "$1"; WS="$2"; jt_attention_text' _ "${lib}" "${work}/ws" </dev/null)"
+[[ "${shown}" == *'"an item"'* ]]
+check "the attention reader prints the status file when there is one" $?
 
 # 14. A binary that ignores JRC_TEST_WORKSPACES_ROOT (a release build) stops the table before any
 # row runs, naming the variable.
