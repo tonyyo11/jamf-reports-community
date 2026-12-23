@@ -85,7 +85,8 @@ final class HeldProtectOnlyTests: XCTestCase {
         let log = try await runTheSchedule()
         XCTAssertTrue(log.contains("[warn] \(profile): this Mac cannot read its record"), log)
         XCTAssertTrue(
-            log.contains("skipped for '\(profile)': This Mac cannot read its record"), log)
+            log.contains("skipped for '\(profile)': profiles.protect is not confirmed: this Mac "
+                + "cannot read its record"), log)
         XCTAssertTrue(log.contains("Confirm it there and the schedule runs again."), log)
         XCTAssertFalse(log.contains("was changed"), "nothing is known to have changed: \(log)")
         XCTAssertFalse(log.contains("Exclude this profile"), log)
@@ -101,7 +102,7 @@ final class HeldProtectOnlyTests: XCTestCase {
 
         try good.write(to: try pinURL())
         let log = try await runTheSchedule()
-        XCTAssertTrue(log.contains("profiles.protect was changed in the shared config.yaml"), log)
+        XCTAssertTrue(log.contains("profiles.protect in the shared config.yaml is not confirmed on this Mac"), log)
         XCTAssertTrue(log.contains("Confirm it there and the schedule runs again."), log)
         XCTAssertFalse(log.contains("Exclude this profile"), log)
         XCTAssertEqual(openCodes, [])
@@ -129,7 +130,7 @@ final class HeldProtectOnlyTests: XCTestCase {
             }
             XCTFail("expected a refusal")
         } catch ReportEngineError.protectNotConfirmed(let reason) {
-            XCTAssertTrue(reason.hasPrefix("This Mac cannot read its record"), reason)
+            XCTAssertTrue(reason.contains("this Mac cannot read its record"), reason)
         }
         let said = lines.withLock { $0 }
         let first = try XCTUnwrap(said.first)
@@ -266,7 +267,7 @@ final class HeldProtectOnlyTests: XCTestCase {
         await Self.assertTheAuditSweepLeavesAlone(profile, "an unreadable record")
         let refusal = try XCTUnwrap(CollectRouter.runRefusal(
             profile: profile, operation: "Collect", config: try ConfigLoader.load(from: configURL)))
-        XCTAssertTrue(refusal.hasPrefix("This Mac cannot read its record"), refusal)
+        XCTAssertTrue(refusal.contains("this Mac cannot read its record"), refusal)
     }
 
     /// A record from before products were kept takes the product from the file as another Mac wrote

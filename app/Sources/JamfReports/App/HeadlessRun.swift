@@ -535,9 +535,9 @@ private func scheduledRunSingleBody(
         let environment = EnvironmentProfiles.resolve(config: routingConfig, workspace: profile)
         let protectOnly = environment.isConfirmedProtectOnly(workspace: profile)
         if environment.isProtectOnly, !protectOnly {
-            let warning = "[warn] profiles.protect for '\(profile)' was changed in the shared "
-                + "config.yaml and is not confirmed on this Mac (Config Doctor); the backup is "
-                + "refused until it is"
+            let warning = "[warn] '\(profile)': "
+                + CollectRouter.protectNotConfirmedReason(environment, profile: profile)
+                + "; the backup is refused until it is"
             print(warning)
             recorder?.record(warning)
         }

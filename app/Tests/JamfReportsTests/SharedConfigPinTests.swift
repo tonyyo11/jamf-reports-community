@@ -565,7 +565,9 @@ final class SharedConfigPinTests: XCTestCase {
             protectCollect: { name, _, _, _ in protectRuns.add(name); return ["protect-alerts"] },
             onLine: { lines.add($0.text) })
         XCTAssertTrue(protectRuns.all.isEmpty)
-        XCTAssertTrue(lines.all.contains { $0.hasPrefix("[skip] protect: protect.profile changed") })
+        XCTAssertTrue(lines.all.contains {
+            $0.hasPrefix("[skip] protect: protect.profile in the shared config.yaml is not confirmed")
+        }, "\(lines.all)")
         XCTAssertFalse(lines.all.contains { $0.contains("[partial]") })
         XCTAssertFalse(SharedConfigPin.protectAllowed(
             profile: profile, name: "someone-elses", appSupport: appSupport))
@@ -601,7 +603,7 @@ final class SharedConfigPinTests: XCTestCase {
             onLine: { lines.add($0.text) })
         XCTAssertTrue(protectRuns.all.isEmpty)
         XCTAssertTrue(lines.all.contains {
-            $0.hasPrefix("[skip] protect: profiles.protect changed")
+            $0.hasPrefix("[skip] protect: profiles.protect in the shared config.yaml is not confirmed")
         }, "\(lines.all)")
     }
 
@@ -1263,7 +1265,7 @@ final class SharedConfigPinTests: XCTestCase {
         let dir = WorkspacePaths.reportsDir(for: profile, onLine: { lines.add($0.text) })
         XCTAssertEqual(dir?.lastPathComponent, WorkspacePaths.generatedReportsDirName)
         let line = try XCTUnwrap(lines.all.first)
-        XCTAssertTrue(line.contains("changed in the shared config.yaml, not confirmed on this Mac"),
+        XCTAssertTrue(line.contains("in the shared config.yaml is not confirmed on this Mac"),
                       line)
         XCTAssertFalse(line.contains("is not true"), line)
     }

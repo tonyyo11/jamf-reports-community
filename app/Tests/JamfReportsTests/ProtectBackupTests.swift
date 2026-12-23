@@ -83,7 +83,7 @@ final class ProtectBackupTests: XCTestCase {
         guard case .skip(let drift) = ProtectBackup.plan(
             config: config, workspaceProfile: "ws",
             pinAllows: { _ in false }, sharedStorage: { nil }) else { return XCTFail("drift") }
-        XCTAssertTrue(drift.contains("protect.profile changed"), drift)
+        XCTAssertTrue(drift.contains("protect.profile in the shared config.yaml is not confirmed"), drift)
 
         guard case .skip(let shared) = ProtectBackup.plan(
             config: config, workspaceProfile: "ws",
@@ -496,7 +496,7 @@ final class ProtectBackupTests: XCTestCase {
         XCTAssertEqual(calls.count, 1, "protect backup must not run: \(calls)")
         let warns = lines.texts.filter { $0.hasPrefix("[warn] Jamf Protect not backed up") }
         XCTAssertEqual(warns.count, 1, "\(lines.texts)")
-        XCTAssertTrue(warns[0].contains("protect.profile changed"), warns[0])
+        XCTAssertTrue(warns[0].contains("protect.profile in the shared config.yaml is not confirmed"), warns[0])
         let manifest = try ctx.manifest(of: try ctx.onlyBackup())
         let result = try XCTUnwrap(BackupProductResult.protect(inManifest: manifest))
         XCTAssertEqual(result.state, .skipped)

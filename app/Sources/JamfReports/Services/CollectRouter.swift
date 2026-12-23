@@ -654,8 +654,10 @@ enum CollectRouter {
         guard SharedConfigPin.protectAllowed(
             profile: profile, name: environment.protect ?? "") else {
             onLine(.init(timestamp: Date(), level: .info,
-                         text: "[skip] protect: \(environment.protectKey) changed in the shared "
-                            + "config.yaml and is not confirmed on this Mac — Protect not collected"))
+                         text: "[skip] protect: "
+                            + SharedConfigPin.notConfirmedText(
+                                environment.protectKey, profile: profile)
+                            + " — Protect not collected"))
             return []
         }
         guard disposition == .collected else {
@@ -714,7 +716,8 @@ enum CollectRouter {
         guard SharedConfigPin.securityCloudAllowed(profile: profile, name: login) else {
             onLine(.init(timestamp: Date(), level: .info,
                          text: "[skip] Jamf Security Cloud not collected: "
-                            + securityCloudNotConfirmedReason))
+                            + SharedConfigPin.notConfirmedText(
+                                securityCloudKey, profile: profile)))
             return []
         }
         guard disposition == .collected else {
@@ -827,21 +830,15 @@ enum CollectRouter {
         return answer.product == .school ? .school : .jamfPro
     }
 
-    static let securityCloudNotConfirmedReason =
-        "profiles.security_cloud changed in the shared config.yaml and is not confirmed on this Mac"
+    static let securityCloudKey = "profiles.security_cloud"
 
-    /// Why the Protect login of a pinned workspace is not used. With a record that cannot be
-    /// read nobody knows of a change, so none is claimed.
+    /// Why the Protect login of a pinned workspace is not used, with where to confirm it.
     static func protectNotConfirmedReason(
         _ environment: EnvironmentProfiles, profile: String,
         appSupport: URL = AppSupport.directory()
     ) -> String {
-        if SharedConfigPin.isUnreadable(profile: profile, appSupport: appSupport) {
-            return "This Mac cannot read its record of the shared settings it accepted, so "
-                + "\(environment.protectKey) is awaiting confirmation on this Mac (Config Doctor)"
-        }
-        return "\(environment.protectKey) was changed in the shared config.yaml and is awaiting "
-            + "confirmation on this Mac (Config Doctor)"
+        SharedConfigPin.notConfirmedText(
+            environment.protectKey, profile: profile, appSupport: appSupport) + " (Config Doctor)"
     }
 
     /// For an entry point that refuses a run before its record opens: lists a pin that cannot be

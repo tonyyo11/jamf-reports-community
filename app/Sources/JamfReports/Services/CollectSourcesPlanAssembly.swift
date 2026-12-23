@@ -65,7 +65,8 @@ enum CollectSourcesPlanAssembly {
             SharedConfigPin.securityCloudAllowed(
                 profile: profile, name: name, appSupport: appSupport)
                 ? authResolver(name)?.securityCloudRefusal(profile: name)
-                : CollectRouter.securityCloudNotConfirmedReason
+                : SharedConfigPin.notConfirmedText(
+                    CollectRouter.securityCloudKey, profile: profile, appSupport: appSupport)
         }
         inputs.staleDays = config?.thresholds?.resolvedStaleDays ?? 30
         inputs.installedVersion = installedVersion

@@ -83,6 +83,143 @@ final class SharedConfigPinUnreadableAlertTests: XCTestCase {
             SharedConfigPin.Key.allCases.count)
     }
 
+    /// Every message about a setting that is not used says that it is not confirmed, and when this
+    /// Mac's record cannot be read it says that. None claims a change nobody saw.
+    func testNoMessageClaimsAChangeWhenTheRecordCannotBeRead() async throws {
+        support = AppSupport.directory()
+        func text(_ name: String) -> String {
+            """
+            shared_workspace:
+              enabled: true
+            output:
+              output_dir: \(name)
+              allow_absolute_paths: \(name == "first")
+            profiles:
+              jamf_pro: \(workspaceName)
+              protect: \(name)-protect
+              platform: \(name)-platform
+              security_cloud: \(name)-cloud
+            """
+        }
+        func messages() async throws -> [String: String] {
+            let config = try ConfigLoader.load(from: self.config)
+            let environment = EnvironmentProfiles.resolve(config: config, workspace: workspaceName)
+            let workspace = self.config.deletingLastPathComponent()
+            var found: [String: String] = [:]
+            if case .unavailable(let why) = ReportEngine.platformRoute(
+                environment: environment, workspace: try WorkspaceID(validating: workspaceName)) {
+                found["platform"] = why.reason
+            }
+            let rows = CollectSourcesPlanAssembly.build(
+                profile: workspaceName, config: config, installedVersion: nil, skipExpensive: false,
+                authResolver: { _ in nil }, advisoryCauses: { _ in [:] }, fleetState: { .unknown }
+            ).plan.sources
+            found["protect row"] = rows.first { $0.product == .protect }?.skipReason
+            found["security row"] = rows.first { $0.product == .securityCloud }?.skipReason
+            let lines = Lines()
+            try await CollectRouter.run(
+                workspace: try WorkspaceID(validating: workspaceName), config: config, now: .testNoon,
+                proCollect: { _, _, _, _, _, _, _ in .collected },
+                protectCollect: { _, _, _, _ in XCTFail("no send"); return [] },
+                securityCollect: { _, _, _, _ in XCTFail("no send"); return [] },
+                resolved: { _ in nil },
+                gate: { _, _, _, _, _, _ in .proceed(holdsClaim: false, coordinating: false) },
+                onLine: { lines.append($0) })
+            found["protect skip"] = lines.texts.first { $0.hasPrefix("[skip] protect:") }
+            found["security skip"] = lines.texts.first {
+                $0.hasPrefix("[skip] Jamf Security Cloud not collected")
+            }
+            let backup = Lines()
+            _ = try await CLIBridge().backup(
+                profile: workspaceName, label: nil,
+                _testExecutable: URL(fileURLWithPath: "/usr/bin/false"),
+                resolved: { _ in nil }) { backup.append($0) }
+            found["protect backup"] = backup.texts.first {
+                $0.contains("Jamf Protect not backed up")
+            }
+            found["folder log"] = WorkspacePaths.refusal(
+                of: WorkspacePaths.PathError.disallowedAbsolutePath(URL(fileURLWithPath: "/Shared")),
+                workspace: workspace)
+            found["export note"] = SharedConfigPin.outputFolderNote(
+                profile: workspaceName,
+                folder: workspace.appendingPathComponent(WorkspacePaths.generatedReportsDirName))
+            return found
+        }
+        try writeConfig(text("first"))
+        _ = SharedConfigPin.check(profile: workspaceName, appSupport: support)
+        XCTAssertNotNil(SharedConfigPin.load(profile: workspaceName, appSupport: support))
+        try writeConfig(text("second"))
+        let changed = try await messages()
+        XCTAssertEqual(changed.count, 8, "\(changed)")
+        for (what, said) in changed {
+            XCTAssertTrue(said.contains("not confirmed on this Mac"), "\(what): \(said)")
+        }
+        try damageThePin()
+        let unread = try await messages()
+        XCTAssertEqual(unread.keys.sorted(), changed.keys.sorted())
+        for (what, said) in unread {
+            XCTAssertFalse(said.contains("changed"), "\(what): \(said)")
+            XCTAssertTrue(said.contains("cannot read its record"), "\(what): \(said)")
+        }
+    }
+
+    /// The Protect backup's skip and its run-log line, through the plan.
+    func testAProtectBackupIsSkippedForTheRecordNotAChange() throws {
+        for unread in [true, false] {
+            let plan = ProtectBackup.plan(
+                config: try ConfigLoader.loadFromString("profiles:\n  jamf_pro: ws\n  protect: p\n"),
+                workspaceProfile: "ws", pinAllows: { _ in false }, recordUnreadable: { unread },
+                sharedStorage: { nil })
+            guard case .skip(let reason) = plan else { return XCTFail("\(plan)") }
+            XCTAssertEqual(reason.contains("cannot read its record"), unread, reason)
+            XCTAssertEqual(reason.contains("in the shared config.yaml"), !unread, reason)
+        }
+    }
+
+    /// Config Doctor is where every other message sends a person, so its row says it too.
+    func testTheDoctorSaysTheRecordCannotBeReadAndNotThatAPeerEditedIt() throws {
+        try pinTheWorkspace()
+        try damageThePin()
+        let rows = ConfigDoctorService.sharedConfigRows(profile: workspaceName, appSupport: support)
+        let row = try XCTUnwrap(rows.first { $0.id == "shared_config.drift" })
+        XCTAssertEqual(
+            row.title, "This Mac cannot read its record of the shared settings it accepted")
+        XCTAssertEqual(row.hint, ConfigDoctorService.pinUnreadableHint)
+        XCTAssertNotNil(row.action, "one Confirm all, which replaces the record")
+
+        try writeConfig("profiles:\n  jamf_pro: \(workspaceName)\n  protect: other\n")
+        try FileManager.default.removeItem(at: try pinURL())
+        try pinTheWorkspace()
+        try writeConfig("profiles:\n  jamf_pro: \(workspaceName)\n  protect: another\n")
+        let changed = ConfigDoctorService.sharedConfigRows(
+            profile: workspaceName, appSupport: support)
+        XCTAssertEqual(
+            changed.first { $0.id == "shared_config.drift" }?.title,
+            "Shared config changed since this Mac pinned it")
+    }
+
+    /// A new message about a held setting goes through `SharedConfigPin.notConfirmedText`; the
+    /// files here ask whether the record can be read, or speak of a change they saw.
+    func testOnlyKnownFilesSayASettingChanged() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports")
+        let files = try XCTUnwrap(
+            FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+        var found: Set<String> = []
+        for case let file as URL in files where file.pathExtension == "swift" {
+            let code = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+                .joined(separator: "\n")
+                .replacing(/"\s*\+\s*"/, with: "")  // a sentence split over two lines
+            if code.contains("changed in the shared") {
+                found.insert(file.lastPathComponent)
+            }
+        }
+        XCTAssertEqual(
+            found, ["SharedConfigPin.swift", "SourceTimingService.swift"])
+    }
+
     /// One line a run, that says what is true: nothing changed, the record cannot be read.
     func testAnUnreadablePinIsSaidOnceInTheRunLog() async throws {
         try pinTheWorkspace()
