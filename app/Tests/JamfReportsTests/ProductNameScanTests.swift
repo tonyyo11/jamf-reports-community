@@ -74,16 +74,20 @@ final class ProductNameScanTests: XCTestCase {
         XCTAssertEqual(ProductName.userAgent, "JamfReports")
     }
 
-    /// `build-app.sh` writes the name the Finder and the menu bar show; CI never runs it, so a
-    /// renamed constant with an old plist would ship a bundle that disagrees with the app.
+    /// The build scripts write the names the Finder, the menu bar and the installer show; CI
+    /// never runs them, so a renamed constant with an old script would ship a disagreeing bundle.
     func testBundleNameMatchesProductName() throws {
-        let script = Self.sources.deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("build-app.sh")
-        let text = try String(contentsOf: script, encoding: .utf8)
-        let names = AppVersionDriftTests.captures(
-            #"<key>CFBundleName</key>\s*<string>([^<]+)</string>"#, in: text)
-        XCTAssertEqual(names, [ProductName.display],
-                       "build-app.sh CFBundleName and ProductName.display must be the same name")
+        let app = Self.sources.deletingLastPathComponent().deletingLastPathComponent()
+        let sites = [
+            ("build-app.sh", #"<key>CFBundleName</key>\s*<string>([^<]+)</string>"#),
+            ("build-app.sh", #"<key>CFBundleDisplayName</key>\s*<string>([^<]+)</string>"#),
+            ("build-pkg.sh", #"<title>([^<]+)</title>"#),
+        ]
+        for (script, pattern) in sites {
+            let text = try String(contentsOf: app.appendingPathComponent(script), encoding: .utf8)
+            XCTAssertEqual(AppVersionDriftTests.captures(pattern, in: text), [ProductName.display],
+                           "\(script) \(pattern) and ProductName.display must be the same name")
+        }
     }
 
     /// The catalog holds `%@` where the name goes. The one key that names a past release

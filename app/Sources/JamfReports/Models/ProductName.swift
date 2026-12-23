@@ -13,7 +13,7 @@ enum ProductName {
     static let token = display.replacingOccurrences(of: " ", with: "")
 
     /// What the app sends as its User-Agent. An identifier on the wire, not the display name: it
-    /// stays as it is through 3.0 (docs/superpowers/specs/2026-12-22-rename.md, Q3), so a rename
+    /// stays as it is through 3.0 (the rename spec, Q3), so a rename
     /// of `display` does not change it.
     static let userAgent = "JamfReports"
 }

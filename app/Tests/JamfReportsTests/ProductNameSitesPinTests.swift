@@ -6,9 +6,9 @@ import ZIPFoundation
 // MARK: - ProductNameSitesPinTests
 //
 // What the product's name looks like in generated files, webhook cards and request headers,
-// pinned at today's value. The name is moving onto one constant (docs/superpowers/specs/
-// 2026-12-22-rename.md, N1) and later changes value (N2); these assertions pass before and
-// after the move, so the later change shows as an expectation diff here.
+// pinned at today's value. The name is moving onto one constant (the rename spec, N1) and later
+// changes value (N2); these assertions pass before and after the move, so the later change shows
+// as an expectation diff here.
 //
 // Not pinned: the crash-log header (`AppLogger.write` is private and writes under the real home
 // folder) and the User-Agent in `JamfCLIInstaller` (private network calls).
