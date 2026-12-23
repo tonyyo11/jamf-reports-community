@@ -533,8 +533,18 @@ private struct EDRAgentPickerRow: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
 
+    /// Each agent once, as the Overview and Trends count them: an entry that is another spelling
+    /// of an agent listed before it (a space around it, another case) is not a second agent.
+    private var agents: [String] {
+        var seen = Set<String>()
+        return names.filter {
+            let key = SecurityScoreInputs.agentKey($0).lowercased()
+            return !key.isEmpty && seen.insert(key).inserted
+        }
+    }
+
     var body: some View {
-        if names.count > 1 {
+        if agents.count > 1 {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Agent the EDR card shows")
@@ -548,7 +558,7 @@ private struct EDRAgentPickerRow: View {
                 let labels = MetricLabelInputs.agentLabels(
                     edrAgentName: workspace.edrAgentName, agentNames: names)
                 Picker("Agent the EDR card shows", selection: binding) {
-                    ForEach(names, id: \.self) {
+                    ForEach(agents, id: \.self) {
                         Text(labels[$0] ?? ConfigSchema.displayText($0)).tag(Optional($0))
                     }
                 }

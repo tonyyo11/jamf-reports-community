@@ -1778,10 +1778,24 @@ struct MetricLabelInputs: Equatable, Sendable {
 
     /// One label per agent name, the EDR agent numbered first and the others in config order, so
     /// two long names that read alike once cut stay apart and every place that lists agents
-    /// (the metric labels, the EDR picker) numbers the same agent the same way.
+    /// (the metric labels, the EDR picker) numbers the same agent the same way. A name that is
+    /// another spelling of an agent already listed (a space around it, another case) is that
+    /// agent, as `WorkspaceStore.agentMetrics` counts it: it takes the agent's label and no
+    /// number of its own, whichever list a caller hands over.
     static func agentLabels(edrAgentName: String?, agentNames: [String]) -> [String: String] {
-        ConfigSchema.distinctDisplayTexts(
-            [edrAgentName].compactMap { $0 }.filter { !$0.isEmpty } + agentNames)
+        let names = [edrAgentName].compactMap { $0 } + agentNames
+        func key(_ name: String) -> String { SecurityScoreInputs.agentKey(name).lowercased() }
+        var firstOfKey: [String: String] = [:]
+        var agents: [String] = []
+        for name in names where !key(name).isEmpty && firstOfKey[key(name)] == nil {
+            firstOfKey[key(name)] = name
+            agents.append(name)
+        }
+        let numbered = ConfigSchema.distinctDisplayTexts(agents)
+        return Dictionary(
+            names.compactMap { name in
+                firstOfKey[key(name)].flatMap { numbered[$0] }.map { (name, $0) }
+            }, uniquingKeysWith: { first, _ in first })
     }
 }
 

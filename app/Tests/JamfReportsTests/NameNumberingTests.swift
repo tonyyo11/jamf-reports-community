@@ -62,6 +62,21 @@ final class NameNumberingTests: XCTestCase {
         XCTAssertEqual(cards.map(\.displayName), [cut, "\(cut) (2)"])
     }
 
+    /// `agentMetrics` counts an agent once whatever the space or case around its name, so the EDR
+    /// picker, which lists every entry config.yaml has, numbers from the same list: another
+    /// spelling of an agent takes that agent's label and no number of its own.
+    func testAnotherSpellingOfAnAgentTakesNoNumberInThePicker() {
+        let trends = MetricLabelInputs.agentLabels(edrAgentName: first, agentNames: [second])
+        XCTAssertEqual(trends[second], "\(cut) (2)")
+        for spelling in ["\(first) ", " \(first)", first.lowercased()] {
+            let picker = MetricLabelInputs.agentLabels(
+                edrAgentName: first, agentNames: [first, spelling, second])
+            XCTAssertEqual(picker[first], trends[first], spelling)
+            XCTAssertEqual(picker[spelling], trends[first], "the same agent: \(spelling)")
+            XCTAssertEqual(picker[second], trends[second], "\(spelling) took a number")
+        }
+    }
+
     /// The scored and the unscored factors of one score are listed on one screen, so they share
     /// one numbering: a name is not plain in one list and "(2)" in the other.
     func testAScoreNumbersItsScoredAndUnscoredFactorsTogether() {
