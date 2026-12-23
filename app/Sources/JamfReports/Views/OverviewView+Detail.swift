@@ -599,7 +599,7 @@ extension OverviewView {
             edrAgentName: workspace.edrAgentName, complianceIsProxy: complianceIsProxy,
             summaries: trendStore.filteredSummaries, configured: workspace.configState.staleRule,
             demoMode: workspace.demoMode,
-            agentNames: workspace.agentMetrics.compactMap(\.agentName))
+            agentNames: workspace.configuredAgentNames)
     }
 
     /// The label inputs name the rule the newest day was counted under, as the tile's own title

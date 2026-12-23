@@ -95,7 +95,7 @@ struct TrendsView: View {
             edrAgentName: workspaceStore.edrAgentName,
             complianceIsProxy: complianceIsProxy,
             staleDays: workspaceStore.configState.staleRule.days,
-            agentNames: workspaceStore.agentMetrics.compactMap(\.agentName))
+            agentNames: workspaceStore.configuredAgentNames)
     }
 
     /// The hero chart's values for the shown metric and range: the demo workspace's series in
@@ -132,6 +132,7 @@ struct TrendsView: View {
             opensSummariesFolder: !workspaceStore.demoMode,
             openSummariesFolder: { openSummariesFolder() },
             baselineNames: workspaceStore.demoMode ? [] : trendStore.mscpBaselineNames,
+            configuredBaselineNames: trendStore.configuredBaselineNames,
             selectedBaseline: trendStore.primaryMSCPBaseline,
             selectBaseline: { trendStore.selectMSCPBaseline($0) })
     }

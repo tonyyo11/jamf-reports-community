@@ -164,9 +164,11 @@ struct ScoreFactorsCard: View {
     var body: some View {
         let factors = listed
         let options = addOptions(factors)
-        // One numbering for the rows and the menu: an agent is not "X" in one and "X (2)" in the
-        // other.
-        let targets = SecurityScoreFactor.targetLabels(factors + options)
+        // One numbering for the rows, the menu and the picker below: from the configured lists, so
+        // an agent is not "X" in one and "X (2)" in another.
+        let targets = SecurityScoreFactor.targetLabels(
+            factors + options,
+            configured: ConfiguredNames(agents: agentNames, baselines: snapshot.baselines))
         return Card(padding: 18) {
             VStack(alignment: .leading, spacing: 12) {
                 ScoreFactorsHeader(
@@ -575,8 +577,7 @@ private struct EDRAgentPickerRow: View {
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
                 Spacer()
-                let labels = MetricLabelInputs.agentLabels(
-                    edrAgentName: workspace.edrAgentName, agentNames: names)
+                let labels = MetricLabelInputs.agentLabels(agentNames: names)
                 Picker("Agent the EDR card shows", selection: binding) {
                     ForEach(agents, id: \.self) {
                         Text(labels[$0] ?? ConfigSchema.displayText($0)).tag(Optional($0))

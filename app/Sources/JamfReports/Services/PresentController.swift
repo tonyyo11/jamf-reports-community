@@ -270,7 +270,7 @@ extension PresentSettings {
                 benchmarkLabel: workspace.complianceBenchmarkLabel,
                 edrAgentName: workspace.edrAgentName, complianceIsProxy: false,
                 staleDays: workspace.configState.staleRule.days,
-                agentNames: workspace.agentMetrics.compactMap(\.agentName)),
+                agentNames: workspace.configuredAgentNames),
             story: workspace.chartStory, staleRule: workspace.configState.staleRule,
             percentFormat: workspace.percentFormat,
             aiSupported: ModelAvailability.platformSupported,
