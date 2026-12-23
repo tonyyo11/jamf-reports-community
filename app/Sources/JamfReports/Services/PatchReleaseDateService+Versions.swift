@@ -79,12 +79,13 @@ extension PatchReleaseDateService {
     }
 
     /// One sidecar. Each row decodes on its own, so one odd row costs that row, not the file.
-    static func versionDates(at url: URL) -> VersionDatesRead {
+    /// `record` is false for a file behind the newest, so its size is not the kind's refusal.
+    static func versionDates(at url: URL, record: Bool = true) -> VersionDatesRead {
         let name = ConfigSchema.displayText(url.lastPathComponent)
         guard let stamp = snapshotStamp(of: url) else {
             return .unreadable("\(name) has no snapshot stamp")
         }
-        guard let data = BoundedFile.readSnapshotLogged(url) else {
+        guard let data = BoundedFile.readSnapshotLogged(url, record: record) else {
             return .unreadable("\(name) could not be read")
         }
         guard let rows = LenientElement<PatchVersionDate>.rows(in: data) else {
@@ -108,7 +109,7 @@ extension PatchReleaseDateService {
         let newest = versionDates(at: last.url)
         guard case .unreadable = newest else { return (newest, newest) }
         for file in files.dropLast().reversed() {
-            let read = versionDates(at: file.url)
+            let read = versionDates(at: file.url, record: false)
             if case .rows = read { return (newest, read) }
         }
         return (newest, newest)

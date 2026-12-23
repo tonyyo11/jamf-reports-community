@@ -18,7 +18,11 @@ final class ProtectReadStatePinTests: XCTestCase {
         let dir = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             .appendingPathComponent("JRC-ProtectPin-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        // The refusal record is process-wide: leave none for a later class.
+        addTeardownBlock {
+            BoundedFile.resetSizeRefusals()
+            try? FileManager.default.removeItem(at: dir)
+        }
         return dir
     }
 

@@ -51,7 +51,7 @@ enum SnapshotReadScanBaselines {
         "Services/MobileFleetService.swift": 8,
         "Services/OverviewLiveData.swift": 1,
         "Services/PatchReleaseDateService+Versions.swift": 2,
-        "Services/PatchReleaseDateService.swift": 3,
+        "Services/PatchReleaseDateService.swift": 1,
         "Services/PatchStatusService.swift": 5,
         "Services/PolicyHealthService.swift": 6,
         "Services/PresentController.swift": 1,

@@ -4233,46 +4233,91 @@ struct CoreDashboard: Sendable {
         return FileManager.snapshotDate(of: url, now: now)
     }
 
-    /// The newest file of `names` is there but a read refused it. A sheet fed by a scan says so
-    /// rather than leaving the tab out, which reads as a scan nobody collected.
+    /// The newest file of `names` is there but a read refused it, or a kind folder of `names` is
+    /// a link, a plain file or cannot be listed (the picker then picks nothing). A sheet fed by a
+    /// scan says so rather than leaving the tab out, which reads as a scan nobody collected.
     func newestSnapshotUnreadable(names: [String]) -> Bool {
         // The file this run picked, not a fresh listing: a newer file landing since would hide
         // the one that failed.
-        guard let url = snapshotData.urls.withLock({ $0[names] }) else { return false }
+        guard let url = snapshotData.urls.withLock({ $0[names] }) else {
+            return names.contains {
+                FileManager.isUnreadableSnapshotFolder(
+                    dataDir.appendingPathComponent($0, isDirectory: true))
+            }
+        }
         return snapshotData.failed.withLock { $0.contains(url) }
+    }
+
+    /// The day of the file this run read for `names` (its memoized pick); nil when it read none,
+    /// or its read failed, so a caller that hands the rows on never dates them by a file it did
+    /// not read.
+    func newestSnapshotDay(names: [String]) -> Date? {
+        guard let url = snapshotData.urls.withLock({ $0[names] }),
+              !snapshotData.failed.withLock({ $0.contains(url) }) else { return nil }
+        return FileManager.snapshotDate(of: url, now: now)
     }
 
     /// Every JSON file under `dataDir` that could be the snapshot of one of `names`: the
     /// kind's own directory, and flat `<name>_*.json` files beside it. The one listing the
     /// workbook, the HTML report and the daily summary choose a snapshot from.
     static func snapshotCandidates(names: [String], dataDir: URL) -> [URL] {
+        snapshotListing(names: names, dataDir: dataDir).candidates
+    }
+
+    /// `snapshotCandidates`, and the spellings whose folder is there and cannot be used: a link,
+    /// a plain file, or one that cannot be listed. A folder that is not there is not one.
+    private static func snapshotListing(
+        names: [String], dataDir: URL
+    ) -> (candidates: [URL], unusable: [String]) {
         var candidates: [URL] = []
+        var unusable: [String] = []
         let fm = FileManager.default
         // The data folder is listed once, not once per spelling.
         let flat = fm.fileExists(atPath: dataDir.path)
             ? (try? fm.contentsOfDirectory(
                 at: dataDir,
                 includingPropertiesForKeys: [.contentModificationDateKey],
-                options: [.skipsHiddenFiles]))?.filter { $0.pathExtension == "json" } ?? []
+                options: [.skipsHiddenFiles]))?
+            .filter { $0.pathExtension.lowercased() == "json" } ?? []
             : []
         for name in names {
             let subdir = dataDir.appendingPathComponent(name, isDirectory: true)
             if let files = FileManager.snapshotFolderEntries(in: subdir) {
-                candidates.append(contentsOf: files.filter { $0.pathExtension == "json" })
+                candidates.append(
+                    contentsOf: files.filter { $0.pathExtension.lowercased() == "json" })
+            } else if FileManager.kindFolderProblem(subdir) != nil {
+                unusable.append(name)
             }
             candidates.append(contentsOf: flat.filter { $0.lastPathComponent.hasPrefix(name + "_") })
         }
         // `computers_list_<stamp>.json` carries the prefix of `computers_` and of `computers_list_`.
         var seen = Set<URL>()
-        return candidates.filter { seen.insert($0).inserted }
+        return (candidates.filter { seen.insert($0).inserted }, unusable)
     }
 
     /// The newest snapshot of `names` by the one ordering rule (filename stamp first, manifest
     /// and sync-conflict copies excluded), across every spelling and both layouts. An empty
     /// newest file is the answer: no reader skips it for an older one, so the workbook, the HTML
     /// report and the daily summary never read two different days of one report.
+    ///
+    /// A kind folder that is a link, a plain file or cannot be listed hides its files: nothing
+    /// else stands in for it, neither an older flat file nor another spelling's file. The pick is
+    /// nil and the kind is refused by name, so a section says it was not read, not that nothing
+    /// was collected.
     static func newestSnapshot(names: [String], dataDir: URL) -> URL? {
-        FileManager.newestSnapshot(among: snapshotCandidates(names: names, dataDir: dataDir))
+        let listing = snapshotListing(names: names, dataDir: dataDir)
+        for name in listing.unusable {
+            let isNew = BoundedFile.noteOtherRefusal(
+                kind: name, reason: "its folder is a link, a plain file or cannot be listed")
+            if isNew {
+                AppLogger.event(
+                    .collect, .error,
+                    "\(name): the snapshot folder is a link, a plain file or cannot be listed, "
+                        + "so no snapshot of it is read")
+            }
+        }
+        guard listing.unusable.isEmpty else { return nil }
+        return FileManager.newestSnapshot(among: listing.candidates)
     }
 
     /// The newest `device-compliance` snapshot, whichever spelling it is saved under.

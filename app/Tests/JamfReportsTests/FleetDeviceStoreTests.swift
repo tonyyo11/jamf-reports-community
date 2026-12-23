@@ -759,6 +759,36 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertFalse(judged.noPrestageUnavailable)
     }
 
+    /// A net that judged nothing is "not available" too, not "no Mac without a prestage": with
+    /// the Mac inventory unread, or no prestage scope collected, the net answers nothing. The
+    /// same workspace with both read is judged and available.
+    func testANetThatDidNotJudgeIsUnavailableNotEmpty() async throws {
+        let ade = ReportEngine.adeDevicesKind
+        let stamp = GoldenFleetClock.stamp(Date().addingTimeInterval(-60))
+        let stamps = EnrollmentSafetyNet.Stamps(devices: nil, scope: nil, computers: nil)
+        let cases: [(computers: String, prestageScope: Bool, available: Bool)] = [
+            (#"{"truncated"#, true, false),
+            (#"[{"id":"1","name":"A","serial":"S1"}]"#, false, false),
+            (#"[{"id":"1","name":"A","serial":"S1"}]"#, true, true)]
+        for item in cases {
+            let profile = "fleetnojudge"
+            let write = try makeWorkspace(profile, computers: nil)
+            try write(#"{"instances":1,"rows":[]}"#, ade, stamp)
+            try write(item.computers, "computers", stamp)
+            if item.prestageScope {
+                try write(#"{"serialsByPrestageId":{}}"#, ReportEngine.prestageScopeKind, stamp)
+            }
+            try SiteScopeRecord(scope: .notApplicable, collectedAt: Date(), profile: "p")
+                .save(stateDir: WorkspacePaths.dataDir(for: profile)
+                    .appendingPathComponent("state", isDirectory: true))
+            let store = FleetDeviceStore()
+            await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+            let inputs = await store.resolve(DeviceQuery(predicates: [.noPrestage(stamps)]))
+            XCTAssertEqual(inputs.noPrestageUnavailable, !item.available, "\(item)")
+            XCTAssertEqual(inputs.noPrestageKeys, [], "\(item)")
+        }
+    }
+
     /// A change link with no comparison to run says it could not be read, not "no Macs".
     func testAChangeFilterWithNoResolverIsUnreadableNotEmpty() async {
         let store = FleetDeviceStore()

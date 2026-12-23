@@ -1193,7 +1193,9 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     }
 
     private nonisolated static func decodePatchRows(at url: URL, inside root: URL) -> [PatchStatusRow]? {
-        guard let data = BoundedFile.readLogged(url, inside: root, category: .report) else {
+        guard let data = BoundedFile.readLogged(
+            url, inside: root, category: .report, record: false)
+        else {
             return nil
         }
         return try? JSONDecoder().decode([PatchStatusRow].self, from: data.nullAsEmptyList)

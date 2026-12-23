@@ -91,6 +91,9 @@ final class FleetDeviceStore {
         /// The per-Mac section snapshots the management findings join to `macRecords`.
         var macSections = MacSectionFacts.empty
         var macCollected: Date?
+        /// The day of the `computers` snapshot `macRecords` was read from, which the enrollment
+        /// safety net judges the inventory by; `macCollected` is the newest of every source.
+        var computersDate: Date?
         var patchCollected = false
         var mobile: [FleetDevice] = []
         var mobileFindings: [String: Set<MobileFinding>] = [:]
@@ -318,7 +321,8 @@ final class FleetDeviceStore {
             case .noPrestage:
                 inputs.noPrestageKeys = inputs.noPrestageKeys ?? []
                 guard let source = facts?.source,
-                      let keys = await Self.noPrestageSerialKeys(source: source, records: records)
+                      let keys = await Self.noPrestageSerialKeys(
+                        source: source, records: records, day: facts?.computersDate)
                 else {
                     inputs.noPrestageUnavailable = true
                     continue
@@ -340,9 +344,10 @@ final class FleetDeviceStore {
     }
 
     /// The no-prestage set from today's safety net, off the main actor; nil when the net cannot
-    /// be loaded, which is not the same as no Mac without a prestage.
+    /// be loaded or did not judge the section or the prestage rule (a list, an inventory or a
+    /// scope it could not read), which is not the same as no Mac without a prestage.
     private static func noPrestageSerialKeys(
-        source: Source, records: [DeviceInventoryRecord]
+        source: Source, records: [DeviceInventoryRecord], day: Date?
     ) async -> Set<String>? {
         let profile = source.workspace
         let demo = source.demoMode
@@ -350,10 +355,11 @@ final class FleetDeviceStore {
             if demo { return DemoData.safetyNet }
             guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return nil }
             return EnrollmentSafetyNet.load(
-                dataDir: dataDir, records: records,
+                dataDir: dataDir, inventory: .init(records: records, day: day),
                 maxCacheAgeHours: configuredMaxCacheAgeHours(workspace: profile))
         }.value
-        return net?.noPrestageKeys
+        guard let net, net.section == .judged, net.noPrestage == .judged else { return nil }
+        return net.noPrestageKeys
     }
 
     // MARK: - Reading
@@ -504,6 +510,7 @@ final class FleetDeviceStore {
         facts.macRecords = inventory.devices
         facts.unmanagedKeys = inventory.keys
         facts.macCollected = inventory.generatedDate
+        facts.computersDate = inventory.computersDate
         facts.patchCollected = patchCollected
         if !patchCollected { facts.notCollected[.patchFailures] = .neverCollected }
         let macs = inventory.unreadable

@@ -934,19 +934,20 @@ struct HtmlReport: Sendable {
     // MARK: - Data helpers
 
     /// Load the newest JSON file for any of the given kind names from `dataDir`.
-    /// Returns an empty array if no file is found or it cannot be parsed.
+    /// Returns an empty array if no file is found or it cannot be parsed. A file that is cut off
+    /// or is not a list is recorded as a refused one is (`null` is the empty answer of a list some
+    /// kinds print that way), so the section that leaves it out says it was not read.
     func loadJSONList(kinds: [String]) -> [[String: Any]] {
         for kind in kinds {
-            if let result = loadJSON(kind: kind) as? [[String: Any]], !result.isEmpty {
-                return result
+            guard let data = loadJSONData(kind: kind) else { continue }
+            let object = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+            if let result = object as? [[String: Any]] {
+                if !result.isEmpty { return result }
+            } else if !(object is NSNull) {
+                BoundedFile.noteOtherRefusal(kind: kind, reason: "not a list of rows")
             }
         }
         return []
-    }
-
-    private func loadJSON(kind: String) -> Any? {
-        guard let data = loadJSONData(kind: kind) else { return nil }
-        return try? JSONSerialization.jsonObject(with: data)
     }
 
     func loadJSONData(kind: String) -> Data? { loadJSONData(kinds: [kind]) }

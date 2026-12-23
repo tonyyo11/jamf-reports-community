@@ -16,9 +16,11 @@ class NullListSnapshotCase: XCTestCase {
     override func setUp() {
         super.setUp()
         root = GoldenFleetWorkspace.freshRoot()
+        BoundedFile.resetSizeRefusals()
     }
 
     override func tearDown() {
+        BoundedFile.resetSizeRefusals()
         try? FileManager.default.removeItem(at: root)
         super.tearDown()
     }

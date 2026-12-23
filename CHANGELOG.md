@@ -849,6 +849,13 @@ versions in this repository map to git tags.
 - Adding, turning on or off, or removing a schedule while `schedules.json` is not valid data now tells you: the file is kept as `schedules.json.broken-<stamp>` and a new list is started, and the command prints that as a warning and the Schedules screen shows it in an alert. Before, the file was moved aside without a word.
 - The Run History record for a background item that cannot write its lock file or its state file names the file or the error's code and no folder of this Mac's.
 - A scheduled snapshot-only run and `jamf-reports collect` now check the alert rules on the summary they wrote, or rewrote with their own environment fields, even when a later write failed, as the scheduled full run does. Only a run that wrote no summary of its own holds the rules, and says so in the run log. The success card still waits for a clean write.
+- An oversized file from an earlier day no longer makes a report, a chart or a history screen say that the newest data was refused. The run log names the skipped day's file, and a kind shows as refused only when its newest file is the oversized one.
+- A snapshot folder that is a link, a plain file, or cannot be listed is now named as not read in the report, the run log and Needs attention, and an older file beside it, or another spelling's file, no longer stands in for it.
+- A refused packages, scripts, buildings or departments list is now said to be unread, where the report said there was nothing to clean up or that every Mac was unassigned.
+- A newest snapshot that is cut off or is not a list of rows is now named as not read in the report, its Needs attention line and the run log, where it read as no data. The same goes for the merged patch release dates.
+- A snapshot saved with an upper-case extension (`computers_20261201T060000.JSON`) is read by every report, chart and screen like any other snapshot, not skipped as if nothing was collected.
+- The stale-device history no longer reuses a measurement taken from a different file that has the same name and size, such as a copy that replaced one in another folder; it measures the file that is there.
+- The enrollment check now judges the device list against the day of the Mac inventory the screen or report actually read, so a newer inventory file that arrives while a report is being built can no longer make older rows look current. A Mac inventory that could not be read (too large, or in an unusable folder) is now reported as unread: the check no longer lists Macs as assigned but never enrolled, or says nothing was collected, and the Computers filter for Macs with no prestage says it cannot tell instead of listing none.
 
 ## [2.12.0] - 2026-11-23
 
