@@ -189,10 +189,12 @@ struct NotificationsCard: View {
         save(currentEdit)
     }
 
-    private func save(_ edit: PendingNotifySave) {
+    @discardableResult
+    private func save(_ edit: PendingNotifySave) -> NotifySaveOutcome {
         // A debounced save can land after a profile switch, whose base is the other one's.
         let forThisProfile = notifyBaseProfile == edit.profile
-        switch Self.write(edit, base: forThisProfile ? notifyBase : nil, in: workspace) {
+        let outcome = Self.write(edit, base: forThisProfile ? notifyBase : nil, in: workspace)
+        switch outcome {
         case .landed(let block, let note):
             if forThisProfile { notifyBase = ConfigBlockBase(value: block) }
             // A debounced save can land after a profile switch; its note keeps its own profile.
@@ -208,6 +210,7 @@ struct NotificationsCard: View {
                 loadNotifyConfig()
             }
         }
+        return outcome
     }
 
     /// What one `notify:` save did.
@@ -270,18 +273,33 @@ struct NotificationsCard: View {
     /// Write a pending URL edit now (Return pressed, or the card going away).
     /// With nothing pending there is nothing to write: the card used to rewrite
     /// config.yaml, and create one where none existed, whenever it left the screen.
-    private func flushNotifySave() {
-        guard let pending = notifyURLSaveTask else { return }
+    /// Returns how that write went; nil when nothing was pending.
+    @discardableResult
+    private func flushNotifySave() -> NotifySaveOutcome? {
+        guard let pending = notifyURLSaveTask else { return nil }
         pending.cancel()
         notifyURLSaveTask = nil
         let edit = pendingNotifySave ?? currentEdit
         pendingNotifySave = nil
-        save(edit)
+        return save(edit)
+    }
+
+    /// Why a test must not go out after the flush of a typed URL, nil when it may. A refused
+    /// flush leaves the form on what the file holds (another Mac changed it) or on a URL that
+    /// was never saved, so the test would post to a URL nobody just typed and say Delivered.
+    static func testSendRefusal(after flushed: NotifySaveOutcome?) -> String? {
+        guard case .refused(let changedOnDisk)? = flushed else { return nil }
+        return changedOnDisk
+            ? L("Not sent: another Mac changed the notification settings, so the card now shows what is saved. Check the URL and send again.")
+            : L("Not sent: the notification settings could not be saved first.")
     }
 
     private func sendTestNotification() async {
         // A URL typed a moment ago is written, and so confirmed, before the test reads the pin.
-        flushNotifySave()
+        if let refusal = Self.testSendRefusal(after: flushNotifySave()) {
+            notifyTestResult = refusal
+            return
+        }
         notifyTesting = true
         notifyTestResult = nil
         let profile = profile

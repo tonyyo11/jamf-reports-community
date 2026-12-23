@@ -120619,6 +120619,86 @@
         }
       }
     },
+    "Not sent: another Mac changed the notification settings, so the card now shows what is saved. Check the URL and send again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet: Ein anderer Mac hat die Benachrichtigungseinstellungen geändert, daher zeigt die Karte jetzt den gespeicherten Stand. Prüfen Sie die URL und senden Sie erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No enviado: otro Mac cambió los ajustes de notificaciones, por lo que la tarjeta muestra ahora lo guardado. Compruebe la URL y envíe de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non envoyé : un autre Mac a modifié les réglages de notification ; la carte affiche maintenant ce qui est enregistré. Vérifiez l’URL et envoyez à nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non inviato: un altro Mac ha modificato le impostazioni di notifica, quindi la scheda mostra ora quanto è salvato. Controllare l’URL e inviare di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信されていません: 別のMacが通知設定を変更したため、カードには保存済みの内容が表示されています。URLを確認して、もう一度送信してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não enviado: outro Mac alterou as configurações de notificação, então o cartão agora mostra o que está salvo. Verifique a URL e envie novamente."
+          }
+        }
+      }
+    },
+    "Not sent: the notification settings could not be saved first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet: Die Benachrichtigungseinstellungen konnten vorher nicht gespeichert werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No enviado: los ajustes de notificaciones no se pudieron guardar antes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non envoyé : les réglages de notification n’ont pas pu être enregistrés au préalable."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non inviato: impossibile salvare prima le impostazioni di notifica."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信されていません: 先に通知設定を保存できませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não enviado: as configurações de notificação não puderam ser salvas antes."
+          }
+        }
+      }
+    },
     "Not sent: this Mac has not confirmed the webhook URL in config.yaml. Check Config Doctor, or type the URL here to use a new one." : {
       "localizations" : {
         "de" : {

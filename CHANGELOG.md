@@ -873,6 +873,7 @@ versions in this repository map to git tags.
 - The Add sheet and Config Doctor treat a Jamf Protect-only workspace this Mac set up the way the workspace list does: after another Mac changes its `config.yaml`, the sheet no longer offers its login again as one to add, and Config Doctor no longer says the app stops listing a login it still lists.
 - A file the app keeps aside after a failed install now has a thousand names to choose from, not ten, so a run of failures in the same second can no longer leave one under a name the daily clean-up removes.
 - Stop treating a workspace as shared no longer lets the workspace read as having no pin while the stop runs. If this Mac's pin cannot be put back afterwards, every value stays held until you Confirm in Config Doctor, and the message now says so in the app's language.
+- Send test notification no longer posts to the old address when the URL you just typed could not be saved (for example because another Mac changed the notification settings); it stops and says so instead of reporting Delivered.
 
 ## [2.12.0] - 2026-11-23
 

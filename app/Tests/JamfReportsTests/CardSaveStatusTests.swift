@@ -440,6 +440,27 @@ final class CardSaveStatusTests: XCTestCase {
         assertStored("writeAppliedHardwareLevel")
     }
 
+    /// A flushed save that was refused leaves the form on what the file holds or on a URL that
+    /// was never saved; the test send stops there instead of posting and saying Delivered.
+    func testTheTestSendStopsAfterARefusedFlushAndSaysWhy() throws {
+        XCTAssertNil(NotificationsCard.testSendRefusal(after: nil), "nothing was pending")
+        XCTAssertNil(NotificationsCard.testSendRefusal(after: .landed(block: nil, note: nil)))
+        let changed = try XCTUnwrap(
+            NotificationsCard.testSendRefusal(after: .refused(changedOnDisk: true)))
+        let failed = try XCTUnwrap(
+            NotificationsCard.testSendRefusal(after: .refused(changedOnDisk: false)))
+        XCTAssertTrue(changed.hasPrefix("Not sent:"))
+        XCTAssertTrue(failed.hasPrefix("Not sent:"))
+        XCTAssertNotEqual(changed, failed)
+
+        let text = try code("NotificationsCard.swift")
+        let send = try body(of: "private func sendTestNotification() async", in: text)
+        XCTAssertTrue(send.contains("testSendRefusal(after: flushNotifySave())"))
+        let stop = try XCTUnwrap(send.range(of: "return\n"))
+        let post = try XCTUnwrap(send.range(of: "currentNotifyConfig"))
+        XCTAssertLessThan(stop.lowerBound, post.lowerBound, "the stop comes before the form is read")
+    }
+
     // MARK: Source text
 
     private func code(_ file: String) throws -> String {
