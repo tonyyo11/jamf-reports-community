@@ -240,6 +240,53 @@ final class FailedTabRunTests: AuditRunTestCase {
         }
     }
 
+    /// The Overview's Generate Report and the Trends archive say the sentence for this failure,
+    /// the collect's own reason when that stopped the run, and the exit code for any other.
+    @MainActor
+    func testTheOverviewAndTheArchiveSayWhichSheetsFailed() async throws {
+        let config = Self.config(only: "\"Inventory Summary\"")
+        try await withWorkspace(config: config) { fixture in
+            let bridge = CLIBridge()
+            XCTAssertEqual(
+                bridge.workbookFailedMessage(collectExit: nil, else: "exit 1"), "exit 1")
+            try fixture.save("inventory-summary", "not json")
+            _ = try await bridge.generate(profile: Self.profile, onLine: Lines().add)
+            XCTAssertEqual(
+                bridge.workbookFailedMessage(collectExit: nil, else: "exit 1"), Self.sentence)
+            XCTAssertEqual(
+                bridge.workbookFailedMessage(collectExit: 3, else: "exit 1"),
+                CLIBridge.collectStoppedMessage(3, else: "exit 1"))
+            try fixture.save("inventory-summary", "[]")
+            _ = try await bridge.generate(profile: Self.profile, onLine: Lines().add)
+            XCTAssertNil(bridge.workbookFailure, "a later run clears it")
+        }
+        let views = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views", isDirectory: true)
+        for file in ["OverviewView+Header.swift", "TrendsView+Archive.swift"] {
+            let text = try String(
+                contentsOf: views.appendingPathComponent(file), encoding: .utf8)
+            XCTAssertTrue(text.contains("message: bridge.workbookFailedMessage("), file)
+        }
+    }
+
+    /// Setup's first report ends on the sentence, with the run's own exit code.
+    @MainActor
+    func testSetupsFirstReportSaysWhichSheetsFailed() async throws {
+        _ = useTemporaryTickLock()
+        let config = Self.config(only: "\"Inventory Summary\"")
+        try await withWorkspace(config: config) { fixture in
+            try fixture.save("inventory-summary", "not json")
+            let flow = OnboardingFlow()
+            flow.productPath = .pro
+            flow.profileName = Self.profile
+            await flow.runFirstReport(
+                workspaceStore: WorkspaceStore(demoMode: true), collect: { _, _, _ in 0 })
+            XCTAssertEqual(flow.lastError, Self.sentence)
+            XCTAssertEqual(flow.firstReportExitCode, 1)
+        }
+    }
+
     /// A scheduled run that ends this way posts one failure card with the sentence, and its run
     /// record holds it.
     @MainActor

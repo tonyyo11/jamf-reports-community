@@ -1191,12 +1191,16 @@ final class OnboardingFlow {
         },
         generate: @escaping FirstReportStep = { profile, now, onLine in
             try await CLIBridge.holdingGenerate {
-                try await CLIBridge().generate(profile: profile, now: now, onLine: onLine)
+                let bridge = CLIBridge()
+                return try await bridge.exitOrWorkbookFailure(
+                    bridge.generate(profile: profile, now: now, onLine: onLine))
             }
         },
         schoolGenerate: @escaping FirstReportStep = { profile, now, onLine in
             try await CLIBridge.holdingGenerate {
-                try await CLIBridge().schoolGenerate(profile: profile, now: now, onLine: onLine)
+                let bridge = CLIBridge()
+                return try await bridge.exitOrWorkbookFailure(
+                    bridge.schoolGenerate(profile: profile, now: now, onLine: onLine))
             }
         }
     ) async {
@@ -1232,6 +1236,12 @@ final class OnboardingFlow {
         do {
             let step = productPath == .school ? schoolGenerate : generate
             exit = try await step(profile, now, onLine)
+        } catch ReportEngineError.noSheetWritten(let sheets) {
+            // The run ended by itself, with exit 1; the sentence says more than the code.
+            let error = ReportEngineError.noSheetWritten(sheets)
+            firstReportExitCode = 1
+            lastError = error.localizedDescription
+            return
         } catch {
             firstReportExitCode = -1
             lastError = error.localizedDescription
