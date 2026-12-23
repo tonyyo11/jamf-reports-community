@@ -109,6 +109,13 @@ msg="$(cd "${tmp}/a" &&
 expect "the refusal names the flag it refused" 1 \
   "$(print -r -- "${msg}" | grep -c '^swift-test-slot: --build-path .* is not in this checkout')"
 
+# A second bare -- belongs to the command, whose own options are held to the rule too.
+expect "a package path after a bare -- is refused too" 2 "$(pkg_run -- --package-path "${tmp}/b/app")"
+# A checkout nested inside this one is another tree with its own lock.
+mkdir -p "${tmp}/a/nested/app"
+git -C "${tmp}/a/nested" init -q
+expect "a checkout inside this one is refused" 2 "$(pkg_run --package-path ../nested/app)"
+
 # SwiftPM takes SWIFTPM_BUILD_DIR ahead of --scratch-path, so it is held to the same rule.
 expect "SWIFTPM_BUILD_DIR into another checkout is refused" 2 \
   "$(SWIFTPM_BUILD_DIR="${tmp}/b/app/.build" pkg_run)"
@@ -185,6 +192,12 @@ closed="$(nested 'zsh "$0" --slots 1 -- echo ran-closed 8>&-; r=$?; exit $r')"
 closed_rc=$?
 expect "a nested run that closed the lock still runs under its parent" "0 1" \
   "${closed_rc} $(print -r -- "${closed}" | grep -c '^ran-closed$')"
+
+# A run let through on its parent's locks still builds only this checkout.
+outside="$(nested 'zsh "$0" --slots 1 -- echo --package-path ../../b/app; r=$?; exit $r')"
+outside_rc=$?
+expect "a nested run is held to the folder rule" "2 1" \
+  "${outside_rc} $(print -r -- "${outside}" | grep -c 'is not in this checkout')"
 
 # A run in another checkout is not let through on the parent's marker: with that checkout's lock
 # held by someone else it queues behind it (two slots here, so it finishes) and says nothing.
@@ -272,6 +285,15 @@ out="$(PATH="${tmp}/no-ps:${PATH}" nested 'zsh "$0" --slots 1 -- echo ran-no-ps;
 no_ps_rc=$?
 expect "a nested run returns when ps cannot be run" "0 1" \
   "${no_ps_rc} $(print -r -- "${out}" | grep -c '^ran-no-ps$')"
+
+# With the descriptor closed the parent's pid is all there is, and it cannot be traced without ps:
+# the run stops, since queuing could wait on its own parent.
+out="$(PATH="${tmp}/no-ps:${PATH}" \
+  nested 'zsh "$0" --slots 1 -- echo ran-unknown 8>&- 9>&-; r=$?; exit $r')"
+unknown_rc=$?
+expect "a nested run that cannot read the process list stops" "2 0 1" \
+  "${unknown_rc} $(print -r -- "${out}" | grep -c '^ran-unknown$') $(
+    print -r -- "${out}" | grep -c 'ps failed')"
 
 # A process that outlives the slot's command but kept its lock descriptor still holds the checkout
 # lock, so a slot run it starts must not queue behind itself. Its parent pid no longer leads to the
