@@ -11,15 +11,14 @@
 # command and its children exit. (`lockf file cmd` forks and does not forward signals, so a
 # killed lockf left the command running with the lock.)
 #
-# The command runs with JRC_SWIFT_SLOT_HELD set to this checkout's path and JRC_SWIFT_SLOT_PID to
-# its own pid (the exec keeps this process's pid). A run of this script in the same checkout under
-# that command (the journey table builds through it and is itself run through it) takes no lock
-# and runs its command: it would wait on the locks its own parent holds. A run in another checkout
-# still queues, so it can wait on a slot its parent holds when every slot is taken; nest across
-# checkouts only with a slot to spare. A command that still has the checkout lock's descriptor open
-# holds the lock and is let through; one that closed it needs that pid to hold the lock and to be an
-# ancestor. So a process that outlived its slot and its descriptor queues again.
-# Only this script sets the variables; `--status` ignores them.
+# The command runs with JRC_SWIFT_SLOT_HELD set to this checkout's path. A run of this script in the
+# same checkout under that command (the journey table builds through it and is itself run through it)
+# takes no lock and runs its command: it would wait on the locks its own parent holds. A run in
+# another checkout still queues, so it can wait on a slot its parent holds when every slot is taken;
+# nest across checkouts only with a slot to spare. A command that still has the checkout lock's
+# descriptor open holds the lock and is let through; one that closed it needs an ancestor that holds
+# the lock. So a process that outlived its slot and its descriptor, under no holder, queues again.
+# Only this script sets the variable; `--status` ignores it.
 set -euo pipefail
 
 slot_dir="${JRC_SWIFT_SLOT_DIR:-/tmp/jrc-swift-slots-${UID}}"
@@ -156,8 +155,8 @@ done
 # The marker alone is not enough: a process that outlives its slot keeps it, and must queue again,
 # even when another run holds the lock now. A process that still has the holder's descriptor open on
 # the checkout lock holds that lock itself, so it is let through. One that closed it (a child of
-# Process or subprocess) must name a pid that holds the lock and is this process or an ancestor, and
-# the run stops when ps or lsof cannot say: queuing there could wait on its own parent.
+# Process or subprocess) needs a holder that is an ancestor, since queuing behind one never ends,
+# and the run stops when ps or lsof cannot say.
 ancestor_or_self() {
   local want="$1" pid="$$" parent
   while ((pid > 1)); do
@@ -169,18 +168,20 @@ ancestor_or_self() {
   return 1
 }
 holds_parent_slot() {
-  local lock pids
+  local lock pids holder
   [[ "${JRC_SWIFT_SLOT_HELD:-}" == "${app:h}" ]] || return 1
   lock="$(checkout_lock "${app:h}")"
   [[ /dev/fd/8 -ef "${lock}" ]] && return 0
-  [[ "${JRC_SWIFT_SLOT_PID:-}" =~ ^[0-9]+$ ]] || return 1
   pids="$(holders "${lock}")"
   if [[ -z "${pids}" ]]; then
     lock_free "${lock}" ||
       die "the checkout lock is held and lsof lists no holder, so a nested run cannot be told"
     return 1
   fi
-  [[ " ${pids} " == *" ${JRC_SWIFT_SLOT_PID} "* ]] && ancestor_or_self "${JRC_SWIFT_SLOT_PID}"
+  for holder in ${=pids}; do
+    ancestor_or_self "${holder}" && return 0
+  done
+  return 1
 }
 if holds_parent_slot; then
   print -u2 -- "swift-test-slot: running inside the slot its parent holds; taking no lock"
@@ -200,7 +201,7 @@ while true; do
     rc=0
     lockf -s -t 0 9 || rc=$?
     if ((rc == 0)); then
-      export JRC_SWIFT_SLOT_HELD="${app:h}" JRC_SWIFT_SLOT_PID="$$"
+      export JRC_SWIFT_SLOT_HELD="${app:h}"
       exec "$@"
     fi
     exec 9>&-

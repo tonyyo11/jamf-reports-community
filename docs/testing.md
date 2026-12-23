@@ -46,9 +46,9 @@ New services and business-logic functions should have a corresponding
 `app/scripts/swift-test-slot.zsh` queues a swift build or test on the checkout's lock and one of the
 machine's slots. A run of it inside a command it already started, in the same checkout (the journey
 table builds through it, so running the table through it nests), takes no lock and says so on
-stderr, as long as it still has the lock open, or the process that took the lock still holds it and
-the nested run descends from it (a process that outlived its slot and closed the lock queues
-again); one in another checkout still queues, so give a nested cross-checkout run a slot to spare.
+stderr, as long as it still has the lock open, or it descends from a process that holds it (a
+process that closed the lock, under no holder, queues again); one in another checkout still queues,
+so give a nested cross-checkout run a slot to spare.
 `--status` runs no command, and stops with an error when one follows it. It says "free", "held by
 pid N" (which can list waiters too) or "held, holder unknown (lsof lists none)", a live holder this
 run cannot see: when `lsof` lists nobody (it fails, or a sandbox hides the holder) the script asks
