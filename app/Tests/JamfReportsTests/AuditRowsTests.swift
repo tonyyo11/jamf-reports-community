@@ -419,15 +419,15 @@ final class PlatformAuditReadTests: XCTestCase {
 
     /// The main audit is held to the rule the Platform checks are: a newest file that is there and
     /// cannot be read fails the sheet and says which scan, never the quiet skip of an audit nobody
-    /// ran. A refused file leaves no tab (a `null` one does not either); an object leaves the tab
-    /// with its note first.
+    /// ran. A refused file, like an object or a `null` one, writes the tab with its note and then
+    /// fails the sheet.
     func testARefusedMainAuditFailsTheSheetAndNamesIt() throws {
         try withoutReadPermission(mainAuditFile) {
             let written = try auditSheetWrite()
             let error = try XCTUnwrap(written.error)
             XCTAssertEqual((error as? UnreadableScanError)?.names, ["audit"])
             XCTAssertFalse(error is SheetSkippable, "\(error)")
-            XCTAssertTrue(written.cells.isEmpty)
+            XCTAssertTrue(written.cells.contains(AuditRows.auditNotReadNote))
         }
     }
 

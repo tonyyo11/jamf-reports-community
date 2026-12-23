@@ -77,6 +77,11 @@ enum AuditRows {
     static let platformNotReadNote =
         "The Platform API checks are not in these findings: their snapshot is missing or could not be read."
 
+    /// Shown above the Platform checks when the Jamf fleet dashboard, which holds the audit's own
+    /// findings, is in the same report.
+    static let auditInDashboardNote =
+        "The audit's own findings are in the Jamf fleet dashboard above."
+
     /// Shown where the newest `pro audit` snapshot is not a list of findings (it holds `null`,
     /// whose empty answer is `[]`, or is truncated): damaged, not an audit that found nothing.
     static let auditNotReadNote =

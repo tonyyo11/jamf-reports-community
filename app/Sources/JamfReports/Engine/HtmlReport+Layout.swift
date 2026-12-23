@@ -131,13 +131,19 @@ extension HtmlReport {
         outputURL: URL,
         profileName: String,
         sections: [SectionID]
-    ) -> String {
+    ) -> (html: String, unreadSources: [String]) {
         let wanted = Set(sections)
-        let inputs = loadInputs(for: wanted)
+        var inputs = loadInputs(for: wanted)
         var omissions: [Omission] = []
 
         let dashboard: DashboardState = wanted.contains(.jamfDashboard)
             ? dashboardState() : .absent(nil)
+        // The dashboard holds the audit's own findings, never the Platform checks: with it in the
+        // report the audit section lists those alone, so a readable Platform finding is somewhere.
+        // An audit the app could not read is said in the section either way, so it goes on whole.
+        if dashboard.isEmbedded, !inputs.auditNotRead, !inputs.platformOnlyFindings.isEmpty {
+            inputs.auditSectionFindings = inputs.platformOnlyFindings
+        }
         let dashboardHTML = renderDashboard(dashboard, omissions: &omissions)
 
         let groups = HtmlDetailGroup.allCases.compactMap {
@@ -163,10 +169,11 @@ extension HtmlReport {
         let parts = [narrative, glance?.html ?? "", attention, dashboardHTML]
             + groups.map(\.html) + [appendix]
         let mainBody = parts.filter { !$0.isEmpty }.joined(separator: "\n")
-        return buildDocument(
+        let html = buildDocument(
             outputURL: outputURL, mainBody: mainBody, inputs: inputs,
             profile: profileName,
             glance: glance)
+        return (html, inputs.unreadSources(for: wanted))
     }
 
     /// The dashboard section, and a line for the appendix when it is not in the report.
@@ -206,7 +213,9 @@ extension HtmlReport {
             // read goes on to the section, which says so. The Platform checks are not in the
             // dashboard, so the duplicate reason names them when they were not read.
             let unreadAudit = id == .auditEvidence && inputs.auditNotRead
-            if dashboardEmbedded, !unreadAudit, let reason = Self.dashboardDuplicateReason(id) {
+            let listsPlatformOnly = id == .auditEvidence && inputs.auditSectionFindings != nil
+            if dashboardEmbedded, !unreadAudit, !listsPlatformOnly,
+               let reason = Self.dashboardDuplicateReason(id) {
                 let platform = id == .auditEvidence && inputs.platformAuditNotRead
                     ? "; the Platform API checks were not read" : ""
                 omissions.append(.init(title: id.title, reason: reason + platform))
@@ -256,10 +265,11 @@ extension HtmlReport {
         case .protectAgents: return buildProtectAgents(inputs.protectAgents)
         case .auditEvidence:
             return buildAuditEvidence(
-                auditFindings: inputs.auditFindings,
+                auditFindings: inputs.auditShown,
                 platformNotRead: inputs.platformAuditNotRead,
                 platformStamp: inputs.platformAuditStamp,
-                auditNotRead: inputs.auditNotRead)
+                auditNotRead: inputs.auditNotRead,
+                platformOnly: inputs.auditSectionFindings != nil)
         case .patchBar:
             return buildPatchChart(patchStatus: inputs.patchStatus)
         case .patchQueue: return buildPatchQueue(patchStatus: inputs.patchStatus)
@@ -323,7 +333,9 @@ extension HtmlReport {
             if shown.contains(.auditEvidence) {
                 // Shown only with findings (a left-out section adds nothing here), so with the
                 // main audit unread the count is the Platform checks' alone, and the line says so.
-                parts.append(f.plural(inputs.auditFindings.count, "audit finding"))
+                parts.append(f.plural(
+                    inputs.auditShown.count,
+                    inputs.auditSectionFindings == nil ? "audit finding" : "Platform check finding"))
                 if inputs.auditNotRead { parts.append("audit snapshot not read") }
                 if inputs.platformAuditNotRead { parts.append("Platform checks not read") }
             }

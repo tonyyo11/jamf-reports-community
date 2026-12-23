@@ -415,18 +415,21 @@ final class ChangeLogFactsTests: XCTestCase {
 
     /// A computers file that holds no Macs is the day's whole Mac list: a compliance row naming a
     /// Mac does not put it back (the Devices card still shows such a Mac; the change log compares
-    /// days).
+    /// days). jamf-cli prints `[]` for no Macs, so a `null` computers file is not that day: it is
+    /// unreadable, and the change log does not store a day on which every Mac left.
     func testAnEmptyComputersFileIsADayWithNoMacsWhateverComplianceNames() throws {
-        for contents in ["null", "[]"] {
-            let computers = try place(Data(contents.utf8), kind: "computers", stamp: stampTwo)
-            let compliance = try place(
-                Data(#"[{"id":"9","name":"Mac-9","serial":"SER9","managed":true}]"#.utf8),
-                kind: "device-compliance", stamp: stampTwo)
-            let day = try success(facts(
-                .jamfProComputer, DayFiles(file: computers, complianceFile: compliance),
-                day: dayTwo))
-            XCTAssertTrue(day.devices.isEmpty, contents)
-        }
+        let compliance = try place(
+            Data(#"[{"id":"9","name":"Mac-9","serial":"SER9","managed":true}]"#.utf8),
+            kind: "device-compliance", stamp: stampTwo)
+        let empty = try place(Data("[]".utf8), kind: "computers", stamp: stampTwo)
+        let day = try success(facts(
+            .jamfProComputer, DayFiles(file: empty, complianceFile: compliance), day: dayTwo))
+        XCTAssertTrue(day.devices.isEmpty)
+        let null = try place(Data("null".utf8), kind: "computers", stamp: stampTwo)
+        assertUnreadable(
+            try facts(.jamfProComputer, DayFiles(file: null, complianceFile: compliance),
+                      day: dayTwo),
+            .undecodable)
     }
 
     /// The day's Macs are the ones the computers file lists, as the management readers and the

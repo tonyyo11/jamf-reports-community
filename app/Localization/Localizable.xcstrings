@@ -2472,6 +2472,46 @@
         }
       }
     },
+    "%@ Until it reads, hand-built schedules do not run, and JamfReports is not allowed to run in the background." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Bis die Datei gelesen werden kann, werden manuell erstellte Zeitpläne nicht ausgeführt, und JamfReports darf nicht im Hintergrund ausgeführt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Hasta que se pueda leer, las programaciones creadas a mano no se ejecutan, y JamfReports no tiene permiso para ejecutarse en segundo plano."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Tant qu’il n’est pas lisible, les planifications créées manuellement ne s’exécutent pas, et JamfReports n’est pas autorisé à s’exécuter en arrière-plan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Finché non sarà leggibile, le pianificazioni create manualmente non vengono eseguite, e JamfReports non è autorizzato a funzionare in background."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 読み込めるようになるまで、手動作成のスケジュールは実行されません。また、JamfReportsはバックグラウンドでの実行が許可されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Até que possa ser lido, os agendamentos criados manualmente não são executados, e o JamfReports não tem permissão para executar em segundo plano."
+          }
+        }
+      }
+    },
     "%@ Until it reads, runs on this Mac that need it stop, and every shared setting uses its safe value." : {
       "localizations" : {
         "de" : {
@@ -5349,82 +5389,82 @@
         }
       }
     },
-    "%@ failed: a folder the run writes to was refused or cannot be used, so nothing was written. Check the workspace folder and output.output_dir." : {
+    "%@ failed: a folder the run uses was refused or cannot be used. Check the workspace folder and the folders set in config.yaml." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fehlgeschlagen: Ein Ordner, in den der Lauf schreibt, wurde abgelehnt oder kann nicht verwendet werden, daher wurde nichts geschrieben. Prüfen Sie den Ordner des Arbeitsbereichs und output.output_dir."
+            "value" : "%@ fehlgeschlagen: Ein Ordner, den der Lauf verwendet, wurde abgelehnt oder kann nicht verwendet werden. Prüfen Sie den Ordner des Arbeitsbereichs und die in config.yaml festgelegten Ordner."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ha fallado: una carpeta en la que escribe la ejecución fue rechazada o no se puede usar, por lo que no se escribió nada. Revise la carpeta del espacio de trabajo y output.output_dir."
+            "value" : "%@ ha fallado: una carpeta que usa la ejecución fue rechazada o no se puede usar. Revise la carpeta del espacio de trabajo y las carpetas definidas en config.yaml."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec de %@ : un dossier dans lequel l’exécution écrit a été refusé ou est inutilisable, donc rien n’a été écrit. Vérifiez le dossier de l’espace de travail et output.output_dir."
+            "value" : "Échec de %@ : un dossier utilisé par l’exécution a été refusé ou est inutilisable. Vérifiez le dossier de l’espace de travail et les dossiers définis dans config.yaml."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non riuscito: una cartella in cui scrive l’esecuzione è stata rifiutata o non è utilizzabile, quindi non è stato scritto nulla. Controllare la cartella dello spazio di lavoro e output.output_dir."
+            "value" : "%@ non riuscito: una cartella usata dall’esecuzione è stata rifiutata o non è utilizzabile. Controllare la cartella dello spazio di lavoro e le cartelle impostate in config.yaml."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は失敗: 実行が書き込むフォルダが拒否されたか、使用できないため、何も書き込まれませんでした。ワークスペースのフォルダとoutput.output_dirを確認してください。"
+            "value" : "%@は失敗: 実行が使用するフォルダが拒否されたか、使用できません。ワークスペースのフォルダと、config.yamlで設定したフォルダを確認してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ falhou: uma pasta em que a execução grava foi recusada ou não pode ser usada, então nada foi gravado. Verifique a pasta do espaço de trabalho e output.output_dir."
+            "value" : "%@ falhou: uma pasta que a execução usa foi recusada ou não pode ser usada. Verifique a pasta do espaço de trabalho e as pastas definidas no config.yaml."
           }
         }
       }
     },
-    "%@ failed: config.yaml could not be read, so the run stopped before it began. Config Doctor says why." : {
+    "%@ failed: config.yaml could not be read, so the run stopped. Config Doctor says why." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fehlgeschlagen: config.yaml konnte nicht gelesen werden, daher wurde der Lauf vor seinem Beginn abgebrochen. Config Doctor nennt den Grund."
+            "value" : "%@ fehlgeschlagen: config.yaml konnte nicht gelesen werden, daher wurde der Lauf abgebrochen. Config Doctor nennt den Grund."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ha fallado: no se pudo leer config.yaml, por lo que la ejecución se detuvo antes de empezar. Config Doctor indica el motivo."
+            "value" : "%@ ha fallado: no se pudo leer config.yaml, por lo que la ejecución se detuvo. Config Doctor indica el motivo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec de %@ : config.yaml n’a pas pu être lu, l’exécution s’est donc arrêtée avant de commencer. Config Doctor en indique la raison."
+            "value" : "Échec de %@ : config.yaml n’a pas pu être lu, l’exécution s’est donc arrêtée. Config Doctor en indique la raison."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non riuscito: non è stato possibile leggere config.yaml, quindi l’esecuzione si è interrotta prima di iniziare. Config Doctor ne indica il motivo."
+            "value" : "%@ non riuscito: non è stato possibile leggere config.yaml, quindi l’esecuzione si è interrotta. Config Doctor ne indica il motivo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は失敗: config.yamlを読み取れなかったため、実行は開始前に停止しました。理由はConfig Doctorで確認できます。"
+            "value" : "%@は失敗: config.yamlを読み取れなかったため、実行は停止しました。理由はConfig Doctorで確認できます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ falhou: não foi possível ler o config.yaml, então a execução parou antes de começar. O Config Doctor indica o motivo."
+            "value" : "%@ falhou: não foi possível ler o config.yaml, então a execução parou. O Config Doctor indica o motivo."
           }
         }
       }
@@ -81766,6 +81806,46 @@
         }
       }
     },
+    "Filter by %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach %@ filtern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrar por %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrer par %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtra per %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@でフィルタ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrar por %@"
+          }
+        }
+      }
+    },
     "Filter by %@, %lld schedule" : {
       "localizations" : {
         "de" : {
@@ -88095,6 +88175,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Backups copiados pela metade por uma mesclagem anterior"
+          }
+        }
+      }
+    },
+    "Hand-built schedules are not listed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manuell erstellte Zeitpläne werden nicht aufgelistet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las programaciones creadas a mano no se muestran"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les planifications créées manuellement ne sont pas listées"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pianificazioni create manualmente non sono elencate"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手動作成のスケジュールは表示されません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os agendamentos criados manualmente não são listados"
+          }
+        }
+      }
+    },
+    "Hand-built schedules are not listed: schedules.json could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manuell erstellte Zeitpläne werden nicht aufgelistet: schedules.json konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las programaciones creadas a mano no se muestran: no se pudo leer schedules.json"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les planifications créées manuellement ne sont pas listées : schedules.json n’a pas pu être lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pianificazioni create manualmente non sono elencate: non è stato possibile leggere schedules.json"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手動作成のスケジュールは表示されません: schedules.jsonを読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os agendamentos criados manualmente não são listados: não foi possível ler o schedules.json"
           }
         }
       }
@@ -128691,6 +128851,46 @@
         }
       }
     },
+    "PDF report generated without some data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF-Bericht ohne einige Daten erstellt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informe PDF generado sin algunos datos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rapport PDF généré sans certaines données"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report PDF generato senza alcuni dati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部のデータなしでPDFレポートを生成しました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relatório em PDF gerado sem alguns dados"
+          }
+        }
+      }
+    },
     "PDF report generation" : {
       "localizations" : {
         "de" : {
@@ -148034,6 +148234,46 @@
         }
       }
     },
+    "Schedule list replaced" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitplanliste ersetzt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista de programaciones reemplazada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste des planifications remplacée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elenco delle pianificazioni sostituito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュール一覧を置き換えました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista de agendamentos substituída"
+          }
+        }
+      }
+    },
     "Schedule name is required" : {
       "localizations" : {
         "de" : {
@@ -151654,48 +151894,42 @@
         }
       }
     },
-    "Set a number of days from %lld to %lld, or remove the key for the default." : {
+    "Set a number of days from 1 to %lld, or remove the key for the default." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setzen Sie eine Anzahl Tage von %lld bis %lld oder entfernen Sie den Schlüssel, um den Standard zu verwenden."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Set a number of days from %1$lld to %2$lld, or remove the key for the default."
+            "value" : "Setzen Sie eine Anzahl Tage von 1 bis %lld oder entfernen Sie den Schlüssel, um den Standard zu verwenden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Indique un número de días de %lld a %lld o quite la clave para usar el valor predeterminado."
+            "value" : "Indique un número de días de 1 a %lld o quite la clave para usar el valor predeterminado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saisissez un nombre de jours de %lld à %lld, ou supprimez la clé pour utiliser la valeur par défaut."
+            "value" : "Saisissez un nombre de jours de 1 à %lld, ou supprimez la clé pour utiliser la valeur par défaut."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostare un numero di giorni da %lld a %lld oppure rimuovere la chiave per usare il valore predefinito."
+            "value" : "Impostare un numero di giorni da 1 a %lld oppure rimuovere la chiave per usare il valore predefinito."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lldから%lldまでの日数を設定するか、キーを削除してデフォルトを使用します。"
+            "value" : "1から%lldまでの日数を設定するか、キーを削除してデフォルトを使用します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Defina um número de dias de %lld a %lld ou remova a chave para usar o padrão."
+            "value" : "Defina um número de dias de 1 a %lld ou remova a chave para usar o padrão."
           }
         }
       }
@@ -154902,6 +155136,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar todas as plataformas"
+          }
+        }
+      }
+    },
+    "Show all profiles" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Profile anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar todos los perfiles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher tous les profils"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra tutti i profili"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのプロファイルを表示"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar todos os perfis"
           }
         }
       }
@@ -159344,6 +159618,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Data do status"
+          }
+        }
+      }
+    },
+    "Status summary could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statuszusammenfassung konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer el resumen de estado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le résumé de l’état n’a pas pu être lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere il riepilogo dello stato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ステータスのサマリーを読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o resumo de status"
           }
         }
       }
@@ -167268,6 +167582,46 @@
         }
       }
     },
+    "The old schedule list was not valid data; it is kept as %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die alte Zeitplanliste enthielt keine gültigen Daten; sie ist als %@ aufbewahrt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lista de programaciones anterior no contenía datos válidos; se conservó como %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’ancienne liste des planifications ne contenait pas de données valides ; elle est conservée sous le nom %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il vecchio elenco delle pianificazioni non conteneva dati validi; è stato conservato come %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のスケジュール一覧のデータが有効でなかったため、%@ として保管されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A lista de agendamentos anterior não continha dados válidos; ela foi mantida como %@."
+          }
+        }
+      }
+    },
     "The pass that removes them from snapshots saved before 2.12 is off until %@ is true or false." : {
       "localizations" : {
         "de" : {
@@ -167790,6 +168144,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o resultado salvo"
+          }
+        }
+      }
+    },
+    "The schedule list is larger than the app reads, so it was not saved. Remove schedules you do not use." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zeitplanliste ist größer, als die App liest, und wurde deshalb nicht gespeichert. Entfernen Sie Zeitpläne, die Sie nicht verwenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lista de programaciones es más grande de lo que la app lee, así que no se guardó. Elimine las programaciones que no utilice."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des planifications est plus volumineuse que ce que l’app lit ; elle n’a donc pas été enregistrée. Supprimez les planifications que vous n’utilisez pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’elenco delle pianificazioni è più grande di quanto l’app legga, quindi non è stato salvato. Rimuova le pianificazioni che non usa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュール一覧がアプリの読み込める大きさを超えているため、保存されませんでした。使用していないスケジュールを削除してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A lista de agendamentos é maior do que o app lê, então não foi salva. Remova os agendamentos que você não usa."
+          }
+        }
+      }
+    },
+    "The schedule list was not valid data, so it was kept as %@ and a new list was started." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zeitplanliste enthielt keine gültigen Daten und wurde daher als %@ aufbewahrt; es wurde eine neue Liste angelegt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lista de programaciones no contenía datos válidos, así que se conservó como %@ y se creó una lista nueva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des planifications ne contenait pas de données valides ; elle a donc été conservée sous le nom %@ et une nouvelle liste a été créée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’elenco delle pianificazioni non conteneva dati validi, quindi è stato conservato come %@ ed è stato creato un nuovo elenco."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュール一覧のデータが有効でなかったため、%@ として保管し、新しい一覧を作成しました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A lista de agendamentos não continha dados válidos, então foi mantida como %@ e uma nova lista foi criada."
           }
         }
       }

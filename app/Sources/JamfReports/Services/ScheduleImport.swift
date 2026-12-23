@@ -78,7 +78,7 @@ enum ScheduleImport {
         var existing: Set<String>? = []
         if !result.imported.isEmpty {
             do {
-                existing = Set(try store.readForUpdate().map(\.label))
+                existing = Set(try store.readForUpdate().records.map(\.label))
             } catch {
                 existing = nil
                 AppLogger.schedule.error(
@@ -88,7 +88,9 @@ enum ScheduleImport {
         var failed = existing == nil
         for record in result.imported where existing?.contains(record.label) == false {
             do {
-                try store.upsert(record)
+                // Any file set aside was moved by the `readForUpdate` above and is logged there; an
+                // import at launch has no screen to say it.
+                _ = try store.upsert(record)
                 result.written += 1
             } catch {
                 failed = true

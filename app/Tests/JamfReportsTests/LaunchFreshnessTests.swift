@@ -8,16 +8,13 @@ final class LaunchFreshnessTests: XCTestCase {
     /// The score-card tests read and write this suite, never `.standard`, which any store that
     /// changes its selection writes to.
     nonisolated(unsafe) private var defaults: UserDefaults!
-    nonisolated(unsafe) private var suite = ""
 
     override func setUp() {
         super.setUp()
-        suite = "LaunchFreshnessTests-\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suite)
+        defaults = InMemoryDefaults(suiteName: "LaunchFreshnessTests-\(UUID().uuidString)")
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suite)
         AppSupport.defaults.removeObject(forKey: GenerateSheetState.includeAuditKey)
         super.tearDown()
     }

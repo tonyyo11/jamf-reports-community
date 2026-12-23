@@ -92,13 +92,12 @@ extension HtmlReport {
 
     /// The `update-device-failures` snapshot is one envelope (`[{error_devices, failed_plans,
     /// ...}]`, either list `null` when empty), not a list of failures. This returns its
-    /// failure rows; an element carrying neither list is already a row and passes through.
+    /// failure rows. The reader has already refused a document that is not a scan
+    /// (`CoreDashboard.isUpdateScan`), flat rows included, so every element carries its lists.
+    /// Only the first envelope counts, as on the Updates screen and in the workbook.
     static func updateFailureRows(from snapshot: [[String: Any]]) -> [[String: Any]] {
-        snapshot.flatMap { element -> [[String: Any]] in
-            guard element["error_devices"] != nil || element["failed_plans"] != nil else {
-                return [element]
-            }
-            return (element["error_devices"] as? [[String: Any]] ?? [])
+        snapshot.prefix(1).flatMap { element in
+            (element["error_devices"] as? [[String: Any]] ?? [])
                 + (element["failed_plans"] as? [[String: Any]] ?? [])
         }
     }
@@ -214,7 +213,8 @@ extension HtmlReport {
         guard !facts.binaryMissing else { return nil }
         let dates = facts.dates
         return ContactGap.of(
-            checkIn: dates.checkIn, checkInDays: facts.checkInDays, inventory: dates.inventory,
+            checkIn: dates.checkIn, checkInDays: facts.checkInDays,
+            checkInDaysAsOf: facts.checkInDaysAsOf, inventory: dates.inventory,
             contact: dates.contact, staleDays: config.staleRule.days,
             gapDays: config.contactGapDays, now: now)
     }
@@ -479,7 +479,8 @@ extension HtmlReport {
     /// still read.
     func buildAuditEvidence(
         auditFindings: [[String: Any]], platformNotRead: Bool = false,
-        platformStamp: AuditRows.PlatformStamp? = nil, auditNotRead: Bool = false
+        platformStamp: AuditRows.PlatformStamp? = nil, auditNotRead: Bool = false,
+        platformOnly: Bool = false
     ) -> HtmlBlock {
         let f = HtmlSectionFormatters.self
         guard !auditFindings.isEmpty else {
@@ -548,12 +549,15 @@ extension HtmlReport {
         if auditNotRead {
             parts.insert("<p class=\"note\">\(f.escapeHTML(AuditRows.auditNotReadNote))</p>", at: 0)
         }
+        if platformOnly {
+            parts.insert("<p class=\"note\">\(f.escapeHTML(AuditRows.auditInDashboardNote))</p>", at: 0)
+        }
         if let platformStamp {
             parts.insert("<p class=\"note\">\(f.escapeHTML(platformStamp.note))</p>", at: 0)
         }
         return .shown(f.block(
             id: "audit-evidence",
-            title: "Audit findings (\(auditFindings.count))",
+            title: "\(platformOnly ? "Platform API checks" : "Audit findings") (\(auditFindings.count))",
             body: parts.joined(separator: "\n")))
     }
 

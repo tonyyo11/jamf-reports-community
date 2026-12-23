@@ -39,6 +39,8 @@ final class HtmlReportLayoutTests: XCTestCase {
         var eaResults: [[String: Any]] = []
         /// What the newest audit snapshot holds, instead of one finding.
         var auditText: String?
+        /// The Platform checks' findings, written as the `audit-platform` snapshot.
+        var platformAudit: [[String: Any]]?
     }
 
     private var roots: [URL] = []
@@ -120,11 +122,15 @@ final class HtmlReportLayoutTests: XCTestCase {
             ["policy": "Zoom", "device": "Failing-\($0)", "serial": "F\($0)",
              "status_date": "2026-03-0\($0 + 1)"]
         })
+        // The shape jamf-cli writes: a `total`, and every field of every row as text.
         try write("update-device-failures", dataDir, [[
+            "total": fleet.updateFailures,
             "error_devices": NSNull(),
             "failed_plans": (0..<fleet.updateFailures).map {
-                ["name": "Plan-\($0)", "serial": "P\($0)", "version": "26.1",
-                 "updated": "2026-03-1\($0)"]
+                ["name": "Plan-\($0)", "serial": "P\($0)", "device_type": "Computer",
+                 "os_version": "26.1", "username": "", "state": "PlanFailed",
+                 "action": "DOWNLOAD_INSTALL", "version": "26.1", "error": "",
+                 "last_event": "", "updated": "2026-03-1\($0)"]
             },
         ]])
         try write("audit", dataDir, [
@@ -136,6 +142,7 @@ final class HtmlReportLayoutTests: XCTestCase {
                 text, to: dataDir.appendingPathComponent("audit", isDirectory: true)
                     .appendingPathComponent("audit_\(GoldenFleetClock.stamp(Self.anchor)).json"))
         }
+        if let platform = fleet.platformAudit { try write("audit-platform", dataDir, platform) }
         try write("device-compliance", dataDir, [])
         if !fleet.eaResults.isEmpty { try write("ea-results", dataDir, fleet.eaResults) }
         if fleet.dashboard {
@@ -614,6 +621,75 @@ final class HtmlReportLayoutTests: XCTestCase {
         XCTAssertTrue(html.contains(
             "Audit findings — shown in the Jamf fleet dashboard above; "
                 + "the Platform API checks were not read"))
+    }
+
+    private static let platformYAML =
+        "profiles:\n  jamf_pro: layoutplatform\n  platform: layoutplatform-platform\n"
+    private var platformFinding: [String: Any] {
+        ["check": "Platform scope is empty", "category": "platform", "severity": "WARNING",
+         "recommendation": "Add a device group to the scope"]
+    }
+
+    private func renderPlatform(_ fleet: Fleet) async throws -> String {
+        var fleet = fleet
+        fleet.yaml = Self.platformYAML
+        return try await render(fleet) { $0.workspace = WorkspaceID("layoutplatform") }
+    }
+
+    /// The dashboard holds the audit's own findings and never the Platform checks: with the
+    /// dashboard in the report, a readable Platform finding is in the audit section, which lists
+    /// the Platform checks alone and says where the rest is.
+    func testPlatformChecksAreListedBesideTheDashboard() async throws {
+        var fleet = Fleet(dashboard: true)
+        fleet.platformAudit = [platformFinding]
+        let html = try await renderPlatform(fleet)
+        XCTAssertTrue(html.contains("id=\"jrc-dashboard-frame\""), "set up: the dashboard is in")
+        XCTAssertTrue(html.contains("id=\"audit-evidence\""))
+        XCTAssertTrue(html.contains("Platform API checks (1)"))
+        XCTAssertTrue(html.contains("Platform scope is empty"))
+        XCTAssertTrue(html.contains(HtmlSectionFormatters.escapeHTML(AuditRows.auditInDashboardNote)))
+        XCTAssertFalse(html.contains("Stale check-in"), "the dashboard has the audit's own row")
+        XCTAssertTrue(html.contains("1 Platform check finding"), "the group headline says so")
+        XCTAssertFalse(html.contains("Audit findings — shown in the Jamf fleet dashboard above"))
+    }
+
+    /// Platform checks that all pass (`[]`) leave nothing to list: the audit stays the
+    /// dashboard's, as before.
+    func testPassingPlatformChecksLeaveTheAuditWithTheDashboard() async throws {
+        var fleet = Fleet(dashboard: true)
+        fleet.platformAudit = []
+        let html = try await renderPlatform(fleet)
+        XCTAssertFalse(html.contains("id=\"audit-evidence\""))
+        XCTAssertTrue(html.contains("Audit findings — shown in the Jamf fleet dashboard above"))
+    }
+
+    /// The audit's unread state is said in the audit section whether or not the dashboard is in
+    /// the report, and the Platform rows show beside it: the section, the group headline and
+    /// Needs attention all say it, and the report does not list the audit as left out.
+    func testAnUnreadAuditIsSaidBesideTheDashboardWithThePlatformRows() async throws {
+        var fleet = Fleet(dashboard: true)
+        fleet.auditText = "null"
+        fleet.platformAudit = [platformFinding]
+        let html = try await renderPlatform(fleet)
+        XCTAssertTrue(html.contains("id=\"audit-evidence\""))
+        XCTAssertTrue(html.contains("Audit findings (1)"))
+        XCTAssertTrue(html.contains("Platform scope is empty"))
+        XCTAssertTrue(html.contains(HtmlSectionFormatters.escapeHTML(AuditRows.auditNotReadNote)))
+        XCTAssertTrue(html.contains("audit snapshot not read"), "the group headline")
+        XCTAssertTrue(html.contains("its findings are not counted"), "Needs attention")
+        XCTAssertFalse(html.contains("Audit findings — "), "no left-out line for it")
+        XCTAssertFalse(html.contains("Audit findings — shown in the Jamf fleet dashboard above"))
+    }
+
+    /// Without the dashboard the section lists the audit's own rows and the Platform checks.
+    func testWithoutTheDashboardTheAuditSectionListsBothSets() async throws {
+        var fleet = Fleet(dashboard: false)
+        fleet.platformAudit = [platformFinding]
+        let html = try await renderPlatform(fleet)
+        XCTAssertTrue(html.contains("Audit findings (2)"))
+        XCTAssertTrue(html.contains("Stale check-in"))
+        XCTAssertTrue(html.contains("Platform scope is empty"))
+        XCTAssertFalse(html.contains("are in the Jamf fleet dashboard above"))
     }
 
     func testWithoutTheDashboardOurSectionsAreThere() async throws {

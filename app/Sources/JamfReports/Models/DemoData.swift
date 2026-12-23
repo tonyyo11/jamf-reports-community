@@ -450,6 +450,7 @@ enum DemoData {
             lastContact: days == 0 ? timestamp(minutesBefore: 47) : "\(days) days ago",
             lastInventory: timestamp(minutesBefore: 0),
             daysSinceContact: days,
+            checkInDaysAsOf: referenceDate,
             stale: days > 30,
             fileVault: fileVault,
             sip: "Enabled",

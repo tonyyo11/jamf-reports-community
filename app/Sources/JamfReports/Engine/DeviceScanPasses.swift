@@ -77,11 +77,13 @@ enum DeviceScanPasses {
     }
 
     /// The scan's targets from a `computers` snapshot: safe ids, each once, in snapshot order,
-    /// with how many unsafe ids were left out. Nil when the data is not a list of computers.
+    /// with how many unsafe ids were left out. Nil when the data is not a list of computers, a
+    /// `null` file included (`emptyIsNeverNullKinds`).
     static func scanTargets(from data: Data)
         -> (targets: [ReportEngine.DeviceScanTarget], unsafe: Int)? {
         guard let all = try? JSONDecoder().decode(
-            [ReportEngine.DeviceScanTarget].self, from: data.nullAsEmptyList)
+            [ReportEngine.DeviceScanTarget].self,
+            from: ReportEngine.listBytes(data, kinds: ["computers"]))
         else { return nil }
         var targets: [ReportEngine.DeviceScanTarget] = []
         var seen = Set<String>()

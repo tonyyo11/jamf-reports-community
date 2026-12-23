@@ -1,0 +1,24 @@
+[
+  {
+    "inTrash": false,
+    "isManaged": true,
+    "isSupervised": true,
+    "lastCheckin": "2026-12-01T08:00:00Z",
+    "model": "iPad (Journey fixture)",
+    "name": "Journey iPad 1",
+    "os": "18.1",
+    "serialNumber": "JTSERIAL0001",
+    "udid": "JT-UDID-0001"
+  },
+  {
+    "inTrash": false,
+    "isManaged": true,
+    "isSupervised": false,
+    "lastCheckin": "2026-12-02T08:00:00Z",
+    "model": "iPad (Journey fixture)",
+    "name": "Journey iPad 2",
+    "os": "18.2",
+    "serialNumber": "JTSERIAL0002",
+    "udid": "JT-UDID-0002"
+  }
+]

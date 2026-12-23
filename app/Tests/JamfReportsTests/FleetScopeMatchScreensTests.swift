@@ -93,6 +93,20 @@ final class FleetScopeMatchScreensTests: XCTestCase {
         XCTAssertFalse(read, "no scope, nothing to rebuild")
     }
 
+    /// jamf-cli prints `[]` for no Macs, so a `null` computers file is as unreadable to the match
+    /// as a truncated one, and `[]` is an inventory of no Macs.
+    func testANullComputersFileIsUnreadableToTheMatchAndAnEmptyListIsNoMacs() throws {
+        try installComputers()
+        let file = dataDir.appendingPathComponent("computers/computers_20261217T060000.json")
+        try Data("null".utf8).write(to: file)
+        guard case .unreadable = DeviceInventoryService.readComputerRecordsSplit(
+            profile: profile, scope: on) else { return XCTFail("a null file is unreadable") }
+        try Data("[]".utf8).write(to: file)
+        guard case .read(let kept, _, _) = DeviceInventoryService.readComputerRecordsSplit(
+            profile: profile, scope: on) else { return XCTFail("an empty list is read") }
+        XCTAssertTrue(kept.isEmpty)
+    }
+
     /// A `computers` file that is there and cannot be read is not an inventory of no Macs: the
     /// Protect screen, the Security Cloud screen and the coverage row all keep the match the
     /// store holds, where an empty inventory would have replaced it with "no inventory".

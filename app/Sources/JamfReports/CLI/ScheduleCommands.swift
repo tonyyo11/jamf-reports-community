@@ -11,6 +11,12 @@ struct Schedules: AsyncParsableCommand {
         do { return try ScheduleStore().read() } catch { CLIRun.fail(error.englishDescription) }
     }
 
+    /// A write that set an unusable `schedules.json` aside says so, with the file's name.
+    static func reportSetAside(_ aside: URL?) {
+        guard let aside else { return }
+        CLIRun.write("[warn] \(ScheduleStore.setAsideNotice(aside))\n", to: .standardError)
+    }
+
     static let configuration = CommandConfiguration(
         abstract: "List, add, remove, or run hand-built schedules "
             + "(managed ones come from Automation).",
@@ -131,7 +137,8 @@ struct Schedules: AsyncParsableCommand {
             if !allProfiles, runMode != .jamfCLIOnly {
                 let config: ReportConfig?
                 do { config = try routingConfig(profile: profile) } catch {
-                    throw Invalid(description: CLIRun.undecodableConfigText(error))
+                    throw Invalid(
+                        description: CLIRun.undecodableConfigRefusal(error, profile: profile))
                 }
                 // A School workspace has nothing for `pro backup`; with Protect it backs up
                 // Protect alone.
@@ -170,12 +177,13 @@ struct Schedules: AsyncParsableCommand {
                 // refusal is exit 1.
                 throw usage
             } catch { CLIRun.fail("\(error)") }
-            try ScheduleStore().upsert(record)
+            let aside = try ScheduleStore().upsert(record)
             // The launch-time bootstrap ran before this record existed, so on
             // a zero-schedule host the ticker isn't registered yet; this call
             // is idempotent and picks it up now instead of the next launch.
             WorkspaceStore.bootstrapTickerHeadless()
             print("saved \(record.label)")
+            Schedules.reportSetAside(aside)
             let status = LoginItemsCall.run { SMAppServiceRegistrar().status }
             CLIRun.write(
                 (status.map(Self.statusLine) ?? "[warn] the background item did not answer")
@@ -196,8 +204,9 @@ struct Schedules: AsyncParsableCommand {
             guard Schedules.storedRecords().contains(where: { $0.label == label }) else {
                 CLIRun.fail("no schedule with label '\(label)'")
             }
-            try ScheduleStore().remove(label: label)
+            let aside = try ScheduleStore().remove(label: label)
             print("removed \(label)")
+            Schedules.reportSetAside(aside)
         }
     }
 

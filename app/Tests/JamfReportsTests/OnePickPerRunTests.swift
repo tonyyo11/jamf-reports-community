@@ -160,11 +160,18 @@ final class OnePickPerRunTests: XCTestCase {
 
     /// The update scan follows the same rule as the patch scan, through its own spellings.
     func testTheUpdateFailureScanTakesTheNewestSpellingToo() throws {
-        let old = "[{\"name\":\"Mac-1\",\"failed\":3}]"
-        try save("update-device-failures", old, stamp: "20261201T060000")
+        // The shape jamf-cli writes, which the Updates screen reads: an envelope with a total.
+        func scan(_ plans: String) -> String {
+            #"[{"total": 1, "status_summary": [], "error_devices": null, "plan_total": 1, "#
+                + #""plan_state_summary": [], "failed_plans": [\#(plans)]}]"#
+        }
+        let plan = #"{"name": "Mac-1", "serial": "C02A", "device_type": "Computer", "#
+            + #""os_version": "15.2", "username": "", "state": "PlanFailed", "#
+            + #""action": "DOWNLOAD_INSTALL", "version": "26.1", "error": "", "last_event": ""}"#
+        try save("update-device-failures", scan(plan), stamp: "20261201T060000")
         XCTAssertEqual(
             try report().loadInputs(for: Set(SectionID.allCases)).updateFailures.count, 1)
-        try save("update_device_failures", "[]", stamp: "20261202T060000")
+        try save("update_device_failures", scan(""), stamp: "20261202T060000")
         let clean = try report().loadInputs(for: Set(SectionID.allCases))
         XCTAssertTrue(clean.updateFailures.isEmpty, "\(clean.updateFailures)")
         XCTAssertTrue(clean.unreadableFailureScans.isEmpty)

@@ -6,39 +6,35 @@ final class DebugLoggingServiceTests: XCTestCase {
 
     private func managedDefaults(
         _ subsystems: [String: Any], forced: Bool = true
-    ) throws -> (UserDefaults, String) {
+    ) throws -> UserDefaults {
         let suite = "jr-managedlog-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(
             ForcedDefaults(suiteName: suite, forced: forced ? ["Subsystems"] : []))
         defaults.set(subsystems, forKey: "Subsystems")
-        return (defaults, suite)
+        return defaults
     }
 
     func test_managed_readsTheBundledProfileShape() throws {
-        let (defaults, suite) = try managedDefaults([DebugLoggingService.subsystem: [
+        let defaults = try managedDefaults([DebugLoggingService.subsystem: [
             "DEFAULT-OPTIONS": ["Enable-Level": "Debug", "Persist": "Debug"]]])
-        defer { defaults.removePersistentDomain(forName: suite) }
         XCTAssertEqual(DebugLoggingService.managed(defaults: defaults),
                        ManagedDebugLogging(persistVerbose: true, revealPrivate: nil))
     }
 
     func test_managed_readsTheLevelDictionaryAndPrivateData() throws {
-        let (defaults, suite) = try managedDefaults([DebugLoggingService.subsystem: [
+        let defaults = try managedDefaults([DebugLoggingService.subsystem: [
             "DEFAULT-OPTIONS": ["Level": ["Enable": "Default", "Persist": "Default"],
                                 "Enable-Private-Data": false]]])
-        defer { defaults.removePersistentDomain(forName: suite) }
         XCTAssertEqual(DebugLoggingService.managed(defaults: defaults),
                        ManagedDebugLogging(persistVerbose: false, revealPrivate: false))
     }
 
     func test_managed_isNilWithoutAProfileForThisSubsystem() throws {
         let options = ["DEFAULT-OPTIONS": ["Persist": "Debug"]]
-        let (unforced, suite1) = try managedDefaults(
+        let unforced = try managedDefaults(
             [DebugLoggingService.subsystem: options], forced: false)
-        defer { unforced.removePersistentDomain(forName: suite1) }
         XCTAssertNil(DebugLoggingService.managed(defaults: unforced))
-        let (other, suite2) = try managedDefaults(["com.example.other": options])
-        defer { other.removePersistentDomain(forName: suite2) }
+        let other = try managedDefaults(["com.example.other": options])
         XCTAssertNil(DebugLoggingService.managed(defaults: other))
         XCTAssertNil(DebugLoggingService.managed(defaults: nil))
     }

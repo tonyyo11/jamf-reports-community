@@ -40,7 +40,7 @@ extension CoreDashboard {
         let scope = fleetScope
         guard scope.excludesUnmanaged else { return nil }
         func rows(_ names: [String]) -> [[String: Any]]? {
-            ReportEngine.snapshotRows(object: try? loadLatestJSON(names: names))
+            ReportEngine.snapshotRows(object: try? loadLatestJSON(names: names), kinds: names)
         }
         let keys = scope.unmanagedKeys(
             computers: rows(Self.computersKinds), compliance: rows(Self.complianceKinds))

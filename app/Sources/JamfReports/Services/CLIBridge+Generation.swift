@@ -352,8 +352,9 @@ extension CLIBridge {
         if types.contains(.html) {
             do {
                 let code = try await generateHTML()
-                if code == 0 {
+                if CLIBridge.reportWasWritten(exit: code) {
                     result.succeeded.append(.html)
+                    if code != 0 { result.partial.append(.html) }
                 } else {
                     result.failed.append((.html, code))
                 }
@@ -368,8 +369,9 @@ extension CLIBridge {
         if types.contains(.pdf) {
             do {
                 let code = try await generatePDF()
-                if code == 0 {
+                if CLIBridge.reportWasWritten(exit: code) {
                     result.succeeded.append(.pdf)
+                    if code != 0 { result.partial.append(.pdf) }
                 } else {
                     result.failed.append((.pdf, code))
                 }
