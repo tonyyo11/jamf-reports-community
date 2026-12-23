@@ -18,9 +18,9 @@
 # with the row's own home (HOME and CFFIXED_USER_HOME), temp folder and JRC_TEST_WORKSPACES_ROOT.
 # That variable makes a debug build keep its tick lock and schedules file under the row's root,
 # skip the old-agent import and the background item, and find no installed jamf-cli, so a row
-# reads and changes nothing of the Mac's own. A release build ignores it, so a probe runs before
-# the rows and stops the table when JT_BIN does not honour it: JT_BIN is the debug product (and,
-# for test-journey-table.zsh, a stub). Neither `generate` nor `html` has a clock
+# reads and changes nothing of the Mac's own. A release build ignores it, so a binary that does not
+# name it is refused without being run, and a probe runs before the rows and stops the table when
+# JT_BIN does not honour it: JT_BIN is the debug product (and, for test-journey-table.zsh, a stub). Neither `generate` nor `html` has a clock
 # option; rows name their snapshots relative to the day they run on and never assert on a date.
 set -u
 set -o pipefail
@@ -134,6 +134,13 @@ fi
 # refuses a workspaces root under the temp folder. A passing run moves its folder to the Trash.
 mkdir -p "${JT_ROOT}"
 JT_ROOT="$(mktemp -d "${JT_ROOT}/run.XXXXXX")" || { print -u2 "journey-table: no run folder"; exit 1 }
+
+jt_binary_names_test_root || {
+  print -u2 "journey-table: ${JT_BIN} does not name JRC_TEST_WORKSPACES_ROOT, so it is not a debug" \
+    "build (a release build ignores the variable, and even a probe call would act on this Mac's" \
+    "own agents). It was not run. Build the debug product and run again."
+  exit 1
+}
 
 jt_probe_isolation || {
   print -u2 "journey-table: ${JT_BIN} does not honour JRC_TEST_WORKSPACES_ROOT (a release build" \

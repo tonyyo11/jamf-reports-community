@@ -37,9 +37,14 @@ esac
 EOF
 chmod +x "${work}/stub"
 
-# A binary that never reads the test root, as a release build.
-printf '#!/bin/zsh\nprint "no hand-built schedules"\n' >"${work}/stub-release"
+# A binary that never reads the test root, as a release build; it leaves a mark when it runs,
+# because a release build must not be run at all.
+printf '#!/bin/zsh\ntouch "%s"\nprint "no hand-built schedules"\n' "${work}/release-ran" >"${work}/stub-release"
 chmod +x "${work}/stub-release"
+
+# A binary that names the variable but never reads it (a debug build older than the isolation).
+printf '#!/bin/zsh\n# JRC_TEST_WORKSPACES_ROOT\nprint "no hand-built schedules"\n' >"${work}/stub-deaf"
+chmod +x "${work}/stub-deaf"
 
 # Run the runner on a rows file; sets out (stdout and stderr) and rc.
 table() {
@@ -167,9 +172,17 @@ shown="$(zsh -c 'source "$1"; WS="$2"; jt_attention_text' _ "${lib}" "${work}/ws
 [[ "${shown}" == *'"an item"'* ]]
 check "the attention reader prints the status file when there is one" $?
 
-# 14. A binary that ignores JRC_TEST_WORKSPACES_ROOT (a release build) stops the table before any
-# row runs, naming the variable.
+# 14. A binary that does not name JRC_TEST_WORKSPACES_ROOT (a release build compiles it out) stops
+# the table before any row runs, and is never run, not even by the probe.
 BIN="${work}/stub-release" table "$(rows rel 'jt_row P "x"
+row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"does not name JRC_TEST_WORKSPACES_ROOT"* && "${out}" != *"pass P"* ]]
+check "a binary without the isolation variable stops the table" $?
+[[ ! -e "${work}/release-ran" ]]
+check "a binary without the isolation variable is not run" $?
+
+# 14b. A binary that names the variable but ignores it is caught by the probe run.
+BIN="${work}/stub-deaf" table "$(rows deaf 'jt_row P "x"
 row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
 [[ ${rc} == 1 && "${out}" == *"does not honour JRC_TEST_WORKSPACES_ROOT"* && "${out}" != *"pass P"* ]]
 check "a binary that ignores the isolation variable stops the table" $?

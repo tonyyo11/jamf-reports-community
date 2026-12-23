@@ -86,11 +86,12 @@ Mac's own `~/Library/LaunchAgents` and `~/.config/jamf-cli`. Row Z1 proves the h
 In a debug build `JRC_TEST_WORKSPACES_ROOT` also keeps the tick lock and schedules file under the
 row's folder, skips the old-agent import and the background item (`JamfReportsCLI.bootstrapTicker`)
 and finds no installed jamf-cli (`ExecutableLocator.withholdsInstalledJamfCLI`), so G2 runs on a Mac
-that has one. A release build ignores the variable, so the table first runs one probe (an unreadable
-`schedules.json` in the row's folder must make `schedules list` fail naming it) and stops with a
-message when the binary does not honour the variable. `app/scripts/test-journey-table.zsh` tests the
-runner itself on stub rows and a stub binary, and CI runs it before the table. CI runs the table
-after the Swift tests, on the binary the build made. The fixtures it adds are under
+that has one. A release build ignores the variable and compiles its name out, so the table first
+refuses, without running it, a binary that does not contain the name; it then runs one probe (an
+unreadable `schedules.json` in the row's folder must make `schedules list` fail naming it) and stops
+with a message when the binary does not honour the variable. `app/scripts/test-journey-table.zsh`
+tests the runner itself on stub rows and a stub binary, and CI runs it before the table. CI runs
+the table after the Swift tests, on the binary the build made. The fixtures it adds are under
 `app/Tests/JourneyTable/` and are synthetic; most kinds come from the fixtures the unit tests
 already use.
 
