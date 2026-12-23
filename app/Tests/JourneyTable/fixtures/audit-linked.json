@@ -1,0 +1,9 @@
+[
+  {
+    "category": "security",
+    "severity": "warning",
+    "name": "Journey fixture: finding behind a link",
+    "affected": 2,
+    "recommendation": "Synthetic finding for the journey table."
+  }
+]

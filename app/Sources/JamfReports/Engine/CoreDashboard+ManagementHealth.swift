@@ -55,7 +55,8 @@ extension CoreDashboard {
     func managementCompliance() -> [[String: Any]] {
         do {
             if let rows = ReportEngine.snapshotRows(
-                object: try loadLatestJSON(names: Self.complianceKinds)) { return rows }
+                object: try loadLatestJSON(names: Self.complianceKinds),
+                kinds: Self.complianceKinds) { return rows }
         } catch CoreDashboardError.noCachedData {
             // Not collected is quiet; a newest file a read refused (too large, a link, a read
             // error) is not "no cached data", as the HTML report and the summary say it.

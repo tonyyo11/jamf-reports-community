@@ -175,7 +175,8 @@ struct Collect: AsyncParsableCommand {
         try await bridge.ensureWorkspace(
             profile: profile, announcingLink: false, onLine: CLIRun.printLogLine)
         do { return try routingConfig(profile: profile) } catch {
-            throw UndecodableConfig(description: CLIRun.undecodableConfigText(error))
+            throw UndecodableConfig(
+                description: CLIRun.undecodableConfigRefusal(error, profile: profile))
         }
     }
 

@@ -181,7 +181,8 @@ struct SnapshotFleetDrift {
     static func decode(
         _ data: Data, at date: Date, dataDir: URL, scope: FleetScope
     ) -> ComputerSnapshot? {
-        guard let rows = ReportEngine.snapshotRows(data) else { return nil }
+        guard let rows = ReportEngine.snapshotRows(data, kinds: CoreDashboard.computersKinds)
+        else { return nil }
         let plain = ComputerSnapshot(rows: ComputerDates.decodeSnapshot(rows: rows, security: true))
         guard scope.excludesUnmanaged else { return plain }
         let compliance = CoreDashboard.complianceKinds
@@ -193,7 +194,8 @@ struct SnapshotFleetDrift {
                     file.url, limit: BoundedFile.limit(forKind: "device-compliance"),
                     dataDir: dataDir) {
                 case .success(let bytes):
-                    if let rows = ReportEngine.snapshotRows(bytes) { return rows }
+                    if let rows = ReportEngine.snapshotRows(
+                        bytes, kinds: CoreDashboard.complianceKinds) { return rows }
                     logUnreadableCompliance(SnapshotReadFailure(.undecodable, file: file.url))
                 case .failure(let failure):
                     logUnreadableCompliance(failure)

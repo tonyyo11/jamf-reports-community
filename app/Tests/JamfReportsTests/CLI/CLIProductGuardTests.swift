@@ -112,6 +112,7 @@ final class CLIProductGuardTests: XCTestCase {
             name: "x", profile: broken, allProfiles: false, exclude: nil,
             mode: "snapshot-only", cadence: "Daily 06:20", tiers: nil, disabled: false)) {
             XCTAssertTrue("\($0)".contains("config.yaml does not decode"), "\($0)")
+            XCTAssertTrue("\($0)".contains("`jamf-reports check --profile \(broken)`"), "\($0)")
         }
         // A schedule of no command reads no routing config.
         XCTAssertNoThrow(try Schedules.Add.record(
@@ -127,6 +128,7 @@ final class CLIProductGuardTests: XCTestCase {
             XCTFail("expected a failure")
         } catch {
             XCTAssertTrue("\(error)".contains("config.yaml does not decode"), "\(error)")
+            XCTAssertTrue("\(error)".contains("`jamf-reports check --profile \(broken)`"), "\(error)")
         }
     }
 
@@ -198,7 +200,18 @@ final class CLIProductGuardTests: XCTestCase {
         XCTAssertFalse(text.contains("hunter2hunter2hunter2"), text)
     }
 
-    /// An error thrown out of `run()` (`loadProfile`'s decode error, a collect's rethrow) prints
+    /// Every refusal of a command that names a profile ends with the same pointer, once; `check`
+    /// itself prints the plain text.
+    func testTheConfigRefusalEndsWithOnePointerToCheck() {
+        struct Plain: Error {}
+        let plain = CLIRun.undecodableConfigText(Plain())
+        let text = CLIRun.undecodableConfigRefusal(Plain(), profile: "p")
+        XCTAssertEqual(
+            text, plain + ". Run `jamf-reports check --profile p` for what to fix.")
+        XCTAssertEqual(text.components(separatedBy: "jamf-reports check").count, 2, text)
+    }
+
+    /// An error thrown out of `run()` (a collect's rethrow, for one) prints
     /// through `CLIRun.end`, redacted, with ArgumentParser's exit code.
     func testAnErrorThrownOutOfRunIsRedactedWithItsCode() throws {
         struct Quoting: Error, CustomStringConvertible {

@@ -196,6 +196,12 @@ enum ChangeLogFacts {
             DeviceInventoryService.rows(decoding: data, strict: true)
         }
 
+        /// The computers file: jamf-cli prints `[]` for no Macs, so `null` is a damaged file, and
+        /// a day built from it would read as every Mac having left.
+        static func proComputerRows(_ data: Data) -> [[String: Any]]? {
+            DeviceInventoryService.rows(decoding: data, strict: true, nullIsEmpty: false)
+        }
+
         /// A lookup file's rows and whether it could not be read. No file is no rows and not
         /// unread; `null`, which jamf-cli writes for an empty list, is no rows, in either
         /// decoder. The decoder is the caller's choice: Pro's six-key reader or the School one.
@@ -217,7 +223,7 @@ enum ChangeLogFacts {
         guard let complianceFile = day.files.complianceFile else { return .failure(.noCompliance) }
         let computers: [[String: Any]]
         let compliance: [[String: Any]]
-        switch reader.rows(day.files.file, decode: DayReader.proRows) {
+        switch reader.rows(day.files.file, decode: DayReader.proComputerRows) {
         case .failure(let failure): return .failure(.unreadable(failure))
         case .success(let rows): computers = rows
         }

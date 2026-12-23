@@ -6,7 +6,8 @@ import XCTest
 /// for an empty list (captured for Jamf School; Jamf Pro's computer list printed `[]`, and Go
 /// prints a nil slice as `null`, so each command is its own case), and `JSONDecoder` refuses a
 /// top-level `null` for an array, so every decode of a list a collect saved passes its bytes
-/// through `Data.nullAsEmptyList`, directly or by
+/// through `Data.nullAsEmptyList`, directly, through `ReportEngine.listBytes` (which keeps `null`
+/// unreadable for the kinds of `emptyIsNeverNullKinds`, the Jamf Pro computers among them), or by
 /// `LenientElement.rows(at:nullIsEmpty: true)`. A decode of a list type, or of a type held in a
 /// variable, and a `LenientElement<…>.rows` call that does neither is listed here with the reason
 /// it stays strict; a new one fails this test until it takes the helper or is listed.
@@ -16,7 +17,7 @@ final class NullListDecodeScanTests: XCTestCase {
         "Engine/ChangeFilterResolver.swift": (1, "patch-device-failures is written by the app, with `[]` for a clean scan, so `null` is a damaged file, not a scan with no failures"),
         "Engine/BackupDiffModel.swift": (1, "own rule: a non-array shows the raw output, not \"no changes\""),
         "Engine/DeviceScanDecoders.swift": (1, "a field inside an object, not a top-level list"),
-        "Engine/CoreDashboard.swift": (2, "loadLatestTyped's own decode, which takes `ReportEngine.listBytes`: `null` is no rows except for a kind whose empty list is never `null` (the app-written kinds and the audits) (1); isUpdateScan's decode of the update-failures envelope, from a tree `JSONSerialization.isValidJSONObject` accepted, which a `null` file is not (1)"),
+        "Engine/CoreDashboard.swift": (1, "isUpdateScan's decode of the update-failures envelope, from a tree `JSONSerialization.isValidJSONObject` accepted, which a `null` file is not"),
         "Engine/DeviceScanPasses.swift": (1, "the scan's earlier rows, written by the app from an encoder, which prints `[]`"),
         "Engine/JamfCLIDecoder.swift": (4, "a field of an object (1); the two salvage slices the app trimmed and closed itself (2); LenientElement.rows(in:)'s own decode, where `rows(at:)` applies the helper for jamf-cli lists and the `rows(in:)` callers read app-written or already normalized data (1)"),
         "Engine/ReportEngine+LatestCopy.swift": (1, "Latest's list of copies, a dictionary the app "
@@ -30,7 +31,7 @@ final class NullListDecodeScanTests: XCTestCase {
         "Services/CommandCatalog.swift": (1, "the bundled catalog, never jamf-cli output"),
         "Services/ComplianceBenchmarksService.swift": (3, "reads the benchmark payload the app merged itself, which is never `null`"),
         "Services/ConnectionStore.swift": (1, "an app-written file"),
-        "Services/DuplicateSerialService.swift": (1, "duplicate-serials has no captured empty form, and \"no duplicates\" is a verdict the screen states, so a `null` file is unreadable"),
+        "Services/DuplicateSerialService.swift": (1, "duplicate-serials is captured printing `[]` for no duplicates, and \"no duplicates\" is a verdict the screen states, so a `null` file is unreadable"),
         "Services/DDMDeviceStatusService.swift": (1, "ddm-device-status is written by the app's device scan from an encoder, which prints `[]`"),
         "Services/GroupInventoryService.swift": (1, "the Analyze Groups list has no captured empty form: `[]` is an analysis that found no unused group, and a `null` file is not read, never \"nothing unused\""),
         "Services/LegacyResidueLog.swift": (1, "an app-written dictionary, not a list"),
@@ -54,7 +55,8 @@ final class NullListDecodeScanTests: XCTestCase {
     /// The decodes in `text` of a list literal (`.decode([T].self, from: …)`) or of a type held in a
     /// variable (`.decode(type, from: …)`), and the `LenientElement<…>.rows(` calls, whose
     /// arguments never name `nullAsEmptyList` or `nullIsEmpty: true`. A comment line is not a
-    /// decode.
+    /// decode. `listBytes` is the registry's own routing: no rows for `null`, except for a kind
+    /// of `emptyIsNeverNullKinds`.
     static func unroutedDecodes(in text: String) throws -> Int {
         let start = try NSRegularExpression(
             pattern: #"\.decode\(\s*(\[|[a-z]\w*\s*,\s*from:)|LenientElement<\w+>\.rows\("#)
@@ -76,7 +78,8 @@ final class NullListDecodeScanTests: XCTestCase {
             }
             let call = ns.substring(with: NSRange(
                 location: match.range.location, length: end - match.range.location))
-            if !call.contains("nullAsEmptyList"), !call.contains("nullIsEmpty: true") {
+            if !call.contains("nullAsEmptyList"), !call.contains("listBytes"),
+               !call.contains("nullIsEmpty: true") {
                 unrouted += 1
             }
         }
@@ -111,6 +114,8 @@ final class NullListDecodeScanTests: XCTestCase {
             let d = try JSONDecoder().decode(Config.self, from: raw)
             let e = LenientElement<Row>.rows(at: url, logging: .collect, nullIsEmpty: true)
             let f = LenientElement<Row>.rows(at: url, logging: .collect, nullIsEmpty: false)
+            let g = try JSONDecoder().decode(
+                [Row].self, from: ReportEngine.listBytes(data, kinds: ["computers"]))
             """), 3)
     }
 }

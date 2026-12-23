@@ -56,7 +56,8 @@ enum DeviceInventoryService {
             locations = LocationNames.load(
                 dataDir: config.jamfCLIDataDir, root: root, warnings: &warnings)
             let before = warnings.count
-            if let rows = jsonRows(from: computers, root: root, warnings: &warnings) {
+            if let rows = jsonRows(
+                from: computers, root: root, nullIsEmpty: false, warnings: &warnings) {
                 computerRows = rows
             } else {
                 unreadable["computers"] = refusal(warnings, since: before)
@@ -1107,7 +1108,8 @@ extension DeviceInventoryService {
         let locations = LocationNames.load(
             dataDir: config.jamfCLIDataDir, root: root, warnings: &nameWarnings)
         let before = warnings.count
-        guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else {
+        guard let rows = jsonRows(
+            from: url, root: root, nullIsEmpty: false, warnings: &warnings) else {
             AppLogger.event(.collect, .error,
                 "device inventory: could not read \(shownName(url)) for the match "
                     + "(\(refusal(warnings, since: before))); no inventory to match against")

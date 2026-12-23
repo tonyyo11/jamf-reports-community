@@ -262,7 +262,8 @@ extension HtmlReport {
             }
             guard let found = ReportEngine.snapshotRows(
                 BoundedFile.readNewestSnapshotLogged(
-                    url, kind: CoreDashboard.complianceKinds, inside: dataDir))
+                    url, kind: CoreDashboard.complianceKinds, inside: dataDir),
+                kinds: CoreDashboard.complianceKinds)
             else {
                 ManagementReport.noteComplianceUnreadable(onLine: onLine)
                 return []
@@ -426,7 +427,8 @@ extension HtmlReport {
             dataDir: dataDir, warningDays: warningDays, now: now)
         if sections.contains(.needsAttention) {
             // A computers snapshot that is there but does not read as a list is not an empty
-            // inventory (`rows` returns [] for both); a saved `null` is the empty list.
+            // inventory (`rows` returns [] for both), and a saved `null` is not one either: the
+            // list of computers is `[]` when empty (`emptyIsNeverNullKinds`).
             let computersRead = !inputs.computers.isEmpty
                 || CoreDashboard.newestSnapshot(
                     names: CoreDashboard.computersKinds, dataDir: dataDir
@@ -435,7 +437,7 @@ extension HtmlReport {
                         url, kind: CoreDashboard.computersKinds, inside: dataDir
                     ).flatMap {
                         try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed)
-                    }.map { $0 is NSNull || $0 is [Any] } ?? false
+                    }.map { $0 is [Any] } ?? false
                 } ?? true
             inputs.safetyNet = EnrollmentSafetyNet.load(
                 dataDir: dataDir,

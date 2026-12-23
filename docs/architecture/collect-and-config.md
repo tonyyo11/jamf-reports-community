@@ -756,6 +756,29 @@ name, the first of the names the loader passes; no other read records one. `Fail
 is its fixed English text (no path, link destination or system message). The same skip line and
 `reportSizeRefusals`' `[warn]` carry it; the tab stays skipped, so the run is not `[partial]`,
 and Needs attention stays size-only. The HTML appendix and the HTML loaders still name size only.
+**A `null` computers list (3.0).** The Jamf Pro computer list is captured printing `[]` for no Macs
+(`jamf-cli-json-shapes.md:21`, "An empty list"), so a saved `null` is a damaged file, never a fleet
+of no Macs. `ReportEngine.emptyIsNeverNullKinds` holds `computers` under each spelling the app
+reads and `duplicate-serials`, and every reader of the Mac list takes it unreadable: the workbook
+loader and the typed loader, `ReportEngine.snapshotRows(_:kinds:)` (its `kinds:` has no default, so
+a reader names the kind it reads: the fleet scope keys, the drift and recount decodes, the
+summary's kept-Mac rows), the Devices load and the match's record read, the change log's Mac day,
+the HTML report's safety net and scope rows, the security score's inputs, the device scan's targets
+and the DDM count, the site scope check and the inventory CSV. What an admin is told: Device
+Security State fails (`[fail] Device Security State: unexpected error: The newest computers
+snapshot holds null instead of a list`), so the run is `[partial]` and `generate` exits 7;
+Management Health logs a `[warn]` and is skipped, as for a refused file; Fleet Drift is skipped
+with the reason; the Devices tab names the file unreadable; the CSV export exits 1 with `[error]
+inventory-csv failed: The newest computers snapshot holds null instead of a list` and writes no
+file; the change log stores the day as not compared (`undecodable`) instead of every Mac gone and
+back. The remaining readers (the score's secure-boot and OS factors, the check-in health fallback,
+the contact detail, the site scope, the device scan) leave their figure unknown with no line of
+their own, as for a truncated file; a single `[warn]` at the start of a run is flagged, not built.
+Left on the default, each for a stated reason: `FleetState`'s side skip (the overview's own count
+of 0 decides, the list only confirms it), `SummaryDeviceMaps` and the management summary's Mac
+read (Foundation refuses a top-level `null` without fragments, so they read no maps, as for any
+file that is not a list), and `EASheets.serialsByName` (a name to serial lookup, not a Mac count).
+Any other listing keeps reading `null` as no rows until it is captured printing `[]`.
 **Early summary (2.12).** Before the first slow source and before a due device scan, `collect`
 writes today's summary once (`writeEarlySummary`), only when every source attempted so far
 landed, so the dead-run verdicts at the end still decide a run with a failure; the end of the

@@ -22,10 +22,12 @@ extension ReportEngine {
                   savedKinds.contains("overview") || CloudStorage.snapshotTimestamp(of: overviewURL)
                     .map({ Calendar.current.isDate($0, inSameDayAs: now) }) == true
             else { return }
-            func rows(_ url: URL?) -> [Any]? {
+            // A `null` computers file is a damaged one, not a site that sees no Macs: nil keeps the
+            // scope unknown (`emptyIsNeverNullKinds`).
+            func rows(_ url: URL?, strictNull: Bool = false) -> [Any]? {
                 url.flatMap { BoundedFile.readLogged($0, inside: dataDir) }.flatMap {
                     (try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed))
-                        .flatMap(ReportEngine.listRows(of:))
+                        .flatMap { strictNull && $0 is NSNull ? nil : ReportEngine.listRows(of: $0) }
                 }
             }
             let mobile = savedKinds.contains(MobileFleetService.deviceKind)
@@ -37,7 +39,8 @@ extension ReportEngine {
                     }
                 : nil
             let (overview, computers) = (
-                rows(overviewURL), rows(newestKindSnapshot("computers", in: dataDir)))
+                rows(overviewURL),
+                rows(newestKindSnapshot("computers", in: dataDir), strictNull: true))
             scope = SiteScope.evaluate(
                 auth: auth, overview: overview, computers: computers, mobileDevices: mobile)
             if scope == .unknown { return }

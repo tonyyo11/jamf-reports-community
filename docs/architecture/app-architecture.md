@@ -585,6 +585,7 @@ not-due skip counts only when it ran as the Jamf Pro login: the `[plan] Platform
 line says it did not, and the engine's `judgedNotDue` leaves it out the same way; a Jamf Protect or Jamf Security Cloud kind's skip (`ReportEngine.addOnKinds`) counts for neither. Only exit codes the
 bridge returns (`backup` passes jamf-cli's) reach the shell; an error thrown out of `run()`,
 `ReportEngine.authExpired` included, exits 1, never 3.
+A command that names a profile (`generate`, `html`, `collect`, `backup`, `schedules add`) whose config.yaml does not load (a document the decoder rejects, a link, a file with another hard link, a missing file) is a refused run: it prints one `error:` line from `CLIRun.undecodableConfigRefusal` (the `undecodableConfigText` sentence, no path or quoted line, then "Run `jamf-reports check --profile <name>` for what to fix") and exits 1 before any report folder or lock; `check` prints the plain text. The damaged-workspace journey table (`app/scripts/journey-table.zsh`, `docs/testing.md`) pins this.
 `schedules list` prints the effective mode (`Schedules.List.effectiveMode`).
 
 **xlsx + HTML only — no PDF.** PDF generation uses `WKWebView`, which needs an

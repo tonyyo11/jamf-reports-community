@@ -28,6 +28,7 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Engine/ReportEngine+FleetSides.swift": "which sides a collect skips (Decision 7)",
         "Engine/ReportEngine+SecurityCloud.swift": "a jamf-cli command, not a snapshot read",
         "Engine/ReportEngine+SiteScope.swift": "SiteScope compares the unfiltered rows",
+        "Services/ComputerDates.swift": "decodes the computers rows a caller hands it, naming the kind only so a null file is unreadable; the callers read the file and apply the scope",
         "Models/DemoData+Security.swift": "the demo audit findings name the category \"security\"; it reads no snapshot; the demo fleet is scoped in `DemoData+FleetScope`",
         "Models/HardwareEncryption.swift": "an index of every Mac's hardware-encryption answer by serial or name; the readers that count Macs look their rows up in it after they keep them",
         "Services/ConfigDoctorService.swift": "diagnostics: compares the whole `computers` and `ea-results` lists with each other, never a figure the scope changes",
