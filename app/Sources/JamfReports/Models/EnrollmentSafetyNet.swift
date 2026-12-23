@@ -110,11 +110,12 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
             kind: ReportEngine.adeDevicesKind, dataDir: dataDir, now: now,
             maxAgeHours: maxCacheAgeHours
         ) { object, stale in decodeDevices(object).map { .value(.enrollment($0), stale: stale) } }
-        if devices.0 == .notCollected { return nil }
+        // Read before the guard: a run that never looks at the scope can never clear its item.
         let scope = ServerHealth.loadFact(
             kind: ReportEngine.prestageScopeKind, dataDir: dataDir, now: now,
             maxAgeHours: maxCacheAgeHours
         ) { object, stale in decodeScope(object).map { .value(.enrollment($0), stale: stale) } }
+        if devices.0 == .notCollected { return nil }
         let computersDay = inventory?.day.map { min($0, now) }
         let siteScope = (try? WorkspacePaths.confinedFolder(["state"], under: dataDir))
             .flatMap { SiteScopeRecord.loadRecord(stateDir: $0) }

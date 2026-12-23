@@ -552,22 +552,8 @@ struct MobileFleetService: Sendable {
     private static func inventoryRead(
         at url: URL, inside root: URL?
     ) -> (rows: [MobileDeviceInventoryItem], data: Data)? {
-        let kind = CoreDashboard.spelling(of: url, in: [
-            deviceKind, "mobile_devices_list",
-            legacyInventoryKind, "mobile_device_inventory_details",
-        ]) ?? deviceKind
-        // No root is the test seam's own files, which no run reports on.
-        let read = if let root {
-            BoundedFile.readNewestSnapshotLogged(url, kind: [kind], inside: root)
-        } else {
-            BoundedFile.readLogged(url)
-        }
-        guard let data = read else { return nil }
-        guard let rows = inventoryRows(from: data, file: url) else {
-            BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
-            return nil
-        }
-        AttentionLog.noteReadable([kind])
+        guard let data = BoundedFile.readLogged(url, inside: root),
+              let rows = inventoryRows(from: data, file: url) else { return nil }
         return (rows, data)
     }
 
@@ -606,21 +592,39 @@ struct MobileFleetService: Sendable {
     static func inventorySource(
         among candidates: [URL], inside root: URL? = nil
     ) -> (url: URL, devices: [MobileDeviceInventoryItem], data: Data)? {
-        inventoryChoice(among: candidates) { BoundedFile.readLogged($0, inside: root) }
+        // No root is a test's own files, which no run reports on.
+        guard let root else {
+            return inventoryChoice(among: candidates) { BoundedFile.readLogged($0) }
+        }
+        func kind(of url: URL) -> String {
+            CoreDashboard.spelling(of: url, in: [
+                deviceKind, "mobile_devices_list",
+                legacyInventoryKind, "mobile_device_inventory_details",
+            ]) ?? deviceKind
+        }
+        return inventoryChoice(among: candidates, decoded: { url, ok in
+            if ok { return AttentionLog.noteReadable([kind(of: url)]) }
+            BoundedFile.noteOtherRefusal(kind: kind(of: url), reason: BoundedFile.notAListReason)
+        }) {
+            BoundedFile.readNewestSnapshotLogged($0, kind: [kind(of: $0)], inside: root)
+        }
     }
 
     /// The choice `inventorySource` makes, with the bytes of a candidate supplied by `bytes`
     /// (nil: unreadable). `inventorySource` reads each file only when the walk reaches it; a
     /// caller that already holds the bytes of a day's files returns them from the closure.
     static func inventoryChoice(
-        among candidates: [URL], bytes: (URL) -> Data?
+        among candidates: [URL], decoded: (URL, Bool) -> Void = { _, _ in },
+        bytes: (URL) -> Data?
     ) -> (url: URL, devices: [MobileDeviceInventoryItem], data: Data)? {
         let newestFirst = FileManager.sortedBySnapshotAge(
             candidates.filter(FileManager.isSelectableSnapshot), newestFirst: true) { $0 }
         var readableButEmpty: (url: URL, data: Data)?
         for url in newestFirst {
-            guard let data = bytes(url), let rows = inventoryRows(from: data, file: url)
-            else { continue }
+            guard let data = bytes(url) else { continue }
+            let read = inventoryRows(from: data, file: url)
+            decoded(url, read != nil)
+            guard let rows = read else { continue }
             if !rows.isEmpty { return (url, rows, data) }
             readableButEmpty = readableButEmpty ?? (url, data)
         }

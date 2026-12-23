@@ -232,6 +232,14 @@ final class UnreadSnapshotItemTests: XCTestCase {
                 ReportEngine.jamfProVersionKind,
             ]), "\(all.sorted())")
 
+        // Kinds saved as an object of their own: neither an empty list nor an empty object.
+        let own = [
+            ReportEngine.adeDevicesKind: #"{"instances":1,"rows":[]}"#,
+            ReportEngine.prestageScopeKind: #"{"serialsByPrestageId":{}}"#,
+            ReportEngine.restrictedSoftwareKind: #"{"total":0}"#,
+            "log-flushing": #"{"retentionPolicies":[]}"#,
+            ReportEngine.jamfProVersionKind: #"{"version":"11.30"}"#,
+        ]
         try FileManager.default.removeItem(at: data)
         try save("overview", #"[{"section":"Jamf Pro","resource":"Version","value":"11.30"}]"#)
         for (html, refused) in [(false, byWorkbook), (true, byHTML)] {
@@ -248,7 +256,7 @@ final class UnreadSnapshotItemTests: XCTestCase {
                 (String(decoding: scan, as: UTF8.self), "20261221T110000"),
             ]
             for (text, stamp) in readable {
-                for kind in stuck { try save(kind, text, stamp: stamp) }
+                for kind in stuck { try save(kind, own[kind] ?? text, stamp: stamp) }
                 stuck = try await unmarked(stuck, html: html)
             }
             XCTAssertEqual(stuck.sorted(), [], "\(name): raised and never read back")
@@ -309,6 +317,48 @@ final class UnreadSnapshotItemTests: XCTestCase {
             defer { try? chmod(0o700, folder) }
             try await run()
             XCTAssertTrue(message()?.contains(kind) == true, "\(kind): \(message() ?? "no item")")
+        }
+    }
+
+    /// A folder that cannot be listed answers nothing, so no reader found it empty.
+    func testAFolderThatCannotBeListedIsNotFoundNone() async throws {
+        let folder = data.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try chmod(0, folder)
+        defer { try? chmod(0o700, folder) }
+        await AttentionLog.recording(profile: profile) {
+            AttentionLog.noteNone(["computers"], in: data)
+            XCTAssertFalse(AttentionLog.wasReadable(anyOf: ["computers"]))
+        }
+    }
+
+    /// The legacy inventory file both reports read raises its item and clears it.
+    func testADamagedMobileInventoryFileRaisesTheItem() async throws {
+        let kind = MobileFleetService.legacyInventoryKind
+        for run in [htmlRun, { try await self.workbookRun() }] {
+            try save(kind, "not json")
+            try await run()
+            XCTAssertTrue(message()?.contains(kind) == true, "\(message() ?? "no item")")
+            try save(kind, "[]", stamp: "20261221T080000")
+            try await run()
+            XCTAssertNil(message(), "\(message() ?? "")")
+            try FileManager.default.removeItem(at: data.appendingPathComponent(kind))
+        }
+    }
+
+    /// A failure scan the HTML report cannot use raises its item whatever is wrong with it.
+    func testAFailureScanOfTheWrongShapeRaisesTheItem() async throws {
+        let shapes = [
+            ("patch-device-failures", "{}"), ("patch-device-failures", "[1]"),
+            ("update-device-failures", #"[{"foo":1}]"#),
+        ]
+        for (kind, text) in shapes {
+            try save(kind, text)
+            try await htmlRun()
+            XCTAssertTrue(message()?.contains(kind) == true, "\(text): \(message() ?? "no item")")
+            try FileManager.default.removeItem(at: data.appendingPathComponent(kind))
+            try await htmlRun()
+            XCTAssertNil(message(), "\(text): \(message() ?? "")")
         }
     }
 
@@ -474,6 +524,8 @@ final class UnreadSnapshotItemTests: XCTestCase {
         let kinds = (10...21).map { "kind-with-a-long-name-\($0)" }
         let written = "Not read, so left out of reports: \(kinds.joined(separator: ", "))"
         try plantItemWithoutKinds(String(written.prefix(AttentionItem.maxMessageLength)))
+        await runReading([kinds[0]])
+        XCTAssertEqual(storedKinds(), Array(kinds[1...3]))
         await runReading(kinds)
         XCTAssertNil(message(), "\(message() ?? "")")
     }
