@@ -1447,7 +1447,7 @@ func runIncludedCLI(_ arguments: [String]) async {
     // or register the background item, so a subcommand does both. Both steps are idempotent.
     // `verify`, help, `--version` and a mistyped word are read-only: they register nothing.
     if JamfReportsCLI.registersBackgroundItem(arguments.first) {
-        WorkspaceStore.bootstrapTickerHeadless()
+        JamfReportsCLI.bootstrapTicker()
     }
     // `main`'s own body, with the error printed through `CLIRun.end`: ArgumentParser would print
     // an error thrown out of `run()` (a decode error quoting a config line) unredacted.

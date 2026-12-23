@@ -16,9 +16,7 @@ enum ExecutableLocator {
 
     static func locate(_ binary: String) -> URL? {
         #if DEBUG
-        // Tests never launch the jamf-cli installed on this Mac; CI has none, and a test that
-        // needs one injects a stub.
-        if binary == "jamf-cli", NSClassFromString("XCTestCase") != nil { return nil }
+        if binary == "jamf-cli", withholdsInstalledJamfCLI() { return nil }
         #endif
         for dir in candidatePaths {
             let url = URL(fileURLWithPath: dir).appendingPathComponent(binary)
@@ -31,6 +29,19 @@ enum ExecutableLocator {
         // planted `jamf-cli` would otherwise hand the secret to that binary.
         return nil
     }
+
+    #if DEBUG
+    /// Whether this debug run must not find the jamf-cli installed on this Mac: a test (CI has
+    /// none, and a test that needs one injects a stub) and a run a harness isolated with its own
+    /// root (the journey table's rows use cached snapshots only, so no row runs the installed
+    /// one). `homebrewLinkedJamfCLI` asks the same question.
+    static func withholdsInstalledJamfCLI(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        underXCTest: Bool = NSClassFromString("XCTestCase") != nil
+    ) -> Bool {
+        underXCTest || WorkspaceRootStore.isIsolatedTestRun(environment: environment)
+    }
+    #endif
 }
 
 /// Wraps invocations of `jamf-cli` for live API flows and native Swift engine calls.

@@ -464,9 +464,9 @@ final class JamfCLIInstaller {
 
     nonisolated static func homebrewLinkedJamfCLI(using brew: URL) -> URL? {
         #if DEBUG
-        // The binary this finds is the jamf-cli installed on this Mac, which a test never
-        // launches (see ExecutableLocator.locate).
-        if NSClassFromString("XCTestCase") != nil { return nil }
+        // The binary this finds is the jamf-cli installed on this Mac, which a test and an
+        // isolated harness run never launch (see ExecutableLocator.locate).
+        if ExecutableLocator.withholdsInstalledJamfCLI() { return nil }
         #endif
         let result = runProcessSync(
             executable: brew, arguments: ["--prefix", "jamf-cli"],
