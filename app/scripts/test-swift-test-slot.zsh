@@ -271,6 +271,24 @@ for _ in {1..120}; do grep -q '^done ' "${orphan_out}" 2>/dev/null && break; sle
 expect "a leftover that still holds the lock is not queued behind itself" "done 0 1" \
   "$(grep '^done ' "${orphan_out}") $(grep -c '^ran-orphan$' "${orphan_out}")"
 
+# `lsof` lists nobody when it fails, and in a sandbox leaves other programs' processes out. A held
+# lock must then not read as free: a nested run that closed the descriptor stops instead of queuing
+# behind its own parent.
+mkdir -p "${tmp}/no-lsof"
+printf '#!/bin/sh\nexit 1\n' >"${tmp}/no-lsof/lsof"
+chmod +x "${tmp}/no-lsof/lsof"
+out="$(PATH="${tmp}/no-lsof:${PATH}" \
+  nested 'zsh "$0" --slots 1 -- echo ran-blind 8>&- 9>&-; r=$?; exit $r')"
+blind_rc=$?
+expect "a nested run that cannot see the holder stops instead of waiting" "2 0 1" \
+  "${blind_rc} $(print -r -- "${out}" | grep -c '^ran-blind$') $(
+    print -r -- "${out}" | grep -c 'lsof lists no holder')"
+free="$(PATH="${tmp}/no-lsof:${PATH}" JRC_SWIFT_SLOT_HELD="${tmp:A}/a" JRC_SWIFT_SLOT_PID=1 \
+  bounded a zsh "${SCRIPT}" --slots 1 -- echo ran-free)"
+free_rc=$?
+expect "a lock that is free is taken as usual when lsof lists nobody" "0 1" \
+  "${free_rc} $(print -r -- "${free}" | grep -c '^ran-free$')"
+
 # --status ignores the marker, with the checkout's lock held (the case where a run would be let
 # through on it): the output is the same with and without it.
 (cd "${tmp}/a" && zsh "${SCRIPT}" --slots 1 -- sleep 30) &
@@ -286,8 +304,15 @@ marked="$(cd "${tmp}/a" && JRC_SWIFT_SLOT_HELD="${tmp:A}/a" zsh "${SCRIPT}" --sl
 expect "status names the held checkout lock" 1 \
   "$(print -r -- "${plain}" | grep -cE '^checkout a \(this checkout\): held by pid [0-9]+$')"
 expect "status ignores the marker" "${plain}" "${marked}"
+blind="$(cd "${tmp}/a" && PATH="${tmp}/no-lsof:${PATH}" zsh "${SCRIPT}" --slots 1 --status 2>&1)"
+expect "status reports a held lock that lsof does not list" 2 \
+  "$(print -r -- "${blind}" | grep -cE ': held, holder unknown')"
 kill "${status_holder}"
 wait "${status_holder}" 2>/dev/null
+after="$(cd "${tmp}/a" && zsh "${SCRIPT}" --slots 1 --status 2>&1)"
+blind_after="$(cd "${tmp}/a" &&
+  PATH="${tmp}/no-lsof:${PATH}" zsh "${SCRIPT}" --slots 1 --status 2>&1)"
+expect "status reports a free lock as free when lsof lists nobody" "${after}" "${blind_after}"
 
 # --- The slot folder is this user's own -------------------------------------------------
 # A link, or a folder another account owns, is refused; one this user owns ends up private.
@@ -305,6 +330,14 @@ expect "a slot folder that is a link, named with a trailing slash, is refused" "
   "${slashed_rc} $(print -r -- "${slashed}" | grep -c '^ran-slashed$')"
 (cd "${tmp}/a" && JRC_SWIFT_SLOT_DIR="${tmp}/link-slots" zsh "${SCRIPT}" --status >/dev/null 2>&1)
 expect "status refuses a slot folder that is a link" 2 "$?"
+# Two more spellings that follow the link when the name is read as written.
+for spelled in "${tmp}/link-slots//" "${tmp}/link-slots/."; do
+  out="$(cd "${tmp}/a" &&
+    JRC_SWIFT_SLOT_DIR="${spelled}" zsh "${SCRIPT}" --slots 1 -- echo ran-spelled 2>&1)"
+  spelled_rc=$?
+  expect "a linked slot folder spelled ${spelled#${tmp}/} is refused" "2 0" \
+    "${spelled_rc} $(print -r -- "${out}" | grep -c '^ran-spelled$')"
+done
 # Root owns every folder it is shown, and the script would close /private/var/tmp to everyone.
 if ((EUID != 0)); then
   foreign="$(cd "${tmp}/a" && JRC_SWIFT_SLOT_DIR=/private/var/tmp zsh "${SCRIPT}" --slots 1 -- echo ran-foreign 2>&1)"

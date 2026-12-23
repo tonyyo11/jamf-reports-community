@@ -22,6 +22,9 @@
 set -euo pipefail
 
 slot_dir="${JRC_SWIFT_SLOT_DIR:-/tmp/jrc-swift-slots-${UID}}"
+# Normalised once, so the folder checked is the folder used: a trailing slash or /. left in the
+# name would follow a link.
+slot_dir="${slot_dir:a}"
 slots="${JRC_SWIFT_SLOTS:-2}"
 
 die() {
@@ -29,15 +32,17 @@ die() {
   exit 2
 }
 
-# The slot folder is used only when this user owns it and it is no link. One lstat answers both, on
-# the name without a trailing slash, which would follow a link.
+# The slot folder is used only when this user owns it and it is no link. One lstat answers both.
 check_slot_dir() {
-  [[ "$(/usr/bin/stat -f '%u %HT' -- "${slot_dir%/}" 2>/dev/null)" == "${EUID} Directory" ]] ||
+  [[ "$(/usr/bin/stat -f '%u %HT' -- "${slot_dir}" 2>/dev/null)" == "${EUID} Directory" ]] ||
     die "slot folder ${slot_dir} is a link or is not owned by this user"
 }
 
-# Held means some process has the lock file open (only holders keep it open).
+# The pids that have the lock file open, waiters included. lsof lists none when it fails and, in a
+# sandbox, leaves other programs' processes out, so an empty list does not say the lock is free.
 holders() { lsof -t -- "${1}" 2>/dev/null | sort -un | paste -sd' ' - || true; }
+# The lock itself answers that: it can be taken (and is dropped with the subshell) or it cannot.
+lock_free() { (exec 7>>"${1}" && lockf -s -t 0 7) 2>/dev/null; }
 
 app_dir() {
   local top
@@ -49,7 +54,17 @@ app_dir() {
 # Lock names carry a hash of the checkout path; the path itself is stored in the file for --status.
 checkout_lock() { print -r -- "${slot_dir}/checkout-$(print -rn -- "${1}" | cksum | cut -d' ' -f1).lock"; }
 
-state() { if [[ -n "${1}" ]]; then print -r -- "held by pid ${1}"; else print -r -- free; fi; }
+state() {
+  local pids
+  pids="$(holders "${1}")"
+  if [[ -n "${pids}" ]]; then
+    print -r -- "held by pid ${pids}"
+  elif lock_free "${1}"; then
+    print -r -- free
+  else
+    print -r -- "held, holder unknown (lsof lists none)"
+  fi
+}
 
 show_status=0
 while (($#)); do
@@ -78,7 +93,7 @@ if ((show_status)); then
   for ((i = 1; i <= slots; i++)); do
     f="${slot_dir}/slot-${i}.lock"
     [[ -e "${f}" ]] || continue
-    print -- "${f:t}: $(state "$(holders "${f}")")"
+    print -- "${f:t}: $(state "${f}")"
   done
   top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
   found=0
@@ -88,7 +103,7 @@ if ((show_status)); then
     owner="$(head -n 1 -- "${f}")"
     here=""
     [[ -n "${top}" && "${owner}" == "${top}" ]] && here=" (this checkout)"
-    print -- "checkout ${owner:t}${here}: $(state "$(holders "${f}")")"
+    print -- "checkout ${owner:t}${here}: $(state "${f}")"
   done
   ((found)) || print -- "checkout locks: none"
   exit 0
@@ -132,7 +147,8 @@ done
 # The marker alone is not enough: a process that outlives its slot keeps it, and must queue again,
 # even when another run holds the lock now. A process that still has the holder's descriptor open on
 # the checkout lock holds that lock itself, so it is let through. One that closed it (a child of
-# Process or subprocess) must name a pid that holds the lock and is this process or an ancestor.
+# Process or subprocess) must name a pid that holds the lock and is this process or an ancestor, and
+# the run stops when ps or lsof cannot say: queuing there could wait on its own parent.
 ancestor_or_self() {
   local want="$1" pid="$$" parent
   while ((pid > 1)); do
@@ -144,13 +160,18 @@ ancestor_or_self() {
   return 1
 }
 holds_parent_slot() {
-  local lock
+  local lock pids
   [[ "${JRC_SWIFT_SLOT_HELD:-}" == "${app:h}" ]] || return 1
   lock="$(checkout_lock "${app:h}")"
   [[ /dev/fd/8 -ef "${lock}" ]] && return 0
-  [[ "${JRC_SWIFT_SLOT_PID:-}" =~ ^[0-9]+$ &&
-    " $(holders "${lock}") " == *" ${JRC_SWIFT_SLOT_PID} "* ]] &&
-    ancestor_or_self "${JRC_SWIFT_SLOT_PID}"
+  [[ "${JRC_SWIFT_SLOT_PID:-}" =~ ^[0-9]+$ ]] || return 1
+  pids="$(holders "${lock}")"
+  if [[ -z "${pids}" ]]; then
+    lock_free "${lock}" ||
+      die "the checkout lock is held and lsof lists no holder, so a nested run cannot be told"
+    return 1
+  fi
+  [[ " ${pids} " == *" ${JRC_SWIFT_SLOT_PID} "* ]] && ancestor_or_self "${JRC_SWIFT_SLOT_PID}"
 }
 if holds_parent_slot; then
   print -u2 -- "swift-test-slot: running inside the slot its parent holds; taking no lock"
