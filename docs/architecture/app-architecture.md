@@ -177,7 +177,12 @@ not connected clears both) close theirs. `AttentionLog` is bound to the task (`c
 refused before that writes nothing), `recordingCollect`, `CollectRouter.run`, `CLIBridge.generate`,
 `CLIBridge.backup`, each heartbeat target and each profile on a tick overdue card
 (`postOverdueDigest`); an inner `recording` for the same profile joins the
-run. A commit merges the run's changes into the workspace's open set (the `attention` array of the
+run. The not-read, too-large and read-in-part items also store the kind names as `kinds`, since
+the message is cut at 160 characters and a name past the cut would otherwise be forgotten;
+what clears them reads `kinds`, and the message's names only for an item without it. The status
+file is in the workspace, so every Mac on a shared one reads it. A 2.12 build drops `kinds`, and
+items whose code it does not know, when it commits items of its own (its run recorder carrying
+the keys over keeps them); the next 3.0 run then falls back to the message. A commit merges the run's changes into the workspace's open set (the `attention` array of the
 `automation/*_status.json` with the newest `attention_at`): a code seen again keeps `first_seen`
 and counts up, a cleared one is removed; the result goes into the run's status file, else the app
 record (`appCollectRunLabel`'s), stamped `max(now, newest attention_at + 1 ms)` so a peer whose
