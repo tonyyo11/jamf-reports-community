@@ -110,12 +110,14 @@ enum ProtectAgentHealthLoader {
         return .value(.init(version: version, firstSeen: firstSeen))
     }
 
-    /// The `installerVersion` of each saved row; nil for anything but an array of objects.
+    /// The `installerVersion` of each saved row; nil for anything but an array of objects, and
+    /// for rows of which none holds one.
     static func installerVersions(_ data: Data) -> [String]? {
         guard let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
             return nil
         }
-        return rows.compactMap { $0["installerVersion"] as? String }
+        let versions = rows.compactMap { $0["installerVersion"] as? String }
+        return versions.isEmpty && !rows.isEmpty ? nil : versions
     }
 
     /// The filename stamp of the oldest snapshot holding `version`, a stamp later than `now`

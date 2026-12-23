@@ -229,6 +229,12 @@ final class ProtectAgentHealthTests: XCTestCase {
         XCTAssertEqual(
             ProtectAgentHealthLoader.loadInstaller(dataDir: dir, now: now, unreadable: &unreadable),
             .unavailable(.noInstallerVersion))
+        try write(#"[{"installerVersion":5}]"#, kind: ReportEngine.protectInstallerKind,
+                  at: now.addingTimeInterval(60), in: dir)
+        XCTAssertEqual(
+            ProtectAgentHealthLoader.loadInstaller(dataDir: dir, now: now, unreadable: &unreadable),
+            .unavailable(.unreadable(kind: ReportEngine.protectInstallerKind)),
+            "rows with no version the app can read are a file not read")
     }
 
     func testFirstSeenClampsAFutureStampAndSkipsUnstampedFiles() throws {
