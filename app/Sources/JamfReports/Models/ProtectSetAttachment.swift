@@ -72,8 +72,19 @@ struct ProtectSetAttachment: Sendable, Equatable {
             if ServerHealth.newestIsPlanted(dataDir: dataDir, kind: name) { return .unreadable }
             guard let url = FileManager.newestJSONFile(
                 in: dataDir.appendingPathComponent(name, isDirectory: true))
-            else { return .notCollected }
-            return BoundedFile.readSnapshotLogged(url).flatMap(counts) ?? .unreadable
+            else {
+                AttentionLog.noteNone([name], in: dataDir)
+                return .notCollected
+            }
+            guard let data = BoundedFile.readNewestSnapshotLogged(
+                url, kind: [name], inside: dataDir)
+            else { return .unreadable }
+            guard let reading = counts(data) else {
+                BoundedFile.noteOtherRefusal(kind: name, reason: BoundedFile.unexpectedShapeReason)
+                return .unreadable
+            }
+            AttentionLog.noteReadable([name])
+            return reading
         }
         return ProtectSetAttachment(
             analytic: read(.analytic), storageControl: read(.storageControl),

@@ -47,13 +47,21 @@ enum ProtectAgentHealthLoader {
             return .unavailable(.unreadable(kind: kind))
         }
         guard let file = FileManager.newestJSONFile(in: folder(dataDir, kind)) else {
+            AttentionLog.noteNone([kind], in: dataDir)
             return .unavailable(.notCollected(kind: kind))
         }
-        guard let data = BoundedFile.readSnapshotLogged(file),
-              let list = decodePublished(data) else {
+        guard let data = BoundedFile.readNewestSnapshotLogged(
+            file, kind: [kind], inside: dataDir)
+        else {
             unreadable.append(kind)
             return .unavailable(.unreadable(kind: kind))
         }
+        guard let list = decodePublished(data) else {
+            BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.unexpectedShapeReason)
+            unreadable.append(kind)
+            return .unavailable(.unreadable(kind: kind))
+        }
+        AttentionLog.noteReadable([kind])
         return .value(list)
     }
 
@@ -93,13 +101,21 @@ enum ProtectAgentHealthLoader {
             return .unavailable(.unreadable(kind: kind))
         }
         guard let newest = FileManager.newestJSONFile(in: dir) else {
+            AttentionLog.noteNone([kind], in: dataDir)
             return .unavailable(.notCollected(kind: kind))
         }
-        guard let data = BoundedFile.readSnapshotLogged(newest),
-              let versions = installerVersions(data) else {
+        guard let data = BoundedFile.readNewestSnapshotLogged(
+            newest, kind: [kind], inside: dataDir)
+        else {
             unreadable.append(kind)
             return .unavailable(.unreadable(kind: kind))
         }
+        guard let versions = installerVersions(data) else {
+            BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.unexpectedShapeReason)
+            unreadable.append(kind)
+            return .unavailable(.unreadable(kind: kind))
+        }
+        AttentionLog.noteReadable([kind])
         guard let version = versions.first else { return .unavailable(.noInstallerVersion) }
         guard let parts = ProtectAgentHealth.dottedVersion(version) else {
             return .unavailable(.installerNotAVersion(version))

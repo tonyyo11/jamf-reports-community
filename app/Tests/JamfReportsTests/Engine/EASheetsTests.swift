@@ -450,10 +450,8 @@ final class EASheetsTests: XCTestCase {
                     try handle.close()
                 }
                 let what = "\(kind), \(way)"
-                XCTAssertEqual(changes(eas: true), [
-                    .eaSnapshotUnreadable: own, .snapshotNotRead: .cleared,
-                    .snapshotTooLarge: .cleared,
-                ], what)
+                // Nothing was open, so the general items record no change at all.
+                XCTAssertEqual(changes(eas: true), [.eaSnapshotUnreadable: own], what)
                 XCTAssertEqual(
                     changes(eas: true, alsoRefused: "policy-status")[.snapshotNotRead],
                     .raised("Not read, so left out of reports: policy-status. "

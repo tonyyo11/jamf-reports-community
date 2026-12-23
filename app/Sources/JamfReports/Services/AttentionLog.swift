@@ -20,7 +20,12 @@ final class AttentionLog: Sendable {
 
     private struct State: Sendable {
         var changes: [AttentionCode: AttentionChange] = [:]
+        /// The names beside a raised message (`AttentionItem.kinds`).
+        var kinds: [AttentionCode: [String]] = [:]
         var record: Record?
+        var unusable: [AttentionCode: Set<String>] = [:]
+        /// The kinds a report of this run read and could use, or looked for and found none of.
+        var readable: Set<String> = []
     }
 
     let profile: String
@@ -42,10 +47,13 @@ final class AttentionLog: Sendable {
     }
 
     /// Records `code` for the current run, beside its `[warn]` line. A no-op outside a run.
-    static func raise(_ code: AttentionCode, _ message: String) {
+    static func raise(_ code: AttentionCode, _ message: String, kinds: [String]? = nil) {
         guard let log = current else { return }
         let clean = AttentionItem.sanitized(message, profile: log.profile)
-        log.state.withLock { $0.changes[code] = .raised(clean) }
+        log.state.withLock {
+            $0.changes[code] = .raised(clean)
+            $0.kinds[code] = kinds
+        }
     }
 
     /// A scheduled run whose recorder could not open its log has no status file of its own, so the
@@ -66,6 +74,54 @@ final class AttentionLog: Sendable {
         }
     }
 
+    /// `code`'s open item as the current run would leave it; nil with none.
+    static func openItem(_ code: AttentionCode) -> (message: String, kinds: [String]?)? {
+        guard let log = current else { return nil }
+        let (change, kinds) = log.state.withLock { ($0.changes[code], $0.kinds[code]) }
+        switch change {
+        case .raised(let text): return (text, kinds)
+        case .cleared: return nil
+        case nil:
+            return openItems(profile: log.profile).first { $0.code == code }
+                .map { ($0.message, $0.kinds) }
+        }
+    }
+
+    /// A report's loader read `kinds` (one snapshot's spellings) and could use it, or found no
+    /// file of it. One that does not say so leaves the kind's item open. A no-op outside a run.
+    static func noteReadable(_ kinds: [String]) {
+        current?.state.withLock { $0.readable.formUnion(kinds.map(BoundedFile.kindName)) }
+    }
+
+    /// A reader looked for `kinds` (one snapshot's spellings) under `dataDir` and got no file.
+    /// That counts only when the data folder was listed (a missing one, an unmounted share say,
+    /// answers nothing) and no folder of theirs is one it could not use.
+    static func noteNone(_ kinds: [String], in dataDir: URL) {
+        // The data folder itself may be a link, so its target is the one listed.
+        let listed = FileManager.snapshotFolderEntries(
+            in: dataDir.resolvingSymlinksInPath(), includingPropertiesForKeys: nil) != nil
+        let unusable = kinds.contains {
+            FileManager.isUnreadableSnapshotFolder(
+                dataDir.appendingPathComponent($0, isDirectory: true))
+        }
+        if listed, !unusable { noteReadable(kinds) }
+    }
+
+    static func wasReadable(anyOf names: [String]) -> Bool {
+        let wanted = names.map(BoundedFile.kindName)
+        return current?.state.withLock { !$0.readable.isDisjoint(with: wanted) } ?? false
+    }
+
+    /// The kinds this run could not use, by the item that names them, `kinds` now among them:
+    /// a later report of the run may drop a name carried over, never one of these.
+    static func unusable(adding kinds: [String], for code: AttentionCode) -> Set<String> {
+        guard let log = current else { return Set(kinds) }
+        return log.state.withLock { state in
+            state.unusable[code, default: []].formUnion(kinds)
+            return state.unusable[code] ?? []
+        }
+    }
+
     /// Runs `body` with a log for `profile` bound, then commits it. Inside a run already
     /// recording for `profile`, `body` joins that run instead.
     static func recording<T: Sendable>(
@@ -82,7 +138,7 @@ final class AttentionLog: Sendable {
 
     /// Writes this run's changes; nothing when there are none or nowhere to write them.
     func commit(now: Date = Date()) {
-        let (changes, record) = state.withLock { ($0.changes, $0.record) }
+        let (changes, kinds, record) = state.withLock { ($0.changes, $0.kinds, $0.record) }
         guard !changes.isEmpty, let workspace = ProfileService.workspaceURL(for: profile),
               let folder = Self.existingAutomationFolder(in: workspace) else { return }
         guard let target = record?.statusURL ?? (usesAppRecord
@@ -90,7 +146,8 @@ final class AttentionLog: Sendable {
             : nil) else { return }
         let newest = Self.newestRecord(inFolder: folder)
         let merged = AttentionItem.merging(
-            newest?.items ?? [], changes, profile: profile, runLog: record?.runLog, now: now)
+            newest?.items ?? [], changes, kinds: kinds, profile: profile,
+            runLog: record?.runLog, now: now)
         // Stamped after the set it merged, so a peer whose clock runs ahead cannot make this
         // commit read as older and lose it.
         let at = max(now.timeIntervalSince1970, (newest?.at ?? 0) + 0.001)

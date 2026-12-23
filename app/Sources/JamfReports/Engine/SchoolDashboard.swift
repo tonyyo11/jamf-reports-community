@@ -752,10 +752,22 @@ struct SchoolDashboard: Sendable {
         // `null` is how jamf-cli saves an empty list. An answer that is no list of records (an
         // error object, a number, a string) is reported, as the Overview reader reports it
         // (`SchoolFleetService.listRows`), not drawn as an empty tab.
-        let object = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+        func unread() {
+            guard let kind = names.first else { return }
+            BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
+        }
+        let object: Any
+        do {
+            object = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+        } catch {
+            unread()
+            throw error
+        }
         guard ReportEngine.recordRows(of: object) != nil else {
+            unread()
             throw SchoolListUnreadable(names: names)
         }
+        AttentionLog.noteReadable(names)
         return object
     }
 

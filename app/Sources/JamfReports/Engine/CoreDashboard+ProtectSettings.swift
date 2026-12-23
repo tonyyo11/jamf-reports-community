@@ -72,7 +72,7 @@ extension CoreDashboard {
 
     private func readSettings(_ kind: String) -> SettingsReading {
         do {
-            let object = try loadLatestJSON(names: [kind])
+            let object = try loadLatestJSON(names: [kind]) { $0 is [String: Any] }
             return (object as? [String: Any]).map(SettingsReading.values) ?? .unreadable
         } catch CoreDashboardError.noCachedData {
             return .notCollected

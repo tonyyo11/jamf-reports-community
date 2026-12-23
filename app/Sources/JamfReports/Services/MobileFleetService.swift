@@ -490,9 +490,16 @@ struct MobileFleetService: Sendable {
         let listURL = newest(deviceKind)
         let candidates = [listURL, newest(legacyInventoryKind)].compactMap { $0 }
         let source = inventorySource(among: candidates, inside: dir)
+        let profilesURL = newest("classic-ios-profiles")
+        for (kind, url) in [
+            (deviceKind, listURL), (legacyInventoryKind, newest(legacyInventoryKind)),
+            ("classic-ios-profiles", profilesURL),
+        ] where url == nil {
+            AttentionLog.noteNone([kind], in: dir)
+        }
         var snapshot = assemble(
             listURL: listURL, inventoryURL: source?.url, inventoryRows: source?.devices,
-            profilesURL: newest("classic-ios-profiles"))
+            profilesURL: profilesURL)
         snapshot.inventoryKind = source?.url.deletingLastPathComponent().lastPathComponent
         // The picker drops a link planted at the newest stamp, which would read as no devices or
         // let an older file of its kind stand in; the other readers ask `newestIsPlanted` first
@@ -545,8 +552,22 @@ struct MobileFleetService: Sendable {
     private static func inventoryRead(
         at url: URL, inside root: URL?
     ) -> (rows: [MobileDeviceInventoryItem], data: Data)? {
-        guard let data = BoundedFile.readLogged(url, inside: root),
-              let rows = inventoryRows(from: data, file: url) else { return nil }
+        let kind = CoreDashboard.spelling(of: url, in: [
+            deviceKind, "mobile_devices_list",
+            legacyInventoryKind, "mobile_device_inventory_details",
+        ]) ?? deviceKind
+        // No root is the test seam's own files, which no run reports on.
+        let read = if let root {
+            BoundedFile.readNewestSnapshotLogged(url, kind: [kind], inside: root)
+        } else {
+            BoundedFile.readLogged(url)
+        }
+        guard let data = read else { return nil }
+        guard let rows = inventoryRows(from: data, file: url) else {
+            BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
+            return nil
+        }
+        AttentionLog.noteReadable([kind])
         return (rows, data)
     }
 
@@ -698,11 +719,13 @@ struct MobileFleetService: Sendable {
         guard let url else { return [] }
         guard let data = BoundedFile.readSnapshotLogged(url) else { return [] }
         guard let devices = try? listRows(decoding: data) else {
+            BoundedFile.noteOtherRefusal(kind: deviceKind, reason: BoundedFile.notAListReason)
             AppLogger.collect.info(
                 "MobileFleetService: failed to decode mobile-devices-list at \(url.lastPathComponent, privacy: .private)"
             )
             return []
         }
+        AttentionLog.noteReadable([deviceKind])
         success = true
         return devices
     }
@@ -714,9 +737,12 @@ struct MobileFleetService: Sendable {
         guard let data = BoundedFile.readSnapshotLogged(url) else { return [] }
         if let profiles = try? JSONDecoder().decode(
             [MobileConfigProfileRow].self, from: data.nullAsEmptyList) {
+            AttentionLog.noteReadable(["classic-ios-profiles"])
             success = true
             return profiles
         }
+        BoundedFile.noteOtherRefusal(
+            kind: "classic-ios-profiles", reason: BoundedFile.notAListReason)
         AppLogger.collect.info(
             "MobileFleetService: failed to decode classic-ios-profiles at \(url.lastPathComponent, privacy: .private)"
         )

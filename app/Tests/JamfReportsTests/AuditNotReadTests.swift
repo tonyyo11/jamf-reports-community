@@ -102,7 +102,8 @@ final class AuditNotReadHtmlTests: NullListSnapshotCase {
     func testNeedsAttentionSaysTheAuditWasNotRead() throws {
         let report = try report()
         func sentences() -> [String] {
-            report.attentionItems(report.loadInputs(for: Set(SectionID.allCases)), shown: [])
+            BoundedFile.resetSizeRefusals()  // as each report run does
+            return report.attentionItems(report.loadInputs(for: Set(SectionID.allCases)), shown: [])
                 .map(\.text).filter { $0.contains("audit snapshot") }
         }
         try save("audit", "null")

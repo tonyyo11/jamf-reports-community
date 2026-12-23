@@ -35,6 +35,10 @@ struct EASheetWriter: Sendable {
         orgName.isEmpty ? base : "\(orgName) \u{2014} \(base)"
     }
 
+    private func subtitle(_ ea: CustomEAConfig) -> String {
+        BoundedFile.withPartialNote(ea.column, kind: "ea-results")
+    }
+
     private func wholeFleetNote(_ ea: CustomEAConfig) -> String? {
         excludesUnmanaged ? FleetScopeNote.wholeFleet([ea.name]).englishText : nil
     }
@@ -42,7 +46,7 @@ struct EASheetWriter: Sendable {
     private func writeBoolean(_ ea: CustomEAConfig, _ entries: [EAEntry]) {
         let ws = workbook.addSheet(ea.name)
         var row = ws.writeSheetHeader(
-            title: title(ea.name), subtitle: ea.column, ncols: 4, scope: wholeFleetNote(ea))
+            title: title(ea.name), subtitle: subtitle(ea), ncols: 4, scope: wholeFleetNote(ea))
         ws.setColumnWidth(0, 0, 24)
         ws.setColumnWidth(1, 1, 12)
 
@@ -101,7 +105,7 @@ struct EASheetWriter: Sendable {
     private func writePercentage(_ ea: CustomEAConfig, _ entries: [EAEntry]) {
         let ws = workbook.addSheet(ea.name)
         var row = ws.writeSheetHeader(
-            title: title(ea.name), subtitle: ea.column, ncols: 4, scope: wholeFleetNote(ea))
+            title: title(ea.name), subtitle: subtitle(ea), ncols: 4, scope: wholeFleetNote(ea))
         ws.setColumnWidth(0, 0, 20)
         ws.setColumnWidth(1, 1, 12)
 
@@ -149,7 +153,7 @@ struct EASheetWriter: Sendable {
     private func writeVersion(_ ea: CustomEAConfig, _ entries: [EAEntry]) {
         let ws = workbook.addSheet(ea.name)
         var row = ws.writeSheetHeader(
-            title: title(ea.name), subtitle: ea.column, ncols: 4, scope: wholeFleetNote(ea))
+            title: title(ea.name), subtitle: subtitle(ea), ncols: 4, scope: wholeFleetNote(ea))
         ws.setColumnWidth(0, 0, 24)
         ws.setColumnWidth(1, 1, 12)
         ws.setColumnWidth(2, 2, 12)
@@ -179,7 +183,7 @@ struct EASheetWriter: Sendable {
     private func writeText(_ ea: CustomEAConfig, _ entries: [EAEntry]) {
         let ws = workbook.addSheet(ea.name)
         var row = ws.writeSheetHeader(
-            title: title(ea.name), subtitle: ea.column, ncols: 3, scope: wholeFleetNote(ea))
+            title: title(ea.name), subtitle: subtitle(ea), ncols: 3, scope: wholeFleetNote(ea))
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 12)
 
@@ -207,7 +211,7 @@ struct EASheetWriter: Sendable {
     private func writeDate(_ ea: CustomEAConfig, _ entries: [EAEntry]) {
         let ws = workbook.addSheet(ea.name)
         var row = ws.writeSheetHeader(
-            title: title(ea.name), subtitle: ea.column, ncols: 5, scope: wholeFleetNote(ea))
+            title: title(ea.name), subtitle: subtitle(ea), ncols: 5, scope: wholeFleetNote(ea))
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 16)
         ws.setColumnWidth(2, 2, 20)
@@ -276,24 +280,27 @@ struct EASheets: Sendable {
         var resultsProblem: String?
         var rows: [EAResultRow] = []
         switch read("ea-results", in: dataDir) {
-        case .missing: break
+        case .missing: AttentionLog.noteNone(["ea-results"], in: dataDir)
         case .unreadable(let why): resultsProblem = why
         case .data(let data):
-            let decoded = EAResultRow.decodeSnapshot(data)
+            let decoded = EAResultRow.decodeNewest(data)
             rows = decoded.rows ?? []
             if decoded.rows == nil { resultsProblem = decoded.reason }
         }
         var definitionsProblem: String?
         var names: Set<String>?
         switch read("computer-extension-attributes", in: dataDir) {
-        case .missing: break
+        case .missing: AttentionLog.noteNone(["computer-extension-attributes"], in: dataDir)
         case .unreadable(let why): definitionsProblem = why
         case .data(let data):
             do {
                 let defined = try JSONDecoder().decode(
                     [ExtensionAttribute].self, from: data.nullAsEmptyList)
                 names = defined.isEmpty ? nil : Set(defined.map { key($0.name) })
+                AttentionLog.noteReadable(["computer-extension-attributes"])
             } catch {
+                BoundedFile.noteOtherRefusal(
+                    kind: "computer-extension-attributes", reason: BoundedFile.notAListReason)
                 definitionsProblem = reason(error)
             }
         }
@@ -338,7 +345,7 @@ struct EASheets: Sendable {
                 ?? (names == nil ? "No values collected"
                 : names?.contains(column) == true ? "Defined in Jamf Pro, no values collected"
                 : "Not defined in Jamf Pro")
-            warnings.append((ea, why))
+            warnings.append((ea, BoundedFile.withPartialNote(why, kind: "ea-results")))
         }
         for (ea, entries) in tabs where ea.type == .date {
             // The name never sits before a colon: a log line holding "error:" reads as a failed run.

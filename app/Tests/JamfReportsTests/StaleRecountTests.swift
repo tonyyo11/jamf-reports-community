@@ -429,6 +429,25 @@ final class StaleRecountTests: XCTestCase {
             "the computers read for a check-in basis comes from computers-list")
     }
 
+    /// A plain file where one spelling's folder belongs takes that spelling out of today's pick,
+    /// not out of history: the dated flat files beside it still remeasure their day.
+    func testAPlainFileAtASpellingKeepsItsDatedFlatFilesForTheRecount() throws {
+        let basis = try ConfigLoader.loadFromString(
+            "thresholds:\n  stale_basis: [check_in, inventory]\n").staleRule
+        let fm = FileManager.default
+        let dir = try dataDir(computers: true)
+        let (_, day) = try onlySnapshot(in: dir)
+        let folder = dir.appendingPathComponent("computers", isDirectory: true)
+        let name = try XCTUnwrap(fm.contentsOfDirectory(atPath: folder.path).first)
+        try fm.moveItem(at: folder.appendingPathComponent(name), to: dir.appendingPathComponent(name))
+        try fm.removeItem(at: folder)
+        try Data("x".utf8).write(to: dir.appendingPathComponent("computers"))
+        XCTAssertNil(CoreDashboard.newestSnapshot(
+            names: CoreDashboard.spellings(of: "computers"), dataDir: dir))
+        XCTAssertNotNil(
+            TrendStore.snapshotStaleAges(days: [day], rule: basis, dataDir: dir)[day])
+    }
+
     /// A `null` newest compliance snapshot is passed over for the newest earlier one that has
     /// rows, as one that does not decode is, and never pins the day to zero stale Macs.
     func testANullNewestSnapshotDoesNotPinTheDayToZero() throws {

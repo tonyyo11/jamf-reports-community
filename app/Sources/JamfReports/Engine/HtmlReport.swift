@@ -940,8 +940,11 @@ struct HtmlReport: Sendable {
             guard let data = loadJSONData(kind: kind) else { continue }
             let object = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
             if let result = object as? [[String: Any]] {
+                AttentionLog.noteReadable([kind])
                 if !result.isEmpty { return result }
-            } else if !(object is NSNull) {
+            } else if object is NSNull {
+                AttentionLog.noteReadable([kind])
+            } else {
                 BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
             }
         }
@@ -979,6 +982,7 @@ struct HtmlReport: Sendable {
               let items = try? JSONDecoder().decode(
                   [SecurityReportItem].self, from: data.nullAsEmptyList)
         else { return (nil, P0Gaps()) }
+        AttentionLog.noteReadable(["security"])
         let policy = config.resolvedSecurityPolicy
         let hardware = HardwareEncryption.index(dataDir: dataDir, for: policy)
         return (

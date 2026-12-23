@@ -1117,7 +1117,7 @@ struct ReportEngine: Sendable {
             let whole = scopeRun.allMacsLeftOut
                 ? wholeFleetFigures(
                     cachedData: { cachedData(kind: $0) }, wholeMacs: wholeMacs,
-                    complianceProxyPct: nil)
+                    complianceProxyPct: nil, onLine: onLine)
                 : nil
             return Self.mobileOnlySummary(
                 date: date, mobileDeviceCount: mobileDeviceCount, mobile: mobile,
@@ -1228,7 +1228,7 @@ struct ReportEngine: Sendable {
 
         let whole = wholeFleetFigures(
             cachedData: { cachedData(kind: $0) }, wholeMacs: wholeMacs,
-            complianceProxyPct: complianceProxyPct)
+            complianceProxyPct: complianceProxyPct, onLine: onLine)
         let patchRows = whole.patchRows
         let eaRows = whole.eaRows
         let complianceFinalPct = whole.complianceFinalPct
@@ -1381,7 +1381,8 @@ struct ReportEngine: Sendable {
     /// over every Mac. None needs a kept Mac, so a day whose Macs are all left out takes them
     /// too. `complianceProxyPct` is the control-gap proxy, the fallback when no baseline resolves.
     private func wholeFleetFigures(
-        cachedData: (String) -> Data?, wholeMacs: Int, complianceProxyPct: Double?
+        cachedData: (String) -> Data?, wholeMacs: Int, complianceProxyPct: Double?,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> WholeFleetFigures {
         // Patch % — device-weighted (`PatchStatusService.fleetCompliancePct`); nil when
         // patch-status is absent or no title has devices (not the same as 0%).
@@ -1413,8 +1414,16 @@ struct ReportEngine: Sendable {
         let edrAgent = SecurityScoreInputs.edrAgent(in: config)
         var eaRows: [EAResultRow]? = nil
         if !eaBaselines.isEmpty || edrAgent != nil, let eaData = cachedData("ea-results") {
-            let decoded = EAResultRow.decodeSnapshot(eaData)
-            eaRows = decoded.rows
+            let decoded = EAResultRow.decodeNewest(eaData)
+            if let rows = decoded.rows, EAResultRow.isSalvageReason(decoded.reason) {
+                // A part of the fleet: no figure of the day comes from it.
+                let cut = BoundedFile.PartialRead(kind: "ea-results", rows: rows.count)
+                let text = "[warn] \(cut.sentence): today's summary records no figure from it"
+                AppLogger.report.warning("\(text, privacy: .public)")
+                onLine?(.init(timestamp: Date(), level: .warn, text: text))
+            } else {
+                eaRows = decoded.rows
+            }
             if decoded.rows == nil {
                 // `.notice` (not `.debug`) so the shape surfaces without verbose logging;
                 // `reason` is keys-only (PII-safe).
@@ -1745,7 +1754,7 @@ struct ReportEngine: Sendable {
         // Load the mSCP baseline data for the current snapshot — needed even when
         // summaries is empty (first-run case: ea-results exists, summary not yet written).
         let eaSnapshot = try? Self.loadLatestSnapshot(kind: "ea-results", dataDir: dataDir)
-        let eaDecoded = eaSnapshot.map { EAResultRow.decodeSnapshot($0.data) }
+        let eaDecoded = eaSnapshot.map { EAResultRow.decodeNewest($0.data) }
         if let eaDecoded, eaDecoded.rows == nil {
             // `.notice` (not `.debug`) so the shape surfaces without verbose logging;
             // `reason` is keys-only (PII-safe).
@@ -1863,6 +1872,11 @@ struct ReportEngine: Sendable {
             }
         }
 
+        if hasMSCPData, let note = BoundedFile.partialSentence(kind: "ea-results") {
+            ws.write(note, row: embedRow, col: 0, format: .cell)
+            embedRow += 2
+        }
+
         // --- mSCP/STIG compliance charts (appended after existing 5) ---
         embedRow = renderMSCPCharts(
             workbook: workbook, ws: ws, embedRow: embedRow,
@@ -1946,8 +1960,10 @@ struct ReportEngine: Sendable {
             guard slices.contains(where: { $0.count > 0 }) else { continue }
 
             let baseline = idx < baselines.count ? baselines[idx] : nil
-            let footer = ExportText.complianceDonutFooter(
-                total: result.totalDevices, ruleCount: baseline?.ruleCount)
+            let footer = BoundedFile.withPartialNote(
+                ExportText.complianceDonutFooter(
+                    total: result.totalDevices, ruleCount: baseline?.ruleCount),
+                kind: "ea-results")
 
             // Per spec: all six legend rows rendered ("No Data: N (P%)", "Pass (0): N (P%)", …).
             let shownName = ConfigSchema.displayText(result.name)
@@ -1980,7 +1996,10 @@ struct ReportEngine: Sendable {
         // The trend leaves No Data out (no area to stack it in); say how many, so its total
         // is not read against the donut's.
         let noData = points.last?.counts.noData ?? 0
-        let note = ExportText.bandTrendNoDataNote(noData)
+        let cutOff = points.contains(where: \.isSalvaged)
+            ? "Some days are from a cut-off file and count only the rows read." : nil
+        let notes = [ExportText.bandTrendNoDataNote(noData), cutOff].compactMap { $0 }
+        let note = notes.isEmpty ? nil : notes.joined(separator: " ")
         if let png = ChartRenderer.stackedAreaChart(
             series: stackSeries, title: trendTitle, yLabel: "Macs", footnote: note,
             asOf: points.map(\.date).max()) {
@@ -3462,43 +3481,80 @@ struct ReportEngine: Sendable {
     }
 
     /// One `[warn]` per snapshot this report could not read, for its size or for another reason
-    /// (a folder where the file should be, a link, a read error), and a Needs attention item per
-    /// kind of refusal (`snapshotTooLarge`, `snapshotNotRead`), less what this run's
-    /// `eaSnapshotUnreadable` item already names; clears an item when its kind has
-    /// none. A tab left out is a skip, not a
-    /// `[partial]` run, so the reason is a `[warn]`. `artifact` is what the data was left out of.
+    /// (a folder where the file should be, a link, a read error) or read only up to a cut, and a
+    /// Needs attention item per reason, naming the kinds (`keepUnread` says which and when a
+    /// name goes). A tab left out is a skip, not a `[partial]` run, so the reason is a `[warn]`.
+    /// `artifact` is what the data was left out of.
     static func reportSizeRefusals(
-        artifact: String, clearsWhenNone: Bool = true,
-        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
+        artifact: String, onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) {
         // The data is omitted; a tab that also reads other snapshots may still be written.
         func warn(_ sentence: String) {
-            let text = "[warn] \(sentence): its data is left out of the \(artifact)"
+            let text = "[warn] \(sentence)"
             AppLogger.report.warning("\(text, privacy: .private)")
             onLine?(.init(timestamp: Date(), level: .warn, text: text))
         }
         let others = BoundedFile.allOtherRefusals
         let refusals = BoundedFile.allSizeRefusals
-        for other in others { warn(other.sentence) }
-        for refusal in refusals { warn(refusal.sentence) }
-        // One item per file: the custom EA tabs raise their own, which names the snapshots.
-        var eaItem = ""
-        if case .raised(let text)? = AttentionLog.current?.changes[.eaSnapshotUnreadable] {
-            eaItem = text
+        let partials = BoundedFile.allPartialReads
+        let left = ": its data is left out of the \(artifact)"
+        for other in others { warn(other.sentence + left) }
+        for refusal in refusals { warn(refusal.sentence + left) }
+        for partial in partials { warn(partial.sentence + ": the figures from it are partial") }
+        keepUnread(
+            .snapshotNotRead, now: others.map(\.kind),
+            lead: "Not read, so left out of reports: ", tail: ". See the run log for why.")
+        keepUnread(
+            .snapshotTooLarge, now: refusals.map(\.kind),
+            lead: "Too large to read, so left out of reports: ",
+            tail: ". See the run log for sizes.")
+        keepUnread(
+            .snapshotReadInPart, now: partials.map(\.kind),
+            lead: "Read only in part: ", tail: ". See the run log for why.")
+    }
+
+    /// One rule for every report: it raises `code` for the kinds `now`, and drops a kind the
+    /// open item names only when this report read that kind and found it readable. A kind no
+    /// report of the run read stays, and one a report of the run could not use stays through
+    /// that run. One item per file: a kind the open custom EA item calls unreadable is not
+    /// listed as not read or too large too, whichever report or run found it.
+    private static func keepUnread(
+        _ code: AttentionCode, now: [String], lead: String, tail: String
+    ) {
+        let eaItem = code == .snapshotReadInPart
+            ? nil : AttentionLog.openItem(.eaSnapshotUnreadable)?.message
+        let eaNamed = Set((eaItem ?? "").split(separator: " ").map(String.init))
+        let own = now.filter { !eaNamed.contains($0) }
+        let open = AttentionLog.openItem(code)
+        // The stored names, when the item has them: the message can be cut short of one.
+        let listed = open.map { $0.kinds ?? namedKinds(in: $0.message, after: lead) } ?? []
+        let failed = AttentionLog.unusable(adding: own, for: code)
+        let kept = listed.filter {
+            !eaNamed.contains($0)
+                && (failed.contains($0)
+                    || !AttentionLog.wasReadable(anyOf: CoreDashboard.spellings(of: $0)))
         }
-        func attend(_ code: AttentionCode, kinds: [String], _ message: (String) -> String) {
-            let kinds = kinds.filter { !eaItem.contains($0) }
-            if kinds.isEmpty {
-                if clearsWhenNone { AttentionLog.clear(code) }
-            } else {
-                AttentionLog.raise(code, message(kinds.joined(separator: ", ")))
-            }
+        let all = Set(own).union(kept).sorted()
+        if all.isEmpty {
+            if open != nil { AttentionLog.clear(code) }
+        } else if !own.isEmpty || kept != listed {
+            AttentionLog.raise(code, lead + all.joined(separator: ", ") + tail, kinds: all)
         }
-        attend(.snapshotNotRead, kinds: others.map(\.kind)) {
-            "Not read, so left out of reports: \($0). See the run log for why."
+    }
+
+    /// The kind names a `keepUnread` message lists, for an item written without
+    /// `AttentionItem.kinds`: a cut message gives its whole names only.
+    private static func namedKinds(in message: String, after lead: String) -> [String] {
+        guard message.hasPrefix(lead) else { return [] }
+        let rest = message.dropFirst(lead.count)
+        let names: [Substring]
+        if let end = rest.range(of: ". ") {
+            names = rest[..<end.lowerBound].split(separator: ",")
+        } else {
+            names = Array(rest.split(separator: ",").dropLast())
         }
-        attend(.snapshotTooLarge, kinds: refusals.map(\.kind)) {
-            "Too large to read, so left out of reports: \($0). See the run log for sizes."
+        return names.map { $0.trimmingCharacters(in: .whitespaces) }.filter { name in
+            !name.isEmpty && name.allSatisfy { $0.isLetter || $0.isNumber || "-_".contains($0) }
         }
     }
 
@@ -4991,7 +5047,7 @@ struct ReportEngine: Sendable {
             sections: htmlSections(of: template, config: config, workspace: workspace)
         )
         // Never clears: the workbook of the same run may have raised it for another source.
-        reportSizeRefusals(artifact: "sections", clearsWhenNone: false, onLine: onLine)
+        reportSizeRefusals(artifact: "sections", onLine: onLine)
         // The report says each of these in its own sections; the run says it too, so a log that
         // is read without the file does. The caller decides what that does to the run.
         if !written.unreadSources.isEmpty {
@@ -5110,7 +5166,7 @@ struct ReportEngine: Sendable {
             sections: htmlSections(of: template, config: config, workspace: workspace)
         )
         defer { try? FileManager.default.removeItem(at: tmpHTML) }
-        reportSizeRefusals(artifact: "PDF", clearsWhenNone: false, onLine: onLine)
+        reportSizeRefusals(artifact: "PDF", onLine: onLine)
 
         // Apply pagination strategy by injecting CSS page-break rules into the HTML
         // before passing to PDFExporter. WKWebView honors `page-break-after` in print.

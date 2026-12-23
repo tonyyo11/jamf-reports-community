@@ -8,7 +8,10 @@ enum PeriodEAReader {
     /// name, matching how `MSCPComplianceService.primaryIdentifier` joins rows
     /// across the differing shapes jamf-cli has emitted.
     static func snapshot(from data: Data, at date: Date) -> PeriodEASnapshot? {
-        guard let rows = EAResultRow.decodeSnapshot(data).rows else { return nil }
+        // A cut-off file is a part of the fleet, so no value of the day comes from it.
+        let decoded = EAResultRow.decodeSnapshot(data)
+        guard let rows = decoded.rows, !EAResultRow.isSalvageReason(decoded.reason)
+        else { return nil }
         var byEA: [String: [String: String]] = [:]
         for row in rows {
             guard let name = row.eaName else { continue }
