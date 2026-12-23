@@ -23,9 +23,16 @@ final class ShortYearDateTests: XCTestCase {
     }
 
     func testAShortYearDateIsNotTakenForADayCount() {
-        let record = DeviceInventoryService.recordFromCompliance(
-            ["name": "Mac-1", "last_contact": "13 01 26"], source: "device-compliance")
-        XCTAssertNil(record.daysSinceContact)
+        func days(_ contact: String) -> Int? {
+            DeviceInventoryService.recordFromCompliance(
+                ["name": "Mac-1", "last_contact": contact], source: "device-compliance"
+            ).daysSinceContact
+        }
+        for contact in ["13 01 26", "13 Jan 26", "13 January 26"] {
+            XCTAssertNil(days(contact), contact)
+        }
+        XCTAssertEqual(days("12 days"), 12)
+        XCTAssertEqual(days("3 days ago"), 3)
     }
 
     func testAnExceptionExpiryWithAShortYearIsNotExpired() throws {

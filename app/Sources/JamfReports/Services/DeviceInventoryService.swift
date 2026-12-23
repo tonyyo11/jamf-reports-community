@@ -845,7 +845,7 @@ extension DeviceInventoryService {
     /// run log counts. A version such as "1.2.3" is not one.
     static func hasShortYear(_ text: String) -> Bool {
         text.firstMatch(
-            of: #/^\s*\d{1,3}[^0-9A-Za-z:]+\d{1,2}[^0-9A-Za-z:]+\d{2,3}(?!\d)/#) != nil
+            of: #/^\s*\d{1,3}[^\dA-Za-z:]+\d{1,2}[^\dA-Za-z:]+\d{2,3}(?!\d)/#) != nil
     }
 
     // Built once: this runs several times per computer.
@@ -867,8 +867,8 @@ private extension DeviceInventoryService {
 
     static func daysSince(label: String, now: Date) -> Int? {
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !hasShortYear(trimmed),
-           let first = trimmed.split(separator: " ").first, let days = Int(first) {
+        // Only a day count: the start of "13 Jan 26" is not one.
+        if let count = trimmed.wholeMatch(of: #/(\d+)( days?( ago)?)?/#), let days = Int(count.1) {
             return days
         }
         guard let date = parseDate(trimmed) else { return nil }
