@@ -1288,7 +1288,8 @@ struct CLIRunSignals: Sendable {
         // only the webhook egress below is LogRedactor/DiagnosticRedactor-
         // scrubbed, inside notifyScheduledRunFailure.
         recorder?.record("[error] \(desc)")
-        recorder?.finish(outcome: .failed, exitCode: 1)
+        recorder?.finish(
+            outcome: .failed, exitCode: 1, failureCause: RunFailureCause(error: error))
         await ScheduledRunSignals.notifyScheduledRunFailure(
             config: config, profile: profile, mode: mode,
             errorDescription: desc, recorder: nil, fallbackNotify: fallbackNotify,

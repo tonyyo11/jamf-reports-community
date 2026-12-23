@@ -52,6 +52,8 @@ enum RunFailureCause: String, Sendable, CaseIterable {
             self = .folderRefused
         case CLIBridgeError.notEnoughSpace, CLIBridgeError.diskFull:
             self = .diskFull
+        case let failure as ReportWriteFailure:
+            self = CLIBridgeError.isDiskFull(failure.underlying) ? .diskFull : .folderRefused
         case let error as WorkspacePaths.PathError:
             switch error {
             case .configReadError: self = .configUnreadable

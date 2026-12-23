@@ -4863,12 +4863,11 @@ struct ReportEngine: Sendable {
         }
 
         let csv = lines.joined(separator: "\n")
-        let fm = FileManager.default
-        try fm.createDirectory(
-            at: outputURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try csv.write(to: outputURL, atomically: true, encoding: .utf8)
+        try ReportWriteFailure.naming(outputURL) {
+            try FileManager.default.createDirectory(
+                at: outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try csv.write(to: outputURL, atomically: true, encoding: .utf8)
+        }
     }
 
     /// Since 2.8.0 the `computers` rows nest their fields in sections, so a CSV of the

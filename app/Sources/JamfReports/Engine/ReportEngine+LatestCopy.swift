@@ -85,7 +85,11 @@ extension ReportEngine {
         let latest: URL
         let folder: Int32
         do {
-            (latest, folder) = try openLatest(in: reports, profile: profile)
+            let place = reports.appendingPathComponent(
+                WorkspacePaths.latestFolderName, isDirectory: true)
+            (latest, folder) = try ReportWriteFailure.naming(place) {
+                try openLatest(in: reports, profile: profile)
+            }
         } catch {
             let why = error is WorkspacePaths.PathError
                 ? "\(WorkspacePaths.latestFolderName) is not used: "

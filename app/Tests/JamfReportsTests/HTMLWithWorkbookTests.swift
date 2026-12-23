@@ -460,6 +460,54 @@ final class HTMLWithWorkbookHeadlessTests: XCTestCase {
         }
     }
 
+    /// The report folder cannot be written: the run fails with the folder's cause, and its log
+    /// names the file. With no cause the row reads "usually a network error".
+    func testAScheduledRunWhoseWorkbookCannotBeWrittenRecordsTheFoldersCause() async throws {
+        try await withHTMLWorkbookFixture { fixture in
+            try fixture.writeConfig("output:\n  timestamp_outputs: false\n")
+            try Self.lock(fixture.reports)
+            defer { chmod(fixture.reports.path, 0o700) }
+            let outcome = await runSchedule(Self.schedule(for: fixture.profile), verbose: false)
+
+            XCTAssertNotEqual(outcome.exitCode, 0)
+            let status = try Self.statusPayload(in: fixture.workspace)
+            XCTAssertEqual(status["failure_cause"] as? String, "folderRefused", "\(status)")
+            let log = try Self.runLog(in: fixture.workspace)
+            XCTAssertTrue(log.contains(
+                ".xlsx” could not be written in the folder “Generated Reports”: "), log)
+        }
+    }
+
+    /// The same for the two report commands, whose records had no cause for any failure.
+    func testTheReportCommandsRecordTheCauseToo() async throws {
+        for command in ["generate", "html"] {
+            try await withHTMLWorkbookFixture { fixture in
+                try fixture.writeConfig("output:\n  timestamp_outputs: false\n")
+                try Self.lock(fixture.reports)
+                defer { chmod(fixture.reports.path, 0o700) }
+                do {
+                    if command == "html" {
+                        try await Html.parse(["--profile", fixture.profile]).run()
+                    } else {
+                        try await Generate.parse(["--profile", fixture.profile]).run()
+                    }
+                    XCTFail("\(command) wrote a report")
+                } catch {
+                    XCTAssertTrue(error is ReportWriteFailure, "\(command): \(error)")
+                }
+                let status = try Self.statusPayload(in: fixture.workspace)
+                XCTAssertEqual(status["failure_cause"] as? String, "folderRefused", command)
+            }
+        }
+    }
+
+    private static func lock(_ folder: URL) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        chmod(folder.path, 0o500)
+        try XCTSkipIf(
+            FileManager.default.isWritableFile(atPath: folder.path), "the folder stayed writable")
+    }
+
     /// The run succeeded and is not Partial: the workbook is there and no retry could write the
     /// HTML. The reason is in the run's own log.
     func testAScheduledRunWhoseHTMLFailsStillSucceedsAndIsNotPartial() async throws {

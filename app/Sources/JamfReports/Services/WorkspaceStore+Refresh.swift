@@ -550,7 +550,9 @@ extension WorkspaceStore {
                     recorder?.discard()
                 } else {
                     recorder?.record("[error] \(ConfigLoader.unreadableText(for: error))")
-                    recorder?.finish(outcome: .failed, exitCode: 1)
+                    recorder?.finish(
+                        outcome: .failed, exitCode: 1,
+                        failureCause: RunFailureCause(error: error))
                 }
                 throw error
             }

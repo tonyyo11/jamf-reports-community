@@ -49,7 +49,9 @@ extension ReportEngine {
         do {
             data = try RunManifest.build(
                 artifacts: artifacts, in: primary.deletingLastPathComponent(), now: now).encoded()
-            try RunManifest.install(data, at: manifestURL)
+            try ReportWriteFailure.naming(manifestURL) {
+                try RunManifest.install(data, at: manifestURL)
+            }
         } catch {
             warn(runManifestFailureMarker + error.englishDescription, onLine: onLine)
             return nil
