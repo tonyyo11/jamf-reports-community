@@ -162,6 +162,10 @@ struct ScoreFactorsCard: View {
 
     var body: some View {
         let factors = listed
+        let options = addOptions(factors)
+        // One numbering for the rows and the menu: an agent is not "X" in one and "X (2)" in the
+        // other.
+        let targets = SecurityScoreFactor.targetLabels(factors + options)
         return Card(padding: 18) {
             VStack(alignment: .leading, spacing: 12) {
                 ScoreFactorsHeader(
@@ -173,9 +177,9 @@ struct ScoreFactorsCard: View {
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .fixedSize(horizontal: false, vertical: true)
                 statusLines
-                rows(factors)
+                rows(factors, targets: targets)
                 ScoreFactorAddMenu(
-                    options: addOptions(factors), onAdd: { save(factors + [$0]) })
+                    options: options, targets: targets, onAdd: { save(factors + [$0]) })
                 EDRAgentPickerRow(names: agentNames, onFailure: { saveFailure = $0 },
                                   onSaved: noting)
             }
@@ -189,10 +193,11 @@ struct ScoreFactorsCard: View {
         .task(id: reloadKey(factors)) { await reload() }
     }
 
-    private func rows(_ factors: [SecurityScoreFactor]) -> some View {
+    private func rows(
+        _ factors: [SecurityScoreFactor], targets: [String: String]
+    ) -> some View {
         let scoring = Self.scoringWeight(
             factors, snapshot: snapshot, policy: workspace.securityPolicy)
-        let targets = SecurityScoreFactor.targetLabels(factors)
         return VStack(spacing: 6) {
             ForEach(factors, id: \.key) { factor in
                 ScoreFactorRow(
@@ -500,11 +505,11 @@ private struct ScoreFactorRow: View {
 
 private struct ScoreFactorAddMenu: View {
     let options: [SecurityScoreFactor]
+    let targets: [String: String]
     let onAdd: (SecurityScoreFactor) -> Void
 
     var body: some View {
-        let targets = SecurityScoreFactor.targetLabels(options)
-        return Menu {
+        Menu {
             ForEach(options, id: \.key) { option in
                 Button(option.label(targetLabels: targets)) { onAdd(option) }
             }

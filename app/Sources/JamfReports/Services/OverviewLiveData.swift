@@ -376,7 +376,8 @@ enum OverviewLiveDataLoader {
                     ?? agent.pct,
                 column: agent.column,
                 trend: agent.name == edrAgentName ? trend(of: edrSeries) : nil,
-                shownName: labels[agent.name])
+                shownName: labels[agent.name]
+                    ?? labels[SecurityScoreInputs.agentKey(agent.name)])
         }
     }
 

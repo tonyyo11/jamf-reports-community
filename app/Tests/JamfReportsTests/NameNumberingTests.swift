@@ -52,6 +52,32 @@ final class NameNumberingTests: XCTestCase {
         XCTAssertEqual(agent(first).displayName, cut, "an agent no list numbered is shown cut")
     }
 
+    /// An agent name with a space around it is looked up by the key the coverage uses.
+    func testAPaddedAgentNameKeepsItsNumber() {
+        func agent(_ name: String) -> SecurityAgent {
+            SecurityAgent(name: name, installed: 5, pct: 50, column: "c", trend: nil)
+        }
+        let cards = OverviewLiveDataLoader.agents(
+            [agent(" \(first) "), agent(second)], overFleet: 10, agentNames: [first, second])
+        XCTAssertEqual(cards.map(\.displayName), [cut, "\(cut) (2)"])
+    }
+
+    /// The scored and the unscored factors of one score are listed on one screen, so they share
+    /// one numbering: a name is not plain in one list and "(2)" in the other.
+    func testAScoreNumbersItsScoredAndUnscoredFactorsTogether() {
+        let one = SecurityScoreFactor(.agent, weight: 10, target: first)
+        let two = SecurityScoreFactor(.agent, weight: 10, target: second)
+        let score = SecurityScore(
+            value: 50, grade: .f,
+            parts: [SecurityScore.Part(
+                factor: one, measure: SecurityScoreMeasure(passing: 1, evaluated: 2), share: 50)],
+            missing: [two])
+        XCTAssertEqual(score.targetLabels[first], cut)
+        XCTAssertEqual(score.targetLabels[second], "\(cut) (2)")
+        XCTAssertEqual(SecurityScoreFactor.targetLabels([two])[second], cut,
+                       "set up: numbered alone, the missing one would read as the first")
+    }
+
     func testComplianceBaselinesAreNumbered() {
         let row = EAResultRow(
             computerId: nil, computerName: nil, serial: nil, eaId: nil, eaName: "Col",
@@ -111,5 +137,36 @@ final class ExtensionAttributesViewNameScanTests: XCTestCase {
         let reads = text.components(separatedBy: "displayName").count - 1
         XCTAssertGreaterThanOrEqual(reads, 9, "the screen reads displayName")
         XCTAssertTrue(text.contains("snapshot.shownName(of:"), "drift rows read the list's name")
+    }
+}
+
+/// `SecurityScoreFactor.label` shows a cut name when it is given no numbering, so a screen that
+/// lists factors passes `targetLabels`; a call that forgets it compiles and reads as before.
+/// The report and workbook callers (`HtmlReport+Appendix`, `CoreDashboard`) are English
+/// contract outputs and are not screens.
+final class FactorLabelCallScanTests: XCTestCase {
+    func testEveryScreenThatLabelsAFactorPassesTheNumbering() throws {
+        let views = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views")
+        let walker = try XCTUnwrap(FileManager.default.enumerator(
+            at: views, includingPropertiesForKeys: nil))
+        let call = try NSRegularExpression(
+            pattern: #"\.label\(\s*(?:\)|staleDays:|targetLabels:)"#)
+        var calls = 0
+        for case let file as URL in walker where file.pathExtension == "swift" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            let whole = NSRange(text.startIndex..., in: text)
+            for hit in call.matches(in: text, range: whole) {
+                calls += 1
+                let start = try XCTUnwrap(Range(hit.range, in: text)).lowerBound
+                let reach = text.index(start, offsetBy: 200, limitedBy: text.endIndex)
+                    ?? text.endIndex
+                let line = text[..<start].components(separatedBy: "\n").count
+                XCTAssertTrue(text[start..<reach].contains("targetLabels:"),
+                              "\(file.lastPathComponent):\(line) labels a factor unnumbered")
+            }
+        }
+        XCTAssertGreaterThanOrEqual(calls, 4, "the scan found too few calls to be reading them")
     }
 }

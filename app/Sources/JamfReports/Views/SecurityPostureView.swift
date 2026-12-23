@@ -300,7 +300,7 @@ struct SecurityPostureView: View {
         // "no data", as for any other factor.
         let fileVaultNotCounted = score.missing.contains { $0.kind == .fileVault }
             && fleet.fileVaultNotCountedByHardware > 0
-        let targets = SecurityScoreFactor.targetLabels(score.missing)
+        let targets = score.targetLabels
         let names = score.missing
             .filter { !(fileVaultNotCounted && $0.kind == .fileVault) }
             .map { $0.label(staleDays: staleDays, staleBasis: staleBasis, targetLabels: targets) }
@@ -854,7 +854,7 @@ struct ScoreBreakdownList: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let targets = SecurityScoreFactor.targetLabels(score.parts.map(\.factor))
+        let targets = score.targetLabels
         return Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
             ForEach(score.parts, id: \.factor.key) { part in
                 let label = part.factor.label(
