@@ -172,7 +172,10 @@ in the detail panel, a detail table on the workbook's Check-in Health sheet, and
 lines in the HTML report, whose intervention list holds those Macs with a Reason column (2.10).
 Config › Thresholds edits both keys (`StaleBasisControls`, in `Views/ConfigStaleBasisControls.swift`).
 **Binary missing (2.10):** `BinaryMissing` (`Models/BinaryMissing.swift`) is a Mac that has never
-checked in and that Jamf lists as unmanaged or has never inventoried (2.12: MDM-managed, no
+checked in (on either list: a contact day in `device-compliance` counts) and that Jamf lists as
+unmanaged on either list (a Mac the `computers` and `device-compliance` lists disagree on counts as
+unmanaged for this check, whichever came first; its Managed column keeps the `computers` value) or
+has never inventoried (2.12: MDM-managed, no
 `general.reportDate` and no OS version, `NeverInventoried`; the "DEP - <serial>" records: enrolled,
 no Jamf binary), read from the managed flag and the data, never the name; an unknown managed state
 with an inventory is not flagged (the record carries `neverInventoried`, set from the `computers`
@@ -236,7 +239,13 @@ than the first not-stale one. The Devices list already gave a binary-missing Mac
 (`FleetDeviceStore`), so its "Active" link and the verdict list the same Macs. A `stale_basis` that
 reads dates only `computers` has, with no `computers` snapshot, counts the check-in alone;
 `StaleRule.applied(computers:)` is that fallback for all four feeders, and the workbook's shared
-`isStale` helper uses it too. A screen or report that words the rule reads the newest `computers` dates once
+`isStale` helper uses it too. The daily summary takes that fallback only when there is no `computers`
+file: one that is there and holds no list (`null`, cut off), or that the app refuses to read (a link,
+an oversize file, an unusable folder: `snapshotWasRefused`), gives the day no stale count, ages, rule
+or source and one `[warn] stale count not measured: ...` line, so Historical Trends shows a gap, not
+a check-in-only figure under a basis that counts more (`buildSummaryFromCLI`; a same-day rebuild
+keeps an earlier run's count through `filling`). The score's Checked in factor and the workbook
+keep the fallback, with the check-in basis named beside their figure. A screen or report that words the rule reads the newest `computers` dates once
 (`SecurityScoreInputs.computerDates(for:dataDir:)`, nil unless the rule needs them) and applies
 the rule to them with `StaleRule.applied(computers:)` (the Security Posture and Config scoring
 labels, the HTML appendix); an empty list is a snapshot there, as it is in the score. A label
@@ -250,6 +259,8 @@ stale (a flagged one with no counted date is Offline and stays in `totalDevices`
 future is in no tier flagged or not), and the screen counts the Macs in no tier apart (`Snapshot.undatedDevices`, outside `totalDevices` and the tiles, named in the subtitle,
 and given the CSV's Stale Tier `Not counted`), so Recent is exactly the Macs `StaleRule.isActive` gives. `DeviceComplianceRow.isBinaryMissing` reads the `computers` managed
 text first and the row's own flag second, as the Devices record does.
+
+**An unusable snapshot folder (3.0).** The shared pick (`CoreDashboard.newestSnapshot(names:dataDir:)`) lists every spelling of a kind before it picks. A spelling whose folder is a link or cannot be listed could hide a newer file, so it refuses the whole kind: the report, the run log and Needs attention name it as not read (`BoundedFile.noteOtherRefusal`). A spelling whose folder is a plain file hides nothing, so another spelling's file is read and the plain file is named once in the log (`BoundedFile.noteSkippedFolder`); with no other spelling to read it is refused like the rest, and its own flat file (`computers_list_<stamp>.json`) never stands in. A reader that lists a kind folder itself asks `FileManager.kindFolderProblem` the same way: the extension-attribute tab, the dashboard, the device scan's earlier snapshot and Devices report such a folder as unreadable, not as a kind nobody collected.
 
 **Site-limited login (2.12).** A Jamf Pro user account limited to some sites reaches jamf-cli only through a `token` profile; its lists and reports then cover those sites alone, exit 0, while `pro overview`'s Fleet counts stay server-wide. `SiteScope.evaluate` (`Models/SiteScope.swift`) compares Fleet › Managed Computers / Managed Devices (exact section and resource, whole numbers; anything else is nil) with the managed rows of the `computers` and `mobile-devices-list` payloads (`DeviceInventoryService.managedFlag(ofComputer:)`, `MobileSummary.device`; a row of unknown state makes that type nil): fewer rows than the total is `limited`, `oauth2`, `platform`, `apikey` and `security` logins are `notApplicable` (an API client has no site), a nil auth method is `unknown`. `collect` judges it once, after `finalizeCollect`, for an API-client, Platform, School or Security Cloud login always (`notApplicable`, whatever was saved), and for any other login only when the run saved `computers` and `overview` was saved this run or is stamped the same local day (overview is the 12 h tier, computers the 48 h one); the mobile half needs `mobile-devices-list` saved this run, and keeps the verdict in `state/site-scope.json` (`SiteScopeRecord`, `AtomicInstall.write` 0600, read through `BoundedFile`; missing, unreadable or a link reads `unknown`). A run that cannot judge, a nil auth method and an `unknown` verdict leave the file and the item as they are; `whole` and `notApplicable` clear the item only after the file is saved. Report-time code reads the file and never re-derives it. `limited` logs one `[warn] this login sees N of M managed computers in Jamf Pro (a site-limited user account); reports cover only what it sees` (never `[partial]`), raises `AttentionCode.siteLimitedLogin` and adds Config Doctor's `accuracy.site_scope` warn row; `whole` and `notApplicable` clear the item. Every consumer reads that file: the HTML report's first Needs attention sentence (also with no daily summary), row 3 of every workbook tab (`Worksheet.siteScopeNote`, set once by `ReportEngine.generate` and written by `writeSheetHeader`; Cover writes row 2; Fleet Drift's large-change note follows the sentence in the same cell; the Charts tab has no header and carries none), a `Scope` fact on the success digest and metric-alert cards (full detail only), a note per limited profile below the metrics on the fleet workbook's summary sheet (the fleet CSV keeps its plain shape), and a line on the period report's About sheet.
 
@@ -758,20 +769,35 @@ the HTML appendix lists it under "Not included". The per-device scan kinds are i
 name, the first of the names the loader passes; no other read records one. `Failure.refusalReason`
 is its fixed English text (no path, link destination or system message). The same skip line and
 `reportSizeRefusals`' `[warn]` carry it; the tab stays skipped, so the run is not `[partial]`,
-and Needs attention stays size-only. The HTML appendix and the HTML loaders still name size only.
+and `reportSizeRefusals` raises `AttentionCode.snapshotNotRead` ("Not read, so left out of
+reports: <kinds>"; cleared by a workbook run with none, as `snapshotTooLarge` is). The HTML
+appendix lists both kinds. A file that read but is no list is recorded alike by the HTML report's
+loader and the workbook's `loadLatestJSON` (`BoundedFile.notAListReason`, or `nullListReason` for
+a `null` in a kind of `emptyIsNeverNullKinds`), so an HTML run and a workbook run raise and clear
+the item together.
 **A `null` computers list (3.0).** The Jamf Pro computer list is captured printing `[]` for no Macs
 (`jamf-cli-json-shapes.md:21`, "An empty list"), so a saved `null` is a damaged file, never a fleet
 of no Macs. `ReportEngine.emptyIsNeverNullKinds` holds `computers` under each spelling the app
 reads and `duplicate-serials`, and every reader of the Mac list takes it unreadable: the workbook
 loader and the typed loader, `ReportEngine.snapshotRows(_:kinds:)` (its `kinds:` has no default, so
 a reader names the kind it reads: the fleet scope keys, the drift and recount decodes, the
-summary's kept-Mac rows), the Devices load and the match's record read, the change log's Mac day,
+summary's kept-Mac rows), the Devices load and the match's record read (and its No prestage list,
+which is not available, never empty), Stale Devices and the Overview's Recent Activity (each says
+the computers snapshot could not be read where it had said no inventory yet, from the one accessor
+`DeviceInventorySnapshot.computersUnreadable`, which the Management card and the Devices load read
+too; with a compliance report saved beside the file they still draw that report's Macs, and the
+Management card says the file could not be read, since those Macs carry no management data), the
+HTML Devices headline and Needs attention (`HtmlReport.staleFigure` is nil when neither the day nor
+the snapshot gave a count, so no "0 Macs idle" is printed), the change
+log's Mac day,
 the HTML report's safety net and scope rows, the security score's inputs, the device scan's targets
 and the DDM count, the site scope check and the inventory CSV. What an admin is told: Device
 Security State fails (`[fail] Device Security State: unexpected error: The newest computers
 snapshot holds null instead of a list`), so the run is `[partial]` and `generate` exits 7;
-Management Health logs a `[warn]` and is skipped, as for a refused file; Fleet Drift is skipped
-with the reason; the Devices tab names the file unreadable; the CSV export exits 1 with `[error]
+Management Health logs a `[warn]` and is skipped, or, with the enrollment list collected, is
+written from the safety net alone; Fleet Drift is skipped with the reason; the HTML report ends 0
+with one `[warn] the computers snapshot was not read: null where a list is expected`, its Mac
+sections say that file was not read (never "no computers snapshot"), and Needs attention names it; the Devices tab names the file unreadable; the CSV export exits 1 with `[error]
 inventory-csv failed: The newest computers snapshot holds null instead of a list` and writes no
 file; the change log stores the day as not compared (`undecodable`) instead of every Mac gone and
 back. The remaining readers (the score's secure-boot and OS factors, the check-in health fallback,

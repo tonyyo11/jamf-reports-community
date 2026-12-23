@@ -137,6 +137,23 @@ final class HtmlReportFollowupsTests: XCTestCase {
             "3 Macs idle over 30 days (includes 2 without the Jamf binary, listed apart)")
     }
 
+    /// A day with no stale count (the computers file it needs could not be read) and no computers
+    /// to count from gives the Devices headline no idle figure: "0 Macs idle" would be a
+    /// measurement nobody made, beside sections that say the file was not read.
+    func testTheDevicesHeadlineHasNoIdleFigureWhenNothingMeasuredOne() throws {
+        let report = try workspace()
+        let folder = report.dataDir.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("null".utf8).write(to: folder.appendingPathComponent(
+            "computers_\(GoldenFleetClock.stamp(GoldenFleetClock.anchorNoon())).json"))
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertNil(HtmlReport.staleFigure(inputs))
+        XCTAssertFalse(
+            report.groupSummary(.devices, shown: [], inputs: inputs).contains("idle over"))
+        XCTAssertFalse(
+            report.attentionItems(inputs, shown: []).contains { $0.text.contains("checked in") })
+    }
+
     /// The Devices headline's days are the day's own: a count taken under 14 days is not
     /// "idle over 30 days" because the setting now says 30.
     func testTheDevicesHeadlineNamesTheDaysTheDayWasCountedUnder() throws {

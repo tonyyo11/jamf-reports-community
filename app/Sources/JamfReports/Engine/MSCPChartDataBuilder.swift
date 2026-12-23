@@ -155,9 +155,12 @@ struct MSCPChartDataBuilder: Sendable {
                 $0.pathExtension.lowercased() == "json" && $0.lastPathComponent != "manifest.json"
             }
             .filter { !CloudStorage.isLikelySyncConflict($0.lastPathComponent) })
+        // The file the shared picker selects is the kind's newest: its refusal is the kind's, not
+        // the last file of this sort's (an unstamped file sorts by its mtime, after the stamped).
+        let newest = FileManager.newestSnapshot(among: jsonFiles)
         for url in jsonFiles {
             guard let data = BoundedFile.readLogged(
-                url, inside: dataDir, record: url == jsonFiles.last)
+                url, inside: dataDir, record: url == newest)
             else { continue }
             let decoded = EAResultRow.decodeSnapshot(data)
             guard let rows = decoded.rows else {

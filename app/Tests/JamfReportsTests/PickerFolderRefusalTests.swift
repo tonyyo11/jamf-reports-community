@@ -81,6 +81,38 @@ final class PickerFolderRefusalTests: XCTestCase {
         XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["update-failures"])
     }
 
+    /// A plain file named like another spelling of the kind hides no snapshot, so the spelling
+    /// that has a usable folder is still picked and nothing is left out. (A link or a folder
+    /// that cannot be listed could hide files: those still refuse the pick, above.)
+    func testAPlainFileUnderAnotherSpellingDoesNotRefuseTheUsableOne() throws {
+        try Data("x".utf8).write(to: data.appendingPathComponent("computers_list"))
+        let good = data.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: good, withIntermediateDirectories: true)
+        try Data("[]".utf8).write(to: good.appendingPathComponent("computers_20261219T080000.json"))
+        XCTAssertEqual(
+            CoreDashboard.newestSnapshot(names: CoreDashboard.computersKinds, dataDir: data)?
+                .lastPathComponent,
+            "computers_20261219T080000.json")
+        XCTAssertEqual(BoundedFile.allOtherRefusals, [], "data was read: nothing is left out")
+        XCTAssertFalse(CoreDashboard.hasUnusableSnapshotFolder(
+            names: CoreDashboard.computersKinds, dataDir: data))
+        XCTAssertFalse(FileManager.hasUnreadableSnapshotFolder(
+            kinds: CoreDashboard.computersKinds, in: data))
+    }
+
+    /// The plain file stands for its own spelling only: an older flat file of that spelling is no
+    /// more current than the folder it cannot be written into, and with no other spelling in use
+    /// the kind is not read, never "never collected".
+    func testAPlainFileSpellingKeepsItsOwnOlderFlatFileOutAndAloneIsNotRead() throws {
+        try Data("x".utf8).write(to: data.appendingPathComponent("computers_list"))
+        try flat("computers_list", "20261201T080000")
+        XCTAssertNil(CoreDashboard.newestSnapshot(
+            names: CoreDashboard.computersKinds, dataDir: data))
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["computers-list"])
+        XCTAssertTrue(CoreDashboard.hasUnusableSnapshotFolder(
+            names: CoreDashboard.computersKinds, dataDir: data))
+    }
+
     /// A kind never collected into (no folder at all) is not a refusal, and the flat layout the
     /// picker has always offered still works.
     func testAMissingKindFolderIsNotARefusalAndTheFlatLayoutStillPicks() throws {
@@ -99,6 +131,43 @@ final class PickerFolderRefusalTests: XCTestCase {
             "patch-release-dates", "20261219T080000",
             #"[{"title_id":"1","title":"T","latest_version":"2","release_date":"2026-01-01"}]"#)
         XCTAssertEqual(PatchReleaseDateService.load(dataDir: data).map(\.titleId), ["1"])
+    }
+
+    private let releaseDate =
+        #"[{"title_id":"1","title":"T","latest_version":"2","release_date":"2026-01-01"}]"#
+
+    /// The check that a picked file is usable asks about the file the picker SELECTED: a link or
+    /// folder at an older stamp in the kind's folder, passed over for a newer flat file, refuses
+    /// nothing.
+    func testANonRegularOlderEntryInTheKindFolderDoesNotStopTheFlatFileThePickChose() throws {
+        let older = data.appendingPathComponent(
+            "patch-release-dates/patch-release-dates_20261101T080000.json")
+        try FileManager.default.createDirectory(at: older, withIntermediateDirectories: true)
+        try flat("patch-release-dates", "20261219T080000", releaseDate)
+        XCTAssertEqual(PatchReleaseDateService.load(dataDir: data).map(\.titleId), ["1"])
+        XCTAssertEqual(BoundedFile.allOtherRefusals, [])
+    }
+
+    /// A picked file that is itself not regular is still refused, and by name.
+    func testANonRegularPickedFileIsStillRefused() throws {
+        let newest = data.appendingPathComponent(
+            "patch-release-dates/patch-release-dates_20261219T080000.json")
+        try FileManager.default.createDirectory(at: newest, withIntermediateDirectories: true)
+        try flat("patch-release-dates", "20261101T080000", releaseDate)
+        XCTAssertEqual(PatchReleaseDateService.load(dataDir: data), [])
+        XCTAssertNil(SnapshotKindRow.patchReleaseDates
+            .readNewest(PatchReleaseDateService.Row.self, in: data).file)
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["patch-release-dates"])
+    }
+
+    /// The layout comes from where the picked file is, not from the data folder's own name: a
+    /// data folder named like the kind holds the kind's flat files directly.
+    func testADataFolderNamedLikeTheKindStillReadsItsFlatFiles() throws {
+        let named = root.appendingPathComponent("patch-release-dates", isDirectory: true)
+        try FileManager.default.createDirectory(at: named, withIntermediateDirectories: true)
+        try Data(releaseDate.utf8).write(
+            to: named.appendingPathComponent("patch-release-dates_20261219T080000.json"))
+        XCTAssertEqual(PatchReleaseDateService.load(dataDir: named).map(\.titleId), ["1"])
     }
 
     /// A newest file that is not a list is recorded under its kind, as a refused one is, so the

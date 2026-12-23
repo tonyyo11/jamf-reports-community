@@ -183,7 +183,6 @@ struct ReportEngine: Sendable {
         }
 
         let eaWritten = eaSheets?.writeAll(sheets: sheets) ?? []
-        Self.reportSizeRefusals(artifact: "tabs", onLine: onLine)
 
         // Chart sheet — render PNG charts from trend summaries and embed in workbook.
         // Standalone PNGs land next to the xlsx via ExportNaming conventions.
@@ -201,6 +200,8 @@ struct ReportEngine: Sendable {
             renderChartSheet(workbook: workbook, summariesDir: summariesDir,
                              pngOutputDir: pngDir, profile: workspaceName)
         }
+        // After the chart block: it reads snapshots too, and what it refuses is said.
+        Self.reportSizeRefusals(artifact: "tabs", onLine: onLine)
         // Nothing to write: no jamf-cli sheet had data, no EA tab, and no Charts tab that stays.
         // A sheet that failed after its tab was written (a scan it could not read) left a tab
         // that says so: the workbook is saved, and the run ends partial.
@@ -559,7 +560,8 @@ struct ReportEngine: Sendable {
             // run measured as empty has no figures to keep, and a match share is kept only from
             // a day that left out as many devices (`filling`).
             if let built = buildSummaryFromCLI(
-                date: today, provenance: provenance, liveKinds: liveKinds, now: day
+                date: today, provenance: provenance, liveKinds: liveKinds, now: day,
+                onLine: onLine
                ).map({ var summary = $0; summary.attach(changes, under: config); return summary }),
                let existing = try? SummaryJSONParser.decode(existingData),
                Self.freshSummaryIsBetter(existing: existing, fresh: built) {
@@ -589,7 +591,8 @@ struct ReportEngine: Sendable {
         }
 
         guard var summary = buildSummaryFromCLI(
-            date: today, provenance: provenance, liveKinds: liveKinds, now: day) else {
+            date: today, provenance: provenance, liveKinds: liveKinds, now: day,
+            onLine: onLine) else {
             // buildSummaryFromCLI returns nil when no cached jamf-cli snapshots
             // are available to summarize (fresh workspace, failed/skipped collect).
             // Surface this so operators understand why
@@ -867,7 +870,8 @@ struct ReportEngine: Sendable {
         date: String,
         provenance: Provenance? = nil,
         liveKinds: Set<String>? = nil,
-        now: Date
+        now: Date,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> DailySummary? {
         // Load each snapshot kind once; cache by kind name to avoid repeated I/O + JSON parses.
         var snapshotCache: [String: Data] = [:]
@@ -892,6 +896,9 @@ struct ReportEngine: Sendable {
             SharedConfigPin.collectSkip(
                 configured: config.jamfCli?.collectSkip, profile: $0.name, fleet: fleetSides)
         } ?? []).union(Self.kinds(of: fleetSides.skipped))
+        // Kinds whose newest snapshot is there and was refused (a link, an oversize file, an
+        // unusable folder): not the same as a kind with no file, which the callers may stand in for.
+        var refusedKinds: Set<String> = []
         func cachedData(kind: String) -> Data? {
             if turnedOff.contains(kind) {
                 recordSource(kind: kind, present: false)
@@ -912,6 +919,9 @@ struct ReportEngine: Sendable {
                 recordSource(kind: kind, present: false)
                 return nil
             } catch {
+                if Self.snapshotWasRefused(kind: kind, error: error, dataDir: dataDir) {
+                    refusedKinds.insert(kind)
+                }
                 recordSource(kind: kind, present: false)
                 return nil
             }
@@ -1103,29 +1113,46 @@ struct ReportEngine: Sendable {
             let rows = everyRow.filter {
                 macScope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: scopeKeys).isKept
             }
+            // A computers file that is there and holds no list (`null`, cut off) gives none of
+            // the dates such a basis counts. No file at all counts the check-in alone, as before.
+            var computersUnread = false
             if staleRule.needsComputers {
-                computerDates = cachedData(kind: "computers").flatMap(ComputerDateIndex.init)
-                if computerDates == nil {
+                let computersFile = cachedData(kind: "computers")
+                computerDates = computersFile.flatMap(ComputerDateIndex.init)
+                if computerDates == nil, computersFile != nil || refusedKinds.contains("computers") {
+                    computersUnread = true
+                } else if computerDates == nil {
                     AppLogger.collect.notice("""
                         stale_basis counts the inventory or contact date but no computers \
                         snapshot is available, so the stale count uses the check-in alone
                         """)
                 }
             }
-            // The ages are what a changed threshold later recounts the day from
-            // (`TrendStore.resolvingStale`); the count is read from them so the two agree. They
-            // also hold the Active split (`DailySummary.activeDeviceCount`).
-            let measure = StaleAgeCounts.measure(
-                rows, rule: staleRule, computers: computerDates, now: now)
-            staleMeasure = measure
-            // The file `cachedData` read, so a later basis change measures it at this instant.
-            staleSource = (try? Self.latestSnapshotURL(
-                kind: "device-compliance", dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours,
-                now: now)).map { StaleSource(snapshot: $0.lastPathComponent, measuredAt: now) }
-            staleCount = measure.ages.count(atDays: measure.rule.days)
-                ?? rows.filter {
-                    $0.isStale(measure.rule, computers: computerDates, now: now)
-                }.count
+            if computersUnread {
+                // A check-in-only count stored under that basis would be taken for the day's
+                // figure, so the day records none (a gap in Historical Trends, as for a
+                // device-compliance file never collected); `filling` keeps an earlier run's.
+                let msg = "[warn] stale count not measured: stale_basis counts the inventory or "
+                    + "contact date and the computers snapshot could not be read"
+                AppLogger.collect.warning("\(msg, privacy: .private)")
+                onLine?(.init(timestamp: Date(), level: .warn, text: msg))
+            } else {
+                // The ages are what a changed threshold later recounts the day from
+                // (`TrendStore.resolvingStale`); the count is read from them so the two agree.
+                // They also hold the Active split (`DailySummary.activeDeviceCount`).
+                let measure = StaleAgeCounts.measure(
+                    rows, rule: staleRule, computers: computerDates, now: now)
+                staleMeasure = measure
+                // The file `cachedData` read, so a later basis change measures it at this instant.
+                staleSource = (try? Self.latestSnapshotURL(
+                    kind: "device-compliance", dataDir: dataDir,
+                    maxCacheAgeHours: maxCacheAgeHours, now: now))
+                    .map { StaleSource(snapshot: $0.lastPathComponent, measuredAt: now) }
+                staleCount = measure.ages.count(atDays: measure.rule.days)
+                    ?? rows.filter {
+                        $0.isStale(measure.rule, computers: computerDates, now: now)
+                    }.count
+            }
             complianceRows = rows
         }
 
@@ -3393,7 +3420,8 @@ struct ReportEngine: Sendable {
 
     /// One `[warn]` per snapshot this report could not read, for its size or for another reason
     /// (a folder where the file should be, a link, a read error), and a Needs attention item per
-    /// size refusal; clears the item when there is none. A tab left out is a skip, not a
+    /// kind of refusal (`snapshotTooLarge`, `snapshotNotRead`); clears an item when its kind has
+    /// none. A tab left out is a skip, not a
     /// `[partial]` run, so the reason is a `[warn]`. `artifact` is what the data was left out of.
     static func reportSizeRefusals(
         artifact: String, clearsWhenNone: Bool = true,
@@ -3405,17 +3433,23 @@ struct ReportEngine: Sendable {
             AppLogger.report.warning("\(text, privacy: .private)")
             onLine?(.init(timestamp: Date(), level: .warn, text: text))
         }
-        for other in BoundedFile.allOtherRefusals { warn(other.sentence) }
+        let others = BoundedFile.allOtherRefusals
         let refusals = BoundedFile.allSizeRefusals
-        guard !refusals.isEmpty else {
-            if clearsWhenNone { AttentionLog.clear(.snapshotTooLarge) }
-            return
-        }
+        for other in others { warn(other.sentence) }
         for refusal in refusals { warn(refusal.sentence) }
-        let kinds = refusals.map(\.kind).joined(separator: ", ")
-        AttentionLog.raise(
-            .snapshotTooLarge,
-            "Too large to read, so left out of reports: \(kinds). See the run log for sizes.")
+        func attend(_ code: AttentionCode, kinds: [String], _ message: (String) -> String) {
+            if kinds.isEmpty {
+                if clearsWhenNone { AttentionLog.clear(code) }
+            } else {
+                AttentionLog.raise(code, message(kinds.joined(separator: ", ")))
+            }
+        }
+        attend(.snapshotNotRead, kinds: others.map(\.kind)) {
+            "Not read, so left out of reports: \($0). See the run log for why."
+        }
+        attend(.snapshotTooLarge, kinds: refusals.map(\.kind)) {
+            "Too large to read, so left out of reports: \($0). See the run log for sizes."
+        }
     }
 
     /// Fetches the SOFA feeds when the plan lists `sofa`, records the outcome in the state
@@ -6261,6 +6295,15 @@ struct ReportEngine: Sendable {
     ) throws -> Data {
         try loadLatestSnapshot(
             kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now).data
+    }
+
+    /// Whether `error`, from loading the newest snapshot of `kind`, means a file that is there and
+    /// was refused (`BoundedFile` turned it away, or its folder is unusable), as opposed to no file.
+    static func snapshotWasRefused(kind: String, error: Error, dataDir: URL) -> Bool {
+        if error is BoundedFile.Failure { return true }
+        guard case ReportEngineError.snapshotParseError = error else { return false }
+        return CoreDashboard.hasUnusableSnapshotFolder(
+            names: CoreDashboard.spellings(of: kind), dataDir: dataDir)
     }
 
     /// The newest snapshot's bytes and its date, from one URL, so a chart drawn from the data

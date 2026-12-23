@@ -514,7 +514,7 @@ final class FleetDeviceStore {
         facts.patchCollected = patchCollected
         if !patchCollected { facts.notCollected[.patchFailures] = .neverCollected }
         let macs = inventory.unreadable
-        if let why = macs["computers"] ?? macs["device-compliance"] {
+        if let why = inventory.computersUnreadable ?? macs["device-compliance"] {
             facts.unreadable[.jamfProComputer] = why
         }
         // The refusal is also the inventory's last warning; the unreadable line already says it.

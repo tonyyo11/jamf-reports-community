@@ -139,6 +139,16 @@ final class PlantedSnapshotTests: XCTestCase {
                        "the regular file's stamp, not the link's")
     }
 
+    /// Every picker reads a file whatever case its extension is in, so the age check the launch
+    /// sweep uses does not read a kind that holds only `.JSON` files as never collected.
+    func testAnUpperCaseExtensionStillDatesTheKind() throws {
+        let dir = try folder("policy-status")
+        try "[]".write(
+            to: dir.appendingPathComponent("policy-status_\(stamp(secondsAgo: 172_800)).JSON"),
+            atomically: true, encoding: .utf8)
+        XCTAssertEqual(try XCTUnwrap(age()), 172_800, accuracy: 1)
+    }
+
     func testTheAgeIsTheStampNotARestampedMtime() throws {
         try land("policy-status", secondsAgo: 172_800)
         XCTAssertEqual(try XCTUnwrap(age()), 172_800, accuracy: 1)

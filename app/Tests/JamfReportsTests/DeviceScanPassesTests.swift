@@ -171,6 +171,16 @@ final class DeviceScanPassesTests: XCTestCase {
             kind: "mdm-command-health", dataDir: dir, as: MDMCommandHealthRecord.self))
     }
 
+    /// A kind folder that is a plain file holds an earlier snapshot the scan cannot read, so the
+    /// pass is skipped and a full scan replaces it; it is not "no earlier scan".
+    func testAKindFolderThatIsAPlainFileIsAnUnreadableEarlierSnapshot() throws {
+        let dir = tempDir()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: dir.appendingPathComponent("mdm-command-health"))
+        XCTAssertNil(DeviceScanPasses.earlierRows(
+            kind: "mdm-command-health", dataDir: dir, as: MDMCommandHealthRecord.self))
+    }
+
     // MARK: - The round file
 
     private func store(round: DeviceScanRound?) throws -> StateFileStore {

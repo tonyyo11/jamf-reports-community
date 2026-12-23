@@ -38,7 +38,7 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Services/RiskScoringService.swift": "class A: ea-results agent rows, whole fleet; the per-device score reads one record, not a count (Decision 4)",
         "Models/DemoData+Admin.swift": "names the kinds for the Sources demo",
         "Models/JamfCLIAuthMethod.swift": "names an auth method",
-        "Models/ManagementCard.swift": "asks only whether the inventory's computers file was read; it reads no rows",
+        "Models/Models.swift": "names the loader's unreadable key for the computers file in one accessor (`computersUnreadable`); it reads no rows",
         "Models/ManagementFacts.swift": "a JSON section name",
         "Models/ProtectAgentHealth.swift": "a display noun",
         "Services/BoundedFile.swift": "file size limits by kind",

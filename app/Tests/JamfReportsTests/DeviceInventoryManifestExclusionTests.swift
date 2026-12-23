@@ -114,6 +114,46 @@ final class DeviceInventoryManifestExclusionTests: XCTestCase {
             DateComponents(year: 2026, month: 8, day: 25))
     }
 
+    private var dataFolder: URL {
+        root.appendingPathComponent(profile, isDirectory: true)
+            .appendingPathComponent("jamf-cli-data", isDirectory: true)
+    }
+
+    /// A plain file where the computers folder belongs is a snapshot the app cannot use, not a
+    /// kind never collected: the load says so and names the folder.
+    func testAPlainFileWhereTheComputersFolderBelongsIsUnreadableNotNeverCollected() throws {
+        try write("x", to: dataFolder.appendingPathComponent("computers_list"), modified: Date())
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertNotNil(snapshot.computersUnreadable)
+        XCTAssertTrue(
+            snapshot.warnings.contains { $0.contains("computers_list") },
+            "\(snapshot.warnings)")
+    }
+
+    /// The compliance and failure-scan folders say the same as the computers folder does.
+    func testAPlainFileWhereAComplianceOrScanFolderBelongsIsUnreadable() throws {
+        for kind in ["device-compliance", "patch-device-failures"] {
+            try write("x", to: dataFolder.appendingPathComponent(kind), modified: Date())
+        }
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertNotNil(snapshot.unreadable["device-compliance"])
+        XCTAssertNotNil(snapshot.unreadable["patch-device-failures"])
+    }
+
+    /// The same plain file beside a usable computers folder hides nothing: the rows read, and
+    /// the file is still named.
+    func testAStrayPlainFileBesideAUsableComputersFolderStillReadsTheRows() throws {
+        try write("x", to: dataFolder.appendingPathComponent("computers_list"), modified: Date())
+        try write(
+            #"[{"general": {"name": "Mac", "id": "1"}, "hardware": {"serialNumber": "S1"}}]"#,
+            to: dataFolder.appendingPathComponent("computers/computers_20260825T090000.json"),
+            modified: Date())
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertNil(snapshot.computersUnreadable)
+        XCTAssertEqual(snapshot.devices.first?.serial, "S1")
+        XCTAssertTrue(snapshot.warnings.contains { $0.contains("computers_list") })
+    }
+
     /// A computers file that did not read dates nothing: rows that came from another source are
     /// not the device list's inventory of that file's day (the enrollment check asks).
     func testAComputersFileThatDidNotReadGivesNoInventoryDate() throws {

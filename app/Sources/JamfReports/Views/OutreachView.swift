@@ -195,13 +195,15 @@ struct OutreachView: View {
 
     // MARK: - Sections
 
-    /// Why the screen has no table: no inventory read, or every Mac in it is left out by the
-    /// unmanaged scope (a Mac left out is still a Mac, so collecting again would change nothing).
-    enum EmptyKind: Equatable { case noInventory, everyMacLeftOut }
+    /// Why the screen has no table: no inventory collected, the computers snapshot could not be
+    /// read (the loader's own sentence), or every Mac in it is left out by the unmanaged scope (a
+    /// Mac left out is still a Mac, so collecting again would change nothing).
+    enum EmptyKind: Equatable { case noInventory, everyMacLeftOut, notRead(String) }
 
-    static func emptyKind(_ snapshot: StaleDeviceService.Snapshot) -> EmptyKind? {
+    nonisolated static func emptyKind(_ snapshot: StaleDeviceService.Snapshot) -> EmptyKind? {
         guard snapshot.totalDevices == 0, snapshot.binaryMissingCount == 0,
               snapshot.undatedCount == 0 else { return nil }
+        if let why = snapshot.notRead { return .notRead(why) }
         return EnvironmentComposition.hasMacs(kept: 0, leftOut: snapshot.macsLeftOut)
             ? .everyMacLeftOut : .noInventory
     }
@@ -590,6 +592,11 @@ struct OutreachEmptyState: View {
                         label: isCollecting ? L("Collecting…") : L("Collect now"),
                         icon: "arrow.down.circle", action: collect)
                 )
+            case .notRead(let why):
+                EmptyStateView(
+                    systemImage: "exclamationmark.triangle",
+                    title: L("Computers snapshot: could not be read"),
+                    message: why)
             case .everyMacLeftOut:
                 EmptyStateView(
                     systemImage: "envelope",
@@ -631,6 +638,13 @@ struct OutreachEmptyState: View {
         .frame(width: 1000, height: 900)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
+}
+
+#Preview("Outreach: computers snapshot not read") {
+    pagePreview(OutreachEmptyState(
+        kind: .notRead("The newest computers snapshot holds null instead of a list"),
+        demoMode: false, isCollecting: false, opensDeviceList: true,
+        macsLeftOut: 0, collect: {}).padding(24))
 }
 
 #Preview("Outreach: every Mac left out") {

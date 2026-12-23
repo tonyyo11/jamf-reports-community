@@ -137,12 +137,14 @@ extension HtmlReport {
     /// The stale count every part of the report shows, so the tile, the attention list and the
     /// Devices group headline cannot disagree: the daily summary's, which still holds the Macs
     /// without the binary (#274, `includingBinaryMissing` says how many, listed under their own
-    /// reason); the computers snapshot's rule count stands in when the summary has none.
-    static func staleFigure(_ inputs: Inputs) -> (count: Int, includingBinaryMissing: Int) {
+    /// reason); the computers snapshot's rule count stands in when the summary has none. Nil when
+    /// neither measured one (no snapshot, or one that could not be read): that is no figure, not
+    /// "0 Macs idle".
+    static func staleFigure(_ inputs: Inputs) -> (count: Int, includingBinaryMissing: Int)? {
         if let count = inputs.summaries.last?.staleCount {
             return (count, inputs.staleIncludedBinaryMissing)
         }
-        return (inputs.computers.isEmpty ? 0 : inputs.staleMacCount, 0)
+        return inputs.computers.isEmpty ? nil : (inputs.staleMacCount, 0)
     }
 
     /// The rule `staleFigure` was counted under: the newest day's own when the figure is that
@@ -247,12 +249,11 @@ extension HtmlReport {
         if let sentence = inputs.siteScope.reportSentence {
             items.append((sentence, nil))
         }
-        let (stale, missing) = Self.staleFigure(inputs)
-        if stale > 0 {
+        if let figure = Self.staleFigure(inputs), figure.count > 0 {
             add(.interventionList, .devices,
                 Self.staleSentence(
-                    stale, rule: Self.staleFigureRule(inputs, configured: rule),
-                    includingBinaryMissing: missing))
+                    figure.count, rule: Self.staleFigureRule(inputs, configured: rule),
+                    includingBinaryMissing: figure.includingBinaryMissing))
         }
         for gap in ContactGap.allCases {
             let count = inputs.contactGapCounts[gap] ?? 0
@@ -463,12 +464,17 @@ extension HtmlReport {
                 + f.escapeHTML(Self.attentionClearSentence(
                     inputs.fleet, notRead: BoundedFile.refusalSummary)) + "</p>"
         } else {
-            let lis = items.map { item -> String in
+            var lis = items.map { item -> String in
                 let text = f.escapeHTML(item.text)
                 guard let anchor = item.anchor else { return "<li>\(text)</li>" }
                 return "<li><a href=\"#\(f.escapeHTML(anchor))\">\(text)</a></li>"
-            }.joined(separator: "\n")
-            body = "<ul class=\"attention-list\">\n\(lis)\n</ul>"
+            }
+            // A snapshot the run refused is named beside the lines that fired, not only when
+            // nothing else needs attention: those lines were measured without it.
+            if let notRead = BoundedFile.refusalSummary {
+                lis.append("<li>\(f.escapeHTML("Left out of this report: \(notRead)."))</li>")
+            }
+            body = "<ul class=\"attention-list\">\n\(lis.joined(separator: "\n"))\n</ul>"
         }
         return """
         <section class="summary-block" id="needs-attention">

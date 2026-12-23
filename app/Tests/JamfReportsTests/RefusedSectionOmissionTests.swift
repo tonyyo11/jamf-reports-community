@@ -224,6 +224,39 @@ final class RefusedSectionOmissionTests: XCTestCase {
         }
     }
 
+    /// jamf-cli prints `[]` for no Macs, so a computers file that holds `null` is damage and is
+    /// recorded as a cut-off one is; `[]` is a measured nothing. The audit, which prints `[]`
+    /// too, already reports a `null` through `auditNotRead` and `unreadSources`, so the list
+    /// reader records no second refusal for it.
+    func testANullListWhereTheKindIsNeverPrintedEmptyIsRecordedAndAnEmptyOneIsNot() throws {
+        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        for kind in ["computers", "audit"] {
+            BoundedFile.resetSizeRefusals()
+            try damaged(kind, "null")
+            let inputs = report.loadInputs(for: [])
+            XCTAssertEqual(
+                BoundedFile.allOtherRefusals,
+                kind == "audit" ? [] : [.init(kind: kind, reason: "null where a list is expected")],
+                kind)
+            XCTAssertEqual(inputs.auditNotRead, kind == "audit", kind)
+            BoundedFile.resetSizeRefusals()
+            try damaged(kind, "[]")
+            _ = report.loadInputs(for: [])
+            XCTAssertEqual(BoundedFile.allOtherRefusals, [], "\(kind) []")
+        }
+    }
+
+    /// A report built on a computers file that holds `null` leaves its Mac sections out as not
+    /// read, in the refusal's words, not as if no computers snapshot had been collected.
+    func testASectionLeftOutForANullComputersSnapshotSaysItWasNotRead() async throws {
+        try damaged("computers", "null")
+        let report = try await html(refusing: [])
+        XCTAssertTrue(
+            report.contains("the computers snapshot was not read: null where a list is expected"),
+            "no section says it")
+        XCTAssertFalse(report.contains("no computers snapshot"), "read as never collected")
+    }
+
     /// The overview can give the total while the security report was refused: the tiles hold no
     /// shares, and the block says why instead of showing them blank.
     func testSecurityControlsShownForATotalAloneSayTheReportWasRefused() throws {
@@ -237,6 +270,42 @@ final class RefusedSectionOmissionTests: XCTestCase {
                 + "not a regular file</p>"), html)
     }
 
+    /// The workbook's boundary (`CoreDashboard.computersListError`) decides the run: a computers
+    /// file that reads and gives no list is an unread source in every template; a refused one
+    /// keeps its refusal record and is not.
+    func testAComputersFileWithNoListIsAnUnreadSourceAndARefusedOneIsNot() async throws {
+        let out = root.appendingPathComponent("boundary.html")
+        let workspace = try WorkspaceID(validating: "boundary")
+        let folder = data.appendingPathComponent("computers", isDirectory: true)
+        func unread(_ template: any ReportTemplate) async throws -> [String] {
+            BoundedFile.resetSizeRefusals()
+            return try await ReportEngine.generateHTML(
+                config: ReportConfig(), dataDir: data, outputURL: out, workspace: workspace,
+                template: template, locateJamfCLI: { nil }, onLine: { _ in }).unreadSources
+        }
+        for text in ["null", #"[{"id":"#, #"{"name":"Mac-1"}"#, "[1]"] {
+            try damaged("computers", text)
+            for template: any ReportTemplate in [FullInstanceTemplate(), ExecutiveTemplate()] {
+                let named = try await unread(template)
+                XCTAssertEqual(named, ["the computers snapshot"], "\(text) \(template)")
+            }
+        }
+        for text in ["[]", #"{"results":[]}"#, #"{"results":[{"id":"1","name":"Mac-1"}]}"#] {
+            try damaged("computers", text)
+            let listed = try await unread(FullInstanceTemplate())
+            XCTAssertEqual(listed, [], text)
+            XCTAssertEqual(BoundedFile.allOtherRefusals, [], text)
+        }
+        try FileManager.default.removeItem(at: folder)
+        try oversized("computers")
+        let tooLarge = try await unread(FullInstanceTemplate())
+        XCTAssertEqual(tooLarge, [])
+        try FileManager.default.removeItem(at: folder)
+        try refusedFolder("computers")
+        let notAFile = try await unread(FullInstanceTemplate())
+        XCTAssertEqual(notAFile, [])
+    }
+
     /// A file over the read limit that takes no disk.
     private func oversized(_ kind: String, stamp: String = "20261219T080000") throws {
         let file = data.appendingPathComponent("\(kind)/\(kind)_\(stamp).json")
@@ -244,7 +313,7 @@ final class RefusedSectionOmissionTests: XCTestCase {
             at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: nil))
         let handle = try FileHandle(forWritingTo: file)
-        try handle.truncate(atOffset: UInt64(BoundedFile.snapshotLimit + 1))
+        try handle.truncate(atOffset: UInt64(BoundedFile.limit(forKind: kind) + 1))
         try handle.close()
     }
 
@@ -282,6 +351,20 @@ final class RefusedSectionOmissionTests: XCTestCase {
         let other = try XCTUnwrap(text.range(
             of: "; the patch-status snapshot was not read: not a regular file."))
         XCTAssertLessThan(size.lowerBound, other.lowerBound, text)
+    }
+
+    /// The lines that fired were measured without the refused snapshot, so it is named beside them
+    /// too, not only when nothing else needs attention.
+    func testNeedsAttentionNamesARefusalBesideTheLinesThatFired() throws {
+        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        var inputs = report.loadInputs(for: [])
+        BoundedFile.noteOtherRefusal(kind: "patch-status", reason: BoundedFile.notAListReason)
+        inputs.binaryMissingCount = 2
+        let block = report.buildNeedsAttention(inputs, shown: [])
+        XCTAssertTrue(block.contains("Jamf binary"), block)
+        XCTAssertTrue(
+            block.contains("Left out of this report: the patch-status snapshot was not read"),
+            block)
     }
 
     /// With nothing refused the line is what it was.
@@ -351,6 +434,84 @@ final class RefusedSectionOmissionTests: XCTestCase {
                 "[warn] the security snapshot was not read: not a regular file: its data is "
                     + "left out of the PDF"),
             "\(lines.all)")
+    }
+
+    /// A PDF built without a source it could not read says which, and the run ends partial (exit 7)
+    /// with the same `[partial]` line the HTML report writes: a `null` audit is a damaged file, so
+    /// the file on disk is whole but not complete.
+    func testAPDFWithoutAnUnreadAuditReturnsItAndEndsPartial() async throws {
+        let folder = data.appendingPathComponent("audit", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("null".utf8).write(to: folder.appendingPathComponent("audit_20261219T080000.json"))
+        let unread = try await ReportEngine.generatePDF(
+            config: ReportConfig(), dataDir: data,
+            outputURL: root.appendingPathComponent("audit.pdf"),
+            workspace: try WorkspaceID(validating: "refused"), limits: .patient,
+            locateJamfCLI: { nil },
+            onLine: { _ in })
+        XCTAssertEqual(unread.count, 1, "\(unread)")
+        XCTAssertEqual(
+            CLIBridge.reportExit(sheetFailures: unread.count), CLIBridge.exitCodePartialFailure)
+        XCTAssertTrue(CLIBridge.reportWasWritten(exit: CLIBridge.exitCodePartialFailure))
+        let line = CLIBridge.reportWrittenLine(
+            "PDF report", file: "audit.pdf", unreadSources: unread).text
+        XCTAssertTrue(line.hasPrefix("[partial] PDF report written without 1 unread source(s): "), line)
+
+        let clean = try await ReportEngine.generatePDF(
+            config: ReportConfig(), dataDir: root.appendingPathComponent("none"),
+            outputURL: root.appendingPathComponent("clean.pdf"),
+            workspace: try WorkspaceID(validating: "refused"), limits: .patient,
+            locateJamfCLI: { nil },
+            onLine: { _ in })
+        XCTAssertTrue(clean.isEmpty, "a folder with no audit is not an unread audit: \(clean)")
+    }
+
+    /// A sections run over a computers file that holds `null` or is cut off raises the Needs
+    /// attention item and logs one warning naming the file, as the journey table's built binary
+    /// does; a sections or PDF run with nothing to refuse clears nothing the tabs run raised.
+    func testASectionsRunRaisesTheNotReadItemAndAnotherWithNothingToRefuseClearsNone() async throws {
+        let folder = data.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for text in ["null", #"[{"id": "#] {
+            BoundedFile.resetSizeRefusals()
+            try Data(text.utf8).write(to: folder.appendingPathComponent(
+                "computers_20261219T080000.json"))
+            let log = AttentionLog(profile: "omission-test", usesAppRecord: false)
+            let lines = Lines()
+            try await AttentionLog.$current.withValue(log) {
+                try await ReportEngine.generateHTML(
+                    config: ReportConfig(), dataDir: data,
+                    outputURL: root.appendingPathComponent("raised.html"),
+                    workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
+                    onLine: lines.add)
+            }
+            guard case .raised(let message)? = log.changes[.snapshotNotRead] else {
+                return XCTFail("\(text): \(log.changes)")
+            }
+            XCTAssertTrue(message.contains("computers"), message)
+            XCTAssertEqual(
+                lines.all.filter { $0.hasPrefix("[warn] the computers snapshot was not read") }.count,
+                1, "\(text): \(lines.all)")
+        }
+
+        try FileManager.default.removeItem(at: folder)
+        BoundedFile.resetSizeRefusals()
+        let log = AttentionLog(profile: "omission-test", usesAppRecord: false)
+        try await AttentionLog.$current.withValue(log) {
+            _ = try await ReportEngine.generateHTML(
+                config: ReportConfig(), dataDir: data,
+                outputURL: root.appendingPathComponent("clean.html"),
+                workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
+                onLine: { _ in })
+            _ = try await ReportEngine.generatePDF(
+                config: ReportConfig(), dataDir: data,
+                outputURL: root.appendingPathComponent("clean.pdf"),
+                workspace: try WorkspaceID(validating: "refused"), limits: .patient,
+                locateJamfCLI: { nil },
+                onLine: { _ in })
+        }
+        XCTAssertNil(log.changes[.snapshotNotRead], "\(log.changes)")
+        XCTAssertNil(log.changes[.snapshotTooLarge], "\(log.changes)")
     }
 
     // MARK: - The readers that feed a section

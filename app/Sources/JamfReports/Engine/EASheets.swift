@@ -400,12 +400,16 @@ struct EASheets: Sendable {
         case data(Data)
     }
 
-    /// `missing` is a kind never collected; a file that exists but cannot be read is not.
+    /// `missing` is a kind never collected; a file that exists but cannot be read is not, and
+    /// neither is a kind folder that is a link, a plain file or cannot be listed.
     private static func read(_ kind: String, in dataDir: URL) -> SnapshotRead {
         do {
             return .data(try ReportEngine.loadLatestSnapshotData(kind: kind, dataDir: dataDir))
         } catch ReportEngineError.snapshotParseError {
-            return .missing
+            return CoreDashboard.hasUnusableSnapshotFolder(
+                names: CoreDashboard.spellings(of: kind), dataDir: dataDir)
+                ? .unreadable("its folder is a link, a plain file or cannot be listed")
+                : .missing
         } catch {
             return .unreadable(reason(error))
         }

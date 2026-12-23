@@ -340,9 +340,116 @@ final class SiteScopeTests: XCTestCase {
             "0 of 1 managed computer")
     }
 
+    // MARK: - A saved kind that did not read
+
+    /// A list saved this run that is damaged is not a list the login sees nothing of: the other
+    /// side alone must not overwrite the earlier verdict or clear its attention item.
+    private func assertEarlierKept(
+        _ earlier: SiteScope, saved: Set<String>, unread: String,
+        file: StaticString = #filePath, line: UInt = #line
+    ) async throws {
+        try await storeEarlier(earlier)
+        let (lines, open) = try await judge(saved: saved)
+        XCTAssertEqual(
+            SiteScopeRecord.load(stateDir: try WorkspacePaths.stateDir(for: profile)), earlier,
+            "\(lines)", file: file, line: line)
+        XCTAssertEqual(
+            open.map(\.code), earlier == .whole ? [] : [.siteLimitedLogin], file: file, line: line)
+        let warns = lines.filter { $0.hasPrefix("[warn] site scope not judged") }
+        XCTAssertEqual(warns.count, 1, "\(lines)", file: file, line: line)
+        XCTAssertTrue(
+            warns.first?.contains(unread) == true, "\(warns)", file: file, line: line)
+    }
+
+    private let earlierLimited = SiteScope.limited(
+        computers: .init(seen: 1, total: 2), mobileDevices: nil)
+    private let cutOff = #"[{"id": "1", "general": {"remoteManagement": {"managed": tr"#
+
+    func testANullComputersListLeavesALimitedVerdictAndItsItem() async throws {
+        try seed("overview", fixture: "limited-overview", stamp: todayStamp)
+        try seed("mobile-devices-list", fixture: "whole-mobile-devices-list", stamp: todayStamp)
+        try seedText("computers", "null")
+        try await assertEarlierKept(
+            earlierLimited, saved: ["overview", "computers", "mobile-devices-list"],
+            unread: "computers list")
+    }
+
+    func testACutOffComputersListLeavesALimitedVerdictAndItsItem() async throws {
+        try seed("overview", fixture: "limited-overview", stamp: todayStamp)
+        try seed("mobile-devices-list", fixture: "whole-mobile-devices-list", stamp: todayStamp)
+        try seedText("computers", cutOff)
+        try await assertEarlierKept(
+            earlierLimited, saved: ["overview", "computers", "mobile-devices-list"],
+            unread: "computers list")
+    }
+
+    func testACutOffMobileListLeavesALimitedVerdictAndItsItem() async throws {
+        try seed("overview", fixture: "limited-overview", stamp: todayStamp)
+        try seed("computers", fixture: "whole-computers", stamp: todayStamp)
+        try seedText("mobile-devices-list", cutOff)
+        try await assertEarlierKept(
+            earlierLimited, saved: ["overview", "computers", "mobile-devices-list"],
+            unread: "mobile devices list")
+    }
+
+    func testAnUnreadComputersListLeavesAWholeVerdictWhole() async throws {
+        try seed("overview", fixture: "limited-overview", stamp: todayStamp)
+        try seed("mobile-devices-list", fixture: "limited-mobile-devices-list", stamp: todayStamp)
+        try seedText("computers", "null")
+        try await assertEarlierKept(
+            .whole, saved: ["overview", "computers", "mobile-devices-list"],
+            unread: "computers list")
+    }
+
+    func testACutOffOverviewLeavesALimitedVerdictAndItsItem() async throws {
+        try seedText("overview", cutOff)
+        try seed("computers", fixture: "whole-computers", stamp: todayStamp)
+        try await assertEarlierKept(
+            earlierLimited, saved: ["overview", "computers"], unread: "overview")
+    }
+
+    /// The control: `[]` reads, and a login that sees none of 2 managed Macs is limited.
+    func testAnEmptyComputersListIsStillJudged() async throws {
+        try await storeEarlier(.whole)
+        try seed("overview", fixture: "limited-overview", stamp: todayStamp)
+        try seedText("computers", "[]")
+        let (lines, open) = try await judge(saved: ["overview", "computers"])
+        XCTAssertEqual(
+            SiteScopeRecord.load(stateDir: try WorkspacePaths.stateDir(for: profile)),
+            .limited(computers: .init(seen: 0, total: 2), mobileDevices: nil), "\(lines)")
+        XCTAssertEqual(open.map(\.code), [.siteLimitedLogin])
+        XCTAssertFalse(lines.contains { $0.contains("not judged") }, "\(lines)")
+    }
+
     // MARK: - Helpers
 
     private var dataDir: URL { get throws { try WorkspacePaths.dataDir(for: profile) } }
+
+    /// A snapshot holding exactly `text`, stamped now.
+    private func seedText(_ kind: String, _ text: String) throws {
+        let dir = try dataDir.appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: dir.appendingPathComponent("\(kind)_\(todayStamp).json"))
+    }
+
+    /// The verdict and attention item an earlier collect left.
+    private func storeEarlier(_ scope: SiteScope) async throws {
+        try SiteScopeRecord(scope: scope, collectedAt: Date(), profile: profile)
+            .save(stateDir: try WorkspacePaths.stateDir(for: profile))
+        if scope != .whole { await raiseItem() }
+    }
+
+    /// The site check alone over the files seeded, as a collect that saved `saved` runs it.
+    private func judge(saved: Set<String>) async throws -> ([String], [AttentionItem]) {
+        let box = LineBox()
+        let (profile, dataDir, token) = (profile, try dataDir, token)
+        await AttentionLog.recording(profile: profile) {
+            ReportEngine.recordSiteScope(
+                workspacePaths: WorkspacePaths.self, profile: profile, auth: token,
+                dataDir: dataDir, savedKinds: saved, onLine: box.append)
+        }
+        return (box.texts, AttentionLog.openItems(profile: profile))
+    }
 
     /// A snapshot as an earlier collect left it, stamped `stamp` (`yyyyMMdd'T'HHmmss`).
     private func seed(_ kind: String, fixture: String, stamp: String) throws {

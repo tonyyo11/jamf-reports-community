@@ -250,7 +250,8 @@ struct UnmanagedKeys: Sendable {
     let unknownCount: Int
     /// Of the unmanaged Macs, the `computers` rows that never checked in: the ones with no Jamf
     /// binary (`BinaryMissing.isMissing(computer:)`), which stay under Outreach whatever the scope
-    /// says. A Mac only `device-compliance` lists has no dates and is not counted.
+    /// says. A Mac only `device-compliance` lists has no dates and is not counted, and one whose
+    /// compliance row dates a contact has checked in.
     let unmanagedNoBinaryCount: Int
     /// Macs the join cannot place (no identifier of their own that no other Mac shares): kept
     /// whatever their flag says, so a note names them.
@@ -272,6 +273,14 @@ struct UnmanagedKeys: Sendable {
             byComplianceSerial[serial] = DeviceInventoryService.managedFlag(ofCompliance: row)
         }
         for serial in sharedSerials { byComplianceSerial[serial] = nil }
+        // A Mac whose own row has no check-in has still checked in when its compliance row dates
+        // a contact: the merged record Outreach judges carries it (`isBinaryMissing`).
+        let contactedByCompliance = Set(compliance.compactMap { row -> String? in
+            guard let serial = Self.key(row["serial"] as? String),
+                  !sharedSerials.contains(serial) else { return nil }
+            let record = DeviceInventoryService.recordFromCompliance(row, source: "")
+            return record.daysSinceContact != nil || !record.lastContact.isEmpty ? serial : nil
+        })
         var macs: [ComputerDates] = []
         var seenSerials: Set<String> = []
         // The rows decoded already (the loader's), else the identifiers and flag of each row.
@@ -310,17 +319,20 @@ struct UnmanagedKeys: Sendable {
         // `macs` starts with one entry per `computers` row, so the prefix is the dated Macs.
         // Counted by Outreach's rule on the flag the figures above use (`computers` first, else
         // `device-compliance`), so a flag-less row that only compliance calls unmanaged is left out
-        // of the figures and listed there as binary missing. A check-in only compliance dates is
-        // not seen here: such a Mac still counts, and Outreach does not list it.
+        // of the figures and listed there as binary missing. A contact only `device-compliance`
+        // dates counts as a check-in, as in Outreach's merged record, so that Mac is not counted.
         unmanagedNoBinaryCount = zip(zip(macs, isPlaced).prefix(computers.count), computers)
             .filter { pair, row in
                 // The unmanaged test first: it is cheap, and the row's dates are decoded only
                 // for the few Macs that pass it. Never-inventoried only matters to a Mac that
                 // reads as managed, which this count leaves out.
-                pair.1 && BinaryMissing.managed(pair.0.managedFlag.text) == false
-                    && BinaryMissing.isMissing(
-                        managedState: pair.0.managedFlag.text,
-                        neverCheckedIn: ComputerDates(item: row).checkIn == nil)
+                guard pair.1, BinaryMissing.managed(pair.0.managedFlag.text) == false else {
+                    return false
+                }
+                let contacted = Self.key(pair.0.serial).map(contactedByCompliance.contains) ?? false
+                return BinaryMissing.isMissing(
+                    managedState: pair.0.managedFlag.text,
+                    neverCheckedIn: ComputerDates(item: row).checkIn == nil && !contacted)
             }.count
     }
 

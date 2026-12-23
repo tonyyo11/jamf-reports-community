@@ -277,8 +277,55 @@ final class ManagementHealthReportsTests: XCTestCase {
             onLine: { lines.append($0.text) })
         XCTAssertThrowsError(try dash.writeManagementHealth())
         XCTAssertNil(dash.workbook.sheet(named: "Management Health"))
-        XCTAssertTrue(lines.all.contains { $0.hasPrefix("[warn] Management Health:")
-            && $0.contains("computers") }, "\(lines.all)")
+        XCTAssertEqual(lines.all.filter { $0.hasPrefix("[warn] Management Health:") }, [
+            "[warn] Management Health: the computers snapshot could not be read; "
+                + "the sheet was skipped."], "\(lines.all)")
+    }
+
+    /// A `null` or cut-off computers file takes the loader's failure path, not the non-list one,
+    /// and says the same.
+    func testANullOrCutOffComputersSnapshotWarnsAndSkipsTheSheetToo() throws {
+        for text in ["null", #"[{"general": "#] {
+            let root = GoldenFleetWorkspace.freshRoot()
+            roots.append(root)
+            let dataDir = root.appendingPathComponent("data", isDirectory: true)
+            try GoldenFleetWorkspace.writeSnapshot(
+                kind: "computers", dataDir: dataDir, at: GoldenFleetClock.anchorNoon(), rows: fleet)
+            let folder = dataDir.appendingPathComponent("computers", isDirectory: true)
+            for file in try FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "json" {
+                try Data(text.utf8).write(to: file)
+            }
+            let lines = LockedLines()
+            let dash = CoreDashboard(
+                config: try ConfigLoader.loadFromString(""), dataDir: dataDir,
+                workbook: Workbook(), onLine: { lines.append($0.text) })
+            XCTAssertThrowsError(try dash.writeManagementHealth(), text)
+            XCTAssertEqual(lines.all.filter { $0.hasPrefix("[warn] Management Health:") }, [
+                "[warn] Management Health: the computers snapshot could not be read; "
+                    + "the sheet was skipped."], "\(text): \(lines.all)")
+        }
+    }
+
+    /// With the enrollment list collected the sheet is written from the safety net, so the log
+    /// line says that, not that the sheet was skipped.
+    func testAnUnreadableComputersSnapshotSaysTheSheetIsWrittenFromTheSafetyNet() throws {
+        let seeded = try dashboard(computers: fleet)
+        try addSafetyNet(to: seeded, serials: ["SER1", "NEW9"], held: [])
+        let folder = seeded.dataDir.appendingPathComponent("computers", isDirectory: true)
+        for file in try FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "json" {
+            try Data(#"{"not": "a list"}"#.utf8).write(to: file)
+        }
+        let lines = LockedLines()
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: seeded.dataDir,
+            workbook: Workbook(), onLine: { lines.append($0.text) })
+        try dash.writeManagementHealth()
+        XCTAssertNotNil(dash.workbook.sheet(named: "Management Health"))
+        XCTAssertEqual(lines.all.filter { $0.hasPrefix("[warn] Management Health:") }, [
+            "[warn] Management Health: the computers snapshot could not be read; the sheet "
+                + "holds the enrollment safety net only, with no Mac figures."], "\(lines.all)")
     }
 
     // MARK: - Enrollment safety net

@@ -122,6 +122,9 @@ struct StaleDeviceService: Sendable {
         /// The date the tiers judged each Mac's age at, which the cells and the CSV count from
         /// too: the computers snapshot's own date, as on the Devices list.
         var judgedAt: Date?
+        /// Why the computers snapshot could not be read, so a screen with no Macs says that and
+        /// not that none were collected (`DeviceInventorySnapshot.computersUnreadable`).
+        var notRead: String?
 
         var undatedCount: Int { undatedDevices.count }
 
@@ -159,7 +162,7 @@ struct StaleDeviceService: Sendable {
         // and drops the day count the loader took at its own clock (`FleetDeviceStore.judged`).
         // So does this screen, or one Mac is Recent here and in no tier there.
         let dates = DeviceInventoryService.sourceDates(profile: profile, demoMode: demoMode)
-        return snapshot(
+        var built = snapshot(
             from: deviceSnapshot.devices.map(FleetDeviceStore.judged),
             staleDays: staleDays,
             staleBasis: deviceSnapshot.staleBasis,
@@ -169,6 +172,8 @@ struct StaleDeviceService: Sendable {
             scope: scope,
             keys: deviceSnapshot.keys
         )
+        built.notRead = deviceSnapshot.computersUnreadable
+        return built
     }
 
     /// Pure function test seam: build snapshot from device records.

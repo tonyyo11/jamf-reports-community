@@ -389,6 +389,29 @@ final class ManagementSummaryTests: XCTestCase {
         XCTAssertEqual(TrendStore.comparableValues(of: .userApprovedMdm, in: unmarked), [75])
     }
 
+    /// "4" leaves out a never-checked-in Mac the computers list calls managed and the compliance
+    /// list calls unmanaged, which "3" counted. A day stored under "3" (with or without the
+    /// compliance marker) is not drawn on one line with a day counted now, and a drop rule does
+    /// not compare across it.
+    func testADayStoredUnderDefinitionThreeIsNotDrawnWithADayCountedNow() {
+        let rule = AlertRule(metric: "user_approved_mdm_pct", when: "drops_more_than", threshold: 5)
+        for stored in ["3", "3+compliance"] {
+            let old = day("2026-12-17", management: figures(
+                basis: stored, approved: Share(met: 4, of: 4)))
+            let now = day("2026-12-18", management: figures(
+                basis: ManagementSummary.basis(withCompliance: stored.hasSuffix("+compliance")),
+                approved: Share(met: 2, of: 4)))
+            XCTAssertNotEqual(old.management?.basis, now.management?.basis, stored)
+            XCTAssertEqual(
+                TrendStore.comparableValues(of: .userApprovedMdm, in: [old, now]), [50], stored)
+            XCTAssertEqual(
+                TrendStore.definitionChangeDates(of: .userApprovedMdm, in: [old, now]).count, 1,
+                stored)
+            XCTAssertTrue(MetricAlertEvaluator.evaluate(
+                rules: [rule], current: now, prior: old).isEmpty, stored)
+        }
+    }
+
     /// The shares counted one record per Mac (`ManagementReport.merged`) replaced a count of raw
     /// rows that also wrote definition "1". A day an earlier build stored under "1" is another
     /// definition from a day counted now, so Trends breaks the line there and a drop rule does

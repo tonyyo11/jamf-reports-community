@@ -303,6 +303,15 @@ final class HtmlReportDashboardTests: XCTestCase {
         XCTAssertTrue(warnings[0].hasPrefix("[warn] "))
     }
 
+    /// A `dashboard` that is a plain file where the folder belongs is a snapshot folder the app
+    /// cannot use, not a dashboard never collected.
+    func testAPlainFileWhereTheDashboardFolderBelongsIsUnreadableNotAbsent() throws {
+        try Data("x".utf8).write(to: dataDir.appendingPathComponent("dashboard"))
+        guard case .unreadable = report().dashboardState() else {
+            return XCTFail("a plain file where the folder belongs must not read as never collected")
+        }
+    }
+
     /// The picker drops a link that resolves outside the folder; the dashboard path still
     /// says the newest entry could not be read, and the name is filtered of control characters.
     func testAPlantedLinkIsUnreadableNotAbsent() throws {

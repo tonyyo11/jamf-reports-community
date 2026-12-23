@@ -219,6 +219,46 @@ final class RefusedNewestSnapshotTests: XCTestCase {
             "the ea-results snapshot was not read: not a regular file")
     }
 
+    /// A newest file that is cut off or is not a list is a read that did not happen, recorded
+    /// under its kind as a refused one is: the agents section says it was not read, not that the
+    /// snapshot held no extension attribute results, and the Protect readers say the same.
+    func testADamagedNewestFileIsRecordedWhereTheHtmlReportReadsEaResultsAndProtect() throws {
+        func damage(_ kind: String) throws {
+            let file = data.appendingPathComponent("\(kind)/\(kind)_20261219T080000.json")
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(#"{"cut off":"#.utf8).write(to: file)
+        }
+        try damage("ea-results")
+        let html = try report(agentYAML)
+        let inputs = html.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertNil(inputs.eaRows)
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["ea-results"])
+        XCTAssertNotEqual(
+            html.buildAgentHealth(eaRows: nil, fleet: 0).omission,
+            "no extension attribute results in the snapshot")
+
+        BoundedFile.resetSizeRefusals()
+        try damage("device-compliance")
+        _ = html.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertTrue(
+            BoundedFile.allOtherRefusals.map(\.kind).contains("device-compliance"),
+            "\(BoundedFile.allOtherRefusals)")
+
+        BoundedFile.resetSizeRefusals()
+        var config = ReportConfig().withDefaults()
+        config.protect = ProtectConfig(enabled: true, profile: nil)
+        try damage("protect-computers")
+        guard case .unreadable = HtmlReport(config: config, dataDir: data).loadProtectAgents()
+        else { return XCTFail("a damaged newest file is unreadable") }
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["protect-computers"])
+
+        BoundedFile.resetSizeRefusals()
+        try damage("protect-alerts")
+        _ = HtmlReport(config: config, dataDir: data).buildProtectAlerts(protectDataDir: data)
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["protect-alerts"])
+    }
+
     private let agentYAML = """
     security_agents:
       - name: "Falcon"

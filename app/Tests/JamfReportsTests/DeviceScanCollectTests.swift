@@ -637,6 +637,23 @@ final class DeviceScanCollectTests: XCTestCase {
         XCTAssertNil(try latest("mdm-command-health", as: [MDMCommandHealthRecord].self))
     }
 
+    /// A computers file that is there and holds no list (`null`, cut off) is named unreadable,
+    /// where a snapshot that was never collected says so; `[]` is an empty fleet, not unreadable.
+    func testAnUnreadableComputersSnapshotIsNotReportedAsNeverCollected() async throws {
+        let dir = try WorkspacePaths.dataDir(for: profile)
+            .appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("computers_20260904T120000.json")
+        for text in ["null", #"[{"id":"#] {
+            try Data(text.utf8).write(to: file)
+            let lines = try await runScan()
+            XCTAssertTrue(
+                lines.contains { $0 == "[warn] device scan: the computers snapshot could not be read" },
+                "\(text): \(lines)")
+            XCTAssertFalse(lines.contains { $0.contains("no computers snapshot") }, "\(text)")
+        }
+    }
+
     func testSkipExpensiveSkipsTheWholePhase() async throws {
         try writeComputers([("1", "A", "m1", true)])
         try answer("hist-1", failedHistory); try answer("ddm-m1", ddmPayload)

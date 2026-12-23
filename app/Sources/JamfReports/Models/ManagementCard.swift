@@ -223,18 +223,19 @@ struct ManagementCard: Sendable, Equatable {
         let tokens = dataDir.map {
             EnrollmentTokenSnapshot.load(dataDir: $0, warningDays: warningDays, now: now)
         } ?? .unreadable
+        // A `computers` file that could not be read leaves the Macs of a compliance report beside
+        // it as the inventory, which carry no management data: say so, as for an empty inventory.
+        let unreadable = unreadableInventory(inventory) || inventory.computersUnreadable != nil
         let safetyNet = hasJamfPro ? dataDir.flatMap {
             EnrollmentSafetyNet.load(
                 dataDir: $0,
-                inventory: (unreadableInventory(inventory)
-                    || inventory.unreadable["computers"] != nil)
+                inventory: unreadable
                     ? nil : .init(records: inventory.devices, day: inventory.computersDate),
                 maxCacheAgeHours: maxCacheAgeHours,
                 now: now)
         } : nil
         return build(
-            health: health, tokens: tokens, inventoryUnreadable: unreadableInventory(inventory),
-            safetyNet: safetyNet)
+            health: health, tokens: tokens, inventoryUnreadable: unreadable, safetyNet: safetyNet)
     }
 }
 

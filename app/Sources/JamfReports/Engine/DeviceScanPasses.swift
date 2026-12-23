@@ -146,6 +146,8 @@ enum DeviceScanPasses {
         kind: String, dataDir: URL, as type: Row.Type
     ) -> [Row]? {
         let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
+        // A link, a plain file or an unlistable folder is there and holds what this cannot read.
+        if FileManager.isUnreadableSnapshotFolder(dir) { return nil }
         guard let url = FileManager.newestJSONFile(in: dir) else { return [] }
         guard let data = BoundedFile.readSnapshotLogged(url),
               let rows = try? JSONDecoder().decode([Row].self, from: data) else { return nil }

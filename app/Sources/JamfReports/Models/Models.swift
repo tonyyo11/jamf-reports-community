@@ -815,6 +815,11 @@ struct DeviceInventorySnapshot: Sendable {
         generatedAt: "", generatedDate: nil, isDemo: false
     )
 
+    /// Why the newest computers snapshot could not be read (a `null` file, one cut off, over the
+    /// limit or a link); nil when it read or there is none. Every screen that takes the Mac list
+    /// asks here, so a damaged file is never no Macs or no inventory yet.
+    var computersUnreadable: String? { unreadable["computers"] }
+
     var totalDevices: Int { devices.count }
     var securityGapCount: Int {
         devices.filter { $0.securityGapCount(policy: securityPolicy) > 0 }.count

@@ -944,7 +944,7 @@ struct HtmlReport: Sendable {
             if let result = object as? [[String: Any]] {
                 if !result.isEmpty { return result }
             } else if !(object is NSNull) {
-                BoundedFile.noteOtherRefusal(kind: kind, reason: "not a list of rows")
+                BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
             }
         }
         return []

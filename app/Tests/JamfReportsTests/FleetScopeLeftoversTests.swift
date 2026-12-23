@@ -40,6 +40,25 @@ final class FleetScopeLeftoversTests: XCTestCase {
         XCTAssertLessThanOrEqual(keys.unmanagedNoBinaryCount, keys.unmanagedCount)
     }
 
+    /// A Mac whose `computers` row has no check-in but whose compliance row reports a contact day
+    /// has checked in: Outreach does not list it as binary missing (the merged record carries the
+    /// compliance contact), so the note does not count it among the Macs that stay there.
+    func testAComplianceContactDayKeepsAMacOffTheBinaryMissingCount() throws {
+        let keys = try XCTUnwrap(on.unmanagedKeys(
+            computers: [
+                computer(id: "1", serial: "A", managed: false, checkIn: nil),
+                computer(id: "2", serial: "B", managed: false, checkIn: nil),
+                computer(id: "3", serial: "C", managed: false, checkIn: nil),
+            ],
+            compliance: [
+                ["serial": "A", "managed": false, "days_since_contact": "2"],
+                ["serial": "B", "managed": false, "last_contact": "yesterday"],
+                ["serial": "C", "managed": false],
+            ]))
+        XCTAssertEqual(keys.unmanagedCount, 3)
+        XCTAssertEqual(keys.unmanagedNoBinaryCount, 1, "only C has no check-in anywhere")
+    }
+
     func testTheNoteSaysHowManyLeftOutMacsHaveNoBinaryOnlyWhenSome() {
         var note = FleetScopeNote(macsLeftOut: 4, macsLeftOutNoBinary: 3)
         XCTAssertEqual(note.sentences[1], "3 of them have no Jamf binary and stay under Outreach.")

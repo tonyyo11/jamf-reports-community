@@ -4299,7 +4299,8 @@ struct CoreDashboard: Sendable {
         return failure
     }
 
-    private func computersListError() -> (any Error)? {
+    /// The HTML report asks this too, so both artifacts give one answer for one file.
+    func computersListError() -> (any Error)? {
         let names = Self.computersKinds
         let unread = SnapshotUnreadableError(names: names)
         do {
@@ -4325,11 +4326,15 @@ struct CoreDashboard: Sendable {
 
     /// `snapshotCandidates`, and the spellings whose folder is there and cannot be used: a link,
     /// a plain file, or one that cannot be listed. A folder that is not there is not one.
+    /// `plainFiles` is the part of `unusable` that is a plain file: it hides no snapshot, so it
+    /// takes out only its own spelling's files (flat ones too, which a folder it blocks would
+    /// have been collected beside), and a link or an unlistable folder takes out the kind.
     private static func snapshotListing(
         names: [String], dataDir: URL
-    ) -> (candidates: [URL], unusable: [String]) {
+    ) -> (candidates: [URL], unusable: [String], plainFiles: Set<String>) {
         var candidates: [URL] = []
         var unusable: [String] = []
+        var plainFiles = Set<String>()
         let fm = FileManager.default
         // The data folder is listed once, not once per spelling.
         let flat = fm.fileExists(atPath: dataDir.path)
@@ -4346,12 +4351,17 @@ struct CoreDashboard: Sendable {
                     contentsOf: files.filter { $0.pathExtension.lowercased() == "json" })
             } else if FileManager.kindFolderProblem(subdir) != nil {
                 unusable.append(name)
+                if FileManager.isRegularFile(subdir) { plainFiles.insert(name) }
             }
             candidates.append(contentsOf: flat.filter { $0.lastPathComponent.hasPrefix(name + "_") })
         }
-        // `computers_list_<stamp>.json` carries the prefix of `computers_` and of `computers_list_`.
+        // `computers_list_<stamp>.json` carries the prefix of `computers_` and of `computers_list_`,
+        // so a plain file's own flat files are dropped after every spelling has been listed.
         var seen = Set<URL>()
-        return (candidates.filter { seen.insert($0).inserted }, unusable)
+        return (
+            candidates.filter {
+                !plainFiles.contains(spelling(of: $0, in: names) ?? "") && seen.insert($0).inserted
+            }, unusable, plainFiles)
     }
 
     /// The newest snapshot of `names` by the one ordering rule (filename stamp first, manifest
@@ -4359,12 +4369,25 @@ struct CoreDashboard: Sendable {
     /// newest file is the answer: no reader skips it for an older one, so the workbook, the HTML
     /// report and the daily summary never read two different days of one report.
     ///
-    /// A kind folder that is a link, a plain file or cannot be listed hides its files: nothing
-    /// else stands in for it, neither an older flat file nor another spelling's file. The pick is
-    /// nil and the kind is refused by name, so a section says it was not read, not that nothing
-    /// was collected.
+    /// A kind folder that is a link or cannot be listed hides its files: nothing else stands in
+    /// for it, neither an older flat file nor another spelling's file. The pick is nil and the
+    /// kind is refused by name, so a section says it was not read, not that nothing was
+    /// collected. A plain file where a folder should be hides nothing: only its own spelling's
+    /// files are out, another spelling that has a snapshot is still picked (the file is named once
+    /// in the log), and with none the kind is refused as above.
     static func newestSnapshot(names: [String], dataDir: URL) -> URL? {
         let listing = snapshotListing(names: names, dataDir: dataDir)
+        let pick = listing.unusable.count == listing.plainFiles.count
+            ? FileManager.newestSnapshot(among: listing.candidates) : nil
+        if let pick, !listing.plainFiles.isEmpty {
+            for name in listing.plainFiles.sorted() where BoundedFile.noteSkippedFolder(name) {
+                AppLogger.event(
+                    .collect, .notice,
+                    "\(name): a plain file where its snapshot folder would be is skipped; "
+                        + "another spelling of the kind is read")
+            }
+            return pick
+        }
         for name in listing.unusable {
             let isNew = BoundedFile.noteOtherRefusal(
                 kind: name, reason: "its folder is a link, a plain file or cannot be listed")
@@ -4375,8 +4398,17 @@ struct CoreDashboard: Sendable {
                         + "so no snapshot of it is read")
             }
         }
-        guard listing.unusable.isEmpty else { return nil }
-        return FileManager.newestSnapshot(among: listing.candidates)
+        return listing.unusable.isEmpty ? pick : nil
+    }
+
+    /// True when a folder a snapshot of `names` would be saved in is a link, a plain file or
+    /// cannot be listed and `newestSnapshot` picks none, so the kind is there, not absent. A plain
+    /// file beside a spelling that has a snapshot is skipped by the pick, not a kind left unread.
+    static func hasUnusableSnapshotFolder(names: [String], dataDir: URL) -> Bool {
+        let listing = snapshotListing(names: names, dataDir: dataDir)
+        if listing.unusable.isEmpty { return false }
+        return !(listing.unusable.count == listing.plainFiles.count
+            && FileManager.newestSnapshot(among: listing.candidates) != nil)
     }
 
     /// The newest `device-compliance` snapshot, whichever spelling it is saved under.
@@ -4406,8 +4438,18 @@ struct CoreDashboard: Sendable {
             cache[url] = try? Self.parseSnapshot(data, kinds: names)
             return cache[url]
         }
-        // Not cached: parse again so the caller gets the parser's own error.
-        return try parsed ?? Self.parseSnapshot(data, kinds: names)
+        // Not cached: parse again so the caller gets the parser's own error. A file that read and
+        // does not parse as a list is recorded as the HTML report's loader records it, so a run
+        // of either artifact says the same file was not read and neither clears the other's item.
+        do {
+            return try parsed ?? Self.parseSnapshot(data, kinds: names)
+        } catch {
+            BoundedFile.noteOtherRefusal(
+                kind: Self.spelling(of: url, in: names) ?? names[0],
+                reason: error is SnapshotHoldsNullError
+                    ? BoundedFile.nullListReason : BoundedFile.notAListReason)
+            throw error
+        }
     }
 
     /// A saved snapshot's tree. A `null` file reads as no rows, as `[]` does, except for a kind
