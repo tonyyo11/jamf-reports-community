@@ -26,8 +26,10 @@ struct ManagementSummary: Codable, Equatable, Sendable {
     /// `addProfile`, `addFlags`, `addAttestation` or that filter bumps it, so Trends and alerts
     /// never compare two definitions. No config value moves these shares. "1" counted one
     /// record per raw `computers` row, "2" counted one per Mac (`ManagementReport.merged`), "3"
-    /// also says whether `device-compliance` completed the Macs (`basis(withCompliance:)`).
-    static let definition = "3"
+    /// also says whether `device-compliance` completed the Macs (`basis(withCompliance:)`), "4"
+    /// leaves out a never-checked-in Mac that `computers` calls managed and `device-compliance`
+    /// calls unmanaged (`DeviceInventoryRecord.unmanagedInAnySource`).
+    static let definition = "4"
 
     /// The marker a day carries: the definition, with `+compliance` when the compliance snapshot
     /// completed the Macs' dates and flags. A day with no readable compliance snapshot counts
