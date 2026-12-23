@@ -770,7 +770,8 @@ name, the first of the names the loader passes; no other read records one. `Fail
 is its fixed English text (no path, link destination or system message). The same skip line and
 `reportSizeRefusals`' `[warn]` carry it; the tab stays skipped, so the run is not `[partial]`,
 and `reportSizeRefusals` raises `AttentionCode.snapshotNotRead` ("Not read, so left out of
-reports: <kinds>"; cleared by a workbook run with none, as `snapshotTooLarge` is). The HTML
+reports: <kinds>"; cleared by a workbook run with none, as `snapshotTooLarge` is). Neither
+item lists a snapshot that the run's own `eaSnapshotUnreadable` item names: one file, one item. The HTML
 appendix lists both kinds. A file that read but is no list is recorded alike by the HTML report's
 loader and the workbook's `loadLatestJSON` (`BoundedFile.notAListReason`, or `nullListReason` for
 a `null` in a kind of `emptyIsNeverNullKinds`), so an HTML run and a workbook run raise and clear

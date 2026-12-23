@@ -344,6 +344,72 @@ final class EASheetsTests: XCTestCase {
         XCTAssertEqual(try changes(), [.eaSnapshotUnreadable: .cleared])
     }
 
+    /// One unreadable file is one Needs attention item. Where the EA tabs raised theirs, neither
+    /// general item ("not read", "too large to read") lists the file again; another kind, or a
+    /// run without custom EAs, still gets the general item, and the run log keeps every warning.
+    func testOneUnreadableFileRaisesOneItem() throws {
+        defer { BoundedFile.resetSizeRefusals() }
+        func changes(eas: Bool, alsoRefused: String? = nil) -> [AttentionCode: AttentionChange] {
+            BoundedFile.resetSizeRefusals()
+            var config = ReportConfig()
+            config.customEas = eas ? [CustomEAConfig(name: "One", column: "One", type: .text)] : []
+            let log = AttentionLog(profile: "p", usesAppRecord: false)
+            let lines = LineBox()
+            AttentionLog.$current.withValue(log) {
+                // The Extension Attributes tab and the compliance rows read the files too, and
+                // record one that does not decode.
+                for kind in ["ea-results", "computer-extension-attributes"] {
+                    let data = try? ReportEngine.loadLatestSnapshotData(
+                        kind: kind, dataDir: dataDir)
+                    if data == Data("not json".utf8) {
+                        BoundedFile.noteOtherRefusal(kind: kind, reason: "damaged")
+                    }
+                }
+                if let alsoRefused {
+                    BoundedFile.noteOtherRefusal(kind: alsoRefused, reason: "damaged")
+                }
+                _ = EASheets.load(config: config, workbook: Workbook(), dataDir: dataDir)
+                ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: lines.append)
+            }
+            XCTAssertEqual(lines.texts.count, alsoRefused == nil ? 1 : 2, "\(lines.texts)")
+            return log.changes
+        }
+        for kind in ["ea-results", "computer-extension-attributes"] {
+            let folder = dataDir.appendingPathComponent(kind)
+            let file = folder.appendingPathComponent("\(kind)_20261004T100000.json")
+            let own = AttentionChange.raised("\(kind) snapshot unreadable")
+            for (way, code) in [("damaged", AttentionCode.snapshotNotRead),
+                                ("a folder", .snapshotNotRead), ("too large", .snapshotTooLarge)] {
+                try rawSnapshot(kind, "not json")
+                if way == "a folder" {
+                    try FileManager.default.removeItem(at: file)
+                    try FileManager.default.createDirectory(
+                        at: file, withIntermediateDirectories: false)
+                } else if way == "too large" {
+                    let handle = try FileHandle(forWritingTo: file)
+                    try handle.truncate(atOffset: UInt64(BoundedFile.limit(forKind: kind) + 1))
+                    try handle.close()
+                }
+                let what = "\(kind), \(way)"
+                XCTAssertEqual(changes(eas: true), [
+                    .eaSnapshotUnreadable: own, .snapshotNotRead: .cleared,
+                    .snapshotTooLarge: .cleared,
+                ], what)
+                XCTAssertEqual(
+                    changes(eas: true, alsoRefused: "policy-status")[.snapshotNotRead],
+                    .raised("Not read, so left out of reports: policy-status. "
+                        + "See the run log for why."), what)
+                let general = changes(eas: false)
+                XCTAssertEqual(general[.eaSnapshotUnreadable], .cleared, what)
+                guard case .raised(let text)? = general[code], text.contains(kind) else {
+                    XCTFail("\(what): \(general)")
+                    continue
+                }
+                try FileManager.default.removeItem(at: folder)
+            }
+        }
+    }
+
     func testUnreadableDefinitionsAreNotReportedAsNoValuesCollected() throws {
         try results([("A", "Present", "x")])
         try rawSnapshot("computer-extension-attributes", #"{"not": "a list"}"#)

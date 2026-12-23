@@ -3420,7 +3420,8 @@ struct ReportEngine: Sendable {
 
     /// One `[warn]` per snapshot this report could not read, for its size or for another reason
     /// (a folder where the file should be, a link, a read error), and a Needs attention item per
-    /// kind of refusal (`snapshotTooLarge`, `snapshotNotRead`); clears an item when its kind has
+    /// kind of refusal (`snapshotTooLarge`, `snapshotNotRead`), less what this run's
+    /// `eaSnapshotUnreadable` item already names; clears an item when its kind has
     /// none. A tab left out is a skip, not a
     /// `[partial]` run, so the reason is a `[warn]`. `artifact` is what the data was left out of.
     static func reportSizeRefusals(
@@ -3437,7 +3438,13 @@ struct ReportEngine: Sendable {
         let refusals = BoundedFile.allSizeRefusals
         for other in others { warn(other.sentence) }
         for refusal in refusals { warn(refusal.sentence) }
+        // One item per file: the custom EA tabs raise their own, which names the snapshots.
+        var eaItem = ""
+        if case .raised(let text)? = AttentionLog.current?.changes[.eaSnapshotUnreadable] {
+            eaItem = text
+        }
         func attend(_ code: AttentionCode, kinds: [String], _ message: (String) -> String) {
+            let kinds = kinds.filter { !eaItem.contains($0) }
             if kinds.isEmpty {
                 if clearsWhenNone { AttentionLog.clear(code) }
             } else {
