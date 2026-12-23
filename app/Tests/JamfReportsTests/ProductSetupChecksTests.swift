@@ -37,7 +37,7 @@ final class ProductSetupChecksTests: XCTestCase {
     }
 
     /// A server that did not answer says nothing about the key or password.
-    func testAnUnreachableServerDoesNotSendAnyoneToTheCredentials() throws {
+    func testAnUnreachableServerConnectsNothingAndBlamesNoCredential() throws {
         let envelope = try JSONSerialization.data(withJSONObject: [
             "error": "general",
             "message": "jamfprotect: authentication failed: requesting token: Post "
@@ -46,8 +46,9 @@ final class ProductSetupChecksTests: XCTestCase {
 
         let verdict = ProductSetupChecks.verdict((1, envelope), product: .protect)
 
-        guard case .note(let text) = verdict else { return XCTFail("\(verdict)") }
+        guard case .failed(let text) = verdict else { return XCTFail("\(verdict)") }
         XCTAssertTrue(text.contains("could not reach the server"), text)
+        XCTAssertFalse(text.contains("client ID"), text)
     }
 
     func testATimeoutNoLaunchOrMissingPermissionStillConnectsWithANote() {

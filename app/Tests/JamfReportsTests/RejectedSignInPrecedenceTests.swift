@@ -116,6 +116,15 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
             XCTAssertTrue(ConnectionSignals().reading(line).rejectedSignIn, line)
         }
         XCTAssertFalse(ConnectionSignals().reading("Error: HTTP 403").rejectedSignIn)
+        XCTAssertTrue(ConnectionSignals()
+            .reading("note\nError: request failed (HTTP 401)").rejectedSignIn)
+    }
+
+    /// Only the error envelope is jamf-cli's report; data printed before it is the tenant's.
+    func testNamesPrintedBeforeTheEnvelopeAreNotRead() {
+        let output = #"[{"name":"no such host"}]"# + "\n" + #"{"error":"x","message":"boom"}"#
+
+        XCTAssertFalse(ConnectionSignals().reading(Data(output.utf8)).isOutage)
     }
 
     /// What jamf-cli prints for a refused exchange stays a refused sign-in.
@@ -127,6 +136,7 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
             let cause = FailureCause.classify(exitCode: 3, stdout: try envelope(line))
 
             XCTAssertTrue(FailureCause.isRejectedSignIn(exitCode: 3, cause: cause.kind), line)
+            XCTAssertTrue(ConnectionSignals().reading("Error: \(line)").rejectedSignIn, line)
         }
     }
 

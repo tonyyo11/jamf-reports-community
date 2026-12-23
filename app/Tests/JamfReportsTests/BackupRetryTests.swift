@@ -406,7 +406,7 @@ final class BackupRetryTests: XCTestCase {
     /// 1.40.0's backup exits 1 for a refused sign-in too, and says which.
     func testARefusedSignInIsNamedOnlyFromJamfCLIsOwnReport() {
         var named = ConnectionSignals()
-        named.read(#"exported policy "Unauthorized USB""#)
+        named.read(#"exported policy "HTTP 401 alerts""#)
         XCTAssertFalse(named.rejectedSignIn, "a name it lists is no refusal")
         named.read(
             #"WARNING: failed to list scripts: request failed (HTTP 503): {"message":"Unauthorized"}"#)

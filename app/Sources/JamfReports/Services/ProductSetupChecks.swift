@@ -48,8 +48,9 @@ enum ProductSetupChecks {
             return .note(L("The \(product.name) credentials were not checked: the server is throttling requests."))
         default:
             // A certificate or DNS failure says nothing about the key: do not send them to it.
+            // It records nothing either: a mistyped URL must not read as connected.
             if ConnectionSignals().reading(attempt.stdout).isOutage {
-                return .note(L("\(product.name) failed: \(FailureCause.unreachableLabel)"))
+                return .failed(L("\(product.name) failed: \(FailureCause.unreachableLabel)"))
             }
             let detail = JamfCLIErrorEnvelope.parse(attempt.stdout)?.message
                 .map { L("exit \(attempt.exitCode): \(String(LogRedactor.redact($0).prefix(200)))") }

@@ -397,8 +397,9 @@ final class DeviceScanCollectTests: XCTestCase {
             "hist-1", #"{"error":"authentication","message":"authentication failed (HTTP 401)"}"#,
             exit: Int(CLIBridge.exitCodeUnauthorized))
 
-        _ = try await runScan(probe: { _, _ in .unconfirmed })
+        let lines = try await runScan(probe: { _, _ in .unconfirmed })
 
+        XCTAssertTrue(lines.contains { $0.contains("credentials rejected") }, "\(lines)")
         let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
         XCTAssertNotEqual(store.cause(for: "mdm-command-health")?.kind, .serverUnreachable)
     }
