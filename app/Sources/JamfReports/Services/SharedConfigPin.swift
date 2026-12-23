@@ -705,7 +705,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         at url: URL, ifEqualTo shown: SharedConfigPin,
         whileAside: (URL) -> Void = { _ in }, beforeRemoval: () -> Void = {}
     ) throws {
-        let aside = AtomicInstall.stagedURL(for: url)
+        let aside = keptName(for: url)
         try AtomicInstall.write(removalMarker, to: aside, mode: 0o600, exclusive: true)
         do {
             try AtomicInstall.exchange(aside, url)
@@ -713,9 +713,6 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             drop(aside)
             throw (error as? POSIXError)?.code == .ENOENT ? ConfirmError.notPinned : error
         }
-        // A rename keeps the pin's old mtime and a sweep in another process reads that as a
-        // crash leftover; touching the aside makes it as new as it is.
-        lutimes(aside.path, nil)
         whileAside(aside)
         guard let taken = decoded(at: aside).pin else {
             try putBack(aside, at: url)
@@ -741,7 +738,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         // Moved aside before it is deleted, so what is deleted is the entry that was read: a pin
         // another process saved since the read above goes back. A marker that cannot be moved
         // leaves the workspace held, and the pin goes back where it was.
-        let last = AtomicInstall.stagedURL(for: url)
+        let last = keptName(for: url)
         do {
             try FileManager.default.moveItem(at: url, to: last)
         } catch {
@@ -753,6 +750,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             if decoded(at: last).pin != nil {
                 try putBackNewer(last, orOlder: aside, at: url)
             } else {
+                noteKept(last, ConfirmError.pinUnreadable)
                 try putBack(aside, at: url)
             }
             throw ConfirmError.changedSinceShown
@@ -775,7 +773,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         do {
             try AtomicInstall.install(newer, at: url)
         } catch {
-            _ = AtomicInstall.recover(newer, of: url)
+            noteKept(newer, error)
             return try putBack(aside, at: url)
         }
         drop(aside)
@@ -795,17 +793,30 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
 
     /// Returns a pin taken aside to its place, over the marker or a pin a look wrote there in the
     /// meantime: the aside is the one this Mac held, and the other was built from config.yaml as
-    /// it is. A pin that cannot go back is kept under a name no staging sweep matches (`recover`
-    /// logs where) and the caller is told, not left to report the pin as unchanged. The marker
-    /// stays at the pin's name, so the workspace is held until a Confirm.
+    /// it is. A pin that cannot go back stays under `keptName`, the log says where, and the
+    /// caller is told, not left to report the pin as unchanged. The marker stays at the pin's
+    /// name, so the workspace is held until a Confirm.
     private static func putBack(_ aside: URL, at url: URL) throws {
         do {
             try AtomicInstall.install(aside, at: url)
         } catch {
-            _ = AtomicInstall.recover(aside, of: url)
+            noteKept(aside, error)
             holdEmptyName(url)
             throw ConfirmError.pinNotRestored
         }
+    }
+
+    /// The name a pin is moved aside to: one the staging sweep never matches, from the start,
+    /// since whatever stops a pin going back can stop a rename to a kept name too. A stop that
+    /// is killed half way leaves it there, and the marker holds the workspace.
+    private static func keptName(for url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent(
+            "\(url.lastPathComponent).recovered-\(UUID().uuidString)")
+    }
+
+    private static func noteKept(_ pin: URL, _ error: any Error) {
+        AppLogger.collect.error(
+            "SharedConfigPin: a pin could not be put back; it is at \(pin.path, privacy: .private): \(error.englishDescription, privacy: .private)")
     }
 
     // MARK: - Who caused a first sight

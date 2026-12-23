@@ -447,6 +447,37 @@ final class SharedConfigPinWriteTests: XCTestCase {
         XCTAssertEqual(stored(), shown)
     }
 
+    /// A pin that cannot be put back because the app's folder went read-only, while the pin was
+    /// checked or just before the marker is removed, is not under a name the daily clean-up of
+    /// crash leftovers removes, and the marker holds the workspace.
+    func testAPinThatCannotBePutBackOutlivesTheDailyCleanUp() throws {
+        let shown = try firstPin()
+        var older = shown
+        older.notifyDetail = "older"
+        let url = try pinURL()
+        let support = try XCTUnwrap(appSupport)
+        addTeardownBlock { chmod(support.path, 0o700) }
+        for lastStep in [false, true] {
+            let held = lastStep ? shown : older
+            try save(held)
+            let bytes = try Data(contentsOf: url)
+            XCTAssertThrowsError(try SharedConfigPin.removePin(
+                at: url, ifEqualTo: shown,
+                whileAside: { _ in if !lastStep { chmod(support.path, 0o500) } },
+                beforeRemoval: { if lastStep { chmod(support.path, 0o500) } })
+            ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .pinNotRestored) }
+            chmod(support.path, 0o700)
+            guard case .unreadable = SharedConfigPin.read(profile: profile, appSupport: support)
+            else { return XCTFail("the marker holds the workspace") }
+            AtomicInstall.removeStaleStaging(
+                in: support, now: Date().addingTimeInterval(3 * 86_400), scope: .workspace)
+            let kept = try folderListing().map {
+                try Data(contentsOf: support.appendingPathComponent($0))
+            }
+            XCTAssertTrue(kept.contains(bytes), "the pin is gone, last step: \(lastStep)")
+        }
+    }
+
     /// A rename keeps the pin's old modification time, which another process's staging sweep
     /// reads as a crash leftover a day old and removes.
     func testAPinTakenAsideIsNotStaleToAnotherProcessesSweep() throws {
