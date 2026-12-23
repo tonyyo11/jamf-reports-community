@@ -13,6 +13,10 @@ import XCTest
 //   3. Write a "missing data" test verifying the function throws noCachedData.
 
 final class CoreDashboardSecurityTests: XCTestCase {
+    override func tearDown() {
+        BoundedFile.resetSizeRefusals()
+        super.tearDown()
+    }
 
     // MARK: - Helpers
 
