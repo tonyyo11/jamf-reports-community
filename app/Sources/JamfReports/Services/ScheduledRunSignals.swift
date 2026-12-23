@@ -485,9 +485,7 @@ enum ScheduledRunSignals {
         stateRoot: URL = AppSupport.directory()
             .appendingPathComponent("stale-backups", isDirectory: true),
         now: Date = Date(),
-        check: (String, Date) -> (item: AttentionItem, newestKept: Date?)? = {
-            BackupFreshness.check(profile: $0, now: $1)
-        }
+        check: (String, Date) -> (item: AttentionItem, newestKept: Date?)?
     ) async {
         let today = SummaryJSONParser.dateFormatter.string(from: now)
         for target in notifyTargets(in: profiles.filter { !excluded.contains($0) }) { _ in false } {
