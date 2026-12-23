@@ -123,8 +123,8 @@ final class AuditSnapshotPickTests: AuditRunTestCase {
 
     /// A link or a plain file where `audit` should be is a collect that cannot land there, so an
     /// older legacy-spelling or flat audit is not today's: the audit stays unread, in the report
-    /// and in the workbook, as before the pick rule. (A refused folder of a legacy spelling is not
-    /// asked about once something is picked.)
+    /// and in the workbook, because the picker reads nothing while `audit` is one of the
+    /// spellings it is given and cannot be used.
     func testALinkOrFileWhereTheAuditFolderShouldBeIsUnreadBesideAnOlderAudit() async throws {
         for stray in ["link", "file"] {
             for older in ["a legacy folder", "a flat file"] {
@@ -146,6 +146,14 @@ final class AuditSnapshotPickTests: AuditRunTestCase {
                         "the workbook: \(why)")
                 }
             }
+        }
+    }
+
+    /// A link at `audit-findings` and nothing in `audit` is an audit that could not be read.
+    func testALinkedLegacyAuditFolderWithNothingElseToPickIsStillUnread() async throws {
+        try await withWorkspace { fixture in
+            try fixture.saveLinked("audit-findings")
+            XCTAssertTrue(try htmlInputs(fixture).auditNotRead, "the report")
         }
     }
 

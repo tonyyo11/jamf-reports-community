@@ -395,17 +395,13 @@ extension HtmlReport {
                 && newestSnapshotIsNotAList(kinds: auditKinds))
             || BoundedFile.refusalSentence(forAnyOf: auditKinds) != nil
             || FileManager.hasUnreadableSnapshotFolderWithNothingPicked(
-                kinds: auditKinds, current: "audit", in: dataDir)
+                kinds: auditKinds, in: dataDir)
         if let workspace, AuditRows.includesPlatform(config: config, workspace: workspace.name) {
             // Not `rows`: an empty list is the checks all passing, not a missing snapshot. A `null`
             // file is neither: the empty answer is `[]`, so `null` is not read.
             let kind = ReportEngine.platformAuditKind
             let platformFile = newestSnapshotURL(kind: kind)
-            // A link or plain file where the folder the app collects into should be is not a
-            // Platform audit read: an older flat file beside it is not today's.
-            let platformFolderRefused = FileManager.isUnreadableSnapshotFolder(
-                dataDir.appendingPathComponent(kind, isDirectory: true), entries: false)
-            if !platformFolderRefused, let url = platformFile,
+            if let url = platformFile,
                let data = BoundedFile.readNewestSnapshotLogged(
                    url, kind: [kind], inside: dataDir),
                let platform = (try? JSONSerialization.jsonObject(

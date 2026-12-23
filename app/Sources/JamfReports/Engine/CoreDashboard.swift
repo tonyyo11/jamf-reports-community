@@ -1518,8 +1518,7 @@ struct CoreDashboard: Sendable {
         let names = [ReportEngine.platformAuditKind]
         // A link or a plain file where the folder should be, with no snapshot to pick elsewhere,
         // is a read that failed, not a kind never collected.
-        if FileManager.hasUnreadableSnapshotFolderWithNothingPicked(
-            kinds: names, current: names[0], in: dataDir) {
+        if FileManager.hasUnreadableSnapshotFolderWithNothingPicked(kinds: names, in: dataDir) {
             return (nil, UnreadableScanError(names: names))
         }
         do {
@@ -1544,8 +1543,7 @@ struct CoreDashboard: Sendable {
     private func mainAuditRead()
         -> (rows: [[String: Any]]?, unreadable: Error?, absent: SheetSkippable?) {
         let names = ["audit"]
-        if FileManager.hasUnreadableSnapshotFolderWithNothingPicked(
-            kinds: names, current: names[0], in: dataDir) {
+        if FileManager.hasUnreadableSnapshotFolderWithNothingPicked(kinds: names, in: dataDir) {
             return (nil, UnreadableScanError(names: names), nil)
         }
         do {
