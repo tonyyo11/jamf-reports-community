@@ -60,6 +60,26 @@ extension SheetsConfig {
     }
 }
 
+extension Workbook {
+    static let failedSheetsTab = "Failed Sheets"
+
+    /// The last step before a save, for the Jamf Pro and the Jamf School workbook: the configured
+    /// lists, less the sheets that failed. When that leaves no tab, one tab names what failed, so
+    /// the run is saved and partial like any other with a failed sheet: there was data, and a
+    /// workbook with no tab does not open.
+    func arrange(by sheets: SheetsConfig, leavingOut failures: [SheetFailure]) {
+        arrange(by: sheets.leavingOut(failures))
+        guard worksheets.isEmpty, !failures.isEmpty else { return }
+        let ws = addSheet(Self.failedSheetsTab)
+        ws.setColumnWidth(0, 0, 60)
+        ws.write("No sheet of this report could be written. The run log says why for each.",
+                 row: 0, col: 0, format: .cell)
+        for (index, failure) in failures.enumerated() {
+            ws.write(failure.sheet, row: index + 1, col: 0, format: .cell)
+        }
+    }
+}
+
 // MARK: - SheetRegistry
 
 /// Maps `SheetID` values to the write closures exposed by `CoreDashboard.sheetPlan`.
@@ -103,12 +123,6 @@ struct SheetRegistry: @unchecked Sendable {
         } else {
             print(text)
         }
-    }
-
-    /// Whether the saved workbook holds the tab of a sheet that failed: only one whose writer left
-    /// its own note, and only when that tab was written.
-    static func keepsTab(of failure: SheetFailure, in workbook: Workbook) -> Bool {
-        failure.keepsTab && workbook.sheet(named: failure.sheet) != nil
     }
 
     /// `[skip] <sheet>: <reason>`, shared by the Jamf Pro and Jamf School sheet loops.

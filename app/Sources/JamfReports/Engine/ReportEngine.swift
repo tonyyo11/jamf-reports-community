@@ -33,6 +33,11 @@ struct ReportEngine: Sendable {
     /// "now" per run).
     let patchHistoryShare = PatchHistoryShare()
 
+    /// The sheet writers a run uses. A test swaps one for a writer that fails part-way, which no
+    /// writer does on data a test can stage.
+    var editPlan: @Sendable ([SheetWriter], Workbook) -> [SheetWriter] = { plan, _ in plan }
+    typealias SheetWriter = (name: String, write: () throws -> Void)
+
     /// The trend-chart tab, the one tab no sheet plan writes.
     static let chartsSheetName = "Charts"
 
@@ -158,7 +163,7 @@ struct ReportEngine: Sendable {
                                  includesPlatformAudit: AuditRows.includesPlatform(
                                      config: config, workspace: workspaceName),
                                  protectOnly: protectOnly, now: now)
-        let registry = SheetRegistry(plan: core.sheetPlan)
+        let registry = SheetRegistry(plan: editPlan(core.sheetPlan, workbook))
         for sheetID in sheetTemplate.includedSheets {
             AppLogger.report.debug("sheet \(sheetID.rawValue, privacy: .public)")
         }
@@ -209,18 +214,17 @@ struct ReportEngine: Sendable {
         // After the chart block: it reads snapshots too, and what it refuses is said.
         Self.reportSizeRefusals(artifact: "tabs", onLine: onLine)
         // Nothing to write: no jamf-cli sheet had data, no EA tab, and no Charts tab that stays.
-        // A sheet that failed after its tab was written (a scan it could not read) left a tab
-        // that says so: the workbook is saved, and the run ends partial. Any other failed sheet's
-        // tab is left out of the saved workbook (`SheetsConfig.leavingOut`).
-        let keptFailedTab = coreFailures.contains { SheetRegistry.keepsTab(of: $0, in: workbook) }
-        if writtenCore.isEmpty, !keptFailedTab, eaWritten.isEmpty,
+        // A sheet that failed had data, so the workbook is saved and the run ends partial, even
+        // when every sheet failed (`Workbook.arrange(by:leavingOut:)`). A damaged computers file no
+        // sheet asked for is no data: the error below names it.
+        if writtenCore.isEmpty, sheetFailures.isEmpty, eaWritten.isEmpty,
            workbook.sheet(named: Self.chartsSheetName) == nil
             || !sheets.keeps(Self.chartsSheetName) {
             throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
         }
 
         // The tabs of every writer above, the Charts tab included, as one list.
-        workbook.arrange(by: sheets.leavingOut(coreFailures))
+        workbook.arrange(by: sheets, leavingOut: coreFailures)
         CoreDashboard.writeCoverManifest(in: workbook, extra: Dictionary(
             (config.customEas ?? []).map { ($0.name, "Custom extension attribute: \($0.column)") },
             uniquingKeysWith: { first, _ in first }))
@@ -5638,7 +5642,7 @@ struct ReportEngine: Sendable {
         let (_, schoolFailures) = core.writeAll(sheets: sheets, onLine: onLine)
         reportSizeRefusals(artifact: "tabs", onLine: onLine)
 
-        workbook.arrange(by: sheets.leavingOut(schoolFailures))
+        workbook.arrange(by: sheets, leavingOut: schoolFailures)
         try workbook.write(to: outputURL)
         let folder = writeCSVFolder(
             of: workbook, besideWorkbook: outputURL, requested: csvFolder, config: config,

@@ -44,7 +44,10 @@ final class FailedTabCallShapeScanTests: XCTestCase {
         for (path, lines) in try swiftFiles() {
             for line in lines where code(line) && line.contains(".arrange(by:") {
                 sites += 1
-                XCTAssertTrue(line.contains(".leavingOut("), "\(path): \(line)")
+                // The run's own failures by name: `leavingOut: []` would keep every half tab.
+                XCTAssertNotNil(
+                    line.range(of: #"leavingOut: (core|school)Failures\)"#,
+                               options: .regularExpression), "\(path): \(line)")
             }
         }
         XCTAssertEqual(sites, 2, "the Jamf Pro and the School workbook")

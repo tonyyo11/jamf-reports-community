@@ -3,8 +3,7 @@ import XCTest
 
 /// A sheet that fails leaves its tab out of the saved workbook, unless its writer wrote the tab's
 /// own note first (`LeavesNoteTab`). The run is partial and names the sheet either way. These
-/// drive the same three steps as `ReportEngine`: `writeSelected`, `SheetsConfig.leavingOut`,
-/// `Workbook.arrange(by:)`.
+/// drive the registry and the arrange step; `FailedTabRunTests` drives a real run.
 final class FailedTabLeftOutTests: XCTestCase {
 
     private struct Boom: Error {}
@@ -22,7 +21,7 @@ final class FailedTabLeftOutTests: XCTestCase {
         let result = registry.writeSelected(
             template: CustomTemplate(includedSheets: plan.map(\.0)), sheets: sheets,
             onLine: { _ in })
-        workbook.arrange(by: sheets.leavingOut(result.failures))
+        workbook.arrange(by: sheets, leavingOut: result.failures)
         return (workbook.worksheets.map(\.name), result.failures, workbook)
     }
 
@@ -94,27 +93,74 @@ final class FailedTabLeftOutTests: XCTestCase {
         XCTAssertEqual(arranged.skip, ["Cover", "Fleet Overview"])
     }
 
-    /// Every selected sheet failed with no note: no tab stays, so the run is the one with nothing
-    /// to write rather than a workbook of half-written tabs.
-    func testWhenEverySheetFailedWithoutANoteNoTabIsKept() {
+    /// Every selected sheet failed with no note: no half tab stays, and one tab names them.
+    func testWhenEverySheetFailedWithoutANoteOneTabNamesThem() throws {
         let result = run([
             (.fleetOverview, threeRowsThenThrow(Boom())),
             (.securityPosture, threeRowsThenThrow(Boom(), tab: "Security Posture")),
         ])
-        XCTAssertTrue(result.tabs.isEmpty, "\(result.tabs)")
-        XCTAssertFalse(
-            result.failures.contains { SheetRegistry.keepsTab(of: $0, in: result.workbook) })
+        XCTAssertEqual(result.tabs, [Workbook.failedSheetsTab])
+        let cells = try XCTUnwrap(result.workbook.firstSheet).cells
+        XCTAssertEqual(cells.count, 3, "the sentence and the two names")
     }
 
-    /// With a note it is kept, and the tab being there is what counts as written.
-    func testAFailedSheetWithItsNoteCountsAsAKeptTab() {
-        let result = run([(.fleetOverview, threeRowsThenThrow(UnreadableScanError(names: ["x"])))])
-        XCTAssertEqual(result.tabs, ["Fleet Overview"])
-        XCTAssertTrue(
-            result.failures.contains { SheetRegistry.keepsTab(of: $0, in: result.workbook) })
-        let none = run([(.fleetOverview, { _ in throw UnreadableScanError(names: ["x"]) })])
-        XCTAssertFalse(
-            none.failures.contains { SheetRegistry.keepsTab(of: $0, in: none.workbook) },
-            "a tab that was never written is not kept")
+    /// A run with nothing to write is not one that failed: no tab is made up for it.
+    func testNoFailureMakesNoTab() {
+        XCTAssertEqual(run([]).tabs, [])
+    }
+}
+
+/// The drop path through a real run: `ReportEngine.generateReport` with one writer swapped for
+/// one that writes three rows and throws.
+final class FailedTabRunTests: AuditRunTestCase {
+
+    private struct Boom: Error {}
+
+    private func generate(
+        failing: Set<String>, in fixture: Workspace
+    ) async throws -> (tabs: [String], failed: [String]) {
+        let config = try ConfigLoader.load(
+            from: fixture.workspace.appendingPathComponent("config.yaml"))
+        var engine = ReportEngine(
+            config: config, dataDir: fixture.data,
+            workspace: try WorkspaceID(validating: Self.profile))
+        engine.editPlan = { plan, workbook in
+            plan.map { entry in
+                guard failing.contains(entry.name) else { return entry }
+                return (name: entry.name, write: {
+                    let ws = workbook.addSheet(entry.name)
+                    for row in 0..<3 { ws.write("row \(row)", row: row, col: 0, format: .cell) }
+                    throw Boom()
+                })
+            }
+        }
+        let url = fixture.workspace.appendingPathComponent("Generated Reports/run.xlsx")
+        let report = try await engine.generateReport(outputURL: url, locateJamfCLI: { nil })
+        return (try SheetsSettingsTests.tabs(of: url), report.failures.map(\.sheet))
+    }
+
+    private static func config(only: String) -> String {
+        proConfig + "sheets:\n  only: [\(only)]\n"
+    }
+
+    func testARealRunLeavesTheHalfWrittenTabOutAndSavesTheRest() async throws {
+        let only = "\"Audit Summary\", \"Patch Failures\""
+        try await withWorkspace(config: Self.config(only: only)) { fixture in
+            try fixture.save("audit", #"[{"name": "No FileVault", "severity": "WARNING"}]"#)
+            let run = try await generate(failing: ["Patch Failures"], in: fixture)
+            XCTAssertEqual(run.tabs, ["Audit Summary"])
+            XCTAssertEqual(run.failed, ["Patch Failures"])
+        }
+    }
+
+    /// Data was there, so this is a partial run with a workbook, never "no cached data".
+    func testARealRunWhoseEverySheetFailedIsSavedWithOneTabThatNamesThem() async throws {
+        let only = "\"Patch Failures\""
+        try await withWorkspace(config: Self.config(only: only)) { fixture in
+            try fixture.save("audit", #"[{"name": "No FileVault", "severity": "WARNING"}]"#)
+            let run = try await generate(failing: ["Patch Failures"], in: fixture)
+            XCTAssertEqual(run.tabs, [Workbook.failedSheetsTab])
+            XCTAssertEqual(run.failed, ["Patch Failures"], "failures are what ends a run partial")
+        }
     }
 }
