@@ -1,0 +1,258 @@
+# Upgrading to 3.0
+
+For anyone who runs 2.12 today. It says what changed, what to do and what to expect. The
+other wiki pages have the full detail.
+
+The requirements did not change: macOS 15 or later on Apple silicon, and jamf-cli 1.29.0 or
+later. Some new features need a newer jamf-cli; action logs need 1.40.0.
+
+## Before you upgrade
+
+- **Copy your workspaces folder** (`Jamf-Reports` in your home folder, unless you chose
+  another). The first collects change files in it, and one change cannot be undone.
+- **Decide about names in old snapshots.** 3.0 removes account names, real names, phone
+  numbers, rooms and purchasing details (the PO date stays) from snapshots saved before 2.12,
+  on folders that are on the Mac's own disk. To keep them, set
+  `jamf_cli.keep_account_names: true` in `config.yaml` before the first 3.0 collect.
+- **Check your policies and scripts.** See [What can break automation](#what-can-break-automation).
+- **Check that `config.yaml` is a real file.** A `config.yaml` that is a symbolic link, or a
+  file with a second hard link, is no longer read. Replace the link with a copy of the file.
+- **Check that `config.yaml` loads.** A file that cannot be read now stops the run with the
+  error. 2.12 could carry on with default settings. `jamf-reports check --profile <name>` says
+  what to fix.
+
+## What changes on first launch
+
+- **Permissions.** Workspace folders become readable only by you. So does the default
+  `Jamf-Reports` folder. A folder you chose yourself keeps its permissions. A workspace that
+  links into shared storage is left alone. Another account, or a job that reads a workspace
+  through group permissions, loses access.
+- **Old names.** After each collect, the app removes the details listed above from older
+  snapshots, newest first, until all are done. No copy is kept. It does not reach Time Machine,
+  a sync provider's version history or other backups. It never runs by itself on a shared
+  workspace.
+- **Old secrets.** The first collect also removes secrets from old run logs and old
+  `config.yaml` backup copies, which releases before 2.10 could leave there. `config.yaml`
+  itself is not touched.
+- **Old schedule files.** Archived schedule files left by earlier releases move out of the
+  workspaces folder, unless that folder is on shared storage. A schedule from before 2.8 that
+  the background item now runs no longer also runs from its old file.
+- **Stale device history.** Upgrading does not move the stale counts of past days. After the
+  first collect, the app writes the stale rule into older daily summaries, so a later change
+  of the rule can recount them. See [What to expect](#what-to-expect).
+- **The sidebar.** Computers, Device Lookup, Mobile Devices and Jamf School Devices are now one
+  **Devices** screen. Security, Compliance, Patch & OS Updates and Report History are each one
+  row with a switcher. Fleet Overview is now **Fleet**. A managed or saved setting that hid
+  Mobile Devices or Device Lookup no longer has an effect, because Devices cannot be hidden.
+
+## What can break automation
+
+**Do this before you upgrade a fleet:**
+
+1. A job that runs `jamf-reports` as root now fails (exit 1). Run it as the logged-in user.
+2. A run where something did not arrive now exits **7**. Handle 7.
+3. A `collect` where nothing arrived exits **1**, now also in the few cases where 2.12 exited 0.
+
+### The app no longer runs as root
+
+The app and the command line refuse to run as root and exit 1. Jamf policies run as root, so
+change the command:
+
+```bash
+user=$(stat -f %Su /dev/console)
+[ "$user" != root ] || { echo "No one is logged in."; exit 1; }
+launchctl asuser "$(id -u "$user")" sudo -H -u "$user" \
+  /Applications/JamfReports.app/Contents/MacOS/JamfReports collect --profile <profile>
+```
+
+`jamf-reports help`, `--help`, `-h` and `--version` still work as root, so a version
+extension attribute keeps working. `sudo jamf-reports schedules --help` is refused.
+
+### Exit codes
+
+| What happened | 2.12 | 3.0 |
+|---|---|---|
+| `collect`: some sources did not arrive | 0 | 7 |
+| `collect`: nothing arrived | 1, or 0 in a few cases | 1 |
+| `generate`: some tabs failed | 1 | 7 |
+| `backup`: the Jamf Protect part fell short, or Jamf Pro was held back with no choice made | 0 | 7 |
+| Unknown `--tiers` word | ignored | 64 |
+| A mistyped `--` option first, or `--scheduled-run` without `--profile` | opened the app window | 64 |
+| `--version` | 64 | 0 |
+
+75 (another run is busy) is unchanged.
+
+A source that your API role cannot read counts as not arrived, so a limited role can exit 7 on
+every run that tries it. The server health sources are the exception until they have been read
+once. You can turn most sources off in Data Sources, or with
+`jamf_cli.collect_skip`.
+
+**Backups on shared or synced storage.** `backup` also exits 7 when the workspace is on storage
+other Macs can reach and Jamf Pro is held back because nobody has chosen whether to back it up
+there. 2.12 exited 0. Choose before you upgrade a Mac that backs up on a schedule:
+
+| `backup.pro_on_synced_storage` | Jamf Pro | Exit code |
+|---|---|---|
+| `false` | Not backed up there | 0 |
+| `true`, confirmed on that Mac | Backed up there | 0 when the backup works |
+| `true`, not confirmed | Not backed up | 7 |
+| Not set, and a backup schedule has already run on that Mac | Backed up for three more runs, then not | 0, then 7 |
+| Not set, any other Mac | Not backed up | 7 |
+
+The three runs count scheduled backups and `jamf-reports backup`, not **Back up now**. The switch
+on the Backups screen writes the choice and confirms it on that Mac. A `true` that you type
+into `config.yaml` waits for that Confirm, and the command line cannot give it.
+
+A script that runs `collect` and then `generate` should let 7 through:
+
+```bash
+jamf-reports collect --profile my-tenant
+rc=$?
+[ "$rc" -eq 0 ] || [ "$rc" -eq 7 ] || exit "$rc"
+jamf-reports generate --profile my-tenant
+```
+
+In a Jamf policy, a 7 shows as a failed policy with a `[partial]` line in its log. To count
+partial as success, turn 7 into 0 in your script.
+
+## What changed in reports and workbooks
+
+If a script or dashboard reads tabs or columns by position, check it against this table.
+
+| Where | What changed |
+|---|---|
+| New tabs | Patch Version History, Protect Settings, Server and Admin Health, Deployment Health, Management Settings and Action Logs, where their data has been collected. Action Logs is off until you turn it on. |
+| Jamf School workbook | A new **User Groups** tab after Users. Later tabs move one place right. |
+| Jamf Protect only workspace | The workbook is now the Cover and Protect tabs. |
+| Protect Computers | Three new columns at the end: Signatures Behind, Agent Behind, Disconnected Over 24 h. |
+| Protect Plans | New rows below the plans. |
+| Protect Overview | A new **Protect agents** block below the existing rows. |
+| Management Health | Up to six new finding rows, where their data has been collected. |
+| Device counts | "Active (non-stale)" is now "Active (in contact)". A new "Not counted" row holds Macs that are neither active nor stale, such as a Mac with no usable date. |
+| Compliance Posture | A security row reads "Not counted" when most Macs did not report the control. |
+| Offline Outreach CSV | The Stale Tier can be "Not counted". |
+| Fleet Drift | Up to three new sections: FileVault changes, patch policy failures and benchmark rules newly failing. |
+| Period report | A "Measured differently" column marks figures whose rule changed. "Managed Macs" is now "Macs". |
+| Chart images | The footnote starts with "As of" and a date. |
+| HTML report | New sections for deployments and patch policies, patch version history and Protect agents. Existing section links still work. |
+
+With `notify.detail: full`, the webhook success card can carry two more facts, "Jamf Pro
+backup" and "Changes".
+
+## Command line, files and new settings
+
+- New command: `jamf-reports treat-as-shared`.
+- `html` and `backup` now write a Run History record and post the `notify:` cards, as
+  `collect` and `generate` do.
+- Error messages printed by the command line are redacted, as Run History already was.
+- A `config.yaml` that cannot be read stops the command line, scheduled runs and the app's own
+  Jamf Pro commands. **Back up now** still runs, but holds back the Jamf Pro part and is marked
+  Partial.
+- A relative `branding.logo_path` that leaves the workspace with `..` is no longer read. Use a
+  full path.
+
+New settings, all optional:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `jamf_cli.collect_opt_in` | empty | Turns on extra counts that are off by default (LAPS rotations, admin accounts, API integrations, action logs). |
+| `devices.exclude_unmanaged` | `false` | Leaves unmanaged devices out of the figures. |
+| `thresholds.deployment_failure_warning_percent` | `10` | Warning level for failed deployments. |
+| `thresholds.deployment_failure_critical_percent` | `25` | Critical level for failed deployments. |
+| `output.latest_copy` | `false` | Keeps a fixed-name copy of the newest reports. |
+| `charts.story` | `guided` | How much a chart says besides its data: `plain`, `guided` or `annotated`. |
+| `charts.palette` | `standard` | Chart colors: `standard` or `colour_blind_safe`. |
+
+See `config.example.yaml` for each one.
+
+## Shared workspaces
+
+A workspace is shared when another Mac or a sync provider can reach it.
+
+- A scheduled collect stands down if another Mac collected within the last 12 hours
+  (`shared_workspace.min_collect_interval_hours`). The claim between Macs is a courtesy, not a
+  lock: two Macs can still run at once.
+- A setting that a teammate changes in the shared `config.yaml` is held at a safe value on your
+  Mac until you confirm it in Config Doctor. The command line cannot confirm. A logo outside
+  the workspace now waits for a Confirm too.
+- If the app cannot tell that a folder is shared, use **Treat as shared** in Config Doctor or
+  `jamf-reports treat-as-shared --profile <name>`. The command only lists what would change
+  until you add `--apply`.
+- Jamf Pro and Jamf Protect backups need your choice before they write to shared storage. See
+  [Exit codes](#exit-codes) for the Jamf Pro backups that still run while you decide.
+- The app does not save settings when the workspaces folder is a link into shared or synced
+  storage.
+
+The app makes a best effort at security, informed consent and alerting for a team. A
+compromised Mac or a badly set up repository is outside what it can handle, so limit who can
+read and write the shared location.
+
+## Best practices
+
+**Shared storage.** Give the folder only to people who may see the fleet's data. Run the same
+app version on every Mac, and use the same jamf-cli profile name. Sync providers and open
+files can leave conflict copies that the app cannot prevent.
+
+**Schedules.** One background item wakes about every five minutes and runs every schedule.
+Allow it under **Login Items**, or deploy the Managed Login Items profile. It runs only while
+you are logged in. A run that has started keeps the Mac from idle sleep until it ends; the
+display may sleep, and closing a laptop's lid still sleeps it. A Mac that was asleep catches up
+**Refresh data only** and **Refresh + Generate** schedules at its next wake. The other schedule
+types run only if the Mac wakes within 15 minutes of their time. To start on a sleeping Mac,
+set a wake time with `pmset`.
+
+**Backups.** A backup that fails posts the failure card and exits with jamf-cli's code. A
+backup that saves only part is Partial. A backup that keeps nothing by your own choice is
+recorded as skipped. The app keeps the newest 10 scheduled backups; on shared storage it deletes
+only the ones this Mac made. Backups can contain secrets, so protect the folder. Check the date
+of the newest backup on the Backups screen.
+
+**Command line only.** `collect` creates a workspace that does not exist yet. `schedules add`
+registers the background item, so your schedules get the missed-run checks. A `cron` job or
+launchd job you write yourself does not. Handle exit 7, and never run as root.
+
+**A fixed file name for dashboards.** Set `output.latest_copy: true`. Each run copies its
+reports into a `Latest` folder inside the reports folder, without the date in the name, such as
+`jamf_report_<profile>.xlsx`. The dated files stay. If a copy fails, the run logs a `[warn]` line
+and still succeeds.
+
+**Installing across a fleet.** Install the `.pkg`, then jamf-cli. Set options with a
+configuration profile and pre-approve the background item. See
+[Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro).
+
+## What to expect
+
+**Translations.** The app's screens are in English, French, Spanish, German, Brazilian
+Portuguese, Italian and Japanese, following your Mac's language. The translations are made by
+machine and no fluent speaker has reviewed them. Reports, workbooks, CSV files, command line
+output, logs and webhook cards stay in English.
+
+**Partial runs.** A run ends as OK, Partial, Failed or Skipped. Partial means something did
+not arrive, and what did arrive is written. A collect where nothing arrives is Failed.
+
+**Failed scheduled runs.** Run History records the failure. If the profile has a `notify`
+webhook, a failure card is posted to it. The app also reports schedules that are overdue.
+
+**Stand-downs.** A scheduled collect that stands down for another Mac is recorded as skipped and
+exits 0. It is not a failure, but its Run History row reads Partial, because nothing was
+collected on this Mac.
+
+**Stale devices.** "Active" now means in contact within the stale days, so a Mac without a
+usable date or without a Jamf binary no longer counts as active. Your first 3.0 figures can
+differ from 2.12 for this reason. When you change `thresholds.stale_device_days` or `stale_basis`,
+past days are now counted again under the new rule, where the saved data allows. A day that
+cannot be counted again keeps its number, and Trends marks where the rule changed. Change the
+rule after your first 3.0 collect, not before: days saved by 2.12 are read under the rule in
+force at that collect. The Security Score can step once, because a Mac with no usable date,
+a date in the future or no Jamf binary no longer counts as checked in; past scores are not
+recounted.
+
+## Known limits
+
+- On network volumes such as SMB and NFS the app cannot swap a file in one step. A file another
+  Mac adds in that moment can be lost.
+- A Jamf Pro login limited to some sites sees a server-wide overview, so the app may keep
+  collecting a list that is empty for those sites.
+- Action logs need a full administrator. A login limited to sites is refused.
+- Failing Macs are counted per software title by the patch policy's name. A policy whose name
+  does not start with the title is counted for none.

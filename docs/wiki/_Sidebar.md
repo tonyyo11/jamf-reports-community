@@ -4,6 +4,7 @@
 
 ### macOS app
 
+- [Upgrading to 3.0](https://github.com/tonyyo11/jamf-reports-community/wiki/16-Upgrading-to-3.0)
 - [Getting Started](https://github.com/tonyyo11/jamf-reports-community/wiki/00-Getting-Started)
 - [Installation](https://github.com/tonyyo11/jamf-reports-community/wiki/01-Installation)
 - [App Onboarding](https://github.com/tonyyo11/jamf-reports-community/wiki/02-App-Onboarding)
