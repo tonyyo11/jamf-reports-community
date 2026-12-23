@@ -150,6 +150,28 @@ final class SheetsSettingsTests: XCTestCase {
         }
     }
 
+    /// The Mac pinned `profiles.protect: a` for this shared workspace; the file now says `po`, which
+    /// this Mac has not confirmed, so the workspace keeps the full workbook.
+    func testAnUnconfirmedProtectOnlyWorkspaceKeepsTheFullWorkbook() async throws {
+        try await withScratch { scratch in
+            let root = scratch.appendingPathComponent("ws-root", isDirectory: true)
+            let workspace = root.appendingPathComponent("po", isDirectory: true)
+            try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+            try "shared_workspace:\n  enabled: true\nprofiles:\n  protect: a\n".write(
+                to: workspace.appendingPathComponent("config.yaml"), atomically: true,
+                encoding: .utf8)
+            setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+            defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+            _ = SharedConfigPin.check(profile: "po", appSupport: AppSupport.directory())
+            let out = scratch.appendingPathComponent("out-\(UUID().uuidString)/report.xlsx")
+            try await ReportEngine(
+                config: try ConfigLoader.loadFromString(Self.protectOnly),
+                dataDir: try protectOnlyData(in: scratch), workspace: WorkspaceID("po"))
+                .generate(outputURL: out, locateJamfCLI: { nil })
+            XCTAssertTrue(try Self.tabs(of: out).contains("Fleet Overview"))
+        }
+    }
+
     func testAProtectOnlyWorkbookHasNoChartsTab() async throws {
         try await withScratch { scratch in
             let dataDir = try chartData(in: scratch)
