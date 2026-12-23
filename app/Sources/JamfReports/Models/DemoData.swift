@@ -223,40 +223,48 @@ enum DemoData {
         .init(ruleID: "icloud_drive_disable",                 fails:  29, baseline: "NIST 800-53r5 Mod"),
     ]
 
-    /// A local date in 2026, built like `referenceDate`. The demo's schedule text is fixed, so the
-    /// Next Run and Last Run columns sort by these, not by parsing the text.
+    /// A local date in 2026, built like `referenceDate`. The Next Run and Last Run columns sort by
+    /// these, not by parsing the text, which `scheduledRuns` prints in the Mac's region.
     private static func scheduleDate(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int) -> Date {
         Calendar(identifier: .gregorian).date(
             from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute)
         ) ?? referenceDate
     }
 
-    static let scheduledRuns: [Schedule] = [
+    private static let scheduleSeeds: [Schedule] = [
         .init(name: "Weekly Executive Report", profile: "meridian-prod", schedule: "Monday · 07:00",
-              cadence: "weekly", mode: .jamfCLIFull, next: "Apr 27, 07:00", last: "Apr 20, 07:02",
+              cadence: "weekly", mode: .jamfCLIFull, next: "", last: "",
               lastStatus: .ok, artifacts: ["xlsx", "html", "csv"], enabled: true,
               nextDate: scheduleDate(4, 27, 7, 0), lastDate: scheduleDate(4, 20, 7, 2)),
         .init(name: "Daily Snapshot Collection", profile: "meridian-prod", schedule: "Daily · 06:00",
-              cadence: "daily", mode: .snapshotOnly, next: "Apr 26, 06:00", last: "Apr 25, 06:01",
+              cadence: "daily", mode: .snapshotOnly, next: "", last: "",
               lastStatus: .ok, artifacts: [], enabled: true,
               nextDate: scheduleDate(4, 26, 6, 0), lastDate: scheduleDate(4, 25, 6, 1)),
         .init(name: "Monthly School Device Report", profile: "meridianedu", schedule: "1st · 06:00",
-              cadence: "monthly", mode: .jamfCLIFull, next: "May 1, 06:00", last: "Apr 1, 06:03",
+              cadence: "monthly", mode: .jamfCLIFull, next: "", last: "",
               lastStatus: .ok, artifacts: ["xlsx"], enabled: true,
               nextDate: scheduleDate(5, 1, 6, 0), lastDate: scheduleDate(4, 1, 6, 3)),
         .init(name: "Daily School Snapshot", profile: "meridianedu", schedule: "Daily · 05:30",
-              cadence: "daily", mode: .snapshotOnly, next: "Apr 26, 05:30", last: "Apr 25, 05:30",
+              cadence: "daily", mode: .snapshotOnly, next: "", last: "",
               lastStatus: .ok, artifacts: [], enabled: true,
               nextDate: scheduleDate(4, 26, 5, 30), lastDate: scheduleDate(4, 25, 5, 30)),
         .init(name: "Mobile Inventory (iPad)", profile: "meridian-prod", schedule: "Weekdays · 07:30",
-              cadence: "weekdays", mode: .jamfCLIOnly, next: "Apr 27, 07:30", last: "Apr 24, 07:33",
+              cadence: "weekdays", mode: .jamfCLIOnly, next: "", last: "",
               lastStatus: .warn, artifacts: ["xlsx"], enabled: true,
               nextDate: scheduleDate(4, 27, 7, 30), lastDate: scheduleDate(4, 24, 7, 33)),
         .init(name: "Quarterly Audit Pull", profile: "meridian-sandbox", schedule: "Disabled",
-              cadence: "monthly", mode: .jamfCLIFull, next: "—", last: "Jan 1, 06:11",
+              cadence: "monthly", mode: .jamfCLIFull, next: "", last: "",
               lastStatus: .ok, artifacts: ["xlsx", "csv"], enabled: false,
               nextDate: nil, lastDate: scheduleDate(1, 1, 6, 11)),
     ]
+
+    /// The demo's schedule rows with their times printed like a real workspace's.
+    static let scheduledRuns: [Schedule] = scheduleSeeds.map { seed in
+        var row = seed
+        row.next = seed.nextDate.map(FileDisplay.date) ?? "—"
+        row.last = seed.lastDate.map(FileDisplay.date) ?? "—"
+        return row
+    }
 
     static let cliProfiles: [JamfCLIProfile] = [
         // Hostnames use the reserved `.example` TLD (RFC 6761) so they cannot
@@ -412,7 +420,6 @@ enum DemoData {
             "~/Jamf-Reports/meridian-prod/jamf-cli-data/patch-device-failures/patch-device-failures_2026-04-25T060155.json",
         ],
         warnings: [],
-        generatedAt: "Apr 25, 2026 06:01",
         generatedDate: Calendar.current.date(from: DateComponents(year: 2026, month: 4, day: 25, hour: 6, minute: 1)),
         isDemo: true
     )

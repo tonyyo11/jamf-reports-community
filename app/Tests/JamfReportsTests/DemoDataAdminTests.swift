@@ -8,7 +8,7 @@ import XCTest
 /// History parses a real one, and nothing is dated after the demo's "now".
 final class DemoDataAdminTests: XCTestCase {
 
-    /// The format `DemoData.scheduledRuns` writes its Last Run in.
+    /// A fixed format for the asserted days below, whatever region this Mac is set to.
     private let lastRunFormat: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -32,8 +32,7 @@ final class DemoDataAdminTests: XCTestCase {
             }
             XCTAssertEqual(newest.summary.status, schedule.lastStatus, schedule.name)
             // The row is dated at the run's start; Last Run is when it finished.
-            let finished = lastRunFormat.string(from: newest.finished)
-            XCTAssertEqual(finished, schedule.last, schedule.name)
+            XCTAssertEqual(FileDisplay.date(newest.finished), schedule.last, schedule.name)
         }
     }
 

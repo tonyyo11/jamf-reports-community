@@ -1,0 +1,65 @@
+import XCTest
+@testable import JamfReports
+
+/// The dates the GUI prints follow the Mac's region (order, month name, 12 or 24 hour clock).
+/// Every test injects the locale and zone, so none reads this Mac's.
+final class ScreenDateRegionTests: XCTestCase {
+
+    /// 22 December 2026 14:05 UTC.
+    private let moment = Date(timeIntervalSince1970: 1_797_948_300)
+    private let utc = TimeZone(identifier: "UTC")!
+
+    /// ICU releases differ on two glue details, so both are folded: a narrow no-break space
+    /// before "PM" (ICU 72 and later) and "at" or a comma between the day and the time.
+    private func plain(_ text: String) -> String {
+        text.replacingOccurrences(of: "\u{202F}", with: " ")
+            .replacingOccurrences(of: "\u{00A0}", with: " ")
+            .replacingOccurrences(of: " at ", with: ", ")
+    }
+
+    func testDateAndTimeFollowTheRegion() {
+        func shown(_ id: String) -> String {
+            plain(FileDisplay.date(moment, locale: Locale(identifier: id), timeZone: utc))
+        }
+        XCTAssertEqual(shown("en_GB"), "22 Dec 2026, 14:05")
+        XCTAssertEqual(shown("en_US"), "Dec 22, 2026, 2:05 PM")
+        XCTAssertEqual(shown("de_DE"), "22. Dez. 2026, 14:05")
+    }
+
+    func testDayFollowsTheRegion() {
+        func shown(_ id: String) -> String {
+            FileDisplay.day(moment, locale: Locale(identifier: id), timeZone: utc)
+        }
+        XCTAssertEqual(shown("en_GB"), "22 Dec 2026")
+        XCTAssertEqual(shown("en_US"), "Dec 22, 2026")
+        XCTAssertEqual(shown("de_DE"), "22. Dez. 2026")
+    }
+
+    func testShortDateKeepsNoYearAndFollowsTheRegion() {
+        func shown(_ id: String) -> String {
+            plain(FileDisplay.shortDate(moment, locale: Locale(identifier: id), timeZone: utc))
+        }
+        XCTAssertEqual(shown("en_GB"), "22 Dec, 14:05")
+        XCTAssertEqual(shown("en_US"), "Dec 22, 2:05 PM")
+        XCTAssertEqual(shown("de_DE"), "22. Dez., 14:05")
+    }
+
+    /// The zone moves the printed day: the same moment is the 23rd in Tokyo.
+    func testTheZoneIsTheCallersNotTheMachines() throws {
+        let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let text = FileDisplay.day(moment, locale: Locale(identifier: "en_GB"), timeZone: tokyo)
+        XCTAssertEqual(text, "22 Dec 2026", "14:05 UTC is 23:05 on the 22nd in Tokyo")
+        let later = moment.addingTimeInterval(3600)
+        XCTAssertEqual(
+            FileDisplay.day(later, locale: Locale(identifier: "en_GB"), timeZone: tokyo),
+            "23 Dec 2026")
+    }
+
+    /// The exported chart image is output, not a screen: its day stays year-month-day.
+    func testTheExportedChartImageKeepsAFixedDay() {
+        let tokyo = TimeZone(identifier: "Asia/Tokyo")!
+        let later = moment.addingTimeInterval(3_600)
+        XCTAssertEqual(BarChartExportView.exportDay(later, timeZone: utc), "2026-12-22")
+        XCTAssertEqual(BarChartExportView.exportDay(later, timeZone: tokyo), "2026-12-23")
+    }
+}

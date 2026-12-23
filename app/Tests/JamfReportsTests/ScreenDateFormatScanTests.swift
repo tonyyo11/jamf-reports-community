@@ -1,0 +1,32 @@
+import XCTest
+
+/// A date on a screen follows the Mac's region, so no view or theme file builds one from a fixed
+/// pattern. A fixed pattern there is allowed only for text that leaves the app, listed with why.
+final class ScreenDateFormatScanTests: XCTestCase {
+    private static let sources = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+
+    /// File and the lines in it that keep a fixed pattern, with why.
+    private static let fixed: [String: (lines: Int, why: String)] = [
+        "DashboardChartExport.swift": (1, "the stamp inside an exported image, English like a report"),
+        "ExtensionAttributesView.swift": (1, "the day inside the exported chart image, like a report"),
+    ]
+
+    func testNoScreenBuildsADateFromAFixedPattern() throws {
+        var found: [String: Int] = [:]
+        for folder in ["Views", "Theme"] {
+            let files = try XCTUnwrap(FileManager.default.enumerator(
+                at: Self.sources.appendingPathComponent(folder), includingPropertiesForKeys: nil))
+            for case let url as URL in files where url.pathExtension == "swift" {
+                let text = try String(contentsOf: url, encoding: .utf8)
+                let hits = text.components(separatedBy: "\n")
+                    .filter { $0.contains(".dateFormat =") }.count
+                if hits > 0 { found[url.lastPathComponent] = hits }
+            }
+        }
+        XCTAssertEqual(
+            found, Self.fixed.mapValues(\.lines),
+            "use FileDisplay.date, .day or .shortDate on a screen, or list the file with its reason")
+    }
+}

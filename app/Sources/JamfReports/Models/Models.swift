@@ -791,7 +791,6 @@ struct DeviceInventorySnapshot: Sendable {
     var patchTitles: [PatchTitleSummary]
     var sourceFiles: [String]
     var warnings: [String]
-    var generatedAt: String
     var generatedDate: Date?
     /// The date of the `computers` snapshot the rows came from, which the safety net judges the
     /// inventory's day by; `generatedDate` is the newest of every source and may be another's.
@@ -815,7 +814,7 @@ struct DeviceInventorySnapshot: Sendable {
 
     static let empty = DeviceInventorySnapshot(
         devices: [], patchTitles: [], sourceFiles: [], warnings: [],
-        generatedAt: "", generatedDate: nil, isDemo: false
+        generatedDate: nil, isDemo: false
     )
 
     /// Why the newest computers snapshot could not be read (a `null` file, one cut off, over the

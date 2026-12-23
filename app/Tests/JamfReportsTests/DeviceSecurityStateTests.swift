@@ -111,7 +111,7 @@ final class DeviceSecurityStateTests: XCTestCase {
 
     private func snapshot(_ devices: [DeviceInventoryRecord]) -> DeviceInventorySnapshot {
         DeviceInventorySnapshot(devices: devices, patchTitles: [], sourceFiles: [], warnings: [],
-                                generatedAt: "", generatedDate: nil, isDemo: false)
+                                generatedDate: nil, isDemo: false)
     }
 
     func testComputersListFixtureKeepsTodaysGapsAndRisk() throws {
@@ -217,7 +217,7 @@ final class DeviceSecurityStateTests: XCTestCase {
         func inventory(_ policy: SecurityControlPolicy) -> DeviceInventorySnapshot {
             DeviceInventorySnapshot(
                 devices: [wrapped, bare], patchTitles: [], sourceFiles: [], warnings: [],
-                generatedAt: "", generatedDate: nil, isDemo: false, securityPolicy: policy)
+                generatedDate: nil, isDemo: false, securityPolicy: policy)
         }
 
         XCTAssertEqual(wrapped.fileVaultEnabled(policy: words), true)

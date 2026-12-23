@@ -1436,23 +1436,12 @@ struct ProtectView: View {
 
         if daysSince >= 60 {
             // For spans ≥60 days, use absolute date
-            return Self.dayFormatter.string(from: date)
+            return FileDisplay.day(date)
         } else {
             // For spans <60 days, use relative formatting
             return Localization.relative(date, to: now, named: false, abbreviated: true)
         }
     }
-
-    // Built once: this runs per table row. Each is configured at creation and never mutated
-    // after, so sharing is safe.
-    nonisolated private static let dayFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        // A formatter built per call read the zone at that moment; this one follows changes.
-        formatter.timeZone = .autoupdatingCurrent
-        return formatter
-    }()
 }
 
 // MARK: - Export-only chart

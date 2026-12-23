@@ -25,20 +25,43 @@ enum FileDisplay {
         sizeFormatter.string(fromByteCount: bytes)
     }
 
+    /// The one-argument form for `map(FileDisplay.date)`, which cannot use defaulted parameters.
     static func date(_ date: Date) -> String {
-        dateFormatter.string(from: date)
+        Self.date(date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)
+    }
+
+    /// A moment on screen in the Mac's region: its order, month name and 12 or 24 hour clock.
+    /// Only GUI text uses it; a report, log line or file name keeps its fixed English form.
+    static func date(_ date: Date, locale: Locale, timeZone: TimeZone) -> String {
+        date.formatted(
+            Date.FormatStyle(
+                date: .abbreviated, time: .shortened, locale: locale, timeZone: timeZone))
+    }
+
+    /// A calendar day on screen, in the Mac's region.
+    static func day(
+        _ date: Date, locale: Locale = .autoupdatingCurrent,
+        timeZone: TimeZone = .autoupdatingCurrent
+    ) -> String {
+        date.formatted(
+            Date.FormatStyle(
+                date: .abbreviated, time: .omitted, locale: locale, timeZone: timeZone))
+    }
+
+    /// Month, day and time without the year, for a narrow list of recent runs.
+    static func shortDate(
+        _ date: Date, locale: Locale = .autoupdatingCurrent,
+        timeZone: TimeZone = .autoupdatingCurrent
+    ) -> String {
+        date.formatted(
+            Date.FormatStyle(locale: locale, timeZone: timeZone)
+                .month(.abbreviated).day().hour().minute())
     }
 
     nonisolated(unsafe) private static let sizeFormatter: ByteCountFormatter = {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
         formatter.allowedUnits = [.useKB, .useMB, .useGB]
-        return formatter
-    }()
-
-    private static let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MMM d, HH:mm"
         return formatter
     }()
 }

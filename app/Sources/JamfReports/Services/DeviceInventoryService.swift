@@ -155,7 +155,6 @@ enum DeviceInventoryService {
             patchTitles: patchTitles,
             sourceFiles: uniqueSources,
             warnings: warnings,
-            generatedAt: formattedDate(newestSourceDate),
             generatedDate: newestSourceDate,
             computersDate: computersDate,
             isDemo: false,
@@ -265,7 +264,6 @@ enum DeviceInventoryService {
             patchTitles: [],
             sourceFiles: [],
             warnings: [warning],
-            generatedAt: "No current device data",
             generatedDate: nil,
             isDemo: false
         )
@@ -989,18 +987,6 @@ fileprivate extension DeviceInventoryService {
         case (.none, .none): nil
         }
     }
-
-    static func formattedDate(_ date: Date?) -> String {
-        guard let date else { return "No current device data" }
-        return mediumShortFormatter.string(from: date)
-    }
-
-    private static let mediumShortFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        return formatter
-    }()
 }
 
 // MARK: - Device identity

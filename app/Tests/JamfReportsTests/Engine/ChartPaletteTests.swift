@@ -386,7 +386,7 @@ final class ChartPaletteTests: XCTestCase {
         }
         let snapshot = DeviceInventorySnapshot(
             devices: [mac("a", "15.4"), mac("b", "14.7")], patchTitles: [], sourceFiles: [],
-            warnings: [], generatedAt: "", generatedDate: nil, isDemo: false)
+            warnings: [], generatedDate: nil, isDemo: false)
         let rows = snapshot.osDistribution
         XCTAssertEqual(rows.map(\.colorHex),
                        ChartPalette.hexes(for: .version, keys: rows.map(\.version), scheme: .dark))

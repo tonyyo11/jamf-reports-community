@@ -336,8 +336,8 @@ final class TableSortWiringTests: XCTestCase {
         XCTAssertEqual(names("lastRun", .reverse), ["later", "soon", "never"])
     }
 
-    /// The demo's text is fixed ("Apr 1, 06:03"), so its rows carry the times themselves: a date
-    /// read from the text would roll a run more than a week old into next year.
+    /// The demo's rows carry the times themselves: a date read from the text would roll a run more
+    /// than a week old into next year.
     func testDemoSchedulesSortInTheOrderTheirTextReads() {
         let demo = DemoData.scheduledRuns
         func names(_ column: String, _ order: SortOrder) -> [String] {

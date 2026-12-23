@@ -337,6 +337,7 @@ versions in this repository map to git tags.
 - A scheduled backup that fails because jamf-cli timed out, the login keychain was locked or the server could not be reached is now tried once more the same day, at least an hour later, by the Mac whose run failed. The failure card is still sent at once and says that a second try follows; if it fails the same way there is no second card, and Run History shows both. A failure a second try cannot fix, such as a rejected sign-in or a full disk, is not tried again.
 - A workspace with only Jamf Protect has no backup in this version. A backup schedule that includes one now says so in its log line, instead of saying there is nothing to back up.
 - A run over every workspace now also logs why it leaves out a Jamf Protect or Jamf Security Cloud login, or a Jamf Protect workspace this Mac has not confirmed. Before, those were left out without a line.
+- Dates and times on the app's screens (run history, the report list, schedule rows, backups, update checks, extension attribute and Protect snapshot days) now follow the Mac's region, so a Mac set to the United Kingdom reads "22 Dec 2026 at 14:05" and one set to the United States "Dec 22, 2026 at 2:05 PM". Reports, the log, file names and command-line output keep their fixed English form.
 
 ### Removed
 
