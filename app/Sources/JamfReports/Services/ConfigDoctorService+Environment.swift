@@ -218,10 +218,22 @@ extension ConfigDoctorService {
         let root = ProfileService.workspacesRoot()
         let mine = ProfileService.workspaceURL(for: profile)?.resolvingSymlinksInPath()
         let key = ProfileName.folderKey(profile)
-        let folders = (try? ProfileService.rootEntries(of: root, options: [.skipsHiddenFiles])) ?? []
-        let others = folders.prefix(200).compactMap {
-            otherEnvironment(at: $0, mine: mine, myKey: key)
+        let folders: [URL]
+        do { folders = try ProfileService.rootEntries(of: root, options: [.skipsHiddenFiles]) } catch {
+            return [sharedUncheckedRow(L("The workspaces folder could not be read, so the logins of this workspace were not compared with the others'."))]
         }
+        var others: [(workspace: String, environment: EnvironmentProfiles)] = []
+        var notCompared = max(0, folders.count - sharedLoginFolderCap)
+        for folder in folders.prefix(sharedLoginFolderCap) {
+            do {
+                if let other = try otherEnvironment(at: folder, mine: mine, myKey: key) {
+                    others.append(other)
+                }
+            } catch { notCompared += 1 }
+        }
+        let unchecked = notCompared == 0 ? [] : [sharedUncheckedRow(notCompared == 1
+            ? L("1 other workspace was not compared, because its config.yaml could not be read.")
+            : L("\(notCompared) other workspaces were not compared, because their config.yaml could not be read or there are more than \(sharedLoginFolderCap)."))]
         return profileSharedRows(
             profile: profile, environment: environment, others: others,
             // Other workspaces are only looked at: no first pin is written for one nobody on this
@@ -239,20 +251,32 @@ extension ConfigDoctorService {
                     profile: workspace, name: name, appSupport: appSupport,
                     persist: workspace == profile)
                 }
-            })
+            }) + unchecked
+    }
+
+    private static let sharedLoginFolderCap = 200
+
+    /// `.warn`, as the folder checks that cannot be made are: nothing is known to be wrong.
+    private static func sharedUncheckedRow(_ detail: String) -> DoctorRow {
+        DoctorRow(
+            id: "environment.profile_shared_unchecked", severity: .warn,
+            title: L("Not checked whether another workspace collects the same tenant"),
+            detail: detail,
+            hint: L("Check that the workspaces folder is connected and readable, and open Config Doctor for the workspaces whose config.yaml does not load."))
     }
 
     /// Another workspace's environment, or nil for a folder that is this one (a link or a case
-    /// variant), a link, a file, or a config.yaml that does not decode.
+    /// variant), a link, a file, or one with no config.yaml. Throws when its config.yaml does not
+    /// load.
     private static func otherEnvironment(
         at folder: URL, mine: URL?, myKey: String
-    ) -> (workspace: String, environment: EnvironmentProfiles)? {
+    ) throws -> (workspace: String, environment: EnvironmentProfiles)? {
         let values = try? folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard values?.isDirectory == true, values?.isSymbolicLink != true,
               let name = ProfileName.name(fromPathComponent: folder.lastPathComponent),
               ProfileName.folderKey(name) != myKey,
               folder.resolvingSymlinksInPath() != mine,
-              let other = try? ConfigLoader.load(
+              let other = try ConfigLoader.loadIfPresent(
                   from: folder.appendingPathComponent("config.yaml"))
         else { return nil }
         return (name, EnvironmentProfiles.resolve(config: other, workspace: name))

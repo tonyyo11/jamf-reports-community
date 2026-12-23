@@ -25983,6 +25983,46 @@
         }
       }
     },
+    "%lld other workspaces were not compared, because their config.yaml could not be read or there are more than %lld." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld andere Arbeitsbereiche wurden nicht verglichen, da ihre config.yaml nicht gelesen werden konnte oder es mehr als %2$lld gibt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han comparado %1$lld espacios de trabajo porque no se ha podido leer su config.yaml o porque hay más de %2$lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld autres espaces de travail n’ont pas été comparés, car leur config.yaml n’a pas pu être lu ou il y en a plus de %2$lld."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld altri spazi di lavoro non sono stati confrontati, perché non è stato possibile leggere il loro config.yaml o perché sono più di %2$lld."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかの%1$lld個のワークスペースは、config.yamlを読み取れなかったか、%2$lld個を超えているため比較していません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld outros espaços de trabalho não foram comparados, porque não foi possível ler o config.yaml deles ou porque há mais de %2$lld."
+          }
+        }
+      }
+    },
     "%lld other-platform rows not counted" : {
       "localizations" : {
         "de" : {
@@ -32769,6 +32809,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 ou mais"
+          }
+        }
+      }
+    },
+    "1 other workspace was not compared, because its config.yaml could not be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 anderer Arbeitsbereich wurde nicht verglichen, da seine config.yaml nicht gelesen werden konnte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha comparado 1 espacio de trabajo porque no se ha podido leer su config.yaml."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 autre espace de travail n’a pas été comparé, car son config.yaml n’a pas pu être lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 altro spazio di lavoro non è stato confrontato, perché non è stato possibile leggere il suo config.yaml."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかの1つのワークスペースは、config.yamlを読み取れなかったため比較していません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 outro espaço de trabalho não foi comparado, porque não foi possível ler o config.yaml dele."
           }
         }
       }
@@ -52353,6 +52433,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verifique se o volume em que ela está foi montado e execute o Config Doctor novamente."
+          }
+        }
+      }
+    },
+    "Check that the workspaces folder is connected and readable, and open Config Doctor for the workspaces whose config.yaml does not load." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen Sie, ob der Ordner mit den Arbeitsbereichen verbunden und lesbar ist, und öffnen Sie Config Doctor für die Arbeitsbereiche, deren config.yaml sich nicht laden lässt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compruebe que la carpeta de los espacios de trabajo esté conectada y se pueda leer, y abra Config Doctor en los espacios de trabajo cuyo config.yaml no se carga."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez que le dossier des espaces de travail est connecté et lisible, et ouvrez Config Doctor pour les espaces de travail dont le config.yaml ne se charge pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificare che la cartella degli spazi di lavoro sia collegata e leggibile e aprire Config Doctor per gli spazi di lavoro il cui config.yaml non si carica."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースのフォルダが接続されていて読み取れることを確認し、config.yamlを読み込めないワークスペースではConfig Doctorを開いてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifique se a pasta dos espaços de trabalho está conectada e pode ser lida, e abra o Config Doctor nos espaços de trabalho cujo config.yaml não carrega."
           }
         }
       }
@@ -118441,6 +118561,46 @@
         }
       }
     },
+    "Not checked whether another workspace collects the same tenant" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht geprüft, ob ein anderer Arbeitsbereich denselben Mandanten erfasst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha comprobado si otro espacio de trabajo recopila el mismo tenant"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non vérifié : un autre espace de travail collecte peut-être le même tenant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non verificato se un altro spazio di lavoro raccoglie lo stesso tenant"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのワークスペースが同じテナントを収集しているかは確認していません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não verificado se outro espaço de trabalho coleta o mesmo tenant"
+          }
+        }
+      }
+    },
     "Not collected" : {
       "localizations" : {
         "de" : {
@@ -171428,6 +171588,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler a pasta de dados do espaço de trabalho"
+          }
+        }
+      }
+    },
+    "The workspaces folder could not be read, so the logins of this workspace were not compared with the others'." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner mit den Arbeitsbereichen konnte nicht gelesen werden, daher wurden die Logins dieses Arbeitsbereichs nicht mit denen der anderen verglichen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la carpeta de los espacios de trabajo, así que los inicios de sesión de este no se han comparado con los de los demás."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier des espaces de travail n’a pas pu être lu ; les connexions de celui-ci n’ont donc pas été comparées à celles des autres."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere la cartella degli spazi di lavoro, quindi i login di questo non sono stati confrontati con quelli degli altri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースのフォルダを読み取れなかったため、このワークスペースのログインをほかのワークスペースと比較していません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a pasta dos espaços de trabalho; por isso, os logins deste não foram comparados com os dos outros."
           }
         }
       }

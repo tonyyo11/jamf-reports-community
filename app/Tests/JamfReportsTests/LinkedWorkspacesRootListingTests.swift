@@ -134,6 +134,35 @@ final class LinkedWorkspacesRootListingTests: XCTestCase {
         XCTAssertEqual(try rows(link), direct)
     }
 
+    /// A folder that cannot be listed, or a config.yaml that does not load, is "not checked", never
+    /// "no other workspace has this login".
+    func testTheDoctorSaysWhenItCouldNotCompareTheOtherWorkspaces() throws {
+        useRoot(real)
+        let config = try ConfigLoader.load(
+            from: real.appendingPathComponent("alpha/config.yaml"))
+        func rows() -> [DoctorRow] {
+            ConfigDoctorService.profileSharedRows(profile: "alpha", config: config)
+        }
+        try workspace("broken", "profiles: [\n")
+        let one = rows()
+        XCTAssertEqual(
+            one.map(\.id),
+            ["environment.profile_shared", "environment.profile_shared_unchecked"])
+        XCTAssertEqual(one.last?.severity, .warn)
+        XCTAssertTrue(one.last?.detail.hasPrefix("1 other workspace was not compared") == true)
+        try fileManager.createDirectory(
+            at: real.appendingPathComponent("empty"), withIntermediateDirectories: true)
+        XCTAssertEqual(rows().count, 2, "a folder with no config.yaml is no workspace")
+
+        chmod(real.path, 0o300)
+        defer { chmod(real.path, 0o700) }
+        try XCTSkipIf(
+            FileManager.default.isReadableFile(atPath: real.path), "the folder stayed readable")
+        let none = rows()
+        XCTAssertEqual(none.map(\.id), ["environment.profile_shared_unchecked"])
+        XCTAssertTrue(none.first?.detail.contains("workspaces folder could not be read") == true)
+    }
+
     func testTheRedactorSeedsOtherWorkspaceNamesThroughALink() throws {
         try workspace("Fabrikam", "profiles:\n  jamf_pro: Fabrikam\n")
         useRoot(real)
