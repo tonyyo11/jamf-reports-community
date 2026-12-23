@@ -16,6 +16,7 @@ enum ExecutableLocator {
 
     static func locate(_ binary: String) -> URL? {
         #if DEBUG
+        asked?(binary)
         if binary == "jamf-cli", withholdsInstalledJamfCLI() { return nil }
         #endif
         for dir in candidatePaths {
@@ -31,6 +32,10 @@ enum ExecutableLocator {
     }
 
     #if DEBUG
+    /// Told of every lookup in the current task, so a test can show that code which must start
+    /// no process does not even ask for one.
+    @TaskLocal static var asked: (@Sendable (String) -> Void)?
+
     /// Whether this debug run must not find the jamf-cli installed on this Mac: a test (CI has
     /// none, and a test that needs one injects a stub) and a run a harness isolated with its own
     /// root (the journey table's rows use cached snapshots only, so no row runs the installed

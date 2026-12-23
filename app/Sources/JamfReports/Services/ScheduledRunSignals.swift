@@ -60,12 +60,13 @@ func failureFacts(
     profile: String,
     mode: Schedule.RunMode,
     errorDescription: String,
+    status: String = "Failed",
     scopeIDs: (String) -> [String] = { DiagnosticBundleService.scopeIDs(profile: $0) }
 ) -> [WebhookNotifier.Fact] {
     var facts: [WebhookNotifier.Fact] = [
         .init(label: "Profile", value: profile),
         .init(label: "Run", value: mode.displayTitle),
-        .init(label: "Status", value: "Failed"),
+        .init(label: "Status", value: status),
     ]
     guard detail == .full else { return facts }
     let (scrubbed, listed) = LogRedactor.noticingGaps {
@@ -445,6 +446,54 @@ enum ScheduledRunSignals {
                 fputs(message + "\n", stderr)
                 AppLogger.webhook.error("\(message, privacy: .private)")
             }
+        }
+    }
+
+    /// One card for each workspace whose scheduled Jamf Pro backup stopped arriving
+    /// (`BackupFreshness`), since the Needs attention item is seen only with the app open. One for
+    /// each stale spell, not one a day (`StaleBackupMark`). Built, redacted and sent as the
+    /// failure card is, and in English like every card. Called by the background item under the
+    /// tick lock, which is the only sender.
+    static func notifyStaleBackups(
+        profiles: [String],
+        excluding excluded: Set<String> = [],
+        stateRoot: URL = AppSupport.directory()
+            .appendingPathComponent("stale-backups", isDirectory: true),
+        now: Date = Date(),
+        check: (String, Date) -> (item: AttentionItem, newestKept: Date?)? = {
+            BackupFreshness.check(profile: $0, now: $1)
+        }
+    ) async {
+        let today = SummaryJSONParser.dateFormatter.string(from: now)
+        for target in notifyTargets(in: profiles.filter { !excluded.contains($0) }) { _ in false } {
+            guard let id = WorkspaceID(target.profile) else { continue }
+            let file = StaleBackupMark.File(
+                url: stateRoot.appendingPathComponent(id.pathComponent, isDirectory: true))
+            guard let before = file.readable(), before.lookedOn != today else { continue }
+            let found = check(target.profile, now)
+            let after = before.looked(on: today, found: found.map { $0.newestKept })
+            // Before the send: a mark that cannot be kept would let every later wake send again.
+            guard file.write(after), let found, after.sentFor != before.sentFor else { continue }
+            let failure = WebhookNotifier.DeliveryFailure()
+            let sent = await AttentionLog.recording(profile: target.profile) {
+                let sent = await WebhookNotifier.sendFailed(
+                    config: target.notify, title: "No recent backup — \(target.profile)",
+                    facts: failureFacts(
+                        detail: target.notify.resolvedDetail, profile: target.profile,
+                        mode: .backup, errorDescription: found.item.message,
+                        status: "Backup missing"),
+                    organization: WebhookNotifier.organization(profile: target.profile),
+                    failure: failure)
+                noteWebhook(sent ? .sent : .failed, failure: failure)
+                return sent
+            }
+            guard !sent else { continue }
+            // Nothing went out, so the next wake tries again.
+            _ = file.write(before)
+            let message = "[warn] missing-backup notification failed for "
+                + "'\(target.profile)': " + (failure.reason ?? "unknown")
+            fputs(message + "\n", stderr)
+            AppLogger.webhook.error("\(message, privacy: .private)")
         }
     }
 

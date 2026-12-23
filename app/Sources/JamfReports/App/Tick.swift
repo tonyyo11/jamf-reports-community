@@ -214,6 +214,8 @@ func runTick(
                     policy: policy, tickState: TickState.load(url: environment.stateURL))
                 // A Run now (the GUI, `schedules run`) is not the background item's own wake.
                 guard !isRunNow else { return }
+                await ScheduledRunSignals.notifyStaleBackups(
+                    profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces))
                 await ScheduledRunSignals.notifyHeartbeats(
                     profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces),
                     handBuiltUnreadable: stored == nil)

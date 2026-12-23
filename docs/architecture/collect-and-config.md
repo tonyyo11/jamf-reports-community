@@ -1060,8 +1060,13 @@ skipped one), not run records, against the most frequent enabled backup schedule
 covers the workspace (`backupSchedules(covering:in:)`): stale after two of its longest gaps, or,
 with none kept, `noneKeptGrace` after the schedule last started. A monthly schedule, one scoped by
 a group filter, a workspace with no Jamf Pro or
-whose operator declined Jamf Pro backups on shared storage, and a config.yaml or backups folder that cannot be
-read raise nothing. The item speaks for this Mac's schedules only and says "this Mac": another Mac on
+whose operator declined Jamf Pro backups on shared storage, a config.yaml that cannot be read and
+a backups folder that cannot be listed raise nothing; a folder that is missing or refused as a link
+reads as none kept. `ScheduledRunSignals.notifyStaleBackups` sends one webhook card for each
+stale spell from the background item, so it does not need the app open. `StaleBackupMark` (this Mac's
+Application Support, one per workspace) keeps the day it last looked, so it looks once a day, and the
+newest backup kept at the last card; only a newer one ends the spell. It is written before the send,
+and a mark that cannot be read or written sends nothing. The look reads files only. The item speaks for this Mac's schedules only and says "this Mac": another Mac on
 the workspace judges its own, and a Mac that is off tells nobody until it wakes.
 
 **Per-device scan phase (2.8.0).** `ReportEngine+DeviceScan.runDeviceScanPhase`

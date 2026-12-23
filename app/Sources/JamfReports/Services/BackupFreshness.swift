@@ -69,6 +69,15 @@ enum BackupFreshness {
         profile: String, now: Date = Date(),
         schedules: [Schedule]? = nil, tickState: TickState = TickState.load()
     ) -> AttentionItem? {
+        check(profile: profile, now: now, schedules: schedules, tickState: tickState)?.item
+    }
+
+    /// `item` with the date of the newest backup kept, nil when none is. Reads this Mac's own
+    /// files and the workspace's, and starts no process.
+    static func check(
+        profile: String, now: Date = Date(),
+        schedules: [Schedule]? = nil, tickState: TickState = TickState.load()
+    ) -> (item: AttentionItem, newestKept: Date?)? {
         // Hand-built schedules that cannot be read are said on the Schedules screen; the managed
         // ones are still judged here.
         let covering = BackupMaintenance.backupSchedules(
@@ -93,9 +102,10 @@ enum BackupFreshness {
         else { return nil }
         // The operator's no on shared storage is an answer: the old backups are meant to age.
         guard ProBackup.currentSkipKind(profile: profile) != .declined else { return nil }
-        return AttentionItem(
+        let item = AttentionItem(
             code: .backupStale, message: message(profile: profile, stale: stale),
             firstSeen: stale.since, lastSeen: now, count: 1, profile: profile, runLog: nil)
+        return (item, newest)
     }
 
     private static func expectsJamfProBackup(profile: String) -> Bool {

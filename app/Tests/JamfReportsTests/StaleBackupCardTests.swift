@@ -1,0 +1,207 @@
+import XCTest
+import os
+@testable import JamfReports
+
+/// The background item says by webhook, once for each stale spell, that a workspace's scheduled
+/// backup stopped arriving: the Needs attention item is seen only with the app open.
+final class StaleBackupCardTests: XCTestCase {
+
+    nonisolated(unsafe) private var root: URL!
+    private let workspaceName = "stalecard"
+    private let day: TimeInterval = 86_400
+    private let start = Date.testNoon
+
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-stale-card-\(UUID().uuidString)", isDirectory: true)
+        let folder = root.appendingPathComponent("Jamf-Reports/\(workspaceName)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", folder.deletingLastPathComponent().path, 1)
+        WebhookCapture.start()
+        try write()
+    }
+
+    override func tearDownWithError() throws {
+        WebhookCapture.stop()
+        unsetenv("JRC_TEST_WORKSPACES_ROOT")
+        chmod(cards.appendingPathComponent(workspaceName).path, 0o700)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    private var cards: URL { root.appendingPathComponent("cards", isDirectory: true) }
+    private var mark: URL { cards.appendingPathComponent("\(workspaceName)/mark") }
+
+    private func write(detail: String = "full", enabled: Bool = true, extra: String = "") throws {
+        try """
+        notify:
+          enabled: \(enabled)
+          provider: teams
+          url: "\(WebhookCapture.webhookURL)"
+          detail: \(detail)
+        \(extra)
+        """.write(
+            to: try XCTUnwrap(ProfileService.workspaceURL(for: workspaceName))
+                .appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+    }
+
+    private func stale(newest: Date?, _ text: String = "The newest backup is 20 days old")
+        -> (item: AttentionItem, newestKept: Date?) {
+        (AttentionItem(
+            code: .backupStale, message: text, firstSeen: start, lastSeen: start, count: 1,
+            profile: workspaceName, runLog: nil), newest)
+    }
+
+    /// One wake of the background item, `days` after the first; returns whether it looked.
+    @discardableResult
+    private func wake(
+        _ days: Double, finds found: (item: AttentionItem, newestKept: Date?)?,
+        excluding: Set<String> = []
+    ) async -> Bool {
+        nonisolated(unsafe) var looked = false
+        await ScheduledRunSignals.notifyStaleBackups(
+            profiles: [workspaceName], excluding: excluding, stateRoot: cards,
+            now: start.addingTimeInterval(days * day)
+        ) { _, _ in looked = true; return found }
+        return looked
+    }
+
+    // MARK: - Once for each stale spell
+
+    func testOneCardForAStaleSpellAndAnotherOnlyAfterANewerBackup() async {
+        let old = start.addingTimeInterval(-20 * day)
+        for days in [0, 0.01, 1, 2, 9] { await wake(days, finds: stale(newest: old)) }
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+
+        let newer = start.addingTimeInterval(10 * day)
+        await wake(11, finds: nil)
+        await wake(30, finds: stale(newest: newer))
+        await wake(31, finds: stale(newest: newer))
+        XCTAssertEqual(WebhookCapture.posted.count, 2)
+    }
+
+    /// Nothing but a newer backup ends the spell: a look that found nothing to say (an unreadable
+    /// config.yaml, a schedule turned off and on), and a backup deleted since.
+    func testOnlyANewerBackupEndsTheSpell() async {
+        let old = start.addingTimeInterval(-20 * day)
+        await wake(0, finds: stale(newest: old))
+        await wake(1, finds: nil)
+        await wake(2, finds: stale(newest: old))
+        await wake(3, finds: stale(newest: old.addingTimeInterval(-7 * day)))
+        await wake(4, finds: stale(newest: nil))
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+    }
+
+    func testAWorkspaceThatNeverKeptOneIsSaidOnce() async {
+        for days in [0.0, 1, 2] { await wake(days, finds: stale(newest: nil)) }
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        await wake(3, finds: stale(newest: start))
+        XCTAssertEqual(WebhookCapture.posted.count, 2, "one was kept since, and it went stale")
+    }
+
+    /// The backups folder can be on a share, and the background item wakes every five minutes.
+    func testAWorkspaceIsLookedAtOnceADay() async {
+        let looks = [
+            await wake(0, finds: nil), await wake(0.01, finds: nil), await wake(1, finds: nil),
+        ]
+        XCTAssertEqual(looks, [true, false, true])
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    // MARK: - The mark
+
+    func testAMarkThatCannotBeReadSendsNothing() async throws {
+        try FileManager.default.createDirectory(
+            at: mark.deletingLastPathComponent(), withIntermediateDirectories: true)
+        for text in ["", "junk", "2026-13-40 5", "2026-12-23", "2026-12-23 five"] {
+            try text.write(to: mark, atomically: true, encoding: .utf8)
+            let looked = await wake(0, finds: stale(newest: start))
+            XCTAssertFalse(looked, text)
+        }
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    func testAMarkThatCannotBeWrittenSendsNothing() async throws {
+        let folder = mark.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        chmod(folder.path, 0o500)
+        try XCTSkipIf(FileManager.default.isWritableFile(atPath: folder.path), "root writes anyway")
+        await wake(0, finds: stale(newest: start))
+        await wake(0.01, finds: stale(newest: start))
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    func testTheMarkReadsBackAsWritten() {
+        for sent in [nil, 0, 1_800_000_000] {
+            let mark = StaleBackupMark(lookedOn: "2026-12-23", sentFor: sent)
+            XCTAssertEqual(StaleBackupMark(text: mark.text), mark)
+        }
+    }
+
+    // MARK: - Whether and what it sends
+
+    func testNothingIsLookedAtWithWebhooksOffOrTheWorkspaceExcluded() async throws {
+        let excluded = await wake(0, finds: stale(newest: nil), excluding: [workspaceName])
+        try write(enabled: false)
+        let off = await wake(0, finds: stale(newest: nil))
+        XCTAssertEqual([excluded, off], [false, false])
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// A shared workspace's webhook this Mac has not confirmed carries no card, this one included.
+    func testAWebhookThisMacHasNotConfirmedGetsNoCard() async throws {
+        try write(extra: "shared_workspace:\n  enabled: true")
+        _ = SharedConfigPin.check(profile: workspaceName, origin: .unattended)
+        let looked = await wake(0, finds: stale(newest: nil))
+        XCTAssertFalse(looked)
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// The sentence goes through the failure card's redaction and its detail setting.
+    func testTheCardIsRedactedAsTheFailureCardIs() async throws {
+        await wake(0, finds: stale(newest: nil, "none kept at https://jamf.example.com:8443/x"))
+        let card = try XCTUnwrap(WebhookCapture.posted.first)
+        XCTAssertTrue(card.contains("Backup missing"), card)
+        XCTAssertFalse(card.contains("jamf.example.com"), card)
+    }
+
+    func testMinimalDetailLeavesTheSentenceOut() async throws {
+        try write(detail: "minimal")
+        await wake(0, finds: stale(newest: nil))
+        let card = try XCTUnwrap(WebhookCapture.posted.first)
+        XCTAssertFalse(card.contains("20 days old"), card)
+        XCTAssertTrue(card.contains("Backup missing"), card)
+    }
+
+    // MARK: - What a look may do
+
+    /// The real look over a stale workspace on shared storage, the longest way through: it reads
+    /// files and never asks for an executable, so it starts no jamf-cli and no collect.
+    func testALookAsksForNoExecutable() throws {
+        try write(extra: """
+            shared_workspace:
+              enabled: true
+            profiles:
+              jamf_pro: \(workspaceName)
+            """)
+        let kept = try XCTUnwrap(ProfileService.workspaceURL(for: workspaceName))
+            .appendingPathComponent("backups/old", isDirectory: true)
+        try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+        let stamp = ISO8601DateFormatter().string(from: start.addingTimeInterval(-30 * day))
+        try #"{"label":"scheduled-x","created_at":"\#(stamp)","file_count":3}"#.write(
+            to: kept.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
+        let schedule = Schedule(
+            name: "backup", profile: workspaceName, schedule: "Mon 07:00", cadence: "custom",
+            mode: .backup, next: "—", last: "—", lastStatus: .ok, artifacts: [], enabled: true,
+            launchAgentLabel: "com.example.backup")
+        let asked = OSAllocatedUnfairLock(initialState: [String]())
+        let found = ExecutableLocator.$asked.withValue({ name in
+            asked.withLock { $0.append(name) }
+        }) {
+            _ = ExecutableLocator.locate("control")
+            return BackupFreshness.check(
+                profile: workspaceName, now: start, schedules: [schedule], tickState: TickState())
+        }
+        XCTAssertNotNil(found)
+        XCTAssertEqual(asked.withLock { $0 }, ["control"], "the watch works, and saw nothing else")
+    }
+}
