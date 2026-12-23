@@ -73,9 +73,9 @@ extension Workbook {
     }
 
     /// Names the sheets a partial run left out, on the front page, for a reader who has the file
-    /// and not the run log: one row under its table, only when a sheet was left out. A workbook
-    /// whose settings leave the Cover out (School Overview in a Jamf School one) says nothing: a
-    /// sentence under another tab's rows would read as one of them.
+    /// and not the run log: one row under its table, only when a sheet was left out. The front
+    /// page is the Cover, or School Overview in a Jamf School workbook. When the settings leave
+    /// it out nothing is written: under another tab's rows a sentence would read as one of them.
     func noteLeftOut(_ failures: [SheetFailure]) {
         let names = failures.filter { !$0.keepsTab && $0.plain == nil }.map(\.sheet)
         guard !names.isEmpty,

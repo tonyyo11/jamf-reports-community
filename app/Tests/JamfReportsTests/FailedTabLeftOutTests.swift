@@ -111,6 +111,24 @@ final class FailedTabLeftOutTests: XCTestCase {
         XCTAssertNoThrow(try Workbook().arrange(by: SheetsConfig(), leavingOut: [file]))
     }
 
+    /// The Cover's row names sheets only: neither a sheet that kept its note nor a damaged file
+    /// the run itself reports.
+    func testTheCoverRowNamesOnlySheetsLeftOut() throws {
+        let workbook = Workbook()
+        let cover = workbook.addSheet("Cover")
+        cover.write("last", row: 4, col: 0, format: .cell)
+        var file = SheetFailure(sheet: "Computers snapshot", error: "x")
+        file.plain = "x"
+        var kept = SheetFailure(sheet: "Audit Summary", error: "x")
+        kept.keepsTab = true
+        workbook.noteLeftOut([file, kept])
+        XCTAssertEqual(cover.cells.count, 1, "nothing was left out")
+        workbook.noteLeftOut([file, kept, SheetFailure(sheet: "Patch Failures", error: "x")])
+        let row = try XCTUnwrap(cover.cells.first { $0.row == 6 })
+        guard case .string(let text) = row.value else { return XCTFail("\(row)") }
+        XCTAssertTrue(text.hasPrefix("Not in this workbook: Patch Failures (could"), text)
+    }
+
     /// A run with nothing to write is not one that failed.
     func testNoFailureIsNoError() throws {
         XCTAssertEqual(try run([]).tabs, [])
@@ -171,6 +189,15 @@ final class FailedTabRunTests: AuditRunTestCase {
             func notes(failing: Set<String>) async throws -> [String] {
                 let run = try await generate(failing: failing, in: fixture)
                 XCTAssertTrue(run.tabs.contains("Cover"))
+                if !failing.isEmpty {
+                    XCTAssertEqual(
+                        Set(run.failed), failing.union(["Update Failures"]), "the kept one too")
+                    let last = try Self.rows(of: run.url, tab: "Cover").suffix(2)
+                    XCTAssertTrue(try XCTUnwrap(last.first).isEmpty, "a blank row above it")
+                    XCTAssertTrue(
+                        try XCTUnwrap(last.last?.first).hasPrefix("Not in this workbook"),
+                        "the last row")
+                }
                 let cells = try Self.strings(of: run.url, tab: "Cover")
                 return cells.filter { $0.hasPrefix("Not in this workbook") }
             }
@@ -186,12 +213,18 @@ final class FailedTabRunTests: AuditRunTestCase {
         }
     }
 
-    private static func strings(of url: URL, tab: String) throws -> [String] {
-        let found = try XCTUnwrap(XLSXReader.tabs(of: url).first { $0.name == tab })
-        return found.rows.flatMap { $0 }.compactMap {
-            if case .text(let value) = $0 { return value }
-            return nil
+    /// The text cells of each row, an empty list for a row with none.
+    private static func rows(of url: URL, tab: String) throws -> [[String]] {
+        try XCTUnwrap(XLSXReader.tabs(of: url).first { $0.name == tab }).rows.map { row in
+            row.compactMap {
+                if case .text(let value) = $0 { return value }
+                return nil
+            }
         }
+    }
+
+    private static func strings(of url: URL, tab: String) throws -> [String] {
+        try rows(of: url, tab: tab).flatMap { $0 }
     }
 
     /// `names` as the full template orders them.
@@ -329,7 +362,10 @@ final class FailedTabRunTests: AuditRunTestCase {
         for file in ["OverviewView+Header.swift", "TrendsView+Archive.swift"] {
             let text = try String(
                 contentsOf: views.appendingPathComponent(file), encoding: .utf8)
-            XCTAssertTrue(text.contains("message: bridge.workbookFailedMessage("), file)
+            XCTAssertNotNil(
+                text.range(
+                    of: #"message: bridge\.workbookFailedMessage\(\s*collectExit: collectExit,"#,
+                    options: .regularExpression), file)
         }
     }
 
@@ -347,6 +383,33 @@ final class FailedTabRunTests: AuditRunTestCase {
                 workspaceStore: WorkspaceStore(demoMode: true), collect: { _, _, _ in 0 })
             XCTAssertEqual(flow.lastError, Self.sentence)
             XCTAssertEqual(flow.firstReportExitCode, 1)
+        }
+    }
+
+    /// The Jamf School run through the bridge, and setup's first School report, say the same.
+    @MainActor
+    func testTheSchoolRunAndSetupSayWhichSheetsFailed() async throws {
+        _ = useTemporaryTickLock()
+        let sentence = "No sheet of this report could be written: User Groups. "
+            + "The run log says why."
+        let config = Self.config(only: "\"User Groups\"") + "school_cli:\n  enabled: true\n"
+        try await withWorkspace(config: config) { fixture in
+            try fixture.save(SchoolFleetService.userGroupsKind, "{}")
+            let bridge = CLIBridge()
+            let exit = try await bridge.schoolGenerate(
+                profile: Self.profile, onLine: Lines().add)
+            XCTAssertEqual(exit, 1)
+            XCTAssertEqual(bridge.workbookFailure?.englishDescription, sentence)
+            let flow = OnboardingFlow()
+            flow.productPath = .school
+            flow.profileName = Self.profile
+            await flow.runFirstReport(
+                workspaceStore: WorkspaceStore(demoMode: true), collect: { _, _, _ in 0 })
+            XCTAssertEqual(flow.lastError, sentence)
+            XCTAssertEqual(flow.firstReportExitCode, 1)
+            try fixture.save(SchoolFleetService.userGroupsKind, "[]")
+            _ = try await bridge.schoolGenerate(profile: Self.profile, onLine: Lines().add)
+            XCTAssertNil(bridge.workbookFailure, "a later run clears it")
         }
     }
 

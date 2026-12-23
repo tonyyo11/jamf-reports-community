@@ -3,8 +3,8 @@ import XCTest
 
 /// The guard for `FailedTabLeftOutTests` through a real run: a tab that says it could not read
 /// its source is in the saved workbook, whichever way the source was unreadable, and the run is
-/// partial. A sheet failing without such a note is left out (`LeavesNoteTab`), so each way the
-/// audit and the failure scans fail is listed here.
+/// partial. A sheet failing without such a note is left out (`LeavesNoteTab`), so the
+/// ways the audit and the failure scans fail are listed here with the error each ends with.
 final class UnreadableTabKeptTests: AuditRunTestCase {
 
     private func savedTabs(_ fixture: Workspace) throws -> [String] {
@@ -15,23 +15,31 @@ final class UnreadableTabKeptTests: AuditRunTestCase {
 
     func testEveryUnreadableSourceKeepsItsTabInThePartialRun() async throws {
         let truncated = #"[{"name": "No FileVault", "seve"#
-        let cases: [(tab: String, config: String, saves: [(String, String)], why: String)] = [
-            ("Audit Summary", Self.proConfig, [("audit", "null")], "a null audit"),
-            ("Audit Summary", Self.proConfig, [("audit", truncated)], "a truncated audit"),
+        let cases: [(tab: String, config: String, saves: [(String, String)], why: String,
+                     error: String)] = [
+            ("Audit Summary", Self.proConfig, [("audit", "null")], "a null audit",
+             "SnapshotHoldsNullError"),
+            ("Audit Summary", Self.proConfig, [("audit", truncated)], "a truncated audit",
+             "UnreadableScanError"),
             ("Audit Summary", Self.platformConfig,
              [("audit", #"[{"name": "No FileVault", "severity": "WARNING"}]"#),
-              (ReportEngine.platformAuditKind, "null")], "a null Platform audit"),
+              (ReportEngine.platformAuditKind, "null")], "a null Platform audit",
+             "SnapshotHoldsNullError"),
             ("Audit Summary", Self.platformConfig,
              [("audit", #"[{"name": "No FileVault", "severity": "WARNING"}]"#),
-              (ReportEngine.platformAuditKind, truncated)], "a truncated Platform audit"),
+              (ReportEngine.platformAuditKind, truncated)], "a truncated Platform audit",
+             "UnreadableScanError"),
             ("Patch Failures", Self.proConfig, [("patch-device-failures", "null")],
-             "a null patch scan"),
+             "a null patch scan",
+             "UnreadableScanError"),
             ("Patch Failures", Self.proConfig, [("patch-device-failures", truncated)],
-             "a truncated patch scan"),
+             "a truncated patch scan",
+             "UnreadableScanError"),
             ("Update Failures", Self.proConfig, [("update-device-failures", "null")],
-             "a null update scan"),
+             "a null update scan",
+             "UnreadableScanError"),
         ]
-        for (tab, config, saves, why) in cases {
+        for (tab, config, saves, why, error) in cases {
             try await withWorkspace(config: config + "sheets:\n  only: [\"\(tab)\"]\n") { fixture in
                 for (kind, text) in saves { try fixture.save(kind, text) }
                 let lines = Lines()
@@ -42,7 +50,7 @@ final class UnreadableTabKeptTests: AuditRunTestCase {
                 XCTAssertTrue(
                     lines.all.contains { $0.contains("[partial]") }, "\(why): \(lines.all)")
                 XCTAssertTrue(
-                    lines.all.contains { $0.contains("failed sheet: \(tab)") },
+                    lines.all.contains { $0.contains("failed sheet: \(tab): \(error)") },
                     "\(why) is named as a failed sheet: \(lines.all)")
             }
         }
