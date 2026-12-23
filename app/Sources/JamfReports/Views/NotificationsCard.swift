@@ -27,10 +27,11 @@ struct NotificationsCard: View {
     @State private var notifyBaseProfile: String?
     /// What a save did not keep (a backup was made), shown while its profile is live.
     @State private var notifySaveNote: ProfileSaveNote?
-    /// The form holds an edit no save has written (the last one was refused for a reason other
-    /// than another Mac's change, which reloads the form): a test would post it unconfirmed.
-    @State private var notifyFormUnsaved = false
-    @State private var notifyTestResult: String?
+    /// What the form's values are to the file, as the last save left them: a test posts the form's
+    /// URL, so it stops unless they are the saved ones.
+    @State private var notifyFormState = NotifyFormState.saved
+    /// The test send's result, with the workspace it was sent for: it can end after a switch.
+    @State private var notifyTestResult: ProfileSaveNote?
     @State private var notifyTesting = false
     @State private var notifyURLSaveTask: Task<Void, Never>?
     /// The edit `notifyURLSaveTask` will write, captured with its profile at the keystroke.
@@ -110,8 +111,8 @@ struct NotificationsCard: View {
                         }
                     }
 
-                    if let notifyTestResult {
-                        Text(notifyTestResult)
+                    if let line = notifyTestResult?.line(for: profile) {
+                        Text(line)
                             .font(.caption).foregroundStyle(Theme.Colors.fgMuted)
                     }
                 }
@@ -179,7 +180,7 @@ struct NotificationsCard: View {
         notifyHeartbeat = config.sendsHeartbeat
         notifySaveNote = nil
         notifyTestResult = nil
-        notifyFormUnsaved = false
+        notifyFormState = .saved
     }
 
     /// The form's values and the profile they belong to.
@@ -200,7 +201,7 @@ struct NotificationsCard: View {
         let outcome = Self.write(edit, base: forThisProfile ? notifyBase : nil, in: workspace)
         switch outcome {
         case .landed(let block, let note):
-            if edit.profile == profile { notifyFormUnsaved = false }
+            if edit.profile == profile { notifyFormState = .saved }
             if forThisProfile { notifyBase = ConfigBlockBase(value: block) }
             // A debounced save can land after a profile switch; its note keeps its own profile.
             if let note { notifySaveNote = note }
@@ -213,11 +214,29 @@ struct NotificationsCard: View {
                 notifyURLSaveTask = nil
                 pendingNotifySave = nil
                 loadNotifyConfig()
-            } else if edit.profile == profile {
-                notifyFormUnsaved = true
             }
+            // After the reload, which clears it.
+            if edit.profile == profile { notifyFormState = Self.formState(after: outcome) }
         }
         return outcome
+    }
+
+    /// What the form's values are to config.yaml after the last save.
+    enum NotifyFormState: Equatable {
+        case saved
+        /// A save was refused and the form still holds what was typed.
+        case unsaved
+        /// Another Mac changed the block, so the card reloaded the file's values and forgot what
+        /// was typed. Remembered until the next test send reports it, or a save lands.
+        case reloadedAfterChange
+    }
+
+    static func formState(after outcome: NotifySaveOutcome) -> NotifyFormState {
+        switch outcome {
+        case .landed: .saved
+        case .refused(changedOnDisk: true): .reloadedAfterChange
+        case .refused(changedOnDisk: false): .unsaved
+        }
     }
 
     /// What one `notify:` save did.
@@ -294,35 +313,43 @@ struct NotificationsCard: View {
     /// Why a test must not go out after the flush of a typed URL, nil when it may. A refused
     /// flush leaves the form on what the file holds (another Mac changed it) or on a URL that
     /// was never saved, so the test would post to a URL nobody just typed and say Delivered.
-    /// `formUnsaved` is the same state after an earlier save (a debounce, Return, a toggle) that
-    /// was refused, where this flush found nothing pending.
-    static func testSendRefusal(after flushed: NotifySaveOutcome?, formUnsaved: Bool) -> String? {
+    /// `form` is the same state after an earlier save (a debounce, Return, a toggle) that was
+    /// refused, where this flush found nothing pending.
+    static func testSendRefusal(after flushed: NotifySaveOutcome?, form: NotifyFormState) -> String? {
         let notSaved = L("Not sent: the notification settings could not be saved first.")
+        let changed = L("Not sent: another Mac changed the notification settings, so the card now shows what is saved. Check the URL and send again.")
         switch flushed {
-        case .refused(changedOnDisk: true)?:
-            return L("Not sent: another Mac changed the notification settings, so the card now shows what is saved. Check the URL and send again.")
+        case .refused(changedOnDisk: true)?: return changed
         case .refused(changedOnDisk: false)?: return notSaved
         case .landed?: return nil
-        case nil: return formUnsaved ? notSaved : nil
+        case nil:
+            switch form {
+            case .saved: return nil
+            case .unsaved: return notSaved
+            case .reloadedAfterChange: return changed
+            }
         }
     }
 
     private func sendTestNotification() async {
         // A URL typed a moment ago is written, and so confirmed, before the test reads the pin.
-        if let refusal = Self.testSendRefusal(
-            after: flushNotifySave(), formUnsaved: notifyFormUnsaved) {
-            notifyTestResult = refusal
+        let profile = profile
+        if let refusal = Self.testSendRefusal(after: flushNotifySave(), form: notifyFormState) {
+            notifyTestResult = ProfileSaveNote(profile: profile, line: refusal)
+            // Said once: the form shows what the file holds, so the next press may send.
+            if notifyFormState == .reloadedAfterChange { notifyFormState = .saved }
             return
         }
         notifyTesting = true
         notifyTestResult = nil
-        let profile = profile
         let form = currentNotifyConfig
         guard let notify = await Task.detached(operation: {
             Self.testSendConfig(form, profile: profile)
         }).value else {
             notifyTesting = false
-            notifyTestResult = L("Not sent: this Mac has not confirmed the webhook URL in config.yaml. Check Config Doctor, or type the URL here to use a new one.")
+            notifyTestResult = ProfileSaveNote(
+                profile: profile,
+                line: L("Not sent: this Mac has not confirmed the webhook URL in config.yaml. Check Config Doctor, or type the URL here to use a new one."))
             return
         }
         let organization = await Task.detached { WebhookNotifier.organization(profile: profile) }
@@ -338,7 +365,8 @@ struct NotificationsCard: View {
             organization: organization
         )
         notifyTesting = false
-        notifyTestResult = delivered ? L("Delivered") : L("Send failed — check the URL")
+        notifyTestResult = ProfileSaveNote(
+            profile: profile, line: delivered ? L("Delivered") : L("Send failed — check the URL"))
     }
 }
 

@@ -894,6 +894,9 @@ versions in this repository map to git tags.
 - Confirming one setting in Config Doctor no longer also accepts another setting this Mac had no record of yet, at a value the list did not show. The other setting is recorded when the app next looks at the workspace, and is listed first when it needs your answer.
 - While this Mac cannot save its first record of a shared workspace's settings, every part of the app now holds the same safe values, not only the run that tried to save it: the reports folder, logo, history file, Jamf product and Jamf Protect login no longer follow the shared file in the meantime, and a source turned off in config.yaml stays off. When the record can be saved in the same session, it is the one from the first look, so a change another Mac made in between is listed in Config Doctor.
 - Stop treating a workspace as shared no longer deletes a record that a scheduled run or another copy of the app saved in the same moment: that record stays, and you are asked to check again. A record that cannot be put back is kept under a name the daily clean-up never removes.
+- Send test notification also stops, and says why, when an earlier save was refused because another Mac changed the notification settings and the card has since reloaded them. Before, the next press posted to the reloaded address and said Delivered.
+- The result of a test notification and of a diagnostic bundle stays with the workspace it was made for, instead of showing on another one you switched to while it ran.
+- In demo mode, a demo workspace with the same name as one of yours no longer shows percentages with your workspace's number of decimals.
 
 ## [2.12.0] - 2026-11-23
 
