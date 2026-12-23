@@ -1358,6 +1358,26 @@ final class FleetDeviceStoreTests: XCTestCase {
             store.devices.filter { $0.source == .jamfProMobile }.map(\.key).sorted(),
             [key, key + "#2"])
     }
+
+    /// A cut-off ea-results file lacks some Macs, so no score counts the agent from it, and the
+    /// lists say so; the next whole file brings it back.
+    func testACutOffResultsFileLeavesTheAgentOutOfTheScoreAndSaysSo() async throws {
+        let profile = "fleetstorecut"
+        let write = try makeWorkspace(profile, computers: #"[{"id":"1","general":{"name":"Lab"}}]"#)
+        try write(#"[{"computer_id":"1","ea_name":"EDR","value":"No"},{"computer_id":"2","ea_na"#,
+                  "ea-results", "20261101T060000")
+        XCTAssertNil(RiskScoringService.agentStatusLookup(profile: profile, eaColumn: "EDR"))
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(agent: "EDR"), demoMode: false,
+                         products: proOnly)
+        XCTAssertEqual(store.readWarnings.filter { $0.contains("cut short") }.count, 1)
+
+        try write(#"[{"computer_id":"1","ea_name":"EDR","value":"No"}]"#, "ea-results",
+                  "20261102T060000")
+        await store.load(workspace: profile, rules: rules(agent: "EDR"), demoMode: false,
+                         products: proOnly)
+        XCTAssertEqual(store.readWarnings.filter { $0.contains("cut short") }, [])
+    }
 }
 
 /// Holds the first load that reaches it until `release()`; later loads pass straight through.
