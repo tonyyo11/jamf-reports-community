@@ -389,14 +389,13 @@ final class GenerateSheetState {
             codes.append(failure.exitCode)
         }
         var causes = codes.map { code in
-            let formats = result.failed.filter { $0.exitCode == code }
-                .map { LShown($0.type.rawValue) }.joined(separator: ", ")
+            let formats = Localization.joined(result.failed.filter { $0.exitCode == code }
+                .map { LShown($0.type.rawValue) })
             return CLIBridge.explainExit(code, operation: L("\(formats) generation"))
         }.joined(separator: " ")
         if !result.partial.isEmpty { causes += " " + partialNote(result) }
         guard !result.succeeded.isEmpty else { return (0, causes, false) }
-        let written = result.succeeded.map(\.rawValue).sorted().map(LShown)
-            .joined(separator: ", ")
+        let written = Localization.joined(result.succeeded.map(\.rawValue).sorted().map(LShown))
         return (result.succeeded.count, L("Generated \(written). \(causes)"), false)
     }
 }

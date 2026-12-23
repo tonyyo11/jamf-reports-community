@@ -243,22 +243,33 @@ struct StaleRule: Sendable, Equatable {
         Self.orList(basis.map(\.noun))
     }
 
-    /// One whole phrase per count, so a translation orders and punctuates the list itself.
-    private static func orList(_ items: [String]) -> String {
+    /// One whole phrase per count for one and two items, so a translation orders the words
+    /// itself. Three or more in a language other than English go through the list formatter, which
+    /// knows that language's separator and last "or"; English keeps "A, B or C", the text a report
+    /// prints too.
+    static func orList(_ items: [String], locale: Locale? = nil) -> String {
         switch items.count {
         case 0: return ""
         case 1: return items[0]
         case 2: return L("\(items[0]) or \(items[1])")
-        default: return L("\(items.dropLast().joined(separator: ", ")) or \(items[items.count - 1])")
+        default:
+            guard Localization.speaksEnglish(locale) else {
+                return Localization.joinedOr(items, locale: locale)
+            }
+            return L("\(items.dropLast().joined(separator: ", ")) or \(items[items.count - 1])")
         }
     }
 
-    private static func andList(_ items: [String]) -> String {
+    static func andList(_ items: [String], locale: Locale? = nil) -> String {
         switch items.count {
         case 0: return ""
         case 1: return items[0]
         case 2: return L("\(items[0]) and \(items[1])")
-        default: return L("\(items.dropLast().joined(separator: ", ")) and \(items[items.count - 1])")
+        default:
+            guard Localization.speaksEnglish(locale) else {
+                return Localization.joined(items, locale: locale)
+            }
+            return L("\(items.dropLast().joined(separator: ", ")) and \(items[items.count - 1])")
         }
     }
 

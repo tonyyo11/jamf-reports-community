@@ -339,6 +339,7 @@ versions in this repository map to git tags.
 - A run over every workspace now also logs why it leaves out a Jamf Protect or Jamf Security Cloud login, or a Jamf Protect workspace this Mac has not confirmed. Before, those were left out without a line.
 - Dates and times on the app's screens (run history, the report list, schedule rows, backups, update checks, extension attribute and Protect snapshot days) now follow the Mac's region, so a Mac set to the United Kingdom reads "22 Dec 2026 at 14:05" and one set to the United States "Dec 22, 2026 at 2:05 PM". Reports, the log, file names and command-line output keep their fixed English form.
 - Category labels, name sorting and search on the Audit, Reports and deployment screens follow the language's rules: a translated category no longer gets every word capitalized, "Mac 2" sorts before "Mac 10", accented names sort beside their letter, and a search for "cafe" finds "Café". A device type or model that jamf-cli reports is matched the same way on every Mac, whatever its region.
+- A list inside a sentence (the stale rule's "check-in, inventory update or contact", the shared-config dialog's held and reviewed settings, the Overview's "Not shown for" line) is joined with the app's language's own separator and last word, so Japanese reads "A、B、またはC". English reads as before, except that the dialog and the Overview line now say "and" before the last item.
 
 ### Removed
 

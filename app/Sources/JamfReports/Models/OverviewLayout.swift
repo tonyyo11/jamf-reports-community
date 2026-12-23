@@ -504,7 +504,7 @@ enum OverviewLens {
                 : (cards == 1 ? L("\(cards) Mac score card") : L("\(cards) Mac score cards")))
         }
         guard !parts.isEmpty else { return nil }
-        return L("Not shown for \(LShown(lens.rawValue)): \(parts.joined(separator: ", "))")
+        return L("Not shown for \(LShown(lens.rawValue)): \(Localization.joined(parts))")
     }
 
     /// The Devices tile's count: the Macs for macOS, else the platform's own device count from

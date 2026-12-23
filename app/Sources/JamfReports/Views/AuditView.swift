@@ -776,10 +776,10 @@ struct AuditView: View {
     nonisolated static func treatAsSharedMessage(_ shown: SharedConfigPin.TreatAsShared) -> String {
         var lines: [String] = []
         if !shown.held.isEmpty {
-            lines.append(L("Held until you Confirm: \(shown.held.map(\.key.rawValue).joined(separator: ", "))"))
+            lines.append(L("Held until you Confirm: \(Localization.joined(shown.held.map(\.key.rawValue)))"))
         }
         if !shown.review.isEmpty {
-            lines.append(L("Kept in use and listed for review: \(shown.review.map(\.key.rawValue).joined(separator: ", "))"))
+            lines.append(L("Kept in use and listed for review: \(Localization.joined(shown.review.map(\.key.rawValue)))"))
         }
         if shown.held.isEmpty && shown.review.isEmpty {
             lines.append(L("Nothing in config.yaml is held now."))

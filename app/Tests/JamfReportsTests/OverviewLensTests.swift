@@ -132,14 +132,14 @@ final class OverviewLensTests: XCTestCase {
         XCTAssertEqual(
             line,
             "Not shown for iPadOS: macOS Distribution, Top Failing Rules, Security Agents, "
-                + "6 Mac score cards")
+                + "and 6 Mac score cards")
     }
 
     func testNotShownLineUnderMacOSNamesMobileSectionAndCards() {
         let line = OverviewLens.notShownLine(
             lens: .macOS, sections: [.osDistribution, .mobileDevices], cards: 1)
 
-        XCTAssertEqual(line, "Not shown for macOS: Mobile Devices, 1 mobile score card")
+        XCTAssertEqual(line, "Not shown for macOS: Mobile Devices and 1 mobile score card")
     }
 
     func testNotShownLineIsNilWhenNothingIsLeftOut() {

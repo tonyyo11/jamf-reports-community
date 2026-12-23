@@ -377,7 +377,7 @@ final class GenerateSheetStateTests: XCTestCase {
         let (count, message, _) = GenerateSheetState.summarize(result)
         XCTAssertEqual(count, 1)
         XCTAssertEqual(message, "Generated PDF. "
-            + CLIBridge.explainExit(1, operation: "XLSX, HTML generation") + " "
+            + CLIBridge.explainExit(1, operation: "XLSX and HTML generation") + " "
             + CLIBridge.explainExit(3, operation: "CSV generation"))
     }
 
