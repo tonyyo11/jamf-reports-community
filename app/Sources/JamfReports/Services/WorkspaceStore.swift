@@ -1312,7 +1312,7 @@ final class WorkspaceStore {
                 style: .success)
         case .ran(let record):
             return Toast(
-                message: L("Removing account names stopped before it finished (\(record.reduced) reduced, \(record.left) left, \(record.retries) not checked). Choose Remove account names again to continue."),
+                message: L("Removing account names did not finish (\(record.reduced) reduced, \(record.left) left, \(record.retries) not checked). Choose Remove account names again to continue."),
                 style: .warning)
         case .refused(let refusal):
             return Toast(message: accountNameRefusalText(refusal), style: .warning)
@@ -1340,7 +1340,7 @@ final class WorkspaceStore {
         case .notBoolean:
             L("Nothing was changed: keep_account_names is set to something other than true or false, or a line with it could not be read.")
         case .sharedFolderKeeps:
-            L("Nothing was changed: another workspace that uses this data folder keeps account names, or its config.yaml cannot be read.")
+            L("Nothing was changed: another workspace that uses this data folder keeps account names, or the app could not tell from its config.yaml whether it does.")
         case .storageShared:
             L("Nothing was changed: this workspace is on storage other Macs can reach.")
         }

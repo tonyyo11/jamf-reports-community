@@ -658,6 +658,7 @@ final class LegacyPlistRetireTests: XCTestCase {
         XCTAssertEqual(logged.count, 1)
         XCTAssertTrue(first.hasPrefix("r5-kept-\(label): "), first)
         XCTAssertTrue(first.contains("timed out"), first)
+        XCTAssertTrue(first.contains("the next run that finishes all its work tries again"), first)
     }
 
     /// A run that refused or did not finish a profile keeps the plist and says why, once a day.
@@ -671,6 +672,8 @@ final class LegacyPlistRetireTests: XCTestCase {
         XCTAssertEqual(logged.count, 1)
         XCTAssertTrue(first.hasPrefix("r5-kept-\(label): "), first)
         XCTAssertTrue(first.contains("profile beta did not finish"), first)
+        // The tick retires a plist only after a run that succeeded, whole and unstopped.
+        XCTAssertTrue(first.contains("the next run that finishes all its work tries again"), first)
     }
 
     func testAKeptReasonIsNotLoggedForAPlistTheRetireWouldLeaveAnyway() throws {
@@ -976,6 +979,8 @@ final class LegacyLaunchdLogTests: XCTestCase {
         XCTAssertEqual(logged.count, 1)
         XCTAssertTrue(first.hasPrefix("r6-kept-\(label): "), first)
         XCTAssertFalse(first.contains(logs.path))
+        // The step runs once a local day, so the next sweep today does not try.
+        XCTAssertTrue(first.contains("a sweep on a later day tries again"), first)
     }
 
     /// F7: only a real `<label>` folder, never the ticker's, is a candidate.

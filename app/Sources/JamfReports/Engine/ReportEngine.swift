@@ -4510,8 +4510,8 @@ struct ReportEngine: Sendable {
             return .proceed(
                 CoordinationState(coordinating: true, holdsClaim: true),
                 notes: ["[warn] taking over an expired claim from \(stale.host.display) "
-                    + "(started \(Self.approximateAge(since: stale.startedAt, now: now)), "
-                    + "never released)"]
+                    + "(last written "
+                    + "\(Self.approximateAge(since: stale.startedAt, now: now)))"]
             )
         case .blocked(let live):
             // Advisory only: a human who asked for this run wins, and is told

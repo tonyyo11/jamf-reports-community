@@ -212,6 +212,9 @@ final class SharedWorkspaceCollectGateTests: XCTestCase {
         }
         XCTAssertTrue(state.holdsClaim)
         XCTAssertTrue(notes.contains { $0.contains("expired claim") })
+        // A renewal rewrites the claim's start, so its age is the last write's, not the run's.
+        XCTAssertTrue(notes.contains { $0.contains("(last written ") }, "\(notes)")
+        XCTAssertFalse(notes.contains { $0.contains("never released") }, "\(notes)")
     }
 
     private func writePeerClaim(expiresIn: TimeInterval, startedAgo: TimeInterval = 60) throws {

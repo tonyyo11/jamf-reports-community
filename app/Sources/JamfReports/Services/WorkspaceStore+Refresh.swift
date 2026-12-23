@@ -333,7 +333,7 @@ extension WorkspaceStore {
         }
         isWaitingForScheduledRun = true
         ManualRefreshRequest.post(workspace: workspace ?? profile, full: full)
-        globalStatus = L("Waiting for the automatic collect to finish its current source…")
+        globalStatus = L("Waiting for the run in progress to finish or reach a stopping point…")
         defer {
             isWaitingForScheduledRun = false
             ManualRefreshRequest.clear()
@@ -346,8 +346,8 @@ extension WorkspaceStore {
                     || Self.automaticCollectsRunning.withLock({ $0 > 0 }) else {
                 toast = Toast(
                     message: L("""
-                        The automatic collect stopped for this refresh. It will pick up what \
-                        is left on its next run.
+                        The run that was in progress has ended, so this refresh can start. \
+                        Anything that run did not collect stays due.
                         """),
                     style: .info)
                 return true
@@ -355,8 +355,7 @@ extension WorkspaceStore {
         }
         toast = Toast(
             message: L("""
-                The automatic collect is still on one source. Try again when it finishes; \
-                Run History shows what it is collecting.
+                Another run is still working. Try again when it finishes.
                 """),
             style: .info)
         return false

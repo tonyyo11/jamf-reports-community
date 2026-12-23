@@ -610,6 +610,46 @@
         }
       }
     },
+    " This Mac has no record of a removal here that finished." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " Auf diesem Mac ist kein abgeschlossenes Entfernen für diesen Arbeitsbereich verzeichnet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " Este Mac no tiene constancia de una eliminación terminada aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " Ce Mac n'a aucune trace d'un retrait terminé ici."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " Su questo Mac non risulta alcuna rimozione terminata qui."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " このMacには、ここで完了した削除の記録がありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " Este Mac não tem registro de uma remoção concluída aqui."
+          }
+        }
+      }
+    },
     " with a Platform Gateway profile." : {
       "localizations" : {
         "de" : {
@@ -10435,52 +10475,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Planilha %@. %@"
-          }
-        }
-      }
-    },
-    "%@ started %@ %@ and never released it — usually a Mac that slept or was shut down mid-run. It has expired, so the next run here takes it over automatically." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ hat %@ %@ gestartet und nie freigegeben – meist ein Mac, der mitten im Lauf in den Ruhezustand ging oder ausgeschaltet wurde. Die Sperre ist abgelaufen, daher übernimmt der nächste Lauf hier sie automatisch."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ started %2$@ %3$@ and never released it — usually a Mac that slept or was shut down mid-run. It has expired, so the next run here takes it over automatically."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ empezó %@ %@ y nunca la liberó: normalmente un Mac que entró en reposo o se apagó durante la ejecución. Ha caducado, así que la próxima ejecución aquí la asumirá automáticamente."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ a démarré %@ %@ et n’a jamais libéré le verrou — en général un Mac mis en veille ou éteint en cours d’exécution. Le verrou a expiré ; la prochaine exécution ici le reprendra automatiquement."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ è stato avviato %@ %@ e non è mai stato rilasciato — di solito un Mac andato in stop o spento durante l’esecuzione. È scaduto, quindi la prossima esecuzione qui ne assume automaticamente il controllo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@は%2$@ %3$@に開始され、解放されませんでした — 通常は実行中にスリープまたはシャットダウンしたMacです。有効期限が切れているため、ここでの次回の実行が自動的に引き継ぎます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ iniciou %@ %@ e nunca o liberou — geralmente um Mac que entrou em repouso ou foi desligado durante a execução. Ele expirou, então a próxima execução aqui o assume automaticamente."
           }
         }
       }
@@ -42788,42 +42782,82 @@
         }
       }
     },
-    "Another workspace that uses this data folder keeps account names, or its config.yaml cannot be read, so the pass that removes them from snapshots saved before 2.12 removes nothing here." : {
+    "Another run is still working. Try again when it finishes." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein anderer Arbeitsbereich, der diesen Datenordner verwendet, behält Kontonamen, oder seine config.yaml kann nicht gelesen werden. Der Durchlauf, der sie aus vor 2.12 gespeicherten Snapshots entfernt, entfernt hier daher nichts."
+            "value" : "Ein anderer Lauf ist noch aktiv. Versuchen Sie es erneut, wenn er fertig ist."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otro espacio de trabajo que usa esta carpeta de datos conserva los nombres de cuenta, o su config.yaml no se puede leer, así que el proceso que los elimina de las instantáneas guardadas antes de la versión 2.12 no elimina nada aquí."
+            "value" : "Otra ejecución sigue en curso. Inténtelo de nuevo cuando termine."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un autre espace de travail qui utilise ce dossier de données conserve les noms de compte, ou son config.yaml ne peut pas être lu : le traitement qui les retire des instantanés enregistrés avant la version 2.12 ne retire rien ici."
+            "value" : "Une autre exécution est encore en cours. Réessayez à la fin."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un altro spazio di lavoro che usa questa cartella dati conserva i nomi account, oppure il suo config.yaml non può essere letto, quindi il passaggio che li rimuove dagli snapshot salvati prima della 2.12 qui non rimuove nulla."
+            "value" : "Un’altra esecuzione è ancora in corso. Riprovare al termine."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このデータフォルダを使用する別のワークスペースがアカウント名を保持しているか、その config.yaml を読み取れないため、2.12 より前に保存されたスナップショットからそれらを削除する処理は、ここでは何も削除しません。"
+            "value" : "別の実行がまだ進行中です。完了後にもう一度お試しください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta, ou seu config.yaml não pode ser lido, então o processo que os remove dos snapshots salvos antes da versão 2.12 não remove nada aqui."
+            "value" : "Outra execução ainda está em andamento. Tente novamente quando ela terminar."
+          }
+        }
+      }
+    },
+    "Another workspace that uses this data folder keeps account names, or the app could not tell from its config.yaml whether it does, so the pass that removes them from snapshots saved before 2.12 removes nothing here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein anderer Arbeitsbereich, der diesen Datenordner verwendet, behält Kontonamen, oder die App konnte anhand seiner config.yaml nicht feststellen, ob er das tut. Der Durchlauf, der sie aus vor 2.12 gespeicherten Snapshots entfernt, entfernt hier daher nichts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro espacio de trabajo que usa esta carpeta de datos conserva los nombres de cuenta, o la app no pudo determinar por su config.yaml si lo hace, así que el proceso que los elimina de las instantáneas guardadas antes de la versión 2.12 no elimina nada aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre espace de travail qui utilise ce dossier de données conserve les noms de compte, ou l'app n'a pas pu déterminer d'après son config.yaml si c'est le cas : le traitement qui les retire des instantanés enregistrés avant la version 2.12 ne retire rien ici."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un altro spazio di lavoro che usa questa cartella dati conserva i nomi account, oppure l'app non ha potuto stabilire dal suo config.yaml se lo fa, quindi il passaggio che li rimuove dagli snapshot salvati prima della 2.12 qui non rimuove nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このデータフォルダを使用する別のワークスペースがアカウント名を保持しているか、保持しているかどうかをその config.yaml から判断できなかったため、2.12 より前に保存されたスナップショットからそれらを削除する処理は、ここでは何も削除しません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta, ou o app não conseguiu determinar pelo config.yaml dele se isso ocorre, então o processo que os remove dos snapshots salvos antes da versão 2.12 não remove nada aqui."
           }
         }
       }
@@ -122185,42 +122219,42 @@
         }
       }
     },
-    "Nothing was changed: another workspace that uses this data folder keeps account names, or its config.yaml cannot be read." : {
+    "Nothing was changed: another workspace that uses this data folder keeps account names, or the app could not tell from its config.yaml whether it does." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nichts wurde geändert: Ein anderer Arbeitsbereich, der diesen Datenordner verwendet, behält Kontonamen, oder seine config.yaml kann nicht gelesen werden."
+            "value" : "Nichts wurde geändert: Ein anderer Arbeitsbereich, der diesen Datenordner verwendet, behält Kontonamen, oder die App konnte anhand seiner config.yaml nicht feststellen, ob er das tut."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se cambió nada: otro espacio de trabajo que usa esta carpeta de datos conserva los nombres de cuenta, o su config.yaml no se puede leer."
+            "value" : "No se cambió nada: otro espacio de trabajo que usa esta carpeta de datos conserva los nombres de cuenta, o la app no pudo determinar por su config.yaml si lo hace."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n'a été modifié : un autre espace de travail qui utilise ce dossier de données conserve les noms de compte, ou son config.yaml ne peut pas être lu."
+            "value" : "Rien n'a été modifié : un autre espace de travail qui utilise ce dossier de données conserve les noms de compte, ou l'app n'a pas pu déterminer d'après son config.yaml si c'est le cas."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nulla è stato modificato: un altro spazio di lavoro che usa questa cartella dati conserva i nomi account, oppure il suo config.yaml non può essere letto."
+            "value" : "Nulla è stato modificato: un altro spazio di lavoro che usa questa cartella dati conserva i nomi account, oppure l'app non ha potuto stabilire dal suo config.yaml se lo fa."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "何も変更されませんでした: このデータフォルダを使う別のワークスペースがアカウント名を保持しているか、その config.yaml を読み取れません。"
+            "value" : "何も変更されませんでした: このデータフォルダを使う別のワークスペースがアカウント名を保持しているか、保持しているかどうかをその config.yaml から判断できませんでした。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada foi alterado: outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta, ou seu config.yaml não pode ser lido."
+            "value" : "Nada foi alterado: outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta, ou o app não conseguiu determinar pelo config.yaml dele se isso ocorre."
           }
         }
       }
@@ -141324,48 +141358,48 @@
         }
       }
     },
-    "Removing account names stopped before it finished (%lld reduced, %lld left, %lld not checked). Choose Remove account names again to continue." : {
+    "Removing account names did not finish (%lld reduced, %lld left, %lld not checked). Choose Remove account names again to continue." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Entfernen der Kontonamen wurde vor dem Abschluss beendet (%lld reduziert, %lld offen, %lld nicht geprüft). Wählen Sie erneut „Kontonamen entfernen“, um fortzufahren."
+            "value" : "Das Entfernen der Kontonamen wurde nicht abgeschlossen (%lld reduziert, %lld offen, %lld nicht geprüft). Wählen Sie erneut „Kontonamen entfernen“, um fortzufahren."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Removing account names stopped before it finished (%1$lld reduced, %2$lld left, %3$lld not checked). Choose Remove account names again to continue."
+            "value" : "Removing account names did not finish (%1$lld reduced, %2$lld left, %3$lld not checked). Choose Remove account names again to continue."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La eliminación de nombres de cuenta se detuvo antes de terminar (%lld reducidas, %lld pendientes, %lld sin comprobar). Elija de nuevo Eliminar nombres de cuenta para continuar."
+            "value" : "La eliminación de nombres de cuenta no terminó (%lld reducidas, %lld pendientes, %lld sin comprobar). Elija de nuevo Eliminar nombres de cuenta para continuar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le retrait des noms de compte s'est arrêté avant la fin (%lld réduits, %lld restants, %lld non vérifiés). Choisissez de nouveau Retirer les noms de compte pour continuer."
+            "value" : "Le retrait des noms de compte n'est pas terminé (%lld réduits, %lld restants, %lld non vérifiés). Choisissez de nouveau Retirer les noms de compte pour continuer."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La rimozione dei nomi account si è fermata prima di terminare (%lld ridotti, %lld rimanenti, %lld non verificati). Scegli di nuovo Rimuovi nomi account per continuare."
+            "value" : "La rimozione dei nomi account non è terminata (%lld ridotti, %lld rimanenti, %lld non verificati). Scegli di nuovo Rimuovi nomi account per continuare."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アカウント名の削除は完了前に停止しました（削減 %lld 件、残り %lld 件、未確認 %lld 件）。続行するには、もう一度「アカウント名を削除」を選んでください。"
+            "value" : "アカウント名の削除は完了していません（削減 %lld 件、残り %lld 件、未確認 %lld 件）。続行するには、もう一度「アカウント名を削除」を選んでください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A remoção de nomes de conta parou antes de terminar (%lld reduzidos, %lld restantes, %lld não verificados). Escolha Remover nomes de conta de novo para continuar."
+            "value" : "A remoção de nomes de conta não terminou (%lld reduzidos, %lld restantes, %lld não verificados). Escolha Remover nomes de conta de novo para continuar."
           }
         }
       }
@@ -158377,6 +158411,46 @@
         }
       }
     },
+    "Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not finished; the next collect continues it, or choose Remove account names to finish it now. The removal cannot be undone and does not reach a sync provider's history or a backup." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor 2.12 gespeicherte Snapshots enthielten Kontonamen und Kaufdetails. Der Durchlauf, der sie auf diesem Mac entfernt, ist nicht abgeschlossen; die nächste Erfassung setzt ihn fort, oder wählen Sie „Kontonamen entfernen“, um ihn jetzt abzuschließen. Das Entfernen lässt sich nicht rückgängig machen und erreicht weder den Verlauf eines Synchronisierungsanbieters noch ein Backup."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las instantáneas guardadas antes de la versión 2.12 conservaban nombres de cuenta y detalles de compra. El proceso que los elimina en este Mac no ha terminado; la próxima recopilación lo continúa, o elija Eliminar nombres de cuenta para terminarlo ahora. La eliminación no se puede deshacer y no alcanza el historial de un proveedor de sincronización ni una copia de seguridad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les instantanés enregistrés avant la version 2.12 conservaient les noms de compte et les détails d'achat. Le traitement qui les retire sur ce Mac n'est pas terminé ; la prochaine collecte le poursuit, ou choisissez Retirer les noms de compte pour le terminer maintenant. Ce retrait est irréversible et n'atteint ni l'historique d'un fournisseur de synchronisation ni une sauvegarde."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli snapshot salvati prima della 2.12 contenevano nomi account e dettagli di acquisto. Il passaggio che li rimuove su questo Mac non è terminato; la prossima raccolta lo prosegue, oppure scegli Rimuovi nomi account per completarlo ora. La rimozione non può essere annullata e non raggiunge la cronologia di un provider di sincronizzazione né un backup."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2.12 より前に保存されたスナップショットには、アカウント名と購入情報が残っていました。この Mac でそれらを削除する処理は完了していません。次回の収集で続行されます。今すぐ完了するには「アカウント名を削除」を選んでください。削除は元に戻せず、同期プロバイダの履歴やバックアップには及びません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os snapshots salvos antes da versão 2.12 guardavam nomes de conta e detalhes de compra. O processo que os remove neste Mac não terminou; a próxima coleta o continua, ou escolha Remover nomes de conta para terminá-lo agora. A remoção não pode ser desfeita e não alcança o histórico de um provedor de sincronização nem um backup."
+          }
+        }
+      }
+    },
     "Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not run yet; the next collect runs it, or choose Remove account names to run it now. The removal cannot be undone and does not reach a sync provider's history or a backup." : {
       "localizations" : {
         "de" : {
@@ -165346,86 +165420,6 @@
         }
       }
     },
-    "The automatic collect is still on one source. Try again when it finishes; Run History shows what it is collecting." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die automatische Erfassung arbeitet noch an einer Datenquelle. Versuchen Sie es erneut, wenn sie fertig ist; der Laufverlauf zeigt, was sie gerade erfasst."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La recopilación automática sigue en una fuente de datos. Inténtelo de nuevo cuando termine; Historial de ejecuciones muestra lo que está recopilando."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La collecte automatique traite encore une source de données. Réessayez à la fin ; Historique des exécutions montre ce qu’elle collecte."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La raccolta automatica è ancora su un’origine dati. Riprovare al termine; Cronologia esecuzioni mostra cosa sta raccogliendo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自動収集はまだ1つのデータソースを収集中です。完了後にもう一度お試しください。収集中の内容は実行履歴で確認できます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A coleta automática ainda está em uma fonte de dados. Tente novamente quando ela terminar; o Histórico de execuções mostra o que está sendo coletado."
-          }
-        }
-      }
-    },
-    "The automatic collect stopped for this refresh. It will pick up what is left on its next run." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die automatische Erfassung wurde für diese Aktualisierung angehalten. Den Rest holt sie beim nächsten Lauf nach."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La recopilación automática se detuvo para esta actualización. Recogerá lo que falta en su próxima ejecución."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La collecte automatique s’est arrêtée pour cette actualisation. Elle reprendra le reste à sa prochaine exécution."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La raccolta automatica si è fermata per questo aggiornamento. Riprenderà il resto alla prossima esecuzione."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この更新のために自動収集を停止しました。残りは次回の実行で収集されます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A coleta automática parou para esta atualização. Ela coletará o restante na próxima execução."
-          }
-        }
-      }
-    },
     "The automation folder is a link" : {
       "localizations" : {
         "de" : {
@@ -165622,6 +165616,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "As opções de gráficos foram salvas, mas as configurações do relatório HTML e de exibição não foram: %@"
+          }
+        }
+      }
+    },
+    "The claim %@ holds for %@ was last written %@ and is still there, usually because that Mac slept or was shut down mid-run. It has expired, so the next run here takes it over automatically." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sperre, die %@ für %@ hält, wurde zuletzt %@ geschrieben und ist noch vorhanden, meist weil dieser Mac mitten im Lauf in den Ruhezustand ging oder ausgeschaltet wurde. Sie ist abgelaufen, daher übernimmt der nächste Lauf hier sie automatisch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The claim %1$@ holds for %2$@ was last written %3$@ and is still there, usually because that Mac slept or was shut down mid-run. It has expired, so the next run here takes it over automatically."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El bloqueo que %@ mantiene para %@ se escribió por última vez %@ y sigue ahí, normalmente porque ese Mac entró en reposo o se apagó durante la ejecución. Ha caducado, así que la próxima ejecución aquí lo asumirá automáticamente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le verrou que %@ détient pour %@ a été écrit pour la dernière fois %@ et est toujours là, en général parce que ce Mac a été mis en veille ou éteint en cours d’exécution. Il a expiré ; la prochaine exécution ici le reprendra automatiquement."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il blocco che %@ detiene per %@ è stato scritto l’ultima volta %@ ed è ancora presente, di solito perché quel Mac è andato in stop o è stato spento durante l’esecuzione. È scaduto, quindi la prossima esecuzione qui ne assume automaticamente il controllo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@が%2$@のために保持しているロックは、最後に%3$@に書き込まれ、まだ残っています。通常は、そのMacが実行中にスリープまたはシャットダウンしたためです。有効期限が切れているため、ここでの次回の実行が自動的に引き継ぎます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O bloqueio que %@ mantém para %@ foi gravado pela última vez %@ e ainda está lá, geralmente porque esse Mac entrou em repouso ou foi desligado durante a execução. Ele expirou, então a próxima execução aqui o assume automaticamente."
           }
         }
       }
@@ -168664,6 +168704,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A regra mudou desde estas contagens"
+          }
+        }
+      }
+    },
+    "The run that was in progress has ended, so this refresh can start. Anything that run did not collect stays due." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der laufende Lauf ist beendet, daher kann diese Aktualisierung beginnen. Was er nicht erfasst hat, bleibt fällig."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ejecución que estaba en curso ha terminado, así que esta actualización puede empezar. Lo que esa ejecución no recopiló sigue pendiente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’exécution en cours est terminée, cette actualisation peut donc commencer. Ce qu’elle n’a pas collecté reste à collecter."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’esecuzione che era in corso è terminata, quindi questo aggiornamento può iniziare. Ciò che non ha raccolto resta da raccogliere."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "進行中だった実行が終了したため、この更新を開始できます。その実行で収集されなかったものは、引き続き収集の対象です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A execução que estava em andamento terminou, então esta atualização pode começar. O que ela não coletou continua pendente."
           }
         }
       }
@@ -181837,42 +181917,42 @@
         }
       }
     },
-    "Waiting for the automatic collect to finish its current source…" : {
+    "Waiting for the run in progress to finish or reach a stopping point…" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Warten, bis die automatische Erfassung ihre aktuelle Datenquelle abgeschlossen hat…"
+            "value" : "Warten, bis der laufende Lauf fertig ist oder angehalten werden kann…"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esperando a que la recopilación automática termine su fuente de datos actual…"
+            "value" : "Esperando a que la ejecución en curso termine o llegue a un punto donde pueda detenerse…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En attente de la fin de la source de données en cours de la collecte automatique…"
+            "value" : "En attente que l’exécution en cours se termine ou atteigne un point d’arrêt…"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In attesa che la raccolta automatica termini l’origine dati corrente…"
+            "value" : "In attesa che l’esecuzione in corso termini o raggiunga un punto in cui può fermarsi…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "自動収集が現在のデータソースを終えるのを待っています…"
+            "value" : "進行中の実行が終了するか、停止できる時点に達するのを待っています…"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aguardando a coleta automática concluir a fonte de dados atual…"
+            "value" : "Aguardando a execução em andamento terminar ou chegar a um ponto em que possa parar…"
           }
         }
       }
