@@ -165370,6 +165370,86 @@
         }
       }
     },
+    "The Protect agent files could not be read, so the report was written without them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Dateien zu den Protect-Agenten konnten nicht gelesen werden, daher wurde der Bericht ohne sie erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los archivos de los agentes de Protect no se pudieron leer, así que el informe se generó sin ellos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fichiers des agents Protect sont illisibles : le rapport a été créé sans eux."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I file degli agenti Protect non sono leggibili, quindi il report è stato creato senza di essi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect エージェントのファイルを読み取れなかったため、レポートはそれを除いて作成されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os arquivos dos agentes do Protect não puderam ser lidos, então o relatório foi gerado sem eles."
+          }
+        }
+      }
+    },
+    "The Protect alerts file could not be read, so the report was written without it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Protect-Warnungsdatei konnte nicht gelesen werden, daher wurde der Bericht ohne sie erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo de alertas de Protect no se pudo leer, así que el informe se generó sin él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier des alertes Protect est illisible : le rapport a été créé sans lui."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il file degli avvisi di Protect non è leggibile, quindi il report è stato creato senza di esso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protect のアラートファイルを読み取れなかったため、レポートはそれを除いて作成されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O arquivo de alertas do Protect não pôde ser lido, então o relatório foi gerado sem ele."
+          }
+        }
+      }
+    },
     "The Protect profile may belong to another environment, Protect may be installed on Macs this %@ does not manage, or the two products may report different hardware identifiers." : {
       "localizations" : {
         "de" : {
