@@ -110,6 +110,7 @@ final class PartialSnapshotTests: XCTestCase {
             config: try config(), dataDir: dataDir, workbook: book)
         try core.writeEACoverage()
         try core.writeMSCPCompliance()
+        BoundedFile.resetSizeRefusals()
         let eaSheets = try XCTUnwrap(
             EASheets.load(config: try config(), workbook: book, dataDir: dataDir))
         let written = eaSheets.writeAll(sheets: SheetsConfig())
@@ -210,6 +211,34 @@ final class PartialSnapshotTests: XCTestCase {
         XCTAssertTrue(
             texts("Charts", in: book).contains { $0.contains(Self.cutNote) },
             "\(texts("Charts", in: book))")
+    }
+
+    func testTheComplianceTrendTabSaysADayIsFromACutOffFile() throws {
+        let book = Workbook()
+        try CoreDashboard(config: try config(), dataDir: dataDir, workbook: book)
+            .writeComplianceTrend()
+        XCTAssertTrue(
+            texts("Compliance Trend", in: book).contains { $0.contains("from a cut-off file") },
+            "\(texts("Compliance Trend", in: book))")
+    }
+
+    /// The day's summary was recorded from a whole file; a later cut-off one does not replace it.
+    func testACutOffFileDoesNotReplaceAWholeDaysSummaryPoint() throws {
+        let baseline = try XCTUnwrap(config().compliance?.resolvedBaselines.first)
+        let bands = #""pass":3,"low":0,"medLow":0,"medium":0,"high":0,"noData":0"#
+        let summary = try SummaryJSONParser.decode(Data(
+            (#"{"date":"2026-12-20","totalDevices":3,"source":"jamf-cli","mscpBands":{""#
+                + baseline.name + #"":{"# + bands + "}}}").utf8))
+        let point = try XCTUnwrap(MSCPChartDataBuilder.buildSeries(
+            baseline: baseline, dataDir: dataDir, summaries: [summary]).first)
+        XCTAssertEqual(point.counts.pass, 3)
+        XCTAssertFalse(point.isSalvaged)
+    }
+
+    func testAResetForgetsTheCutOffRead() {
+        BoundedFile.notePartialRead(kind: "ea-results", rows: 6)
+        BoundedFile.resetSizeRefusals()
+        XCTAssertEqual(BoundedFile.allPartialReads.map(\.kind), [])
     }
 
     func testTheRunEndRaisesAReadInPartItem() {

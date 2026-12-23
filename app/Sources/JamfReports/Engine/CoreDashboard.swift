@@ -4780,9 +4780,12 @@ struct CoreDashboard: Sendable {
 
         let ws = workbook.addSheet("Compliance Trend")
         let ts = ISO8601Time.string(now)
+        // As the Charts tab's footnote: a salvaged day counts only the rows before the cut.
+        let cutOff = points.contains(where: \.isSalvaged)
+            ? "; some days are from a cut-off file and count only the rows read" : ""
         var row = ws.writeSheetHeader(
             title: t("Compliance Trend — \(primary.name)"),
-            subtitle: "Generated: \(ts)", ncols: 7
+            subtitle: "Generated: \(ts)\(cutOff)", ncols: 7
         )
         ws.setColumnWidth(0, 0, 14)
         ws.setColumnWidth(1, 6, 12)
