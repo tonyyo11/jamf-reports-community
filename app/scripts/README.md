@@ -183,15 +183,20 @@ adds the written notes and the signed `.pkg` and `.dmg` and publishes the draft.
 
 The `SHA256SUMS` that CI attaches has only the zip's line. Add the installers' lines before
 publishing, from the folder that holds the signed files (a beta's names carry
-`-beta<build>`; leave out the `.pkg` if none was built). The command keeps the zip's line and
-replaces any installer lines, so it can be run again after a rebuild, and it uploads nothing if
-a step before the upload fails:
+`-beta<build>`). `files` names only the installers this run uploads: the command replaces their
+lines and keeps every other, so it can be run again after a rebuild, and it uploads nothing if
+a step before the upload fails.
+
+`release.sh` builds a `.dmg` and no `.pkg`. With no new `.pkg`, take it out of `files`; the line
+of a `.pkg` already on the release then stays. If that `.pkg` is from an earlier build than the
+new `.dmg`, build it again or delete it from the release.
 
 ```bash
+files=(JamfReports-X.Y.Z.dmg JamfReports-X.Y.Z.pkg) &&
 gh release download vX.Y.Z --pattern SHA256SUMS --clobber &&
-{ grep '\.zip$' SHA256SUMS && shasum -a 256 JamfReports-X.Y.Z.dmg JamfReports-X.Y.Z.pkg; } > SUMS.new &&
+{ grep -v -F -f <(printf '%s\n' "${files[@]}") SHA256SUMS && shasum -a 256 "${files[@]}"; } > SUMS.new &&
 mv SUMS.new SHA256SUMS &&
-gh release upload vX.Y.Z JamfReports-X.Y.Z.dmg JamfReports-X.Y.Z.pkg SHA256SUMS --clobber
+gh release upload vX.Y.Z "${files[@]}" SHA256SUMS --clobber
 ```
 
 ## Troubleshooting
