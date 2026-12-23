@@ -329,6 +329,60 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         XCTAssertFalse(listed { _ = DiagnosticRedactor().seedFromWorkspace(data) })
     }
 
+    /// A folder the walk cannot open is a gap, and the walk goes on to the snapshots after it.
+    func testAnUnreadableDataFolderIsAGapAndTheWalkGoesOn() throws {
+        try XCTSkipIf(getuid() == 0, "mode 0 does not stop root")
+        let data = root.appendingPathComponent("walk", isDirectory: true)
+        let locked = data.appendingPathComponent("locked", isDirectory: true)
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        // More snapshots than could all come before the locked folder by chance.
+        let devices = (1...8).map { "zzqx lab mac \($0)" }
+        for (index, device) in devices.enumerated() {
+            try Data("[{\"computerName\":\"\(device)\"}]".utf8)
+                .write(to: data.appendingPathComponent("s\(index).json"))
+        }
+        try lock(locked)
+        let redactor = DiagnosticRedactor()
+
+        let wasListed = listed { _ = redactor.seedFromWorkspace(data) }
+
+        XCTAssertFalse(wasListed)
+        XCTAssertEqual(devices.filter { redactor.redactText($0).contains($0) }, [])
+    }
+
+    func testASnapshotThatCannotBeOpenedIsAGap() throws {
+        try XCTSkipIf(getuid() == 0, "mode 0 does not stop root")
+        let data = root.appendingPathComponent("shut", isDirectory: true)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        let file = data.appendingPathComponent("computers.json")
+        try Data("[]".utf8).write(to: file)
+        try lock(file)
+
+        XCTAssertFalse(listed { _ = DiagnosticRedactor().seedFromWorkspace(data) })
+    }
+
+    private func lock(_ url: URL) throws {
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: url.path)
+        }
+    }
+
+    /// The capital is part of the folder's name, not of the match.
+    func testALinkedWorkspaceWithACapitalKeepsItsRunLogs() throws {
+        let elsewhere = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-linked-capital-\(UUID().uuidString)", isDirectory: true)
+        let logs = elsewhere.appendingPathComponent("automation/logs", isDirectory: true)
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: elsewhere) }
+        try FileManager.default.createSymbolicLink(
+            at: root.appendingPathComponent("Acme"), withDestinationURL: elsewhere)
+
+        XCTAssertTrue(RunHistoryService.isLinkedWorkspaceLogsFolder(
+            logs.resolvingSymlinksInPath(), of: "Acme"))
+    }
+
     /// A linked workspace folder lists the path the link leads to, outside the workspaces root;
     /// its log reads like any other, and a linked logs folder inside it still does not.
     func testALinkedWorkspacesLogReads() throws {
