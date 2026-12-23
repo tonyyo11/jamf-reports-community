@@ -49,6 +49,9 @@ table builds through it, so running the table through it nests), takes no lock a
 stderr, as long as it still has the lock open, or the process that took the lock still holds it and
 the nested run descends from it (a process that outlived its slot and closed the lock queues
 again); one in another checkout still queues, so give a nested cross-checkout run a slot to spare.
+`--status` and the nested check ask the lock itself when `lsof` lists nobody (it fails, or a sandbox
+hides the holder): a held lock reads as "held, holder unknown", and a nested run stops with a
+message instead of waiting on its parent. A lock file left on disk holds nothing.
 The slot folder must be the user's own, or the script stops. A command's `--package-path`,
 `--scratch-path` and `--build-path` must be inside the checkout the script runs in, since the lock
 is that checkout's; a temp folder is refused too.
@@ -74,9 +77,10 @@ It exits 0 when every row passed. A row in `JT_KNOWN_RED` states a contract the 
 meet yet and must still fail, and `JT_RED_FAILS` names the assertions it must fail on, one per line:
 a known-red row that fails on anything else (a crash, a missing report) is a failure, and one that
 starts to pass is reported until it comes off the list. A row function that does not exist, a row
-function nothing registers, a row id registered twice, a helper the rows call that does not exist
-and a rows file that does not load stop the run instead of ending as passes (zsh goes on after
-each); any other command a row calls that does not exist fails that row. A `JT_BIN`, `JT_ROOT` or
+function nothing registers, a row id registered twice, a helper the rows call that does not exist, a
+command missing while the files load, a rows file with no rows and one that does not load stop the
+run instead of ending as passes (zsh goes on after each); any other command a row calls that does
+not exist fails that row, also when the row then skips. A `JT_BIN`, `JT_ROOT` or
 `JT_ROWS_FILE` set in the shell is named when the table starts. Each run gets a fresh folder under
 `app/.build/journey-table/` (`--keep` leaves it).
 
