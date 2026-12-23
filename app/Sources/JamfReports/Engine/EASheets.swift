@@ -353,14 +353,16 @@ struct EASheets: Sendable {
                         tabs: tabs, warnings: warnings)
     }
 
-    /// Values that are slash dates a month-first reader drops: a first number over 12 cannot be
-    /// a month. Counts only; the values are read as before.
+    /// Slash dates a month-first reader drops or misreads: a first number over 12 cannot be a
+    /// month, and with a two-digit year the parsers read a year under 100 instead of failing.
+    /// Counts only; the values are read as before.
     static func dayFirstSlashCount(_ entries: [EAEntry]) -> Int {
         let parser = DateParser()
         return entries.reduce(0) { total, entry in
             let text = entry.value.trimmingCharacters(in: .whitespaces)
-            guard let match = text.firstMatch(of: #/^(\d{1,2})/\d{1,2}/\d{2,4}([ T].*)?$/#),
-                  let first = Int(match.1), first > 12, parser.parse(text) == nil
+            guard let match = text.firstMatch(of: #/^(\d{1,2})/\d{1,2}/(\d{2,4})([ T].*)?$/#),
+                  let first = Int(match.1), first > 12,
+                  match.2.count == 2 || parser.parse(text) == nil
             else { return total }
             return total + 1
         }
