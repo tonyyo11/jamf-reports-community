@@ -95,7 +95,9 @@ holder=$!
 # stopped below, and the check waits for its lock instead of a fixed second.
 for _ in {1..20}; do
   out="$(cd "${tmp}/a" && zsh "${SCRIPT}" --slots 1 --status 2>&1)"
-  print -r -- "${out}" | grep -q '^slot-1.lock: held' && break
+  # Settled: one pid on each line (a lock taken a moment ago can still list the helper too).
+  print -r -- "${out}" | grep -qE '^slot-1\.lock: held by pid [0-9]+$' &&
+    print -r -- "${out}" | grep -qE '^checkout a \(this checkout\): held by pid [0-9]+$' && break
   sleep 0.5
 done
 slot_line="$(print -r -- "${out}" | grep '^slot-1.lock:')"
