@@ -46,16 +46,16 @@ New services and business-logic functions should have a corresponding
 `app/scripts/swift-test-slot.zsh` queues a swift build or test on the checkout's lock and one of the
 machine's slots. A run of it inside a command it already started, in the same checkout (the journey
 table builds through it, so running the table through it nests), takes no lock and says so on
-stderr, as long as it still has the lock open, or the process that took the lock still holds it and
-the nested run descends from it (a process that outlived its slot and closed the lock queues
-again); one in another checkout still queues, so give a nested cross-checkout run a slot to spare.
-`--status` says "free", "held by pid N" (which can list waiters too) or "held, holder unknown (lsof
-lists none)", a live holder this run cannot see: when `lsof` lists nobody (it fails, or a sandbox
-hides the holder) the script asks the lock itself, and a nested run in that state stops with a
-message instead of waiting on its parent. There is no stale lock: the kernel drops a lock when every
-process holding it has exited, so a lock file left on disk holds nothing.
-The slot folder (`JRC_SWIFT_SLOT_DIR`) must be an absolute path to a folder of the user's own, or
-the script stops. A command's `--package-path`,
+stderr, as long as it still has the lock open, or it descends from a process that holds it (a
+process that closed the lock, under no holder, queues again); one in another checkout still queues,
+so give a nested cross-checkout run a slot to spare.
+`--status` runs no command, and stops with an error when one follows it. It says "free", "held by
+pid N" (which can list waiters too) or "held, holder unknown (lsof lists none)", a live holder this
+run cannot see: when `lsof` lists nobody (it fails, or a sandbox hides the holder) the script asks
+the lock itself, and a nested run in that state stops with a message instead of waiting on its
+parent. There is no stale lock: the kernel drops a lock when every process holding it has exited, so
+a lock file left on disk holds nothing. The slot folder (`JRC_SWIFT_SLOT_DIR`) must be an absolute
+path to a folder of the user's own, or the script stops. A command's `--package-path`,
 `--scratch-path` and `--build-path`, and a `SWIFTPM_BUILD_DIR` (which SwiftPM takes ahead of
 `--scratch-path`), must be inside the checkout the script runs in, since the lock is that
 checkout's; otherwise the script exits 2, for a temp folder too.
@@ -84,7 +84,9 @@ starts to pass is reported until it comes off the list. A row function that does
 function nothing registers, a row id registered twice, a helper the rows call that does not exist, a
 command missing while the files load, a rows file with no rows and one that does not load stop the
 run instead of ending as passes (zsh goes on after each); any other command a row calls that does
-not exist fails that row, also when the row then skips. A `JT_BIN`, `JT_ROOT` or
+not exist fails that row, also when the row then skips. That covers a command named by a path and a
+file a redirect cannot open, which zsh only reports on stderr: the table reads each load's and row's
+stderr for it, and shows it once the row ends. A row that runs no command fails too. A `JT_BIN`, `JT_ROOT` or
 `JT_ROWS_FILE` set in the shell is named when the table starts. Each run gets a fresh folder under
 `app/.build/journey-table/` (`--keep` leaves it).
 

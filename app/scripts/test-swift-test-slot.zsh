@@ -20,7 +20,7 @@ fi
 tmp="$(mktemp -d)" || exit 1
 trap 'rm -rf "${tmp}"' EXIT
 export JRC_SWIFT_SLOT_DIR="${tmp}/slots"
-unset JRC_SWIFT_SLOTS JRC_SWIFT_SLOT_HELD JRC_SWIFT_SLOT_PID SWIFTPM_BUILD_DIR
+unset JRC_SWIFT_SLOTS JRC_SWIFT_SLOT_HELD SWIFTPM_BUILD_DIR
 
 # Two scratch checkouts: each is a git repo with an app/ folder.
 for r in a b c; do
@@ -60,6 +60,9 @@ expect "--slots abc rejected" 2 "$(slot a --slots abc -- true)"
 expect "--slots 0 --status rejected" 2 "$(slot a --slots 0 --status)"
 expect "JRC_SWIFT_SLOTS=abc --status rejected" 2 "$(JRC_SWIFT_SLOTS=abc slot a --status)"
 expect "no command rejected" 2 "$(slot a --)"
+expect "--status with a command is refused" "2 unrun" \
+  "$(slot a --status -- touch "${tmp}/status-ran") $([[ -e "${tmp}/status-ran" ]] && print ran || print unrun)"
+expect "--status with a bare -- still reports" 0 "$(slot a --status --)"
 
 # --- Missing command: rc 127, names the command, no lock taken ---------------------
 msg="$(cd "${tmp}/c" && JRC_SWIFT_SLOT_DIR="${tmp}/empty" zsh "${SCRIPT}" -- no-such-cmd-xyz 2>&1)"
@@ -105,6 +108,13 @@ msg="$(cd "${tmp}/a" &&
     echo "--build-path=${tmp}/b/app/.build" 2>&1)"
 expect "the refusal names the flag it refused" 1 \
   "$(print -r -- "${msg}" | grep -c '^swift-test-slot: --build-path .* is not in this checkout')"
+
+# A second bare -- belongs to the command, whose own options are held to the rule too.
+expect "a package path after a bare -- is refused too" 2 "$(pkg_run -- --package-path "${tmp}/b/app")"
+# A checkout nested inside this one is another tree with its own lock.
+mkdir -p "${tmp}/a/nested/app"
+git -C "${tmp}/a/nested" init -q
+expect "a checkout inside this one is refused" 2 "$(pkg_run --package-path ../nested/app)"
 
 # SwiftPM takes SWIFTPM_BUILD_DIR ahead of --scratch-path, so it is held to the same rule.
 expect "SWIFTPM_BUILD_DIR into another checkout is refused" 2 \
@@ -183,6 +193,12 @@ closed_rc=$?
 expect "a nested run that closed the lock still runs under its parent" "0 1" \
   "${closed_rc} $(print -r -- "${closed}" | grep -c '^ran-closed$')"
 
+# A run let through on its parent's locks still builds only this checkout.
+outside="$(nested 'zsh "$0" --slots 1 -- echo --package-path ../../b/app; r=$?; exit $r')"
+outside_rc=$?
+expect "a nested run is held to the folder rule" "2 1" \
+  "${outside_rc} $(print -r -- "${outside}" | grep -c 'is not in this checkout')"
+
 # A run in another checkout is not let through on the parent's marker: with that checkout's lock
 # held by someone else it queues behind it (two slots here, so it finishes) and says nothing.
 (cd "${tmp}/b" && zsh "${SCRIPT}" --slots 2 -- sleep 3) &
@@ -210,7 +226,7 @@ expect "a marker without a held lock still runs its command" "0 1" \
 # or joined the lock's queue (the status line lists more than the holder's one pid), and a run that
 # did neither leaves "?" and fails. Sets queued="<ran early> <ran at all> <ran in parent's slot>".
 leftover_run_queues() {
-  local marker_pid="$1" word="$2" holder holder_pid="" early="?" run line out="${tmp}/$2.out"
+  local word=leftover holder holder_pid="" early="?" run line out="${tmp}/leftover.out"
   (cd "${tmp}/a" && zsh "${SCRIPT}" --slots 2 -- sleep 600) &
   holder=$!
   for _ in {1..60}; do
@@ -219,8 +235,7 @@ leftover_run_queues() {
     [[ -n "${holder_pid}" ]] && break
     sleep 0.5
   done
-  [[ "${marker_pid}" == holder ]] && marker_pid="${holder_pid}"
-  (BOUND=600 JRC_SWIFT_SLOT_HELD="${tmp:A}/a" JRC_SWIFT_SLOT_PID="${marker_pid}" \
+  (BOUND=600 JRC_SWIFT_SLOT_HELD="${tmp:A}/a" \
     bounded a zsh "${SCRIPT}" --slots 2 -- echo "ran-${word}" >"${out}" 2>&1) &
   run=$!
   if [[ -n "${holder_pid}" ]]; then
@@ -237,18 +252,9 @@ leftover_run_queues() {
   queued="${early} $(grep -c "^ran-${word}\$" "${out}") $(grep -c 'running inside the slot its parent holds' "${out}")"
 }
 
-# The pid of a process that does not hold the lock (pid 1 stands for it).
-leftover_run_queues 1 leftover
-expect "a marker whose pid does not hold the lock queues behind the holder" "0 1 0" "${queued}"
-# The pid that does hold the lock, carried by a process outside that pid's tree.
-leftover_run_queues holder unrelated
-expect "a marker with the holder's pid in a process outside its tree queues behind it" "0 1 0" \
-  "${queued}"
-
-# The pid of an ancestor that does not hold the lock (this test shell).
-leftover_run_queues $$ ancestor
-expect "a marker with an ancestor's pid that does not hold the lock queues behind the holder" "0 1 0" \
-  "${queued}"
+# No process above this run holds the lock.
+leftover_run_queues
+expect "a marker under no holder of the lock queues behind the holder" "0 1 0" "${queued}"
 
 # Runs a command under an alarm that kills its whole process group (exit 142), so a nested run that
 # queues behind itself fails a case instead of hanging the test.
@@ -270,6 +276,15 @@ no_ps_rc=$?
 expect "a nested run returns when ps cannot be run" "0 1" \
   "${no_ps_rc} $(print -r -- "${out}" | grep -c '^ran-no-ps$')"
 
+# With the descriptor closed the parent's pid is all there is, and it cannot be traced without ps:
+# the run stops, since queuing could wait on its own parent.
+out="$(PATH="${tmp}/no-ps:${PATH}" \
+  nested 'zsh "$0" --slots 1 -- echo ran-unknown 8>&- 9>&-; r=$?; exit $r')"
+unknown_rc=$?
+expect "a nested run that cannot read the process list stops" "2 0 1" \
+  "${unknown_rc} $(print -r -- "${out}" | grep -c '^ran-unknown$') $(
+    print -r -- "${out}" | grep -c 'ps failed')"
+
 # A process that outlives the slot's command but kept its lock descriptor still holds the checkout
 # lock, so a slot run it starts must not queue behind itself. Its parent pid no longer leads to the
 # holder.
@@ -285,6 +300,20 @@ for _ in {1..120}; do grep -q '^done ' "${orphan_out}" 2>/dev/null && break; sle
 expect "a leftover that still holds the lock is not queued behind itself" "done 0 1" \
   "$(grep '^done ' "${orphan_out}") $(grep -c '^ran-orphan$' "${orphan_out}")"
 
+# The slot's command has exited, a process it left holds the lock, and that process starts a run
+# with both descriptors closed. The run descends from the holder, so queuing would never end.
+cat >"${tmp}/survivor.zsh" <<'EOF'
+sleep 1
+perl "$2" zsh "$1" --slots 1 -- echo ran-survivor 8>&- 9>&-
+echo "done $?"
+EOF
+survivor_out="${tmp}/survivor.out"
+(cd "${tmp}/a" && zsh "${SCRIPT}" --slots 1 -- /bin/sh -c 'zsh "$0" "$1" "$2" >"$3" 2>&1 &' \
+  "${tmp}/survivor.zsh" "${SCRIPT}" "${tmp}/alarmed.pl" "${survivor_out}")
+for _ in {1..120}; do grep -q '^done ' "${survivor_out}" 2>/dev/null && break; sleep 0.5; done
+expect "a run under a surviving lock holder is not queued behind it" "done 0 1" \
+  "$(grep '^done ' "${survivor_out}") $(grep -c '^ran-survivor$' "${survivor_out}")"
+
 # `lsof` lists nobody when it fails, and in a sandbox leaves other programs' processes out. A held
 # lock must then not read as free: a nested run that closed the descriptor stops instead of queuing
 # behind its own parent.
@@ -297,7 +326,7 @@ blind_rc=$?
 expect "a nested run that cannot see the holder stops instead of waiting" "2 0 1" \
   "${blind_rc} $(print -r -- "${out}" | grep -c '^ran-blind$') $(
     print -r -- "${out}" | grep -c 'lsof lists no holder')"
-free="$(PATH="${tmp}/no-lsof:${PATH}" JRC_SWIFT_SLOT_HELD="${tmp:A}/a" JRC_SWIFT_SLOT_PID=1 \
+free="$(PATH="${tmp}/no-lsof:${PATH}" JRC_SWIFT_SLOT_HELD="${tmp:A}/a" \
   bounded a zsh "${SCRIPT}" --slots 1 -- echo ran-free)"
 free_rc=$?
 expect "a lock that is free is taken as usual when lsof lists nobody" "0 1" \

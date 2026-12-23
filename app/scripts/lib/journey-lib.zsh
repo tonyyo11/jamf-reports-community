@@ -92,6 +92,8 @@ jt_stage_base() {
 # background item and find no installed jamf-cli (WorkspaceRootStore.isIsolatedTestRun).
 jt_run() {
   RC=0
+  # With no folder the isolation variable would be empty, so the binary is not run.
+  [[ -n "${ROW_ROOT}" ]] || { jt_fail "a command before jt_new: it has no workspace"; RC=1; return }
   ROW_RUNS=$((ROW_RUNS + 1))
   ROW_LOG="${ROW_ROOT}/out-${ROW_RUNS}.log"
   /usr/bin/env -i PATH=/usr/bin:/bin HOME="${ROW_ROOT}/home" CFFIXED_USER_HOME="${ROW_ROOT}/home" \
