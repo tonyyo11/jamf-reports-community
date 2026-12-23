@@ -1038,7 +1038,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         }
         switch read(profile: profile, appSupport: appSupport) {
         case .absent:
-            // Nil: another process pinned first; its pin stands and this look is judged against it.
+            // Nil: a pin is on disk now, and this look is judged against it.
             return firstLook(
                 current: current, workspace: workspace, profile: profile, appSupport: appSupport,
                 persist: persist, origin: origin)
@@ -1101,7 +1101,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
 
     /// `check` for a workspace this Mac holds no pin for. The first pin is the first sight of
     /// this process: one an earlier look could not save is the one saved and compared here, so a
-    /// change made since reads as a change. Nil when another process saved a pin first.
+    /// change made since reads as a change. Nil when a pin is on disk now to judge against:
+    /// that one, or one another process saved first.
     private static func firstLook(
         current: SharedConfigPin, workspace: URL, profile: String, appSupport: URL,
         persist: Bool, origin: FirstSightOrigin?
@@ -1134,13 +1135,13 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 remember(first, why: why, profile: profile, appSupport: appSupport)
                 return notSaved(why)
             }
+            // The pin saved is the earlier look's: this one is judged against it as any pin is.
+            if earlier != nil { return nil }
         } else if let earlier {
             return notSaved(earlier.why)
         }
         return Check(workspace: workspace, pinned: first,
-                     drifts: unconfirmedDrifts(
-                        pin: first, current: current,
-                        among: diff(pinned: first, current: current)),
+                     drifts: unconfirmedDrifts(pin: first, current: current, among: []),
                      review: reviewEntries(pin: first, current: current))
     }
 
