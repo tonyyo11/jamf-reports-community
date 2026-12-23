@@ -202,7 +202,7 @@ struct FailureCause: Codable, Equatable, Sendable {
     /// from jamf-cli 1.40.0; "x509:" is Go's certificate error, pinned by the captures in
     /// `RejectedSignInPrecedenceTests` and `BackupRetryTests`. jamf-cli says "token exchange
     /// request failed" only when no HTTP answer came back (auth.go; a refusal says "token
-    /// exchange failed"), and Protect's SDK "requesting token:" for the same (client.go).
+    /// exchange failed"), and Protect's SDK "requesting token:" for the same (auth.go).
     static let unreachableServerMarkers = [
         "dial tcp", "no such host", "connection refused", "network is unreachable",
         "no route to host", "TLS handshake timeout", "x509:", "token exchange request failed",
@@ -231,6 +231,7 @@ struct FailureCause: Codable, Equatable, Sendable {
         let lower = text.lowercased()
         return lower.contains("invalid client") || lower.contains("invalid_client")
             || lower.contains(/\b(http|status)[ :]*401\b/)
+            || lower.contains("cannot fetch token: 401")  // x/oauth2's, with no code
     }
 
     /// `exit`, or 1 when exit 3 came from a server that could not be reached: jamf-cli also

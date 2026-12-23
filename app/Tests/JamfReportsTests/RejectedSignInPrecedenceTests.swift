@@ -97,7 +97,7 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
         }
     }
 
-    /// Built from jamfprotect-go-sdk 0.4.0's format strings, not captured: no answer came back.
+    /// Built from jamfprotect-go-sdk 0.12.0's format strings, not captured: no answer came back.
     func testAProtectTokenRequestWithNoAnswerIsAnOutage() {
         let said = ConnectionSignals().reading(
             "Error: jamfprotect: authentication failed: requesting token: Post "
@@ -112,6 +112,8 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
         for line in [
             "Error: invalid client credentials", #"Error: {"error":"invalid_client"}"#,
             "Error: authentication failed (HTTP 401)", "Error: request failed: status 401",
+            // x/oauth2 0.38.0's format string, which the Platform SDK returns; not captured.
+            "Error: oauth2: cannot fetch token: 401 Unauthorized",
         ] {
             XCTAssertTrue(ConnectionSignals().reading(line).rejectedSignIn, line)
         }
