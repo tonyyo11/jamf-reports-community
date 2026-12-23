@@ -161,6 +161,28 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         XCTAssertEqual(facts.first { $0.label == "Error" }?.value, "peerteam said no")
     }
 
+    /// The default folder that is there and cannot be listed may hold workspaces: unlike one not
+    /// made yet, it is a gap and the card says so.
+    func testADefaultWorkspacesFolderThatCannotBeListedIsAGap() throws {
+        try XCTSkipIf(getuid() == 0, "mode 0 does not stop root")
+        let other = ProfileService.defaultSearchRoot
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: other.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: other.path)
+            try? FileManager.default.removeItem(at: other)
+        }
+
+        XCTAssertFalse(listed { _ = LogRedactor.localWorkspaceNameForms() })
+        let facts = failureFacts(
+            detail: .full, profile: "real", mode: .jamfCLIFull,
+            errorDescription: "peerteam said no", scopeIDs: { _ in [] })
+        let error = try XCTUnwrap(facts.first { $0.label == "Error" }?.value)
+        XCTAssertFalse(error.contains("peerteam"), error)
+        XCTAssertTrue(error.contains("could not be read"), error)
+    }
+
     /// A folder someone chose that is missing is one this Mac cannot read, such as an unmounted
     /// share: its names are not nothing.
     func testAChosenWorkspacesFolderThatIsMissingIsAGap() throws {
