@@ -56,6 +56,10 @@ JT_PROFILE=j
 JT_RUN_SECONDS=120
 JT_FIXTURES="${app_dir}/Tests/JamfReportsTests/Fixtures/jamf-cli-data"
 JT_OWN_FIXTURES="${app_dir}/Tests/JourneyTable/fixtures"
+# A variable left in the shell makes the table run something else; say so.
+for var in JT_BIN JT_ROOT JT_ROWS_FILE; do
+  [[ -z "${(P)var:-}" ]] || print -u2 -- "journey-table: ${var} is set in the environment: ${(P)var}"
+done
 JT_BIN="${JT_BIN:-${app_dir}/.build/debug/JamfReports}"
 JT_ROOT="${JT_ROOT:-${app_dir}/.build/journey-table}"
 JT_ROWS_FILE="${JT_ROWS_FILE:-${script_dir}/journey-table/rows.zsh}"
@@ -72,6 +76,14 @@ load_problems=0
 for id in "${JT_ROWS[@]}"; do
   (($+functions[row_${id}])) || { print -u2 "journey-table: row ${id} has no function row_${id}"; load_problems=1 }
 done
+for id in "${(@u)JT_ROWS}"; do
+  ((${#${(@M)JT_ROWS:#${id}}} == 1)) ||
+    { print -u2 "journey-table: row ${id} is registered twice"; load_problems=1 }
+done
+for fn in "${(@)${(@M)${(@ok)functions}:#row_*}}"; do
+  (($JT_ROWS[(Ie)${fn#row_}])) ||
+    { print -u2 "journey-table: ${fn} is defined and no jt_row registers it"; load_problems=1 }
+done
 for id in "${(@k)JT_RED_FAILS}"; do
   [[ -n "${JT_KNOWN_RED[${id}]:-}" ]] ||
     { print -u2 "journey-table: JT_RED_FAILS states failures for ${id}, which is not known red"; load_problems=1 }
@@ -85,6 +97,16 @@ for name in ${(u)${(f)"$(perl -ne 'next if /^\s*#/; print "$&\n" while /\b(?:exp
   (($+functions[${name}])) || { print -u2 "journey-table: ${JT_ROWS_FILE:t} calls ${name}, which does not exist"; load_problems=1 }
 done
 ((load_problems == 0)) || exit 1
+
+# A row that calls a command that does not exist (a misspelt helper with no expect_ or jt_ prefix,
+# which the scan above cannot know) fails instead of printing to stderr and passing. Zsh runs the
+# handler in a forked child, so ROW_FAILS cannot be set there: the name goes to a file the row loop
+# reads.
+command_not_found_handler() {
+  print -u2 -- "journey-table: command not found: ${1}"
+  [[ -d "${JT_ROOT:-}" ]] && print -r -- "${1}" >>"${JT_ROOT}/not-found"
+  return 127
+}
 
 if ((list_only)); then
   for id in "${JT_ROWS[@]}"; do print -r -- "${id}  ${JT_TITLE[${id}]}"; done
@@ -130,6 +152,10 @@ for id in "${JT_ROWS[@]}"; do
   ROW_FAILS=()
   ROW_SKIP=""
   "row_${id}"
+  if [[ -s "${JT_ROOT}/not-found" ]]; then
+    jt_fail "a row called a command that does not exist: ${(j:, :)${(f)"$(<"${JT_ROOT}/not-found")"}}"
+    : >|"${JT_ROOT}/not-found"
+  fi
   # A known-red row states a contract the product does not meet yet (rows.zsh names the finding).
   # It must fail on exactly the assertions JT_RED_FAILS lists: another failure, such as a crash or
   # a missing report, is a FAIL. One that passes is a row to take off the list.
@@ -141,7 +167,7 @@ for id in "${JT_ROWS[@]}"; do
       failed=$((failed + 1))
       failed_ids+=("${id}")
       print "FAIL ${id}  passes now; take it off JT_KNOWN_RED in rows.zsh"
-    elif [[ "${(F)${(o)ROW_FAILS}}" == "${(F)${(o)${(@f)JT_RED_FAILS[${id}]}}}" ]]; then
+    elif [[ "${(F)${(@o)ROW_FAILS}}" == "${(F)${(@of)JT_RED_FAILS[${id}]}}" ]]; then
       xfailed=$((xfailed + 1))
       print "xfail ${id}  ${JT_TITLE[${id}]}"
       print "       known red: ${JT_KNOWN_RED[${id}]}"

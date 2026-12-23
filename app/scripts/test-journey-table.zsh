@@ -174,6 +174,45 @@ row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
 [[ ${rc} == 1 && "${out}" == *"does not honour JRC_TEST_WORKSPACES_ROOT"* && "${out}" != *"pass P"* ]]
 check "a binary that ignores the isolation variable stops the table" $?
 
+# 15. A row id registered twice would run one row's function twice and never the other's.
+table "$(rows dup 'jt_row P "one"
+row_P() { jt_new P; jt_run exit0; expect_exit 0 }
+jt_row P "two"')"
+[[ ${rc} == 1 && "${out}" == *"row P is registered twice"* ]]
+check "a row id registered twice stops the run" $?
+
+# 16. A row function nothing registers never runs, so its assertions are never made.
+table "$(rows unreg 'jt_row P "x"
+row_P() { jt_new P; jt_run exit0; expect_exit 0 }
+row_Q() { jt_new Q; jt_run exit3; expect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"row_Q is defined and no jt_row registers it"* ]]
+check "a row function that is not registered stops the run" $?
+
+# 17. A command that does not exist and has no expect_ or jt_ prefix is not caught at load; it must
+# fail the row instead of printing to stderr and passing.
+table "$(rows notfound 'jt_row P "x"
+row_P() { jt_new P; jt_run exit0; exect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"FAIL P"* && "${out}" == *"exect_exit"* ]]
+check "a row that calls a command that does not exist fails" $?
+
+# 18. A JT_BIN, JT_ROOT or JT_ROWS_FILE left in the shell makes the table run something else, so
+# each is named when it is set.
+table "$(rows ok3 'jt_row P "passes"
+row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
+[[ "${out}" == *"JT_BIN is set in the environment: ${work}/stub"* &&
+  "${out}" == *"JT_ROOT is set in the environment: ${work}/root"* &&
+  "${out}" == *"JT_ROWS_FILE is set in the environment: ${work}/ok3.zsh"* ]]
+check "an override of the binary, the root or the rows file is named" $?
+
+# 19. The stated failures of a known-red row match whatever order the row fails them in.
+table "$(rows redorder 'JT_KNOWN_RED=(P "the finding")
+JT_RED_FAILS=(P "log has no line matching: never printed
+exit 3, expected 0")
+jt_row P "red"
+row_P() { jt_new P; jt_run exit3; expect_exit 0; expect_log "never printed" }')"
+[[ ${rc} == 0 && "${out}" == *"xfail P"* ]]
+check "a known-red row's stated failures match in any order" $?
+
 trash "${work}" 2>/dev/null
 ((failures == 0)) && print "journey table self-test: all cases held" || print "journey table self-test: ${failures} failed"
 ((failures == 0))
