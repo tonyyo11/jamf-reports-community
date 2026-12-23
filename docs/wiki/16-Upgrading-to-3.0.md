@@ -245,7 +245,9 @@ backup is Failed: the files it returned are kept, but it is no restore point. A 
 Protect part falls short beside a stored Jamf Pro backup, or whose Jamf Pro part waits for your
 answer, is Partial. A backup that keeps
 nothing by your own choice is recorded as skipped. A scheduled backup that keeps nothing because
-a choice is still waiting in the app is Partial and posts the failure card. The app keeps the
+Jamf Pro still waits for your choice is Partial and posts the failure card. With Jamf Pro
+backups turned off on that Mac and only the Protect part waiting, no card is posted: **Needs
+attention** lists it. The app keeps the
 newest 10 scheduled backups; on shared storage it deletes only the ones this Mac made. Backups
 can contain secrets, so protect the folder. A workspace with only Jamf Protect has no backup in
 this version.
@@ -305,8 +307,10 @@ it or make sense of it. It is not the same as "not collected yet".
   "Update status could not be read", with the command that collects it again.
 - **Devices** says which inventory could not be read, and why. It does not show an older file in its place.
 - In a report, what comes from that file is left out or marked as not read, and the run log says
-  so. An HTML or PDF report written without a source it could not read ends with exit 7. The
-  Generate sheet and the webhook card name each missing source.
+  so. If an HTML or PDF report made on its own cannot read a source, it is written without it and
+  ends with exit 7. The Generate sheet names each missing source, and so does the webhook card of
+  `jamf-reports html` with `notify.detail: full`. The HTML that `html.with_workbook` writes beside
+  a workbook does not change the run's result or add its sources to either.
 - A data file a report could not read also raises a **Needs attention** item.
 
 To fix it, collect again. If it still happens, check that the data folder holds an ordinary folder
