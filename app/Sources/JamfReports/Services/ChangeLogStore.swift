@@ -43,6 +43,8 @@ enum ChangeLogStoreError: Error, LocalizedError, Equatable {
     /// The `change-log` folder or the workspace's folder in it is a link or not a folder.
     case refused(String)
     case unreadable(month: String, SnapshotReadFailure)
+    /// The month would be larger than the reader takes, so the log could never be read again.
+    case tooLarge(month: String)
     case badDay(String)
     /// The log folder could not be listed, or its mark could not be read (an I/O error, not an
     /// absent or foreign mark).
@@ -56,6 +58,9 @@ enum ChangeLogStoreError: Error, LocalizedError, Equatable {
         case .refused(let name): "change log: \(name) is not a plain folder, so it was not used"
         case .unreadable(let month, let failure):
             "change log: month \(month) could not be read (\(failure.text))"
+        case .tooLarge(let month):
+            "change log: month \(month) would be larger than the app reads, so its new lines were "
+                + "not saved; the old file is kept"
         case .badDay(let day): "change log: \"\(day)\" is not a yyyy-MM-dd day"
         case .folder(let failure):
             "change log: the folder or its mark could not be read (\(failure.text))"
@@ -285,9 +290,11 @@ struct ChangeLogStore: Sendable {
                 try FileManager.default.removeItem(at: url)
             } else {
                 let body = new.map { $0.jsonLine() + Data([UInt8(ascii: "\n")]) }
-                try AtomicInstall.write(
-                    body.reduce(into: Data()) { $0.append($1) }, to: url, mode: 0o600,
-                    sweeping: nil)
+                    .reduce(into: Data()) { $0.append($1) }
+                guard body.count <= monthLimit else {
+                    throw ChangeLogStoreError.tooLarge(month: month)
+                }
+                try AtomicInstall.write(body, to: url, mode: 0o600, sweeping: nil)
             }
             written.append(month)
         }

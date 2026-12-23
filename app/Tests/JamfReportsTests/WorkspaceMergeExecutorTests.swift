@@ -1058,6 +1058,18 @@ extension WorkspaceMergeExecutorTests {
         XCTAssertFalse(fm.fileExists(atPath: outside.path))
     }
 
+    /// A plan the reader would refuse is not written: its merge could never be resumed.
+    func testAPlanThatWouldNotReadBackIsNotWritten() throws {
+        let url = root.appendingPathComponent("plan-\(UUID().uuidString)")
+        XCTAssertThrowsError(
+            try WorkspaceMergeJournal.write(planData: Data(count: 11), to: url, limit: 10)) {
+            XCTAssertTrue($0.localizedDescription.hasSuffix("nothing was changed"))
+        }
+        XCTAssertFalse(fm.fileExists(atPath: url.path))
+        try WorkspaceMergeJournal.write(planData: Data(count: 10), to: url, limit: 10)
+        XCTAssertTrue(fm.fileExists(atPath: url.path))
+    }
+
     func testRetireRefusesAMergedFolderOutsideTheRoot() throws {
         var j = try journal()
         j.done = j.plan.steps.count

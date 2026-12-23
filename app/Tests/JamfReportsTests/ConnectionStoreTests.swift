@@ -242,6 +242,23 @@ final class ConnectionStoreTests: XCTestCase {
         XCTAssertEqual(try copies(of: store), [])
     }
 
+    /// The reader refuses a list past its limit, so one that would pass it is not saved, and
+    /// neither a sound list nor a damaged one is touched.
+    func testConnectionSaveThatWouldNotReadBackIsRefusedAndKeepsTheFile() throws {
+        let store = try store()
+        let huge = connection(
+            String(repeating: "x", count: ScheduleStore.readLimit), profiles: Self.both)
+        for old in ["[]", "{ not json"] {
+            try Data(old.utf8).write(to: store.url)
+            XCTAssertThrowsError(try store.upsert(huge), old) {
+                XCTAssertEqual($0 as? ConnectionStore.WriteFailure, .tooLarge)
+                XCTAssertTrue($0.localizedDescription.hasSuffix("The old list is kept."))
+            }
+            XCTAssertEqual(try String(contentsOf: store.url, encoding: .utf8), old)
+            XCTAssertEqual(try copies(of: store), [])
+        }
+    }
+
     func testConnectionUpsertMovesAProfileToItsNewConnection() throws {
         let store = try store()
         try store.upsert(connection("One", profiles: Self.both))

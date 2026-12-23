@@ -1057,15 +1057,15 @@ final class WorkspaceStore {
     }
 
     /// What a failed reset says. The user's file is put back under its own name only while that
-    /// name is free, in one step that never replaces what is there; the message always says where
-    /// the file is.
+    /// name is free, in one step that never replaces what is there; on a share without that step
+    /// it stays where it is. The message always says where the file is.
     private static func resetFailed(
         _ reason: String, putBack: Bool, config: URL, backupName: String
     ) -> String {
         guard putBack else { return reason }
         let backup = config.deletingLastPathComponent().appendingPathComponent(backupName)
         do {
-            try AtomicInstall.installExclusive(backup, at: config)
+            try AtomicInstall.installExclusive(backup, at: config, strict: true)
             return L("\(reason) Your old config.yaml was put back.")
         } catch let error as POSIXError where error.code == .EEXIST {
             return L("\(reason) A config.yaml is there now, so your old one stays as \(backupName).")

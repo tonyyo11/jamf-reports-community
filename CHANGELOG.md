@@ -998,6 +998,9 @@ versions in this repository map to git tags.
 - OS Updates shows the failing plans and devices of a scan whose totals are zero. When the status summary could not be read, they were hidden behind the card that says so.
 - With `html.with_workbook` on, a run whose HTML report was written without a source it could not read now ends partial and names the source, as `jamf-reports html` does: exit 7, on the Generate sheet, in Run History and on the success card. It ended as a success when the workbook itself was whole.
 - When the background item's own record of when each schedule last ran is damaged, the app now keeps a copy of it and says so once a day in Run History. As before, every schedule that collects then runs once more at the next wake, weekly and monthly ones too.
+- The app no longer saves a connections list, change log month, workspace merge plan or config.yaml that is larger than it can read back. The save is refused, says so, and leaves the old file as it was.
+- A run that sent cards for several hundred expiring credentials at once could leave a record of them too large to read back, so all of them, and any sent before, went out again. The record now keeps the newest 200.
+- When restoring the default config fails on a network share that cannot refuse to replace a file, your old config.yaml stays where it was moved and the message names it. Putting it back there could have replaced a config.yaml another Mac had just written.
 
 ## [2.12.0] - 2026-11-23
 

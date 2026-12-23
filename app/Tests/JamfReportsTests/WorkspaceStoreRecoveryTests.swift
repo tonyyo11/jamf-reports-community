@@ -261,6 +261,21 @@ final class WorkspaceStoreRecoveryTests: XCTestCase {
                     + "config.yaml.broken-") == true, failure ?? "nil")
     }
 
+    /// A share without a rename that never replaces: a look and a rename could put the old file
+    /// over one another Mac just wrote, so it stays where it is and the message names it.
+    func testAResetOnAShareWithoutTheExclusiveRenameLeavesTheOldConfigAside() async throws {
+        let (store, root) = try brokenConfig("share")
+        let failure = await AtomicInstall.$renameExclusive.withValue({ _, _ in ENOTSUP }) {
+            await store.restoreDefaultConfig(reseed: { _ in throw NoSpace() })
+        }
+        XCTAssertEqual(try configFiles(root), ["broken": "{{{{ mine"])
+        let kept = try XCTUnwrap(try FileManager.default.contentsOfDirectory(atPath: root.path)
+            .first { $0.hasPrefix("config.yaml.broken-") })
+        XCTAssertEqual(
+            failure, "The disk is full. Your old config.yaml was moved aside as \(kept) and could "
+                + "not be put back.")
+    }
+
     /// Another Mac's config.yaml lands before the default is written: it is kept as it is, and
     /// the toast says that, never that the default was restored.
     func testAResetThatFindsAnotherConfigSaysItWasKept() async throws {

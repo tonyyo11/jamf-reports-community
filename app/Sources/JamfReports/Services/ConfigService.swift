@@ -331,6 +331,8 @@ enum ConfigService {
         case credentialKey(String)
         case invalidTopLevel
         case changedOnDisk
+        /// The new text is over `ConfigLoader.maxConfigBytes`, so no read would take it back.
+        case tooLarge
         /// The file does not load (`ConfigLoader.screenText` of why), so a block built from a
         /// read that fell back to defaults would overwrite the real values.
         case doesNotLoad(String)
@@ -390,6 +392,8 @@ enum ConfigService {
             case .credentialKey(let key): L("Refusing to load credential-shaped key: \(key)")
             case .invalidTopLevel: L("config.yaml must contain a top-level mapping.")
             case .changedOnDisk: L("config.yaml changed on disk since this screen loaded it.")
+            case .tooLarge:
+                L("config.yaml would be larger than the app reads, so nothing was saved. The file is as it was.")
             case .doesNotLoad(let detail):
                 L("config.yaml does not load, so nothing was saved: \(detail)")
             case .notASettingsBlock(let key):
@@ -716,6 +720,7 @@ enum ConfigService {
     /// Replaces the file at `url` with `encoded` through a staged file beside it (keeping the
     /// mode of the file it replaces), and returns the stamp of what was written.
     private static func replace(_ url: URL, with encoded: String) throws -> ConfigFileStamp {
+        guard encoded.utf8.count <= ConfigLoader.maxConfigBytes else { throw ConfigError.tooLarge }
         try AtomicInstall.write(Data(encoded.utf8), to: url)
         var stamp = ConfigFileStamp.of(url)
         stamp.digest = ConfigFileStamp.digest(encoded)

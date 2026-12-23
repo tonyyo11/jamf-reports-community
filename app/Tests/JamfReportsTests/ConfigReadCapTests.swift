@@ -50,6 +50,34 @@ final class ConfigReadCapTests: XCTestCase {
         XCTAssertEqual(try ConfigLoader.readText(at: url).utf8.count, cap)
     }
 
+    /// A save whose text no read would take back is refused, and the file stays as it was. A file
+    /// already past the cap (typed by hand) is refused by the read a save starts with.
+    func testASaveOverTheCapIsRefusedAndKeepsTheFile() throws {
+        let folder = root.appendingPathComponent("capped", isDirectory: true)
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("config.yaml")
+        let old = Data("jamf_cli:\n  profile: capped\n".utf8)
+        try old.write(to: url)
+        func save(_ length: Int) throws {
+            let url = YAMLCodec.YAMLValue.scalar(.string(String(repeating: "x", count: length)))
+            _ = try ConfigService.saveBlock(key: "notify", profile: "capped", workspaceRoot: root) {
+                $0.set("notify", value: .mapping(.init(entries: [.init(key: "url", value: url)])))
+            }
+        }
+        XCTAssertThrowsError(try save(cap)) {
+            guard case ConfigService.ConfigError.tooLarge = $0 else { return XCTFail("\($0)") }
+            XCTAssertTrue($0.localizedDescription.hasSuffix("The file is as it was."))
+        }
+        XCTAssertEqual(try Data(contentsOf: url), old)
+
+        let typed = Data("# ".utf8) + Data(repeating: UInt8(ascii: "x"), count: cap)
+        try typed.write(to: url)
+        XCTAssertThrowsError(try save(1)) {
+            guard case ConfigLoader.LoadError.fileTooLarge = $0 else { return XCTFail("\($0)") }
+        }
+        XCTAssertEqual(try Data(contentsOf: url), typed)
+    }
+
     func testReadTextRejectsBytesThatAreNotUTF8() throws {
         let url = root.appendingPathComponent("bad.yaml")
         try Data([0xFF, 0xFE, 0xFA]).write(to: url)

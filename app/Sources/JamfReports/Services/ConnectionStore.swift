@@ -20,6 +20,8 @@ struct ConnectionStore: Sendable {
         case notReplaced
         /// A change to a record the file may hold, while the file could not be read.
         case unreadable
+        /// The list would be larger than the reader takes, so every later read would refuse it.
+        case tooLarge
 
         var errorDescription: String? {
             switch self {
@@ -31,6 +33,11 @@ struct ConnectionStore: Sendable {
                     """)
             case .unreadable:
                 L("The list of connections on this Mac could not be read, so it was not changed.")
+            case .tooLarge:
+                L("""
+                    The list of connections on this Mac would be larger than the app reads, so \
+                    the change was not saved. The old list is kept.
+                    """)
             }
         }
     }
@@ -93,6 +100,7 @@ struct ConnectionStore: Sendable {
 
     private func commit(_ connections: [Connection], replacing invalid: Data?) throws {
         let data = try Self.encoder.encode(connections)
+        guard data.count <= ScheduleStore.readLimit else { throw WriteFailure.tooLarge }
         let copy = try invalid.map { try copyAside($0) }
         do { try data.write(to: url, options: .atomic) } catch {
             if let copy { AtomicInstall.discardCopy(copy, of: url) }

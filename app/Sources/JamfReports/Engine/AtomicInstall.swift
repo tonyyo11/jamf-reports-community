@@ -37,13 +37,20 @@ enum AtomicInstall {
         throw POSIXError(POSIXErrorCode(rawValue: lastError) ?? .EIO)
     }
 
+    /// The rename that never replaces: 0 or its error. A test stands in for a volume without it.
+    @TaskLocal static var renameExclusive: @Sendable (String, String) -> Int32 = {
+        renamex_np($0, $1, UInt32(RENAME_EXCL)) == 0 ? 0 : errno
+    }
+
     /// Puts `staged` at `final` only when nothing is there: `renamex_np` with `RENAME_EXCL`. An
     /// entry at `final` (a link included) throws `EEXIST` and is left as it is; `staged` is the
-    /// caller's to discard. On a volume without the flag, a rename after an `lstat` check.
-    static func installExclusive(_ staged: URL, at final: URL) throws {
-        if renamex_np(staged.path, final.path, UInt32(RENAME_EXCL)) == 0 { return }
-        let error = errno
-        guard error == ENOTSUP || error == EINVAL else {
+    /// caller's to discard. On a volume without the flag, a rename after an `lstat` check, which
+    /// another Mac's file can land between; `strict` throws there instead, for a caller that can
+    /// leave `staged` where it is and say so.
+    static func installExclusive(_ staged: URL, at final: URL, strict: Bool = false) throws {
+        let error = renameExclusive(staged.path, final.path)
+        if error == 0 { return }
+        guard !strict, error == ENOTSUP || error == EINVAL else {
             throw POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO)
         }
         // shortcut: the check and the rename are two calls on such a volume (SMB, NFS shares).

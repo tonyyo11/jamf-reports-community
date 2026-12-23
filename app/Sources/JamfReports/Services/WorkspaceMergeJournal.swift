@@ -194,9 +194,17 @@ struct WorkspaceMergeJournal: Equatable, Sendable {
         return try encoder.encode(plan)
     }
 
+    /// A plan the reader would refuse: an interrupted merge could then never be resumed.
+    struct PlanTooLarge: LocalizedError {
+        var errorDescription: String? {
+            "the list of files to merge is larger than the app reads; nothing was changed"
+        }
+    }
+
     /// Writes the plan file and returns the SHA-256 the journal names.
     @discardableResult
-    static func write(planData: Data, to url: URL) throws -> String {
+    static func write(planData: Data, to url: URL, limit: Int = planLimit) throws -> String {
+        guard planData.count <= limit else { throw PlanTooLarge() }
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700])
