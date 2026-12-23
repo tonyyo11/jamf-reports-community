@@ -14,12 +14,13 @@ final class EADayFirstDateWarnTests: XCTestCase {
         func count(_ values: [String]) -> Int {
             EASheets.dayFirstSlashCount(entries(values))
         }
-        for value in ["13/02/2026", "31/01/2026 10:30", "25/12/26", "13/01/26 10:30"] {
+        for value in ["13/02/2026", "31/01/2026 10:30"] {
             XCTAssertEqual(count([value]), 1, value)
         }
         XCTAssertEqual(count(["2026-02-13", "2026-02-13T10:00:00Z", "2026-02-13 10:00:00"]), 0,
                        "an ISO file says nothing about order")
         XCTAssertEqual(count(["12/25/2026", "01/31/2026"]), 0, "month-first dates read")
+        XCTAssertEqual(count(["25/12/26", "13/01/26 10:30"]), 0, "the short-year warning's")
         XCTAssertEqual(count(["12/40/2026"]), 0, "a first number of 12 or less could be a month")
         XCTAssertEqual(count(["02/03/2026", "04/05/2026"]), 0,
                        "a date that reads either way gives no sign")

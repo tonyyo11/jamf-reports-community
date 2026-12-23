@@ -8023,46 +8023,6 @@
         }
       }
     },
-    "%@ is not a yyyy-MM-dd date. The report never marks this exception expired." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ist kein Datum im Format yyyy-MM-dd. Der Bericht markiert diese Ausnahme nie als abgelaufen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ no es una fecha en formato yyyy-MM-dd. El informe nunca marca esta excepción como caducada."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ n’est pas une date au format yyyy-MM-dd. Le rapport ne marque jamais cette exception comme expirée."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ non è una data nel formato yyyy-MM-dd. Il report non contrassegna mai questa eccezione come scaduta."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ は yyyy-MM-dd 形式の日付ではありません。レポートはこの例外を期限切れとして扱いません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ não é uma data no formato yyyy-MM-dd. O relatório nunca marca esta exceção como expirada."
-          }
-        }
-      }
-    },
     "%@ is not an admin hygiene source, so it turns nothing on." : {
       "localizations" : {
         "de" : {
@@ -78021,6 +77981,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Títulos exatos, com distinção entre maiúsculas e minúsculas. Vazio coleta todos os benchmarks."
+          }
+        }
+      }
+    },
+    "Exception %@: %@ is not a yyyy-MM-dd date. The report marks this exception not valid." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausnahme %1$@: %2$@ ist kein Datum im Format yyyy-MM-dd. Der Bericht markiert diese Ausnahme als ungültig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Exception %1$@: %2$@ is not a yyyy-MM-dd date. The report marks this exception not valid."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excepción %1$@: %2$@ no es una fecha en formato yyyy-MM-dd. El informe marca esta excepción como no válida."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exception %1$@ : %2$@ n’est pas une date au format yyyy-MM-dd. Le rapport marque cette exception comme non valide."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eccezione %1$@: %2$@ non è una data nel formato yyyy-MM-dd. Il report contrassegna questa eccezione come non valida."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例外 %1$@: %2$@ は yyyy-MM-dd 形式の日付ではありません。レポートはこの例外を無効と表示します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exceção %1$@: %2$@ não é uma data no formato yyyy-MM-dd. O relatório marca esta exceção como inválida."
           }
         }
       }

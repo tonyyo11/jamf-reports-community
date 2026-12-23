@@ -239,7 +239,9 @@ struct EASheetWriter: Sendable {
                 else if days <= warnDays { fmt = .yellow; status = "Expiring (\(days)d)" }
                 else { fmt = .cell; status = "OK" }
             } else {
-                fmt = .cell; status = "Unknown"
+                // A short year is left blank, so a Status filter counts it as nothing.
+                fmt = .cell
+                status = DeviceInventoryService.hasShortYear(rawDate) ? "" : "Unknown"
             }
             ws.write(entry.device, row: row, col: 0, format: fmt)
             ws.write(entry.serial, row: row, col: 1, format: fmt)
@@ -339,30 +341,39 @@ struct EASheets: Sendable {
             warnings.append((ea, why))
         }
         for (ea, entries) in tabs where ea.type == .date {
-            let count = dayFirstSlashCount(entries)
-            guard count > 0 else { continue }
             // The name never sits before a colon: a log line holding "error:" reads as a failed run.
-            let msg = "[warn] date field '\(ConfigSchema.displayText(ea.name))' has \(count) "
-                + "value(s) that look day-first (a first number over 12), but slash dates are read "
-                + "month-first, so dates in this field that did read may be a different day "
-                + "than the Mac means"
-            AppLogger.report.warning("\(msg, privacy: .private)")
-            onLine?(.init(timestamp: Date(), level: .warn, text: msg))
+            let name = ConfigSchema.displayText(ea.name)
+            var messages: [String] = []
+            let short = entries.filter { DeviceInventoryService.hasShortYear($0.value) }.count
+            if short > 0 {
+                messages.append(short == 1
+                    ? "[warn] 1 date in '\(name)' has a two-digit year and was not read"
+                    : "[warn] \(short) dates in '\(name)' have a two-digit year and were not read")
+            }
+            let dayFirst = dayFirstSlashCount(entries)
+            if dayFirst > 0 {
+                messages.append("[warn] date field '\(name)' has \(dayFirst) "
+                    + "value(s) that look day-first (a first number over 12), but slash dates are "
+                    + "read month-first, so dates in this field that did read may be a different "
+                    + "day than the Mac means")
+            }
+            for msg in messages {
+                AppLogger.report.warning("\(msg, privacy: .private)")
+                onLine?(.init(timestamp: Date(), level: .warn, text: msg))
+            }
         }
         return EASheets(config: config, workbook: workbook, now: now,
                         tabs: tabs, warnings: warnings)
     }
 
-    /// Slash dates a month-first reader drops or misreads: a first number over 12 cannot be a
-    /// month, and with a two-digit year the parsers read a year under 100 instead of failing.
-    /// Counts only; the values are read as before.
+    /// Values that are slash dates a month-first reader drops: a first number over 12 cannot be
+    /// a month. A short year has its own warning. Counts only; the values are read as before.
     static func dayFirstSlashCount(_ entries: [EAEntry]) -> Int {
         let parser = DateParser()
         return entries.reduce(0) { total, entry in
             let text = entry.value.trimmingCharacters(in: .whitespaces)
-            guard let match = text.firstMatch(of: #/^(\d{1,2})/\d{1,2}/(\d{2,4})([ T].*)?$/#),
-                  let first = Int(match.1), first > 12,
-                  match.2.count == 2 || parser.parse(text) == nil
+            guard let match = text.firstMatch(of: #/^(\d{1,2})/\d{1,2}/\d{4}([ T].*)?$/#),
+                  let first = Int(match.1), first > 12, parser.parse(text) == nil
             else { return total }
             return total + 1
         }

@@ -343,6 +343,7 @@ versions in this repository map to git tags.
 - A list inside a sentence (the stale rule's "check-in, inventory update or contact", the shared-config dialog's held and reviewed settings, the Overview's "Not shown for" line) is joined with the app's language's own separator and last word, so Japanese reads "A、B、またはC". English reads as before, except that the dialog and the Overview line now say "and" before the last item.
 - The order of rows in a report no longer depends on the Mac's region: the patch velocity, fleet drift, security agent and security gap lists sort names the same way on every Mac, so two Macs writing the same report produce the same rows in the same order. A Mac set to the US region sees no change.
 - A date custom EA whose values look day-first ("13/02/2026") now gets one warning in the run log naming the field: the app reads slash dates month-first, so such values are dropped and others may be read as a different day. Nothing in the reports changes.
+- An exception whose `expires_date` cannot be read, for example "26-12-31" or "12/31/2026", is now marked "Not valid" in the HTML report instead of looking in force, and Config Doctor names the exception and the date. Write it as yyyy-MM-dd.
 
 ### Removed
 
@@ -955,6 +956,7 @@ versions in this repository map to git tags.
 - Leaving demo mode now says when the demo's schedules could not be removed from the schedule list, where it said they were removed. It tries again the next time you leave demo mode.
 - When Config's reset to the default file cannot write the default, your old `config.yaml` goes back to its place, and the message says so. Before, the workspace was left with no `config.yaml` and the old file under another name. When another Mac put a `config.yaml` there first, the reset keeps it and says so, where it said the default was restored.
 - A list of Jamf Platform API connections (`connections.json`) that cannot be read is no longer moved away when a screen reads it. The Connection card in Data Sources says the list could not be read, where it said the profile was in no connection. Starting a connection keeps a copy of the old list first; when no copy can be made, nothing is changed and the message says so. Add environments registers nothing while the list cannot be read, and updating credentials leaves the list as it is. A link whose file is missing counts as a list that cannot be read, for `schedules.json` too. Start over in setup, and adding an environment, now say when a connection record could not be changed because the list could not be read. A diagnostic bundle notes that some IDs and server names may then not be hidden.
+- A date written with a two-digit year, such as "13/01/26" or "13-Jan-26", is no longer read as the year 13 or 26. No century is guessed; write four-digit years. In the workbook's custom date fields a numeric one keeps the text as typed, leaves "Days Until" and "Status" blank and is counted in the run log per field; one with a month name shows "Unknown".
 
 ## [2.12.0] - 2026-11-23
 

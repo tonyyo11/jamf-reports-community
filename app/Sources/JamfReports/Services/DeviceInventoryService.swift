@@ -825,7 +825,7 @@ extension DeviceInventoryService {
     /// The one reader of a device timestamp, shared by Devices and Offline Outreach: ISO 8601
     /// with or without a fraction of any length, then the CSV export forms.
     static func parseDate(_ text: String) -> Date? {
-        guard !text.isEmpty else { return nil }
+        guard !text.isEmpty, !lacksFullYear(text) else { return nil }
         // Jamf Pro timestamps can carry milliseconds (device-compliance's do:
         // "2015-02-17T21:33:23.712Z"); a Mac that failed here had no contact age.
         if let date = ISO8601Time.parse(text) { return date }
@@ -833,6 +833,19 @@ extension DeviceInventoryService {
             if let date = formatter.date(from: text) { return date }
         }
         return nil
+    }
+
+    /// A `yyyy` formatter reads "13/01/26" or "13-Jan-26" literally, as the year 13 or 26. No
+    /// century is guessed, so every reader of typed text refuses a date with no four-digit year.
+    static func lacksFullYear(_ text: String) -> Bool {
+        hasShortYear(text) || !text.contains(#/\d{4}/#)
+    }
+
+    /// The numeric short-year forms ("13/01/26", "01.02.26"), which a sheet leaves blank and the
+    /// run log counts. A version such as "1.2.3" is not one.
+    static func hasShortYear(_ text: String) -> Bool {
+        text.firstMatch(
+            of: #/^\s*\d{1,3}[^\dA-Za-z:]+\d{1,2}[^\dA-Za-z:]+\d{2,3}(?!\d)/#) != nil
     }
 
     // Built once: this runs several times per computer.
@@ -854,7 +867,8 @@ private extension DeviceInventoryService {
 
     static func daysSince(label: String, now: Date) -> Int? {
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let first = trimmed.split(separator: " ").first, let days = Int(first) {
+        // Only a day count: the start of "13 Jan 26" is not one.
+        if let count = trimmed.wholeMatch(of: #/(\d+)( days?( ago)?)?/#), let days = Int(count.1) {
             return days
         }
         guard let date = parseDate(trimmed) else { return nil }
