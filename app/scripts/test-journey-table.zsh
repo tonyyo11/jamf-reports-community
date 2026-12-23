@@ -37,15 +37,20 @@ esac
 EOF
 chmod +x "${work}/stub"
 
-# A binary that never reads the test root, as a release build.
-printf '#!/bin/zsh\nprint "no hand-built schedules"\n' >"${work}/stub-release"
+# A binary that never reads the test root, as a release build; it leaves a mark when it runs,
+# because a release build must not be run at all.
+printf '#!/bin/zsh\ntouch "%s"\nprint "no hand-built schedules"\n' "${work}/release-ran" >"${work}/stub-release"
 chmod +x "${work}/stub-release"
+
+# A binary that names the variable but never reads it (a debug build older than the isolation).
+printf '#!/bin/zsh\n# JRC_TEST_WORKSPACES_ROOT\nprint "no hand-built schedules"\n' >"${work}/stub-deaf"
+chmod +x "${work}/stub-deaf"
 
 # Run the runner on a rows file; sets out (stdout and stderr) and rc.
 table() {
   local rows="$1"
   shift
-  out="$(JT_BIN="${BIN:-${work}/stub}" JT_ROOT="${work}/root" JT_ROWS_FILE="${rows}" \
+  out="$(JT_BIN="${BIN:-${work}/stub}" JT_ROOT="${ROOT:-${work}/root}" JT_ROWS_FILE="${rows}" \
     zsh "${runner}" --no-build --keep "$@" 2>&1)"
   rc=$?
 }
@@ -142,29 +147,109 @@ row_P() {
 [[ ${rc} == 0 && "${out}" == *"1 passed"* ]]
 check "the binary sees the row's home and none of the caller's environment" $?
 
-# 12. A row's run folder is new, so a report an earlier run left cannot satisfy a row.
-table "$(rows ok2 'jt_row P "passes"
+# 12. A row's run folder is new, so a report an earlier run left cannot satisfy a row: two runs on
+# a parent of their own leave two folders, one each.
+ROOT="${work}/root12" table "$(rows ok2 'jt_row P "passes"
 row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
-first="${out}"
-table "$(rows ok2 'jt_row P "passes"
+first=("${work}"/root12/run.*(N/))
+ROOT="${work}/root12" table "$(rows ok2 'jt_row P "passes"
 row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
-folders=("${work}"/root/run.*(N/))
-((${#folders} >= 3))
-check "each table run gets a folder of its own" $?
+second=("${work}"/root12/run.*(N/))
+((${#first} == 1 && ${#second} == 2 && ${#${(@u)second}} == 2))
+check "each table run makes a new folder of its own" $?
 
-# 13. With no status file the attention reader returns at once instead of reading its input.
+# 13. With no status file the attention reader prints nothing and returns at once instead of
+# reading its input (the pipe stays open for 4 s, so a reader of it takes that long); with one it
+# prints the file. A missing function is a failure here, not a quick return.
 mkdir -p "${work}/ws/automation"
-elapsed="$( (sleep 4) | zsh -c 'source "$1"; WS="$2"; s=$SECONDS; jt_attention_text >/dev/null; print $((SECONDS - s))' \
-  _ "${lib}" "${work}/ws")"
-((elapsed < 2))
-check "the attention reader does not read the terminal when no status file exists" $?
+result="$( (sleep 4) | zsh -c 'source "$1"; WS="$2"
+  (($+functions[jt_attention_text])) || { print "no jt_attention_text"; exit 9 }
+  s=$SECONDS; jt_attention_text; print "rc=$? after $((SECONDS - s))s"' _ "${lib}" "${work}/ws")"
+[[ "${result}" == "rc=0 after "[01]"s" ]]
+check "the attention reader returns at once and prints nothing when no status file exists" $?
+print -r -- '{"items":["an item"]}' >"${work}/ws/automation/a_status.json"
+shown="$(zsh -c 'source "$1"; WS="$2"; jt_attention_text' _ "${lib}" "${work}/ws" </dev/null)"
+[[ "${shown}" == *'"an item"'* ]]
+check "the attention reader prints the status file when there is one" $?
 
-# 14. A binary that ignores JRC_TEST_WORKSPACES_ROOT (a release build) stops the table before any
-# row runs, naming the variable.
+# 14. A binary that does not name JRC_TEST_WORKSPACES_ROOT (a release build compiles it out) stops
+# the table before any row runs, and is never run, not even by the probe.
 BIN="${work}/stub-release" table "$(rows rel 'jt_row P "x"
+row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"does not name JRC_TEST_WORKSPACES_ROOT"* && "${out}" != *"pass P"* ]]
+check "a binary without the isolation variable stops the table" $?
+[[ ! -e "${work}/release-ran" ]]
+check "a binary without the isolation variable is not run" $?
+
+# 14b. A binary that names the variable but ignores it is caught by the probe run.
+BIN="${work}/stub-deaf" table "$(rows deaf 'jt_row P "x"
 row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
 [[ ${rc} == 1 && "${out}" == *"does not honour JRC_TEST_WORKSPACES_ROOT"* && "${out}" != *"pass P"* ]]
 check "a binary that ignores the isolation variable stops the table" $?
+
+# 15. A row id registered twice would run one row's function twice and never the other's.
+table "$(rows dup 'jt_row P "one"
+row_P() { jt_new P; jt_run exit0; expect_exit 0 }
+jt_row P "two"')"
+[[ ${rc} == 1 && "${out}" == *"row P is registered twice"* ]]
+check "a row id registered twice stops the run" $?
+
+# 16. A row function nothing registers never runs, so its assertions are never made.
+table "$(rows unreg 'jt_row P "x"
+row_P() { jt_new P; jt_run exit0; expect_exit 0 }
+row_Q() { jt_new Q; jt_run exit3; expect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"row_Q is defined and no jt_row registers it"* ]]
+check "a row function that is not registered stops the run" $?
+
+# 17. A command that does not exist and has no expect_ or jt_ prefix is not caught at load; it must
+# fail the row instead of printing to stderr and passing.
+table "$(rows notfound 'jt_row P "x"
+row_P() { jt_new P; jt_run exit0; exect_exit 0 }
+jt_row Q "clean"
+row_Q() { jt_new Q; jt_run exit0; expect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"FAIL P"* && "${out}" == *"exect_exit"* && "${out}" == *"pass Q"* ]]
+check "a row that calls a command that does not exist fails, and only that row" $?
+
+# 17b. The same outside any row: a command missing while the rows file loads stops the run.
+table "$(rows toplevel 'no-such-setup
+jt_row P "x"
+row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"no-such-setup"* && "${out}" != *"1 passed"* ]]
+check "a missing command at the top of the rows file stops the run" $?
+
+# 17c. A skip does not drop a failure the row already has; a skip with none is still a skip.
+table "$(rows skipfail 'jt_row P "x"
+row_P() { jt_new P; misspelt-probe || { jt_skip "cannot stage"; return } }')"
+[[ ${rc} == 1 && "${out}" == *"FAIL P"* && "${out}" == *"misspelt-probe"* ]]
+check "a row that skips after a failure is a failure" $?
+table "$(rows skiponly 'jt_row P "x"
+row_P() { jt_new P; jt_skip "cannot stage" }')"
+[[ ${rc} == 0 && "${out}" == *"skip P  cannot stage"* ]]
+check "a row that only skips is a skip" $?
+
+# 17d. A rows file that registers nothing has nothing to pass.
+table "$(rows none '# no rows')"
+[[ ${rc} == 1 && "${out}" == *"registers no rows"* ]]
+check "a rows file with no rows stops the run" $?
+
+# 18. A JT_BIN, JT_ROOT or JT_ROWS_FILE left in the shell makes the table run something else, so
+# each is named when it is set.
+table "$(rows ok3 'jt_row P "passes"
+row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
+[[ "${out}" == *"JT_BIN is set in the environment: ${work}/stub"* &&
+  "${out}" == *"JT_ROOT is set in the environment: ${work}/root"* &&
+  "${out}" == *"JT_ROWS_FILE is set in the environment: ${work}/ok3.zsh"* ]]
+check "an override of the binary, the root or the rows file is named" $?
+
+# 19. The stated failures of a known-red row match whatever order the row fails them in.
+table "$(rows redorder 'JT_KNOWN_RED=(P "the finding")
+JT_RED_FAILS=(P "no workbook written
+log has no line matching: never printed
+exit 3, expected 0")
+jt_row P "red"
+row_P() { jt_new P; jt_run exit3; expect_workbook; expect_exit 0; expect_log "never printed" }')"
+[[ ${rc} == 0 && "${out}" == *"xfail P"* ]]
+check "a known-red row's stated failures match in any order" $?
 
 trash "${work}" 2>/dev/null
 ((failures == 0)) && print "journey table self-test: all cases held" || print "journey table self-test: ${failures} failed"

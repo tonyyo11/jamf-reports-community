@@ -488,6 +488,8 @@ row_B16() {
   jt_stage_base computers
   jt_put inventory-summary 2 "${JT_FIXTURES}/inventory-summary/inventory-summary.json"
   jt_run generate --profile "${JT_PROFILE}" --template asset
+  expect_exit 0
+  expect_workbook
   expect_no_log '\[fail\] Computers snapshot'
 }
 
@@ -515,6 +517,7 @@ row_B18() {
   expect_workbook
   expect_no_log '\[fail\] Computers snapshot'
   expect_no_log '\[partial\]'
+  expect_log 'a link, which is not followed'
 }
 
 jt_row B5 "audit under two spellings, the newer one damaged: the report says the audit was not read"

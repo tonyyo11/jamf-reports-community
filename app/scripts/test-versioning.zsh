@@ -75,7 +75,7 @@ expect "RELEASE_CHANNEL=release names the DMG X.Y.Z" /tmp/app/build/JamfReports-
   "$(jr_artifact_path /tmp/app/build 3.0.0 812 "$(jr_release_channel "$(jr_release_flag release)")" dmg)"
 
 # --- Build number: BUILD_NUMBER, else the git commit count, else 0 -------------
-tmp_root="$(mktemp -d)"
+tmp_root="$(mktemp -d)" || exit 1
 trap 'rm -rf "$tmp_root"' EXIT
 # Git must look only at the repositories made here, whatever the caller exported.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE

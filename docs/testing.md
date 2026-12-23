@@ -46,7 +46,19 @@ New services and business-logic functions should have a corresponding
 `app/scripts/swift-test-slot.zsh` queues a swift build or test on the checkout's lock and one of the
 machine's slots. A run of it inside a command it already started, in the same checkout (the journey
 table builds through it, so running the table through it nests), takes no lock and says so on
-stderr; one in another checkout still queues, so give a nested cross-checkout run a slot to spare.
+stderr, as long as it still has the lock open, or the process that took the lock still holds it and
+the nested run descends from it (a process that outlived its slot and closed the lock queues
+again); one in another checkout still queues, so give a nested cross-checkout run a slot to spare.
+`--status` says "free", "held by pid N" (which can list waiters too) or "held, holder unknown (lsof
+lists none)", a live holder this run cannot see: when `lsof` lists nobody (it fails, or a sandbox
+hides the holder) the script asks the lock itself, and a nested run in that state stops with a
+message instead of waiting on its parent. There is no stale lock: the kernel drops a lock when every
+process holding it has exited, so a lock file left on disk holds nothing.
+The slot folder (`JRC_SWIFT_SLOT_DIR`) must be an absolute path to a folder of the user's own, or
+the script stops. A command's `--package-path`,
+`--scratch-path` and `--build-path`, and a `SWIFTPM_BUILD_DIR` (which SwiftPM takes ahead of
+`--scratch-path`), must be inside the checkout the script runs in, since the lock is that
+checkout's; otherwise the script exits 2, for a temp folder too.
 
 ## The damaged-workspace journey table
 
@@ -68,10 +80,13 @@ zsh app/scripts/journey-table.zsh --list
 It exits 0 when every row passed. A row in `JT_KNOWN_RED` states a contract the product does not
 meet yet and must still fail, and `JT_RED_FAILS` names the assertions it must fail on, one per line:
 a known-red row that fails on anything else (a crash, a missing report) is a failure, and one that
-starts to pass is reported until it comes off the list. A row function that does not exist, a helper
-the rows call that does not exist and a rows file that does not load stop the run instead of ending
-as passes (zsh goes on after each). Each run gets a fresh folder under `app/.build/journey-table/`
-(`--keep` leaves it).
+starts to pass is reported until it comes off the list. A row function that does not exist, a row
+function nothing registers, a row id registered twice, a helper the rows call that does not exist, a
+command missing while the files load, a rows file with no rows and one that does not load stop the
+run instead of ending as passes (zsh goes on after each); any other command a row calls that does
+not exist fails that row, also when the row then skips. A `JT_BIN`, `JT_ROOT` or
+`JT_ROWS_FILE` set in the shell is named when the table starts. Each run gets a fresh folder under
+`app/.build/journey-table/` (`--keep` leaves it).
 
 A row's run reads and changes nothing of the Mac's own. `jt_run` starts the binary with
 `env -i` and five variables: `PATH`, `HOME` and `CFFIXED_USER_HOME` (the row's `home` folder),
@@ -81,11 +96,12 @@ Mac's own `~/Library/LaunchAgents` and `~/.config/jamf-cli`. Row Z1 proves the h
 In a debug build `JRC_TEST_WORKSPACES_ROOT` also keeps the tick lock and schedules file under the
 row's folder, skips the old-agent import and the background item (`JamfReportsCLI.bootstrapTicker`)
 and finds no installed jamf-cli (`ExecutableLocator.withholdsInstalledJamfCLI`), so G2 runs on a Mac
-that has one. A release build ignores the variable, so the table first runs one probe (an unreadable
-`schedules.json` in the row's folder must make `schedules list` fail naming it) and stops with a
-message when the binary does not honour the variable. `app/scripts/test-journey-table.zsh` tests the
-runner itself on stub rows and a stub binary, and CI runs it before the table. CI runs the table
-after the Swift tests, on the binary the build made. The fixtures it adds are under
+that has one. A release build ignores the variable and compiles its name out, so the table first
+refuses, without running it, a binary that does not contain the name; it then runs one probe (an
+unreadable `schedules.json` in the row's folder must make `schedules list` fail naming it) and stops
+with a message when the binary does not honour the variable. `app/scripts/test-journey-table.zsh`
+tests the runner itself on stub rows and a stub binary, and CI runs it before the table. CI runs
+the table after the Swift tests, on the binary the build made. The fixtures it adds are under
 `app/Tests/JourneyTable/` and are synthetic; most kinds come from the fixtures the unit tests
 already use.
 

@@ -791,8 +791,8 @@ HTML Devices headline and Needs attention (`HtmlReport.staleFigure` is nil when 
 the snapshot gave a count, so no "0 Macs idle" is printed), the change
 log's Mac day,
 the HTML report's safety net and scope rows, the security score's inputs, the device scan's targets
-and the DDM count, the site scope check and the inventory CSV. What an admin is told: Device
-Security State fails (`[fail] Device Security State: unexpected error: The newest computers
+and the DDM count, the site scope check and the inventory CSV. Under the default template an
+admin is told: Device Security State fails (`[fail] Device Security State: unexpected error: The newest computers
 snapshot holds null instead of a list`), so the run is `[partial]` and `generate` exits 7;
 Management Health logs a `[warn]` and is skipped, or, with the enrollment list collected, is
 written from the safety net alone; Fleet Drift is skipped with the reason; the HTML report ends 0
@@ -813,13 +813,22 @@ the run judges the newest computers snapshot once (`CoreDashboard.damagedCompute
 that was read and gives no list of Macs is the run's own failure: `null`, cut off, not JSON, an
 object with no `results`, or entries that are not records (the answer of
 `ReportEngine.snapshotRows(object:kinds:)`). It prints `[fail] Computers snapshot: <sentence>` in
-plain words, not "unexpected error", so the run is `[partial]` and exits 7. A file the logged reader
-refused (past the size limit, a link, a folder) or a kind folder the picker cannot use has its own
-log line and Needs attention item and stays as it is (journey rows B1 to B3 and B7). The file is
-read whole through the logged reader, sharing bytes and parse with any tab that read it: only a
-parse tells a cut-off file from a list. `CoreDashboard.parseSnapshot` raises the same sentence for
-an unparsable Mac list, so a tab that failed on the file and the run name it once. No computers
-file at all is not a failure, and Fleet Drift keeps its own `[skip]` line.
+plain words, not "unexpected error", so the run is `[partial]` and exits 7. Where a tab already
+failed on the same file with the same sentence (the default template's Device Security State tab),
+that tab's `[fail]` line stands, "unexpected error" wording included, and the run does not print a
+second one; the Asset and Executive templates have no such tab, so the `Computers snapshot` line is
+the only one (journey rows B13 and B14; B15 is the default template). When `sheets.only` leaves no
+tab that can be written (every listed tab fails or is dropped), the run does not end partial: after
+the `[fail]` line it stops with `No cached jamf-cli data found` and exits 1. A file the logged
+reader refused (past the size limit, a link, a folder) or a kind folder the picker cannot use is not
+this failure: it has its own log lines and the run stays clean (journey rows B1 to B3, B17 and B18).
+Only a file past the size limit also raises a Needs attention item (B7): a link, a folder where the
+file belongs or a kind folder that cannot be used gets its `[warn]` line and no item, and the run
+ends ok (B8 records the link case as known red). The file is read whole through the logged reader,
+sharing bytes and parse with any tab that read it: only a parse tells a cut-off file from a list.
+`CoreDashboard.parseSnapshot` raises the same sentence for an unparsable Mac list, so a tab that
+failed on the file and the run name it once. No computers file at all is not a failure, and Fleet
+Drift keeps its own `[skip]` line.
 
 **Early summary (2.12).** Before the first slow source and before a due device scan, `collect`
 writes today's summary once (`writeEarlySummary`), only when every source attempted so far

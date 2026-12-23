@@ -18,9 +18,9 @@
 # with the row's own home (HOME and CFFIXED_USER_HOME), temp folder and JRC_TEST_WORKSPACES_ROOT.
 # That variable makes a debug build keep its tick lock and schedules file under the row's root,
 # skip the old-agent import and the background item, and find no installed jamf-cli, so a row
-# reads and changes nothing of the Mac's own. A release build ignores it, so a probe runs before
-# the rows and stops the table when JT_BIN does not honour it: JT_BIN is the debug product (and,
-# for test-journey-table.zsh, a stub). Neither `generate` nor `html` has a clock
+# reads and changes nothing of the Mac's own. A release build ignores it, so a binary that does not
+# name it is refused without being run, and a probe runs before the rows and stops the table when
+# JT_BIN does not honour it: JT_BIN is the debug product (and, for test-journey-table.zsh, a stub). Neither `generate` nor `html` has a clock
 # option; rows name their snapshots relative to the day they run on and never assert on a date.
 set -u
 set -o pipefail
@@ -56,9 +56,24 @@ JT_PROFILE=j
 JT_RUN_SECONDS=120
 JT_FIXTURES="${app_dir}/Tests/JamfReportsTests/Fixtures/jamf-cli-data"
 JT_OWN_FIXTURES="${app_dir}/Tests/JourneyTable/fixtures"
+# A variable left in the shell makes the table run something else; say so.
+for var in JT_BIN JT_ROOT JT_ROWS_FILE; do
+  [[ -z "${(P)var:-}" ]] || print -u2 -- "journey-table: ${var} is set in the environment: ${(P)var}"
+done
 JT_BIN="${JT_BIN:-${app_dir}/.build/debug/JamfReports}"
 JT_ROOT="${JT_ROOT:-${app_dir}/.build/journey-table}"
 JT_ROWS_FILE="${JT_ROWS_FILE:-${script_dir}/journey-table/rows.zsh}"
+
+# Zsh goes on after a command that does not exist, while a file loads as much as inside a row, so
+# its name goes to a file: the handler runs in a forked child and cannot set a variable here.
+JT_NOT_FOUND="$(mktemp "${TMPDIR:-/tmp}/jt-not-found.XXXXXX")" ||
+  { print -u2 "journey-table: no temp file"; exit 1 }
+trap 'rm -f -- "${JT_NOT_FOUND}"' EXIT
+command_not_found_handler() {
+  print -u2 -- "journey-table: command not found: ${1}"
+  print -r -- "${1}" >>"${JT_NOT_FOUND}"
+  return 127
+}
 
 # A sourced file with a parse error returns non-zero and zsh goes on, so each load is checked.
 source "${script_dir}/lib/journey-lib.zsh" ||
@@ -66,11 +81,25 @@ source "${script_dir}/lib/journey-lib.zsh" ||
 source "${JT_ROWS_FILE}" ||
   { print -u2 "journey-table: could not load ${JT_ROWS_FILE:t}"; exit 1 }
 
-# Zsh goes on after a command that does not exist, so a row without its function, a misspelt
-# helper and a known-red row without its stated failures would all end as passes.
+# A row without its function, a misspelt helper and a known-red row without its stated failures
+# would all end as passes.
 load_problems=0
+[[ -s "${JT_NOT_FOUND}" ]] && {
+  print -u2 "journey-table: a command that does not exist ran while the files loaded"
+  load_problems=1
+}
+((${#JT_ROWS})) ||
+  { print -u2 "journey-table: ${JT_ROWS_FILE:t} registers no rows"; load_problems=1 }
 for id in "${JT_ROWS[@]}"; do
   (($+functions[row_${id}])) || { print -u2 "journey-table: row ${id} has no function row_${id}"; load_problems=1 }
+done
+for id in "${(@u)JT_ROWS}"; do
+  ((${#${(@M)JT_ROWS:#${id}}} == 1)) ||
+    { print -u2 "journey-table: row ${id} is registered twice"; load_problems=1 }
+done
+for fn in "${(@)${(@M)${(@ok)functions}:#row_*}}"; do
+  (($JT_ROWS[(Ie)${fn#row_}])) ||
+    { print -u2 "journey-table: ${fn} is defined and no jt_row registers it"; load_problems=1 }
 done
 for id in "${(@k)JT_RED_FAILS}"; do
   [[ -n "${JT_KNOWN_RED[${id}]:-}" ]] ||
@@ -113,6 +142,13 @@ fi
 mkdir -p "${JT_ROOT}"
 JT_ROOT="$(mktemp -d "${JT_ROOT}/run.XXXXXX")" || { print -u2 "journey-table: no run folder"; exit 1 }
 
+jt_binary_names_test_root || {
+  print -u2 "journey-table: ${JT_BIN} does not name JRC_TEST_WORKSPACES_ROOT, so it is not a debug" \
+    "build (a release build ignores the variable, and even a probe call would act on this Mac's" \
+    "own agents). It was not run. Build the debug product and run again."
+  exit 1
+}
+
 jt_probe_isolation || {
   print -u2 "journey-table: ${JT_BIN} does not honour JRC_TEST_WORKSPACES_ROOT (a release build" \
     "ignores it, so every row would run against this Mac's own paths). Build the debug product" \
@@ -130,10 +166,16 @@ for id in "${JT_ROWS[@]}"; do
   ROW_FAILS=()
   ROW_SKIP=""
   "row_${id}"
+  # A helper with no expect_ or jt_ prefix, which the scan above cannot know.
+  if [[ -s "${JT_NOT_FOUND}" ]]; then
+    jt_fail "a row called a command that does not exist: ${(j:, :)${(f)"$(<"${JT_NOT_FOUND}")"}}"
+    : >|"${JT_NOT_FOUND}"
+  fi
   # A known-red row states a contract the product does not meet yet (rows.zsh names the finding).
   # It must fail on exactly the assertions JT_RED_FAILS lists: another failure, such as a crash or
   # a missing report, is a FAIL. One that passes is a row to take off the list.
-  if [[ -n "${ROW_SKIP}" ]]; then
+  # A skip does not drop a failure the row already has.
+  if [[ -n "${ROW_SKIP}" ]] && ((${#ROW_FAILS} == 0)); then
     skipped=$((skipped + 1))
     print "skip ${id}  ${ROW_SKIP}"
   elif [[ -n "${JT_KNOWN_RED[${id}]:-}" ]]; then
@@ -141,7 +183,7 @@ for id in "${JT_ROWS[@]}"; do
       failed=$((failed + 1))
       failed_ids+=("${id}")
       print "FAIL ${id}  passes now; take it off JT_KNOWN_RED in rows.zsh"
-    elif [[ "${(F)${(o)ROW_FAILS}}" == "${(F)${(o)${(@f)JT_RED_FAILS[${id}]}}}" ]]; then
+    elif [[ "${(F)${(@o)ROW_FAILS}}" == "${(F)${(@of)JT_RED_FAILS[${id}]}}" ]]; then
       xfailed=$((xfailed + 1))
       print "xfail ${id}  ${JT_TITLE[${id}]}"
       print "       known red: ${JT_KNOWN_RED[${id}]}"

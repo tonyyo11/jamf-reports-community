@@ -100,8 +100,15 @@ jt_run() {
     >"${ROW_LOG}" 2>&1 || RC=$?
 }
 
-# Does the binary honour the isolation variable? A release build ignores JRC_TEST_WORKSPACES_ROOT
-# without a word, so every row would then run against the Mac's own paths. A schedules.json that
+# A release build compiles the isolation variable out, so its name is not in the binary. Such a
+# binary is refused unrun: a call that does not isolate imports the old schedule agents and
+# registers the background item, the probe's `schedules list` included.
+jt_binary_names_test_root() {
+  grep -aqF JRC_TEST_WORKSPACES_ROOT "${JT_BIN}"
+}
+
+# Does the binary honour the isolation variable? A build that names it but never reads it (a debug
+# build older than the isolation) would run every row against the Mac's own paths. A schedules.json that
 # cannot be read, in the row's app-support folder, must make `schedules list` fail naming it; a
 # binary that never looks there lists no schedules and exits 0.
 jt_probe_isolation() {
