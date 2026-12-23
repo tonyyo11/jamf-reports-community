@@ -186,12 +186,6 @@ struct HtmlReport: Sendable {
                 sections: sections ?? FullInstanceTemplate().htmlSections
             )
         }
-        let fm = FileManager.default
-        try fm.createDirectory(
-            at: outputURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-
         // T-13 integrity envelope: the rendered HTML carries
         // HTMLReportSHA256Placeholder in two sites (meta tag + footer).
         // Compute SHA-256 over the placeholder-version bytes, then substitute
@@ -204,7 +198,11 @@ struct HtmlReport: Sendable {
         let finalHTML = html.replacingOccurrences(
             of: HTMLReportSHA256Placeholder, with: digestHex
         )
-        try finalHTML.write(to: outputURL, atomically: true, encoding: .utf8)
+        try ReportWriteFailure.naming(outputURL) {
+            try FileManager.default.createDirectory(
+                at: outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try finalHTML.write(to: outputURL, atomically: true, encoding: .utf8)
+        }
         return Written(digest: digestHex, unreadSources: unreadSources)
     }
 

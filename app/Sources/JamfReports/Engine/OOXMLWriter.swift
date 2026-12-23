@@ -312,16 +312,20 @@ final class Workbook: @unchecked Sendable {
     /// beside it (one exclusive create, one descriptor, no reopen by path), then installed by
     /// `AtomicInstall`, which replaces a link at `url` instead of writing through it.
     func write(to url: URL) throws {
+        // Before the folder is touched, so an error in the workbook itself is not the folder's.
+        let zip = try buildZIP()
         let dir = url.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        AtomicInstall.removeStaleStaging(in: dir, now: Date())
-        let staged = AtomicInstall.stagedURL(for: url)
-        do {
-            try buildZIP().write(to: staged, options: .withoutOverwriting)
-            try AtomicInstall.install(staged, at: url)
-        } catch {
-            AtomicInstall.discard(staged)
-            throw error
+        try ReportWriteFailure.naming(url) {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            AtomicInstall.removeStaleStaging(in: dir, now: Date())
+            let staged = AtomicInstall.stagedURL(for: url)
+            do {
+                try zip.write(to: staged, options: .withoutOverwriting)
+                try AtomicInstall.install(staged, at: url)
+            } catch {
+                AtomicInstall.discard(staged)
+                throw error
+            }
         }
     }
 

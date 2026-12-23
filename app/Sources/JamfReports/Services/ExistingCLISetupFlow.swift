@@ -413,34 +413,14 @@ final class ExistingCLISetupFlow {
             if let refusal = CLIBridge.collectRefusal() { throw refusal }
             // Recorded so `collectFailureReason`'s "see Run History" points at
             // a log that actually exists for this run.
-            let recorder: ScheduledRunRecorder?
-            if let workspace = ProfileService.workspaceURL(for: profile) {
-                recorder = await ScheduledRunRecorder.opened(
-                    workspace: workspace, label: WorkspaceStore.appCollectRunLabel)
-            } else {
-                recorder = nil
-            }
-            if recorder == nil {
-                AppLogger.cli.warning(
-                    "First-collect run recorder unavailable — this run will not appear in Run History"
-                )
-            }
-            let honesty = CollectHonestyWatcher()
-            do {
-                let exit = try await CLIBridge().collect(profile: profile, force: true) { line in
-                    honesty.observe(line.text)
-                    recorder?.record(line.text)
+            return try await WorkspaceStore.recordingCollect(
+                profile: profile, honesty: CollectHonestyWatcher()
+            ) { record in
+                try await CLIBridge().collect(profile: profile, force: true) { line in
+                    record(line)
                     onLine(line)
                 }
-                recorder?.finish(
-                    outcome: honesty.reportOutcome(exitCode: exit),
-                    exitCode: exit)
-                return exit
-            } catch {
-                recorder?.record("[error] \(ConfigLoader.unreadableText(for: error))")
-                recorder?.finish(outcome: .failed, exitCode: 1)
-                throw error
-            }
+            }.exit
         }
     ) async {
         guard !isRunning else { return }

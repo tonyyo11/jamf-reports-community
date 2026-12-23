@@ -205098,6 +205098,46 @@
         }
       }
     },
+    "the system gave no reason" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "das System hat keinen Grund angegeben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el sistema no ha indicado el motivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le système n’a donné aucune raison"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il sistema non ha indicato il motivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システムから理由は示されませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o sistema não informou o motivo"
+          }
+        }
+      }
+    },
     "the workspaces folder is a link into shared storage, so nothing was moved; choose a real folder in Settings, under Workspace location" : {
       "localizations" : {
         "de" : {
@@ -206934,6 +206974,52 @@
     },
     "— %@" : {
       "shouldTranslate" : false
+    },
+    "“%@” could not be written in the folder “%@”: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%1$@“ konnte nicht in den Ordner „%2$@“ geschrieben werden: %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” could not be written in the folder “%2$@”: %3$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido escribir “%1$@” en la carpeta “%2$@”: %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %1$@ » n’a pas pu être écrit dans le dossier « %2$@ » : %3$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile scrivere “%1$@” nella cartella “%2$@”: %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」をフォルダ「%2$@」に書き込めませんでした: %3$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível gravar “%1$@” na pasta “%2$@”: %3$@"
+          }
+        }
+      }
     },
     "• %@ (output.csv_folder is on)" : {
       "localizations" : {

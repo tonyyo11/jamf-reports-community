@@ -192,7 +192,9 @@ extension ReportEngine {
         guard requested || config.output?.writesCSVFolder == true else { return nil }
         let folder = csvFolderURL(besideWorkbook: workbookURL)
         do {
-            let count = try workbook.writeCSVFolder(to: folder)
+            let count = try ReportWriteFailure.naming(folder) {
+                try workbook.writeCSVFolder(to: folder)
+            }
             guard count > 0 else {
                 onLine?(.init(timestamp: Date(), level: .warn,
                               text: csvFolderFailureMarker + "no tab holds any rows"))
