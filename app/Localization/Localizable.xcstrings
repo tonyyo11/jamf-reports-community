@@ -170704,6 +170704,46 @@
         }
       }
     },
+    "This Mac cannot read its record of the shared settings it accepted, so the product follows the shared file. Confirm in Config Doctor." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac kann seine Aufzeichnung der akzeptierten geteilten Einstellungen nicht lesen, daher folgt das Produkt der geteilten Datei. In Config Doctor bestätigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no puede leer su registro de la configuración compartida que aceptó, así que el producto sigue el archivo compartido. Confirmar en Config Doctor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac ne peut pas lire son enregistrement de la config partagée acceptée, le produit suit donc le fichier partagé. Confirmer dans Config Doctor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo Mac non riesce a leggere il proprio registro della configurazione condivisa accettata, quindi il prodotto segue il file condiviso. Conferma in Config Doctor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac は、承認した共有設定の記録を読み取れないため、製品は共有ファイルに従います。Config Doctor で確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac não consegue ler seu registro da configuração compartilhada aceita, então o produto segue o arquivo compartilhado. Confirme no Config Doctor."
+          }
+        }
+      }
+    },
     "This Mac could not save its first look at the shared config" : {
       "localizations" : {
         "de" : {
