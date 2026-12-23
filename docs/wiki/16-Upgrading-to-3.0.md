@@ -290,7 +290,8 @@ config file that lists such names cannot be read:
   place of the error. Read the error in the app on that Mac.
 - `check`, `school-check`, `treat-as-shared` and `diagnostic-bundle` warn that some names may
   not be hidden.
-- **Copy**, **Export** and the diagnostic bundle say the same. Read the text before you share it.
+- **Copy** and **Export** say the same, and the diagnostic bundle carries a note. Read what you
+  share before you send it.
 
 **Stand-downs.** A scheduled collect that stands down for another Mac is recorded as skipped and
 exits 0. It is not a failure, but its Run History row reads Partial, because nothing was
