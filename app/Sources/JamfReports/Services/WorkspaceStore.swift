@@ -14,6 +14,9 @@ final class WorkspaceStore {
     /// This Mac's Platform API connections (`ConnectionStore`), loaded at launch and on every
     /// reload from disk. Demo mode never reads them; `activeConnections` is what screens use.
     private(set) var connections: [Connection] = []
+    /// The connections file is there and could not be read, so `connections` is empty because
+    /// nobody knows what is in it. Set wherever `connections` is.
+    private(set) var connectionsUnreadable = false
     @ObservationIgnored let connectionStore: ConnectionStore
     var schedules: [Schedule]
     /// Why the hand-built schedules are missing from `schedules` (`schedules.json` cannot be
@@ -453,7 +456,9 @@ final class WorkspaceStore {
 
     /// Re-reads this Mac's connections after the Connection card changed them.
     func reloadConnections() {
-        connections = demoMode ? [] : connectionStore.load()
+        let read = demoMode ? ([], false) : connectionStore.read()
+        connections = read.0
+        connectionsUnreadable = read.1
     }
 
     /// Workspaces for the sidebar menu, plus the active profile when it has no folder (right
@@ -620,7 +625,9 @@ final class WorkspaceStore {
         self.org = isDemo ? DemoData.org : Self.org(for: start)
         self.profile = isDemo ? DemoData.org.profile : (start?.name ?? DemoData.org.profile)
         self.profiles = isDemo ? DemoData.cliProfiles : realProfiles
-        self.connections = isDemo ? [] : connectionStore.load()
+        let storedConnections = isDemo ? ([], false) : connectionStore.read()
+        self.connections = storedConnections.0
+        self.connectionsUnreadable = storedConnections.1
         let list: (schedules: [Schedule], handBuiltUnreadable: String?) = isDemo
             ? (DemoData.scheduledRuns, nil)
             : Self.loadScheduleList(baseProfile: ManagedAutomation.managedBaseProfile(
@@ -798,7 +805,7 @@ final class WorkspaceStore {
             demoMode = false
             refreshToolStatus()
             profiles = real
-            connections = connectionStore.load()
+            reloadConnections()
             let list = Self.loadScheduleList(baseProfile: ManagedAutomation.managedBaseProfile(
                 profiles: real, policy: AutomationPolicy.current()))
             schedules = list.schedules

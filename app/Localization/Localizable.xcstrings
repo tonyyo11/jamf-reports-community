@@ -168280,6 +168280,86 @@
         }
       }
     },
+    "The list of connections on this Mac could not be read and a copy of it could not be made, so it was not replaced. Check the free space and the folder permissions, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste der Verbindungen auf diesem Mac konnte nicht gelesen werden und eine Kopie davon konnte nicht erstellt werden, deshalb wurde sie nicht ersetzt. Prüfen Sie den freien Speicherplatz und die Ordnerberechtigungen und versuchen Sie es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la lista de conexiones de este Mac ni hacer una copia, así que no se reemplazó. Compruebe el espacio libre y los permisos de la carpeta e inténtelo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des connexions de ce Mac n’a pas pu être lue et une copie n’a pas pu en être faite ; elle n’a donc pas été remplacée. Vérifiez l’espace libre et les autorisations du dossier, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere l’elenco delle connessioni di questo Mac né farne una copia, quindi non è stato sostituito. Controllare lo spazio libero e i permessi della cartella, quindi riprovare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの接続リストを読み込めず、そのコピーも作成できなかったため、置き換えませんでした。空き容量とフォルダの権限を確認して、もう一度お試しください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a lista de conexões deste Mac nem fazer uma cópia dela, então ela não foi substituída. Verifique o espaço livre e as permissões da pasta e tente novamente."
+          }
+        }
+      }
+    },
+    "The list of connections on this Mac could not be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste der Verbindungen auf diesem Mac konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la lista de conexiones de este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des connexions de ce Mac n’a pas pu être lue."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere l’elenco delle connessioni di questo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの接続リストを読み込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a lista de conexões deste Mac."
+          }
+        }
+      }
+    },
     "The login keychain is locked" : {
       "localizations" : {
         "de" : {
@@ -172776,6 +172856,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este perfil é uma integração da Platform em nível de organização"
+          }
+        }
+      }
+    },
+    "This profile may already be part of a connection. Starting one keeps a copy of the old list beside it and begins a new list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Profil gehört möglicherweise bereits zu einer Verbindung. Wenn Sie eine starten, bleibt eine Kopie der alten Liste daneben erhalten und eine neue Liste wird angelegt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es posible que este perfil ya forme parte de una conexión. Al iniciar una se conserva una copia de la lista anterior junto a ella y se crea una lista nueva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce profil fait peut-être déjà partie d’une connexion. En démarrer une conserve une copie de l’ancienne liste à côté et commence une nouvelle liste."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo profilo potrebbe già far parte di una connessione. Avviandone una si conserva una copia del vecchio elenco accanto e si inizia un nuovo elenco."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプロファイルはすでに接続に含まれている可能性があります。接続を開始すると、古いリストのコピーを隣に残して、新しいリストを作成します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este perfil talvez já faça parte de uma conexão. Iniciar uma mantém uma cópia da lista antiga ao lado e começa uma lista nova."
           }
         }
       }

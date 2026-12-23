@@ -1,9 +1,11 @@
 import Foundation
+import Synchronization
 
 /// JSON file of `Connection`s at `AppSupport.directory()/connections.json`: per Mac, never in a
-/// workspace (which may be a shared folder), and never read in demo mode. Missing or corrupt
-/// gives an empty list; writes are atomic and 0o600. Every method re-reads the file, so the GUI
-/// and the tick process never overwrite each other's edits with a stale copy.
+/// workspace (which may be a shared folder), and never read in demo mode. Missing gives an empty
+/// list; one that is there and cannot be read gives an empty list and says so (`read()`). Reading
+/// changes nothing on disk; writes are atomic and 0o600. Every method re-reads the file, so the
+/// GUI and the tick process never overwrite each other's edits with a stale copy.
 ///
 /// The records hold scope IDs. Nothing here logs them, and the diagnostic bundle never reads
 /// this file (it seeds its redactor from `scopeIDs(sharingConnectionWith:)`).
@@ -13,44 +15,88 @@ struct ConnectionStore: Sendable {
 
     init(url: URL = ConnectionStore.defaultURL) { self.url = url }
 
-    func load() -> [Connection] {
-        guard let data = try? Data(contentsOf: url) else {
-            if ConfigLoader.isPresent(url) { LogRedactor.noteGap() }
-            return []
-        }
-        do {
-            return try Self.decoder.decode([Connection].self, from: data)
-        } catch {
-            LogRedactor.noteGap()
-            // The decode error is left out of the log: a type mismatch can quote the value.
-            let aside = setAsideCorruptFile()
-            AppLogger.auth.error(
-                """
-                connections.json could not be decoded — moved to \
-                \(aside?.lastPathComponent ?? "(move failed)", privacy: .private)
-                """
-            )
-            return []
+    enum WriteFailure: LocalizedError, Equatable {
+        /// The file is there and could not be read, and no copy of it could be kept.
+        case notReplaced
+
+        var errorDescription: String? {
+            L("""
+                The list of connections on this Mac could not be read and a copy of it could not \
+                be made, so it was not replaced. Check the free space and the folder \
+                permissions, then try again.
+                """)
         }
     }
 
-    /// The next write replaces the whole file, so a corrupt one is moved to
-    /// `connections.json.broken-<stamp>` first rather than overwritten.
-    private func setAsideCorruptFile() -> URL? {
-        let stamp = ScheduledRunRecorder.timestamp(from: Date())
-        let aside = url.appendingPathExtension("broken-\(stamp)")
-        do {
-            try FileManager.default.moveItem(at: url, to: aside)
-            return aside
-        } catch {
-            return nil
+    private enum Stored {
+        case list([Connection])
+        /// Read, and not a list of connections.
+        case invalid(Data)
+        /// There, and could not be read at all, so there is nothing to copy.
+        case unread
+    }
+
+    private func stored() -> Stored {
+        let data: Data
+        do { data = try Data(contentsOf: url) } catch let error as CocoaError
+            where error.code == .fileReadNoSuchFile { return .list([]) } catch { return .unread }
+        do { return .list(try Self.decoder.decode([Connection].self, from: data)) } catch {
+            return .invalid(data)
         }
     }
 
+    /// The connections, and whether the file is there and could not be read: the list is then
+    /// empty because nobody knows what it holds, and a screen that lists connections says so.
+    func read() -> (connections: [Connection], unreadable: Bool) {
+        if case .list(let connections) = stored() { return (connections, false) }
+        // Every read, not once per launch: the names it holds are then missing from this redaction.
+        LogRedactor.noteGap()
+        if Self.loggedUnreadable.withLock({ $0.insert(url.path).inserted }) {
+            // Said once per launch: every screen reload reads the file. The decode error is left
+            // out: a type mismatch can quote the value.
+            AppLogger.auth.error("connections.json is there and could not be read")
+        }
+        return ([], true)
+    }
+
+    func load() -> [Connection] { read().connections }
+
+    private static let loggedUnreadable = Mutex<Set<String>>([])
+
+    /// Replaces the whole file. One that could not be read is the only record of the connections
+    /// it held, so it is first copied to `connections.json.broken-<stamp>`; when that cannot be
+    /// done the save throws and the file stays as it is.
     func save(_ connections: [Connection]) throws {
         let data = try Self.encoder.encode(connections)
-        try data.write(to: url, options: .atomic)
+        let copy = try copyOfUnreadable()
+        do { try data.write(to: url, options: .atomic) } catch {
+            if let copy { AtomicInstall.discardCopy(copy, of: url) }
+            throw error
+        }
+        if let copy {
+            AppLogger.auth.error(
+                """
+                connections.json was replaced; the old file is \
+                \(copy.lastPathComponent, privacy: .private)
+                """)
+        }
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+
+    private func copyOfUnreadable() throws -> URL? {
+        switch stored() {
+        case .list: return nil
+        case .unread: throw WriteFailure.notReplaced
+        case .invalid(let bytes):
+            do { return try AtomicInstall.copyAside(bytes, of: url) } catch {
+                AppLogger.auth.error(
+                    """
+                    connections.json could not be copied aside: \
+                    \(error.englishDescription, privacy: .private)
+                    """)
+                throw WriteFailure.notReplaced
+            }
+        }
     }
 
     func upsert(_ connection: Connection) throws {

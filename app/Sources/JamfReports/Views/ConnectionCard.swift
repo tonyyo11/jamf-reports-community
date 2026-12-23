@@ -23,7 +23,8 @@ struct ConnectionCard: View {
     private var state: ConnectionCardState {
         ConnectionCardState.resolve(
             profile: workspace.profile, authMethod: activeProfile?.authMethod ?? "",
-            connections: workspace.activeConnections)
+            connections: workspace.activeConnections,
+            unreadable: workspace.connectionsUnreadable)
     }
 
     private var liveOnlyHelp: String { workspace.demoMode ? DemoData.liveOnlyHelp : "" }
@@ -32,7 +33,8 @@ struct ConnectionCard: View {
         Group {
             switch state {
             case .member(let connection): memberCard(connection)
-            case .canStart: startCard
+            case .canStart: startCard(unreadable: false)
+            case .unreadable: startCard(unreadable: true)
             case .hidden: EmptyView()
             }
         }
@@ -141,29 +143,10 @@ struct ConnectionCard: View {
 
     // MARK: - Start card
 
-    private var startCard: some View {
-        Card(padding: 18) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 10) {
-                    Image(systemName: "point.3.connected.trianglepath.dotted")
-                        .foregroundStyle(Theme.Colors.goldBright)
-                        .font(.system(size: 16))
-                    SectionHeader(title: L("Connection"))
-                }
-                Text("This profile uses the Jamf Platform API but is not part of a connection. Start one to add the other environments of the same Jamf Account integration, each with its own jamf-cli profile.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.Text.tertiary(contrast))
-                    .fixedSize(horizontal: false, vertical: true)
-                PNPButton(title: L("Start a connection with \(workspace.profile)"), icon: "plus",
-                          size: .sm, action: startConnection)
-                    .disabled(workspace.demoMode)
-                    .help(liveOnlyHelp)
-                if let actionError {
-                    Text(actionError).font(.caption).foregroundStyle(Theme.Colors.danger)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
+    private func startCard(unreadable: Bool) -> some View {
+        ConnectionStartCard(
+            profile: workspace.profile, unreadable: unreadable, isDisabled: workspace.demoMode,
+            help: liveOnlyHelp, actionError: actionError, start: startConnection)
     }
 
     // MARK: - Sheets
@@ -233,3 +216,63 @@ struct ConnectionCard: View {
         }
     }
 }
+
+/// The card of a Platform API profile in no known connection. It takes what it draws, so a
+/// preview can draw it with the connections file unreadable.
+private struct ConnectionStartCard: View {
+    let profile: String
+    let unreadable: Bool
+    let isDisabled: Bool
+    let help: String
+    let actionError: String?
+    let start: () -> Void
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Card(padding: 18) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    Image(systemName: "point.3.connected.trianglepath.dotted")
+                        .foregroundStyle(Theme.Colors.goldBright)
+                        .font(.system(size: 16))
+                    SectionHeader(title: L("Connection"))
+                }
+                if unreadable {
+                    InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
+                        Text("The list of connections on this Mac could not be read.")
+                    }
+                }
+                Text(unreadable
+                    ? L("This profile may already be part of a connection. Starting one keeps a copy of the old list beside it and begins a new list.")
+                    : L("This profile uses the Jamf Platform API but is not part of a connection. Start one to add the other environments of the same Jamf Account integration, each with its own jamf-cli profile."))
+                    .font(.caption)
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+                    .fixedSize(horizontal: false, vertical: true)
+                PNPButton(title: L("Start a connection with \(profile)"), icon: "plus",
+                          size: .sm, action: start)
+                    .disabled(isDisabled)
+                    .help(help)
+                if let actionError {
+                    Text(actionError).font(.caption).foregroundStyle(Theme.Colors.danger)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+#if DEBUG
+#Preview("Connection: none, and the list could not be read") {
+    VStack(spacing: 16) {
+        ForEach([false, true], id: \.self) { unreadable in
+            ConnectionStartCard(
+                profile: "acme-prod", unreadable: unreadable, isDisabled: false, help: "",
+                actionError: nil, start: {})
+        }
+    }
+    .padding(20)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+#endif

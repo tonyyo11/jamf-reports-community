@@ -101,14 +101,66 @@ final class ConnectionStoreTests: XCTestCase {
         XCTAssertEqual(loaded[0].members[0].label, "prod")
     }
 
-    func testConnectionCorruptFileIsSetAsideNotOverwritten() throws {
+    private func copies(of store: ConnectionStore) throws -> [URL] {
+        let folder = store.url.deletingLastPathComponent()
+        return try FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("connections.json.broken-") }
+    }
+
+    /// Reading an invalid file changes nothing on disk: it stays at its name and is said unread,
+    /// at every read. A file that is not there, or that holds `[]`, is a list of none.
+    func testConnectionReadingAnInvalidFileSaysSoAndLeavesIt() throws {
+        let store = try store()
+        XCTAssertFalse(store.read().unreadable, "no file yet")
+        try "[]".write(to: store.url, atomically: true, encoding: .utf8)
+        XCTAssertFalse(store.read().unreadable, "none")
+        try "{ not json".write(to: store.url, atomically: true, encoding: .utf8)
+        for _ in 0..<2 {
+            XCTAssertEqual(store.load(), [])
+            XCTAssertTrue(store.read().unreadable)
+        }
+        XCTAssertEqual(try String(contentsOf: store.url, encoding: .utf8), "{ not json")
+        XCTAssertEqual(try copies(of: store), [])
+    }
+
+    /// The first save after it keeps one copy with the old bytes and then replaces the file; the
+    /// next save finds a list and keeps none.
+    func testConnectionSaveCopiesAnInvalidFileAsideOnceThenReplacesIt() throws {
         let store = try store()
         try "{ not json".write(to: store.url, atomically: true, encoding: .utf8)
-        XCTAssertEqual(store.load(), [])
-        XCTAssertFalse(FileManager.default.fileExists(atPath: store.url.path))
-        let siblings = try FileManager.default.contentsOfDirectory(
-            atPath: store.url.deletingLastPathComponent().path)
-        XCTAssertTrue(siblings.contains { $0.hasPrefix("connections.json.broken-") })
+        try store.upsert(connection("One", profiles: Self.both))
+        try store.upsert(connection("Two", profiles: [("lab", Self.stageID)], created: 200))
+        XCTAssertEqual(store.load().map(\.name), ["One", "Two"])
+        XCTAssertFalse(store.read().unreadable)
+        let kept = try copies(of: store)
+        XCTAssertEqual(kept.count, 1)
+        XCTAssertEqual(try String(contentsOf: kept[0], encoding: .utf8), "{ not json")
+    }
+
+    /// A copy that cannot be made refuses the save, and the file is as it was. So does a file
+    /// that could not be read at all: there are no bytes to keep.
+    func testConnectionSaveThatCannotKeepACopyThrowsAndLeavesTheFile() throws {
+        let store = try store()
+        try "{ not json".write(to: store.url, atomically: true, encoding: .utf8)
+        let folder = store.url.deletingLastPathComponent()
+        func set(_ mode: Int, _ url: URL) throws {
+            try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path)
+        }
+        func refused(_ why: String) {
+            XCTAssertThrowsError(try store.upsert(connection("One", profiles: Self.both)), why) {
+                XCTAssertEqual($0 as? ConnectionStore.WriteFailure, .notReplaced, why)
+            }
+        }
+        try set(0o500, folder)
+        defer { try? set(0o700, folder) }
+        refused("a folder that takes no copy")
+        try set(0o700, folder)
+        try set(0o000, store.url)
+        refused("a file that cannot be read")
+        try set(0o600, store.url)
+        XCTAssertEqual(try String(contentsOf: store.url, encoding: .utf8), "{ not json")
+        XCTAssertEqual(try copies(of: store), [])
     }
 
     func testConnectionUpsertMovesAProfileToItsNewConnection() throws {
