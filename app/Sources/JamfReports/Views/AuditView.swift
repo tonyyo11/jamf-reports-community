@@ -25,6 +25,14 @@ struct AuditFinding: Identifiable, Codable {
     /// "Failed MDM commands", which reads as Macs; the raw name still keys matching and drift.
     var label: String { Self.label(forAuditName: name) }
 
+    /// The category for the table and its sort: translated, first letter upper case in the
+    /// language's own rules. `capitalized` would upper-case every word of a translation
+    /// ("Sécurité Des Appareils") and mis-case a letter that varies by language.
+    var shownCategory: String {
+        let text = LShown(category)
+        return String(text.prefix(1)).uppercased(with: Localization.languageLocale) + text.dropFirst()
+    }
+
     static func label(forAuditName name: String) -> String {
         name.trimmingCharacters(in: .whitespaces).lowercased() == "failed mdm commands"
             ? L("Failed MDM commands (commands, all device types)") : name
@@ -275,9 +283,13 @@ struct AuditView: View {
     }
 
     /// The findings that match the search, in the order the source gave them.
-    private var matchingFindings: [AuditFinding] {
+    private var matchingFindings: [AuditFinding] { Self.matching(findings, query: query) }
+
+    /// The search reads what the table shows: the label and the translated category.
+    static func matching(_ findings: [AuditFinding], query: String) -> [AuditFinding] {
         findings.filter { finding in
-            query.isEmpty || finding.label.lowercased().contains(query.lowercased()) || finding.category.lowercased().contains(query.lowercased())
+            query.isEmpty || finding.label.localizedStandardContains(query)
+                || finding.shownCategory.localizedStandardContains(query)
         }
     }
 
@@ -1005,7 +1017,7 @@ struct AuditView: View {
                         .width(min: widths.severity, ideal: widths.severity,
                                max: max(90, widths.severity))
                         TableColumn("Category", sortUsing: findingToken(.category)) { f in
-                            let category = LShown(f.category).capitalized
+                            let category = f.shownCategory
                             Text(category).font(.footnote).tableCellText(category)
                         }
                         .width(min: widths.category, ideal: widths.category,

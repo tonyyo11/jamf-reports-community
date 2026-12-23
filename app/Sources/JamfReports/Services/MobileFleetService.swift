@@ -119,22 +119,22 @@ struct MobileFleetService: Sendable {
 
         if let m = model?.trimmingCharacters(in: .whitespacesAndNewlines),
            !m.isEmpty {
-            if m.localizedCaseInsensitiveContains("iPad") { return .iPad }
-            if m.localizedCaseInsensitiveContains("iPhone") { return .iPhone }
-            if m.localizedCaseInsensitiveContains("Apple TV") ||
-               m.localizedCaseInsensitiveContains("AppleTV") { return .appleTV }
-            if m.localizedCaseInsensitiveContains("Vision Pro") { return .visionPro }
+            if m.containsValue("iPad") { return .iPad }
+            if m.containsValue("iPhone") { return .iPhone }
+            if m.containsValue("Apple TV") ||
+               m.containsValue("AppleTV") { return .appleTV }
+            if m.containsValue("Vision Pro") { return .visionPro }
         }
 
         if let t = deviceType?.trimmingCharacters(in: .whitespacesAndNewlines),
            !t.isEmpty {
             // Before the "TV" test; Jamf Pro 11.34 names the device type VISION_PRO.
-            if t.localizedCaseInsensitiveContains("vision") { return .visionPro }
-            if t.localizedCaseInsensitiveContains("tvOS") ||
-               t.localizedCaseInsensitiveContains("AppleTV") ||
-               t.localizedCaseInsensitiveContains("TV") { return .appleTV }
-            if t.localizedCaseInsensitiveContains("iPad") { return .iPad }
-            if t.localizedCaseInsensitiveContains("iPhone") { return .iPhone }
+            if t.containsValue("vision") { return .visionPro }
+            if t.containsValue("tvOS") ||
+               t.containsValue("AppleTV") ||
+               t.containsValue("TV") { return .appleTV }
+            if t.containsValue("iPad") { return .iPad }
+            if t.containsValue("iPhone") { return .iPhone }
         }
         return .other
     }

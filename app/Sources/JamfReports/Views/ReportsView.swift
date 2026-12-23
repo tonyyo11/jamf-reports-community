@@ -105,7 +105,7 @@ struct ReportsView: View {
     }
 
     /// Pure filter function for testing. Search matches report name and source
-    /// (case-insensitive). A report belongs to the profile its filename names, compared
+    /// (ignoring case and accents, in the language's rules). A report belongs to the profile its filename names, compared
     /// exactly, so `acme` never takes in `acme-dev` reports sharing a folder with it;
     /// an empty `profileFilter` shows every report.
     /// "3 of 23 reports" while a search or filter hides some, as the Devices header does.
@@ -124,13 +124,12 @@ struct ReportsView: View {
         let trimmedSearch = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
 
         return reports.filter { report in
-            // Search filter: match name or source (case-insensitive)
+            // Search filter: match name or source, ignoring case and accents
             let searchMatch: Bool
             if trimmedSearch.isEmpty {
                 searchMatch = true
             } else {
-                let searchableText = "\(report.name) \(report.source)".lowercased()
-                searchMatch = searchableText.contains(trimmedSearch.lowercased())
+                searchMatch = "\(report.name) \(report.source)".localizedStandardContains(trimmedSearch)
             }
 
             let profileMatch = profileFilter.isEmpty

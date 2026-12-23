@@ -490,7 +490,10 @@ extension DeploymentHealth {
     /// The enabled policies whose target has no package, in the card's order.
     static func cannotPatch(_ rows: [Row]) -> [Row] {
         rows.filter { $0.targetPackage == .noPackage }
-            .sorted { ($0.name ?? "", $0.id) < ($1.name ?? "", $1.id) }
+            .sorted { lhs, rhs in
+                let names = (lhs.name ?? "").localizedStandardCompare(rhs.name ?? "")
+                return names != .orderedSame ? names == .orderedAscending : lhs.id < rhs.id
+            }
     }
 
     /// The tab's "Target package" cell: English, as the workbook is.
