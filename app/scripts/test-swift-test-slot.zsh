@@ -171,5 +171,34 @@ expect "status ignores the marker" "${plain}" "${marked}"
 kill "${status_holder}"
 wait "${status_holder}" 2>/dev/null
 
+# --- The slot folder is this user's own -------------------------------------------------
+# A link, or a folder another account owns, is refused; one this user owns ends up private.
+real="${tmp}/real-slots"
+mkdir -p "${real}"
+ln -s "${real}" "${tmp}/link-slots"
+linked="$(cd "${tmp}/a" && JRC_SWIFT_SLOT_DIR="${tmp}/link-slots" zsh "${SCRIPT}" --slots 1 -- echo ran-linked 2>&1)"
+linked_rc=$?
+expect "a slot folder that is a link is refused" "2 0 0" \
+  "${linked_rc} $(print -r -- "${linked}" | grep -c '^ran-linked$') $(ls "${real}" | wc -l | tr -d ' ')"
+expect "the refusal says why" 1 "$(print -r -- "${linked}" | grep -c 'is a link or is not owned by this user')"
+slashed="$(cd "${tmp}/a" && JRC_SWIFT_SLOT_DIR="${tmp}/link-slots/" zsh "${SCRIPT}" --slots 1 -- echo ran-slashed 2>&1)"
+slashed_rc=$?
+expect "a slot folder that is a link, named with a trailing slash, is refused" "2 0" \
+  "${slashed_rc} $(print -r -- "${slashed}" | grep -c '^ran-slashed$')"
+(cd "${tmp}/a" && JRC_SWIFT_SLOT_DIR="${tmp}/link-slots" zsh "${SCRIPT}" --status >/dev/null 2>&1)
+expect "status refuses a slot folder that is a link" 2 "$?"
+# Root owns every folder it is shown, and the script would close /private/var/tmp to everyone.
+if ((EUID != 0)); then
+  foreign="$(cd "${tmp}/a" && JRC_SWIFT_SLOT_DIR=/private/var/tmp zsh "${SCRIPT}" --slots 1 -- echo ran-foreign 2>&1)"
+  foreign_rc=$?
+  expect "a slot folder another account owns is refused" "2 0" \
+    "${foreign_rc} $(print -r -- "${foreign}" | grep -c '^ran-foreign$')"
+fi
+mkdir -m 755 "${tmp}/open-slots"
+(cd "${tmp}/a" && JRC_SWIFT_SLOT_DIR="${tmp}/open-slots" zsh "${SCRIPT}" --slots 1 -- true)
+(cd "${tmp}/a" && JRC_SWIFT_SLOT_DIR="${tmp}/fresh-slots" zsh "${SCRIPT}" --slots 1 -- true)
+expect "a slot folder this user owns ends up private" "700 700" \
+  "$(stat -f %Lp "${tmp}/open-slots") $(stat -f %Lp "${tmp}/fresh-slots")"
+
 printf '%d passed, %d failed\n' "${passed}" "${failed}"
 ((failed == 0))

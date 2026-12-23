@@ -26,6 +26,13 @@ die() {
   exit 2
 }
 
+# The slot folder is used only when this user owns it and it is no link. One lstat answers both, on
+# the name without a trailing slash, which would follow a link.
+check_slot_dir() {
+  [[ "$(/usr/bin/stat -f '%u %HT' -- "${slot_dir%/}" 2>/dev/null)" == "${EUID} Directory" ]] ||
+    die "slot folder ${slot_dir} is a link or is not owned by this user"
+}
+
 # Held means some process has the lock file open (only holders keep it open).
 holders() { lsof -t -- "${1}" 2>/dev/null | sort -un | paste -sd' ' - || true; }
 
@@ -63,6 +70,7 @@ done
 [[ "${slots}" =~ ^[1-9][0-9]*$ ]] || die "--slots / JRC_SWIFT_SLOTS must be a positive integer, got '${slots}'"
 
 if ((show_status)); then
+  [[ -e "${slot_dir}" || -L "${slot_dir}" ]] && check_slot_dir
   print -- "slot dir: ${slot_dir}"
   for ((i = 1; i <= slots; i++)); do
     f="${slot_dir}/slot-${i}.lock"
@@ -86,7 +94,9 @@ fi
 (($#)) || die "no command given; usage: swift-test-slot.zsh [--slots N] -- <command...>"
 
 app="$(app_dir)"
-mkdir -p "${slot_dir}" || die "cannot create slot folder ${slot_dir}"
+mkdir -p -m 700 -- "${slot_dir}" || die "cannot create slot folder ${slot_dir}"
+check_slot_dir
+chmod -- 700 "${slot_dir}"
 cd "${app}"
 
 # Before any lock, so a typo never queues behind a long run.
