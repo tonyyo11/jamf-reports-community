@@ -131,6 +131,23 @@ final class BackupMaintenanceTests: XCTestCase {
                 .map(\.name),
             ["20260502T010101", "20260501T010101",
              "20990101T010101", "20260602T010101", "20260601T010101"])
+
+        // By this Mac's own clock too, as the screen asks: the tile, Diff and the table agree.
+        let listed = BackupLibrary().list(profile: profile)
+        XCTAssertEqual(
+            listed.filter(\.isCurrent).map(\.name), ["20260502T010101", "20260501T010101"])
+        XCTAssertEqual(BackupRecord.latest(of: listed)?.name, "20260502T010101")
+        XCTAssertEqual(BackupRecord.diffTarget(of: listed)?.name, "20260501T010101")
+        let odd = listed.filter { !$0.isCurrent }
+        XCTAssertNil(BackupRecord.latest(of: odd), "none is finished and current")
+        XCTAssertNil(BackupRecord.diffTarget(of: odd))
+        for order in [SortOrder.reverse, .forward] {
+            let shown = TableSort.sorted(
+                listed, by: .init(column: "created", order: order),
+                value: BackupsView.sortValue)
+            XCTAssertEqual(
+                Set(shown.suffix(3).map(\.name)), Set(odd.map(\.name)), "last either way")
+        }
     }
 
     func testADateIsAheadOnlyPastTomorrow() {
