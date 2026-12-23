@@ -896,6 +896,7 @@ versions in this repository map to git tags.
 - Stop treating a workspace as shared no longer deletes a record that a scheduled run or another copy of the app saved in the same moment: that record stays, and you are asked to check again. A record that cannot be put back is kept under a name the daily clean-up never removes.
 - Send test notification also stops, and says why, when an earlier save was refused because another Mac changed the notification settings and the card has since reloaded them. Before, the next press posted to the reloaded address and said Delivered.
 - The result of a test notification and of a diagnostic bundle stays with the workspace it was made for, instead of showing on another one you switched to while it ran.
+- In demo mode, a demo workspace with the same name as one of yours no longer shows percentages with your workspace's number of decimals.
 
 ## [2.12.0] - 2026-11-23
 

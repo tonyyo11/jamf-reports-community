@@ -514,9 +514,10 @@ final class WorkspaceStore {
     private var goodPercentFormats: [String: PercentFormat] = [:]
 
     /// What the screens show for `profile` when its file does not load: its last good format,
-    /// else the standard one.
+    /// else the standard one. A demo workspace can carry a real one's name, so demo mode never
+    /// reads the format remembered for it; the entry stays for when the demo ends.
     func rememberedPercentFormat(for profile: String) -> PercentFormat {
-        goodPercentFormats[profile] ?? .standard
+        demoMode ? .standard : goodPercentFormats[profile] ?? .standard
     }
     /// The `alerts:` rules' `below` and `above` levels, drawn on the matching Trends chart.
     var alertLevels: [AlertLevel] = []

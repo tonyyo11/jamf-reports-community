@@ -160,6 +160,28 @@ final class CardSaveStatusTests: XCTestCase {
         XCTAssertEqual(store.rememberedPercentFormat(for: other), .standard)
     }
 
+    /// A demo workspace under a real workspace's name shows the demo's format after a switch
+    /// inside the demo, and the real one's format is there again when the demo ends.
+    func testADemoWorkspaceDoesNotTakeTheFormatOfARealOneWithItsName() async throws {
+        try write("display:\n  percent_decimals: 0\n")
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = profile
+        try await store.loadConfig()
+        XCTAssertEqual(store.percentFormat, .whole)
+
+        store.demoMode = true
+        store.setProfile("card-status-demo-other")
+        store.setProfile(profile)
+        XCTAssertEqual(store.profile, profile)
+        XCTAssertEqual(store.percentFormat, .standard)
+        XCTAssertEqual(
+            CustomizeView.shownDecimals(read: nil, profile: profile, in: store),
+            PercentFormat.standard.decimals)
+
+        store.demoMode = false
+        XCTAssertEqual(store.rememberedPercentFormat(for: profile), .whole)
+    }
+
     /// The picker shows what the screens show for its own workspace when the file does not load,
     /// not the format the store still holds from the last workspace, and a switch clears what an
     /// Apply said about the last workspace; the screen's state is private, so the text holds
