@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Run a swift build/test command with this checkout's lock and one of N machine-wide slots.
 #   swift-test-slot.zsh [--slots N] -- <command...>   (cwd of the command: <worktree>/app)
-#   A --package-path in the command must be inside this checkout: run it from the one it names.
+#   A --package-path, --scratch-path or --build-path in the command must be inside this checkout.
 #   swift-test-slot.zsh --status
 # Two runs in one app/.build deadlock, and too many suites at once starve the CPU. The checkout
 # lock (checkout-<hash of toplevel>.lock in the slot folder) is taken first and held while waiting for a slot, so a slot is never held while queued.
@@ -110,18 +110,23 @@ if ((${missing:-0})); then
   exit 127
 fi
 
-# The locks are this checkout's, so a build of another tree under them would meet that tree's own
-# run. A --package-path must stay here; a relative one is read from app/, the command's cwd.
+# The locks are this checkout's, so a build of another tree, or into another tree's build folder,
+# would meet that tree's own run. These folders must stay here; a relative one is read from app/,
+# the command's cwd. --build-path is SwiftPM's hidden older name for --scratch-path.
 args=("$@")
 for ((i = 1; i <= $#args; i++)); do
   case "${args[i]}" in
-    --package-path) pkg="${args[i + 1]:-}" ;;
-    --package-path=*) pkg="${args[i]#*=}" ;;
+    --package-path | --scratch-path | --build-path) flag="${args[i]}" dir="${args[i + 1]:-}" ;;
+    --package-path=* | --scratch-path=* | --build-path=*)
+      flag="${args[i]%%=*}" dir="${args[i]#*=}" ;;
     *) continue ;;
   esac
-  top="$(cd -- "${pkg}" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null)" || top=""
+  # A build folder need not exist yet (swift makes it): the nearest folder that does decides.
+  at="${dir:a}"
+  while [[ ! -d "${at}" ]]; do at="${at:h}"; done
+  top="$(cd -- "${at}" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null)" || top=""
   [[ "${top}" == "${app:h}" ]] ||
-    die "--package-path ${pkg} is not in this checkout (${app:h}); run this from that checkout"
+    die "${flag} ${dir} is not in this checkout (${app:h}), the only one this run locks"
 done
 
 # The marker alone is not enough: a process that outlives its slot keeps it, and must queue again,

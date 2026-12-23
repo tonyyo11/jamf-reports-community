@@ -88,6 +88,22 @@ msg="$(cd "${tmp}/a" &&
 expect "the refusal says why" 1 "$(print -r -- "${msg}" | grep -c 'is not in this checkout')"
 expect "a refused run takes no lock" 0 "$(ls "${tmp}/pkg-refused" 2>/dev/null | grep -c lock)"
 
+# A build folder need not exist yet (swift makes it): the nearest folder that does decides.
+expect "a scratch path not made yet in this checkout runs" $'--scratch-path .build/opt\n0' \
+  "$(pkg_run --scratch-path .build/opt)"
+expect "a build path not made yet in this checkout runs" $'--build-path=.build\n0' \
+  "$(pkg_run --build-path=.build)"
+expect "a scratch path in another checkout is refused" 2 \
+  "$(pkg_run --scratch-path "${tmp}/b/app/.build")"
+expect "a scratch path outside any checkout is refused" 2 \
+  "$(pkg_run "--scratch-path=${tmp}/nowhere/build")"
+expect "the old --build-path name is refused too" 2 "$(pkg_run --build-path ../../b/app/.build)"
+msg="$(cd "${tmp}/a" &&
+  JRC_SWIFT_SLOT_DIR="${tmp}/pkg-refused" zsh "${SCRIPT}" -- \
+    echo "--build-path=${tmp}/b/app/.build" 2>&1)"
+expect "the refusal names the flag it refused" 1 \
+  "$(print -r -- "${msg}" | grep -c '^swift-test-slot: --build-path .* is not in this checkout')"
+
 # elapsed <repo> <repo> <slots>: start two 2-second runs together; prints whole seconds taken.
 elapsed() {
   local start=$SECONDS

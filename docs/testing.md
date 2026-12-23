@@ -49,8 +49,9 @@ table builds through it, so running the table through it nests), takes no lock a
 stderr, as long as it still has the lock open, or the process that took the lock still holds it and
 the nested run descends from it (a process that outlived its slot and closed the lock queues
 again); one in another checkout still queues, so give a nested cross-checkout run a slot to spare.
-The slot folder must be the user's own, or the script stops. A command's `--package-path` must be
-inside the checkout the script runs in, since the lock is that checkout's.
+The slot folder must be the user's own, or the script stops. A command's `--package-path`,
+`--scratch-path` and `--build-path` must be inside the checkout the script runs in, since the lock
+is that checkout's; a temp folder is refused too.
 
 ## The damaged-workspace journey table
 
