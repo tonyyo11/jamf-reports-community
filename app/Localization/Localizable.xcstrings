@@ -170448,6 +170448,46 @@
         }
       }
     },
+    "The newest extension-attribute results file was cut short, so this is not shown. The next collect replaces it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die neueste Datei mit den Ergebnissen der Erweiterungsattribute wurde abgeschnitten, daher wird dies nicht angezeigt. Die nächste Erfassung ersetzt sie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo más reciente de resultados de atributos de extensión está cortado, así que no se muestra. La próxima recopilación lo sustituye."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de résultats d’attributs d’extension le plus récent est tronqué ; cet élément n’est donc pas affiché. La prochaine collecte le remplace."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il file più recente dei risultati degli attributi di estensione è stato troncato, quindi questo non viene mostrato. La prossima raccolta lo sostituisce."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新の拡張属性結果ファイルが途中で切れていたため、これは表示されません。次回の収集で置き換えられます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O arquivo mais recente de resultados de atributos de extensão foi cortado, então isto não é exibido. A próxima coleta o substitui."
+          }
+        }
+      }
+    },
     "The next %@ removes it." : {
       "localizations" : {
         "de" : {

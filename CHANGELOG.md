@@ -1008,6 +1008,7 @@ versions in this repository map to git tags.
 - The mSCP Compliance screen no longer counts compliance bands from a cut-off `ea-results` file; it says the results cannot be read.
 - The Extension Attributes screen no longer gives coverage figures from a cut-off `ea-results` file; it says the file is damaged.
 - Risk scores no longer read the security agent from a cut-off `ea-results` file, and the device lists say they leave it out.
+- The Overview failing rules and security agent cards no longer count from a cut-off `ea-results` file; they say it was cut short.
 
 ## [2.12.0] - 2026-11-23
 

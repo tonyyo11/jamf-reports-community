@@ -169,15 +169,17 @@ enum OverviewLiveDataLoader {
             || (wanted.contains(.securityAgents) && !agents.isEmpty)
             || (wanted.contains(.recentActivity) && baseline != nil)
         try Task.checkCancellation()
-        let eaRows = needsEA ? loadEARows(dataDir: dataDir) : nil
+        let results = needsEA ? loadEARows(dataDir: dataDir) : (rows: nil, cutOff: false)
+        let eaRows = results.rows
         if wanted.contains(.topFailingRules) {
             loadFailingRules(into: &data, benchmarks: benchmarks, baseline: baseline,
-                             eaRows: eaRows)
+                             eaRows: eaRows, cutOff: results.cutOff)
         }
         if wanted.contains(.securityAgents) {
             let labels = MetricLabelInputs.agentLabels(
                 agentNames: (config?.securityAgents ?? []).map(\.name))
-            loadAgents(into: &data, agents: agents, labels: labels, eaRows: eaRows)
+            loadAgents(into: &data, agents: agents, labels: labels, eaRows: eaRows,
+                       cutOff: results.cutOff)
             if scope.excludesUnmanaged {
                 data.overviewUnmanagedMacs = SiteScope.fleetTotal(
                     SummaryScopeRun.overviewRows(dataDir: dataDir), resource: "Unmanaged Computers")
@@ -220,7 +222,8 @@ enum OverviewLiveDataLoader {
         into data: inout OverviewLiveData,
         benchmarks: ComplianceBenchmarksService.Snapshot,
         baseline: ComplianceBaselineConfig?,
-        eaRows: [EAResultRow]?
+        eaRows: [EAResultRow]?,
+        cutOff: Bool = false
     ) {
         if !benchmarks.rules.isEmpty {
             let built = failingRules(benchmarks: benchmarks)
@@ -245,9 +248,7 @@ enum OverviewLiveDataLoader {
             return
         }
         guard let eaRows else {
-            data.unavailable[.topFailingRules] = OverviewUnavailable(
-                reason: L("No extension-attribute results yet. They are collected with the inventory."),
-                remedy: .sources)
+            data.unavailable[.topFailingRules] = noEAResults(cutOff: cutOff)
             return
         }
         let built = failingRules(rows: eaRows, listColumn: listColumn, baseline: baseline.name)
@@ -268,7 +269,8 @@ enum OverviewLiveDataLoader {
         into data: inout OverviewLiveData,
         agents: [SecurityAgentConfig],
         labels: [String: String],
-        eaRows: [EAResultRow]?
+        eaRows: [EAResultRow]?,
+        cutOff: Bool
     ) {
         guard !agents.isEmpty else {
             data.unavailable[.securityAgents] = OverviewUnavailable(
@@ -277,9 +279,7 @@ enum OverviewLiveDataLoader {
             return
         }
         guard let eaRows else {
-            data.unavailable[.securityAgents] = OverviewUnavailable(
-                reason: L("No extension-attribute results yet. They are collected with the inventory."),
-                remedy: .sources)
+            data.unavailable[.securityAgents] = noEAResults(cutOff: cutOff)
             return
         }
         let coverage = SecurityAgentCoverage.compute(rows: eaRows, agents: agents)
@@ -543,9 +543,20 @@ enum OverviewLiveDataLoader {
             defaultsEffect: "the Overview names no compliance baseline or security agents")
     }
 
-    private static func loadEARows(dataDir: URL) -> [EAResultRow]? {
+    /// A cut-off file gives no rows: a count from it would leave some Macs out.
+    private static func loadEARows(dataDir: URL) -> (rows: [EAResultRow]?, cutOff: Bool) {
         guard let raw = try? ReportEngine.loadLatestSnapshotData(
-            kind: "ea-results", dataDir: dataDir) else { return nil }
-        return EAResultRow.decodeSnapshot(raw).rows
+            kind: "ea-results", dataDir: dataDir) else { return (nil, false) }
+        let decoded = EAResultRow.decodeSnapshot(raw)
+        let cutOff = EAResultRow.isSalvageReason(decoded.reason)
+        return (cutOff ? nil : decoded.rows, cutOff)
+    }
+
+    private static func noEAResults(cutOff: Bool) -> OverviewUnavailable {
+        OverviewUnavailable(
+            reason: cutOff
+                ? L("The newest extension-attribute results file was cut short, so this is not shown. The next collect replaces it.")
+                : L("No extension-attribute results yet. They are collected with the inventory."),
+            remedy: .sources)
     }
 }
