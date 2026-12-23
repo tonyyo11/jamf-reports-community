@@ -66,26 +66,43 @@ JT_ROWS_FILE="${JT_ROWS_FILE:-${script_dir}/journey-table/rows.zsh}"
 
 # Zsh goes on after a command that does not exist, while a file loads as much as inside a row, so
 # its name goes to a file: the handler runs in a forked child and cannot set a variable here.
-JT_NOT_FOUND="$(mktemp "${TMPDIR:-/tmp}/jt-not-found.XXXXXX")" ||
+JT_NOT_FOUND="$(mktemp "${TMPDIR:-/tmp}/jt-not-found.XXXXXX")" &&
+  JT_STDERR="$(mktemp "${TMPDIR:-/tmp}/jt-stderr.XXXXXX")" ||
   { print -u2 "journey-table: no temp file"; exit 1 }
-trap 'rm -f -- "${JT_NOT_FOUND}"' EXIT
+# A load or a row that stops the shell leaves its last words in the second file.
+trap 'cat -- "${JT_STDERR}"; rm -f -- "${JT_NOT_FOUND}" "${JT_STDERR}"' EXIT
 command_not_found_handler() {
   print -u2 -- "journey-table: command not found: ${1}"
   print -r -- "${1}" >>"${JT_NOT_FOUND}"
   return 127
 }
 
+# zsh calls no handler for a command named by a path: it reports it on stderr and goes on, as it
+# does for a redirect that cannot be opened (a helper's write). So a load's and a row's stderr is
+# kept, shown once it ends, and read for that report.
+jt_read_stderr() {
+  cat -- "${JT_STDERR}" >&2
+  # The line number is left out for a function written on one line.
+  sed -n -E 's/^.*: (no such file or directory|permission denied|read-only file system|is a directory|not a directory|operation not permitted): //p' \
+    "${JT_STDERR}" >>"${JT_NOT_FOUND}"
+  : >|"${JT_STDERR}"
+}
+# The names noted since the last call, for a failure line.
+jt_missing() { print -r -- "${(j:, :)${(uf)"$(<"${JT_NOT_FOUND}")"}}" }
+
 # A sourced file with a parse error returns non-zero and zsh goes on, so each load is checked.
-source "${script_dir}/lib/journey-lib.zsh" ||
+source "${script_dir}/lib/journey-lib.zsh" 2>|"${JT_STDERR}" ||
   { print -u2 "journey-table: could not load journey-lib.zsh"; exit 1 }
-source "${JT_ROWS_FILE}" ||
+jt_read_stderr
+source "${JT_ROWS_FILE}" 2>|"${JT_STDERR}" ||
   { print -u2 "journey-table: could not load ${JT_ROWS_FILE:t}"; exit 1 }
+jt_read_stderr
 
 # A row without its function, a misspelt helper and a known-red row without its stated failures
 # would all end as passes.
 load_problems=0
 [[ -s "${JT_NOT_FOUND}" ]] && {
-  print -u2 "journey-table: a command that does not exist ran while the files loaded"
+  print -u2 -- "journey-table: could not run or open, while the files loaded: $(jt_missing)"
   load_problems=1
 }
 ((${#JT_ROWS})) ||
@@ -165,12 +182,17 @@ for id in "${JT_ROWS[@]}"; do
   if ((${#wanted})) && ! (($wanted[(Ie)${id}])); then continue; fi
   ROW_FAILS=()
   ROW_SKIP=""
-  "row_${id}"
-  # A helper with no expect_ or jt_ prefix, which the scan above cannot know.
+  # A row is judged on its own run only, not on the exit code and log of the one before.
+  RC=""
+  ROW_LOG=""
+  "row_${id}" 2>|"${JT_STDERR}"
+  jt_read_stderr
+  # A helper with no expect_ or jt_ prefix, which the scan above cannot know, or a path.
   if [[ -s "${JT_NOT_FOUND}" ]]; then
-    jt_fail "a row called a command that does not exist: ${(j:, :)${(f)"$(<"${JT_NOT_FOUND}")"}}"
+    jt_fail "the row could not run or open: $(jt_missing)"
     : >|"${JT_NOT_FOUND}"
   fi
+  [[ -n "${ROW_LOG}${ROW_SKIP}" ]] || jt_fail "the row ran no command"
   # A known-red row states a contract the product does not meet yet (rows.zsh names the finding).
   # It must fail on exactly the assertions JT_RED_FAILS lists: another failure, such as a crash or
   # a missing report, is a FAIL. One that passes is a row to take off the list.

@@ -84,7 +84,9 @@ starts to pass is reported until it comes off the list. A row function that does
 function nothing registers, a row id registered twice, a helper the rows call that does not exist, a
 command missing while the files load, a rows file with no rows and one that does not load stop the
 run instead of ending as passes (zsh goes on after each); any other command a row calls that does
-not exist fails that row, also when the row then skips. A `JT_BIN`, `JT_ROOT` or
+not exist fails that row, also when the row then skips. That covers a command named by a path and a
+file a redirect cannot open, which zsh only reports on stderr: the table reads each load's and row's
+stderr for it, and shows it once the row ends. A row that runs no command fails too. A `JT_BIN`, `JT_ROOT` or
 `JT_ROWS_FILE` set in the shell is named when the table starts. Each run gets a fresh folder under
 `app/.build/journey-table/` (`--keep` leaves it).
 

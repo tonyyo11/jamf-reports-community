@@ -214,8 +214,53 @@ check "a row that calls a command that does not exist fails, and only that row" 
 table "$(rows toplevel 'no-such-setup
 jt_row P "x"
 row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
-[[ ${rc} == 1 && "${out}" == *"no-such-setup"* && "${out}" != *"1 passed"* ]]
-check "a missing command at the top of the rows file stops the run" $?
+[[ ${rc} == 1 && "${out}" == *"while the files loaded: no-such-setup"* && "${out}" != *"pass P"* &&
+  "${out}" != *"FAIL P"* ]]
+check "a missing command at the top of the rows file stops the run before any row" $?
+
+# 17b2. A command named by a path has no handler; zsh reports it and goes on.
+table "$(rows toppath '/no/such/setup
+jt_row P "x"
+row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"while the files loaded: /no/such/setup"* && "${out}" != *"pass P"* ]]
+check "a missing command path at the top of the rows file stops the run" $?
+table "$(rows rowpath 'jt_row P "x"
+row_P() { jt_new P; jt_run exit0; /no/such/helper; expect_exit 0 }
+jt_row G "guarded"
+row_G() { jt_new G; jt_run exit0; /no/such/guarded || true; expect_exit 0 }
+jt_row X "not executable"
+row_X() { jt_new X; jt_run exit0; /etc/hosts; expect_exit 0 }
+jt_row M "on a line of its own"
+row_M() {
+  jt_new M
+  jt_run exit0
+  /no/such/indented
+}
+jt_row W "a write that fails"
+row_W() { jt_new W; jt_run exit0; print x >/no/such/dir/file; expect_exit 0 }
+jt_row Q "clean"
+row_Q() { jt_new Q; jt_run exit0; expect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"FAIL P"*"/no/such/helper"* && "${out}" == *"FAIL G"*"/no/such/guarded"* &&
+  "${out}" == *"FAIL X"*"/etc/hosts"* && "${out}" == *"FAIL M"*"/no/such/indented"* &&
+  "${out}" == *"FAIL W"*"/no/such/dir/file"* && "${out}" == *"pass Q"* ]]
+check "a row that calls a missing command by its path fails, and only that row" $?
+
+# 17e. A row that runs nothing is not judged on the row before it.
+table "$(rows ran 'jt_row P "runs"
+row_P() { jt_new P; jt_run exit0; expect_exit 0 }
+jt_row Q "runs nothing"
+row_Q() { jt_new Q; expect_exit 0 }
+jt_row R "makes no workspace"
+row_R() { expect_log "no hand-built" }')"
+[[ ${rc} == 1 && "${out}" == *"pass P"* && "${out}" == *"FAIL Q"*"the row ran no command"* &&
+  "${out}" == *"FAIL R"*"the row ran no command"* ]]
+check "a row that runs no command fails" $?
+
+# 17f. A row that stops the shell still shows why.
+table "$(rows abort 'jt_row P "x"
+row_P() { jt_new P; print -r -- "${unset_thing}" }')"
+[[ ${rc} != 0 && "${out}" == *"unset_thing: parameter not set"* ]]
+check "a row that stops the shell shows why" $?
 
 # 17c. A skip does not drop a failure the row already has; a skip with none is still a skip.
 table "$(rows skipfail 'jt_row P "x"
