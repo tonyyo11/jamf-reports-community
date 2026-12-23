@@ -1236,9 +1236,8 @@ final class OnboardingFlow {
         do {
             let step = productPath == .school ? schoolGenerate : generate
             exit = try await step(profile, now, onLine)
-        } catch ReportEngineError.noSheetWritten(let sheets) {
+        } catch let error as ReportEngineError where error.saysWhyNoWorkbook {
             // The run ended by itself, with exit 1; the sentence says more than the code.
-            let error = ReportEngineError.noSheetWritten(sheets)
             firstReportExitCode = 1
             lastError = error.localizedDescription
             return

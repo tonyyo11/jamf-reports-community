@@ -112302,6 +112302,46 @@
         }
       }
     },
+    "No cached jamf-cli data found in %@. Run 'collect' first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine zwischengespeicherten jamf-cli-Daten in %@ gefunden. Führen Sie zuerst „collect“ aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron datos de jamf-cli en caché en %@. Ejecute primero «collect»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune donnée jamf-cli en cache trouvée dans %@. Exécutez d’abord « collect »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun dato di jamf-cli in cache trovato in %@. Esegui prima “collect”."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ にキャッシュ済みの jamf-cli データが見つかりません。先に「collect」を実行してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum dado do jamf-cli em cache encontrado em %@. Execute primeiro “collect”."
+          }
+        }
+      }
+    },
     "No cached tenant summaries are available for this profile yet." : {
       "localizations" : {
         "de" : {

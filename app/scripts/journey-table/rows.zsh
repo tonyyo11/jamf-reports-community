@@ -861,3 +861,43 @@ row_U5() {
   jt_attention_text | grep -Eq '"failure_cause" *: *"jamfCLIMissing"' ||
     jt_fail "the run's status does not record the cause"
 }
+
+# The Cover and three more tabs are written with no data at all, so this run once saved a workbook
+# of dashes, and a Jamf School one with no tabs, and ended as a success. One collected source, an
+# empty list included, is enough for a report.
+jt_row U6 "generate where nothing was ever collected: refused, nothing written, for Jamf Pro and School"
+row_U6() {
+  local config
+  for config in "output:\n  timestamp_outputs: false" "${JT_SCHOOL_CONFIG}"; do
+    jt_new U6
+    jt_config "${config}"
+    W
+    expect_exit 1
+    expect_log "No cached jamf-cli data found in .*Run 'collect' first"
+    expect_no_workbook
+  done
+  jt_new U6
+  jt_put_text packages 1 "[]"
+  W
+  expect_exit 0
+  expect_workbook
+}
+
+# Another Mac holds the shared folder's collect, and nothing it saved is here yet. That is no
+# failure: no card, and never "Run 'collect' first". The other way a run ends before its first
+# source, a refresh asked for in the app, needs a jamf-cli and is held by
+# testARunThatStoppedOrStoodDownBeforeCollectingDoesNotFail.
+jt_row U7 "a scheduled report run that stands down where nothing was collected exits 0 and posts no card"
+row_U7() {
+  jt_new U7
+  jt_stage_automation
+  jt_config "shared_workspace:\n  enabled: true\nnotify:\n  enabled: true\n  url: https://127.0.0.1:9/hook"
+  print -rn -- "{\"host\":{\"id\":\"PEER\",\"name\":\"peer-mac\"},\"operation\":\"collect\",\"startedAt\":\"$(date -u -v-1M +%Y-%m-%dT%H:%M:%SZ)\",\"expiresAt\":\"$(date -u -v+1H +%Y-%m-%dT%H:%M:%SZ)\",\"pid\":99,\"appVersion\":\"2.7.0\"}" \
+    >"${WS}/automation/.workspace-claim.json"
+  jt_run --scheduled-run --profile "${JT_PROFILE}" --mode jamf-cli-full
+  expect_exit 0
+  expect_log 'report not generated: another machine in this shared workspace'
+  expect_no_log 'webhook notification failed'
+  expect_no_log "Run 'collect' first"
+  expect_no_workbook
+}

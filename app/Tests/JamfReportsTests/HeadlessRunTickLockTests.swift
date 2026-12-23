@@ -37,6 +37,8 @@ final class HeadlessRunTickLockTests: XCTestCase {
         try "columns:\n  computer_name: Name\n".write(
             to: workspace.directory.appendingPathComponent("config.yaml"),
             atomically: true, encoding: .utf8)
+        try TestFixtures.saveEmptyList(
+            in: workspace.directory.appendingPathComponent("jamf-cli-data"))
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         addTeardownBlock {
             unsetenv("JRC_TEST_WORKSPACES_ROOT")

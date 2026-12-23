@@ -214,10 +214,13 @@ struct ReportEngine: Sendable {
         // After the chart block: it reads snapshots too, and what it refuses is said.
         Self.reportSizeRefusals(artifact: "tabs", onLine: onLine)
         // Nothing to write: no jamf-cli sheet had data, no EA tab, and no Charts tab that stays.
+        // The Cover, Compliance Posture, Patch Velocity and OS Currency are written with no data
+        // too, so a run where nothing was ever collected is asked for by the folder.
         // A sheet that failed had data, so that run is not told to collect: `arrange` below ends it
         // with the sheets by name. A damaged computers file no sheet asked for is no data: this
         // error names it.
-        if writtenCore.isEmpty, sheetFailures.isEmpty, eaWritten.isEmpty,
+        if writtenCore.isEmpty || Self.nothingCollected(in: dataDir),
+           sheetFailures.isEmpty, eaWritten.isEmpty,
            workbook.sheet(named: Self.chartsSheetName) == nil
             || !sheets.keeps(Self.chartsSheetName) {
             throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
@@ -241,6 +244,24 @@ struct ReportEngine: Sendable {
                        profile: workspaceName, provenance: prov, day: now, onLine: onLine)
 
         return GeneratedReport(failures: coreFailures, csvFolder: csvFolderURL)
+    }
+
+    /// Whether no source ever landed in `dataDir`: it is absent, or its folders hold nothing. The
+    /// app's own state and the public OS feeds are not data of this server. A folder that cannot
+    /// be listed, and a link or a file at a source's name, is not "nothing": the tabs say why
+    /// they could not read it.
+    static func nothingCollected(in dataDir: URL) -> Bool {
+        guard let entries = FileManager.snapshotFolderEntries(
+            in: dataDir.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)
+        else { return !ConfigLoader.isPresent(dataDir) }
+        return entries.allSatisfy { entry in
+            let name = entry.lastPathComponent
+            if SnapshotRetentionService.nonSnapshotSubdirs.contains(name) || name.hasPrefix("_") {
+                return true
+            }
+            return FileManager.snapshotFolderEntries(
+                in: entry, includingPropertiesForKeys: nil)?.isEmpty == true
+        }
     }
 
     /// This engine's workspace folder; nil for an engine with none (tests).
@@ -6701,7 +6722,7 @@ enum ReportEngineError: Error, LocalizedError {
             if let refused {
                 return "No cached jamf-cli data could be read in \(Self.shown(dir)): \(refused)."
             }
-            return "No cached jamf-cli data found in \(Self.shown(dir)). Run 'collect' first."
+            return L("No cached jamf-cli data found in \(Self.shown(dir)). Run 'collect' first.")
         case .noSheetWritten(let sheets):
             return L("No sheet of this report could be written: \(sheets.joined(separator: ", ")). The run log says why.")
         case .reportFolderUnavailable(let profile):

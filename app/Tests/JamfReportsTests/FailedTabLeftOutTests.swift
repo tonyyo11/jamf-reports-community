@@ -463,8 +463,244 @@ final class FailedTabRunTests: AuditRunTestCase {
                 $0.hasPrefix("[error] school-generate failed: No cached jamf-cli data found")
                     && $0.hasSuffix("Run 'collect' first.")
             }, "\(lines.all)")
-            XCTAssertNil(bridge.workbookFailure, "nothing collected is not a sheet that failed")
             XCTAssertEqual(try reports(fixture), before)
+            try await assertScreensSayNothingWasCollected(bridge, .school)
+        }
+    }
+
+    /// The bridge, and setup's first report, show the refusal, not "exit 1".
+    @MainActor
+    private func assertScreensSayNothingWasCollected(
+        _ bridge: CLIBridge, _ product: OnboardingFlow.ProductPath, line: UInt = #line
+    ) async throws {
+        let shown = bridge.workbookFailedMessage(collectExit: nil, else: "exit 1")
+        XCTAssertTrue(shown.hasPrefix("No cached jamf-cli data found"), shown, line: line)
+        let flow = OnboardingFlow()
+        flow.productPath = product
+        flow.profileName = Self.profile
+        _ = useTemporaryTickLock()
+        await flow.runFirstReport(
+            workspaceStore: WorkspaceStore(demoMode: true), collect: { _, _, _ in 0 })
+        XCTAssertEqual(flow.lastError, shown, line: line)
+        XCTAssertEqual(flow.firstReportExitCode, 1, line: line)
+    }
+
+    /// Only an absent folder, or folders that hold nothing, are "nothing collected". What is there
+    /// and cannot be read is left to the tabs, which say why.
+    func testWhatCannotBeReadIsNotNothingCollected() throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appendingPathComponent("jrc-none-\(UUID().uuidString)")
+        defer { try? files.removeItem(at: root) }
+        func folder(_ name: String, _ fill: (URL) throws -> Void) throws -> URL {
+            let data = root.appendingPathComponent(name, isDirectory: true)
+            try files.createDirectory(at: data, withIntermediateDirectories: true)
+            try fill(data)
+            return data
+        }
+        XCTAssertTrue(ReportEngine.nothingCollected(in: root.appendingPathComponent("absent")))
+        XCTAssertTrue(ReportEngine.nothingCollected(in: try folder("empty") { _ in }))
+        let flat = try folder("flat") {
+            try Data("[]".utf8).write(
+                to: $0.appendingPathComponent("computers_20261201T080000.json"))
+        }
+        XCTAssertFalse(ReportEngine.nothingCollected(in: flat), "a snapshot beside the folders")
+        let linked = try folder("linked") {
+            try files.createSymbolicLink(
+                at: $0.appendingPathComponent("computers"), withDestinationURL: flat)
+        }
+        XCTAssertFalse(ReportEngine.nothingCollected(in: linked), "a link at a source's name")
+        let closed = try folder("closed") {
+            let kind = $0.appendingPathComponent("computers", isDirectory: true)
+            try files.createDirectory(at: kind, withIntermediateDirectories: true)
+            try files.setAttributes([.posixPermissions: 0o000], ofItemAtPath: kind.path)
+        }
+        XCTAssertFalse(ReportEngine.nothingCollected(in: closed), "a folder that cannot be listed")
+        try files.setAttributes(
+            [.posixPermissions: 0o700],
+            ofItemAtPath: closed.appendingPathComponent("computers").path)
+    }
+
+    /// The Cover and three more Jamf Pro tabs are written with no data at all, so a report of
+    /// nothing but them was saved, ended as a success and became the newest one. Nothing
+    /// collected (no folder, or folders with nothing in them) is refused under every template; one
+    /// snapshot of any kind, a collected list of none included, is not.
+    @MainActor
+    func testAProRunWithNothingCollectedIsRefusedAndSavesNothing() async throws {
+        let templates: [any ReportTemplate] = [
+            FullInstanceTemplate(), ExecutiveTemplate(), ComplianceTemplate(), AssetTemplate(),
+            OperationalTemplate(), SecurityPostureTemplate(),
+        ]
+        try await withWorkspace(config: Self.proConfig) { fixture in
+            let files = FileManager.default
+            let bridge = CLIBridge()
+            for emptyFolders in [false, true] {
+                try? files.removeItem(at: fixture.data)
+                if emptyFolders {
+                    for kind in ["overview", "state", "sofa"] {
+                        try files.createDirectory(
+                            at: fixture.data.appendingPathComponent(kind),
+                            withIntermediateDirectories: true)
+                    }
+                    // The app's own bookkeeping and the public OS feeds are not this server's data.
+                    try Data("{}".utf8).write(
+                        to: fixture.data.appendingPathComponent("state/freshness.json"))
+                    try Data("{}".utf8).write(
+                        to: fixture.data.appendingPathComponent("sofa/macos.json"))
+                }
+                for template in templates {
+                    let lines = Lines()
+                    let exit = try await bridge.generate(
+                        profile: Self.profile, template: template, onLine: lines.add)
+                    let what = "\(template.identifier), empty folders \(emptyFolders)"
+                    XCTAssertEqual(exit, 1, "\(what): \(lines.all)")
+                    XCTAssertTrue(lines.all.contains {
+                        $0.contains("No cached jamf-cli data found")
+                            && $0.hasSuffix("Run 'collect' first.")
+                    }, "\(what): \(lines.all)")
+                    XCTAssertEqual(try reports(fixture), [:], what)
+                }
+            }
+            try await assertScreensSayNothingWasCollected(bridge, .pro)
+            let sheet = GenerateSheetState.summarize(await bridge.generateAll(
+                types: [.xlsx], outputDir: nil, profile: Self.profile, onLine: Lines().add))
+            XCTAssertTrue(sheet.message?.hasPrefix("No cached jamf-cli data found") == true)
+            try fixture.save("packages", "[]")
+            let lines = Lines()
+            let exit = try await bridge.generate(profile: Self.profile, onLine: lines.add)
+            XCTAssertEqual(exit, 0, "\(lines.all)")
+        }
+    }
+
+    /// A scheduled run collects first. On a workspace that never collected it makes its report when
+    /// the collect brings data; when it brings nothing it fails with the collect's own cause, never
+    /// with "Run 'collect' first", saves no workbook and posts one failure card.
+    @MainActor
+    func testAScheduledRunOnANeverCollectedWorkspaceAnswersWithItsOwnCollect() async throws {
+        _ = useTemporaryTickLock()
+        let config = Self.proConfig + "notify:\n  enabled: true\n  provider: teams\n"
+            + "  url: \"\(WebhookCapture.webhookURL)\"\n"
+        let noServer = "getting auth token: token exchange request failed: "
+            + "dial tcp: lookup jamf.example.invalid: no such host"
+        // Lists of none, a server that is not reached, and answers that are no data at all.
+        for (script, brings) in [
+            ("echo '[]'", true),
+            ("echo '\(noServer)' >&2; exit 1", false),
+            ("echo 'not data'", false),
+        ] {
+            WebhookCapture.start()
+            defer { WebhookCapture.stop() }
+            try await withWorkspace(config: config) { fixture in
+                let outcome = try await scheduledRun(fixture, script: script)
+                let posted = WebhookCapture.posted
+                XCTAssertFalse(
+                    posted.contains { $0.contains("first.") && $0.contains("collect") },
+                    "\(script): \(posted)")
+                XCTAssertEqual(fixture.workbooks.count, brings ? 1 : 0, "\(script): \(posted)")
+                XCTAssertEqual(outcome.outcome == .failed, !brings, "\(script): \(outcome)")
+                if !brings {
+                    XCTAssertEqual(posted.count, 1, "\(script): \(posted)")
+                    XCTAssertTrue(
+                        posted.contains {
+                            $0.contains("server unreachable")
+                                || $0.contains(ReportEngine.noSourceLandedReason)
+                        }, "the collect's own cause: \(posted)")
+                }
+            }
+        }
+    }
+
+    /// A never-collected workspace whose scheduled run collects nothing for a reason that is no
+    /// failure: a refresh asked for in the app stops it before its first source, or another Mac
+    /// just collected and what it saved is not here yet. Neither fails, posts a card or saves a
+    /// workbook. (A Mac still collecting: row U7 of the journey table.)
+    @MainActor
+    func testARunThatStoppedOrStoodDownBeforeCollectingDoesNotFail() async throws {
+        _ = useTemporaryTickLock()
+        let config = Self.proConfig + "shared_workspace:\n  enabled: true\n"
+            + "notify:\n  enabled: true\n  provider: teams\n"
+            + "  url: \"\(WebhookCapture.webhookURL)\"\n"
+        for (peerCollects, expected) in [(false, RunOutcome.ok), (true, .skipped)] {
+            WebhookCapture.start()
+            defer { WebhookCapture.stop() }
+            try await withWorkspace(config: config) { fixture in
+                if peerCollects {
+                    let encoder = JSONEncoder()
+                    encoder.dateEncodingStrategy = .iso8601
+                    let activity = SharedWorkspace.HostActivity(
+                        host: SharedWorkspace.Host(id: "PEER", name: "peer-mac"),
+                        lastCollectAt: Date().addingTimeInterval(-60), appVersion: "2.7.0")
+                    let folder = fixture.workspace.appendingPathComponent("automation/hosts")
+                    try FileManager.default.createDirectory(
+                        at: folder, withIntermediateDirectories: true)
+                    try encoder.encode(activity).write(
+                        to: folder.appendingPathComponent("PEER.json"))
+                } else {
+                    ManualRefreshRequest.post(workspace: "another", full: true)
+                }
+                defer { ManualRefreshRequest.clear() }
+                let outcome = try await scheduledRun(fixture, script: "echo '[]'")
+                XCTAssertEqual(outcome.outcome, expected, "\(outcome)")
+                XCTAssertEqual(outcome.exitCode, 0, "\(outcome)")
+                XCTAssertEqual(outcome.stop != nil, !peerCollects, "the tick continues the day")
+                XCTAssertEqual(WebhookCapture.posted, [])
+                XCTAssertEqual(fixture.workbooks, [])
+            }
+        }
+    }
+
+    /// A scheduled collect-and-report run with `script` in jamf-cli's place. The login
+    /// exists: `config list` is answered here.
+    @MainActor
+    private func scheduledRun(
+        _ fixture: Workspace, script: String
+    ) async throws -> ScheduleRunOutcome {
+        let probe = JamfCLIInstaller.installedVersionProbe
+        JamfCLIInstaller.installedVersionProbe = { nil }
+        // What the stand-in says of the login is cached for the process: the next test's workspace
+        // of the same name would read as a Jamf Pro one.
+        ProfileAuthMethod.invalidateCache()
+        defer {
+            JamfCLIInstaller.installedVersionProbe = probe
+            ProfileAuthMethod.invalidateCache()
+        }
+        let logins = #"[{"name": "\#(Self.profile)", "url": "https://jamf.example.invalid", "#
+            + #""auth-method": "oauth2"}]"#
+        let standIn = fixture.workspace.deletingLastPathComponent()
+            .appendingPathComponent("stand-in-cli")
+        try """
+        #!/bin/sh
+        case "$*" in *"config list"*) echo '\(logins)'; exit 0;; esac
+        \(script)
+        """.write(to: standIn, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o700], ofItemAtPath: standIn.path)
+        let schedule = Schedule(
+            name: "nightly", profile: Self.profile, schedule: "manual", cadence: "custom",
+            mode: .jamfCLIFull, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true,
+            launchAgentLabel: "com.github.tonyyo11.jamf-reports-community.nightly.jamf-cli-full",
+            tiers: [.refresh])
+        return await ExecutableLocator.$standIn.withValue(standIn) {
+            await runSchedule(schedule, verbose: false)
+        }
+    }
+
+    /// The offline `dummy` set-up (`jamf_cli.profile: dummy`, saved JSON in the data folder, no
+    /// server) holds snapshots, so its report is made.
+    @MainActor
+    func testTheOfflineDummyProfileStillGenerates() async throws {
+        let config = Self.proConfig + "jamf_cli:\n  profile: dummy\n"
+        try await withWorkspace(config: config) { fixture in
+            let saved = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                .appendingPathComponent("Fixtures/jamf-cli-data")
+            try FileManager.default.createDirectory(
+                at: fixture.data.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(at: fixture.data)
+            try FileManager.default.copyItem(at: saved, to: fixture.data)
+            let lines = Lines()
+            let exit = try await CLIBridge().generate(profile: Self.profile, onLine: lines.add)
+            XCTAssertTrue([0, CLIBridge.exitCodePartialFailure].contains(exit), "\(lines.all)")
+            XCTAssertEqual(fixture.workbooks.count, 1, "\(lines.all)")
         }
     }
 

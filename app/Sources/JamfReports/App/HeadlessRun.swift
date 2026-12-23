@@ -768,6 +768,37 @@ private func scheduledRunSingleBody(
         let config = try routingConfig ?? ConfigLoader.load(from: configURL)
         let dataDir = try WorkspacePaths.dataDir(for: profile)
 
+        // A collect that brought nothing to a workspace that holds nothing leaves no report to
+        // make. The run ends with that cause: `generate` would refuse with "Run 'collect' first",
+        // which is what this run just did.
+        if mode != .jamfCLIOnly, ReportEngine.nothingCollected(in: dataDir) {
+            let outcome = honesty.reportOutcome()
+            if outcome == .failed || honesty.stoodDown {
+                let message = honesty.stoodDown
+                    ? "[info] report not generated: another machine in this shared workspace "
+                        + "is collecting or just did, and nothing it saved is here yet"
+                    : "[error] scheduled run for '\(profile)' failed: "
+                        + ReportEngine.noSourceLandedReason
+                if outcome == .failed { fputs(message + "\n", stderr) } else { print(message) }
+                recorder?.record(message)
+                finish(outcome)
+                if outcome == .failed { await notifyNothingLanded(config) }
+                progress.ranToEnd = !honesty.stoodDown
+                progress.refused = honesty.stoodDown
+                return 0
+            }
+            // Stopped before its first source (a refresh asked for in the app): nothing failed, and
+            // what is left is collected by that refresh or a later run, as for a continued day.
+            if progress.stop != nil {
+                let line = "[info] report not generated: the collect stopped before anything was "
+                    + "saved"
+                print(line)
+                recorder?.record(line)
+                finish(.ok)
+                return 0
+            }
+        }
+
         // Shared workspaces: don't render the same report twice. Placed here
         // rather than inside ReportEngine.generate, which derives its profile
         // from config and has many callers — the duplicates come from two

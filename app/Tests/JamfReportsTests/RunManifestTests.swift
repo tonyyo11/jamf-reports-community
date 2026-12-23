@@ -727,6 +727,7 @@ final class RunManifestGenerateTests: XCTestCase {
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
         try "html:\n  with_workbook: true\noutput:\n  csv_folder: true\n".write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        try TestFixtures.saveEmptyList(in: workspace.appendingPathComponent("jamf-cli-data"))
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         defer {
             unsetenv("JRC_TEST_WORKSPACES_ROOT")
@@ -863,6 +864,8 @@ final class RunManifestStandaloneTests: XCTestCase {
     func testASchoolGenerateIntoAChosenFolderSealsThere() async throws {
         try "school_cli:\n  enabled: true\n".write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        try TestFixtures.saveEmptyList(
+            "school-ibeacons", in: workspace.appendingPathComponent("jamf-cli-data"))
         let chosen = root.appendingPathComponent("Chosen", isDirectory: true)
         try FileManager.default.createDirectory(at: chosen, withIntermediateDirectories: true)
         let lines = ManifestLines()

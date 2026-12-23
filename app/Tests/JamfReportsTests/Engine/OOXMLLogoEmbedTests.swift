@@ -40,6 +40,7 @@ final class OOXMLLogoEmbedTests: XCTestCase {
         branding.logoPath = logoPath
         config.branding = branding
         let engine = ReportEngine(config: config, dataDir: folder.appendingPathComponent("data"))
+        try TestFixtures.saveEmptyList(in: folder.appendingPathComponent("data"))
         let xlsxURL = folder.appendingPathComponent("out.xlsx")
         try await engine.generate(outputURL: xlsxURL, locateJamfCLI: { nil })
         return try XCTUnwrap(Archive(url: xlsxURL, accessMode: .read))

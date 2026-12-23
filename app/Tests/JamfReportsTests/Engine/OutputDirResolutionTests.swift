@@ -168,6 +168,7 @@ final class OutputDirResolutionTests: XCTestCase {
         let published = home.appendingPathComponent("jrc-test-published-\(UUID().uuidString)")
         let workspace = root.appendingPathComponent(profile, isDirectory: true)
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        try TestFixtures.saveEmptyList(in: workspace.appendingPathComponent("jamf-cli-data"))
         let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         defer {

@@ -1169,7 +1169,7 @@ final class LatestCopyCallerTests: XCTestCase {
             .appendingPathComponent("jrc-latest-caller-\(UUID().uuidString)", isDirectory: true)
         let workspace = root.appendingPathComponent(profile, isDirectory: true)
         reports = workspace.appendingPathComponent("Generated Reports", isDirectory: true)
-        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        try TestFixtures.saveEmptyList(in: workspace.appendingPathComponent("jamf-cli-data"))
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
     }
 

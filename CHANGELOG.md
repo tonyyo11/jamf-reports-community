@@ -350,7 +350,7 @@ versions in this repository map to git tags.
 - `jamf-reports check` numbers two security agents, or two mSCP baselines, whose long names
   read alike once cut: the later one is shown with ` (2)`, in config.yaml's order, as on the
   screens.
-- A workbook tab whose sheet failed while it was being written is now left out of the saved workbook, so a tab with only the rows written before the failure no longer reads as the whole answer. The run still ends partial and names the sheet. A tab that says it could not read its source (the audit and the patch and update failure lists) is kept, as before, and a cut-off main audit now keeps its tab too.
+- `jamf-reports generate`, and every workbook made in the app, now refuse a workspace where nothing has been collected yet: exit 1, "No cached jamf-cli data found in <folder>. Run 'collect' first.", and no file. Before, a Jamf Pro report with a Cover (the default and the executive one among them) saved a workbook of dashes, and a Jamf School report one with no tabs, and both ended with exit 0 and became the newest report. One collected source is enough to generate. The app's screens show that sentence. A scheduled run whose collect brought nothing says that instead; one that gave way to a refresh in the app, or to another Mac in a shared workspace, is not a failure. `jamf-reports html` still writes its page, which says what was not collected.
 
 ### Removed
 
@@ -976,9 +976,7 @@ versions in this repository map to git tags.
 - Three texts now match what the app does: Jamf School's first run collects before it generates,
   skipping it points to Report History › Generated, and the AI summary goes into the Jamf Pro
   workbook and HTML report, not the PDF.
-- When every sheet of a report fails, the run now names the sheets ("No sheet of this report could be written: Inventory Summary. The run log says why.") in the run log, on the failure card and in the Generate sheet, where it could tell you to collect first or give only the exit code. No workbook is saved and the run ends with exit 1, so the last report stays the newest. The Jamf School report follows the same rule.
 - When every sheet of a report fails, the run now names the sheets ("No sheet of this report could be written: Inventory Summary. The run log says why.") in the run log, on the failure card and on every screen that builds a report, where it could tell you to collect first or give only the exit code. No workbook is saved and the run ends with exit 1, so the last report stays the newest. The Jamf School report follows the same rule.
-- When every sheet of a report fails, the run now names the sheets ("No sheet of this report could be written: Inventory Summary. The run log says why.") in the run log, on the failure card and on every screen that builds a report, where it could tell you to collect first or give only the exit code. No workbook is saved and the run ends with exit 1, so the last report stays the newest. The Jamf School report follows the same rule, and one with nothing collected is refused like the Jamf Pro report, where it saved a workbook with no tabs and ended as a success.
 
 ## [2.12.0] - 2026-11-23
 

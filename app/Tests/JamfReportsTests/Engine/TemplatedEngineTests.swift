@@ -158,7 +158,7 @@ final class TemplatedEngineTests: XCTestCase {
         // Default parameter = FullInstanceTemplate — produces a workbook when called without template.
         let engine = ReportEngine(config: ReportConfig(), dataDir: tmpDir)
         let outURL = tmpDir.appendingPathComponent("default.xlsx")
-        // No data directory → should produce a workbook (graceful Cover-sheet path).
+        try TestFixtures.saveEmptyList(in: tmpDir)
         try await engine.generate(outputURL: outURL, locateJamfCLI: { nil })
         XCTAssertTrue(FileManager.default.fileExists(atPath: outURL.path))
     }
@@ -180,7 +180,8 @@ final class TemplatedEngineTests: XCTestCase {
     }
 
     func testGenerateWithComplianceTemplateProducesWorkbook() async throws {
-        // ComplianceTemplate includes .cover and .compliancePosture which write without data.
+        // .cover and .compliancePosture are written whatever was collected.
+        try TestFixtures.saveEmptyList(in: tmpDir)
         let engine = ReportEngine(config: ReportConfig(), dataDir: tmpDir)
         let outURL = tmpDir.appendingPathComponent("compliance.xlsx")
         try await engine.generate(
@@ -210,7 +211,8 @@ final class TemplatedEngineTests: XCTestCase {
     }
 
     func testGenerateWithSecurityPostureTemplateProducesWorkbook() async throws {
-        // SecurityPostureTemplate includes .cover which writes even without cached data.
+        // SecurityPostureTemplate includes .cover, written whatever was collected.
+        try TestFixtures.saveEmptyList(in: tmpDir)
         let engine = ReportEngine(config: ReportConfig(), dataDir: tmpDir)
         let outURL = tmpDir.appendingPathComponent("security.xlsx")
         try await engine.generate(
@@ -230,6 +232,7 @@ final class TemplatedEngineTests: XCTestCase {
             var value: Int { lock.lock(); defer { lock.unlock() }; return count }
         }
         let asked = Asked()
+        try TestFixtures.saveEmptyList(in: tmpDir)
         try await ReportEngine(config: ReportConfig(), dataDir: tmpDir).generate(
             outputURL: tmpDir.appendingPathComponent("seam.xlsx"),
             template: ComplianceTemplate(), locateJamfCLI: { asked.record(); return nil })

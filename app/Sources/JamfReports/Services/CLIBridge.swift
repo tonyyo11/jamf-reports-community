@@ -65,7 +65,8 @@ enum ExecutableLocator {
 final class CLIBridge {
 
     /// Why this bridge's last workbook run saved no file, when the error says more than exit 1
-    /// does: no sheet could be written. A screen shows it in place of the exit code.
+    /// does: no sheet could be written, or nothing was collected. A screen shows it in place of
+    /// the exit code.
     @ObservationIgnored var workbookFailure: ReportEngineError?
 
     /// The engine makes a bridge off the main actor; a stored property would tie the implicit
@@ -73,7 +74,7 @@ final class CLIBridge {
     nonisolated init() {}
 
     private func keepWorkbookFailure(_ error: any Error) {
-        if let error = error as? ReportEngineError, case .noSheetWritten = error {
+        if let error = error as? ReportEngineError, error.saysWhyNoWorkbook {
             workbookFailure = error
         }
     }
@@ -1013,7 +1014,7 @@ try await ReportEngine.schoolGenerateReport(
             collectExit, else: workbookFailure?.localizedDescription ?? fallback)
     }
 
-    /// `exit`, or the error behind it when no sheet could be written, for a caller that keeps no
+    /// `exit`, or the error behind it when that says why no workbook was saved, for a caller that keeps no
     /// bridge to ask.
     func exitOrWorkbookFailure(_ exit: Int32) throws -> Int32 {
         if let workbookFailure { throw workbookFailure }
