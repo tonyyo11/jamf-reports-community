@@ -417,6 +417,103 @@ final class RunTickTests: XCTestCase {
         XCTAssertTrue(WebhookCapture.posted.isEmpty, "\(WebhookCapture.posted)")
     }
 
+    /// A run record goes to a workspace that can run, which one with no config.yaml cannot.
+    private func configureBoth() throws {
+        for name in ["alpha", "beta"] {
+            try Data("jamf_cli:\n  profile: \(name)\n".utf8).write(
+                to: root.appendingPathComponent("Jamf-Reports/\(name)/config.yaml"))
+        }
+    }
+
+    private func stateCopies() throws -> [URL] {
+        try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("tick-state.json.broken-") }
+    }
+
+    /// A damaged state reads as "no schedule ever ran", so the wake runs what collects once more.
+    /// That goes on, and the wake keeps the old file, owner-only, and says so once.
+    func testADamagedStateIsKeptAndSaidOnceAndTheScheduleRuns() async throws {
+        try configureBoth()
+        let ran = Counter()
+        let wake = Mutex(now)
+        let env = try environment(clock: { wake.withLock { $0 } }, perform: { _ in
+            ran.add("ran")
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        let damaged = Data(#"{"lastStarted": {"daily""#.utf8)
+        try damaged.write(to: env.stateURL)
+
+        for step in 0..<3 {
+            wake.withLock { $0 = now.addingTimeInterval(Double(step) * 300) }
+            let exit = await runTick(arguments: ["--tick"], environment: env)
+            XCTAssertEqual(exit, 0)
+        }
+
+        XCTAssertEqual(ran.values, ["ran"], "once, not on every wake")
+        XCTAssertEqual(TickState.load(url: env.stateURL).lastStarted[label], now)
+        let copies = try stateCopies()
+        XCTAssertEqual(copies.count, 1)
+        let copy = try XCTUnwrap(copies.first)
+        XCTAssertEqual(try Data(contentsOf: copy), damaged)
+        let mode = try FileManager.default.attributesOfItem(atPath: copy.path)[.posixPermissions]
+        XCTAssertEqual(mode as? Int, 0o600)
+        for name in ["alpha", "beta"] {
+            let runs = RunHistoryService.list(profile: name)
+            XCTAssertEqual(runs.count, 1, "\(name): one record, not one per wake")
+            let log = try String(contentsOf: XCTUnwrap(runs.first?.logURL), encoding: .utf8)
+            XCTAssertTrue(log.contains("tick-state.json") && log.contains("runs once more"), log)
+            XCTAssertFalse(log.contains(root.path), "the record can sit on shared storage")
+        }
+    }
+
+    /// No file yet, a sound one, and one that cannot be read (which the save replaces, or no
+    /// schedule could run) leave no copy and no record.
+    func testAnAbsentSoundOrUnreadableStateIsNotSaidToBeDamaged() async throws {
+        try configureBoth()
+        let env = try environment(perform: { _ in
+            ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        for prepare in [
+            {}, {},
+            { try FileManager.default.setAttributes(
+                [.posixPermissions: 0], ofItemAtPath: env.stateURL.path) },
+        ] as [() throws -> Void] {
+            try prepare()
+            let exit = await runTick(arguments: ["--tick"], environment: env)
+            XCTAssertEqual(exit, 0)
+            XCTAssertEqual(TickState.load(url: env.stateURL).lastStarted[label], now)
+            XCTAssertEqual(try stateCopies(), [])
+            XCTAssertEqual(RunHistoryService.list(profile: "alpha").count, 0)
+        }
+    }
+
+    /// A damaged file that cannot be replaced is met again by every wake: no copy piles up.
+    func testADamagedStateThatCannotBeReplacedLeavesNoCopies() async throws {
+        try configureBoth()
+        let wake = Mutex(now)
+        let env = try environment(clock: { wake.withLock { $0 } }, perform: { _ in
+            ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        let damaged = Data("not a record".utf8)
+        try damaged.write(to: env.stateURL)
+        let files = FileManager.default
+        try files.setAttributes([.immutable: true], ofItemAtPath: env.stateURL.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.immutable: false], ofItemAtPath: env.stateURL.path)
+        }
+        for step in 0..<2 {
+            wake.withLock { $0 = now.addingTimeInterval(Double(step) * 300) }
+            _ = await runTick(arguments: ["--tick"], environment: env)
+        }
+        XCTAssertEqual(try Data(contentsOf: env.stateURL), damaged)
+        XCTAssertEqual(try stateCopies(), [])
+        let logs = try RunHistoryService.list(profile: "alpha").map {
+            try String(contentsOf: $0.logURL, encoding: .utf8)
+        }
+        XCTAssertTrue(logs.contains { $0.contains("was damaged") }, "\(logs)")
+    }
+
     func testAHeldLockExitsQueuedKeepsTheMarkerAndRunsNothing() async throws {
         let ran = Counter()
         let env = try environment(perform: { _ in

@@ -997,6 +997,7 @@ versions in this repository map to git tags.
 - A saved device compliance or other list in the `{"results": [...]}` form no longer raises "Not read, so left out of reports" in Needs attention: the workbook's tabs read it, as the HTML report already did.
 - OS Updates shows the failing plans and devices of a scan whose totals are zero. When the status summary could not be read, they were hidden behind the card that says so.
 - With `html.with_workbook` on, a run whose HTML report was written without a source it could not read now ends partial and names the source, as `jamf-reports html` does: exit 7, on the Generate sheet, in Run History and on the success card. It ended as a success when the workbook itself was whole.
+- When the background item's own record of when each schedule last ran is damaged, the app now keeps a copy of it and says so once a day in Run History. As before, every schedule that collects then runs once more at the next wake, weekly and monthly ones too.
 
 ## [2.12.0] - 2026-11-23
 
