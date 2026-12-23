@@ -139,6 +139,33 @@ final class ReportWriteFailureTests: XCTestCase {
         }
     }
 
+    /// Also when their folder cannot be made, which is the first thing either writes.
+    func testAFleetReportWhoseFolderCannotBeMadeIsNamed() throws {
+        chmod(folder.path, 0o500)
+        try XCTSkipIf(
+            FileManager.default.isWritableFile(atPath: folder.path), "the folder stayed writable")
+        let dir = folder.appendingPathComponent("_fleet-reports", isDirectory: true)
+        let group = ReportGroup(name: "Lab", workspaces: ["lab"])
+        let day = DailySummary(
+            date: "2026-06-06", totalDevices: 20, fileVaultPct: nil, compliancePct: nil,
+            staleCount: 0, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil)
+        let writers: [(kind: String, emit: () throws -> URL?)] = [
+            ("csv", { try FleetReportEmitter.emit(
+                group: group, lookbackDays: 7, timestamp: "2026-06-06_120000", outputDir: dir,
+                summariesFor: { _ in [day] }) }),
+            ("xlsx", { try FleetWorkbookEmitter.emit(
+                group: group, lookbackDays: 7, timestamp: "2026-06-06_120000", outputDir: dir,
+                summariesFor: { _ in [day] }) }),
+        ]
+        for (kind, emit) in writers {
+            XCTAssertThrowsError(try emit(), kind) {
+                XCTAssertEqual(
+                    $0.englishDescription, "“fleet-Lab-2026-06-06_120000.\(kind)” could not be "
+                        + "written in the folder “_fleet-reports”: " + refusedReason)
+            }
+        }
+    }
+
     /// The card and a shared log: a synced folder's name holds the organization's.
     func testASyncedFoldersOrganizationIsHiddenWhenShared() {
         let text = ReportWriteFailure(
