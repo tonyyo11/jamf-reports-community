@@ -15,9 +15,11 @@ enum BackupSpace {
     /// Nil when there is room, or when the free space cannot be read: that refuses nothing.
     /// The next backup is expected to be the size of the newest one kept with a Jamf Pro part,
     /// whichever Mac made it.
-    static func shortfall(in backupsRoot: URL, free: (URL) -> Int64? = Self.free) -> Shortfall? {
+    static func shortfall(
+        in backupsRoot: URL, now: Date = Date(), free: (URL) -> Int64? = Self.free
+    ) -> Shortfall? {
         guard let available = free(backupsRoot) else { return nil }
-        let need = sum(newestKeptSize(in: backupsRoot) ?? 0, margin)
+        let need = sum(newestKeptSize(in: backupsRoot, now: now) ?? 0, margin)
         return available < need ? Shortfall(free: available, need: need) : nil
     }
 
@@ -47,10 +49,40 @@ enum BackupSpace {
 
     /// By the date the backup was made, then its name, so two of the same moment always give the
     /// same answer.
-    private static func newestKeptSize(in backupsRoot: URL) -> Int64? {
-        (BackupMaintenance.keptJamfProBackups(in: backupsRoot) ?? [])
+    private static func newestKeptSize(in backupsRoot: URL, now: Date) -> Int64? {
+        (BackupMaintenance.keptJamfProBackups(in: backupsRoot, now: now) ?? [])
             .max { ($0.made, $0.url.lastPathComponent) < ($1.made, $1.url.lastPathComponent) }
-            .map { CLIBridge.directoryStats($0.url).sizeBytes }
+            .map { allocatedSize(of: $0.url) }
+    }
+
+    /// The most entries a size is read from: a folder with more is no backup jamf-cli wrote, and
+    /// must not hold a run.
+    private static let maxEntriesSized = 200_000
+
+    /// The room the files in `folder` take on the disk, which is what a backup needs; the length
+    /// a file reports can be more than it ever wrote (`room`).
+    static func allocatedSize(of folder: URL) -> Int64 {
+        guard let files = FileManager.default.enumerator(
+            at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+        else { return 0 }
+        var size: Int64 = 0
+        var seen = 0
+        for case let file as URL in files {
+            seen += 1
+            if seen > maxEntriesSized { break }
+            var info = stat()
+            guard lstat(file.path, &info) == 0 else { continue }
+            size = sum(size, room(for: info))
+        }
+        return size
+    }
+
+    /// The room one file of a backup takes. A cloud file that is not on this Mac takes none here,
+    /// so its length counts; one with several names is not a backup's, and neither is a link.
+    static func room(for file: stat) -> Int64 {
+        guard file.st_mode & S_IFMT == S_IFREG, file.st_nlink == 1 else { return 0 }
+        if SnapshotRewriteWalk.isDataless(flags: file.st_flags) { return max(0, file.st_size) }
+        return min(max(0, file.st_blocks), .max / 512) * 512
     }
 
     /// `bytes` as "1.2 GB" whatever language this Mac is set to: the sentence it goes into is

@@ -25,7 +25,7 @@ enum HalfCopiedBackups {
         var totalBytes: Int64? {
             folders.reduce(Int64?.some(0)) { sum, folder in
                 guard let sum, let bytes = folder.bytes else { return nil }
-                return sum + bytes
+                return BackupSpace.sum(sum, bytes)
             }
         }
     }
@@ -206,7 +206,7 @@ enum HalfCopiedBackups {
             }
             guard values.isRegularFile == true else { continue }
             guard let bytes = values.fileSize else { failed = true; continue }
-            total += Int64(bytes)
+            total = BackupSpace.sum(total, Int64(bytes))
         }
         return (failed || exhausted ? nil : total, newest)
     }

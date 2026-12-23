@@ -100,7 +100,7 @@ struct ReportLibrary {
         let archivePath = archiveRoot.path + "/"
         return Stats(
             count: rows.count,
-            totalBytes: rows.reduce(Int64(0)) { $0 + ($1.size ?? 0) },
+            totalBytes: rows.reduce(Int64(0)) { BackupSpace.sum($0, $1.size ?? 0) },
             archivedCount: rows.filter { $0.url.path.hasPrefix(archivePath) }.count
         )
     }
@@ -246,7 +246,9 @@ struct ReportLibrary {
             read += 1
             if read > Self.maxFolderEntriesRead { return nil }
             let values = try? entry.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
-            if values?.isRegularFile == true { total += values?.fileSize ?? 0 }
+            if values?.isRegularFile == true {
+                total = Int(BackupSpace.sum(Int64(total), Int64(values?.fileSize ?? 0)))
+            }
         }
         return total
     }

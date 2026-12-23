@@ -165,6 +165,7 @@ enum BackupMaintenance {
     static func pruneScheduledBackups(
         profile: String,
         keep: Int,
+        now: Date = Date(),
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil,
         volumeIsLocal: @Sendable (URL) -> Bool? = CloudStorage.isOnLocalVolume,
         syncProbe: CloudStorage.SyncProbe = .live
@@ -217,6 +218,16 @@ enum BackupMaintenance {
             return
         }
 
+        // Neither counted nor removed: counted, it would hold a place no real backup can take back.
+        let current = stamped.filter { !isDatedAhead($0.key.0, now: now) }
+        if current.count < stamped.count {
+            onLine?(.init(
+                timestamp: Date(), level: .warn,
+                text: "[warn] \(stamped.count - current.count) backup folder(s) dated in the future "
+                    + "are not counted and not removed. Check the date on the Mac that made them."
+            ))
+        }
+
         // A backup whose Protect part is partial or failed is the only copy of what did land,
         // so retention neither counts nor removes it until a newer Protect part completes. One
         // whose Jamf Pro part failed or was skipped holds only Protect objects: held the same
@@ -243,7 +254,7 @@ enum BackupMaintenance {
             superseded.append(url)
             return false
         }
-        let scheduled = stamped
+        let scheduled = current
             .sorted { lhs, rhs in
                 lhs.key.0 == rhs.key.0 ? lhs.key.1 > rhs.key.1 : lhs.key.0 > rhs.key.0
             }
@@ -352,23 +363,33 @@ enum BackupMaintenance {
 
     /// When each backup in `profile`'s backups folder that holds a Jamf Pro part was made. Nil
     /// when the folder is there and cannot be listed: that is not "none kept".
-    static func keptJamfProBackupDates(profile: String) -> [Date]? {
+    static func keptJamfProBackupDates(profile: String, now: Date = Date()) -> [Date]? {
         guard let root = backupsRoot(for: profile) else { return [] }
-        return keptJamfProBackups(in: root)?.map(\.made)
+        return keptJamfProBackups(in: root, now: now)?.map(\.made)
+    }
+
+    /// Whether a backup's date is past tomorrow, so it comes from a clock that is wrong. One of
+    /// these is never the newest backup: it would stand before every real one from then on.
+    static func isDatedAhead(_ date: Date, now: Date = Date()) -> Bool {
+        date > now.addingTimeInterval(86_400)
     }
 
     /// The backups in `root` that hold a Jamf Pro part, whichever Mac made them: a failed or
-    /// skipped part, an empty folder and one with no manifest (an interrupted run, or a folder
-    /// someone put there) are left out. Nil when `root` cannot be listed.
-    static func keptJamfProBackups(in root: URL) -> [(url: URL, made: Date)]? {
+    /// skipped part, one dated ahead, and a folder whose manifest is missing or names no files (an
+    /// interrupted run, or a folder someone put there) are left out. Nil when `root` cannot be
+    /// listed.
+    static func keptJamfProBackups(
+        in root: URL, now: Date = Date()
+    ) -> [(url: URL, made: Date)]? {
         finishedFolders(in: root)?.compactMap { url in
             guard let manifest = manifestObject(of: url),
-                  (manifest["file_count"] as? Int) != 0,
+                  (manifest["file_count"] as? Int ?? 0) > 0,
                   BackupProductResult.pro(inManifest: manifest)?.leavesNoJamfProBackup != true
             else { return nil }
-            return (url, BackupRecord.created(
+            let made = BackupRecord.created(
                 manifest: (manifest["created_at"] as? String).flatMap(ISO8601Time.parse),
-                name: url.lastPathComponent, modified: mtime(url)))
+                name: url.lastPathComponent, modified: mtime(url))
+            return isDatedAhead(made, now: now) ? nil : (url, made)
         }
     }
 
