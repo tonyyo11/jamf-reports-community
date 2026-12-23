@@ -52,7 +52,7 @@ final class FleetDeviceStoreTests: XCTestCase {
         var inventory = DeviceInventorySnapshot(
             devices: [], patchTitles: [], sourceFiles: [],
             warnings: ["Could not parse computers.json", "computers.json is too large"],
-            generatedAt: "", generatedDate: nil, isDemo: false)
+            generatedDate: nil, isDemo: false)
         inventory.unreadable = ["computers": "computers.json is too large"]
         FleetDeviceStore.jamfProFacts(
             into: &facts, inventory: inventory, patchCollected: true, mobile: .empty, sites: [:],

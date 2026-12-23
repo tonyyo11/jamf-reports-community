@@ -96,9 +96,8 @@ enum SecurityAgentCoverage {
                 guard let key = identifiedKey(row), named.insert(key).inserted else { continue }
                 macs.append(missingMac(row, agent: agent.name, value: nil))
             }
-            return macs.sorted {
-                $0.device.localizedCaseInsensitiveCompare($1.device) == .orderedAscending
-            }
+            // The HTML report lists these Macs, so the order is the report's, not the screen's.
+            return macs.sorted { ReportOrder.precedes($0.device, $1.device) }
         }
     }
 

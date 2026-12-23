@@ -493,7 +493,8 @@ extension DemoData {
 
     /// The demo's Generated Reports list. The sidebar's badge counts it.
     static let generatedReports: [Report] = reportFiles.map { file in
-        Report(name: file.name, size: FileDisplay.size(file.bytes), date: file.date,
+        Report(name: file.name, size: FileDisplay.size(file.bytes),
+               date: file.modified.map(FileDisplay.shortDate) ?? file.date,
                source: ReportLibrary.sourceLabel(forFilename: file.name, schedule: file.source),
                sheets: file.sheets, devices: file.devices, bytes: file.bytes,
                modified: file.modified)

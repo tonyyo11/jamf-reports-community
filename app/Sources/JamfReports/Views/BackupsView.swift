@@ -460,11 +460,13 @@ struct BackupsView: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(backup.accessibilityLabel)
                     }
-                    .width(min: 100, ideal: 160)
+                    .width(min: 100, ideal: 138)
                     TableColumn("Created", sortUsing: token(.created, order: .reverse)) { backup in
                         Mono(text: backup.createdLabel)
                     }
-                    .width(min: 112, ideal: 120, max: 150)
+                    .width(
+                        min: FileDisplay.shortDateColumnWidth,
+                        ideal: FileDisplay.shortDateColumnWidth, max: 170)
                     TableColumn("Files", sortUsing: token(.files, order: .reverse)) { backup in
                         Mono(text: "\(backup.fileCount)")
                     }
@@ -554,7 +556,7 @@ struct BackupsView: View {
             StatTile(label: L("Disk used"), value: FileDisplay.size(totalBytes),
                      sub: L("JSON backup files"), fillsHeight: true)
             StatTile(
-                label: L("Latest"), value: latestBackup?.createdLabel ?? L("None"),
+                label: L("Latest"), value: latestBackup.map { FileDisplay.day($0.created) } ?? L("None"),
                 sub: latestBackup?.name ?? L("No backup"),
                 fillsHeight: true,
                 action: latestBackup.map { latest in { selectedBackups = [latest.id] } },

@@ -118,13 +118,24 @@ enum Localization {
     /// A list joined with the app's own "and", inside an `L` sentence. `ListFormatter`'s default
     /// follows the system locale, which can differ from the language the sentence is in. Screen
     /// dates keep `Locale.current` (decision-log); a joined list carries words, so it follows `L`.
-    static func joined(_ items: [String]) -> String {
-        let joined = listFormatters.use(languageLocale.identifier, make: { id in
+    static func joined(_ items: [String], locale: Locale? = nil) -> String {
+        let joined = listFormatters.use((locale ?? languageLocale).identifier, make: { id in
             let formatter = ListFormatter()
             formatter.locale = Locale(identifier: id)
             return formatter
         }, { $0.string(from: items) })
         return joined ?? items.joined(separator: ", ")
+    }
+
+    /// `joined` with the language's "or", for a list of alternatives.
+    static func joinedOr(_ items: [String], locale: Locale? = nil) -> String {
+        items.formatted(.list(type: .or, width: .standard).locale(locale ?? languageLocale))
+    }
+
+    /// True while the sentence's language is English: the language whose hand-built lists
+    /// ("A, B or C") already read right, and whose text a report shares.
+    static func speaksEnglish(_ locale: Locale? = nil) -> Bool {
+        (locale ?? languageLocale).language.languageCode?.identifier == "en"
     }
 
     /// One formatter per language and style: a grid asks for one per row on every redraw, and

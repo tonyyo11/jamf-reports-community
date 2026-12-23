@@ -23,7 +23,7 @@ extension AuditView {
         switch FindingColumn(rawValue: column) {
         case .finding: SortValue.nonEmpty(finding.label)
         case .severity: finding.level.map { .number(Double($0.rawValue)) }
-        case .category: SortValue.nonEmpty(LShown(finding.category).capitalized)
+        case .category: SortValue.nonEmpty(finding.shownCategory)
         case .affected: finding.reportedAffected.map { .number(Double($0)) }
         case nil: nil
         }

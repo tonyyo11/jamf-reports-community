@@ -338,8 +338,34 @@ struct EASheets: Sendable {
                 : "Not defined in Jamf Pro")
             warnings.append((ea, why))
         }
+        for (ea, entries) in tabs where ea.type == .date {
+            let count = dayFirstSlashCount(entries)
+            guard count > 0 else { continue }
+            // The name never sits before a colon: a log line holding "error:" reads as a failed run.
+            let msg = "[warn] date field '\(ConfigSchema.displayText(ea.name))' has \(count) "
+                + "value(s) that look day-first (a first number over 12), but slash dates are read "
+                + "month-first, so dates in this field that did read may be a different day "
+                + "than the Mac means"
+            AppLogger.report.warning("\(msg, privacy: .private)")
+            onLine?(.init(timestamp: Date(), level: .warn, text: msg))
+        }
         return EASheets(config: config, workbook: workbook, now: now,
                         tabs: tabs, warnings: warnings)
+    }
+
+    /// Slash dates a month-first reader drops or misreads: a first number over 12 cannot be a
+    /// month, and with a two-digit year the parsers read a year under 100 instead of failing.
+    /// Counts only; the values are read as before.
+    static func dayFirstSlashCount(_ entries: [EAEntry]) -> Int {
+        let parser = DateParser()
+        return entries.reduce(0) { total, entry in
+            let text = entry.value.trimmingCharacters(in: .whitespaces)
+            guard let match = text.firstMatch(of: #/^(\d{1,2})/\d{1,2}/(\d{2,4})([ T].*)?$/#),
+                  let first = Int(match.1), first > 12,
+                  match.2.count == 2 || parser.parse(text) == nil
+            else { return total }
+            return total + 1
+        }
     }
 
     /// Tab names and writers: one per EA, then EA Warnings.

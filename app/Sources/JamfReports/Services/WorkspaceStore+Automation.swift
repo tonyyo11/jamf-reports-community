@@ -809,11 +809,11 @@ extension WorkspaceStore {
             guard let label = schedule.launchAgentLabel else { return schedule }
             var updated = schedule
             if let fire = nextFires[label] {
-                updated.next = fire.map(FileDisplay.date) ?? "—"
+                updated.next = fire.map(FileDisplay.shortDate) ?? "—"
                 updated.nextDate = fire
             }
             if let run = runs[label] {
-                updated.last = FileDisplay.date(run.date)
+                updated.last = FileDisplay.shortDate(run.date)
                 updated.lastDate = run.date
                 updated.lastStatus = run.status
             }

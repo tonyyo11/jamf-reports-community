@@ -278,7 +278,7 @@ final class TableSortWiringTests: XCTestCase {
         for report in demo {
             XCTAssertNotNil(report.bytes, report.name)
             guard let modified = report.modified else { return XCTFail("\(report.name) has no time") }
-            XCTAssertEqual(FileDisplay.date(modified), report.date, report.name)
+            XCTAssertEqual(FileDisplay.shortDate(modified), report.date, report.name)
             XCTAssertEqual(
                 report.bytes.map(FileDisplay.size), report.size, report.name)
         }
@@ -336,8 +336,8 @@ final class TableSortWiringTests: XCTestCase {
         XCTAssertEqual(names("lastRun", .reverse), ["later", "soon", "never"])
     }
 
-    /// The demo's text is fixed ("Apr 1, 06:03"), so its rows carry the times themselves: a date
-    /// read from the text would roll a run more than a week old into next year.
+    /// The demo's rows carry the times themselves: a date read from the text would roll a run more
+    /// than a week old into next year.
     func testDemoSchedulesSortInTheOrderTheirTextReads() {
         let demo = DemoData.scheduledRuns
         func names(_ column: String, _ order: SortOrder) -> [String] {
@@ -351,9 +351,9 @@ final class TableSortWiringTests: XCTestCase {
         XCTAssertEqual(names("nextRun", .forward).first, "Daily School Snapshot")
         for schedule in demo {
             XCTAssertEqual(
-                schedule.nextDate.map(FileDisplay.date) ?? "—", schedule.next, schedule.name)
+                schedule.nextDate.map(FileDisplay.shortDate) ?? "—", schedule.next, schedule.name)
             XCTAssertEqual(
-                schedule.lastDate.map(FileDisplay.date) ?? "—", schedule.last, schedule.name)
+                schedule.lastDate.map(FileDisplay.shortDate) ?? "—", schedule.last, schedule.name)
         }
         for column in SchedulesView.Column.allCases {
             XCTAssertTrue(
@@ -366,14 +366,14 @@ final class TableSortWiringTests: XCTestCase {
     /// Run column sorts by follows it.
     func testALastRunOverlayMovesTheSortedTimeWithTheText() {
         let old = Date(timeIntervalSince1970: 1_000_000), new = Date(timeIntervalSince1970: 2_000_000)
-        var row = schedule("a", last: FileDisplay.date(old), lastDate: old)
+        var row = schedule("a", last: FileDisplay.shortDate(old), lastDate: old)
         row.launchAgentLabel = "label.a"
         let run = RunHistoryService.RunSummary(
             logURL: URL(fileURLWithPath: "/dev/null"), label: "label.a", name: "a", date: new,
             exitCode: 0, status: .ok, duration: nil)
         let updated = WorkspaceStore.withLastRuns([row], ["label.a": run])
         XCTAssertEqual(updated.first?.lastDate, new)
-        XCTAssertEqual(updated.first?.last, FileDisplay.date(new))
+        XCTAssertEqual(updated.first?.last, FileDisplay.shortDate(new))
     }
 
     // MARK: - School ADE
@@ -524,12 +524,14 @@ final class TableSortWiringTests: XCTestCase {
     func testTheCountdownReadsDaysHoursAndMinutesAndADashWhenNothingIsAhead() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func text(_ seconds: Double?) -> String {
-            SchedulesView.countdownString(now: now, next: seconds.map(now.addingTimeInterval))
+            SchedulesView.countdownString(
+                now: now, next: seconds.map(now.addingTimeInterval),
+                locale: Locale(identifier: "en"))
         }
         let day: Double = 86_400, hour: Double = 3_600, minute: Double = 60
-        XCTAssertEqual(text(2 * day + 3 * hour + 5 * minute), "2d 03h 05m")
-        XCTAssertEqual(text(3 * hour + 5 * minute), "03h 05m")
-        XCTAssertEqual(text(59), "00h 00m")
+        XCTAssertEqual(text(2 * day + 3 * hour + 5 * minute), "2d 3h 5m")
+        XCTAssertEqual(text(3 * hour + 5 * minute), "3h 5m")
+        XCTAssertEqual(text(59), "0m")
         XCTAssertEqual(text(0), "—", "due now is not ahead")
         XCTAssertEqual(text(-60), "—")
         XCTAssertEqual(text(nil), "—")

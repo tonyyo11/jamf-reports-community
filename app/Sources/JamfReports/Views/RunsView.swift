@@ -21,13 +21,6 @@ struct RunsView: View {
     @State private var isExplaining = false
     @State private var explainError: String? = nil
 
-    private static let dateFmt: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "MMM d HH:mm"
-        return f
-    }()
-
     var body: some View {
         PageScaffold(spacing: 14) {
             header
@@ -62,7 +55,7 @@ struct RunsView: View {
     private var header: some View {
         let kickerText: String
         if let r = selectedRun {
-            kickerText = L("Run · \(Self.dateFmt.string(from: r.date)) · \(r.name)")
+            kickerText = L("Run · \(FileDisplay.shortDate(r.date)) · \(r.name)")
         } else {
             kickerText = L("Run History · \(workspace.profile)")
         }
@@ -149,7 +142,7 @@ struct RunsView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Mono(text: Self.dateFmt.string(from: run.date), size: 10.5)
+                Mono(text: FileDisplay.shortDate(run.date), size: 10.5)
                 Spacer()
                 statusPill(for: run)
             }
@@ -200,7 +193,7 @@ struct RunsView: View {
     private func runListItemAccessibilityLabel(
         _ run: RunHistoryService.RunSummary
     ) -> String {
-        var label = "\(run.name), \(Self.dateFmt.string(from: run.date)), "
+        var label = "\(run.name), \(FileDisplay.shortDate(run.date)), "
         label += Self.spokenStatus(run)
         if let duration = run.duration {
             label += L(", duration \(duration)")
@@ -582,3 +575,7 @@ struct RunsView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Run History") { sortedPagePreview(RunsView(), sorts: [:]) }
+#endif

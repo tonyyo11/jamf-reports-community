@@ -545,7 +545,7 @@ struct CoreDashboard: Sendable {
     private static func titleThenFirstWindow(
         _ lhs: VersionVelocity, _ rhs: VersionVelocity
     ) -> Bool {
-        let order = lhs.title.localizedCaseInsensitiveCompare(rhs.title)
+        let order = ReportOrder.compare(lhs.title, rhs.title)
         if order != .orderedSame { return order == .orderedAscending }
         let left: Date = lhs.windows.first?.start ?? .distantPast
         let right: Date = rhs.windows.first?.start ?? .distantPast

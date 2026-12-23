@@ -152,7 +152,7 @@ struct PatchVersionHistoryCard: View {
     }
 
     private var sortedTitles: [PatchStatusRow] {
-        titles.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        titles.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     private var chosen: Binding<String> {

@@ -338,9 +338,6 @@ final class DemoDataOperationsTests: XCTestCase {
         let parser = DateFormatter()
         parser.locale = Locale(identifier: "en_US_POSIX")
         parser.dateFormat = "yyyy-MM-dd_HHmmss"
-        let label = DateFormatter()
-        label.locale = Locale(identifier: "en_US_POSIX")
-        label.dateFormat = "MMM d, HH:mm"
 
         XCTAssertEqual(DemoData.generatedReportStats.count, reports.count)
         XCTAssertEqual(Set(reports.map(\.name)).count, reports.count)
@@ -350,7 +347,7 @@ final class DemoDataOperationsTests: XCTestCase {
                             report.name)
             let generated = parser.date(from: stamp)
             XCTAssertLessThan(generated ?? .distantFuture, DemoData.referenceDate, report.name)
-            XCTAssertEqual(generated.map(label.string(from:)), report.date, report.name)
+            XCTAssertEqual(generated.map(FileDisplay.shortDate), report.date, report.name)
             XCTAssertEqual(report.modified, generated, "the file's time keeps its seconds")
         }
     }

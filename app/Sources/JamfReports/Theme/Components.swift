@@ -290,7 +290,8 @@ struct Pill: View {
     /// A pill whose text is free (a profile name, a plan state) in a column of fixed width: the
     /// pill is cut at the column's edge, not drawn over its neighbour, and the hover names it.
     func truncatingWithHelp() -> some View {
-        frame(maxWidth: .infinity, alignment: .leading).clipped().help(LShown(text))
+        // The pill is `fixedSize`: without `minWidth` the frame grows to it and clips nothing.
+        frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).clipped().help(LShown(text))
     }
 
     private var bg: Color {

@@ -25,20 +25,59 @@ enum FileDisplay {
         sizeFormatter.string(fromByteCount: bytes)
     }
 
+    /// Shown for `.distantPast`, the stand-in for a date nothing could read: never a day in year 1.
+    static let unreadDate = "—"
+
+    /// The one-argument form for `map(FileDisplay.date)`, which cannot use defaulted parameters.
     static func date(_ date: Date) -> String {
-        dateFormatter.string(from: date)
+        Self.date(date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)
+    }
+
+    /// A moment on screen in the Mac's region: its order, month name and 12 or 24 hour clock.
+    /// Only GUI text uses it; a report, log line or file name keeps its fixed English form.
+    static func date(_ date: Date, locale: Locale, timeZone: TimeZone) -> String {
+        guard date != .distantPast else { return unreadDate }
+        return date.formatted(
+            Date.FormatStyle(
+                date: .abbreviated, time: .shortened, locale: locale, timeZone: timeZone))
+    }
+
+    /// A calendar day on screen as the region's numbers, narrow enough for a table cell or a tile
+    /// ("12/22/2026", "22.12.2026"). The abbreviated form is 125 pt in pt_BR.
+    static func day(
+        _ date: Date, locale: Locale = .autoupdatingCurrent,
+        timeZone: TimeZone = .autoupdatingCurrent
+    ) -> String {
+        guard date != .distantPast else { return unreadDate }
+        return date.formatted(
+            Date.FormatStyle(date: .numeric, time: .omitted, locale: locale, timeZone: timeZone))
+    }
+
+    /// A table column that shows `shortDate`: the widest region measured is 125 pt in the bundled
+    /// mono at 11.5 pt (en_US, "Jan 28 at 12:58 AM"), plus 12 pt of cell padding (`PageTableMetrics`).
+    static let shortDateColumnWidth: CGFloat = 138
+
+    /// The one-argument form for `map(FileDisplay.shortDate)`.
+    static func shortDate(_ date: Date) -> String {
+        shortDate(date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)
+    }
+
+    /// Month, day and time without the year: the form for a table cell or a narrow list, where the
+    /// longer `date` ("Dec 22, 2026 at 2:05 PM") would truncate.
+    static func shortDate(
+        _ date: Date, locale: Locale = .autoupdatingCurrent,
+        timeZone: TimeZone = .autoupdatingCurrent
+    ) -> String {
+        guard date != .distantPast else { return unreadDate }
+        return date.formatted(
+            Date.FormatStyle(locale: locale, timeZone: timeZone)
+                .month(.abbreviated).day().hour().minute())
     }
 
     nonisolated(unsafe) private static let sizeFormatter: ByteCountFormatter = {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
         formatter.allowedUnits = [.useKB, .useMB, .useGB]
-        return formatter
-    }()
-
-    private static let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MMM d, HH:mm"
         return formatter
     }()
 }
@@ -192,7 +231,7 @@ struct ReportLibrary {
         let report = Report(
             name: name,
             size: metadata.size.map(FileDisplay.size) ?? "—",
-            date: FileDisplay.date(metadata.mtime),
+            date: FileDisplay.shortDate(metadata.mtime),
             source: Self.sourceLabel(forFilename: name, schedule: scheduled[name]),
             sheets: url.pathExtension.lowercased() == "xlsx" ? worksheetCount(in: url) : 0,
             devices: deviceCount(from: url, profile: profile, modified: metadata.mtime),

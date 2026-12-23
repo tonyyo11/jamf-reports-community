@@ -742,7 +742,8 @@ struct ProtectView: View {
             HStack(spacing: 12) {
                 heading(L("Severity")).frame(width: widths.severity, alignment: .leading)
                 heading(L("Rule")).frame(maxWidth: .infinity, alignment: .leading)
-                heading(L("Created")).frame(width: 80, alignment: .trailing)
+                heading(L("Created"))
+                    .frame(width: Self.computerAgentWidths.lastConnection, alignment: .trailing)
                 heading(L("Status")).frame(width: widths.status, alignment: .trailing)
             }
             .padding(.bottom, 6)
@@ -793,7 +794,7 @@ struct ProtectView: View {
                 Text(alert.created.map(formatCreatedDate) ?? "—")
                     .font(.caption.monospaced())
                     .foregroundStyle(Theme.Text.tertiary(contrast))
-                    .frame(width: 80, alignment: .trailing)
+                    .frame(width: Self.computerAgentWidths.lastConnection, alignment: .trailing)
 
                 statusPill(alert.status)
                     .frame(width: widths.status, alignment: .trailing)
@@ -887,7 +888,7 @@ struct ProtectView: View {
     /// The agent columns' widths: Last Connection, Signatures and Last Disconnection.
     nonisolated static let computerAgentWidths: (
         lastConnection: CGFloat, signatures: CGFloat, lastDisconnection: CGFloat
-    ) = (80, 56, 150)
+    ) = (84, 56, 146)
 
     /// The space left of the agent line when it sits under the identity line: its columns and the
     /// 12 pt between them, 310 pt in all, start after the plan and never pass the card. Under
@@ -1436,23 +1437,12 @@ struct ProtectView: View {
 
         if daysSince >= 60 {
             // For spans ≥60 days, use absolute date
-            return Self.dayFormatter.string(from: date)
+            return FileDisplay.day(date)
         } else {
             // For spans <60 days, use relative formatting
             return Localization.relative(date, to: now, named: false, abbreviated: true)
         }
     }
-
-    // Built once: this runs per table row. Each is configured at creation and never mutated
-    // after, so sharing is safe.
-    nonisolated private static let dayFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        // A formatter built per call read the zone at that moment; this one follows changes.
-        formatter.timeZone = .autoupdatingCurrent
-        return formatter
-    }()
 }
 
 // MARK: - Export-only chart

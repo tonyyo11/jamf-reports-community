@@ -46,7 +46,7 @@ final class FleetDeviceLayerTests: XCTestCase {
 
     private func inventory(_ macs: [DeviceInventoryRecord]) -> DeviceInventorySnapshot {
         DeviceInventorySnapshot(
-            devices: macs, patchTitles: [], sourceFiles: [], warnings: [], generatedAt: "",
+            devices: macs, patchTitles: [], sourceFiles: [], warnings: [],
             generatedDate: nil, isDemo: false)
     }
 

@@ -39,15 +39,17 @@ struct SchedulesView: View {
         let scoped = profileFilter == "All"
             ? workspace.schedules
             : workspace.schedules.filter { $0.profile == profileFilter }
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return scoped }
-        return scoped.filter { schedule in
-            schedule.name.lowercased().contains(trimmed)
-                || schedule.profile.lowercased().contains(trimmed)
-                || schedule.schedule.lowercased().contains(trimmed)
-                || schedule.cadence.lowercased().contains(trimmed)
-                || schedule.mode.rawValue.lowercased().contains(trimmed)
-        }
+        return scoped.filter { Self.matches($0, trimmed) }
+    }
+
+    /// Accent- and case-blind, over the stored text and the line the screen shows.
+    nonisolated static func matches(_ schedule: Schedule, _ query: String) -> Bool {
+        [
+            schedule.name, schedule.profile, schedule.schedule,
+            schedule.plainLanguageSummary(), schedule.cadence, schedule.mode.rawValue,
+        ].contains { $0.localizedStandardContains(query) }
     }
 
     private var sort: Binding<[TableSort<Schedule>]> {
@@ -378,11 +380,8 @@ struct SchedulesView: View {
                         handBuiltUnreadable: workspace.handBuiltUnreadable != nil))
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(Theme.Colors.fg)
-                    HStack(spacing: 4) {
-                        if let s = next {
-                            Mono(text: "\(s.schedule) · \(s.mode.rawValue) · ", size: 11.5)
-                            Text(s.profile).font(Theme.Fonts.mono(11.5)).foregroundStyle(Theme.Colors.goldBright)
-                        }
+                    if let s = next {
+                        Text(Self.nextUpLine(s)).font(Theme.Fonts.mono(11.5))
                     }
                 }
 
@@ -426,14 +425,12 @@ struct SchedulesView: View {
             ? L("Hand-built schedules are not listed") : L("No schedules enabled")
     }
 
-    nonisolated static func countdownString(now: Date, next: Date?) -> String {
+    nonisolated static func countdownString(
+        now: Date, next: Date?, locale: Locale = Localization.languageLocale
+    ) -> String {
         guard let next, next > now else { return "—" }
-        let total = Int(next.timeIntervalSince(now))
-        let days = total / 86_400
-        let hours = (total % 86_400) / 3600
-        let minutes = (total % 3600) / 60
-        if days > 0 { return String(format: "%dd %02dh %02dm", days, hours, minutes) }
-        return String(format: "%02dh %02dm", hours, minutes)
+        return ScheduleCadenceText.remaining(
+            seconds: Int(next.timeIntervalSince(now)), locale: locale)
     }
 
     nonisolated static func intervalProgress(now: Date, next: Date?, last: Date?) -> Double {
@@ -505,8 +502,8 @@ struct SchedulesView: View {
     private var schedulesTable: some View {
         let lastRun = Self.lastRunWidth()
         // Headers keep room for the sort chevron beside their title.
-        let nextRun = PageTableMetrics.headerFit(L("Next Run"), min: 96, ideal: 96, sortable: true)
-        let outputs = PageTableMetrics.headerFit(L("Outputs"), min: 74, ideal: 74, sortable: true)
+        let nextRun = Self.nextRunWidth()
+        let outputs = Self.outputsWidth()
         return Card(padding: 0) {
             Table(sortedSchedules, sortOrder: sort) {
                 TableColumn("") { s in
@@ -524,9 +521,12 @@ struct SchedulesView: View {
                 TableColumn("Schedule", sortUsing: token(.schedule)) { s in
                     VStack(alignment: .leading, spacing: 1) {
                         Text(s.name).font(.callout.weight(.semibold))
-                        Text(s.plainLanguageSummary)
+                        // The cadence alone: the mode is the pill beside it, the rest is in
+                        // the help. Cut in the middle so the time of day stays in view.
+                        Text(ScheduleCadenceText.shown(s.schedule))
                             .font(.caption)
                             .foregroundStyle(Theme.Text.secondary)
+                            .truncationMode(.middle)
                         if s.needsMigrationNudge {
                             HStack(spacing: 4) {
                                 Image(systemName: "info.circle")
@@ -539,9 +539,9 @@ struct SchedulesView: View {
                         }
                         Mono(text: labelText(for: s), size: 10.5)
                     }
-                    .help(Text(verbatim: "\(s.name) · \(s.plainLanguageSummary)"))
+                    .help(Text(verbatim: "\(s.name) · \(s.plainLanguageSummary())"))
                 }
-                .width(min: 160, ideal: 180)
+                .width(min: Self.scheduleColumn, ideal: Self.scheduleColumn)
 
                 // Ten columns ran past the card and put the row's menu out of reach. The cadence
                 // is in the schedule's summary line; mode sits under the profile and the last
@@ -553,7 +553,7 @@ struct SchedulesView: View {
                         Pill(text: s.mode.rawValue, tone: .muted).truncatingWithHelp()
                     }
                 }
-                .width(min: 124, ideal: 124)
+                .width(min: Self.profileColumn, ideal: Self.profileColumn)
                 TableColumn("Next Run", sortUsing: token(.nextRun)) { s in
                     Mono(text: s.next, color: s.enabled ? Theme.Colors.goldBright : Theme.Text.tertiary(contrast))
                         .spokenDash(s.next)
@@ -611,7 +611,7 @@ struct SchedulesView: View {
             }
             .pageTableHeight(
                 rows: filteredSchedules.count, rowHeight: PageTableMetrics.scheduleRowHeight,
-                columns: [44, 180, 124, nextRun.ideal, lastRun, outputs.ideal, 28])
+                columns: Self.columnIdeals())
             .scrollContentBackground(.hidden)
         }
     }
@@ -771,12 +771,52 @@ struct SchedulesView: View {
         }
     }
 
-    /// The Last Run column: 104 pt, or its widest status pill (Brazilian "EM ANDAMENTO") or its
-    /// title, so the header is never cut (German and Spanish titles were).
+    /// Cadence, mode and profile as one paragraph, so a long cadence wraps as a sentence does.
+    static func nextUpLine(_ schedule: Schedule) -> AttributedString {
+        let cadence = ScheduleCadenceText.shown(schedule.schedule)
+        var line = AttributedString("\(cadence) · \(schedule.mode.rawValue) · ")
+        line.foregroundColor = Theme.Colors.fgMuted
+        var profile = AttributedString(schedule.profile)
+        profile.foregroundColor = Theme.Colors.goldBright
+        return line + profile
+    }
+
+    /// The two columns that gave up width to the run dates: long names cut with a tooltip.
+    static let scheduleColumn: CGFloat = 136
+    static let profileColumn: CGFloat = 112
+
+    /// What each column asks for, in table order.
+    static func columnIdeals(
+        nextRun: String = L("Next Run"), lastRun: String = L("Last Run"),
+        outputs: String = L("Outputs")
+    ) -> [CGFloat] {
+        [
+            44, scheduleColumn, profileColumn, nextRunWidth(title: nextRun).ideal,
+            lastRunWidth(title: lastRun), outputsWidth(title: outputs).ideal, 28,
+        ]
+    }
+
+    static func outputsWidth(
+        title: String = L("Outputs")
+    ) -> (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
+        PageTableMetrics.headerFit(title, min: 74, ideal: 74, sortable: true)
+    }
+
+    /// The Next Run column: its date in every region, or its title.
+    static func nextRunWidth(
+        title: String = L("Next Run")
+    ) -> (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
+        PageTableMetrics.headerFit(
+            title, min: FileDisplay.shortDateColumnWidth,
+            ideal: FileDisplay.shortDateColumnWidth, sortable: true)
+    }
+
+    /// The Last Run column: its date in every region, its widest status pill (Brazilian
+    /// "EM ANDAMENTO") or its title, so the header is never cut (German and Spanish titles were).
     static func lastRunWidth(title: String = L("Last Run")) -> CGFloat {
         let pills = [Schedule.LastStatus.ok, .warn, .fail, .partial, .inProgress].map(statusPill)
         return PageTableMetrics.pillColumn(
-            pills.map(\.text), floor: 104, title: title, glyph: true,
+            pills.map(\.text), floor: FileDisplay.shortDateColumnWidth, title: title, glyph: true,
             icons: pills.compactMap(\.icon), sortable: true)
     }
 
@@ -981,6 +1021,11 @@ struct ScheduleFormState {
         }
     }
 
+    /// The line under the form: what Add Schedule will store, as the list will say it.
+    func cadencePreview(locale: Locale = .autoupdatingCurrent) -> String {
+        L("Cadence preview: \(ScheduleCadenceText.shown(scheduleString, locale: locale))")
+    }
+
     var isValid: Bool {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
         switch profileMode {
@@ -1157,7 +1202,7 @@ private struct NewScheduleSheet: View {
                         Toggle(L("Enabled"), isOn: $form.enabled).labelsHidden()
                     }
 
-                    FieldHelp(text: L("Cadence preview: \(form.scheduleString)"))
+                    FieldHelp(text: form.cadencePreview())
                 }
                 .padding(18)
             }
@@ -1224,7 +1269,24 @@ extension SchedulesView {
 }
 
 #if DEBUG
+private func longestPreviewForm() -> ScheduleFormState {
+    var form = ScheduleFormState()
+    form.name = "Monthly compliance report"
+    form.profile = "meridianedu"
+    form.cadenceType = .monthly
+    form.monthDay = 28
+    return form
+}
+
 #Preview("Automation schedules") { sortedPagePreview(SchedulesView(), sorts: [:]) }
+#Preview("New schedule sheet, longest preview line") {
+    NewScheduleSheet(
+        form: .constant(longestPreviewForm()), profiles: ["meridianedu"],
+        onSave: { _ in }, onCancel: {}
+    )
+    .frame(height: 900)
+    .preferredColorScheme(.dark)
+}
 #Preview("Automation schedules, Jamf School") {
     sortedPagePreview(SchedulesView(), sorts: [:], workspace: schoolPreviewWorkspace())
 }

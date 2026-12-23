@@ -498,7 +498,7 @@ final class ReportEngineTests: XCTestCase {
         // The record's stale rule is what the Devices list applies.
         let devSnapshot = DeviceInventorySnapshot(
             devices: records, patchTitles: [], sourceFiles: [], warnings: [],
-            generatedAt: "", generatedDate: nil, isDemo: false)
+            generatedDate: nil, isDemo: false)
         let rule = StaleRule(days: staleDays, basis: devSnapshot.staleBasis)
         let uiStaleCount = devSnapshot.devices.filter { $0.isStale(rule, now: Date()) }.count
 
