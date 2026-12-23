@@ -732,11 +732,9 @@ struct BackupsView: View {
     /// values masked, since the pasteboard can sync to other devices; the raw view itself
     /// stays selectable for a deliberate copy of the payload as received.
     private func copyDiffToPasteboard() {
-        let (text, listed) = LogRedactor.noticingGaps {
-            diffMode == .summary && !diffParseFailed
-                ? BackupDiffModel.plainText(diffGroups)
-                : BackupDiffModel.redactedRawText(diffRawText, profile: workspace.profile)
-        }
+        let (text, listed) = BackupDiffModel.copyText(
+            summary: diffMode == .summary && !diffParseFailed, groups: diffGroups,
+            raw: diffRawText, profile: workspace.profile)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         SystemActions.warnOfSharingGap(isListed: listed)

@@ -281,7 +281,7 @@ enum LogRedactor {
         else { return [profile] }
         var seen: Set<String> = [profile]
         var sharing = [profile]
-        for root in searchedRoots() {
+        for root in ProfileService.workspaceSearchRoots() {
             sharing += (listedEntries(of: root) ?? []).compactMap { entry -> String? in
                 guard let name = ProfileName.name(fromPathComponent: entry.lastPathComponent),
                       ProfileService.isValid(name), entry.resolvingSymlinksInPath().path == own,
@@ -295,9 +295,8 @@ enum LogRedactor {
     /// Set by `listedEntries` while a `noticingGaps` call runs.
     @TaskLocal private static var gapFound: OSAllocatedUnfairLock<Bool>?
 
-    /// `work`'s value, and whether every workspaces folder listed inside it could be read. Linked
-    /// and other workspaces' names are found in those listings, so a publisher redacts inside
-    /// this and says when one failed: Copy and Export (`SystemActions.warnOfSharingGap`), the
+    /// `work`'s value, and whether every workspaces folder and file that names something to hide
+    /// could be read inside it. A publisher redacts inside this and says when one failed: Copy and Export (`SystemActions.warnOfSharingGap`), the
     /// bundle (manifest notes, Settings, the command line) and the webhook failure card.
     static func noticingGaps<T>(_ work: () throws -> T) rethrows -> (value: T, listed: Bool) {
         let outer = gapFound
@@ -308,16 +307,11 @@ enum LogRedactor {
         return (value, !failed)
     }
 
-    /// Whether a listing has failed inside the enclosing `noticingGaps` so far.
+    /// Whether something has gone unread inside the enclosing `noticingGaps` so far.
     static var gapSoFar: Bool { gapFound?.withLock { $0 } ?? false }
 
-    /// The workspaces roots to list. Only the other root may be absent: a current root that
-    /// cannot be listed counts as a gap.
-    private static func searchedRoots() -> [URL] {
-        ProfileService.workspaceSearchRoots().filter {
-            $0 == ProfileService.workspacesRoot() || ConfigLoader.isPresent($0)
-        }
-    }
+    /// Something that names what to hide is there and could not be read, or was not all read.
+    static func noteGap() { gapFound?.withLock { $0 = true } }
 
     /// `root`'s entries, nil when it cannot be listed.
     private static func listedEntries(
@@ -326,7 +320,11 @@ enum LogRedactor {
         do {
             return try ProfileService.rootEntries(of: root, options: options)
         } catch {
-            gapFound?.withLock { $0 = true }
+            // The default folder not made yet (a fresh install, no second folder) has no names
+            // to hide. A chosen folder that is missing, a link to nothing, a file in its place
+            // or a locked folder is a gap.
+            if !ConfigLoader.isPresent(root), WorkspaceRootStore.isDefault(root) { return [] }
+            noteGap()
             AppLogger.collect.warning(
                 """
                 redaction: workspaces folder not listed; other workspaces' names not added: \
@@ -363,19 +361,23 @@ enum LogRedactor {
         "output", "complete", "saved", "written",
     ]
 
-    /// Every workspace folder under the workspaces root, as typed and in its path and label forms.
+    /// Every workspace folder under the workspaces roots, the current one and the default a
+    /// moved one leaves behind, as typed and in its path and label forms.
     static func localWorkspaceNameForms() -> [String] {
-        let folders = listedEntries(
-            of: ProfileService.workspacesRoot(), options: [.skipsHiddenFiles]) ?? []
+        let folders = ProfileService.workspaceSearchRoots().flatMap {
+            listedEntries(of: $0, options: [.skipsHiddenFiles]) ?? []
+        }
         // Only a folder with a config.yaml is a workspace; a data folder is not a name to hide.
         // Other workspaces' names are hidden only from 4 characters, and never a word the logs
         // use themselves (`test`, `partial`, `warn`, ...), so such a workspace name does not mask
         // that word or a `[partial]` marker in every shared log; the run's own name keeps the
         // bundle's two-character rule. The scan is capped like the other folder listings.
-        return folders
-            // `isPresent`: a folder that cannot be searched still counts, and its name hides.
-            .filter { ConfigLoader.isPresent($0.appendingPathComponent("config.yaml")) }
-            .prefix(200)
+        // `isPresent`: a folder that cannot be searched still counts, and its name hides.
+        let workspaces = folders.filter {
+            ConfigLoader.isPresent($0.appendingPathComponent("config.yaml"))
+        }
+        if workspaces.count > 200 { noteGap() }
+        return workspaces.prefix(200)
             .compactMap { ProfileName.name(fromPathComponent: $0.lastPathComponent) }
             .filter { $0.count >= 4 && !commonLogWords.contains($0.lowercased()) }
             .flatMap { [$0, ProfileName.pathComponent($0), ProfileName.labelComponent($0)] }

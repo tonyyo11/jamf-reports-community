@@ -279,12 +279,26 @@ enum BackupDiffModel {
 
     // MARK: - Raw text redaction
 
+    /// What Copy takes, and whether every folder and file that names something to hide could be
+    /// read: the summary as shown, else `redactedRawText`. The summary and a payload that is
+    /// JSON hide no linked or other workspace's name, so they are never short of one and Copy
+    /// says nothing there.
+    static func copyText(
+        summary: Bool, groups: [Group], raw: String, profile: String?
+    ) -> (text: String, listed: Bool) {
+        let copied = LogRedactor.noticingGaps {
+            summary ? plainText(groups) : redactedRawText(raw, profile: profile)
+        }
+        return (copied.value, copied.listed)
+    }
+
     /// `text` (a raw `pro diff` payload) with the value of every credential-shaped key
     /// replaced, by the key rule the Summary view uses. jamf-cli puts each changed object in
     /// `old_value`/`new_value` as a JSON string, so those are read as JSON too; a value
     /// under a credential-shaped `field` is masked as well. JSON with nothing to mask comes
     /// back byte for byte. Text that is not JSON goes through `LogRedactor.redactedForSharing`
-    /// (credential patterns, hosts, and `profile`'s tenant and environment IDs).
+    /// (credential patterns, hosts, and `profile`'s tenant and environment IDs). Only that path
+    /// hides linked and other workspaces' names.
     static func redactedRawText(
         _ text: String,
         profile: String?,

@@ -6,6 +6,7 @@ final class ScheduledRunFailureCardTests: XCTestCase {
     nonisolated(unsafe) private var root: URL!
     nonisolated(unsafe) private var savedProbe: (@Sendable () -> String?)!
     private let profile = "card"
+    nonisolated(unsafe) private var xdgBefore: String?
 
     override func setUpWithError() throws {
         root = FileManager.default.temporaryDirectory
@@ -14,6 +15,9 @@ final class ScheduledRunFailureCardTests: XCTestCase {
         try FileManager.default.createDirectory(
             at: workspaces.appendingPathComponent(profile), withIntermediateDirectories: true)
         setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        // Redaction seeds from the jamf-cli config: none here, never this Mac's.
+        xdgBefore = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"]
+        setenv("XDG_CONFIG_HOME", root.path, 1)
         savedProbe = JamfCLIInstaller.installedVersionProbe
         WebhookCapture.start()
         try writeConfig(
@@ -24,6 +28,9 @@ final class ScheduledRunFailureCardTests: XCTestCase {
         JamfCLIInstaller.installedVersionProbe = savedProbe
         WebhookCapture.stop()
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
+        if let xdgBefore { setenv("XDG_CONFIG_HOME", xdgBefore, 1) } else {
+            unsetenv("XDG_CONFIG_HOME")
+        }
         try? FileManager.default.removeItem(at: root)
     }
 
@@ -150,6 +157,56 @@ final class ScheduledRunFailureCardTests: XCTestCase {
         XCTAssertEqual(WebhookCapture.posted.count, 1)
         await post("a", "authentication rejected", state: state, at: now, config: config)
         XCTAssertEqual(WebhookCapture.posted.count, 2)
+    }
+
+    /// A card held back for names that could not be hidden says so in the run log, and does not
+    /// stop the card that can carry the error later the same day.
+    func testAHeldBackCardIsSaidAndDoesNotCountAsTheErrorsCard() async throws {
+        try XCTSkipIf(getuid() == 0, "root lists any folder")
+        let config = try loadConfig()
+        let state = root.appendingPathComponent("card-state")
+        let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        let recorder = try XCTUnwrap(ScheduledRunRecorder(
+            workspace: try XCTUnwrap(ProfileService.workspaceURL(for: profile)),
+            label: "com.github.tonyyo11.jamf-reports-community.card.snapshot-only"))
+        let now = Date.testNoon
+        func post(_ key: String = "a") async {
+            await ScheduledRunSignals.notifyScheduledRunFailure(
+                config: config, profile: profile, mode: .snapshotOnly,
+                errorDescription: "the reason", recorder: recorder, scheduleKey: key,
+                stateRoot: state, now: now)
+        }
+        // Searchable and not listable: the workspace's files open, its neighbours' names do not.
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o300], ofItemAtPath: workspaces.path)
+        await post()
+        await post()
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o700], ofItemAtPath: workspaces.path)
+        await post()
+        // The gap comes back the same day: the whole card has gone, so nothing is held.
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o300], ofItemAtPath: workspaces.path)
+        await post()
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o700], ofItemAtPath: workspaces.path)
+        XCTAssertEqual(WebhookCapture.posted.count, 2, "one held card, then the whole one")
+        XCTAssertTrue(WebhookCapture.posted.first?.contains("Not sent") == true)
+        XCTAssertTrue(WebhookCapture.posted.last?.contains("the reason") == true)
+
+        // The whole card first: a gap later the same day holds nothing back to send.
+        await post("b")
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o300], ofItemAtPath: workspaces.path)
+        await post("b")
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o700], ofItemAtPath: workspaces.path)
+        XCTAssertEqual(WebhookCapture.posted.count, 3, "the whole card only")
+        recorder.finish(outcome: .failed, exitCode: 1)
+
+        let text = try String(contentsOf: recorder.logURL, encoding: .utf8)
+        let said = "[warn] failure card for '\(profile)' sent without the error text"
+        XCTAssertEqual(text.components(separatedBy: said).count - 1, 1, text)
     }
 
     func testAFailedSendStampsNothingSoTheNextPassRetries() async throws {

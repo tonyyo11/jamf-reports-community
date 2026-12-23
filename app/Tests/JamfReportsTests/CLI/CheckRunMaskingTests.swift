@@ -66,6 +66,18 @@ final class CheckRunMaskingTests: XCTestCase {
         XCTAssertTrue(shown.contains("Fabrikam"), "the run's own name stays: \(shown)")
     }
 
+    /// config.yaml names logins and hosts to hide, so one that is there and cannot be read is
+    /// said, as it is for Copy, Export and the bundle.
+    func testAConfigThatCannotBeReadIsSaidByThePreparedMask() throws {
+        let folder = try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        XCTAssertNil(CheckMasker.prepared(for: "Fabrikam").gap)
+        // Not UTF-8, so the file is there and its names are not read.
+        try Data([0x61, 0x3A, 0x20, 0xE9, 0x0A])
+            .write(to: folder.appendingPathComponent("config.yaml"))
+
+        XCTAssertNotNil(CheckMasker.prepared(for: "Fabrikam").gap)
+    }
+
     /// The same name seeds the bundle's redactor, so a diagnostic made to debug this workspace
     /// hides a divergent MDM login too.
     func testTheBundleSeedsCarryAJamfProLoginThatIsNotTheWorkspacesOwnName() throws {

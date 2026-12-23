@@ -155,11 +155,15 @@ enum RunHistoryService {
     /// link is followed: a linked `automation` or `logs` folder resolves elsewhere.
     /// `name`, when given, is the one workspace whose folder counts.
     static func isLinkedWorkspaceLogsFolder(_ folder: URL, of name: String? = nil) -> Bool {
-        ProfileService.workspaceSearchRoots().contains { root in
+        let wanted = name.map(ProfileName.folderKey)
+        return ProfileService.workspaceSearchRoots().contains { root in
             let workspaces = (try? ProfileService.rootEntries(of: root)) ?? []
             return workspaces.contains { workspace in
                 ProfileName.name(fromPathComponent: workspace.lastPathComponent)
-                    .map { ProfileService.isValid($0) && (name == nil || $0 == name) } == true
+                    .map {
+                        ProfileService.isValid($0)
+                            && (wanted == nil || ProfileName.folderKey($0) == wanted)
+                    } == true
                     && workspace.resolvingSymlinksInPath()
                         .appendingPathComponent("automation/logs").path == folder.path
             }

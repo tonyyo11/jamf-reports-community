@@ -94,6 +94,35 @@ final class SystemActionsDenialTests: XCTestCase {
                 .hasPrefix("Can't reveal \"logs\" — it's outside the app's allowed folders"))
     }
 
+    /// A moved workspaces folder is named as it is, not as the default.
+    func testTheOutsideRefusalNamesTheWorkspacesFolderInUse() {
+        let moved = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-moved-reports", isDirectory: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", moved.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+
+        for verb in ["reveal", "open"] {
+            let said = SystemActions.refusalMessage(
+                .outsideAllowedFolders, url: URL(fileURLWithPath: "/etc/hosts"), verb: verb)
+
+            XCTAssertTrue(said.contains("jrc-moved-reports, LaunchAgents, Logs"), said)
+            XCTAssertFalse(said.contains("~/Jamf-Reports"), said)
+        }
+    }
+
+    /// A folder under the home folder is shown with `~`, so the toast names no account.
+    func testTheOutsideRefusalAbbreviatesAFolderUnderHome() {
+        let under = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("jrc-never-made-reports", isDirectory: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", under.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+
+        let said = SystemActions.refusalMessage(
+            .outsideAllowedFolders, url: URL(fileURLWithPath: "/etc/hosts"), verb: "open")
+
+        XCTAssertTrue(said.contains("(~/jrc-never-made-reports, "), said)
+    }
+
     func testAllowedPathDoesNotPostDenial() {
         // A path inside ~/Jamf-Reports canonicalizes; reveal returns true and
         // must NOT post a denial. (It may activate Finder; harmless in CI.)

@@ -103,14 +103,14 @@ final class CheckMasker: @unchecked Sendable {
     private var loginRules: [RunRecordLogins] = []
     private var unlisted = false
 
-    /// What a `check` command says when a workspaces folder could not be listed while
-    /// `prepare` gathered the names, as Copy, Export and the bundle say it; nil when all were.
+    /// What a `check` command says when a workspaces folder or a file that names something to
+    /// hide could not be read while `prepare` gathered the names; nil when all were.
     var gap: String? {
         lock.lock()
         defer { lock.unlock() }
         return unlisted
-            ? "A workspaces folder could not be read, so names from a linked or other "
-                + "workspace may not be hidden."
+            ? "A workspaces folder or a config file could not be read, so some names may not "
+                + "be hidden."
             : nil
     }
 
@@ -147,23 +147,6 @@ final class CheckMasker: @unchecked Sendable {
             (typed + typed.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 + [ProfileName.pathComponent(profile), ProfileName.labelComponent(profile)])
                 .map { $0.lowercased() })
-        // A workspace linked to another's folder reads that folder's logs, which hold what the
-        // other workspace saved: its server, its environments and its logins.
-        let (names, listed) = LogRedactor.noticingGaps {
-            (LogRedactor.workspacesSharingFolder(with: profile), localWorkspaces())
-        }
-        let (linked, localNames) = names
-        let foundHosts = linked.flatMap {
-            serverHosts?($0)
-                ?? CheckMasker.knownHosts(profile: $0, showingConfigValues: showingConfigValues)
-        }
-        // The values config.yaml holds are shown, but a linked workspace is another workspace
-        // whose name stays hidden, short as it is.
-        let fromConfig = showingConfigValues
-            ? linked.dropFirst().flatMap {
-                [$0, ProfileName.pathComponent($0), ProfileName.labelComponent($0)]
-            }
-            : linked.flatMap { configNames?($0) ?? CheckMasker.configNames(profile: $0) }
         // A name that is a whole word of the run's own name stays readable: `contoso` as a file
         // prefix would cut `contoso_prod` in two. A product word is no name either: a login called
         // `protect` is hidden where a line names it as a login (the rules below), not in every
@@ -175,30 +158,51 @@ final class CheckMasker: @unchecked Sendable {
         let ownWords = Set(isPlainName ? own.flatMap { name in
             name.split { !$0.isLetter && !$0.isNumber }.map(String.init)
         } : [])
-        let foundNames = (localNames + fromConfig).filter {
-            let name = $0.lowercased()
-            return !own.contains(name) && !ownWords.contains(name)
-                && !RunRecordLogins.productWords.contains(name)
-        }
-        let ids = linked.flatMap {
-            foundScopeIDs?($0) ?? DiagnosticBundleService.scopeIDs(profile: $0)
-        }
-        // The login rules hide the short logins and the ones spelled like a log word, where a
-        // line names them. `treat-as-shared` lists the logins for a person to review, a linked
-        // workspace's too: it shares the typed one's config.yaml, so they are the same values.
-        let rules = showingConfigValues ? [] : linked.map { workspace in
-            RunRecordLogins(
-                logins: EnvironmentProfiles.read(workspace: workspace)
-                    .seedLoginProducts(workspace: workspace)
-                    .filter { !ownWords.contains($0.login.lowercased()) },
-                own: profile)
+        // Everything read here can name what to hide, so all of it is read inside the gap
+        // check.
+        let (seeded, listed) = LogRedactor.noticingGaps {
+            () -> (hosts: [String], names: [String], ids: [String], rules: [RunRecordLogins]) in
+            // A workspace linked to another's folder reads that folder's logs, which hold what the
+            // other workspace saved: its server, its environments and its logins.
+            let linked = LogRedactor.workspacesSharingFolder(with: profile)
+            let localNames = localWorkspaces()
+            let foundHosts = linked.flatMap {
+                serverHosts?($0)
+                    ?? CheckMasker.knownHosts(profile: $0, showingConfigValues: showingConfigValues)
+            }
+            // The values config.yaml holds are shown, but a linked workspace is another workspace
+            // whose name stays hidden, short as it is.
+            let fromConfig = showingConfigValues
+                ? linked.dropFirst().flatMap {
+                    [$0, ProfileName.pathComponent($0), ProfileName.labelComponent($0)]
+                }
+                : linked.flatMap { configNames?($0) ?? CheckMasker.configNames(profile: $0) }
+            let foundNames = (localNames + fromConfig).filter {
+                let name = $0.lowercased()
+                return !own.contains(name) && !ownWords.contains(name)
+                    && !RunRecordLogins.productWords.contains(name)
+            }
+            let ids = linked.flatMap {
+                foundScopeIDs?($0) ?? DiagnosticBundleService.scopeIDs(profile: $0)
+            }
+            // The login rules hide the short logins and the ones spelled like a log word, where a
+            // line names them. `treat-as-shared` lists the logins for a person to review, a linked
+            // workspace's too: it shares the typed one's config.yaml, so they are the same values.
+            let rules = showingConfigValues ? [] : linked.map { workspace in
+                RunRecordLogins(
+                    logins: EnvironmentProfiles.read(workspace: workspace)
+                        .seedLoginProducts(workspace: workspace)
+                        .filter { !ownWords.contains($0.login.lowercased()) },
+                    own: profile)
+            }
+            return (foundHosts, foundNames, ids, rules)
         }
         lock.lock()
         defer { lock.unlock() }
-        hosts = foundHosts
-        otherNames = foundNames
-        scopeIDs = ids
-        loginRules = rules
+        hosts = seeded.hosts
+        otherNames = seeded.names
+        scopeIDs = seeded.ids
+        loginRules = seeded.rules
         unlisted = !listed
     }
 

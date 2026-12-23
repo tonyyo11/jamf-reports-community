@@ -121,6 +121,24 @@ final class StaleBackupCardTests: XCTestCase {
         XCTAssertEqual(WebhookCapture.posted.count, 2, "delivered, so the spell is said")
     }
 
+    /// A card whose names cannot all be hidden still says a backup is missing, and says why it
+    /// carries no detail. The screen reads the item itself, which is not redacted.
+    func testACardThatCannotHideNamesSaysWhyItHoldsTheDetail() async throws {
+        try XCTSkipIf(getuid() == 0, "mode 0 does not stop root")
+        let workspaces = try XCTUnwrap(ProfileService.workspaceURL(for: workspaceName))
+            .deletingLastPathComponent().path
+        // Readable by path and not listable: the workspace names in it cannot be hidden.
+        chmod(workspaces, 0o300)
+        defer { chmod(workspaces, 0o700) }
+
+        await wake(0, finds: stale(newest: nil, "peerteam has no backup"))
+
+        let card = try XCTUnwrap(WebhookCapture.posted.first)
+        XCTAssertTrue(card.contains("Backup missing"), card)
+        XCTAssertTrue(card.contains("names in the error could not be hidden"), card)
+        XCTAssertFalse(card.contains("peerteam"), card)
+    }
+
     /// A card sent while this Mac's clock ran a year ahead does not mute the next year's.
     func testAMarkFromAClockThatRanAheadDoesNotMuteLaterCards() async {
         await wake(400, finds: stale(newest: start.addingTimeInterval(365 * day)))

@@ -36440,42 +36440,42 @@
         }
       }
     },
-    "A workspaces folder could not be read, so names from a linked or other workspace may not be hidden." : {
+    "A workspaces folder or a config file could not be read, so some names may not be hidden." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Ordner der Arbeitsbereiche konnte nicht gelesen werden, daher sind Namen aus einem verknüpften oder anderen Arbeitsbereich möglicherweise nicht ausgeblendet."
+            "value" : "Ein Ordner der Arbeitsbereiche oder eine Konfigurationsdatei konnte nicht gelesen werden, daher sind manche Namen möglicherweise nicht ausgeblendet."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo leer una carpeta de espacios de trabajo, por lo que puede que no se oculten nombres de un espacio de trabajo enlazado o de otro."
+            "value" : "No se pudo leer una carpeta de espacios de trabajo o un archivo de configuración, por lo que puede que no se oculten algunos nombres."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un dossier d’espaces de travail n’a pas pu être lu : des noms d’un espace de travail lié ou d’un autre peuvent ne pas être masqués."
+            "value" : "Un dossier d’espaces de travail ou un fichier de configuration n’a pas pu être lu : certains noms peuvent ne pas être masqués."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere una cartella degli spazi di lavoro: i nomi di uno spazio di lavoro collegato o di un altro potrebbero non essere nascosti."
+            "value" : "Impossibile leggere una cartella degli spazi di lavoro o un file di configurazione: alcuni nomi potrebbero non essere nascosti."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ワークスペースのフォルダを読み取れなかったため、リンクされたワークスペースやほかのワークスペースの名前が隠されていない可能性があります。"
+            "value" : "ワークスペースのフォルダまたは設定ファイルを読み取れなかったため、一部の名前が隠されていない可能性があります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler uma pasta de espaços de trabalho; nomes de um espaço de trabalho vinculado ou de outro podem não ser ocultados."
+            "value" : "Não foi possível ler uma pasta de espaços de trabalho ou um arquivo de configuração; alguns nomes podem não ser ocultados."
           }
         }
       }
@@ -50702,42 +50702,42 @@
         }
       }
     },
-    "Can't open \"%@\" — it's outside the app's allowed folders (~/Jamf-Reports, LaunchAgents, Logs)." : {
+    "Can't open \"%@\" — it's outside the app's allowed folders (%@, LaunchAgents, Logs)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„%@“ kann nicht geöffnet werden – es liegt außerhalb der erlaubten Ordner der App (~/Jamf-Reports, LaunchAgents, Logs)."
+            "value" : "„%@“ kann nicht geöffnet werden – es liegt außerhalb der erlaubten Ordner der App (%@, LaunchAgents, Logs)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se puede abrir «%@»: está fuera de las carpetas permitidas de la app (~/Jamf-Reports, LaunchAgents, Logs)."
+            "value" : "No se puede abrir «%@»: está fuera de las carpetas permitidas de la app (%@, LaunchAgents, Logs)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible d’ouvrir « %@ » : l’élément est hors des dossiers autorisés de l’app (~/Jamf-Reports, LaunchAgents, Logs)."
+            "value" : "Impossible d’ouvrir « %@ » : l’élément est hors des dossiers autorisés de l’app (%@, LaunchAgents, Logs)."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile aprire “%@”: si trova fuori dalle cartelle consentite dell’app (~/Jamf-Reports, LaunchAgents, Logs)."
+            "value" : "Impossibile aprire “%@”: si trova fuori dalle cartelle consentite dell’app (%@, LaunchAgents, Logs)."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”を開けません。Appが許可しているフォルダ（~/Jamf-Reports、LaunchAgents、Logs）の外にあります。"
+            "value" : "“%@”を開けません。Appが許可しているフォルダ（%@、LaunchAgents、Logs）の外にあります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não é possível abrir “%@”: está fora das pastas permitidas do app (~/Jamf-Reports, LaunchAgents, Logs)."
+            "value" : "Não é possível abrir “%@”: está fora das pastas permitidas do app (%@, LaunchAgents, Logs)."
           }
         }
       }
@@ -50782,42 +50782,42 @@
         }
       }
     },
-    "Can't reveal \"%@\" — it's outside the app's allowed folders (~/Jamf-Reports, LaunchAgents, Logs)." : {
+    "Can't reveal \"%@\" — it's outside the app's allowed folders (%@, LaunchAgents, Logs)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„%@“ kann nicht angezeigt werden – es liegt außerhalb der erlaubten Ordner der App (~/Jamf-Reports, LaunchAgents, Logs)."
+            "value" : "„%@“ kann nicht angezeigt werden – es liegt außerhalb der erlaubten Ordner der App (%@, LaunchAgents, Logs)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se puede mostrar «%@»: está fuera de las carpetas permitidas de la app (~/Jamf-Reports, LaunchAgents, Logs)."
+            "value" : "No se puede mostrar «%@»: está fuera de las carpetas permitidas de la app (%@, LaunchAgents, Logs)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible d’afficher « %@ » : l’élément est hors des dossiers autorisés de l’app (~/Jamf-Reports, LaunchAgents, Logs)."
+            "value" : "Impossible d’afficher « %@ » : l’élément est hors des dossiers autorisés de l’app (%@, LaunchAgents, Logs)."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile mostrare “%@”: si trova fuori dalle cartelle consentite dell’app (~/Jamf-Reports, LaunchAgents, Logs)."
+            "value" : "Impossibile mostrare “%@”: si trova fuori dalle cartelle consentite dell’app (%@, LaunchAgents, Logs)."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”を表示できません。Appが許可しているフォルダ（~/Jamf-Reports、LaunchAgents、Logs）の外にあります。"
+            "value" : "“%@”を表示できません。Appが許可しているフォルダ（%@、LaunchAgents、Logs）の外にあります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não é possível mostrar “%@”: está fora das pastas permitidas do app (~/Jamf-Reports, LaunchAgents, Logs)."
+            "value" : "Não é possível mostrar “%@”: está fora das pastas permitidas do app (%@, LaunchAgents, Logs)."
           }
         }
       }

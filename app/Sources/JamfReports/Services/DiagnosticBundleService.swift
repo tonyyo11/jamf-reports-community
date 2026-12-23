@@ -420,7 +420,16 @@ final class DiagnosticRedactor {
     @discardableResult
     func seedFromWorkspace(_ dataDir: URL) -> Int {
         let fm = FileManager.default
-        guard let enumerator = fm.enumerator(at: dataDir, includingPropertiesForKeys: nil) else {
+        guard ConfigLoader.isPresent(dataDir) else { return 0 }
+        // A folder or snapshot that cannot be read holds names nobody adds: the bundle says so.
+        guard let enumerator = fm.enumerator(
+            at: dataDir, includingPropertiesForKeys: nil,
+            errorHandler: { _, _ in
+                LogRedactor.noteGap()
+                return true
+            }
+        ) else {
+            LogRedactor.noteGap()
             return 0
         }
         var jsonFiles: [URL] = []
@@ -433,8 +442,17 @@ final class DiagnosticRedactor {
             // Each file is parsed whole; release it before the next, or a workspace of large
             // snapshots holds them all until the loop ends.
             autoreleasepool {
-                guard let data = BoundedFile.readLogged(url, record: false),
-                      let obj = try? JSONSerialization.jsonObject(with: data) else { return }
+                // Gone since the listing (a sweep mid-bundle) is no gap; there and unread is.
+                guard let data = BoundedFile.readLogged(url, record: false) else {
+                    if ConfigLoader.isPresent(url) { LogRedactor.noteGap() }
+                    return
+                }
+                // jamf-cli writes `null` for an empty list, so a bare value is read too.
+                guard let obj = try? JSONSerialization.jsonObject(
+                    with: data, options: .fragmentsAllowed) else {
+                    LogRedactor.noteGap()
+                    return
+                }
                 harvest(obj, into: &sets)
             }
         }
@@ -800,7 +818,7 @@ enum DiagnosticBundleService {
         let names = [profile] + (connectedProfiles
             ?? EnvironmentProfiles.read(workspace: profile).seedLogins(workspace: profile))
         let siblings = names.flatMap { connections.scopeIDs(sharingConnectionWith: $0) }
-        guard let configURL, FileManager.default.fileExists(atPath: configURL.path)
+        guard let configURL, ConfigLoader.isPresent(configURL)
         else { return siblings }
         guard let text = ProfileService.readConfigFileText(at: configURL) else {
             AppLogger.collect.warning(
@@ -866,12 +884,15 @@ enum DiagnosticBundleService {
     /// config.yaml is peer-writable, so only a dotted host or a bracketed IPv6 literal is used:
     /// a bare word there would mask that word in every shared log.
     static func timestampAuthorityHosts(profile: String) -> [String] {
-        guard let workspace = ProfileService.workspaceURL(for: profile),
-              let text = try? ConfigLoader.readText(
-                at: workspace.appendingPathComponent("config.yaml")),
-              let root = try? ConfigLoader.rawMapping(fromYAML: text),
-              let url = ConfigLoader.rawValue(
-                at: ["output", "timestamp_authority"], in: root) as? String
+        guard let workspace = ProfileService.workspaceURL(for: profile) else { return [] }
+        let file = workspace.appendingPathComponent("config.yaml")
+        guard let text = try? ConfigLoader.readText(at: file),
+              let root = try? ConfigLoader.rawMapping(fromYAML: text) else {
+            if ConfigLoader.isPresent(file) { LogRedactor.noteGap() }
+            return []
+        }
+        guard let url = ConfigLoader.rawValue(
+            at: ["output", "timestamp_authority"], in: root) as? String
         else { return [] }
         return seedableHostForms(ofURL: url)
     }
@@ -1506,8 +1527,8 @@ enum DiagnosticBundleService {
         ]
         if redactor != nil, LogRedactor.gapSoFar {
             manifest["notes"] = [
-                "A workspaces folder could not be read, so names from a linked or other "
-                    + "workspace may not be hidden."
+                "A workspaces folder or a config file could not be read, so some names may not "
+                    + "be hidden."
             ]
         }
         return manifest

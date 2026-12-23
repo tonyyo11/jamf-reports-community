@@ -14,6 +14,34 @@ final class BackupDiffModelTests: XCTestCase {
         return try! JSONSerialization.data(withJSONObject: objects)
     }
 
+    // MARK: - Copy
+
+    /// Copy hides workspace names only in a raw payload that is not JSON, so only that one can
+    /// be short of a name when the workspaces folder cannot be read.
+    func testOnlyARawPayloadThatIsNotJSONCanBeShortOfAName() throws {
+        // A file where the workspaces folder should be: it cannot be listed.
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-diff-copy-\(UUID().uuidString)")
+        try Data().write(to: root)
+        let keys = ["JRC_TEST_WORKSPACES_ROOT", "XDG_CONFIG_HOME"]
+        let saved = keys.map { ($0, ProcessInfo.processInfo.environment[$0]) }
+        for key in keys { setenv(key, root.path, 1) }
+        defer {
+            for (key, value) in saved {
+                if let value { setenv(key, value, 1) } else { unsetenv(key) }
+            }
+            try? FileManager.default.removeItem(at: root)
+        }
+        func listed(summary: Bool, raw: String) -> Bool {
+            BackupDiffModel.copyText(
+                summary: summary, groups: [], raw: raw, profile: "lab").listed
+        }
+
+        XCTAssertTrue(listed(summary: true, raw: "not json"), "the summary hides no name")
+        XCTAssertTrue(listed(summary: false, raw: "[]"), "nor does a JSON payload")
+        XCTAssertFalse(listed(summary: false, raw: "not json"))
+    }
+
     // MARK: - Leaf diffing
 
     func testReportsOnlyTheChangedLeaf() {
