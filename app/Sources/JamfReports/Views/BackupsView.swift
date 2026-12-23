@@ -978,16 +978,22 @@ struct BackupLibrary {
             return []
         }
 
-        return entries
+        // In typed steps: one chain that does all of it is more than Swift 6.2 can type-check.
+        let read: [(record: BackupRecord, finished: Bool)] = entries
             .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
             .filter { !$0.lastPathComponent.hasPrefix(".") }
             .compactMap { record(from: $0, root: root) }
-            .map {
-                ($0.record, $0.finished
-                    && !BackupMaintenance.isDatedAhead($0.record.created, now: now))
+        let newestFirst = read.sorted { $0.record.created > $1.record.created }
+        var current: [BackupRecord] = []
+        var rest: [BackupRecord] = []
+        for (record, finished) in newestFirst {
+            if finished, !BackupMaintenance.isDatedAhead(record.created, now: now) {
+                current.append(record)
+            } else {
+                rest.append(record)
             }
-            .sorted { $0.1 == $1.1 ? $0.0.created > $1.0.created : $0.1 }
-            .map(\.0)
+        }
+        return current + rest
     }
 
     /// `finished` when a manifest gives the number of files, 0 for a backup that kept none.

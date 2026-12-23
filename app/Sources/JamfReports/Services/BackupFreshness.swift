@@ -87,7 +87,8 @@ enum BackupFreshness {
         schedules: [Schedule]? = nil, tickState: TickState = TickState.load()
     ) -> [AttentionItem] {
         let logins = Logins(profiles)
-        return ([open] + profiles.map(\.name).filter { $0 != open }).compactMap {
+        let others: [String] = profiles.map(\.name).filter { $0 != open }
+        return ([open] + others).compactMap {
             item(
                 profile: $0, logins: logins, now: now, schedules: schedules, tickState: tickState)
         }
