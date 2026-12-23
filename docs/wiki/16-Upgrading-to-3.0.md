@@ -267,9 +267,9 @@ later, by the Mac where it failed, if that Mac is on. With a `notify` webhook, t
 is posted at once and says that a second try follows. When the card does not say so, no second
 try is coming and someone has to act. There is none when that hour runs past midnight, and a
 try the Mac misses is not made up the next day. A rejected sign-in or a full disk is not tried
-again. A second try that fails the same
-way posts no second card, so check Run History before you count on that day's backup. Run History
-shows both runs.
+again. When jamf-cli reports both a rejected sign-in and a network failure, the backup counts as
+a rejected sign-in. A second try that fails the same way posts no second card, so check Run
+History before you count on that day's backup. Run History shows both runs.
 
 **Disk space.** A Jamf Pro backup does not start when the disk has less free space than the
 newest finished backup takes, plus 100 MB. It ends as Failed and says how much is free and how much
@@ -325,7 +325,10 @@ the app finds the disk full, the message says so: free up space. When a folder o
 for another reason, check the workspace folder, the folders set in `config.yaml` and their
 permissions. A report that cannot be written names the file, its folder and the system's reason
 in Run History, and in a failure card with `notify.detail: full`. For a CSV folder, a run
-manifest or the Latest folder it is a warning, and the report itself is there.
+manifest or the Latest folder it is a warning, and the report itself is there. A server that
+cannot be reached is named as such in the run's log and on a backup's Run History row, not as a
+rejected sign-in. A certificate the Mac cannot verify counts as this too, so check certificates
+and any proxy before you change a secret.
 
 **Names that could not be hidden.** The app hides names, such as those of your other
 workspaces, in text that is made to be shared. It now tells you when a workspaces folder or a
