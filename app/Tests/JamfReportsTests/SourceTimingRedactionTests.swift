@@ -51,6 +51,31 @@ final class SourceTimingRedactionTests: XCTestCase {
         XCTAssertEqual(record.commands[0].calls[0].pageSize, 100)
     }
 
+    /// A workspace linked to another's folder shows that folder's results, so the other
+    /// workspace's scope IDs are hidden in a stored path too.
+    func testAScopeIDOfALinkedWorkspaceNeverReachesTheRecord() async throws {
+        let root = try timingTempFolder()
+        let real = root.appendingPathComponent("lab", isDirectory: true)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: root.appendingPathComponent("peer"), withDestinationURL: real)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+
+        let (text, paths) = try await runComputers(
+            ["--> GET https://host.example.com/api/v1/peerorgword/computers",
+             "<-- HTTP/2.0 200 OK (3ms)"],
+            dependencies: { folder in
+                timingDependencies(
+                    directory: folder, scopeIDs: { $0 == "peer" ? ["peerorgword"] : [] })
+            })
+
+        XCTAssertFalse(text.contains("peerorgword"), "\(paths)")
+        let stored = try XCTUnwrap(paths.first ?? nil)
+        XCTAssertTrue(
+            stored.hasPrefix("/api/v1/") && stored.hasSuffix("/computers"), stored)
+    }
+
     func testDefaultDenyKeepsOnlyPlainWordsVersionsAndTheClassicRoot() async throws {
         let paths = [
             "/JSSResource/computers/name/lab-mac",

@@ -57,8 +57,10 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertFalse(out.contains("Inc"), out)
         let europe = redactor.redactText("see /Users/x/OneDrive - Acme (Europe)/file")
         XCTAssertFalse(europe.contains("Europe"), europe)
+        XCTAssertTrue(europe.hasPrefix("see /Users/") && europe.hasSuffix("/file"), europe)
         let plural = redactor.redactText("see /Users/x/OneDrive - Acme & Sons’ Trust/file")
         XCTAssertFalse(plural.contains("Trust"), plural)
+        XCTAssertTrue(plural.hasPrefix("see /Users/") && plural.hasSuffix("/file"), plural)
     }
 
     /// An organisation the app does not know still leaves whole: an apostrophe in the name, a
@@ -81,6 +83,25 @@ final class DiagnosticBundleServiceTests: XCTestCase {
             XCTAssertFalse(out.contains(leftover), out)
             XCTAssertTrue(out.hasSuffix("is gone") || out.hasSuffix("/a"), out)
         }
+    }
+
+    /// A closing bracket with letters straight after it is the folder name's; one followed by a
+    /// space and a lower-case word closes the sentence's.
+    func testAnUnseededBracketIsReadByWhatFollowsIt() {
+        let redactor = DiagnosticRedactor()
+        for line in [
+            "/Users/x/OneDrive - Acme)Finance/a", "see ~/OneDrive - Acme)Finance",
+            "the folder \"OneDrive - Acme]Finance\" is gone",
+            "/Users/x/OneDrive - Acme)4Finance/a", "/Users/x/OneDrive - Acme)_Finance/a",
+            "/Users/x/OneDrive - Acme)&Finance/a",
+        ] {
+            let out = redactor.redactText(line)
+
+            XCTAssertFalse(out.contains("Finance"), out)
+        }
+        let sentence = redactor.redactText("disk (in ~/OneDrive - Acme) is offline")
+        XCTAssertFalse(sentence.contains("Acme"), sentence)
+        XCTAssertTrue(sentence.hasSuffix(") is offline"), sentence)
     }
 
     func testCredentialsRedactedEvenWithAllPIIOff() {
@@ -816,8 +837,47 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertEqual(DiagnosticRedactor().redactText(LogRedactor.redact(log)), log)
     }
 
+    /// A workspaces folder that cannot be listed may leave a linked workspace's names in the
+    /// bundle, and its manifest says so.
+    func testAnUnlistableWorkspacesFolderIsNotedInTheManifest() throws {
+        try XCTSkipIf(getuid() == 0, "mode 0 does not stop root")
+        let fm = FileManager.default
+        let root = try makeTempDir()
+        try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: root.path)
+        defer {
+            try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
+            try? fm.removeItem(at: root)
+        }
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        let workspace = try makeWorkspace()
+        defer { try? fm.removeItem(at: workspace.root) }
+        var sources = workspace.sources
+        sources.cliProfile = "Fabrikam"
+        let outputDir = try makeTempDir()
+        defer { try? fm.removeItem(at: outputDir) }
+
+        let zip = try DiagnosticBundleService.buildBundle(
+            sources: sources, outputDir: outputDir,
+            profileSlug: "unlisted", options: .init(), now: Date())
+        let extracted = try makeTempDir()
+        defer { try? fm.removeItem(at: extracted) }
+        try unzip(zip, into: extracted)
+
+        let data = try Data(contentsOf: extracted.appendingPathComponent("manifest.json"))
+        let manifest = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let notes = try XCTUnwrap(manifest["notes"] as? [String], "no notes in the manifest")
+        XCTAssertTrue(notes.joined().contains("may not be hidden"), "\(notes)")
+    }
+
+    /// The logins `makeUndecodableLoginsWorkspace` names: connected, MDM slot and legacy.
+    private static let undecodableLogins = [
+        "Zenithapi", "Quasarshield", "Nimbusrisk", "Cobaltowner", "Vermilionschool", "Oldhollow",
+    ]
+
     /// A workspaces root (the test root until the caller unsets it) holding `Fabrikam`, whose
-    /// config.yaml is YAML the full decode rejects and names three logins unlike its own name.
+    /// config.yaml is YAML the full decode rejects and names `undecodableLogins`.
     private func makeUndecodableLoginsWorkspace() throws -> (root: URL, folder: URL) {
         let fm = FileManager.default
         let root = try makeTempDir()
@@ -826,15 +886,18 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         let config = folder.appendingPathComponent("config.yaml")
         try """
             profiles:
-              jamf_pro: Fabrikam
+              jamf_pro: Cobaltowner
+              jamf_school: Vermilionschool
               platform: Zenithapi
               protect: Quasarshield
               security_cloud: Nimbusrisk
+            jamf_cli:
+              profile: Oldhollow
             notify: "not a mapping"
             """.write(to: config, atomically: true, encoding: .utf8)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         // The cases fail for the right reason: the full decode throws, so the environment read
-        // holds no logins, while the reader the pin uses finds all three.
+        // holds no logins, while the reader the pin uses finds the connected three.
         XCTAssertThrowsError(try ConfigLoader.load(from: config))
         let environment = EnvironmentProfiles.read(workspace: "Fabrikam")
         XCTAssertNotNil(environment.unreadable)
@@ -851,7 +914,8 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         let fm = FileManager.default
         let (root, _) = try makeUndecodableLoginsWorkspace()
         defer { unsetenv("JRC_TEST_WORKSPACES_ROOT"); try? fm.removeItem(at: root) }
-        let line = "[info] collecting Zenithapi, Quasarshield and Nimbusrisk for Fabrikam\n"
+        let line = "[info] collecting \(Self.undecodableLogins.joined(separator: ", ")) "
+            + "for Fabrikam\n"
         let logName = "refresh.20261220-101500.log"
         let workspace = try makeWorkspace()
         defer { try? fm.removeItem(at: workspace.root) }
@@ -874,11 +938,12 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         let shared = LogRedactor.redactedForSharing(
             line, profile: "Fabrikam", scopeIDs: { _ in [] }, serverHosts: { _ in [] },
             localWorkspaces: { [] })
-        for login in ["Zenithapi", "Quasarshield", "Nimbusrisk"] {
+        for login in Self.undecodableLogins {
             XCTAssertFalse(log.contains(login), "\(login) in the bundle's log: \(log)")
             XCTAssertFalse(shared.contains(login), "\(login) in the shared copy: \(shared)")
         }
         XCTAssertTrue(log.contains("[info] collecting"), "the rest of the line stays: \(log)")
+        XCTAssertTrue(shared.hasPrefix("[info] collecting "), "the shared line stays: \(shared)")
     }
 
     /// A caller outside the bundle asks for the seed list by workspace and seeds its own redactor.
@@ -890,7 +955,7 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         }
         let seeds = LogRedactor.workspaceNameSeeds(
             profiles: ["Fabrikam"], localWorkspaces: { ["Elsewhere"] })
-        for name in ["Fabrikam", "Zenithapi", "Quasarshield", "Nimbusrisk", "Elsewhere"] {
+        for name in ["Fabrikam", "Elsewhere"] + Self.undecodableLogins {
             XCTAssertTrue(seeds.contains(name), "\(name) missing from \(seeds)")
         }
         XCTAssertEqual(
@@ -899,6 +964,7 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         redactor.seedWorkspaceNames(seeds)
         let line = redactor.redactText("[error] Quasarshield: HTTP 401")
         XCTAssertFalse(line.contains("Quasarshield"), line)
+        XCTAssertTrue(line.hasPrefix("[error] ") && line.hasSuffix(": HTTP 401"), line)
     }
 
     /// The scope IDs jamf-cli echoes for a login are hidden for that workspace too.

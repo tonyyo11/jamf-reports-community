@@ -469,10 +469,13 @@ struct SchedulesView: View {
                     let joined = runLogLines.map(\.text).joined(separator: "\n")
                     let profile = workspace.demoMode ? nil : workspace.profile
                     Task {
-                        let redacted = await Task.detached(priority: .userInitiated) {
-                            LogRedactor.redactedForSharing(joined, profile: profile)
+                        let (redacted, listed) = await Task.detached(priority: .userInitiated) {
+                            LogRedactor.noticingGaps {
+                                LogRedactor.redactedForSharing(joined, profile: profile)
+                            }
                         }.value
                         SystemActions.copyToClipboard(redacted)
+                        SystemActions.warnOfSharingGap(isListed: listed)
                     }
                 } label: {
                     Image(systemName: "doc.on.doc").font(.system(size: 11))

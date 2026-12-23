@@ -346,6 +346,13 @@ versions in this repository map to git tags.
 - Show in Finder and Open Folder work for the run logs of a workspace whose folder is a link, instead of refusing them as outside the app's folders.
 - `jamf-reports check` and `check --json` now hide the same names the diagnostic bundle hides: the other jamf-cli logins a workspace names and the prefix its report files start with. A `profiles.jamf_pro` that is not the workspace's own name is hidden there, in the bundle and in run records too.
 - A login that config.yaml names but the workspace does not run as is now hidden like the others in run records: another `profiles.jamf_pro` or `profiles.jamf_school` in the line that refuses the run, and an old `jamf_cli.profile` that a backup says it ignores. The diagnostic bundle hides that last one too.
+- When `config.yaml` is there but does not load, logs and diagnostic bundles now also hide the login under `profiles.jamf_pro` or `profiles.jamf_school`, and the one an older file names in `jamf_cli.profile` or `school_cli.profile`. A pinned Jamf Protect-only workspace keeps hiding the login it no longer runs.
+- A short login name that starts a line, as `ops:` or `ops=`, is now hidden.
+- Copy, Export and the diagnostic bundle now say when a workspaces folder cannot be read, since names from a linked or other workspace may then be left in them.
+- A OneDrive folder name with a bracket followed straight by letters, as `Acme)Finance`, is hidden whole.
+- The messages shown when a file or folder cannot be shown or opened are now translated.
+- A failure card leaves the error text out when a workspaces folder cannot be read, since names in it could then not be hidden.
+- When workspace folders are linked, Source timing results hide the other workspace's environment IDs too, and a linked workspace left under the default workspaces folder is found after the folder has moved.
 - `jamf-reports treat-as-shared` shows the webhook and time-stamp authority hosts and the logins it asks you to review as config.yaml has them, not as placeholders. Your Mac user name and the other workspaces' names stay hidden.
 - The `jamf-reports check --profile` command that `treat-as-shared` suggests quotes a profile name that needs it, as the app's screens do.
 - The `jamf-reports check` command that a refused run points to quotes a profile name that needs it (a space, a quote, a `$` or a leading dash), so pasting the line runs the profile it names. `device` now ends its config.yaml refusal with the same pointer.

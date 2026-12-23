@@ -113,14 +113,17 @@ struct LogViewerView: View {
         // The buffer mixes every profile collected this session, so seed all of them.
         let profiles = workspace.profiles.map(\.name)
         Task {
-            let scrubbed = await Task.detached {
-                LogRedactor.redactedForSharing(body, profiles: profiles)
+            let (scrubbed, listed) = await Task.detached {
+                LogRedactor.noticingGaps {
+                    LogRedactor.redactedForSharing(body, profiles: profiles)
+                }
             }.value
             let panel = NSSavePanel()
             panel.nameFieldStringValue = "jamf-reports-logs.txt"
             guard panel.runModal() == .OK, let url = panel.url else { return }
             do {
                 try Data(scrubbed.utf8).write(to: url, options: .atomic)
+                SystemActions.warnOfSharingGap(isListed: listed)
             } catch {
                 workspace.toast = Toast(
                     message: L("Could not export logs: \(error.localizedDescription)"),

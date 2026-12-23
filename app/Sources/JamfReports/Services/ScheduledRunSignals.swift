@@ -62,9 +62,15 @@ func failureFacts(
         .init(label: "Status", value: "Failed"),
     ]
     guard detail == .full else { return facts }
-    let scrubbed = LogRedactor.redactedForSharing(
-        errorDescription, profile: profile, scopeIDs: scopeIDs)
-    facts.append(.init(label: "Error", value: scrubbed))
+    let (scrubbed, listed) = LogRedactor.noticingGaps {
+        LogRedactor.redactedForSharing(errorDescription, profile: profile, scopeIDs: scopeIDs)
+    }
+    // Sent with no one to tell, so an error whose names could not all be listed stays here.
+    facts.append(.init(
+        label: "Error",
+        value: listed ? scrubbed
+            : "Not sent: a workspaces folder could not be read, so names in the error could "
+                + "not be hidden."))
     return facts
 }
 

@@ -202,6 +202,22 @@ enum ProfileService {
         WorkspaceRootStore.current()
     }
 
+    /// Where a workspace folder can be: the current root, and the default one a moved root
+    /// leaves behind.
+    static func workspaceSearchRoots() -> [URL] {
+        let current = workspacesRoot()
+        let same = current.resolvingSymlinksInPath().path
+            == defaultSearchRoot.resolvingSymlinksInPath().path
+        return same ? [current] : [current, defaultSearchRoot]
+    }
+
+    /// The default root; a folder of its own in a test process, which lists no real home.
+    static let defaultSearchRoot: URL = NSClassFromString("XCTestCase") == nil
+        ? WorkspaceRootStore.defaultRoot
+        : FileManager.default.temporaryDirectory.appendingPathComponent(
+            "jrc-test-default-root-\(ProcessInfo.processInfo.processIdentifier)",
+            isDirectory: true)
+
     /// Path to a specific workspace (`WorkspacePaths.workspaceURL`). Returns nil for invalid names.
     static func workspaceURL(for profile: String) -> URL? {
         WorkspaceID(profile).map { WorkspacePaths.workspaceURL(for: $0) }
