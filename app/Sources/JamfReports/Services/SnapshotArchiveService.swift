@@ -55,7 +55,7 @@ struct SnapshotArchiveService {
         let files = snapshotFiles(in: directory, root: root)
         let name = directory.lastPathComponent
         let latest = FileManager.newestSnapshotDate(among: files.map(\.url))
-        let bytes = files.reduce(Int64(0)) { $0 + $1.size }
+        let bytes = files.reduce(Int64(0)) { BackupSpace.sum($0, $1.size) }
         return SnapshotFamily(
             name: name,
             glob: inferredGlob(from: files.map(\.url), fallback: name),

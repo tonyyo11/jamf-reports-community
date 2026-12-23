@@ -50,8 +50,8 @@ enum BackupFreshness {
         return Stale(ageDays: nil, everyDays: everyDays, since: since)
     }
 
-    /// What jamf-cli's list says about the names judged here. A login with no config.yaml reads as
-    /// a Jamf Pro workspace that keeps no backup, so its config.yaml alone cannot say it is not one.
+    /// What jamf-cli's list says about the names judged here: with no config.yaml, any login reads
+    /// as a Jamf Pro workspace that keeps no backup.
     struct Logins: Sendable {
         /// What the run of a schedule for more than one workspace backs up, picked as that run
         /// picks it: a login with no workspace of its own is left out.
@@ -87,7 +87,8 @@ enum BackupFreshness {
         schedules: [Schedule]? = nil, tickState: TickState = TickState.load()
     ) -> [AttentionItem] {
         let logins = Logins(profiles)
-        return ([open] + profiles.map(\.name).filter { $0 != open }).compactMap {
+        let others: [String] = profiles.map(\.name).filter { $0 != open }
+        return ([open] + others).compactMap {
             item(
                 profile: $0, logins: logins, now: now, schedules: schedules, tickState: tickState)
         }
@@ -119,7 +120,8 @@ enum BackupFreshness {
             covering: profile,
             in: schedules ?? WorkspaceStore.loadScheduleList(baseProfile: profile).schedules)
         guard !named.isEmpty, !logins.notJamfPro.contains(profile),
-              let kept = BackupMaintenance.keptJamfProBackupDates(profile: profile)
+              let kept = BackupMaintenance.keptJamfProBackupDates(
+                profile: profile, now: now)
         else { return nil }
         // A workspace whose config.yaml is gone is left out of that run too, but the backups kept
         // show that it was in it.
@@ -133,9 +135,7 @@ enum BackupFreshness {
         guard let everyDays = gaps.min(), expectsJamfProBackup(profile: profile) else {
             return nil
         }
-        // A backup dated after tomorrow comes from a clock that is wrong; it must not hide a
-        // stale workspace for ever.
-        let newest = kept.filter { $0 <= now.addingTimeInterval(day) }.max()
+        let newest = kept.max()
         let lastStarted = covering.compactMap { $0.launchAgentLabel }
             .compactMap { tickState.lastStarted[$0] }.max()
             .flatMap { wasThere(profile, at: $0, now: now) ? $0 : nil }
@@ -155,7 +155,7 @@ enum BackupFreshness {
     private static func wasThere(_ profile: String, at start: Date, now: Date) -> Bool {
         let made = try? ProfileService.workspaceURL(for: profile)?
             .resourceValues(forKeys: [.creationDateKey]).creationDate
-        return made.map { $0 <= start || $0 > now.addingTimeInterval(day) } ?? true
+        return made.map { $0 <= start || BackupMaintenance.isDatedAhead($0, now: now) } ?? true
     }
 
     private static func expectsJamfProBackup(profile: String) -> Bool {

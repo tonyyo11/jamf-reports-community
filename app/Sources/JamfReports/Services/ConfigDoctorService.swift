@@ -211,9 +211,9 @@ enum ConfigDoctorService {
         for case let url as URL in walker {
             seen += 1
             if seen > maxEntries { break }
-            bytes += Int64(
+            bytes = BackupSpace.sum(bytes, Int64(
                 (try? url.resourceValues(forKeys: [.totalFileAllocatedSizeKey]))?
-                    .totalFileAllocatedSize ?? 0)
+                    .totalFileAllocatedSize ?? 0))
             if bytes > limit { break }
         }
         guard bytes > limit else { return [] }

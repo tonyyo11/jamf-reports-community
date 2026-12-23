@@ -6,6 +6,7 @@ import XCTest
 final class BackupSpaceTests: XCTestCase {
 
     private var root: URL!
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     override func setUpWithError() throws {
         let root = FileManager.default.temporaryDirectory
@@ -15,7 +16,7 @@ final class BackupSpaceTests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
     }
 
-    /// A finished backup the way a run leaves it; returns the size of its files.
+    /// A finished backup the way a run leaves it; returns the room its files take.
     @discardableResult
     private func backup(
         _ name: String, bytes: Int, daysAgo: Double, pro: String = "ok", manifest: Bool = true
@@ -23,18 +24,18 @@ final class BackupSpaceTests: XCTestCase {
         let folder = root.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(count: bytes).write(to: folder.appendingPathComponent("scripts.yaml"))
-        guard manifest else { return Int64(bytes) }
+        guard manifest else { return BackupSpace.allocatedSize(of: folder) }
         let made = ISO8601DateFormatter().string(
             from: Date(timeIntervalSince1970: 1_800_000_000 - daysAgo * 86_400))
         let text = #"{"created_at":"\#(made)","file_count":\#(bytes == 0 ? 0 : 1),"#
             + #""products":{"pro":{"state":"\#(pro)"}}}"#
         try text.write(
             to: folder.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
-        return Int64(bytes + text.utf8.count)
+        return BackupSpace.allocatedSize(of: folder)
     }
 
     private func shortfall(free: Int64?) -> BackupSpace.Shortfall? {
-        BackupSpace.shortfall(in: root) { _ in free }
+        BackupSpace.shortfall(in: root, now: now) { _ in free }
     }
 
     func testWithNoBackupKeptTheMarginIsWhatIsNeeded() {
@@ -60,6 +61,66 @@ final class BackupSpaceTests: XCTestCase {
         let kept = try backup("kept", bytes: 5_000, daysAgo: 2)
         try backup("dropped here", bytes: 900_000, daysAgo: 0, manifest: false)
         XCTAssertEqual(shortfall(free: 0)?.need, BackupSpace.margin + kept)
+    }
+
+    /// One folder must not decide for every Mac that shares the backups folder. Each of these
+    /// stood before the real backup, or was taken for one.
+    func testOnlyARealBackupSizesTheNextOne() throws {
+        let kept = try backup("kept", bytes: 200_000, daysAgo: 2)
+        try backup("ahead", bytes: 900_000, daysAgo: -30)
+        for (name, text) in [
+            ("20260901T010101", "{}"), ("20350101T010101", "{}"),
+            ("unfinished", #"{"created_at":"2027-01-14T00:00:00Z"}"#),
+            ("negative", #"{"created_at":"2027-01-14T00:00:00Z","file_count":-1}"#),
+        ] {
+            let folder = root.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(count: 900_000).write(to: folder.appendingPathComponent("big"))
+            try text.write(
+                to: folder.appendingPathComponent("manifest.json"), atomically: true,
+                encoding: .utf8)
+        }
+        XCTAssertGreaterThanOrEqual(kept, 200_000)
+        XCTAssertEqual(shortfall(free: 0)?.need, BackupSpace.margin + kept)
+        XCTAssertNil(shortfall(free: BackupSpace.margin + kept))
+        XCTAssertNotNil(
+            shortfall(free: BackupSpace.margin + kept - 1), "a real backup still sizes the next")
+    }
+
+    /// Another Mac's newest backup, not downloaded here, still says how large the next one is.
+    func testACloudFileThatIsNotOnThisMacCountsWithItsLength() {
+        var file = stat()
+        file.st_mode = S_IFREG
+        file.st_nlink = 1
+        file.st_size = 5_000_000
+        file.st_blocks = 8
+        XCTAssertEqual(BackupSpace.room(for: file), 4_096)
+        file.st_flags = UInt32(SF_DATALESS)
+        XCTAssertEqual(BackupSpace.room(for: file), 5_000_000)
+        file.st_mode = S_IFLNK
+        XCTAssertEqual(BackupSpace.room(for: file), 0)
+    }
+
+    func testOneFileUnderManyNamesIsNotCountedForEach() throws {
+        let kept = try backup("kept", bytes: 5_000, daysAgo: 1)
+        let folder = root.appendingPathComponent("kept", isDirectory: true)
+        let big = folder.appendingPathComponent("big")
+        try Data(count: 900_000).write(to: big)
+        for name in ["1", "2", "3"] {
+            try FileManager.default.linkItem(at: big, to: folder.appendingPathComponent(name))
+        }
+        XCTAssertEqual(shortfall(free: 0)?.need, BackupSpace.margin + kept)
+    }
+
+    /// A file can report a length it never wrote; only what is on the disk needs room.
+    func testAFilesReportedLengthIsNotRoomItTakes() throws {
+        try backup("kept", bytes: 5_000, daysAgo: 1)
+        let file = root.appendingPathComponent("kept/long")
+        XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data("x".utf8)))
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.truncate(atOffset: 1 << 40)
+        try handle.close()
+        XCTAssertLessThan(try XCTUnwrap(shortfall(free: 0)).need, BackupSpace.margin + 10_000_000)
     }
 
     /// Sparse files that claim more than a size can hold end the sum, not the app.

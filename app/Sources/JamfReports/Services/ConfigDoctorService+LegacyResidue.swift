@@ -59,7 +59,9 @@ extension ConfigDoctorService {
             count += 1
             let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
                 .contentModificationDate
-            if let date, date > (newest ?? .distantPast) { newest = date }
+            if let date, date > (newest ?? .distantPast), !BackupMaintenance.isDatedAhead(date) {
+                newest = date
+            }
         }
         guard count > 0 || unreadable > 0 else { return [] }
         let place = ConfigSchema.displayText(choice.screenPlace)
