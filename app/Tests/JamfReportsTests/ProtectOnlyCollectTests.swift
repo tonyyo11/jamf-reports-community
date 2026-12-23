@@ -817,12 +817,25 @@ final class ProtectOnlyCollectTests: XCTestCase {
         let login = try peerEditedPinnedProtectOnly("created")
         let rows = AddSheetPlan.unassigned(
             profiles: [login], workspaces: [], paired: [], unusable: [:])
-        guard case .unavailable = rows.first?.use else {
+        guard case .unavailable(let why)? = rows.first?.use else {
             return XCTFail("offered as \(String(describing: rows.first?.use))")
         }
+        XCTAssertEqual(why, "This Jamf Protect login is an environment of its own.")
         let listed = AddSheetDiscovery.workspaceNames(
             listed: [login], under: ProfileService.workspacesRoot(), cliNames: [login.name])
         XCTAssertEqual(listed, ["created"], "the sheet counts it as a workspace, as the list does")
+
+        // `load` cannot run under test (it needs the CLI's profile list), so its use of the filter
+        // is read from the source.
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Services/AddSheetPlan.swift"),
+            encoding: .utf8)
+        let load = try XCTUnwrap(source.range(of: "static func load(currentWorkspace"))
+        XCTAssertTrue(
+            source[load.upperBound...].prefix(900).contains("workspaceNames(listed: listed"),
+            "load asks the filter the test above drives")
     }
 
     /// Config Doctor does not say the app no longer lists a login the list keeps.
