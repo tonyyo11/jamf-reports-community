@@ -11,7 +11,8 @@ struct OverviewChangesCard: View {
     /// Opens an agent's card; nil on a host that has none (School, Present).
     var onOpenAgent: ((String) -> Void)? = nil
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(WorkspaceStore.self) private var workspace
+    /// Optional: the Present window draws this card and supplies no store.
+    @Environment(WorkspaceStore.self) private var workspace: WorkspaceStore?
 
     var body: some View {
         Card(padding: 18) {
@@ -102,7 +103,7 @@ struct OverviewChangesCard: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityHint(L("Open \(agent)"))
                 } else if let info = Self.navigation(
-                    for: row, opensDeviceList: workspace.opensDeviceList) {
+                    for: row, opensDeviceList: workspace?.opensDeviceList ?? false) {
                     Button {
                         NotificationCenter.default.post(
                             name: .navigateToTab, object: nil, userInfo: info)

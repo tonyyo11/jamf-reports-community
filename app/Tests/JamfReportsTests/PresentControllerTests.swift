@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import JamfReports
 
@@ -288,6 +289,35 @@ final class PresentControllerTests: XCTestCase {
         for _ in steps { session.move(by: 1) }
         XCTAssertEqual(session.step, steps.last)
         XCTAssertFalse(session.canGoForward)
+    }
+
+    /// The window as the app builds it: only the controller in the environment. A step that reads
+    /// any other object from the environment quits the app, and takes this test run with it.
+    func testEveryStepLaysOutWithOnlyWhatThePresentWindowSupplies() async throws {
+        let school = WorkspaceStore(demoMode: true)
+        school.setProfile(DemoData.schoolWorkspace)
+        for workspace in [WorkspaceStore(demoMode: true), school] {
+            let controller = controller(hasSummary: true)
+            controller.open(workspace: workspace)
+            await controller.startTask?.value
+            let session = try XCTUnwrap(controller.session)
+            let snapshot = try XCTUnwrap(session.snapshot)
+            if !workspace.isSchoolWorkspace {
+                XCTAssertTrue(snapshot.steps.contains(.changes))
+                // A row that moved is drawn unfolded, and drawing a row is what read the store.
+                let rows = try XCTUnwrap(snapshot.changes).computerRows
+                XCTAssertFalse(OverviewChanges.split(rows).moved.isEmpty,
+                               "the What changed step needs a row on screen")
+            }
+            for step in snapshot.steps {
+                session.step = step
+                let host = NSHostingView(rootView: PresentView().environment(controller))
+                host.frame = NSRect(x: 0, y: 0, width: 960, height: 640)
+                host.layoutSubtreeIfNeeded()
+                XCTAssertIdentical(controller.session, session, "\(step) is not on screen")
+            }
+            controller.stopPresenting()
+        }
     }
 
     // MARK: - The saved scope is read off the main actor, with the summaries
