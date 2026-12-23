@@ -1005,6 +1005,7 @@ versions in this repository map to git tags.
 - The HTML report now names a server health, Mac section or patch title file that is dated too far ahead to trust, instead of leaving it out without a word.
 - When the newest daily summary cannot be read, the HTML report now says so and counts from the current snapshots, instead of stating an older day's stale and P0 figures or saying no collect had written a summary.
 - A SOFA feed cache that cannot be read is now named in the HTML report, instead of being reported as not cached.
+- The mSCP Compliance screen no longer counts compliance bands from a cut-off `ea-results` file; it says the results cannot be read.
 
 ## [2.12.0] - 2026-11-23
 
