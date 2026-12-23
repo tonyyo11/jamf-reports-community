@@ -495,18 +495,20 @@ final class BackupFreshnessTests: XCTestCase {
 
 extension XCTestCase {
     /// `profile`, a workspace added long ago, has a daily backup scheduled on this Mac that
-    /// started five hours ago and kept nothing, in the files the app reads by default.
-    func scheduleABackupThatKeepsNothing(for profile: String) throws {
+    /// started five hours ago and kept nothing, in the files the app reads by default. With `all`
+    /// the schedule is for every workspace and names none.
+    func scheduleABackupThatKeepsNothing(for profile: String, all: Bool = false) throws {
         let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("backups"), withIntermediateDirectories: true)
         try FileManager.default.setAttributes(
             [.creationDate: Date(timeIntervalSinceNow: -400 * 86_400)], ofItemAtPath: workspace.path)
         let label = "\(LaunchAgentWriter.labelPrefix).\(profile).backup"
-        let schedule = Schedule(
-            name: "backup", profile: profile, schedule: "Daily 02:00", cadence: "custom",
+        var schedule = Schedule(
+            name: "backup", profile: all ? "" : profile, schedule: "Daily 02:00", cadence: "custom",
             mode: .backup, next: "—", last: "—", lastStatus: .ok, artifacts: [], enabled: true,
             launchAgentLabel: label)
+        if all { schedule.multiTarget = MultiTarget(scope: .all) }
         _ = AppSupport.directory()
         try ScheduleStore().save([try XCTUnwrap(ScheduleRecord(schedule: schedule))])
         var state = TickState()

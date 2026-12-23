@@ -287,12 +287,27 @@ final class RootGuardTests: XCTestCase {
         XCTAssertNil(JamfReportsCLI.refuseRoot(
             effectiveUID: 501, arguments: ["jamf-reports", "collect"]) { written += $0 })
 
-        // The entry point exits with that status; a process cannot be run as root here.
+        // A process cannot be run as root here, so the entry point's text is held to it: it asks
+        // for the user it really runs as and exits with that status, after the relaunch and
+        // before the first step that writes anything.
         let entry = URL(fileURLWithPath: #filePath)
             .appendingPathComponent("../../../../Sources/JamfReports/App/HeadlessRun.swift")
             .standardized
-        let source = try String(contentsOf: entry, encoding: .utf8)
-        XCTAssertNotNil(source.firstMatch(of: /refuseRoot\([^{]*\{\s*exit\(status\)\s*\}/))
+        let code = try String(contentsOf: entry, encoding: .utf8)
+            .split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: " ").replacing(/\s+/, with: "")
+        let body = try XCTUnwrap(code.components(separatedBy: "funcrunJamfReports()async{").last)
+        let steps = [
+            "CLIInstaller.relaunchPath(",
+            "ifletstatus=JamfReportsCLI.refuseRoot(effectiveUID:geteuid(),"
+                + "arguments:CommandLine.arguments){exit(status)}",
+            "CrashReporter.install()",
+        ]
+        let places = try steps.map { step in
+            try XCTUnwrap(body.range(of: step)?.lowerBound, "\(step) is not in the entry point")
+        }
+        XCTAssertEqual(places, places.sorted())
+        XCTAssertFalse(body[..<places[1]].contains("return"))
     }
 
     func testOnlyASubcommandOtherThanVerifyRegistersTheBackgroundItem() {

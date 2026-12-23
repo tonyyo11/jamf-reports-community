@@ -142,6 +142,28 @@ final class StaleHealthReadTests: XCTestCase {
             AutomationHealthModel.shared.attentionItems.filter { $0.code == .backupStale }.count, 1)
     }
 
+    /// One schedule can cover every workspace, so the list names the others too, whichever is open.
+    func testARefreshListsAnotherWorkspacesMissingBackup() async throws {
+        try useTemporaryRoot(creating: ["alpha", "beta"])
+        addTeardownBlock { @MainActor in AutomationHealthModel.shared.clearWorkspaceState() }
+        for name in ["alpha", "beta"] {
+            try "profiles:\n  jamf_pro: \(name)\n".write(
+                to: try XCTUnwrap(ProfileService.workspaceURL(for: name))
+                    .appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        }
+        try scheduleABackupThatKeepsNothing(for: "alpha", all: true)
+        AutomationHealthModel.shared.clearWorkspaceState()
+        let store = makeStore()
+        store.profile = "beta"
+        store.profiles = ["alpha", "beta"].map {
+            JamfCLIProfile(name: $0, url: "", schedules: 0, status: .idle)
+        }
+        await store.refreshDataFreshness()
+        XCTAssertTrue(
+            AutomationHealthModel.shared.attentionItems
+                .contains { $0.code == .backupStale && $0.profile == "alpha" })
+    }
+
     // MARK: - First-sight review
 
     private func writeSharedConfig(profile: String) throws {

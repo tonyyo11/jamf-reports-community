@@ -100,6 +100,15 @@ final class RunTickTests: XCTestCase {
 
     /// The background item's own wake looks for backups that stopped arriving; a Run now does not.
     func testAWakeSendsTheMissingBackupCardAndARunNowDoesNot() async throws {
+        try await assertOnlyAWakeSendsTheCard(scheduledForAll: false)
+    }
+
+    /// A schedule for every workspace names none: the wake has to say which ones there are.
+    func testAWakeSendsTheCardForAScheduleOfEveryWorkspace() async throws {
+        try await assertOnlyAWakeSendsTheCard(scheduledForAll: true)
+    }
+
+    private func assertOnlyAWakeSendsTheCard(scheduledForAll all: Bool) async throws {
         WebhookCapture.start()
         addTeardownBlock { WebhookCapture.stop() }
         try """
@@ -110,7 +119,7 @@ final class RunTickTests: XCTestCase {
             """.write(
                 to: try XCTUnwrap(ProfileService.workspaceURL(for: "alpha"))
                     .appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
-        try scheduleABackupThatKeepsNothing(for: "alpha")
+        try scheduleABackupThatKeepsNothing(for: "alpha", all: all)
         let env = try environment(perform: { _ in
             ScheduleRunOutcome(exitCode: 0, incomplete: false)
         })

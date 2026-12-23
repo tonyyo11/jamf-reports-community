@@ -64,6 +64,48 @@ final class ReportWriteFailureTests: XCTestCase {
         }
     }
 
+    /// The HTML report and the inventory CSV name the report, not its folder or the data's.
+    func testTheHTMLReportAndTheInventoryCSVAreNamedToo() async throws {
+        let place = try XCTUnwrap(folder)
+        let data = place.appendingPathComponent("lab/jamf-cli-data", isDirectory: true)
+        let computers = data.appendingPathComponent("computers", isDirectory: true)
+        let closed = place.appendingPathComponent("closed", isDirectory: true)
+        for made in [computers, closed] {
+            try FileManager.default.createDirectory(at: made, withIntermediateDirectories: true)
+        }
+        try Data(#"[{"id":"1","name":"mac-1","serialNumber":"C1"}]"#.utf8)
+            .write(to: computers.appendingPathComponent("computers.json"))
+        let rootBefore = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
+        setenv("JRC_TEST_WORKSPACES_ROOT", place.path, 1)
+        chmod(closed.path, 0o500)
+        addTeardownBlock {
+            if let rootBefore { setenv("JRC_TEST_WORKSPACES_ROOT", rootBefore, 1) } else {
+                unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            }
+            chmod(closed.path, 0o700)
+        }
+        try XCTSkipIf(
+            FileManager.default.isWritableFile(atPath: closed.path), "the folder stayed writable")
+        func assertNamed(_ file: String, _ write: (URL) async throws -> Void) async {
+            do {
+                try await write(closed.appendingPathComponent(file))
+                XCTFail("\(file) was written")
+            } catch {
+                XCTAssertEqual(
+                    error.englishDescription, "“\(file)” could not be written in the folder "
+                        + "“closed”: " + refusedReason)
+            }
+        }
+        await assertNamed("report.html") {
+            _ = try await HtmlReport(config: ReportConfig(), dataDir: data)
+                .generate(outputURL: $0, profileName: "")
+        }
+        await assertNamed("inventory.csv") {
+            try await ReportEngine.inventoryCSV(
+                profile: "lab", workspacePaths: WorkspacePaths.self, outputURL: $0)
+        }
+    }
+
     /// Written beside the workbook, so a failure is one warning, which names it as well.
     func testTheCSVFoldersWarningNamesItAndNoStagingFolder() throws {
         chmod(folder.path, 0o500)

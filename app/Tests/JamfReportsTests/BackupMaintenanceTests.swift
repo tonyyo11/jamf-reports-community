@@ -238,11 +238,16 @@ final class BackupMaintenanceTests: XCTestCase {
             [.modificationDate: Date(timeIntervalSinceNow: -2 * 86_400)], ofItemAtPath: staleTemp.path
         )
 
+        // Dated ahead of this Mac's clock, which nothing here passes in: it takes no real one's
+        // place.
+        try makeBackup(name: "20990101T010101", label: "scheduled-x", age: 0)
+
         BackupMaintenance.performPostSuccessHousekeeping(
             profile: profile, justFinished: nil, keep: 1)
 
         let remaining = try FileManager.default.contentsOfDirectory(atPath: backupsRoot.path).sorted()
         XCTAssertTrue(remaining.contains("20260502T010101"), "newest scheduled backup kept")
+        XCTAssertTrue(remaining.contains("20990101T010101"), "not counted and not removed")
         XCTAssertFalse(remaining.contains("20260501T010101"), "older scheduled backup pruned")
         XCTAssertFalse(
             remaining.contains(".tmp-STALE001"),
