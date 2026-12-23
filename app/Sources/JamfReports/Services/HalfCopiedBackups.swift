@@ -111,18 +111,19 @@ enum HalfCopiedBackups {
               let backups = BackupMaintenance.backupsRoot(for: profile) else {
             throw MoveError.unavailable(L("this workspace has no backups folder"))
         }
-        // `mergedFolder` makes and re-modes a folder through the workspaces folder, which a peer
-        // can point into shared storage, as it can the workspace folder itself.
-        do {
-            try WorkspacePaths.rejectLinkedWorkspace(
-                workspace, root: ProfileService.workspacesRoot(),
-                operation: "moving half-copied backups")
-        } catch { throw MoveError.unavailable(reason(of: error)) }
         // Not "changed since shown": a folder that cannot be listed has not changed.
         guard AtomicInstall.stagedFolders(in: backups) != nil else {
             throw MoveError.unavailable(L("the backups folder could not be listed"))
         }
         guard find(profile: profile, now: now) == shown else { throw MoveError.changedSinceShown }
+        // After the walk `find` makes, which a peer's folder can lengthen, and right before
+        // `mergedFolder`, which makes and re-modes a folder through the workspaces folder: a peer
+        // can point that folder, or the workspace's own, into shared storage.
+        do {
+            try WorkspacePaths.rejectLinkedWorkspace(
+                workspace, root: ProfileService.workspacesRoot(),
+                operation: "moving half-copied backups")
+        } catch { throw MoveError.unavailable(reason(of: error)) }
         let destination = try mergedFolder(for: id, now: now)
         var moved: [String] = []
         var stayed: [Stayed] = []
