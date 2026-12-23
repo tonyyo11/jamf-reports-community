@@ -9,7 +9,8 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 ## Before you upgrade
 
 - **Copy your workspaces folder** (`Jamf-Reports` in your home folder, unless you chose
-  another). The first collects change files in it, and one change cannot be undone.
+  another). The first collects change files in it. Two of those changes cannot be undone: old
+  names and old secrets are removed.
 - **Decide about names in old snapshots.** 3.0 removes account names, real names, phone
   numbers, rooms and purchasing details (the PO date stays) from snapshots saved before 2.12,
   on folders that are on the Mac's own disk. To keep them, set
@@ -65,8 +66,9 @@ launchctl asuser "$(id -u "$user")" sudo -H -u "$user" \
   /Applications/JamfReports.app/Contents/MacOS/JamfReports collect --profile <profile>
 ```
 
-`jamf-reports help`, `--help`, `-h` and `--version` still work as root, so a version
-extension attribute keeps working. `sudo jamf-reports schedules --help` is refused.
+`jamf-reports help`, `--help`, `-h` and `--version` work as root. `--version` is new in 3.0 (it
+exited 64 before), so a version extension attribute can now use it. `sudo jamf-reports schedules
+--help` is refused.
 
 ### Exit codes
 
@@ -82,6 +84,10 @@ extension attribute keeps working. `sudo jamf-reports schedules --help` is refus
 
 75 (another run is busy) is unchanged.
 
+Two new sources may need a permission that your login does not have: the Protect signature
+versions (the *Threat definition versions* read permission on the Protect API client's role) and
+the Jamf School user groups (allow the method on the School API key).
+
 A source that your API role cannot read counts as not arrived, so a limited role can exit 7 on
 every run that tries it. The server health sources are the exception until they have been read
 once. You can turn most sources off in Data Sources, or with
@@ -96,20 +102,28 @@ there. 2.12 exited 0. Choose before you upgrade a Mac that backs up on a schedul
 | `false` | Not backed up there | 0 |
 | `true`, confirmed on that Mac | Backed up there | 0 when the backup works |
 | `true`, not confirmed | Not backed up | 7 |
-| Not set, and a backup schedule has already run on that Mac | Backed up for three more runs, then not | 0, then 7 |
+| Not set, and a backup schedule has already run on that Mac | Backed up until that Mac has used three runs, then not | 0, then 7 |
 | Not set, any other Mac | Not backed up | 7 |
 
-The three runs count scheduled backups and `jamf-reports backup`, not **Back up now**. The switch
+Each Mac has three such runs in all. 2.12 already counted them, so a Mac that used them has
+none left. They count scheduled backups and `jamf-reports backup`, not **Back up now**. The switch
 on the Backups screen writes the choice and confirms it on that Mac. A `true` that you type
 into `config.yaml` waits for that Confirm, and the command line cannot give it.
 
-A script that runs `collect` and then `generate` should let 7 through:
+A script that runs `collect` and then `generate` should let 7 through. From a Jamf policy, run
+both as the logged-in user:
 
 ```bash
-jamf-reports collect --profile my-tenant
+user=$(stat -f %Su /dev/console)
+[ "$user" != root ] || { echo "No one is logged in."; exit 1; }
+jr() {
+  launchctl asuser "$(id -u "$user")" sudo -H -u "$user" \
+    /Applications/JamfReports.app/Contents/MacOS/JamfReports "$@"
+}
+jr collect --profile my-tenant
 rc=$?
 [ "$rc" -eq 0 ] || [ "$rc" -eq 7 ] || exit "$rc"
-jamf-reports generate --profile my-tenant
+jr generate --profile my-tenant
 ```
 
 In a Jamf policy, a 7 shows as a failed policy with a `[partial]` line in its log. To count
@@ -121,7 +135,9 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 
 | Where | What changed |
 |---|---|
-| New tabs | Patch Version History, Protect Settings, Server and Admin Health, Deployment Health, Management Settings and Action Logs, where their data has been collected. Action Logs is off until you turn it on. |
+| New tabs | Patch Version History, Protect Settings, Server and Admin Health, Deployment Health, Management Settings and Action Logs, where their data has been collected. Action Logs is off until you turn it on. Tabs that come after a new one, the custom attribute and Charts tabs included, sit further right. |
+| Check-in Health | **Checked In** now counts only the Macs in contact within the overdue days. A new "Not counted" row follows "Overdue" when there is one. |
+| Devices CSV export | Replaces the Computers export. It writes the columns the list shows, has no Email column and ends lines with CRLF. |
 | Jamf School workbook | A new **User Groups** tab after Users. Later tabs move one place right. |
 | Jamf Protect only workspace | The workbook is now the Cover and Protect tabs. |
 | Protect Computers | Three new columns at the end: Signatures Behind, Agent Behind, Disconnected Over 24 h. |
@@ -136,8 +152,8 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Chart images | The footnote starts with "As of" and a date. |
 | HTML report | New sections for deployments and patch policies, patch version history and Protect agents. Existing section links still work. |
 
-With `notify.detail: full`, the webhook success card can carry two more facts, "Jamf Pro
-backup" and "Changes".
+With `notify.detail: full`, the webhook success card can carry three more facts: "Sources not
+read", "Jamf Pro backup" and "Changes".
 
 ## Command line, files and new settings
 
@@ -172,9 +188,11 @@ A workspace is shared when another Mac or a sync provider can reach it.
 - A scheduled collect stands down if another Mac collected within the last 12 hours
   (`shared_workspace.min_collect_interval_hours`). The claim between Macs is a courtesy, not a
   lock: two Macs can still run at once.
-- A setting that a teammate changes in the shared `config.yaml` is held at a safe value on your
-  Mac until you confirm it in Config Doctor. The command line cannot confirm. A logo outside
-  the workspace now waits for a Confirm too.
+- Some settings that a teammate changes in the shared `config.yaml` are held at a safe value on
+  your Mac until you confirm them in Config Doctor: those that name a folder or file, a login,
+  the webhook or the time-stamp server, what is collected or kept, and whether backups go to
+  shared storage. Column mappings and thresholds apply at once. The command line cannot confirm.
+  A logo outside the workspace now waits for a Confirm too.
 - A shared workspace with only Jamf Protect does not run on a Mac until someone confirms its
   Protect login there, in Config Doctor. Every Mac asks for itself. Run History says that it is
   waiting. Leave the schedule as it is. A Mac that had accepted the workspace as Protect only
