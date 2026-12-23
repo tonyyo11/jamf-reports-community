@@ -496,6 +496,32 @@ row_B16() {
   expect_no_log '\[fail\] Computers snapshot'
 }
 
+# B1 to B3 and B7 run the default template, where the Device Security State tab is the first reader
+# of the computers file. Asset and Executive have no such tab, so the run-level check is the first
+# reader there and must treat a refusal the same way: its own record, a clean run.
+jt_row B17 "generate --template executive on a computers snapshot over the read limit: refused, a clean run"
+row_B17() {
+  jt_computers_unread_row B17
+  jt_put_oversized computers 1
+  jt_run generate --profile "${JT_PROFILE}" --template executive
+  expect_exit 0
+  expect_workbook
+  expect_no_log '\[fail\] Computers snapshot'
+  expect_no_log '\[partial\]'
+  expect_log 'over the 256 MB'
+}
+
+jt_row B18 "generate --template asset on a computers snapshot that is a link: refused, a clean run"
+row_B18() {
+  jt_computers_unread_row B18
+  jt_put_link computers 1 "${JT_FIXTURES}/${JT_BASE[computers]}"
+  jt_run generate --profile "${JT_PROFILE}" --template asset
+  expect_exit 0
+  expect_workbook
+  expect_no_log '\[fail\] Computers snapshot'
+  expect_no_log '\[partial\]'
+}
+
 jt_row B5 "audit under two spellings, the newer one damaged: the report says the audit was not read"
 row_B5() {
   jt_new B5

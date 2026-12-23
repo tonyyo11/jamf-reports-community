@@ -438,11 +438,11 @@ private final class CSVLines: @unchecked Sendable {
     var all: [String] { lock.lock(); defer { lock.unlock() }; return storage }
 }
 
-/// The run's own failure for a computers file that is there and does not read as a list (`null`,
-/// cut off, not JSON, not a list of records, refused by the reader), which no tab has to carry:
-/// the Asset template reads the file through Fleet Drift (a skip) and the Executive template
-/// through no tab, and both ended clean on it. One rule for every reason; the journey table rows
-/// B10 to B17 run it through the CLI.
+/// The run's own failure for a computers file that was read and gives no list (`null`, cut off,
+/// not JSON, not a list of records), which no tab has to carry: the Asset template reads the file
+/// through Fleet Drift (a skip) and the Executive template through no tab, and both ended clean on
+/// it. A file the reader refused (a link, past the size limit, a folder) is not a failure of the
+/// run: it keeps its own log line. The journey table rows B10 to B18 run both through the CLI.
 final class ComputersListFailureTests: NullListSnapshotCase {
 
     private func dashboard() throws -> CoreDashboard {
