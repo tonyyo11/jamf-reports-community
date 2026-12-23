@@ -68,6 +68,26 @@ expect "missing command rc" 127 "${rc}"
 expect "missing command message" "swift-test-slot: command not found: no-such-cmd-xyz" "${msg}"
 expect "missing command takes no lock" 0 "$(ls "${tmp}/empty" 2>/dev/null | grep -c lock)"
 
+# --- --package-path stays inside this checkout ------------------------------------
+# The lock is this checkout's, so a build of another tree under it would meet that tree's own run.
+# pkg_run <args...>: from checkout a, a command that only echoes them; prints output, then rc.
+pkg_run() {
+  (cd "${tmp}/a" && JRC_SWIFT_SLOT_DIR="${tmp}/pkg-slots" zsh "${SCRIPT}" -- echo "$@" 2>/dev/null)
+  print -r -- "$?"
+}
+expect "a relative package path in this checkout runs" $'--package-path .\n0' \
+  "$(pkg_run --package-path .)"
+expect "an absolute package path in this checkout runs" $'--package-path='"${tmp}/a/app"$'\n0' \
+  "$(pkg_run "--package-path=${tmp}/a/app")"
+expect "a package path in another checkout is refused" 2 "$(pkg_run --package-path "${tmp}/b/app")"
+expect "a relative path into another checkout is refused" 2 "$(pkg_run --package-path ../../b/app)"
+expect "the equals form is refused too" 2 "$(pkg_run "--package-path=${tmp}/b/app")"
+msg="$(cd "${tmp}/a" &&
+  JRC_SWIFT_SLOT_DIR="${tmp}/pkg-refused" zsh "${SCRIPT}" -- \
+    echo --package-path "${tmp}/b/app" 2>&1)"
+expect "the refusal says why" 1 "$(print -r -- "${msg}" | grep -c 'is not in this checkout')"
+expect "a refused run takes no lock" 0 "$(ls "${tmp}/pkg-refused" 2>/dev/null | grep -c lock)"
+
 # elapsed <repo> <repo> <slots>: start two 2-second runs together; prints whole seconds taken.
 elapsed() {
   local start=$SECONDS
