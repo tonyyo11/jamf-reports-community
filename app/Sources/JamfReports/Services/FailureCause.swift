@@ -15,6 +15,33 @@ struct JamfCLIErrorEnvelope: Decodable, Equatable, Sendable {
     }
 }
 
+/// What jamf-cli's text says about one call, and the one precedence between the two signals it
+/// can carry at once: a refused sign-in beats a network line, since a refusal proves the server
+/// answered. Every place that reads either signal reads it here.
+struct ConnectionSignals: Sendable, Equatable {
+    private(set) var rejectedSignIn = false
+    private var networkLine = false
+
+    /// The server could not be reached, and nothing says it refused the sign-in.
+    var isOutage: Bool { networkLine && !rejectedSignIn }
+
+    mutating func read(_ text: String) {
+        if FailureCause.mentionsRejectedSignIn(text) { rejectedSignIn = true }
+        if FailureCause.mentionsUnreachableServer(text) { networkLine = true }
+    }
+
+    func reading(_ text: String) -> ConnectionSignals {
+        var signals = self
+        signals.read(text)
+        return signals
+    }
+
+    /// The same over a call's captured output.
+    func reading(_ output: Data) -> ConnectionSignals {
+        reading(String(decoding: output, as: UTF8.self))
+    }
+}
+
 /// Why one jamf-cli call failed (spec 2026-09-12 §9.2; first matching rule wins).
 struct FailureCause: Codable, Equatable, Sendable {
 
@@ -164,16 +191,26 @@ struct FailureCause: Codable, Equatable, Sendable {
         text.contains(serverTimeoutMarker) || text.lowercased().contains(/\b(timed out|timeout)\b/)
     }
 
+    /// True for a jamf-cli line that says the server refused the sign-in: an HTTP 401, or a
+    /// token exchange that refuses the client ("invalid client credentials", `invalid_client`).
+    static func mentionsRejectedSignIn(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        return mentionsUnauthorized(text) || lower.contains("invalid client")
+            || lower.contains("invalid_client")
+    }
+
+    /// `exit`, or 1 when exit 3 came from a server that could not be reached: jamf-cli also
+    /// exits 3 when the token exchange cannot connect, and a bare 3 reads as a refused sign-in.
+    static func exitCountingOutage(_ exit: Int32, _ signals: ConnectionSignals) -> Int32 {
+        exit == CLIBridge.exitCodeUnauthorized && signals.isOutage ? 1 : exit
+    }
+
     /// Exit 3 that is not a network failure: jamf-cli exits 3 when the token exchange cannot
     /// reach the server at all, which says nothing about the credentials. The one place that
     /// reads a recorded or live exit code as a rejected sign-in.
     static func isRejectedSignIn(exitCode: Int32?, cause: Kind?) -> Bool {
         exitCode == CLIBridge.exitCodeUnauthorized && cause != .serverUnreachable
     }
-
-    /// jamf-cli's token exchange with an API client the server refuses, which names no HTTP status
-    /// ("OAuth2 token exchange failed: invalid client credentials, ...").
-    static let rejectedClientMarker = "invalid client credentials"
 
     /// True for a jamf-cli line that says the server refused the credentials (HTTP 401). A bare
     /// 401 is not enough: it can be a device ID ("device 401 not found").
@@ -214,6 +251,8 @@ struct FailureCause: Codable, Equatable, Sendable {
         }
     }
 
+    static var unreachableLabel: String { L("could not reach the server (network, VPN or DNS)") }
+
     /// Plain-language cause for log lines and the health banner.
     var label: String {
         switch kind {
@@ -229,7 +268,7 @@ struct FailureCause: Codable, Equatable, Sendable {
                 ? L("missing permission")
                 : L("missing permission: ") + names.joined(separator: "; ")
         case .notConfiguredOnServer: L("not set up on this Jamf Pro server")
-        case .serverUnreachable: L("could not reach the server (network, VPN or DNS)")
+        case .serverUnreachable: Self.unreachableLabel
         case .noDeclarationData:
             L("no DDM declaration data: the environment has none, or each device's report was refused (Deployment > Declarations reporting)")
         case .softwareUpdatePlansOff:
@@ -254,7 +293,8 @@ struct FailureCause: Codable, Equatable, Sendable {
     static func classify(
         exitCode: Int32, stdout: Data, sawForbiddenOnStderr: Bool = false,
         sawNoDeclarationDataOnStderr: Bool = false, sawSoftwareUpdatePlansOffOnStderr: Bool = false,
-        sawKeychainLockedOnStderr: Bool = false, sawUnreachableOnStderr: Bool = false
+        sawKeychainLockedOnStderr: Bool = false,
+        stderrSignals: ConnectionSignals = ConnectionSignals()
     ) -> FailureCause {
         let envelope = JamfCLIErrorEnvelope.parse(stdout)
         let message = envelope?.message ?? ""
@@ -276,9 +316,9 @@ struct FailureCause: Codable, Equatable, Sendable {
                                 exitCode: exitCode)
         }
         // Also before the exit-code rules: jamf-cli exits 3 when the token exchange cannot connect.
-        if (exitCode != 0 && mentionsUnreachableServer(message)) || sawUnreachableOnStderr {
-            return cause(.serverUnreachable)
-        }
+        // A successful call's own data is not an error message, so it is read on failure only.
+        let signals = exitCode == 0 ? stderrSignals : stderrSignals.reading(message)
+        if signals.isOutage { return cause(.serverUnreachable) }
         if message.contains(retiredGatewayMarker) {
             return cause(.retiredGateway, hintOverride: retiredGatewayHint)
         }
@@ -367,8 +407,7 @@ final class StderrSignalWatcher: Sendable {
         var updateFetchWarning = false
         var keychainLocked = false
         var auditCheckFailed = false
-        var unreachableServer = false
-        var rejectedSignIn = false
+        var connection = ConnectionSignals()
     }
     private let flags = Mutex(Flags())
 
@@ -377,12 +416,7 @@ final class StderrSignalWatcher: Sendable {
     var sawNoBlueprints: Bool { flags.withLock { $0.noBlueprints } }
     /// "All checks passed" with no check that failed to run.
     var sawNoAuditFindings: Bool { flags.withLock { $0.noAuditFindings && !$0.auditCheckFailed } }
-    var sawUnreachableServer: Bool { flags.withLock { $0.unreachableServer } }
-    /// The server was not reached and never answered with a rejected sign-in: a Mac that wakes can
-    /// fail its first requests on the network and the rest on the credentials.
-    var sawOnlyUnreachableServer: Bool {
-        flags.withLock { $0.unreachableServer && !$0.rejectedSignIn }
-    }
+    var connection: ConnectionSignals { flags.withLock { $0.connection } }
     var sawNoDeclarationData: Bool { flags.withLock { $0.noDeclarationData } }
     var sawSoftwareUpdatePlansOff: Bool { flags.withLock { $0.softwareUpdatePlansOff } }
     /// jamf-cli's "no update data" line with no fetch warning before or after it.
@@ -421,9 +455,7 @@ final class StderrSignalWatcher: Sendable {
                 if FailureCause.mentionsLockedKeychain(text) { flags.keychainLocked = true }
                 if text.hasPrefix(FailureCause.auditCheckFailedStderrPrefix),
                    text.contains("failed:") { flags.auditCheckFailed = true }
-                if FailureCause.mentionsUnreachableServer(text) { flags.unreachableServer = true }
-                if text.contains(FailureCause.rejectedClientMarker)
-                    || FailureCause.mentionsUnauthorized(text) { flags.rejectedSignIn = true }
+                flags.connection.read(text)
             }
             onLine(line)
         }

@@ -2667,8 +2667,7 @@ struct ReportEngine: Sendable {
                 return .unconfirmed
             }
             if exitCode == CLIBridge.exitCodeTimedOut { return .unconfirmed }
-            if exitCode != 0, stderr.sawUnreachableServer || FailureCause.mentionsUnreachableServer(
-                String(decoding: stdout, as: UTF8.self)) { return .unconfirmed }
+            if exitCode != 0, stderr.connection.reading(stdout).isOutage { return .unconfirmed }
             return exitCode == 0 ? .alive : .rejected
         }
     }
@@ -3998,7 +3997,7 @@ struct ReportEngine: Sendable {
                 sawNoDeclarationData: stderrWatcher.sawNoDeclarationData,
                 sawSoftwareUpdatePlansOff: stderrWatcher.sawSoftwareUpdatePlansOff,
                 sawKeychainLocked: stderrWatcher.sawKeychainLocked,
-                sawUnreachable: stderrWatcher.sawUnreachableServer,
+                stderrSignals: stderrWatcher.connection,
                 useCachedData: useCachedData,
                 dataDir: dataDir, stateStore: stateStore, collectStart: collectStart,
                 onLine: onLine
@@ -4081,7 +4080,7 @@ struct ReportEngine: Sendable {
         sawNoDeclarationData: Bool = false,
         sawSoftwareUpdatePlansOff: Bool = false,
         sawKeychainLocked: Bool = false,
-        sawUnreachable: Bool = false,
+        stderrSignals: ConnectionSignals = ConnectionSignals(),
         exit4MayBeNotSetUp: Bool = true,
         useCachedData: Bool,
         dataDir: URL,
@@ -4103,7 +4102,7 @@ struct ReportEngine: Sendable {
                 sawNoDeclarationDataOnStderr: sawNoDeclarationData,
                 sawSoftwareUpdatePlansOffOnStderr: sawSoftwareUpdatePlansOff,
                 sawKeychainLockedOnStderr: sawKeychainLocked,
-                sawUnreachableOnStderr: sawUnreachable)
+                stderrSignals: stderrSignals)
         var outcome = CollectOutcome(kind: kind, exitCode: exitCode, cause: cause.kind)
         stateStore?.record(.failed(exitCode: exitCode), report: kind, at: collectStart,
                            cause: cause)
@@ -4605,8 +4604,9 @@ struct ReportEngine: Sendable {
         var attempted = 0
         var answered = 0
         var lastFailure: Int32?
-        /// The stderr of the call `lastFailure` came from, which classifies the record.
+        /// The stderr and stdout of the call `lastFailure` came from, which classify the record.
         var lastFailureStderr: StderrSignalWatcher?
+        var lastFailureOutput = Data()
         // Every definition of each title whose body parsed, for `patch-version-dates`.
         var versionRows: [String: [PatchVersionDate]] = [:]
         var currentTitles: [String: String] = [:]
@@ -4639,12 +4639,15 @@ struct ReportEngine: Sendable {
                              text: "[warn] patch-definitions: title \(titleId) \(what) — skipping"))
                 lastFailure = exit ?? launchFailureExitCode
                 lastFailureStderr = stderr
+                lastFailureOutput = captureResult?.1 ?? Data()
                 if let exit, repeatingTitleExits.contains(exit) {
                     onLine(.init(
                         timestamp: Date(), level: .warn,
                         text: "[warn] stopped \(patchReleaseDatesKind): \(exitText(exit)), which "
                             + "every later title would repeat"))
-                    return .failed(exitCode: exit, cause: walkFailureCause(exit, stderr: stderr))
+                    return .failed(
+                        exitCode: exit,
+                        cause: walkFailureCause(exit, stdout: lastFailureOutput, stderr: stderr))
                 }
                 if timeoutStreak >= limits.stopAfterTimeouts {
                     onLine(.init(
@@ -4682,7 +4685,9 @@ struct ReportEngine: Sendable {
                          text: "[warn] \(patchReleaseDatesKind): no title answered — not written"))
             return .failed(
                 exitCode: lastFailure,
-                cause: lastFailure.flatMap { walkFailureCause($0, stderr: lastFailureStderr) })
+                cause: lastFailure.flatMap {
+                    walkFailureCause($0, stdout: lastFailureOutput, stderr: lastFailureStderr)
+                })
         }
         // Write merged snapshot.
         do {
@@ -5252,7 +5257,7 @@ struct ReportEngine: Sendable {
                 let cause = FailureCause.classify(
                     exitCode: exitCode, stdout: data, sawForbiddenOnStderr: stderrWatcher.sawForbidden,
                     sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked,
-                    sawUnreachableOnStderr: stderrWatcher.sawUnreachableServer)
+                    stderrSignals: stderrWatcher.connection)
                 onLine(.init(timestamp: Date(), level: .warn,
                              text: "[warn] \(kind): exit \(exitCode) — skipped"
                                 + causeSuffix(cause)))
@@ -5512,7 +5517,7 @@ struct ReportEngine: Sendable {
                     exitCode: exitCode, stdout: data,
                     sawForbiddenOnStderr: stderrWatcher.sawForbidden,
                     sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked,
-                    sawUnreachableOnStderr: stderrWatcher.sawUnreachableServer)
+                    stderrSignals: stderrWatcher.connection)
                 onLine(.init(timestamp: Date(), level: .warn,
                              text: "[warn] \(kind): exit \(exitCode) — skipped"
                                 + causeSuffix(cause)))

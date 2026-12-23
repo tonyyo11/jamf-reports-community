@@ -362,6 +362,19 @@ final class DeviceScanCollectTests: XCTestCase {
         XCTAssertEqual(store.cause(for: "mdm-command-health")?.kind, .serverUnreachable)
     }
 
+    /// A probe that gives no answer is no proof the credentials are dead.
+    func testAProbeThatGetsNoAnswerDoesNotCallTheScanRejected() async throws {
+        try writeComputers([("1", "A", "m1", false)])
+        try answer("hist-1", "", exit: Int(CLIBridge.exitCodeUnauthorized))
+
+        let lines = try await runScan(probe: { _, _ in .unconfirmed })
+
+        XCTAssertTrue(lines.contains { $0.contains("could not reach the server") }, "\(lines)")
+        XCTAssertFalse(lines.contains { $0.contains("credentials rejected") }, "\(lines)")
+        let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        XCTAssertEqual(store.cause(for: "mdm-command-health")?.kind, .serverUnreachable)
+    }
+
     /// A call type already stopped for another reason keeps its own cause.
     func testAnOutageDoesNotRewriteAnEarlierStopsCause() async throws {
         try writeComputers([("1", "A", "m1", true)])
@@ -373,6 +386,8 @@ final class DeviceScanCollectTests: XCTestCase {
         _ = try await runScan()
 
         let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        XCTAssertEqual(store.lastFailureExitCode(for: "mdm-command-health"),
+                       CLIBridge.exitCodeRefusedByPolicy)
         XCTAssertNotEqual(store.cause(for: "mdm-command-health")?.kind, .serverUnreachable)
         XCTAssertEqual(store.cause(for: "ddm-device-status")?.kind, .serverUnreachable)
     }

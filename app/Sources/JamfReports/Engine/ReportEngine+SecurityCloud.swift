@@ -112,7 +112,7 @@ extension ReportEngine {
                     exitCode: exitCode, stdout: data,
                     sawForbiddenOnStderr: watcher.sawForbidden,
                     sawKeychainLockedOnStderr: watcher.sawKeychainLocked,
-                    sawUnreachableOnStderr: watcher.sawUnreachableServer)
+                    stderrSignals: watcher.connection)
                 onLine(.init(timestamp: Date(), level: .warn,
                              text: "[warn] \(kind): exit \(exitCode) — skipped"
                                 + causeSuffix(cause)))

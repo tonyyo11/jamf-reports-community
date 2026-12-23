@@ -394,6 +394,10 @@ final class DevicePageRenderTests: XCTestCase {
                                                   command: command),
                        "Authentication failed — check your jamf-cli profile token.\n"
                            + "HTTP 401 Unauthorized", "the cause, then jamf-cli's own line")
+        let refusedClient = "Error: OAuth2 token exchange failed: invalid client credentials"
+        XCTAssertTrue(
+            DevicePageView.plainCause(refusedClient).hasPrefix("Authentication failed"),
+            "a refused client is a refused sign-in")
         for line in ["dial tcp: connection refused", "read tcp: i/o timeout",
                      "the server did not answer in time"] {
             XCTAssertEqual(DevicePageView.plainCause(line),

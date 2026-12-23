@@ -145,7 +145,7 @@ extension ReportEngine {
             return try recordUnlandedAttempt(
                 kind: kind, exitCode: exitCode, data: data, sawForbidden: stderr.sawForbidden,
                 sawKeychainLocked: stderr.sawKeychainLocked,
-                sawUnreachable: stderr.sawUnreachableServer, useCachedData: useCachedData,
+                stderrSignals: stderr.connection, useCachedData: useCachedData,
                 dataDir: dataDir, stateStore: stateStore, collectStart: collectStart,
                 onLine: onLine)
         case .selected(let selection):
@@ -180,7 +180,7 @@ extension ReportEngine {
                 return try recordUnlandedAttempt(
                     kind: kind, exitCode: exitCode, data: data, sawForbidden: stderr.sawForbidden,
                     sawKeychainLocked: stderr.sawKeychainLocked,
-                    sawUnreachable: stderr.sawUnreachableServer, useCachedData: useCachedData,
+                    stderrSignals: stderr.connection, useCachedData: useCachedData,
                     dataDir: dataDir, stateStore: stateStore, collectStart: collectStart,
                     onLine: onLine)
             }

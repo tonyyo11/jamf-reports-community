@@ -73,19 +73,19 @@ final class BackupRetryTests: XCTestCase {
         let retried = RunFailureCause.allCases.filter {
             RunFailureCause.backupRetryCouldHelp($0, exit: 1)
         }
-        XCTAssertEqual(retried, [.timedOut, .keychainLocked])
+        XCTAssertEqual(retried, [.timedOut, .keychainLocked, .serverUnreachable])
         // The exit code alone says too little: 3 is a rejected sign-in or a server not reached.
         for exit: Int32? in [0, 1, 2, 3, 4, 5, 6, 7, 8, nil] {
             XCTAssertFalse(
                 RunFailureCause.backupRetryCouldHelp(nil, exit: exit), "\(String(describing: exit))")
         }
         for exit: Int32 in [1, 3] {
-            XCTAssertTrue(
-                RunFailureCause.backupRetryCouldHelp(nil, exit: exit, serverUnreachable: true))
+            XCTAssertTrue(RunFailureCause.backupRetryCouldHelp(.serverUnreachable, exit: exit))
         }
-        XCTAssertFalse(
-            RunFailureCause.backupRetryCouldHelp(.keychainLocked, exit: 7, serverUnreachable: true),
-            "a partial export was kept")
+        for cause: RunFailureCause in [.keychainLocked, .serverUnreachable] {
+            XCTAssertFalse(
+                RunFailureCause.backupRetryCouldHelp(cause, exit: 7), "a partial export was kept")
+        }
     }
 
     func testTheRetryIsAnHourAfterTheFailureAndNeverOnAnotherDay() {

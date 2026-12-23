@@ -7,7 +7,9 @@ import XCTest
 @MainActor
 final class ProtectBackupTests: XCTestCase {
 
-    private enum ProtectMode { case ok, partial, partialExit1, failed, hang, empty, keychain }
+    private enum ProtectMode {
+        case ok, partial, partialExit1, failed, hang, empty, keychain, offline
+    }
 
     private let connectedConfig = """
     protect:
@@ -988,6 +990,54 @@ final class ProtectBackupTests: XCTestCase {
             state: .ok, exitCode: 0, objectCounts: ["plans": 1])).includesProtectFiles)
     }
 
+    // MARK: - Outage or refused sign-in
+
+    /// jamf-cli exits 3 both for a refused sign-in and for a token exchange that cannot connect.
+    private static let offlineLine =
+        "Error: getting auth token: dial tcp: lookup jamf.example.com: no such host"
+
+    private func failedRun(_ ctx: Context) async throws -> CLIBridge.BackupRun {
+        try await CLIBridge().backupRun(
+            profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub) { _ in }
+    }
+
+    func test_backup_anOutageIsNotCalledARefusedSignIn() async throws {
+        let ctx = try makeContext(
+            config: nil, protect: .ok, proExit: 3, proStderr: Self.offlineLine)
+
+        let run = try await failedRun(ctx)
+
+        XCTAssertEqual(run.exit, 3)
+        XCTAssertEqual(run.cause?.rawValue, "serverUnreachable")
+        let text = run.failureText(operation: "Backup")
+        XCTAssertFalse(text.contains("401"), text)
+        XCTAssertTrue(text.contains("could not reach the server"), text)
+    }
+
+    func test_backup_aRefusalBesideAnOutageLineStaysARefusal() async throws {
+        let ctx = try makeContext(
+            config: nil, protect: .ok, proExit: 3,
+            proStderr: "Error: 401 unauthorized\n" + Self.offlineLine)
+
+        let run = try await failedRun(ctx)
+
+        XCTAssertNil(run.cause)
+        XCTAssertTrue(run.failureText(operation: "Backup").contains("401"))
+    }
+
+    func test_backup_aProtectOutageIsNotCalledARefusedSignIn() async throws {
+        let ctx = try makeContext(config: connectedConfig, protect: .offline)
+        let lines = Lines()
+
+        _ = try await CLIBridge().backup(
+            profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub
+        ) { lines.append($0) }
+
+        let failures = lines.texts.filter { $0.contains("Protect backup failed") }
+        XCTAssertEqual(failures.count, 1, "\(lines.texts)")
+        XCTAssertTrue(failures[0].contains("could not reach the server"), failures[0])
+    }
+
     // MARK: - Permissions
 
     func test_backupKeepsCredentialFilesOwnerOnly() async throws {
@@ -1035,7 +1085,7 @@ final class ProtectBackupTests: XCTestCase {
     }
 
     private func makeContext(
-        config: String?, protect: ProtectMode, proExit: Int32 = 0
+        config: String?, protect: ProtectMode, proExit: Int32 = 0, proStderr: String = ""
     ) throws -> Context {
         let root = try makeTempDir()
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
@@ -1049,13 +1099,14 @@ final class ProtectBackupTests: XCTestCase {
         }
         let scripts = try makeTempDir()
         let log = scripts.appendingPathComponent("calls.log")
-        let stub = try makeStub(in: scripts, log: log, protect: protect, proExit: proExit)
+        let stub = try makeStub(
+            in: scripts, log: log, protect: protect, proExit: proExit, proStderr: proStderr)
         return Context(profile: profile, workspace: workspace, stub: stub, log: log)
     }
 
     /// Records each call's arguments, then behaves as `pro backup` or `protect backup`.
     private func makeStub(
-        in dir: URL, log: URL, protect: ProtectMode, proExit: Int32
+        in dir: URL, log: URL, protect: ProtectMode, proExit: Int32, proStderr: String
     ) throws -> URL {
         let protectBody: String
         let writeFiles = """
@@ -1081,6 +1132,8 @@ final class ProtectBackupTests: XCTestCase {
             protectBody = "mkdir -p \"$out\"\nexit 0"
         case .keychain:
             protectBody = "echo 'Error: reading keychain item jamf-cli/x: exit status 36' >&2\nexit 1"
+        case .offline:
+            protectBody = "echo '\(Self.offlineLine)' >&2\nexit 3"
         }
         let script = """
         #!/bin/sh
@@ -1098,6 +1151,7 @@ final class ProtectBackupTests: XCTestCase {
         mkdir -p "$out"
         echo '{"a":1}' > "$out/computers.json"
         chmod 644 "$out/computers.json"
+        echo '\(proStderr)' >&2
         exit \(proExit)
         ;;
         esac

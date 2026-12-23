@@ -1346,7 +1346,7 @@ try await ReportEngine.schoolGenerateReport(
             let cause = FailureCause.classify(
                 exitCode: exitCode, stdout: data,
                 sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked,
-                sawUnreachableOnStderr: stderrWatcher.sawUnreachableServer)
+                stderrSignals: stderrWatcher.connection)
             if cause.kind == .keychainLocked { return .keychainLocked }
             if cause.kind == .serverUnreachable { return .serverUnreachable }
             return .status(TokenStatus.make(profile: profile, token: nil, expiresAt: nil))
@@ -1936,6 +1936,7 @@ try await ReportEngine.inventoryCSV(
     func audit(
         profile: String,
         category: String?,
+        _testExecutable: URL? = nil,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
         // The screen's button, the audit before a report and the launch sweep all run this for
@@ -1961,10 +1962,12 @@ try await ReportEngine.inventoryCSV(
         ) {
             throw CLIBridgeError.wrongProduct(refusal)
         }
-        guard await authGuard(profile: profile, onLine: onLine) else {
+        guard await authGuard(
+            profile: profile, _testExecutable: _testExecutable, onLine: onLine
+        ) else {
             return Self.exitCodeUnauthorized
         }
-        guard let bin = ExecutableLocator.locate("jamf-cli") else {
+        guard let bin = _testExecutable ?? ExecutableLocator.locate("jamf-cli") else {
             onLine(.init(timestamp: Date(), level: .fail, text: "[error] jamf-cli not found"))
             throw CLIBridgeError.executableNotFound
         }
@@ -1989,7 +1992,8 @@ try await ReportEngine.inventoryCSV(
             await auditPlatformChecks(profile: profile, bin: bin, onLine: onLine)
         }
         await tightenOnSuccess(code, profile: profile)
-        return code
+        // The screens word this code, and a bare 3 would blame the credentials for an outage.
+        return FailureCause.exitCountingOutage(code, watcher.connection.reading(data))
     }
 
     /// An exit-0 `pro audit` answer to save: the JSON, or `[]` when jamf-cli printed nothing and
@@ -2055,7 +2059,7 @@ try await ReportEngine.inventoryCSV(
                         let cause = FailureCause.classify(
                             exitCode: code, stdout: data,
                             sawKeychainLockedOnStderr: watcher.sawKeychainLocked,
-                            sawUnreachableOnStderr: watcher.sawUnreachableServer)
+                            stderrSignals: watcher.connection)
                         return "\(ReportEngine.exitText(code)), \(cause.label)"
                     }
             } ?? "jamf-cli did not start"
@@ -2066,6 +2070,7 @@ try await ReportEngine.inventoryCSV(
 
     func groupHygiene(
         profile: String,
+        _testExecutable: URL? = nil,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
         // As `audit`: a long read with no tick lock that asks to stay awake on its own.
@@ -2082,28 +2087,31 @@ try await ReportEngine.inventoryCSV(
         ) {
             throw CLIBridgeError.wrongProduct(refusal)
         }
-        guard await authGuard(profile: profile, onLine: onLine) else {
+        guard await authGuard(
+            profile: profile, _testExecutable: _testExecutable, onLine: onLine
+        ) else {
             return Self.exitCodeUnauthorized
         }
-        guard let bin = ExecutableLocator.locate("jamf-cli") else {
+        guard let bin = _testExecutable ?? ExecutableLocator.locate("jamf-cli") else {
             onLine(.init(timestamp: Date(), level: .fail, text: "[error] jamf-cli not found"))
             throw CLIBridgeError.executableNotFound
         }
         let args = Self.groupAnalyzeArguments(profile: profile)
         // Bounded as `audit` is: the call holds the Mac awake, so a hung one would hold it until
         // the app quit.
+        let watcher = StderrSignalWatcher()
         let (code, data) = try await runAndCapture(
             executable: bin,
             arguments: args,
             environment: Self.environmentForJamfCLI(),
             timeout: ReportEngine.collectKindTimeout,
-            onLine: onLine
+            onLine: watcher.forwarding(to: onLine)
         )
         if code == 0, !data.isEmpty {
             Self.saveJSONSnapshot(data: data, profile: profile, type: "group-tools-analyze", onLine: onLine)
         }
         await tightenOnSuccess(code, profile: profile)
-        return code
+        return FailureCause.exitCountingOutage(code, watcher.connection.reading(data))
     }
 
     /// `<type>_<yyyyMMdd'T'HHmmss>.json` in local time: the stamp `ReportEngine.saveSnapshot`
@@ -2192,15 +2200,17 @@ try await ReportEngine.inventoryCSV(
         let folder: URL?
         /// jamf-cli could not open the login keychain, which its exit code does not say.
         var keychainLocked = false
-        /// jamf-cli said the server could not be reached, and nothing about a rejected sign-in.
-        var serverUnreachable = false
+        /// jamf-cli's output says the server could not be reached, and nothing about a
+        /// rejected sign-in; its exit code says neither.
+        var outage = false
         /// For a run that kept no folder and did not fail: which parts wait for an answer.
         var nothingKeptReason: String?
 
         /// Why the run failed, for its record: nil when the exit code says it all.
         var cause: RunFailureCause? {
             if exit == CLIBridge.exitCodeTimedOut { return .timedOut }
-            return exit != 0 && keychainLocked ? .keychainLocked : nil
+            if exit != 0 && keychainLocked { return .keychainLocked }
+            return exit == CLIBridge.exitCodeUnauthorized && outage ? .serverUnreachable : nil
         }
 
         /// The failure in words: the cause's, else the exit code's.
@@ -2363,7 +2373,7 @@ try await ReportEngine.inventoryCSV(
         }
         var exit: Int32
         var keychainLocked = false
-        var serverUnreachable = false
+        var outage = false
         if proSkip == nil, let jamfProProfile {
             let stderr = StderrSignalWatcher()
             do {
@@ -2381,7 +2391,7 @@ try await ReportEngine.inventoryCSV(
                 throw error
             }
             keychainLocked = exit != 0 && stderr.sawKeychainLocked
-            serverUnreachable = exit != 0 && stderr.sawOnlyUnreachableServer
+            outage = exit != 0 && stderr.connection.isOutage
             if exit == Self.exitCodeTimedOut {
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] backup stopped after the "
@@ -2403,7 +2413,8 @@ try await ReportEngine.inventoryCSV(
             // bare exit code with no log line at all.
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] " + Localization.english {
-                             BackupRun(exit: exit, folder: nil, keychainLocked: keychainLocked)
+                             BackupRun(exit: exit, folder: nil, keychainLocked: keychainLocked,
+                             outage: outage)
                                  .failureText(operation: "Backup") }))
             // The unfinished Jamf Pro files are never kept; an empty staging folder lets
             // Protect still back up below. Not intermediate, so a name planted after the
@@ -2416,7 +2427,7 @@ try await ReportEngine.inventoryCSV(
                 await tightenOnSuccess(exit, profile: profile)
                 return BackupRun(
                 exit: exit, folder: nil, keychainLocked: keychainLocked,
-                serverUnreachable: serverUnreachable)
+                outage: outage)
             }
         }
 
@@ -2445,7 +2456,7 @@ try await ReportEngine.inventoryCSV(
         // pruned like a partial Jamf Pro backup.
         if noJamfPro, let protectResult {
             keychainLocked = protectResult.keychainLocked
-            serverUnreachable = protectResult.serverUnreachable
+            outage = protectResult.outage
             if protectResult.state == .failed {
                 exit = protectResult.exitCode ?? ReportEngine.launchFailureExitCode
             } else if protectResult.state == .partial, protectResult.exitCode != 0 {
@@ -2458,7 +2469,7 @@ try await ReportEngine.inventoryCSV(
             await tightenOnSuccess(exit, profile: profile)
             return BackupRun(
                 exit: exit, folder: nil, keychainLocked: keychainLocked,
-                serverUnreachable: serverUnreachable)
+                outage: outage)
         }
         // A skipped Jamf Pro part with no Jamf Protect objects leaves nothing to restore from,
         // so no folder is written; the skip line, the Partial line and the attention item above
@@ -2471,7 +2482,7 @@ try await ReportEngine.inventoryCSV(
             await tightenOnSuccess(exit, profile: profile)
             return BackupRun(
                 exit: exit, folder: nil, keychainLocked: keychainLocked,
-                serverUnreachable: serverUnreachable,
+                outage: outage,
                 nothingKeptReason: Self.nothingKeptReason(pro: proSkip, protect: protectResult))
         }
 
@@ -2564,7 +2575,7 @@ try await ReportEngine.inventoryCSV(
             await tightenOnSuccess(exit, profile: profile)
             return BackupRun(
             exit: exit, folder: validatedFinal, keychainLocked: keychainLocked,
-            serverUnreachable: serverUnreachable)
+            outage: outage)
         }
         let protectIncomplete = protectResult?.isIncomplete == true
         onLine(.init(
@@ -2587,7 +2598,7 @@ try await ReportEngine.inventoryCSV(
         await tightenOnSuccess(exit, profile: profile)
         return BackupRun(
             exit: exit, folder: validatedFinal, keychainLocked: keychainLocked,
-            serverUnreachable: serverUnreachable)
+            outage: outage)
     }
 
     /// The failure card's sentence for a backup that kept nothing because a part waits for an
