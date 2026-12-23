@@ -442,8 +442,14 @@ final class DiagnosticRedactor {
             // Each file is parsed whole; release it before the next, or a workspace of large
             // snapshots holds them all until the loop ends.
             autoreleasepool {
-                guard let data = BoundedFile.readLogged(url, record: false),
-                      let obj = try? JSONSerialization.jsonObject(with: data) else {
+                // Gone since the listing (a sweep mid-bundle) is no gap; there and unread is.
+                guard let data = BoundedFile.readLogged(url, record: false) else {
+                    if ConfigLoader.isPresent(url) { LogRedactor.noteGap() }
+                    return
+                }
+                // jamf-cli writes `null` for an empty list, so a bare value is read too.
+                guard let obj = try? JSONSerialization.jsonObject(
+                    with: data, options: .fragmentsAllowed) else {
                     LogRedactor.noteGap()
                     return
                 }

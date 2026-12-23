@@ -303,6 +303,9 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         let data = root.appendingPathComponent("data", isDirectory: true)
         XCTAssertTrue(listed { _ = DiagnosticRedactor().seedFromWorkspace(data) }, "no folder")
         try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        // jamf-cli writes `null` for an empty list: read whole, with no name in it.
+        try Data("null\n".utf8).write(to: data.appendingPathComponent("empty.json"))
+        XCTAssertTrue(listed { _ = DiagnosticRedactor().seedFromWorkspace(data) }, "empty list")
         try Data("[{\"name\":".utf8).write(to: data.appendingPathComponent("cut.json"))
 
         XCTAssertFalse(listed { _ = DiagnosticRedactor().seedFromWorkspace(data) })
