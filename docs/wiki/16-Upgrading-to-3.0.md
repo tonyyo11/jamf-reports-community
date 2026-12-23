@@ -217,6 +217,14 @@ stop, not one a day. To clear it, get a backup kept: check the Backups screen an
 run in Run History. A workspace where you chose not to back up Jamf Pro on shared storage is not
 listed.
 
+**One more try.** A scheduled backup that fails because jamf-cli timed out, the login keychain
+was locked or the server could not be reached is tried once more the same day, at least an hour
+later, by the Mac where it failed, if that Mac is on. The failure card is posted at once and says
+that a second try follows. When the card does not say so, no second try is coming and someone has
+to act. A rejected sign-in or a full disk is not tried again. A second try that fails the same
+way posts no second card, so check Run History before you count on that day's backup. Run History
+shows both runs.
+
 **Disk space.** A Jamf Pro backup does not start when the disk has less free space than the
 newest backup kept takes, plus 100 MB. It ends as Failed and says how much is free and how much
 is needed. If the free space cannot be read, the backup runs and its log says it was not
