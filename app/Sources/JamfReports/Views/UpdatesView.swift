@@ -165,15 +165,24 @@ struct UpdatesView: View {
     /// The status summary could not be read, so the screen has nothing to chart: not a collect
     /// never run, which "No update status data yet" says.
     private var unreadableSummaryState: some View {
+        Self.unreadableSummaryCard(
+            profile: workspace.profile,
+            action: workspace.collectEmptyAction(tiers: [.inventory, .scan]))
+    }
+
+    /// Takes what it draws, so a preview can draw it: the screen loads its own snapshot.
+    fileprivate static func unreadableSummaryCard(
+        profile: String, action: EmptyStateAction?
+    ) -> some View {
         Card(padding: 24) {
             EmptyStateView(
                 systemImage: "exclamationmark.triangle",
                 title: L("Update status could not be read"),
                 message: L("The update status summary could not be read, so there is nothing to chart here. Collect again, or check that the data folder holds a readable file."),
                 commands: [EmptyStateView.collectCommand(
-                    profile: workspace.profile,
+                    profile: profile,
                     kinds: ["update-status", "update-device-failures"])],
-                primaryAction: workspace.collectEmptyAction(tiers: [.inventory, .scan])
+                primaryAction: action
             )
         }
     }
@@ -791,17 +800,22 @@ struct UnreadableScanNote: View {
 #if DEBUG
 #Preview("Updates") { pagePreview(UpdatesView()) }
 
-/// A failure scan and a summary on disk that could not be read: the empty state's notes. The
-/// screen loads its own snapshot, so this draws the notes alone.
+/// A failure scan and a summary on disk that could not be read. The screen loads its own
+/// snapshot, so this draws the notes and the empty card alone.
 #Preview("Updates: failure scan could not be read") {
     var snapshot = UpdateStatusService.Snapshot.empty
     snapshot.scanFailuresUnreadable = true
     snapshot.summaryUnreadable = true
-    return UnreadableScanNote(snapshot: snapshot)
-        .padding(20)
-        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
-        .background(Theme.Colors.winBG)
-        .preferredColorScheme(.dark)
+    return VStack(alignment: .leading, spacing: 16) {
+        UpdatesView.unreadableSummaryCard(
+            profile: "demo",
+            action: EmptyStateAction(label: "Collect now", icon: "arrow.down.circle") {})
+        UnreadableScanNote(snapshot: snapshot)
+    }
+    .padding(20)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
 }
 
 /// The Plans Completed tile when plan states were not reported, when none completed, and when
