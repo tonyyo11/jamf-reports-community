@@ -216,8 +216,8 @@ struct PatchView: View {
         Card(padding: 24) {
             EmptyStateView(
                 systemImage: "shippingbox",
-                title: emptyTitle(snapshot),
-                message: emptyMessage(snapshot),
+                title: Self.emptyTitle(snapshot),
+                message: Self.emptyMessage(snapshot),
                 commands: [EmptyStateView.collectCommand(
                     profile: profile, kinds: ["patch-status"])],
                 primaryAction: action

@@ -1,11 +1,12 @@
 import XCTest
 @testable import JamfReports
 
-/// The shared picker names a kind folder it cannot use, and no other file stands in for it. A kind
-/// folder that is a link, a plain file or cannot be listed was dropped without a word, so an older
-/// flat file (or another spelling's file) read as the current snapshot. The seam's readers say the
-/// same for a damaged newest file, and the release dates, read through the seam, keep the layouts
-/// the picker offers.
+/// The shared picker names a kind folder it cannot use, and no other file stands in for it, unless
+/// it is a stray entry at a spelling the app no longer collects into. A kind folder that is a
+/// link, a plain file or cannot be listed was dropped without a word, so an older flat file (or
+/// another spelling's file) read as the current snapshot. The seam's readers say the same for a
+/// damaged newest file, and the release dates, read through the seam, keep the layouts the picker
+/// offers.
 final class PickerFolderRefusalTests: XCTestCase {
 
     private var root: URL!
@@ -92,8 +93,63 @@ final class PickerFolderRefusalTests: XCTestCase {
             "classic-ios-profiles", "classic_ios_profiles", "classic-mobile-config-profiles",
             "mobile-config-profiles",
         ]),
-        ("school-devices", ["school-devices", "school_devices"]),
-    ]
+        ("env-stats", ["env-stats", "env_stats"]),
+        ("classic-ios-profiles", ["classic-ios-profiles", "ios-profiles"]),
+        ("smart-computer-groups", [
+            "smart-computer-groups", "computer-smart-groups", "smart-groups",
+        ]),
+        ("device-enrollment-instances", [
+            "device-enrollment-instances", "classic-device-enrollments", "device-enrollments",
+        ]),
+        ("mobile-device-inventory-details", [
+            "mobile-device-inventory-details", "mobile_device_inventory_details",
+        ]),
+    ] + [
+        "devices", "overview", "device-groups", "users", "classes", "apps", "profiles",
+        "locations", "dep-devices", "ibeacons",
+    ].map { kind in
+        let current = "school-\(kind)"
+        return (current, [current, current.replacingOccurrences(of: "-", with: "_")])
+    }
+
+    /// Every list in `Sources` that names one kind under several spellings is in the table, so a
+    /// list added later is tested too. Such a list repeats a name with `-` and `_`, or pairs one
+    /// kind the app collects with names it does not.
+    func testTheTableHoldsEveryListOfSpellingsInTheSources() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        let literal = try NSRegularExpression(
+            pattern: #"\[\s*("[a-z0-9_-]+"(?:\s*,\s*"[a-z0-9_-]+")+)\s*,?\s*\]"#)
+        let known = Set(ReportEngine.knownCollectKinds)
+        let table = Set(Self.spellings.map { Set($0.names) })
+        var found = 0
+        let files = try XCTUnwrap(FileManager.default.enumerator(
+            at: sources, includingPropertiesForKeys: nil))
+        for case let url as URL in files where url.pathExtension == "swift" {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            let all = NSRange(location: 0, length: text.utf16.count)
+            for match in literal.matches(in: text, range: all) {
+                let names = (text as NSString).substring(with: match.range(at: 1))
+                    .components(separatedBy: ",").map {
+                        $0.trimmingCharacters(in: CharacterSet(charactersIn: "\" \n\t"))
+                    }
+                let dashed = Set(names.map { $0.replacingOccurrences(of: "_", with: "-") })
+                let collected = names.filter(known.contains).count
+                // A snapshot kind has a dash in at least one of its spellings; a list of JSON
+                // keys or word forms does not.
+                guard names.contains(where: { $0.contains("-") }),
+                      dashed.count < names.count && collected <= 1 || collected == 1
+                else { continue }
+                found += 1
+                // A reader may leave an old name out.
+                XCTAssertTrue(
+                    table.contains { $0.isSuperset(of: names) },
+                    "\(url.lastPathComponent): \(names) is not in `spellings`")
+            }
+        }
+        XCTAssertGreaterThan(found, 40, "the pattern still finds the lists")
+    }
 
     private func folder(_ kind: String, _ stamp: String) throws {
         let dir = data.appendingPathComponent(kind, isDirectory: true)
@@ -175,6 +231,44 @@ final class PickerFolderRefusalTests: XCTestCase {
         XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["computers-list"])
     }
 
+    /// A plain file hides no snapshot, so with nothing at the current spelling another old
+    /// spelling is still read past it.
+    func testAPlainFileAtAnOldSpellingIsPassedOverForAnotherOldOne() throws {
+        try plant("file", at: "computers_list")
+        try folder("computers-list", "20261201T080000")
+        XCTAssertEqual(
+            CoreDashboard.newestSnapshot(names: CoreDashboard.computersKinds, dataDir: data)?
+                .lastPathComponent, "computers-list_20261201T080000.json")
+        XCTAssertEqual(BoundedFile.allOtherRefusals, [])
+    }
+
+    /// A pick a screen makes for itself leaves the report run's record alone, refused or passed
+    /// over, and picks the same file.
+    func testAPickThatDoesNotRecordLeavesNoRefusalAndNoSkippedName() throws {
+        try plant("link", at: "computers")
+        XCTAssertNil(CoreDashboard.newestSnapshot(
+            names: ["computers"], dataDir: data, recording: false))
+        XCTAssertEqual(BoundedFile.allOtherRefusals, [])
+        try emptied {
+            try folder("computers", "20261219T080000")
+            try plant("link", at: "computers-list")
+            XCTAssertNotNil(CoreDashboard.newestSnapshot(
+                names: CoreDashboard.computersKinds, dataDir: data, recording: false))
+            XCTAssertTrue(BoundedFile.noteSkippedFolder("computers-list"), "not yet on record")
+        }
+    }
+
+    /// An entry that is not a file, in an old folder and older than the file that is read, makes
+    /// nothing unread.
+    func testAnOlderEntryThatIsNoFileInAnOldFolderMakesNothingUnread() throws {
+        try folder("computers", "20261219T080000")
+        try FileManager.default.createDirectory(
+            at: data.appendingPathComponent("computers-list/computers-list_20261201T080000.json"),
+            withIntermediateDirectories: true)
+        XCTAssertFalse(FileManager.hasUnreadableSnapshotFolder(
+            kinds: CoreDashboard.computersKinds, in: data))
+    }
+
     /// A folder at an old spelling that cannot be listed is a read that failed, not a stray entry.
     func testAnOldSpellingThatCannotBeListedStillRefusesTheKind() throws {
         try folder("computers", "20261219T080000")
@@ -188,6 +282,7 @@ final class PickerFolderRefusalTests: XCTestCase {
         }
         XCTAssertNil(CoreDashboard.newestSnapshot(
             names: CoreDashboard.computersKinds, dataDir: data))
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["computers-list"])
     }
 
     /// A stray link does not hide a newest entry that is not a file in the folder that is read.

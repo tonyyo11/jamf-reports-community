@@ -71,34 +71,19 @@ extension FileManager {
         return true
     }
 
-    /// `isUnreadableSnapshotFolder` for the folder of each spelling of one kind under `dataDir`:
-    /// the question a report asks before it says a kind was never collected. The freshness sweep
-    /// does not ask it: a fresh collect does not repair a link where the folder should be.
-    /// A stray entry at an old spelling that the pick passes over is passed over here too: a pick
-    /// is nil while a folder it cannot skip is unusable, so with one only a newest entry that is
-    /// not a file, in a folder that can be listed, is left to report.
+    /// Whether the newest snapshot of one kind, across its spellings and both layouts, is there
+    /// and cannot be read: the question a report asks before it says a kind was never collected.
+    /// The shared pick answers it. With a pick, only the picked entry counts (a link or a folder
+    /// at the newest name wins over an older file, and an older entry that is not a file makes
+    /// nothing unread); with none, a folder that is there and cannot be used does. The freshness
+    /// sweep does not ask it: a fresh collect does not repair a link where the folder should be.
     static func hasUnreadableSnapshotFolder(kinds: [String], in dataDir: URL) -> Bool {
-        let refused = kinds.filter {
+        if let pick = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) {
+            return !isRegularFile(pick)
+        }
+        return kinds.contains {
             isUnreadableSnapshotFolder(dataDir.appendingPathComponent($0, isDirectory: true))
         }
-        guard !refused.isEmpty else { return false }
-        return CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) == nil
-            || refused.contains {
-                kindFolderProblem(dataDir.appendingPathComponent($0, isDirectory: true)) == nil
-            }
-    }
-
-    /// `hasUnreadableSnapshotFolder` for a report that reads the one newest snapshot of a kind, as
-    /// the audit does: a snapshot that can be picked, from either layout and any spelling, is the
-    /// file the reader opens and says it refused, so an older entry that is not a file does not
-    /// make a good audit unread. The folders are asked about only when nothing can be picked, and
-    /// `CoreDashboard.newestSnapshot` picks nothing while the spelling the app collects into has a
-    /// link, a plain file or an unlistable folder.
-    static func hasUnreadableSnapshotFolderWithNothingPicked(
-        kinds: [String], in dataDir: URL
-    ) -> Bool {
-        CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) == nil
-            && hasUnreadableSnapshotFolder(kinds: kinds, in: dataDir)
     }
 
     private static func unreadableSnapshotFolderReason(

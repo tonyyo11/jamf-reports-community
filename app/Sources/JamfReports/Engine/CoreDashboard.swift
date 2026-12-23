@@ -1518,7 +1518,7 @@ struct CoreDashboard: Sendable {
         let names = [ReportEngine.platformAuditKind]
         // A link or a plain file where the folder should be, with no snapshot to pick elsewhere,
         // is a read that failed, not a kind never collected.
-        if FileManager.hasUnreadableSnapshotFolderWithNothingPicked(kinds: names, in: dataDir) {
+        if FileManager.hasUnreadableSnapshotFolder(kinds: names, in: dataDir) {
             return (nil, UnreadableScanError(names: names))
         }
         do {
@@ -1543,7 +1543,7 @@ struct CoreDashboard: Sendable {
     private func mainAuditRead()
         -> (rows: [[String: Any]]?, unreadable: Error?, absent: SheetSkippable?) {
         let names = ["audit"]
-        if FileManager.hasUnreadableSnapshotFolderWithNothingPicked(kinds: names, in: dataDir) {
+        if FileManager.hasUnreadableSnapshotFolder(kinds: names, in: dataDir) {
             return (nil, UnreadableScanError(names: names), nil)
         }
         do {
@@ -4409,10 +4409,17 @@ struct CoreDashboard: Sendable {
     /// nil and the kind is refused by name, so a section says it was not read, not that nothing
     /// was collected. The exception is a stray entry at an old spelling (`snapshotListing`'s
     /// `passedOver`): the pick skips it, and the log names it once.
-    static func newestSnapshot(names: [String], dataDir: URL) -> URL? {
+    ///
+    /// The refusals and the skipped names are one record per process, which a report run clears,
+    /// reads and prints. A screen that says itself what it could not read passes
+    /// `recording: false`, or a run for another workspace would print the screen's refusal.
+    static func newestSnapshot(
+        names: [String], dataDir: URL, recording: Bool = true
+    ) -> URL? {
         let listing = snapshotListing(names: names, dataDir: dataDir)
         let pick = listing.unusable.count == listing.passedOver.count
             ? FileManager.newestSnapshot(among: listing.candidates) : nil
+        guard recording else { return pick }
         if let pick {
             for name in listing.passedOver.sorted() where BoundedFile.noteSkippedFolder(name) {
                 AppLogger.event(

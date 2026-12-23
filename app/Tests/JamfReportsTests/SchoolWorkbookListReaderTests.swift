@@ -101,6 +101,8 @@ final class SchoolWorkbookListReaderTests: XCTestCase {
                 }
             } else {
                 XCTAssertNoThrow(try dash.writeSchoolDeviceInventory())
+                XCTAssertEqual(dash.workbook.worksheets.count, 1, "the tab is written")
+                XCTAssertNil(BoundedFile.refusalSentence(forAnyOf: ["school-devices"]))
             }
             BoundedFile.resetSizeRefusals()
         }
