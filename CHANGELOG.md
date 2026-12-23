@@ -368,6 +368,7 @@ versions in this repository map to git tags.
   not run on schedule. Before, it was skipped without a word.
 - The getting-started card on the Jamf Pro and Jamf School Overviews no longer ticks “Set up a
   schedule” for a workspace whose only schedule is switched off or has a time the app cannot read.
+- The Schedules list no longer shows an OK status for a schedule that has not run yet.
 - The free-space check before a backup and the "Latest" tile in Backups no longer count folders that are not finished backups. They and the clean-up of old scheduled backups no longer count one whose date is still to come.
 - A server whose certificate cannot be verified is now reported as one that could not be reached, not as a rejected sign-in, so it does not send you to change credentials that are fine.
 - The line under a monthly schedule's name no longer repeats its time ("1st 06:00 at 06:00").
