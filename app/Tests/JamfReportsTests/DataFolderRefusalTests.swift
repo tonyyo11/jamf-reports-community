@@ -98,8 +98,41 @@ final class DataFolderRefusalTests: XCTestCase {
         XCTAssertEqual(DDMDeviceStatusService.fleetDDMCounts(profile: none)?.total, 0)
     }
 
+    /// The Patch Compliance and OS Updates loaders: a refused folder is a summary and a scan that
+    /// could not be read, which the screens say apart from "No patch data yet", and a profile
+    /// with no workspace is still a collect never run.
+    func testARefusedDataFolderIsUnreadableToPatchComplianceAndOSUpdates() throws {
+        _ = try workspace(dataDir: "/etc")
+        let patch = PatchStatusService.load(profile: profile)
+        XCTAssertTrue(patch.summaryUnreadable)
+        XCTAssertTrue(patch.failuresUnreadable)
+        XCTAssertEqual(PatchView.emptyTitle(patch), "Patch status could not be read")
+        let update = UpdateStatusService.load(profile: profile)
+        XCTAssertTrue(update.summaryUnreadable)
+        XCTAssertTrue(update.scanFailuresUnreadable)
+        XCTAssertEqual(UpdatesView.screenState(update), .summaryUnreadable)
+
+        let none = "noworkspaceprof"
+        XCTAssertFalse(PatchStatusService.load(profile: none).summaryUnreadable)
+        XCTAssertEqual(PatchView.emptyTitle(PatchStatusService.load(profile: none)),
+                       "No patch data yet")
+        let unrun = UpdateStatusService.load(profile: none)
+        XCTAssertFalse(unrun.summaryUnreadable)
+        XCTAssertEqual(UpdatesView.screenState(unrun), .neverCollected)
+
+        // A valid name with no folder yet reads an empty folder; a name `WorkspaceID` refuses is
+        // no workspace at all, and the loaders' `hasWorkspace` guard is what keeps it "never
+        // collected" instead of a refused folder.
+        for invalid in ["", "../escape"] {
+            XCTAssertFalse(PatchStatusService.load(profile: invalid).summaryUnreadable, invalid)
+            XCTAssertFalse(UpdateStatusService.load(profile: invalid).summaryUnreadable, invalid)
+        }
+    }
+
     func testTheDefaultDataFolderIsNotReadAsUnreadable() throws {
         _ = try workspace(dataDir: "jamf-cli-data")
+        XCTAssertFalse(PatchStatusService.load(profile: profile).summaryUnreadable)
+        XCTAssertFalse(UpdateStatusService.load(profile: profile).summaryUnreadable)
         XCTAssertFalse(DuplicateSerialService.load(profile: profile).readFailed)
         XCTAssertFalse(MDMCommandHealthService.load(profile: profile).readFailed)
         XCTAssertFalse(DDMDeviceStatusService.load(profile: profile).readFailed)

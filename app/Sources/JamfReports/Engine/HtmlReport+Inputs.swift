@@ -183,20 +183,25 @@ extension HtmlReport {
 
         /// The sources the report prints a "not read" sentence for, in the report's order, for the
         /// sections it shows: the flags the sentences come from, so the run says what the report
-        /// says. A source never collected is not among them, and neither is one whose section a
-        /// template leaves out. The computers snapshot is named whatever the template shows:
-        /// every one counts Macs from it.
-        func unreadSources(for sections: Set<SectionID>) -> [String] {
-            var names: [String] = []
-            if computersUnread { names.append("the computers snapshot") }
-            if sections.contains(.auditEvidence) {
-                if auditNotRead { names.append("the audit snapshot") }
-                if platformAuditUnreadable { names.append("the Platform audit checks") }
+        /// says. A source never collected is not among them, and neither is one that no section
+        /// of the report says anything about. The computers snapshot is named whatever the
+        /// template shows: every one counts Macs from it. Needs attention says the audit and each
+        /// failure scan whichever other sections a template shows, so it counts them; the Platform
+        /// checks it does not mention, so they count with the audit section alone.
+        func unreadSources(for sections: Set<SectionID>) -> [UnreadSource] {
+            let attention = sections.contains(.needsAttention)
+            var sources: [UnreadSource] = []
+            if computersUnread { sources.append(.computersSnapshot) }
+            if auditNotRead && (sections.contains(.auditEvidence) || attention) {
+                sources.append(.auditSnapshot)
             }
-            if sections.contains(.recentFailures) {
-                names += unreadableFailureScans.map { "the \($0) failure scan" }
+            if platformAuditUnreadable && sections.contains(.auditEvidence) {
+                sources.append(.platformAudit)
             }
-            return names
+            if sections.contains(.recentFailures) || attention {
+                sources += unreadableFailureScans.compactMap(UnreadSource.init(failureScan:))
+            }
+            return sources
         }
     }
 

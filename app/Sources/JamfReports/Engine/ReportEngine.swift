@@ -3420,7 +3420,8 @@ struct ReportEngine: Sendable {
 
     /// One `[warn]` per snapshot this report could not read, for its size or for another reason
     /// (a folder where the file should be, a link, a read error), and a Needs attention item per
-    /// kind of refusal (`snapshotTooLarge`, `snapshotNotRead`); clears an item when its kind has
+    /// kind of refusal (`snapshotTooLarge`, `snapshotNotRead`), less what this run's
+    /// `eaSnapshotUnreadable` item already names; clears an item when its kind has
     /// none. A tab left out is a skip, not a
     /// `[partial]` run, so the reason is a `[warn]`. `artifact` is what the data was left out of.
     static func reportSizeRefusals(
@@ -3437,7 +3438,13 @@ struct ReportEngine: Sendable {
         let refusals = BoundedFile.allSizeRefusals
         for other in others { warn(other.sentence) }
         for refusal in refusals { warn(refusal.sentence) }
+        // One item per file: the custom EA tabs raise their own, which names the snapshots.
+        var eaItem = ""
+        if case .raised(let text)? = AttentionLog.current?.changes[.eaSnapshotUnreadable] {
+            eaItem = text
+        }
         func attend(_ code: AttentionCode, kinds: [String], _ message: (String) -> String) {
+            let kinds = kinds.filter { !eaItem.contains($0) }
             if kinds.isEmpty {
                 if clearsWhenNone { AttentionLog.clear(code) }
             } else {
@@ -4931,7 +4938,8 @@ struct ReportEngine: Sendable {
         // is read without the file does. The caller decides what that does to the run.
         if !written.unreadSources.isEmpty {
             onLine?(.init(timestamp: Date(), level: .warn, text: "[warn] HTML report: "
-                + written.unreadSources.joined(separator: ", ") + " could not be read"))
+                + written.unreadSources.map(\.logName).joined(separator: ", ")
+                + " could not be read"))
         }
         // Write SHA-256 manifest alongside the HTML artifact.
         writeManifestStatic(for: outputURL, profile: configProfile, template: template.identifier)
@@ -5001,7 +5009,7 @@ struct ReportEngine: Sendable {
         limits: PDFExporter.PrintLimits = .standard,
         locateJamfCLI: @Sendable () -> URL? = { ExecutableLocator.locate("jamf-cli") },
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
-    ) async throws -> [String] {
+    ) async throws -> [UnreadSource] {
         // PR-10 / threat-model T-11: strict-mode pre-flight applies to PDF
         // generation too. PDF is built on top of HTML; the underlying snapshot
         // data must be verified before either artifact is produced.

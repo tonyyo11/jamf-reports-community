@@ -349,6 +349,21 @@ final class GenerateSheetState {
         generatedHashes = [:]
     }
 
+    /// What a run says is short in what it wrote: the sheets a workbook lacks (exit 7), and the
+    /// sources an HTML report or PDF could not read, one sentence each. A report has no sheets,
+    /// so its shortfall is never put as sheets.
+    nonisolated private static func partialNote(_ result: GenerateAllResult) -> String {
+        var sentences: [String] = []
+        if result.partial.contains(where: { $0 != .html && $0 != .pdf }) {
+            sentences.append(CLIBridge.reportPartialNote)
+        }
+        if result.partial.contains(where: { $0 == .html || $0 == .pdf }) {
+            sentences += result.unreadSources.isEmpty
+                ? [CLIBridge.reportUnreadNote] : result.unreadSources.map(\.sentence)
+        }
+        return sentences.joined(separator: " ")
+    }
+
     /// Summarise a `GenerateAllResult` into the count and optional message
     /// the UI should display: nil when every format was written; otherwise one
     /// `CLIBridge.explainExit` per exit code naming the formats that ended with it,
@@ -357,8 +372,8 @@ final class GenerateSheetState {
     /// `nonisolated` — the function is pure over its input; callers from any
     /// actor context can invoke it.
     ///
-    /// `isPartialNote` is true when the message only says a written workbook lacks some sheets
-    /// (exit 7, no format failed): the sheet shows it as a warning, with nothing to retry.
+    /// `isPartialNote` is true when the message only says a written format is short (exit 7, no
+    /// format failed): the sheet shows it as a warning, with nothing to retry.
     nonisolated static func summarize(
         _ result: GenerateAllResult
     ) -> (count: Int, message: String?, isPartialNote: Bool) {
@@ -367,7 +382,7 @@ final class GenerateSheetState {
             let written = result.succeeded.map(\.rawValue).sorted().map(LShown)
                 .joined(separator: ", ")
             return (result.succeeded.count,
-                    L("Generated \(written). \(CLIBridge.reportPartialNote)"), true)
+                    L("Generated \(written). \(partialNote(result))"), true)
         }
         var codes: [Int32] = []
         for failure in result.failed where !codes.contains(failure.exitCode) {
@@ -378,7 +393,7 @@ final class GenerateSheetState {
                 .map { LShown($0.type.rawValue) }.joined(separator: ", ")
             return CLIBridge.explainExit(code, operation: L("\(formats) generation"))
         }.joined(separator: " ")
-        if !result.partial.isEmpty { causes += " " + CLIBridge.reportPartialNote }
+        if !result.partial.isEmpty { causes += " " + partialNote(result) }
         guard !result.succeeded.isEmpty else { return (0, causes, false) }
         let written = result.succeeded.map(\.rawValue).sorted().map(LShown)
             .joined(separator: ", ")
@@ -388,8 +403,9 @@ final class GenerateSheetState {
 
 // MARK: - Partial-report note
 
-/// The note after a run whose workbook was written without some sheets (exit 7): amber, since
-/// the report is on disk, and with no Retry, since running it again builds the same sheets.
+/// The note after a run whose workbook was written without some sheets, or a report without a
+/// source it could not read (exit 7): amber, since the report is on disk, and with no Retry,
+/// since running it again builds the same sheets.
 struct PartialReportBanner: View {
     let message: String
 

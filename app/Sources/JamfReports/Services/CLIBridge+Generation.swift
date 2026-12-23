@@ -138,12 +138,24 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
 }
 
 /// The files one Generate run wrote, in the order its formats wrote them (the workbook first),
-/// and the config the first of them loaded, so `generateAll` seals the run once.
+/// and the config the first of them loaded, so `generateAll` seals the run once. The HTML and PDF
+/// steps also leave the sources their report could not read (`unread`), which the run's result
+/// carries to the Generate sheet.
 final class RunArtifacts: Sendable {
-    private let state = Mutex<(urls: [URL], config: ReportConfig?)>(([], nil))
+    private let state = Mutex<(urls: [URL], config: ReportConfig?, unread: [UnreadSource])>(
+        ([], nil, []))
 
     var urls: [URL] { state.withLock { $0.urls } }
     var config: ReportConfig? { state.withLock { $0.config } }
+    var unread: [UnreadSource] { state.withLock { $0.unread } }
+
+    /// Each source once, in the order first read: the HTML report and the PDF of one run say
+    /// the same ones.
+    func noteUnread(_ sources: [UnreadSource]) {
+        state.withLock { for source in sources where !$0.unread.contains(source) {
+            $0.unread.append(source)
+        } }
+    }
 
     func add(_ urls: [URL], config: ReportConfig) {
         state.withLock {
@@ -178,6 +190,9 @@ struct GenerateAllResult: Sendable {
     /// is there, so it counts as written and its side effects stand, but it is not clean.
     var partial: [GenerateOutputType] = []
     var failed: [(type: GenerateOutputType, exitCode: Int32)] = []
+    /// What the written HTML and PDF reports of `partial` could not read: they have no sheets,
+    /// so what they lack is named by source, not counted as sheets.
+    var unreadSources: [UnreadSource] = []
 
     var allSucceeded: Bool { failed.isEmpty && partial.isEmpty }
     var anySucceeded: Bool { !succeeded.isEmpty }
@@ -185,7 +200,7 @@ struct GenerateAllResult: Sendable {
     var onlyPartial: Bool { failed.isEmpty && !partial.isEmpty }
 
     /// The run's exit as `runCollectThenGenerate` carries it: 1 when a type failed, 7 when
-    /// every type was written but some without all their sheets, else 0.
+    /// every type was written but some without all their sheets or sources, else 0.
     var exitCode: Int32 {
         if allSucceeded { return 0 }
         return onlyPartial ? CLIBridge.exitCodePartialFailure : 1
@@ -227,7 +242,7 @@ extension CLIBridge {
         return await PatchVelocityBuilder.$runShare.withValue(patchHistory) {
           await SharedConfigPin.announcingOnce {
             SharedConfigPin.checkpoint(profile: profile, onLine: onLine)
-            let result = await Self.runGenerateAll(
+            var result = await Self.runGenerateAll(
                 types: types,
                 onLine: onLine,
                 generateXLSX: {
@@ -280,6 +295,7 @@ extension CLIBridge {
                 await ReportEngine.sealRun(
                     artifacts: files, config: written.config, profile: profile, onLine: onLine)
             }
+            result.unreadSources = written.unread
             return result
           }
         }

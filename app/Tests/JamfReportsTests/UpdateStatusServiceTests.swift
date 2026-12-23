@@ -788,7 +788,7 @@ final class UpdateStatusServiceTests: XCTestCase {
         try FileManager.default.removeItem(at: scan)
         let alone = UpdateStatusService.load(dataDir: dir)
         XCTAssertTrue(alone.summaryUnreadable)
-        XCTAssertEqual(UpdatesView.screenState(alone), .neverCollected)
+        XCTAssertEqual(UpdatesView.screenState(alone), .summaryUnreadable)
         XCTAssertEqual(UpdatesView.unreadableNotes(alone), ["Status summary could not be read"])
         XCTAssertFalse(alone.cacheSource.shouldDisplayBanner,
                        "no date to age: not 'no live data fetched yet' above the note")
@@ -819,6 +819,35 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertEqual(UpdatesView.screenState(withTiles), .data)
         XCTAssertEqual(
             UpdatesView.unreadableNotes(withTiles), ["Status summary could not be read"])
+    }
+
+    /// A summary that could not be read is its own state under both empty ones: a scan that
+    /// stands in with zero totals is not "Jamf Pro reports no managed software updates", and a
+    /// summary read as nothing still is.
+    func testAnUnreadableSummaryIsItsOwnStateBesideTheEmptyOnes() {
+        func empty(unreadable: Bool) -> UpdateStatusService.Snapshot {
+            UpdateStatusService.Snapshot(
+                total: 0, planTotal: 0, statusBreakdown: [], planStateBreakdown: [],
+                errorDevices: [], failedPlans: [], sourceFile: URL(fileURLWithPath: "/x"),
+                snapshotDate: nil, summaryUnreadable: unreadable)
+        }
+        XCTAssertEqual(UpdatesView.screenState(empty(unreadable: false)), .collectedNothing)
+        XCTAssertEqual(UpdatesView.screenState(empty(unreadable: true)), .summaryUnreadable)
+        var never = UpdateStatusService.Snapshot.empty
+        XCTAssertEqual(UpdatesView.screenState(never), .neverCollected)
+        never.summaryUnreadable = true
+        XCTAssertEqual(UpdatesView.screenState(never), .summaryUnreadable)
+
+        // A scan that stands in and reports no plan_total is still no totals on the screen: not
+        // a dash-filled data state under a banner.
+        let silent = UpdateStatusService.Snapshot(
+            total: 0, planTotal: 0, statusBreakdown: [], planStateBreakdown: [],
+            errorDevices: [], failedPlans: [], sourceFile: URL(fileURLWithPath: "/x"),
+            snapshotDate: nil, summaryUnreadable: true, planTotalReported: false)
+        XCTAssertEqual(UpdatesView.screenState(silent), .summaryUnreadable)
+        var readSilent = silent
+        readSilent.summaryUnreadable = false
+        XCTAssertEqual(UpdatesView.screenState(readSilent), .data, "a read file with no plan_total")
     }
 
     /// `==` tells a snapshot that could not be read from the empty one.
@@ -886,7 +915,8 @@ final class UpdateStatusServiceTests: XCTestCase {
             encoding: .utf8)
         let note = #"UnreadableScanNote\(snapshot: snapshot\)"#
         for (state, content) in [("collectedNothing", "noUpdateDataState"),
-                                 ("neverCollected", "emptyState")] {
+                                 ("neverCollected", "emptyState"),
+                                 ("summaryUnreadable", "unreadableSummaryState")] {
             let pinned = #"case \."# + state + #":\s*"# + content + #"\s*"# + note
             XCTAssertNotNil(source.range(of: pinned, options: .regularExpression), state)
         }

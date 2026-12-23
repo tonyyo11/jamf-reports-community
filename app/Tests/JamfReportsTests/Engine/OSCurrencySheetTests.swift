@@ -159,6 +159,40 @@ final class OSCurrencySheetTests: XCTestCase {
         XCTAssertEqual(count, 6)
     }
 
+    // MARK: - macOS counts come from the security report
+
+    /// A security report that is there and cannot be read leaves the macOS row's fleet columns as
+    /// dashes, as an unreadable mobile list does; with no report at all they are 0.
+    func testTheMacRowShowsDashesWhenTheSecurityReportCannotBeRead() throws {
+        BoundedFile.resetSizeRefusals()
+        defer { BoundedFile.resetSizeRefusals() }
+        let sofaDir = tmpDir.appendingPathComponent("sofa", isDirectory: true)
+        try FileManager.default.createDirectory(at: sofaDir, withIntermediateDirectories: true)
+        try TestFixtures.copyFile(
+            TestFixtures.dir("sofa/macos_data_feed.json"),
+            to: sofaDir.appendingPathComponent("macos_data_feed.json"))
+        func fleetCell(_ col: Int) throws -> String {
+            let workbook = Workbook(accentColor: "#2D5EA2")
+            try CoreDashboard(config: ReportConfig(), dataDir: tmpDir, workbook: workbook)
+                .writeOSCurrency()
+            let cells = try XCTUnwrap(workbook.sheet(named: "OS Currency")).dedupedCells
+            let platform = try XCTUnwrap(cells.first {
+                if case .string("macOS") = $0.value { return $0.col == 0 }
+                return false
+            })
+            let cell = try XCTUnwrap(cells.first { $0.row == platform.row && $0.col == col })
+            return "\(cell.value)"
+        }
+        XCTAssertEqual(try fleetCell(7), "int(0)", "no security report: 0 on the latest release")
+        let folder = tmpDir.appendingPathComponent("security", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("{\"not\":\"a list\"}".utf8)
+            .write(to: folder.appendingPathComponent("security.json"))
+        for col in 7...9 {
+            XCTAssertEqual(try fleetCell(col), "string(\"\u{2014}\")", "column \(col)")
+        }
+    }
+
     // MARK: - tvOS and visionOS
 
     /// An Apple TV is counted against the tvOS feed only: its row carries the fleet columns, and

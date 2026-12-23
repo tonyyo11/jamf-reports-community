@@ -1269,6 +1269,21 @@ final class CoreDashboardTests: XCTestCase {
         XCTAssertEqual(makeDashboard(dataDir: dataDir).macosOSCounts(), ["26.7": 3])
     }
 
+    /// A security report that is there and cannot be read leaves the macOS counts unknown, so the
+    /// OS Currency rows show a dash, not 0 Macs on the latest release; no report at all is 0.
+    func testPostureOSCountsAreUnknownWhenTheReportCannotBeRead() throws {
+        BoundedFile.resetSizeRefusals()
+        defer { BoundedFile.resetSizeRefusals() }
+        XCTAssertNil(makeDashboard(dataDir: try seed("security", "{\"not\":\"a list\"}"))
+            .macosOSCounts())
+        BoundedFile.resetSizeRefusals()
+        let none = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-test-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: none, withIntermediateDirectories: true)
+        createdTempDirs.append(none)
+        XCTAssertEqual(makeDashboard(dataDir: none).macosOSCounts(), [:])
+    }
+
     /// A title with no share (N/A, no devices) is not below full, so it gets no Days Behind.
     func testNoShareTitleGetsNoDaysBehind() throws {
         let dataDir = try seed("patch-status", """

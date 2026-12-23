@@ -865,8 +865,9 @@ enum LaunchAgentService {
         /// (`exit_code`). Carried so a failing row can name the CAUSE
         /// (auth / privileges / throttling) instead of only "reported failure".
         let exitCode: Int32?
-        /// `sheet_failures` — count of xlsx/HTML sheets that failed to render
-        /// on an otherwise-successful run. nil for status files written
+        /// `sheet_failures` — count of workbook sheets that failed to write
+        /// on an otherwise-successful run (a report written without a source it could not
+        /// read counts none: its `outcome` is partial). nil for status files written
         /// before this field existed (back-compat, reads as "no failures").
         let sheetFailures: Int?
         /// The product guard ended the run before it began (exit 0, not a success).

@@ -287,6 +287,8 @@ enum DeviceInventoryService {
             if let url = latestCachedJSON(
                    dataDir: config.jamfCLIDataDir, names: entry.names, root: root
                ),
+               // A link's name is not the date of data that was read.
+               FileManager.isRegularFile(url),
                let d = FileManager.snapshotDate(of: url) {
                 dates[entry.kind] = d
             }
@@ -495,71 +497,18 @@ fileprivate extension DeviceInventoryService {
 
 private extension DeviceInventoryService {
 
+    /// The snapshot the reports read (`CoreDashboard.newestSnapshot`), so Devices shows the same
+    /// day: a newest file that is a link is the answer and its read is refused, never passed over
+    /// for an older one, and a kind folder that cannot be used gives none (`unusableFolderReason`
+    /// says why). An undated flat `<name>.json`, which only Devices reads, is asked last.
     static func latestCachedJSON(dataDir: URL?, names: [String], root: URL) -> URL? {
-        guard let dataDir else { return nil }
-        var candidates: [URL] = []
-        for name in names {
-            let reportDir = dataDir.appendingPathComponent(name, isDirectory: true)
-            if let direct = latestFile(in: reportDir, root: root, extensions: ["json"]) {
-                candidates.append(direct)
-            }
-            if let flat = latestFile(
-                in: dataDir,
-                root: root,
-                extensions: ["json"],
-                predicate: { $0 == "\(name).json" || $0.hasPrefix("\(name)_") }
-            ) {
-                candidates.append(flat)
-            }
-        }
-        return newest(candidates)
-    }
-
-    static func latestFile(
-        in directory: URL,
-        root: URL,
-        extensions: Set<String>,
-        maxDepth: Int = 1,
-        predicate: (String) -> Bool = { _ in true }
-    ) -> URL? {
-        guard let dir = validatedDirectory(directory, root: root) else { return nil }
-        var files: [URL] = []
-        collectFiles(in: dir, root: root, extensions: extensions, maxDepth: maxDepth, into: &files)
-        // `newest` applies the shared exclusions (manifest.json, `.partial`,
-        // sync-conflict copies) and the shared ordering, so this picker can no
-        // longer drift from the workbook's. Only the caller-supplied name
-        // predicate stays local.
-        return newest(files.filter { predicate($0.lastPathComponent) })
-    }
-
-    static func collectFiles(
-        in directory: URL,
-        root: URL,
-        extensions: Set<String>,
-        maxDepth: Int,
-        into files: inout [URL]
-    ) {
-        guard maxDepth >= 1,
-              let entries = try? FileManager.default.contentsOfDirectory(
-                at: directory,
-                includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey],
-                options: [.skipsHiddenFiles]
-              ) else {
-            return
-        }
-
-        for entry in entries {
-            if let file = validatedFile(entry, root: root),
-               extensions.contains(file.pathExtension.lowercased()) {
-                files.append(file)
-                continue
-            }
-            if maxDepth > 1, let childDir = validatedDirectory(entry, root: root) {
-                collectFiles(
-                    in: childDir, root: root, extensions: extensions, maxDepth: maxDepth - 1,
-                    into: &files)
-            }
-        }
+        guard let dir = dataDir.flatMap({ validatedDirectory($0, root: root) }) else { return nil }
+        if let pick = CoreDashboard.newestSnapshot(
+            names: names, dataDir: dir, recording: false) { return pick }
+        guard unusableFolderReason(dataDir: dir, names: names) == nil else { return nil }
+        return FileManager.newestSnapshot(
+            among: names.map { dir.appendingPathComponent("\($0).json") }
+                .filter { validatedFile($0, root: root) != nil })
     }
 }
 
@@ -817,10 +766,13 @@ private extension DeviceInventoryService {
         nullIsEmpty: Bool = true,
         warnings: inout [String]
     ) -> [[String: Any]]? {
-        guard let file = validatedFile(url, root: root),
-              let data = readData(file, root: root, maxBytes: BoundedFile.limit(for: file), warnings: &warnings) else {
+        guard let file = validatedFile(url, root: root) else {
+            warnings.append("Skipped \(shownName(url)); it is not a regular file")
             return nil
         }
+        guard let data = readData(
+            file, root: root, maxBytes: BoundedFile.limit(for: file), warnings: &warnings)
+        else { return nil }
         guard let rows = rows(decoding: data, nullIsEmpty: nullIsEmpty) else {
             warnings.append("Could not parse \(shownName(url))")
             return nil
@@ -1029,12 +981,6 @@ fileprivate extension DeviceInventoryService {
         return String(format: "%.1f%%", Double(numerator) / Double(denominator) * 100)
     }
 
-    /// The one snapshot-ordering rule (`FileManager.newestSnapshot`): filename
-    /// stamp first, mtime only for files that carry no stamp.
-    static func newest(_ urls: [URL]) -> URL? {
-        FileManager.newestSnapshot(among: urls)
-    }
-
     static func maxDate(_ lhs: Date?, _ rhs: Date?) -> Date? {
         switch (lhs, rhs) {
         case (.some(let a), .some(let b)): max(a, b)
@@ -1134,9 +1080,16 @@ extension DeviceInventoryService {
         let config = loadConfigHints(root: root, warnings: &warnings)
         guard let url = latestCachedJSON(
             dataDir: config.jamfCLIDataDir,
-            names: ["computers-list", "computers_list", "computers"],
+            names: CoreDashboard.computersKinds,
             root: root
-        ) else { return .absent }
+        ) else {
+            guard let why = unusableFolderReason(
+                dataDir: config.jamfCLIDataDir, names: CoreDashboard.computersKinds)
+            else { return .absent }
+            AppLogger.event(.collect, .error,
+                "device inventory: the computers snapshot could not be read for the match: \(why)")
+            return .unreadable
+        }
         var nameWarnings: [String] = []
         let locations = LocationNames.load(
             dataDir: config.jamfCLIDataDir, root: root, warnings: &nameWarnings)
@@ -1161,21 +1114,28 @@ extension DeviceInventoryService {
         guard scope.excludesUnmanaged else {
             return .read(kept: records, leftOut: [], keys: nil)
         }
+        // Nil also when the file is there and cannot be read: the Macs are then placed by the
+        // `computers` rows alone, and the log says so.
         func complianceRows() -> [[String: Any]]? {
-            latestCachedJSON(
-                dataDir: config.jamfCLIDataDir, names: CoreDashboard.complianceKinds, root: root
-            ).flatMap { file -> [[String: Any]]? in
-                let before = warnings.count
-                let rows = jsonRows(from: file, root: root, warnings: &warnings)
-                if rows == nil {
-                    // There, but not readable: the Macs are placed by the `computers` rows alone.
-                    let why = warnings.dropFirst(before).last ?? "it could not be read"
+            let names = CoreDashboard.complianceKinds
+            guard let file = latestCachedJSON(
+                dataDir: config.jamfCLIDataDir, names: names, root: root) else {
+                if let why = unusableFolderReason(dataDir: config.jamfCLIDataDir, names: names) {
                     AppLogger.event(.collect, .error,
-                        "device inventory: could not read \(shownName(file)) for the "
-                            + "left-out Macs (\(why)); placed by the computers rows alone")
+                        "device inventory: could not read \(names[0]) for the left-out Macs "
+                            + "(\(why)); placed by the computers rows alone")
                 }
-                return rows
+                return nil
             }
+            let before = warnings.count
+            let rows = jsonRows(from: file, root: root, warnings: &warnings)
+            if rows == nil {
+                AppLogger.event(.collect, .error,
+                    "device inventory: could not read \(shownName(file)) for the left-out Macs "
+                        + "(\(refusal(warnings, since: before))); placed by the computers rows "
+                        + "alone")
+            }
+            return rows
         }
         // The keys a day's summary resolved, when the caller has them: its figures and this split
         // then leave out the same Macs, whatever the newest files say now.
@@ -1194,6 +1154,9 @@ extension DeviceInventoryService {
         dataDir: URL?, names: [String], root: URL, warnings: inout [String]
     ) -> [[String: Any]] {
         guard let url = latestCachedJSON(dataDir: dataDir, names: names, root: root) else {
+            if let why = unusableFolderReason(dataDir: dataDir, names: names) {
+                warnings.append("Could not read \(names[0]): \(why)")
+            }
             return []
         }
         return jsonRows(from: url, root: root, warnings: &warnings) ?? []

@@ -21,7 +21,9 @@ final class MobileListUnreadableSurfacesTests: XCTestCase {
         try "jamf_cli:\n  data_dir: \"jamf-cli-data\"\n".write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
         setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        BoundedFile.resetSizeRefusals()
         addTeardownBlock {
+            BoundedFile.resetSizeRefusals()
             unsetenv("JRC_TEST_WORKSPACES_ROOT")
             try? FileManager.default.removeItem(at: root)
         }

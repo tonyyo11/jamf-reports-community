@@ -131,7 +131,7 @@ extension HtmlReport {
         outputURL: URL,
         profileName: String,
         sections: [SectionID]
-    ) -> (html: String, unreadSources: [String]) {
+    ) -> (html: String, unreadSources: [UnreadSource]) {
         let wanted = Set(sections)
         var inputs = loadInputs(for: wanted)
         var omissions: [Omission] = []

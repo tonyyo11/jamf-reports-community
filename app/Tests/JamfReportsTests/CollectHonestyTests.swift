@@ -244,6 +244,21 @@ final class CollectHonestyTests: XCTestCase {
         XCTAssertEqual(watcher.reportOutcome(exitCode: 0), .skipped)
     }
 
+    /// A report written without a source it could not read is partial, and a stand-down does not
+    /// hide it: no sheet failed, so the count stays 0 and the flag carries it.
+    func testAReportWrittenWithoutASourceIsPartialEvenAfterAStandDown() {
+        let watcher = CollectHonestyWatcher()
+        watcher.observe(ReportEngine.standDownLine(reason: "[info] peer collected recently"))
+        let outcome = watcher.reportOutcome(reportIncomplete: true)
+        XCTAssertEqual(outcome, .partial)
+        XCTAssertEqual(outcome.exitCode(passthrough: 0), 7)
+        XCTAssertEqual(watcher.reportOutcome(), .skipped)
+
+        let plain = CollectHonestyWatcher()
+        XCTAssertEqual(plain.reportOutcome(reportIncomplete: true), .partial)
+        XCTAssertEqual(plain.reportOutcome(), .ok)
+    }
+
     /// The marker only earns its keep if Run History downgrades the run.
     func testRunHistoryReadsAStandDownAsPartial() {
         let line = ReportEngine.standDownLine(reason: "[info] peer collected recently")

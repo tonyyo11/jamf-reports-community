@@ -191,15 +191,37 @@ struct PatchView: View {
             + (snapshot.failuresUnreadable ? [L("Failure scan could not be read")] : [])
     }
 
+    /// The empty card's title and message: a summary on disk that could not be read is not a
+    /// collect never run.
+    nonisolated static func emptyTitle(_ snapshot: PatchStatusService.Snapshot) -> String {
+        snapshot.summaryUnreadable ? L("Patch status could not be read") : L("No patch data yet")
+    }
+
+    nonisolated static func emptyMessage(_ snapshot: PatchStatusService.Snapshot) -> String {
+        snapshot.summaryUnreadable
+            ? L("The patch status summary could not be read, so there is nothing to show here. Collect again, or check that the data folder holds a readable file.")
+            : L("Collect data for this screen with the Collect now banner when it shows, or run this command.")
+    }
+
     private var emptyState: some View {
+        Self.emptyCard(
+            snapshot, profile: workspace.profile,
+            action: workspace.collectEmptyAction(tiers: [.refresh]))
+    }
+
+    /// Takes what it draws, so a preview can draw it: the screen loads its own snapshot.
+    fileprivate static func emptyCard(
+        _ snapshot: PatchStatusService.Snapshot, profile: String, action: EmptyStateAction?
+    ) -> some View {
         Card(padding: 24) {
             EmptyStateView(
-                systemImage: "shippingbox",
-                title: L("No patch data yet"),
-                message: L("Collect data for this screen with the Collect now banner when it shows, or run this command."),
+                systemImage: snapshot.summaryUnreadable
+                    ? "exclamationmark.triangle" : "shippingbox",
+                title: Self.emptyTitle(snapshot),
+                message: Self.emptyMessage(snapshot),
                 commands: [EmptyStateView.collectCommand(
-                    profile: workspace.profile, kinds: ["patch-status"])],
-                primaryAction: workspace.collectEmptyAction(tiers: [.refresh])
+                    profile: profile, kinds: ["patch-status"])],
+                primaryAction: action
             )
         }
     }
@@ -959,16 +981,21 @@ struct PatchUnreadableNotes: View {
 #Preview("Patch") { pagePreview(PatchView()) }
 
 /// Nothing readable on disk: the summary and the failure scan are both there and cannot be read.
-/// The screen loads its own snapshot, so this draws the notes alone.
+/// The screen loads its own snapshot, so this draws the notes and the empty card alone.
 #Preview("Patch: nothing could be read") {
     var snapshot = PatchStatusService.Snapshot.empty
     snapshot.summaryUnreadable = true
     snapshot.failuresUnreadable = true
-    return PatchUnreadableNotes(snapshot: snapshot)
-        .padding(20)
-        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
-        .background(Theme.Colors.winBG)
-        .preferredColorScheme(.dark)
+    return VStack(alignment: .leading, spacing: 16) {
+        PatchView.emptyCard(
+            snapshot, profile: "demo",
+            action: EmptyStateAction(label: "Collect now", icon: "arrow.down.circle") {})
+        PatchUnreadableNotes(snapshot: snapshot)
+    }
+    .padding(20)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
 }
 
 #Preview("Patch: unmanaged left out") {

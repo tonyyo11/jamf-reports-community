@@ -344,6 +344,124 @@ final class EASheetsTests: XCTestCase {
         XCTAssertEqual(try changes(), [.eaSnapshotUnreadable: .cleared])
     }
 
+    /// One unreadable file is one Needs attention item. Where the EA tabs raised theirs, neither
+    /// general item ("not read", "too large to read") lists the file again; another kind, or a
+    /// run without custom EAs, still gets the general item, and the run log keeps every warning.
+    func testOneUnreadableFileRaisesOneItem() throws {
+        defer { BoundedFile.resetSizeRefusals() }
+        func changes(eas: Bool, alsoRefused: String? = nil) -> [AttentionCode: AttentionChange] {
+            BoundedFile.resetSizeRefusals()
+            var config = ReportConfig()
+            config.customEas = eas ? [CustomEAConfig(name: "One", column: "One", type: .text)] : []
+            let log = AttentionLog(profile: "p", usesAppRecord: false)
+            let lines = LineBox()
+            AttentionLog.$current.withValue(log) {
+                // The Extension Attributes tab and the compliance rows read the files too, and
+                // record one that does not decode.
+                for kind in ["ea-results", "computer-extension-attributes"] {
+                    let data = try? ReportEngine.loadLatestSnapshotData(
+                        kind: kind, dataDir: dataDir)
+                    if data == Data("not json".utf8) {
+                        BoundedFile.noteOtherRefusal(kind: kind, reason: "damaged")
+                    }
+                }
+                if let alsoRefused {
+                    BoundedFile.noteOtherRefusal(kind: alsoRefused, reason: "damaged")
+                }
+                _ = EASheets.load(config: config, workbook: Workbook(), dataDir: dataDir)
+                ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: lines.append)
+            }
+            XCTAssertEqual(lines.texts.count, alsoRefused == nil ? 1 : 2, "\(lines.texts)")
+            return log.changes
+        }
+        for kind in ["ea-results", "computer-extension-attributes"] {
+            let folder = dataDir.appendingPathComponent(kind)
+            let file = folder.appendingPathComponent("\(kind)_20261004T100000.json")
+            let own = AttentionChange.raised("\(kind) snapshot unreadable")
+            for (way, code) in [("damaged", AttentionCode.snapshotNotRead),
+                                ("a folder", .snapshotNotRead), ("too large", .snapshotTooLarge)] {
+                try rawSnapshot(kind, "not json")
+                if way == "a folder" {
+                    try FileManager.default.removeItem(at: file)
+                    try FileManager.default.createDirectory(
+                        at: file, withIntermediateDirectories: false)
+                } else if way == "too large" {
+                    let handle = try FileHandle(forWritingTo: file)
+                    try handle.truncate(atOffset: UInt64(BoundedFile.limit(forKind: kind) + 1))
+                    try handle.close()
+                }
+                let what = "\(kind), \(way)"
+                XCTAssertEqual(changes(eas: true), [
+                    .eaSnapshotUnreadable: own, .snapshotNotRead: .cleared,
+                    .snapshotTooLarge: .cleared,
+                ], what)
+                XCTAssertEqual(
+                    changes(eas: true, alsoRefused: "policy-status")[.snapshotNotRead],
+                    .raised("Not read, so left out of reports: policy-status. "
+                        + "See the run log for why."), what)
+                let general = changes(eas: false)
+                XCTAssertEqual(general[.eaSnapshotUnreadable], .cleared, what)
+                guard case .raised(let text)? = general[code], text.contains(kind) else {
+                    XCTFail("\(what): \(general)")
+                    continue
+                }
+                try FileManager.default.removeItem(at: folder)
+            }
+        }
+    }
+
+    /// The general items leave out a kind by its name in the EA item's text, so no other kind's
+    /// name may occur there: every kind a collect saves or a sheet or section reads by name is
+    /// still listed beside each EA item. The text is a plain string, so no language changes it.
+    func testTheEAItemsTextHidesNoOtherKind() throws {
+        defer { BoundedFile.resetSizeRefusals() }
+        let eaKinds = ["ea-results", "computer-extension-attributes"]
+        let engine = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../Sources/JamfReports/Engine").standardizedFileURL
+        var kinds = Set(ReportEngine.knownCollectKinds + DataFreshnessHealth.protectKinds
+            + DataFreshnessHealth.securityCloudKinds + DataFreshnessHealth.schoolKinds
+            + CoreDashboard.computersKinds + CoreDashboard.complianceKinds
+            + CoreDashboard.inventorySummaryKinds + CoreDashboard.patchFailureKinds
+            + CoreDashboard.updateFailureKinds)
+        let listed = kinds.count
+        for file in try FileManager.default.contentsOfDirectory(
+            at: engine, includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for list in source.matches(of: /names: \[([^\]]*)\]/) {
+                for name in list.output.1.matches(of: /"([a-z][a-z0-9_-]+)"/) {
+                    kinds.insert(String(name.output.1))
+                }
+            }
+        }
+        XCTAssertGreaterThan(kinds.count, listed, "the scan found the spellings read by name")
+        XCTAssertTrue(kinds.isSuperset(of: eaKinds))
+
+        for eaKind in eaKinds {
+            try rawSnapshot(eaKind, "not json")
+            var config = ReportConfig()
+            config.customEas = [CustomEAConfig(name: "One", column: "One", type: .text)]
+            for kind in kinds.subtracting([eaKind]).sorted() {
+                BoundedFile.resetSizeRefusals()
+                BoundedFile.noteOtherRefusal(kind: kind, reason: "damaged")
+                // As the record spells it, which is what the item prints.
+                let printed = try XCTUnwrap(BoundedFile.allOtherRefusals.first?.kind)
+                let log = AttentionLog(profile: "p", usesAppRecord: false)
+                AttentionLog.$current.withValue(log) {
+                    _ = EASheets.load(config: config, workbook: Workbook(), dataDir: dataDir)
+                    ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: { _ in })
+                }
+                XCTAssertEqual(
+                    log.changes[.eaSnapshotUnreadable], .raised("\(eaKind) snapshot unreadable"))
+                XCTAssertEqual(
+                    log.changes[.snapshotNotRead],
+                    .raised(
+                        "Not read, so left out of reports: \(printed). See the run log for why."),
+                    "\(kind) beside \(eaKind)")
+            }
+            try FileManager.default.removeItem(at: dataDir.appendingPathComponent(eaKind))
+        }
+    }
+
     func testUnreadableDefinitionsAreNotReportedAsNoValuesCollected() throws {
         try results([("A", "Present", "x")])
         try rawSnapshot("computer-extension-attributes", #"{"not": "a list"}"#)

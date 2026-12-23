@@ -309,8 +309,9 @@ enum BoundedFile {
 
     private static let otherRefusals = Mutex<[String: OtherRefusal]>([:])
 
-    /// Spellings of a kind whose folder is a plain file that the picker skipped because another
-    /// spelling had a snapshot to read; named once per report, not once per pick.
+    /// Old spellings of a kind with a stray link or plain file where the folder would be, which
+    /// the picker skipped because another spelling had a snapshot to read; named once per report,
+    /// not once per pick.
     private static let skippedFolders = Mutex<Set<String>>([])
 
     /// True the first time `name` is skipped since `resetSizeRefusals`.

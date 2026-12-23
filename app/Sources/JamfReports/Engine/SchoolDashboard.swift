@@ -740,19 +740,8 @@ struct SchoolDashboard: Sendable {
     // MARK: - Private helpers
 
     private func loadSchoolJSON(names: [String]) throws -> Any {
-        let fm = FileManager.default
-        var candidates: [URL] = []
-        for name in names {
-            let subdir = dataDir.appendingPathComponent(name, isDirectory: true)
-            if let files = FileManager.snapshotFolderEntries(in: subdir) {
-                candidates.append(contentsOf: files.filter {
-                    $0.pathExtension.lowercased() == "json"
-                    && $0.lastPathComponent.lowercased() != SnapshotManifest.fileName
-                })
-            }
-        }
-        // The shared rule: filename stamp first, conflict copies and staging files excluded.
-        guard let newest = FileManager.newestSnapshot(among: candidates) else {
+        // The shared picker, so a kind folder that is a link or a plain file is refused by name.
+        guard let newest = CoreDashboard.newestSnapshot(names: names, dataDir: dataDir) else {
             throw SchoolDashboardError.noCachedData(names: names)
         }
         guard let data = BoundedFile.readNewestSnapshotLogged(

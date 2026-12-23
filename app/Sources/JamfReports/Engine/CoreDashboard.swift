@@ -1280,7 +1280,7 @@ struct CoreDashboard: Sendable {
 
     func writeEACoverage() throws {
         let names = ["ea-results", "ea_results"]
-        guard let items = EAResultRow.decodeSnapshot(try loadLatestJSONData(names: names)).rows
+        guard let items = try loadEAResultRows(names: names)
         else { throw CoreDashboardError.noCachedData(names: names) }
         let ws = workbook.addSheet("EA Coverage")
         let ts = ISO8601Time.string(now)
@@ -1516,8 +1516,8 @@ struct CoreDashboard: Sendable {
     private func platformAuditRead() -> (rows: [[String: Any]]?, unreadable: Error?) {
         guard includesPlatformAudit else { return (nil, nil) }
         let names = [ReportEngine.platformAuditKind]
-        // A link or a plain file where the folder should be is a read that failed, not a kind
-        // never collected.
+        // A link or a plain file where the folder should be, with no snapshot to pick elsewhere,
+        // is a read that failed, not a kind never collected.
         if FileManager.hasUnreadableSnapshotFolder(kinds: names, in: dataDir) {
             return (nil, UnreadableScanError(names: names))
         }
@@ -3358,10 +3358,12 @@ struct CoreDashboard: Sendable {
         }
     }
 
-    /// Returns {osVersion: count} for macOS from the cached security report.
-    func macosOSCounts() -> [String: Int] {
+    /// Returns {osVersion: count} for macOS from the cached security report. nil when the report
+    /// is there and was refused or does not decode: the rows then show a dash, not 0 Macs on the
+    /// latest release (`mobileOSCounts` does the same).
+    func macosOSCounts() -> [String: Int]? {
         guard let items = loadLatestTyped(names: ["security"], as: [SecurityReportItem].self)
-        else { return [:] }
+        else { return BoundedFile.refusalSentence(forAnyOf: ["security"]) == nil ? [:] : nil }
         var counts: [String: Int] = [:]
         for item in items {
             if case .osVersion(let v) = item {
@@ -4165,26 +4167,44 @@ struct CoreDashboard: Sendable {
     //      established there.
 
     /// Locate the newest JSON snapshot for any of the given data-kind names and decode
-    /// it as `T`. Returns nil and logs a warning when the file is absent or malformed.
+    /// it as `T`. Returns nil when the file is absent, and when it is there and does not decode:
+    /// that is recorded as a refusal of the kind (a `[warn]` line, the skip line of the sheet
+    /// that asked, the report's list of what it left out), so no typed reader turns a damaged
+    /// file into "no snapshot".
     ///
     /// This is the typed successor to `loadLatestJSON(names:)`. Prefer this for all new
     /// sheet writers. Existing writers will be migrated incrementally via the recipe above.
     func loadLatestTyped<T: Decodable>(names: [String], as type: T.Type) -> T? {
-        let rawData: Data
+        let picked: (url: URL, data: Data)
         do {
-            rawData = try loadLatestJSONData(names: names)
+            picked = try latestSnapshot(names: names)
         } catch {
             // No cached snapshot — normal on first run or missing collect step; skip silently.
             return nil
         }
         do {
-            return try JSONDecoder().decode(type, from: ReportEngine.listBytes(rawData, kinds: names))
+            return try JSONDecoder().decode(
+                type, from: ReportEngine.listBytes(picked.data, kinds: names))
         } catch {
             AppLogger.report.warning(
                 "CoreDashboard: failed to decode \(names.first ?? "?") as \(String(describing: type)): \(error)"
             )
+            BoundedFile.noteOtherRefusal(
+                kind: Self.spelling(of: picked.url, in: names) ?? names.first ?? "?",
+                reason: "not in the shape the report reads")
             return nil
         }
+    }
+
+    /// The `ea-results` rows of the newest snapshot. nil when there is none, and when its file is
+    /// there and does not decode, which is recorded as a refusal as `loadLatestTyped` does.
+    private func loadEAResultRows(names: [String]) throws -> [EAResultRow]? {
+        let picked = try latestSnapshot(names: names)
+        if let rows = EAResultRow.decodeSnapshot(picked.data).rows { return rows }
+        BoundedFile.noteOtherRefusal(
+            kind: Self.spelling(of: picked.url, in: names) ?? names.first ?? "?",
+            reason: "not in the shape the report reads")
+        return nil
     }
 
     /// Returns the raw `Data` of the newest JSON snapshot matching any of the given names.
@@ -4324,17 +4344,24 @@ struct CoreDashboard: Sendable {
         snapshotListing(names: names, dataDir: dataDir).candidates
     }
 
+    /// The spelling of `names` the app collects into now. The others are folders an earlier version
+    /// or another tool left; the order of a reader's list does not say which is which.
+    static func currentSpelling(of names: [String]) -> String? {
+        names.first(where: ReportEngine.knownCollectKinds.contains) ?? names.first
+    }
+
     /// `snapshotCandidates`, and the spellings whose folder is there and cannot be used: a link,
     /// a plain file, or one that cannot be listed. A folder that is not there is not one.
-    /// `plainFiles` is the part of `unusable` that is a plain file: it hides no snapshot, so it
-    /// takes out only its own spelling's files (flat ones too, which a folder it blocks would
-    /// have been collected beside), and a link or an unlistable folder takes out the kind.
+    /// `passedOver` is the part of `unusable` a pick may skip, with that spelling's own flat files
+    /// (a folder it blocks would have been collected beside them): an entry at an old spelling
+    /// that is a plain file, which hides no snapshot, or a link while the current spelling has a
+    /// snapshot, since the app collects there. An entry at the current spelling never is: no
+    /// collect can land, so an older file elsewhere is not today's.
     private static func snapshotListing(
         names: [String], dataDir: URL
-    ) -> (candidates: [URL], unusable: [String], plainFiles: Set<String>) {
+    ) -> (candidates: [URL], unusable: [String], passedOver: Set<String>) {
         var candidates: [URL] = []
         var unusable: [String] = []
-        var plainFiles = Set<String>()
         let fm = FileManager.default
         // The data folder is listed once, not once per spelling.
         let flat = fm.fileExists(atPath: dataDir.path)
@@ -4351,17 +4378,25 @@ struct CoreDashboard: Sendable {
                     contentsOf: files.filter { $0.pathExtension.lowercased() == "json" })
             } else if FileManager.kindFolderProblem(subdir) != nil {
                 unusable.append(name)
-                if FileManager.isRegularFile(subdir) { plainFiles.insert(name) }
             }
             candidates.append(contentsOf: flat.filter { $0.lastPathComponent.hasPrefix(name + "_") })
         }
-        // `computers_list_<stamp>.json` carries the prefix of `computers_` and of `computers_list_`,
-        // so a plain file's own flat files are dropped after every spelling has been listed.
         var seen = Set<URL>()
+        candidates = candidates.filter { seen.insert($0).inserted }
+        guard !unusable.isEmpty else { return (candidates, [], []) }
+        let current = currentSpelling(of: names)
+        let hasCurrent = FileManager.newestSnapshot(
+            among: candidates.filter { spelling(of: $0, in: names) == current }) != nil
+        let passedOver = Set(unusable.filter { name in
+            guard name != current else { return false }
+            let folder = dataDir.appendingPathComponent(name)
+            return FileManager.isRegularFile(folder) || (hasCurrent && FileManager.isLink(folder))
+        })
+        // `computers_list_<stamp>.json` carries the prefix of `computers_` and of `computers_list_`,
+        // so a skipped spelling's own flat files are dropped after every spelling has been listed.
         return (
-            candidates.filter {
-                !plainFiles.contains(spelling(of: $0, in: names) ?? "") && seen.insert($0).inserted
-            }, unusable, plainFiles)
+            candidates.filter { !passedOver.contains(spelling(of: $0, in: names) ?? "") },
+            unusable, passedOver)
     }
 
     /// The newest snapshot of `names` by the one ordering rule (filename stamp first, manifest
@@ -4369,22 +4404,28 @@ struct CoreDashboard: Sendable {
     /// newest file is the answer: no reader skips it for an older one, so the workbook, the HTML
     /// report and the daily summary never read two different days of one report.
     ///
-    /// A kind folder that is a link or cannot be listed hides its files: nothing else stands in
-    /// for it, neither an older flat file nor another spelling's file. The pick is nil and the
-    /// kind is refused by name, so a section says it was not read, not that nothing was
-    /// collected. A plain file where a folder should be hides nothing: only its own spelling's
-    /// files are out, another spelling that has a snapshot is still picked (the file is named once
-    /// in the log), and with none the kind is refused as above.
-    static func newestSnapshot(names: [String], dataDir: URL) -> URL? {
+    /// A kind folder that is a link, a plain file or cannot be listed refuses the kind: nothing
+    /// else stands in for it, neither an older flat file nor another spelling's file. The pick is
+    /// nil and the kind is refused by name, so a section says it was not read, not that nothing
+    /// was collected. The exception is a stray entry at an old spelling (`snapshotListing`'s
+    /// `passedOver`): the pick skips it, and the log names it once.
+    ///
+    /// The refusals and the skipped names are one record per process, which a report run clears,
+    /// reads and prints. A screen that says itself what it could not read passes
+    /// `recording: false`, or a run for another workspace would print the screen's refusal.
+    static func newestSnapshot(
+        names: [String], dataDir: URL, recording: Bool = true
+    ) -> URL? {
         let listing = snapshotListing(names: names, dataDir: dataDir)
-        let pick = listing.unusable.count == listing.plainFiles.count
+        let pick = listing.unusable.count == listing.passedOver.count
             ? FileManager.newestSnapshot(among: listing.candidates) : nil
-        if let pick, !listing.plainFiles.isEmpty {
-            for name in listing.plainFiles.sorted() where BoundedFile.noteSkippedFolder(name) {
+        guard recording else { return pick }
+        if let pick {
+            for name in listing.passedOver.sorted() where BoundedFile.noteSkippedFolder(name) {
                 AppLogger.event(
                     .collect, .notice,
-                    "\(name): a plain file where its snapshot folder would be is skipped; "
-                        + "another spelling of the kind is read")
+                    "\(name): a link or plain file where an old spelling's snapshot folder would be "
+                        + "is skipped; another spelling of the kind is read")
             }
             return pick
         }
@@ -4398,16 +4439,16 @@ struct CoreDashboard: Sendable {
                         + "so no snapshot of it is read")
             }
         }
-        return listing.unusable.isEmpty ? pick : nil
+        return nil
     }
 
     /// True when a folder a snapshot of `names` would be saved in is a link, a plain file or
-    /// cannot be listed and `newestSnapshot` picks none, so the kind is there, not absent. A plain
-    /// file beside a spelling that has a snapshot is skipped by the pick, not a kind left unread.
+    /// cannot be listed and `newestSnapshot` picks none, so the kind is there, not absent. A stray
+    /// entry the pick passes over is not a kind left unread.
     static func hasUnusableSnapshotFolder(names: [String], dataDir: URL) -> Bool {
         let listing = snapshotListing(names: names, dataDir: dataDir)
         if listing.unusable.isEmpty { return false }
-        return !(listing.unusable.count == listing.plainFiles.count
+        return !(listing.unusable.count == listing.passedOver.count
             && FileManager.newestSnapshot(among: listing.candidates) != nil)
     }
 
@@ -4584,9 +4625,7 @@ struct CoreDashboard: Sendable {
 
         // decodeSnapshot, like every other ea-results reader: an envelope or a
         // truncated snapshot still yields its rows instead of an empty sheet.
-        guard let eaData = try? loadLatestJSONData(names: ["ea-results"]),
-              let eaRows = EAResultRow.decodeSnapshot(eaData).rows,
-              !eaRows.isEmpty
+        guard let eaRows = try? loadEAResultRows(names: ["ea-results"]), !eaRows.isEmpty
         else {
             throw CoreDashboardError.noCachedData(names: ["ea-results"])
         }

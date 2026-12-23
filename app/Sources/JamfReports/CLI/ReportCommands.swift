@@ -286,7 +286,7 @@ struct Html: AsyncParsableCommand {
                     "[partial] HTML report written without \(unread.count) unread source(s)"
                     + " — see lines above")
             }
-            return await signals.finishSuccess(artifact: outputURL, sheetFailures: unread.count)
+            return await signals.finishSuccess(artifact: outputURL, unreadSources: unread)
         } catch {
             await signals.finishFailure(error)
             throw error

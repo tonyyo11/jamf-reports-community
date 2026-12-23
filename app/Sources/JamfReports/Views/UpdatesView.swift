@@ -50,6 +50,9 @@ struct UpdatesView: View {
                 case .neverCollected:
                     emptyState
                     UnreadableScanNote(snapshot: snapshot)
+                case .summaryUnreadable:
+                    unreadableSummaryState
+                    UnreadableScanNote(snapshot: snapshot)
                 case .data:
                     UnreadableScanNote(snapshot: snapshot)
                     kpiGrid
@@ -155,6 +158,31 @@ struct UpdatesView: View {
                 systemImage: "arrow.triangle.2.circlepath",
                 title: L("Jamf Pro reports no managed software updates"),
                 message: L("The latest collection found no update statuses and no update plans, so there is nothing to chart here.")
+            )
+        }
+    }
+
+    /// The status summary could not be read, so the screen has nothing to chart: not a collect
+    /// never run, which "No update status data yet" says.
+    private var unreadableSummaryState: some View {
+        Self.unreadableSummaryCard(
+            profile: workspace.profile,
+            action: workspace.collectEmptyAction(tiers: [.inventory, .scan]))
+    }
+
+    /// Takes what it draws, so a preview can draw it: the screen loads its own snapshot.
+    fileprivate static func unreadableSummaryCard(
+        profile: String, action: EmptyStateAction?
+    ) -> some View {
+        Card(padding: 24) {
+            EmptyStateView(
+                systemImage: "exclamationmark.triangle",
+                title: L("Update status could not be read"),
+                message: L("The update status summary could not be read, so there is nothing to chart here. Collect again, or check that the data folder holds a readable file."),
+                commands: [EmptyStateView.collectCommand(
+                    profile: profile,
+                    kinds: ["update-status", "update-device-failures"])],
+                primaryAction: action
             )
         }
     }
@@ -557,8 +585,11 @@ struct UpdatesView: View {
     enum ScreenState: Equatable {
         /// A file was read and it holds no statuses and no plans.
         case collectedNothing
-        /// No file, or one that reports no plan total and has no statuses.
+        /// No file was read. A file that reports no plan total is `.data` (a dash, not 0 plans).
         case neverCollected
+        /// The status summary could not be read (a file that does not decode, or a data folder
+        /// the app refused) and no scan puts totals on the screen.
+        case summaryUnreadable
         case data
     }
 
@@ -566,11 +597,12 @@ struct UpdatesView: View {
     /// and no statuses showed "No update status data yet" over a collect five hours old. A file
     /// that does not report plan_total is not "no plans" (`planTotalReported`).
     nonisolated static func screenState(_ snapshot: UpdateStatusService.Snapshot) -> ScreenState {
+        let nothingReported = snapshot.total == 0 && snapshot.planTotal == 0
+        // A summary that could not be read is neither of the empty states: a scan that stands in
+        // with zero totals is not "Jamf Pro reports no managed software updates".
+        if snapshot.summaryUnreadable, nothingReported { return .summaryUnreadable }
         if snapshot.collectedWithNoData { return .collectedNothing }
-        if snapshot.total == 0 && snapshot.planTotal == 0 && snapshot.planTotalReported {
-            return .neverCollected
-        }
-        return .data
+        return nothingReported && snapshot.planTotalReported ? .neverCollected : .data
     }
 
     /// The Total Plans tile's figure: a dash when the file did not report a plan total, where 0
@@ -768,17 +800,22 @@ struct UnreadableScanNote: View {
 #if DEBUG
 #Preview("Updates") { pagePreview(UpdatesView()) }
 
-/// A failure scan and a summary on disk that could not be read: the empty state's notes. The
-/// screen loads its own snapshot, so this draws the notes alone.
+/// A failure scan and a summary on disk that could not be read. The screen loads its own
+/// snapshot, so this draws the notes and the empty card alone.
 #Preview("Updates: failure scan could not be read") {
     var snapshot = UpdateStatusService.Snapshot.empty
     snapshot.scanFailuresUnreadable = true
     snapshot.summaryUnreadable = true
-    return UnreadableScanNote(snapshot: snapshot)
-        .padding(20)
-        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
-        .background(Theme.Colors.winBG)
-        .preferredColorScheme(.dark)
+    return VStack(alignment: .leading, spacing: 16) {
+        UpdatesView.unreadableSummaryCard(
+            profile: "demo",
+            action: EmptyStateAction(label: "Collect now", icon: "arrow.down.circle") {})
+        UnreadableScanNote(snapshot: snapshot)
+    }
+    .padding(20)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
 }
 
 /// The Plans Completed tile when plan states were not reported, when none completed, and when

@@ -14,7 +14,11 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         .appendingPathComponent("Sources/JamfReports", isDirectory: true)
 
     private static let emptyReads = try! NSRegularExpression(
-        pattern: #"\.loadOrEmpty\(\)|(?<!func )loadSchedules\(|readLogged\(\)\s*\?\?|try\?[^\n]*\.read\(\)\)?\s*\?\?"#)
+        pattern: #"\.loadOrEmpty\(\)|(?<!func )loadSchedules\(|readLogged\(\)\s*\?\?|"#
+            + #"try\?[^\n]*\.read\(\)\)?\s*\?\?|loadWithReason\(\)\.records|"#
+            + #"loadScheduleList\((?:[^()]|\([^()]*\))*\)\.schedules"#)
+    // shortcut: a line at a time, one level of nested parentheses; a call that wraps onto the next
+    // line is not seen, upgrade to a multi-line match when a site is written that way.
 
     static func emptyReadSites(in source: String) -> Int {
         source.split(separator: "\n", omittingEmptySubsequences: false).filter {
@@ -36,6 +40,16 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         XCTAssertEqual(Self.emptyReadSites(in: "let a = store.readLogged()"), 0)
         // Asking whether the file is unreadable is the right use, not an empty read.
         XCTAssertEqual(Self.emptyReadSites(in: "guard (try? store.read()) == nil else {}"), 0)
+        // The reads that carry a reason, taken as the list alone, drop it the same way.
+        XCTAssertEqual(Self.emptyReadSites(in: "let a = store.loadWithReason().records"), 1)
+        XCTAssertEqual(
+            Self.emptyReadSites(in: "let a = Self.loadScheduleList(baseProfile: p).schedules"), 1)
+        XCTAssertEqual(Self.emptyReadSites(
+            in: "let a = Self.loadScheduleList(baseProfile: managed(p)).schedules"), 1)
+        XCTAssertEqual(Self.emptyReadSites(in: "let read = store.loadWithReason()"), 0)
+        XCTAssertEqual(
+            Self.emptyReadSites(in: "let list = Self.loadScheduleList(baseProfile: p)"), 0)
+        XCTAssertEqual(Self.emptyReadSites(in: "static func loadScheduleList(policy: P) -> L"), 0)
     }
 
     private static let allowed: [String: Int] = [
@@ -47,7 +61,8 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         // store's own screens (its launch, a reload, a profile switch) read `loadScheduleList`,
         // which says why a list is missing, so the Schedules screen and the sidebar do not count
         // zero for a file nobody could read.
-        "Services/WorkspaceStore.swift": 1,
+        // And `loadSchedules`, which takes `loadScheduleList(...).schedules` as the list.
+        "Services/WorkspaceStore.swift": 2,
         // Whether a backup schedule has run on this Mac: `ProBackup.plan` keeps Jamf Pro backups
         // on synced storage for a workspace that relied on them. An unreadable store counts as
         // no history, which holds the run and says so (`scheduleListUnreadable`) and never runs

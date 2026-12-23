@@ -69,20 +69,21 @@ enum ManagementReport {
     }
 
     /// The health of the Macs in a raw `computers` snapshot, one per Mac (`merged`); nil with no
-    /// rows or no field judged. The caller has the compliance rows and not their file, so their
-    /// counts have no time (`complianceDate` nil); the shares read no count, and these records
-    /// never reach `ContactGap`, which `Interventions` reads from its own `merged`.
+    /// rows or no field judged. `complianceDate` is the day of the `compliance` file, as for
+    /// `merged`: without it a count of days in those rows has no time, and the merge keeps an
+    /// older dated check-in over it, so the profile groups differ from the HTML report's. It has
+    /// no default, so a caller says which day it has (nil with no compliance rows or no date).
     static func health(
-        computers: [[String: Any]], compliance: [[String: Any]], rule: StaleRule,
-        warningDays: Int, now: Date, serverVersion: BinaryVersion? = nil,
+        computers: [[String: Any]], compliance: [[String: Any]], complianceDate: Date?,
+        rule: StaleRule, warningDays: Int, now: Date, serverVersion: BinaryVersion? = nil,
         sections: MacSectionFacts, diskLevels: ManagementHealth.DiskLevels,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> ManagementHealth? {
         guard !computers.isEmpty else { return nil }
         return health(
             merged: merged(
-                computers: computers, compliance: compliance, complianceDate: nil, now: now,
-                onLine: onLine),
+                computers: computers, compliance: compliance, complianceDate: complianceDate,
+                now: now, onLine: onLine),
             rule: rule,
             warningDays: warningDays, now: now, serverVersion: serverVersion, sections: sections,
             diskLevels: diskLevels)

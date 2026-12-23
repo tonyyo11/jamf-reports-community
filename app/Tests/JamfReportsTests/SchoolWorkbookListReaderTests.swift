@@ -80,4 +80,31 @@ final class SchoolWorkbookListReaderTests: XCTestCase {
             }
         }
     }
+
+    /// A link where the School devices folder belongs is a snapshot that was not read, and the
+    /// skipped tab says so; the same link at the old spelling is passed over.
+    func testALinkedDevicesFolderIsSaidNotReadAndAStrayOldOneIsPassedOver() throws {
+        for (linked, kept) in [("school-devices", "school_devices"),
+                               ("school_devices", "school-devices")] {
+            BoundedFile.resetSizeRefusals()
+            let dash = try dashboard(raw: "[]", kind: kept)
+            let elsewhere = dash.dataDir.appendingPathComponent("elsewhere", isDirectory: true)
+            try FileManager.default.createDirectory(
+                at: elsewhere, withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(
+                at: dash.dataDir.appendingPathComponent(linked), withDestinationURL: elsewhere)
+            if linked == "school-devices" {
+                XCTAssertThrowsError(try dash.writeSchoolDeviceInventory()) {
+                    XCTAssertTrue(
+                        ($0 as? SheetSkippable)?.skipReason
+                            .hasPrefix("the school-devices snapshot was not read") == true, "\($0)")
+                }
+            } else {
+                XCTAssertNoThrow(try dash.writeSchoolDeviceInventory())
+                XCTAssertEqual(dash.workbook.worksheets.count, 1, "the tab is written")
+                XCTAssertNil(BoundedFile.refusalSentence(forAnyOf: ["school-devices"]))
+            }
+            BoundedFile.resetSizeRefusals()
+        }
+    }
 }
