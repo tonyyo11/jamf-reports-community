@@ -227,7 +227,7 @@ struct ManagementCard: Sendable, Equatable {
             EnrollmentSafetyNet.load(
                 dataDir: $0,
                 inventory: (unreadableInventory(inventory)
-                    || inventory.unreadable["computers"] != nil)
+                    || inventory.computersUnreadable != nil)
                     ? nil : .init(records: inventory.devices, day: inventory.computersDate),
                 maxCacheAgeHours: maxCacheAgeHours,
                 now: now)

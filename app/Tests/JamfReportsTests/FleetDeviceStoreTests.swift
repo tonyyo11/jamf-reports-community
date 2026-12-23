@@ -768,6 +768,7 @@ final class FleetDeviceStoreTests: XCTestCase {
         let stamps = EnrollmentSafetyNet.Stamps(devices: nil, scope: nil, computers: nil)
         let cases: [(computers: String, prestageScope: Bool, available: Bool)] = [
             (#"{"truncated"#, true, false),
+            ("null", true, false),
             (#"[{"id":"1","name":"A","serial":"S1"}]"#, false, false),
             (#"[{"id":"1","name":"A","serial":"S1"}]"#, true, true)]
         for item in cases {

@@ -310,7 +310,9 @@ enum OverviewLiveDataLoader {
         let inventory = DeviceInventoryService.load(profile: profile, demoMode: false)
         guard !inventory.devices.isEmpty else {
             data.unavailable[.recentActivity] = OverviewUnavailable(
-                reason: L("No computer inventory yet. A collect writes it."),
+                reason: inventory.computersUnreadable == nil
+                    ? L("No computer inventory yet. A collect writes it.")
+                    : L("Computers snapshot: could not be read"),
                 remedy: .sources)
             return
         }

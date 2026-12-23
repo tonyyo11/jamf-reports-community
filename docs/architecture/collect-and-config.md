@@ -770,7 +770,12 @@ of no Macs. `ReportEngine.emptyIsNeverNullKinds` holds `computers` under each sp
 reads and `duplicate-serials`, and every reader of the Mac list takes it unreadable: the workbook
 loader and the typed loader, `ReportEngine.snapshotRows(_:kinds:)` (its `kinds:` has no default, so
 a reader names the kind it reads: the fleet scope keys, the drift and recount decodes, the
-summary's kept-Mac rows), the Devices load and the match's record read, the change log's Mac day,
+summary's kept-Mac rows), the Devices load and the match's record read (and its No prestage list,
+which is not available, never empty), Stale Devices and the Overview's Recent Activity (each says
+the computers snapshot could not be read where it had said no inventory yet, from the one accessor
+`DeviceInventorySnapshot.computersUnreadable`, which the Management card and the Devices load read
+too; with a compliance report saved beside the file they still draw that report's Macs), the change
+log's Mac day,
 the HTML report's safety net and scope rows, the security score's inputs, the device scan's targets
 and the DDM count, the site scope check and the inventory CSV. What an admin is told: Device
 Security State fails (`[fail] Device Security State: unexpected error: The newest computers

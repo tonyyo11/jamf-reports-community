@@ -588,3 +588,77 @@ final class NullListCollectOutputTests: XCTestCase {
         XCTAssertEqual(String(decoding: merged, as: UTF8.self), "[]")
     }
 }
+
+/// Every screen that takes the Mac list reads the unreadable state from the one inventory loader
+/// (`DeviceInventorySnapshot.computersUnreadable`), so a saved `null` is "not read" on each, never
+/// no Macs or no inventory yet. `[]` is a fleet of no Macs and says so as before.
+final class NullListComputersReadersTests: NullListSnapshotCase {
+
+    private let profile = "testonly-null-readers"
+
+    /// Points the test workspaces at this test's folder and saves the two Mac lists.
+    private func stage(computers: String, compliance: String? = nil) throws {
+        let workspaces = root.appendingPathComponent("workspaces", isDirectory: true)
+        let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
+        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        addTeardownBlock {
+            if let saved { setenv("JRC_TEST_WORKSPACES_ROOT", saved, 1) }
+            else { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        }
+        let data = try WorkspacePaths.dataDir(for: profile)
+        for (kind, text) in [("computers", computers), ("device-compliance", compliance)] {
+            guard let text else { continue }
+            let dir = data.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: dir.appendingPathComponent("\(kind)_20261201T060000.json"))
+        }
+    }
+
+    func testTheAccessorNamesAnUnreadableComputersFileAndAnEmptyListIsNotOne() throws {
+        try stage(computers: "null")
+        let loaded = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertEqual(loaded.computersUnreadable, loaded.unreadable["computers"])
+        XCTAssertNotNil(loaded.computersUnreadable)
+        try stage(computers: "[]")
+        XCTAssertNil(DeviceInventoryService.load(profile: profile, demoMode: false)
+            .computersUnreadable, "an empty list is a fleet of no Macs")
+    }
+
+    /// Stale Devices said "No computer inventory yet" for a damaged file, which a collect does
+    /// not explain. It says the snapshot could not be read, in the loader's words.
+    func testStaleDevicesSaysTheSnapshotWasNotReadForANullComputersFile() throws {
+        try stage(computers: "null")
+        let snapshot = StaleDeviceService.snapshot(profile: profile, demoMode: false)
+        let why = try XCTUnwrap(snapshot.notRead)
+        XCTAssertEqual(OutreachView.emptyKind(snapshot), .notRead(why))
+        try stage(computers: "[]")
+        let empty = StaleDeviceService.snapshot(profile: profile, demoMode: false)
+        XCTAssertNil(empty.notRead)
+        XCTAssertEqual(OutreachView.emptyKind(empty), .noInventory)
+    }
+
+    /// The Overview's Recent Activity said "No computer inventory yet. A collect writes it."
+    func testTheOverviewDoesNotSayNoInventoryYetForANullComputersFile() async throws {
+        try stage(computers: "null")
+        let data = try await OverviewLiveDataLoader.load(
+            profile: profile, sections: [.recentActivity])
+        XCTAssertEqual(
+            data.unavailable[.recentActivity]?.reason, "Computers snapshot: could not be read")
+        try stage(computers: "[]")
+        let empty = try await OverviewLiveDataLoader.load(
+            profile: profile, sections: [.recentActivity])
+        XCTAssertEqual(
+            empty.unavailable[.recentActivity]?.reason,
+            "No computer inventory yet. A collect writes it.")
+    }
+
+    /// With a compliance report saved beside a `null` computers file the loader hands on that
+    /// report's Macs, with the computers file named unreadable: the shape the Management card
+    /// and the Devices list judge the enrollment safety net on (`EnrollmentSafetyNetTests`).
+    func testANullComputersFileBesideAComplianceReportKeepsItsMacsAndNamesTheFileUnreadable() throws {
+        try stage(computers: "null", compliance: #"[{"id":"1","name":"A","serial":"S1"}]"#)
+        let loaded = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertFalse(loaded.devices.isEmpty, "the compliance report's Macs")
+        XCTAssertNotNil(loaded.computersUnreadable)
+    }
+}
