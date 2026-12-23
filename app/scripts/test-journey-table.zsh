@@ -24,6 +24,12 @@ cat >"${work}/stub" <<'EOF'
 #!/bin/zsh
 case "$1" in
 exit*) exit "${1#exit}" ;;
+schedules) # reads its store from the test root, as a debug build does
+  if [[ -f "${JRC_TEST_WORKSPACES_ROOT}/.app-support/schedules.json" ]]; then
+    print "Error: schedules.json cannot be read"
+    exit 1
+  fi
+  print "no hand-built schedules" ;;
 dumpenv) for name in HOME CFFIXED_USER_HOME TMPDIR JRC_TEST_WORKSPACES_ROOT XDG_CONFIG_HOME JRC_WORKSPACES_ROOT; do
   print -r -- "${name}=${(P)name:-<unset>}"
 done ;;
@@ -31,11 +37,15 @@ esac
 EOF
 chmod +x "${work}/stub"
 
+# A binary that never reads the test root, as a release build.
+printf '#!/bin/zsh\nprint "no hand-built schedules"\n' >"${work}/stub-release"
+chmod +x "${work}/stub-release"
+
 # Run the runner on a rows file; sets out (stdout and stderr) and rc.
 table() {
   local rows="$1"
   shift
-  out="$(JT_BIN="${work}/stub" JT_ROOT="${work}/root" JT_ROWS_FILE="${rows}" \
+  out="$(JT_BIN="${BIN:-${work}/stub}" JT_ROOT="${work}/root" JT_ROWS_FILE="${rows}" \
     zsh "${runner}" --no-build --keep "$@" 2>&1)"
   rc=$?
 }
@@ -148,6 +158,13 @@ elapsed="$( (sleep 4) | zsh -c 'source "$1"; WS="$2"; s=$SECONDS; jt_attention_t
   _ "${lib}" "${work}/ws")"
 ((elapsed < 2))
 check "the attention reader does not read the terminal when no status file exists" $?
+
+# 14. A binary that ignores JRC_TEST_WORKSPACES_ROOT (a release build) stops the table before any
+# row runs, naming the variable.
+BIN="${work}/stub-release" table "$(rows rel 'jt_row P "x"
+row_P() { jt_new P; jt_run exit0; expect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"does not honour JRC_TEST_WORKSPACES_ROOT"* && "${out}" != *"pass P"* ]]
+check "a binary that ignores the isolation variable stops the table" $?
 
 trash "${work}" 2>/dev/null
 ((failures == 0)) && print "journey table self-test: all cases held" || print "journey table self-test: ${failures} failed"

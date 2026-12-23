@@ -100,6 +100,18 @@ jt_run() {
     >"${ROW_LOG}" 2>&1 || RC=$?
 }
 
+# Does the binary honour the isolation variable? A release build ignores JRC_TEST_WORKSPACES_ROOT
+# without a word, so every row would then run against the Mac's own paths. A schedules.json that
+# cannot be read, in the row's app-support folder, must make `schedules list` fail naming it; a
+# binary that never looks there lists no schedules and exits 0.
+jt_probe_isolation() {
+  jt_new probe
+  mkdir -p "${ROW_ROOT}/.app-support"
+  print -rn -- "{not json" >"${ROW_ROOT}/.app-support/schedules.json"
+  jt_run schedules list
+  [[ "${RC}" == 1 ]] && grep -q 'schedules\.json' "${ROW_LOG}"
+}
+
 # The newest report of a kind in the workspace's report folder; empty when there is none.
 jt_newest() {
   local -a found
