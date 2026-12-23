@@ -49,13 +49,13 @@ table builds through it, so running the table through it nests), takes no lock a
 stderr, as long as it still has the lock open, or the process that took the lock still holds it and
 the nested run descends from it (a process that outlived its slot and closed the lock queues
 again); one in another checkout still queues, so give a nested cross-checkout run a slot to spare.
-`--status` says "free", "held by pid N" (which can list waiters too) or "held, holder unknown (lsof
-lists none)", a live holder this run cannot see: when `lsof` lists nobody (it fails, or a sandbox
-hides the holder) the script asks the lock itself, and a nested run in that state stops with a
-message instead of waiting on its parent. There is no stale lock: the kernel drops a lock when every
-process holding it has exited, so a lock file left on disk holds nothing.
-The slot folder (`JRC_SWIFT_SLOT_DIR`) must be an absolute path to a folder of the user's own, or
-the script stops. A command's `--package-path`,
+`--status` runs no command, and stops with an error when one follows it. It says "free", "held by
+pid N" (which can list waiters too) or "held, holder unknown (lsof lists none)", a live holder this
+run cannot see: when `lsof` lists nobody (it fails, or a sandbox hides the holder) the script asks
+the lock itself, and a nested run in that state stops with a message instead of waiting on its
+parent. There is no stale lock: the kernel drops a lock when every process holding it has exited, so
+a lock file left on disk holds nothing. The slot folder (`JRC_SWIFT_SLOT_DIR`) must be an absolute
+path to a folder of the user's own, or the script stops. A command's `--package-path`,
 `--scratch-path` and `--build-path`, and a `SWIFTPM_BUILD_DIR` (which SwiftPM takes ahead of
 `--scratch-path`), must be inside the checkout the script runs in, since the lock is that
 checkout's; otherwise the script exits 2, for a temp folder too.

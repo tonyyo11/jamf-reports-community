@@ -60,6 +60,9 @@ expect "--slots abc rejected" 2 "$(slot a --slots abc -- true)"
 expect "--slots 0 --status rejected" 2 "$(slot a --slots 0 --status)"
 expect "JRC_SWIFT_SLOTS=abc --status rejected" 2 "$(JRC_SWIFT_SLOTS=abc slot a --status)"
 expect "no command rejected" 2 "$(slot a --)"
+expect "--status with a command is refused" "2 unrun" \
+  "$(slot a --status -- touch "${tmp}/status-ran") $([[ -e "${tmp}/status-ran" ]] && print ran || print unrun)"
+expect "--status with a bare -- still reports" 0 "$(slot a --status --)"
 
 # --- Missing command: rc 127, names the command, no lock taken ---------------------
 msg="$(cd "${tmp}/c" && JRC_SWIFT_SLOT_DIR="${tmp}/empty" zsh "${SCRIPT}" -- no-such-cmd-xyz 2>&1)"

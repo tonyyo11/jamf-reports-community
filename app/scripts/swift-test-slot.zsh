@@ -93,6 +93,8 @@ done
 [[ "${slots}" =~ ^[1-9][0-9]*$ ]] || die "--slots / JRC_SWIFT_SLOTS must be a positive integer, got '${slots}'"
 
 if ((show_status)); then
+  # A command here would never run while the exit code said it had passed.
+  (($# == 0)) || die "--status runs no command; got: $*"
   [[ -e "${slot_dir}" || -L "${slot_dir}" ]] && check_slot_dir
   print -- "slot dir: ${slot_dir}"
   for ((i = 1; i <= slots; i++)); do
