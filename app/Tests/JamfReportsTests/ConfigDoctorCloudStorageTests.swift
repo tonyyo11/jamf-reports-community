@@ -472,6 +472,16 @@ final class ConfigDoctorCloudStorageTests: XCTestCase {
         XCTAssertEqual(row?.names, ["Fabrikam Mac", "Bob's iMac"])
     }
 
+    /// A copy that conflicted again names a Mac in each marker, and the row hands over both.
+    func testACopyThatConflictedTwiceNamesBothMacsForTheMask() {
+        let rows = ConfigDoctorService.evaluateCloudStorage(inputs(
+            workspace: local("prod"),
+            conflicts: ["f (Ava's MBP's conflicted copy 2026-08-20) "
+                        + "(Bob's iMac's conflicted copy 2026-08-21).json"]))
+        let row = rows.first { $0.id == "cloud.conflicts" }
+        XCTAssertEqual(row?.names, ["Ava's MBP", "Bob's iMac"])
+    }
+
     /// With coordination on, an occasional conflict copy is expected overlap
     /// rather than evidence of an unknown writer — so it drops to a suggestion
     /// and the advice changes from "find the other writer" to "space the runs".
