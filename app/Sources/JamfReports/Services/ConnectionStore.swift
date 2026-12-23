@@ -18,13 +18,20 @@ struct ConnectionStore: Sendable {
     enum WriteFailure: LocalizedError, Equatable {
         /// The file is there and could not be read, and no copy of it could be kept.
         case notReplaced
+        /// A change to a record the file may hold, while the file could not be read.
+        case unreadable
 
         var errorDescription: String? {
-            L("""
-                The list of connections on this Mac could not be read and a copy of it could not \
-                be made, so it was not replaced. Check the free space and the folder \
-                permissions, then try again.
-                """)
+            switch self {
+            case .notReplaced:
+                L("""
+                    The list of connections on this Mac could not be read and a copy of it could \
+                    not be made, so it was not replaced. Check the free space and the folder \
+                    permissions, then try again.
+                    """)
+            case .unreadable:
+                L("The list of connections on this Mac could not be read, so it was not changed.")
+            }
         }
     }
 
@@ -38,8 +45,8 @@ struct ConnectionStore: Sendable {
 
     private func stored() -> Stored {
         let data: Data
-        do { data = try Data(contentsOf: url) } catch let error as CocoaError
-            where error.code == .fileReadNoSuchFile { return .list([]) } catch { return .unread }
+        do { data = try BoundedFile.read(url, limit: ScheduleStore.readLimit) } catch
+            BoundedFile.Failure.unreadable(ENOENT) { return .list([]) } catch { return .unread }
         do { return .list(try Self.decoder.decode([Connection].self, from: data)) } catch {
             return .invalid(data)
         }
@@ -63,12 +70,27 @@ struct ConnectionStore: Sendable {
 
     private static let loggedUnreadable = Mutex<Set<String>>([])
 
-    /// Replaces the whole file. One that could not be read is the only record of the connections
-    /// it held, so it is first copied to `connections.json.broken-<stamp>`; when that cannot be
-    /// done the save throws and the file stays as it is.
+    /// What a write starts from, read once: the list, and for a file that is no list its bytes,
+    /// which the write keeps a copy of. A file that could not be read at all throws, since there
+    /// is nothing to copy.
+    private func readForUpdate() throws -> (all: [Connection], invalid: Data?) {
+        switch stored() {
+        case .list(let connections): return (connections, nil)
+        case .invalid(let bytes): return ([], bytes)
+        case .unread: throw WriteFailure.notReplaced
+        }
+    }
+
+    /// Replaces the whole file. One that is no list is the only record of the connections it
+    /// held, so it is first copied to `connections.json.broken-<stamp>`; when that cannot be done
+    /// the save throws and the file stays as it is.
     func save(_ connections: [Connection]) throws {
+        try commit(connections, replacing: readForUpdate().invalid)
+    }
+
+    private func commit(_ connections: [Connection], replacing invalid: Data?) throws {
         let data = try Self.encoder.encode(connections)
-        let copy = try copyOfUnreadable()
+        let copy = try invalid.map { try copyAside($0) }
         do { try data.write(to: url, options: .atomic) } catch {
             if let copy { AtomicInstall.discardCopy(copy, of: url) }
             throw error
@@ -80,27 +102,44 @@ struct ConnectionStore: Sendable {
                 \(copy.lastPathComponent, privacy: .private)
                 """)
         }
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-    }
-
-    private func copyOfUnreadable() throws -> URL? {
-        switch stored() {
-        case .list: return nil
-        case .unread: throw WriteFailure.notReplaced
-        case .invalid(let bytes):
-            do { return try AtomicInstall.copyAside(bytes, of: url) } catch {
-                AppLogger.auth.error(
-                    """
-                    connections.json could not be copied aside: \
-                    \(error.englishDescription, privacy: .private)
-                    """)
-                throw WriteFailure.notReplaced
-            }
+        // The list is saved: "could not save" would be untrue from here on.
+        do {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o600], ofItemAtPath: url.path)
+        } catch {
+            AppLogger.auth.error(
+                """
+                connections.json was saved; its permissions could not be set: \
+                \(error.englishDescription, privacy: .private)
+                """)
         }
     }
 
+    private func copyAside(_ invalid: Data) throws -> URL {
+        do { return try AtomicInstall.copyAside(invalid, of: url) } catch {
+            AppLogger.auth.error(
+                """
+                connections.json could not be copied aside: \
+                \(error.englishDescription, privacy: .private)
+                """)
+            throw WriteFailure.notReplaced
+        }
+    }
+
+    /// Changes records the file already holds; `change` returns false for nothing to write. With
+    /// the file unreadable nobody knows whether it holds them, so this throws instead of
+    /// reporting a change that was not made.
+    @discardableResult
+    private func update(_ change: (inout [Connection]) -> Bool) throws -> Bool {
+        guard case .list(var all) = stored() else { throw WriteFailure.unreadable }
+        guard change(&all) else { return false }
+        try commit(all, replacing: nil)
+        return true
+    }
+
     func upsert(_ connection: Connection) throws {
-        var all = load().filter { $0.id != connection.id }
+        let start = try readForUpdate()
+        var all = start.all.filter { $0.id != connection.id }
         // A profile belongs to one connection.
         let taken = Set(connection.members.map(\.profile))
         all = all.map { other in
@@ -109,64 +148,78 @@ struct ConnectionStore: Sendable {
             return copy
         }.filter { !$0.members.isEmpty }
         all.append(connection)
-        try save(all.sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) })
+        try commit(
+            all.sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) },
+            replacing: start.invalid)
     }
 
     func remove(id: UUID) throws {
-        try save(load().filter { $0.id != id })
+        try update { all in
+            all.removeAll { $0.id == id }
+            return true
+        }
     }
 
     /// Drops one profile from its connection; a connection left with no member is removed.
     func removeMember(profile: String) throws {
-        let all = load()
-        guard all.contains(where: { $0.members.contains { $0.profile == profile } }) else { return }
-        try save(all.compactMap { connection in
-            var copy = connection
-            copy.members.removeAll { $0.profile == profile }
-            return copy.members.isEmpty ? nil : copy
-        })
+        try update { all in
+            guard all.contains(where: { $0.members.contains { $0.profile == profile } }) else {
+                return false
+            }
+            all = all.compactMap { connection in
+                var copy = connection
+                copy.members.removeAll { $0.profile == profile }
+                return copy.members.isEmpty ? nil : copy
+            }
+            return true
+        }
     }
 
     /// Appends a registered, validated profile to a connection. A profile already in any
     /// connection is left where it is.
     func addMember(_ member: Connection.Member, toConnection id: UUID) throws {
-        var all = load()
-        guard let index = all.firstIndex(where: { $0.id == id }),
-              !all.contains(where: { $0.members.contains { $0.profile == member.profile } })
-        else { return }
-        all[index].members.append(member)
-        for slot in all.indices { all[slot].unconfirmedProfiles.removeAll { $0 == member.profile } }
-        try save(all)
+        try update { all in
+            guard let index = all.firstIndex(where: { $0.id == id }),
+                  !all.contains(where: { $0.members.contains { $0.profile == member.profile } })
+            else { return false }
+            all[index].members.append(member)
+            for slot in all.indices {
+                all[slot].unconfirmedProfiles.removeAll { $0 == member.profile }
+            }
+            return true
+        }
     }
 
     /// Records that this app registered `profile` for the connection and has not confirmed its
     /// ID, so a later Add environments may register it again. A profile already a member of any
     /// connection, or already recorded, is left as it is.
     func noteUnconfirmedProfile(_ profile: String, inConnection id: UUID) throws {
-        var all = load()
-        guard let index = all.firstIndex(where: { $0.id == id }),
-              !all.contains(where: {
-                  $0.members.contains { $0.profile == profile }
-                      || $0.unconfirmedProfiles.contains(profile)
-              })
-        else { return }
-        all[index].unconfirmedProfiles.append(profile)
-        try save(all)
+        try update { all in
+            guard let index = all.firstIndex(where: { $0.id == id }),
+                  !all.contains(where: {
+                      $0.members.contains { $0.profile == profile }
+                          || $0.unconfirmedProfiles.contains(profile)
+                  })
+            else { return false }
+            all[index].unconfirmedProfiles.append(profile)
+            return true
+        }
     }
 
     /// Renames a connection and relabels members (by profile name). This changes display only:
     /// the jamf-cli profiles and workspaces keep their names. Blank names and labels are ignored.
     func rename(id: UUID, name: String, labels: [String: String]) throws {
-        var all = load()
-        guard let index = all.firstIndex(where: { $0.id == id }) else { return }
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty { all[index].name = trimmed }
-        for slot in all[index].members.indices {
-            let label = labels[all[index].members[slot].profile]?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            if !label.isEmpty { all[index].members[slot].label = label }
+        try update { all in
+            guard let index = all.firstIndex(where: { $0.id == id }) else { return false }
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { all[index].name = trimmed }
+            for slot in all[index].members.indices {
+                let label = labels[all[index].members[slot].profile]?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if !label.isEmpty { all[index].members[slot].label = label }
+            }
+            return true
         }
-        try save(all)
     }
 
     /// Records a profile that registered and validated. A profile already in a connection keeps
@@ -177,12 +230,13 @@ struct ConnectionStore: Sendable {
         profile: String, scopeID: String, product: Connection.Member.Product,
         region: Connection.Region, level: Connection.Level, now: Date = Date()
     ) throws -> Connection {
-        var all = load()
+        let start = try readForUpdate()
+        var all = start.all
         if let index = all.firstIndex(where: { $0.members.contains { $0.profile == profile } }),
            let slot = all[index].members.firstIndex(where: { $0.profile == profile }) {
             all[index].members[slot].scopeID = scopeID
             all[index].members[slot].product = product
-            try save(all)
+            try commit(all, replacing: start.invalid)
             return all[index]
         }
         let connection = Connection(
@@ -190,7 +244,7 @@ struct ConnectionStore: Sendable {
             members: [.init(profile: profile, scopeID: scopeID, product: product)],
             createdAt: now)
         all.append(connection)
-        try save(all)
+        try commit(all, replacing: start.invalid)
         return connection
     }
 
@@ -198,15 +252,15 @@ struct ConnectionStore: Sendable {
     /// when the profile is in no connection.
     @discardableResult
     func recordJamfProURL(profile: String, url: String) throws -> Bool {
-        var all = load()
-        for index in all.indices {
-            guard let slot = all[index].members.firstIndex(where: { $0.profile == profile })
-            else { continue }
-            all[index].members[slot].jamfProURL = url
-            try save(all)
-            return true
+        try update { all in
+            for index in all.indices {
+                guard let slot = all[index].members.firstIndex(where: { $0.profile == profile })
+                else { continue }
+                all[index].members[slot].jamfProURL = url
+                return true
+            }
+            return false
         }
-        return false
     }
 
     /// The Jamf Pro URL learned for `profile`, if any.

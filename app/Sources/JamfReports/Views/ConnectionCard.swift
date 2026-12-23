@@ -24,7 +24,7 @@ struct ConnectionCard: View {
         ConnectionCardState.resolve(
             profile: workspace.profile, authMethod: activeProfile?.authMethod ?? "",
             connections: workspace.activeConnections,
-            unreadable: workspace.connectionsUnreadable)
+            unreadable: workspace.activeConnectionsUnreadable)
     }
 
     private var liveOnlyHelp: String { workspace.demoMode ? DemoData.liveOnlyHelp : "" }
@@ -243,7 +243,7 @@ private struct ConnectionStartCard: View {
                     }
                 }
                 Text(unreadable
-                    ? L("This profile may already be part of a connection. Starting one keeps a copy of the old list beside it and begins a new list.")
+                    ? L("This profile may already be part of a connection. Starting one begins a new list, and only once a copy of the old one is kept.")
                     : L("This profile uses the Jamf Platform API but is not part of a connection. Start one to add the other environments of the same Jamf Account integration, each with its own jamf-cli profile."))
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))

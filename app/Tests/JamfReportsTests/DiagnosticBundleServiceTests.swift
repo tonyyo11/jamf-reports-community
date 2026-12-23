@@ -871,6 +871,39 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertTrue(notes.joined().contains("may not be hidden"), "\(notes)")
     }
 
+    /// With the connections list unreadable, the IDs it would hide are not known, and the
+    /// manifest says so.
+    func testAnUnreadableConnectionsListIsNotedInTheManifest() throws {
+        let fm = FileManager.default
+        let root = try makeTempDir()
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        let workspace = try makeWorkspace()
+        let store = ConnectionStore()
+        defer {
+            try? fm.removeItem(at: store.url)
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            for url in [root, workspace.root] { try? fm.removeItem(at: url) }
+        }
+        XCTAssertTrue(store.url.path.hasPrefix(root.path), "never this Mac's own list")
+        try fm.createDirectory(
+            at: store.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        for (text, wanted) in [("{ not json", true), ("[]", false)] {
+            try Data(text.utf8).write(to: store.url)
+            let out = try makeTempDir()
+            let extracted = try makeTempDir()
+            defer { for url in [out, extracted] { try? fm.removeItem(at: url) } }
+            try unzip(try DiagnosticBundleService.buildBundle(
+                sources: workspace.sources, outputDir: out, profileSlug: "unread",
+                options: .init(), now: Date()), into: extracted)
+            let data = try Data(contentsOf: extracted.appendingPathComponent("manifest.json"))
+            let manifest = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let notes = (manifest["notes"] as? [String]) ?? []
+            // The one note every unread file of names gives, not one of its own.
+            XCTAssertEqual(notes.count, wanted ? 1 : 0, "\(text): \(notes)")
+        }
+    }
+
     /// The logins `makeUndecodableLoginsWorkspace` names: connected, MDM slot and legacy.
     private static let undecodableLogins = [
         "Zenithapi", "Quasarshield", "Nimbusrisk", "Cobaltowner", "Vermilionschool", "Oldhollow",

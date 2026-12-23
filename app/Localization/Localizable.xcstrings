@@ -168320,6 +168320,46 @@
         }
       }
     },
+    "The list of connections on this Mac could not be read, so it was not changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste der Verbindungen auf diesem Mac konnte nicht gelesen werden und wurde daher nicht geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la lista de conexiones de este Mac, así que no se modificó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des connexions de ce Mac n’a pas pu être lue ; elle n’a donc pas été modifiée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere l’elenco delle connessioni di questo Mac, quindi non è stato modificato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの接続リストを読み込めなかったため、変更しませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a lista de conexões deste Mac, então ela não foi alterada."
+          }
+        }
+      }
+    },
     "The list of connections on this Mac could not be read." : {
       "localizations" : {
         "de" : {
@@ -172860,42 +172900,42 @@
         }
       }
     },
-    "This profile may already be part of a connection. Starting one keeps a copy of the old list beside it and begins a new list." : {
+    "This profile may already be part of a connection. Starting one begins a new list, and only once a copy of the old one is kept." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses Profil gehört möglicherweise bereits zu einer Verbindung. Wenn Sie eine starten, bleibt eine Kopie der alten Liste daneben erhalten und eine neue Liste wird angelegt."
+            "value" : "Dieses Profil gehört möglicherweise bereits zu einer Verbindung. Wenn Sie eine starten, wird eine neue Liste angelegt, aber erst, wenn eine Kopie der alten gesichert ist."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es posible que este perfil ya forme parte de una conexión. Al iniciar una se conserva una copia de la lista anterior junto a ella y se crea una lista nueva."
+            "value" : "Es posible que este perfil ya forme parte de una conexión. Al iniciar una se crea una lista nueva, y solo después de guardar una copia de la anterior."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce profil fait peut-être déjà partie d’une connexion. En démarrer une conserve une copie de l’ancienne liste à côté et commence une nouvelle liste."
+            "value" : "Ce profil fait peut-être déjà partie d’une connexion. En démarrer une crée une nouvelle liste, et seulement une fois qu’une copie de l’ancienne est conservée."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo profilo potrebbe già far parte di una connessione. Avviandone una si conserva una copia del vecchio elenco accanto e si inizia un nuovo elenco."
+            "value" : "Questo profilo potrebbe già far parte di una connessione. Avviandone una si crea un nuovo elenco, ma solo dopo aver conservato una copia del vecchio."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このプロファイルはすでに接続に含まれている可能性があります。接続を開始すると、古いリストのコピーを隣に残して、新しいリストを作成します。"
+            "value" : "このプロファイルはすでに接続に含まれている可能性があります。接続を開始すると新しいリストを作成しますが、古いリストのコピーを保存できた場合に限ります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este perfil talvez já faça parte de uma conexão. Iniciar uma mantém uma cópia da lista antiga ao lado e começa uma lista nova."
+            "value" : "Este perfil talvez já faça parte de uma conexão. Iniciar uma cria uma lista nova, e somente depois que uma cópia da antiga é guardada."
           }
         }
       }

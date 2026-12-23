@@ -453,6 +453,8 @@ final class WorkspaceStore {
 
     /// The connections screens group by: the demo's own in demo mode, else this Mac's store.
     var activeConnections: [Connection] { demoMode ? DemoData.connections : connections }
+    /// `connectionsUnreadable` for a screen: the demo's connections come from no file.
+    var activeConnectionsUnreadable: Bool { !demoMode && connectionsUnreadable }
 
     /// Re-reads this Mac's connections after the Connection card changed them.
     func reloadConnections() {
@@ -893,10 +895,11 @@ final class WorkspaceStore {
         // permanent, so data only a collect or backup writes keeps it too.
         guard !Self.workspaceHoldsCollectedData(profile: demoProfile) else { return nil }
         let store = ScheduleStore()
-        let all = store.loadOrEmpty()
+        let (all, unreadable) = store.loadWithReason()
         let kept = all.filter { $0.workspace != demoProfile }
         var removedAgents = all.count - kept.count
-        var scheduleFailure: String?
+        // A list that cannot be read may still hold them.
+        var scheduleFailure = unreadable.map { L("Could not remove the demo schedules: \($0)") }
         if removedAgents > 0 {
             do { try store.save(kept) } catch {
                 removedAgents = 0

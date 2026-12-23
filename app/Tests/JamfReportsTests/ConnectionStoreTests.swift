@@ -135,7 +135,47 @@ final class ConnectionStoreTests: XCTestCase {
         XCTAssertFalse(store.read().unreadable)
         let kept = try copies(of: store)
         XCTAssertEqual(kept.count, 1)
-        XCTAssertEqual(try String(contentsOf: kept[0], encoding: .utf8), "{ not json")
+        let copy = try XCTUnwrap(kept.first)
+        XCTAssertEqual(try String(contentsOf: copy, encoding: .utf8), "{ not json")
+    }
+
+    /// A change to a record the file may hold is refused while it cannot be read, and says so: it
+    /// neither starts a new list nor reports a change that was not made.
+    func testConnectionChangesToAnUnreadableListThrowAndLeaveIt() throws {
+        let store = try store()
+        try "{ not json".write(to: store.url, atomically: true, encoding: .utf8)
+        let member = Connection.Member(profile: "lab", scopeID: "x", product: .pro)
+        let changes: [(String, () throws -> Void)] = [
+            ("remove", { try store.remove(id: UUID()) }),
+            ("removeMember", { try store.removeMember(profile: "prod") }),
+            ("addMember", { try store.addMember(member, toConnection: UUID()) }),
+            ("note", { try store.noteUnconfirmedProfile("lab", inConnection: UUID()) }),
+            ("rename", { try store.rename(id: UUID(), name: "New", labels: [:]) }),
+            ("url", { try store.recordJamfProURL(profile: "prod", url: "https://a.example") }),
+        ]
+        for (name, change) in changes {
+            XCTAssertThrowsError(try change(), name) {
+                XCTAssertEqual($0 as? ConnectionStore.WriteFailure, .unreadable, name)
+            }
+        }
+        XCTAssertEqual(try String(contentsOf: store.url, encoding: .utf8), "{ not json")
+        XCTAssertEqual(try copies(of: store), [])
+    }
+
+    /// A save that fails after the copy was made leaves the old file and no copy.
+    func testConnectionSaveThatFailsAfterTheCopyLeavesNoCopy() throws {
+        let store = try store()
+        try "{ not json".write(to: store.url, atomically: true, encoding: .utf8)
+        func lock(_ on: Bool) throws {
+            try FileManager.default.setAttributes([.immutable: on], ofItemAtPath: store.url.path)
+        }
+        try lock(true)
+        defer { try? lock(false) }
+        XCTAssertThrowsError(try store.upsert(connection("One", profiles: Self.both))) {
+            XCTAssertNil($0 as? ConnectionStore.WriteFailure, "the write's own error")
+        }
+        XCTAssertEqual(try String(contentsOf: store.url, encoding: .utf8), "{ not json")
+        XCTAssertEqual(try copies(of: store), [])
     }
 
     /// A copy that cannot be made refuses the save, and the file is as it was. So does a file

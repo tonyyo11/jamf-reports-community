@@ -230,14 +230,15 @@ final class WorkspaceStoreRecoveryTests: XCTestCase {
     /// No default was written: the user's file is back under its own name, and the message says
     /// so with the reason.
     func testAResetThatWritesNothingPutsTheOldConfigBack() async throws {
-        for throwing in [true, false] {
+        // A nil exit throws; exit 0 with no file is a default that was not written either.
+        for exit in [nil, 1, 0] as [Int32?] {
             let (store, root) = try brokenConfig("putback")
             let failure = await store.restoreDefaultConfig(reseed: { _ in
-                if throwing { throw NoSpace() }
-                return 1
+                guard let exit else { throw NoSpace() }
+                return exit
             })
             XCTAssertEqual(
-                failure, (throwing ? "The disk is full." : "Could not write the default config.")
+                failure, (exit == nil ? "The disk is full." : "Could not write the default config.")
                     + " Your old config.yaml was put back.")
             XCTAssertEqual(try configFiles(root), ["config.yaml": "{{{{ mine"])
         }
@@ -257,6 +258,21 @@ final class WorkspaceStoreRecoveryTests: XCTestCase {
             failure?.hasPrefix(
                 "The disk is full. A config.yaml is there now, so your old one stays as "
                     + "config.yaml.broken-") == true, failure ?? "nil")
+    }
+
+    /// The kept file cannot be put back (here it is gone): the message says that, and never that
+    /// something else is at config.yaml.
+    func testAResetThatCannotPutTheOldConfigBackSaysSo() async throws {
+        let (store, root) = try brokenConfig("stuck")
+        let failure = await store.restoreDefaultConfig(reseed: { _ in
+            for name in try FileManager.default.contentsOfDirectory(atPath: root.path)
+            where name.hasPrefix("config.yaml.broken-") {
+                try FileManager.default.removeItem(at: root.appendingPathComponent(name))
+            }
+            throw NoSpace()
+        })
+        XCTAssertTrue(
+            failure?.hasSuffix("and could not be put back.") == true, failure ?? "nil")
     }
 
     /// With no config.yaml to move, a failed reset names no old file.
