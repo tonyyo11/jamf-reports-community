@@ -324,6 +324,17 @@ final class NullListSnapshotReaderTests: NullListSnapshotCase {
             "an empty list is a login that sees none of the 4 Macs")
     }
 
+    /// Fleet Drift reads every computers file through `SnapshotFleetDrift.decode`: a `null` file is
+    /// a day it cannot read (no snapshot, so no day of Macs that all left), `[]` an empty fleet.
+    func testFleetDriftTakesANullComputersFileAsAnUnreadableDay() {
+        let day = Date()
+        XCTAssertNil(SnapshotFleetDrift.decode(
+            Data("null".utf8), at: day, dataDir: dataDir, scope: .whole))
+        XCTAssertEqual(
+            SnapshotFleetDrift.decode(Data("[]".utf8), at: day, dataDir: dataDir, scope: .whole)?
+                .rows.count, 0)
+    }
+
     /// An unread newest computers list leaves the safety net unjudged, as a list that is not a
     /// list does; `[]` is an empty inventory, judged.
     func testTheSafetyNetIsNotJudgedOnANullComputersList() throws {

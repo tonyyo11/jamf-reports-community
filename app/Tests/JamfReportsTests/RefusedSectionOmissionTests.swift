@@ -422,6 +422,34 @@ final class RefusedSectionOmissionTests: XCTestCase {
             "\(lines.all)")
     }
 
+    /// A PDF built without a source it could not read says which, and the run ends partial (exit 7)
+    /// with the same `[partial]` line the HTML report writes: a `null` audit is a damaged file, so
+    /// the file on disk is whole but not complete.
+    func testAPDFWithoutAnUnreadAuditReturnsItAndEndsPartial() async throws {
+        let folder = data.appendingPathComponent("audit", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("null".utf8).write(to: folder.appendingPathComponent("audit_20261219T080000.json"))
+        let unread = try await ReportEngine.generatePDF(
+            config: ReportConfig(), dataDir: data,
+            outputURL: root.appendingPathComponent("audit.pdf"),
+            workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
+            onLine: { _ in })
+        XCTAssertEqual(unread.count, 1, "\(unread)")
+        XCTAssertEqual(
+            CLIBridge.reportExit(sheetFailures: unread.count), CLIBridge.exitCodePartialFailure)
+        XCTAssertTrue(CLIBridge.reportWasWritten(exit: CLIBridge.exitCodePartialFailure))
+        let line = CLIBridge.reportWrittenLine(
+            "PDF report", file: "audit.pdf", unreadSources: unread).text
+        XCTAssertTrue(line.hasPrefix("[partial] PDF report written without 1 unread source(s): "), line)
+
+        let clean = try await ReportEngine.generatePDF(
+            config: ReportConfig(), dataDir: root.appendingPathComponent("none"),
+            outputURL: root.appendingPathComponent("clean.pdf"),
+            workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
+            onLine: { _ in })
+        XCTAssertTrue(clean.isEmpty, "a folder with no audit is not an unread audit: \(clean)")
+    }
+
     // MARK: - The readers that feed a section
 
     /// The release dates a report reads (days from release to patch) are the newest merged file;
