@@ -119,10 +119,14 @@ enum SourceTimingText {
     /// The slowest kept call with its path; a call whose request line was lost to parallel calls
     /// has no path, and the text says so.
     static func slowest(_ command: SourceTiming.Command) -> String {
-        let timed = command.calls.filter { $0.elapsedMs != nil }
-        guard let call = timed.max(by: { ($0.elapsedMs ?? 0) < ($1.elapsedMs ?? 0) }),
-              let milliseconds = call.elapsedMs else { return L("slowest response \(dash)") }
+        let timed = command.calls.filter { $0.leastElapsedMs != nil }
+        guard let call = timed.max(by: { ($0.leastElapsedMs ?? 0) < ($1.leastElapsedMs ?? 0) }),
+              let milliseconds = call.leastElapsedMs else { return L("slowest response \(dash)") }
         let time = duration(milliseconds: milliseconds)
+        // With one call's wait unknown, the longest known time is only a floor.
+        if command.calls.contains(where: { $0.retryWaitUnknown == true }) {
+            return L("slowest response at least \(time)")
+        }
         guard let path = call.path else {
             return L("slowest response \(time), path unknown (parallel calls)")
         }

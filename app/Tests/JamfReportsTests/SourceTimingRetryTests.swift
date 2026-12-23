@@ -167,6 +167,13 @@ final class SourceTimingRetryTests: XCTestCase {
         XCTAssertEqual(result.calls[0].retry, 1)
         XCTAssertNil(result.calls[0].retryWaitMs, "the answer may be the other request's")
         XCTAssertEqual(result.retriedCalls, 1)
+        XCTAssertNil(result.calls[0].elapsedMs, "a dropped wait is unknown, not zero")
+        XCTAssertEqual(result.calls[0].leastElapsedMs, 1_000)
+        let command = SourceTiming.Command(
+            kind: "k", product: "pro", command: "pro k list", outcome: .finished,
+            wallSeconds: 130, callsSeen: 1, droppedLines: 0, calls: result.calls)
+        let shown = SourceTimingText.slowest(command)
+        XCTAssertTrue(shown.hasPrefix("slowest response at least "), shown)
     }
 
     func testARetryThatMatchedStillCountsWhenNothingIsUnmatched() {

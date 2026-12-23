@@ -9,7 +9,7 @@ import XCTest
 @MainActor
 final class ProtectOnlyLeftoverReadersTests: XCTestCase {
     private let ws = "leftover"
-    private let protectOnly = "profiles:\n  protect: leftover-protect\n"
+    private let protectOnly = "profiles:\n  protect: leftover\n"
 
     /// `name` is the profile; its folder is `ProfileName.pathComponent(name)`. `shared` makes the
     /// workspace a shared one, whose `profiles.protect` this Mac must have confirmed.
@@ -107,6 +107,74 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
             cover.rows.flatMap { $0 }.map(\.description).joined().contains("retired.example.com"))
     }
 
+    /// (g) The unmanaged switch and an earlier collect's site-limited verdict are both facts
+    /// about Jamf Pro: a Protect-only workbook, run card and group report say neither.
+    func testNoJamfProScopeNoteReachesAProtectOnlyReport() async throws {
+        let (_, configURL, dataDir) = try makeWorkspace()
+        try SiteScopeRecord(
+            scope: .limited(computers: SiteScope.Seen(seen: 3, total: 9), mobileDevices: nil),
+            collectedAt: Date(), profile: ws
+        ).save(stateDir: dataDir.appendingPathComponent("state", isDirectory: true))
+        let scoped = "devices:\n  exclude_unmanaged: true\nprotect:\n  enabled: true\n"
+
+        func cells(_ yaml: String) async throws -> String {
+            try yaml.write(to: configURL, atomically: true, encoding: .utf8)
+            let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.xlsx")
+            try await ReportEngine(
+                config: try ConfigLoader.loadFromString(yaml), dataDir: dataDir,
+                workspace: WorkspaceID(ws)
+            ).generate(outputURL: out, locateJamfCLI: { nil })
+            return try XLSXReader.tabs(of: out).flatMap(\.rows).flatMap { $0 }
+                .map(\.description).joined(separator: "\n")
+        }
+
+        let protect = try await cells(protectOnly + scoped)
+        XCTAssertFalse(protect.contains("limited to some sites"), "the site-limit sentence")
+        XCTAssertFalse(protect.contains("Unmanaged Devices"), "the Cover row")
+        XCTAssertFalse(protect.lowercased().contains("whole fleet"), "a Protect tab's note")
+        XCTAssertNil(SiteScope.persisted(profile: ws).summary, "the run card's Scope fact")
+        XCTAssertEqual(FleetReportEmitter.siteScopeNotes(profiles: [ws]), [])
+        XCTAssertEqual(ConfigDoctorService.siteScopeRows(profile: ws), [], "Config Doctor's row")
+
+        // The same files are read for a Jamf Pro workspace, so the absences are the gate.
+        let jamfPro = try await cells(scoped)
+        XCTAssertTrue(jamfPro.contains("limited to some sites"))
+        XCTAssertTrue(jamfPro.contains("Unmanaged Devices"))
+        XCTAssertNotNil(SiteScope.persisted(profile: ws).summary)
+        XCTAssertFalse(ConfigDoctorService.siteScopeRows(profile: ws).isEmpty)
+    }
+
+    /// The group reports: the workspace keeps a row with no Mac count, and its old Jamf Pro day
+    /// adds nothing to the group's figures.
+    func testTheGroupReportsTakeNoJamfProFigureFromAProtectOnlyWorkspace() throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        let out = dataDir.deletingLastPathComponent()
+        func day(_ date: String, _ devices: Int) -> DailySummary {
+            DailySummary(
+                date: date, totalDevices: devices, fileVaultPct: nil, compliancePct: nil,
+                staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil)
+        }
+        let days = [
+            "pro": [day("2026-11-01", 90), day("2026-12-01", 100)],
+            ws: [day("2026-11-01", 7), day("2026-12-01", 0)],
+        ]
+        let group = ReportGroup(name: "g", workspaces: ["pro", ws])
+        let csv = try XCTUnwrap(FleetReportEmitter.emit(
+            group: group, lookbackDays: 7, timestamp: "t", outputDir: out,
+            summariesFor: { days[$0] ?? [] }))
+        let macs = try String(contentsOf: csv, encoding: .utf8)
+            .split(separator: "\n").first { $0.hasPrefix("Macs,") }
+        XCTAssertEqual(macs?.hasPrefix("Macs,100,90,"), true, "\(macs ?? "no Macs line")")
+        let xlsx = try XCTUnwrap(FleetWorkbookEmitter.emit(
+            group: group, lookbackDays: 7, timestamp: "t", outputDir: out,
+            summariesFor: { days[$0] ?? [] }))
+        let row = try XLSXReader.tabs(of: xlsx).flatMap(\.rows)
+            .first { $0.first?.description == XLSXReader.Cell.text(ws).description && $0.count > 1 }
+        XCTAssertEqual(
+            row?[1].description, XLSXReader.Cell.text("\u{2014}").description,
+            "no Mac count, not 0")
+    }
+
     /// (f) The inventory CSV reads the leftover `computers` and `ea-results` snapshots.
     func testTheInventoryCSVIsRefusedForAProtectOnlyWorkspace() async throws {
         let (_, _, dataDir) = try makeWorkspace()
@@ -165,21 +233,30 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         XCTAssertFalse(files.filter { $0.hasPrefix("summary_") }.isEmpty, "today's summary is written")
     }
 
-    /// The folder name of a profile holding a colon is percent-encoded; the gate must look the
-    /// pin up under the profile, not the folder. This shared workspace is unconfirmed under its
-    /// profile name, so it keeps its narrative; under the folder name it has no pin at all and
-    /// would read as confirmed.
+    /// A local, unpinned workspace whose block names another workspace's login is refused: it
+    /// confirms nothing for any caller, and the config read keeps the refusal rather than naming
+    /// a Jamf Pro login, which would lift it.
+    func testARefusedBlockConfirmsNothingAndStaysRefused() throws {
+        let (_, configURL, _) = try makeWorkspace()
+        try "profiles:\n  protect: other\n".write(to: configURL, atomically: true, encoding: .utf8)
+        let environment = EnvironmentProfiles.read(workspace: ws)
+        XCTAssertNotNil(environment.refusal(workspace: ws))
+        XCTAssertFalse(environment.isConfirmedProtectOnly(workspace: ws), "a refused block")
+        let read = WorkspaceConfigRead.readEnvironment(profile: ws).profiles
+        XCTAssertNotNil(read.refusal(workspace: ws), "the config read lifted the refusal")
+    }
+
+    /// The folder name of a profile holding a colon is percent-encoded. The gate must ask under
+    /// the profile name: under the folder's, the block names another workspace, is refused, and
+    /// the narrative would be built from leftover figures.
     func testTheNarrativeGateUsesTheProfileNameNotItsEncodedFolder() throws {
         let name = "po:1"
-        let (_, configURL, dataDir) = try makeWorkspace(name: name, shared: true)
-        try "shared_workspace:\n  enabled: true\nprofiles:\n  protect: pinned-other\n".write(
-            to: configURL, atomically: true, encoding: .utf8)
-        _ = SharedConfigPin.check(profile: name, appSupport: AppSupport.directory())
-        try ("shared_workspace:\n  enabled: true\n" + protectOnly).write(
+        let (_, configURL, dataDir) = try makeWorkspace(name: name)
+        try "profiles:\n  protect: \"po:1\"\n".write(
             to: configURL, atomically: true, encoding: .utf8)
         XCTAssertNotEqual(configURL.deletingLastPathComponent().lastPathComponent, name)
-        XCTAssertFalse(EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: name))
-        XCTAssertNotNil(
+        XCTAssertTrue(EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: name))
+        XCTAssertNil(
             ReportNarrative.input(configURL: configURL, dataDir: dataDir, workspace: name))
     }
 

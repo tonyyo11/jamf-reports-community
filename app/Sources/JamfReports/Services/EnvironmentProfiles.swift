@@ -306,12 +306,22 @@ struct EnvironmentProfiles: Equatable, Sendable {
         read(workspace: workspace).isConfirmedProtectOnly(workspace: workspace, persist: false)
     }
 
-    /// Protect-only, and this Mac has confirmed the `profiles.protect` change: the one test for
-    /// treating a workspace as having no Jamf Pro where a peer's unconfirmed edit must not count.
+    /// What a report of a refused `profiles:` block says, or nil. Only a run refuses it, so the
+    /// report names why it was not treated as the block says.
+    static func reportRefusalNote(config: ReportConfig, workspace: String) -> String? {
+        resolve(config: config, workspace: workspace).refusal(workspace: workspace).map {
+            "[warn] config.yaml's profiles block is refused, so this report keeps every "
+                + "section: \($0)"
+        }
+    }
+
+    /// Protect-only, not refused, and this Mac has confirmed the `profiles.protect` change: the
+    /// one test for treating a workspace as having no Jamf Pro where a peer's unconfirmed edit
+    /// must not count. A refused block confirms nothing, and pins nothing.
     func isConfirmedProtectOnly(
         workspace: String, appSupport: URL = AppSupport.directory(), persist: Bool = true
     ) -> Bool {
-        isProtectOnly && SharedConfigPin.protectAllowed(
+        isProtectOnly && refusal(workspace: workspace) == nil && SharedConfigPin.protectAllowed(
             profile: workspace, name: protect ?? "", appSupport: appSupport, persist: persist)
     }
 

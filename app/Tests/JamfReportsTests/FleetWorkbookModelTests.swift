@@ -55,6 +55,34 @@ final class FleetWorkbookModelTests: XCTestCase {
         XCTAssertEqual(point.devices, 200)
     }
 
+    /// A Protect-only workspace has no Macs to count: its row is not applicable, not 0, and a day
+    /// only it collected is no point on the Macs trend. An older Jamf Pro day of its is not read.
+    func testAProtectOnlyWorkspaceHasNoMacCount() {
+        let m = FleetWorkbookModel.build(
+            groupName: "g",
+            summariesByProfile: [
+                ("pro", [s("2026-06-01", devices: 100, fileVault: 90)]),
+                ("protect", [s("2026-05-01", devices: 7, fileVault: 10),
+                             s("2026-06-02", devices: 0)]),
+            ],
+            lookbackDays: 7, timestamp: "t", protectOnly: ["protect"])!
+        XCTAssertEqual(m.perProfile.map(\.profile), ["pro", "protect"])
+        XCTAssertEqual(m.perProfile.map(\.devices), [100, nil])
+        XCTAssertNil(m.perProfile.last?.fileVaultPct)
+        XCTAssertEqual(m.trend.map(\.date), ["2026-06-01"])
+        let macs = m.universal.first { $0.key == "devices" }
+        XCTAssertEqual(macs?.value, 100)
+        XCTAssertNil(macs?.previous, "the Protect-only workspace's old day is no Previous")
+    }
+
+    func testAGroupOfProtectOnlyWorkspacesHasNoFigureToShow() {
+        let m = FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: [("protect", [s("2026-06-02", devices: 0)])],
+            lookbackDays: 7, timestamp: "t", protectOnly: ["protect"])!
+        XCTAssertEqual(m.universal, [])
+        XCTAssertEqual(m.perProfile.map(\.devices), [nil])
+    }
+
     func testTrendUnionOfDates() {
         let m = FleetWorkbookModel.build(
             groupName: "g",

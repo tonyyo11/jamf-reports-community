@@ -153,7 +153,8 @@ enum SourceTimingService {
                 onProgress(Progress(
                     position: offset + 1, total: rows.count, command: source.command))
                 var timed = await time(
-                    source, login: login, staleDays: current.staleDays, executor: executor,
+                    source, login: login, staleDays: current.staleDays, at: now,
+                    executor: executor,
                     basePaths: dependencies.basePaths(login),
                     start: .of(source.product), redact: { redactor.redact($0) })
                 // A launch failure was never started as the login, so its row names none.
@@ -204,11 +205,12 @@ enum SourceTimingService {
     /// One command under `-v`, at the limit collect gives its kind. A launch failure is the
     /// outcome, not a throw: the run goes on to the next command.
     private static func time(
-        _ source: CollectSourcesPlan.Source, login: String, staleDays: Int,
+        _ source: CollectSourcesPlan.Source, login: String, staleDays: Int, at runTime: Date,
         executor: any CLIExecutor, basePaths: [[String]], start: SourceTimingParser.PathStart,
         redact: @Sendable (String) -> String
     ) async -> SourceTiming.Command {
-        let command = CLICommand.timing(kind: source.kind, profile: login, staleDays: staleDays)
+        let command = CLICommand.timing(
+            kind: source.kind, profile: login, staleDays: staleDays, at: runTime)
         let limit = ReportEngine.callTimeout(
             for: source.kind, kindTimeout: ReportEngine.collectKindTimeout)
         let started = ContinuousClock.now

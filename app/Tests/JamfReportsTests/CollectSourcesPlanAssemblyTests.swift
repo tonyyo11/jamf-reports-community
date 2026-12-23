@@ -73,7 +73,7 @@ final class CollectSourcesPlanAssemblyTests: XCTestCase {
     }
 
     func testAProtectOnlyWorkspaceCollectsOnlyProtect() throws {
-        let result = try build("profiles:\n  protect: ws-protect\n  security_cloud: ws-sc\n")
+        let result = try build("profiles:\n  protect: ws\n  security_cloud: ws-sc\n")
         XCTAssertTrue(result.plan.protectOnly)
         XCTAssertTrue(result.plan.sources.allSatisfy { $0.product == .protect })
         XCTAssertNil(source(result, "security-risk"), "nothing but Protect runs there")

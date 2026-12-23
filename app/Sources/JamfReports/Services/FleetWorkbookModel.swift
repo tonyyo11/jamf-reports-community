@@ -56,7 +56,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
 
     struct ProfileRow: Sendable, Equatable {
         let profile: String
-        let devices: Int
+        /// Nil for a Protect-only workspace, which has no Macs to count.
+        let devices: Int?
         let fileVaultPct, sipPct, firewallPct, gatekeeperPct: Double?
         let patchPct, osCurrentPct, securityScore: Double?
         let staleCount: Int?
@@ -109,20 +110,24 @@ struct FleetWorkbookModel: Sendable, Equatable {
         groupName: String,
         summariesByProfile: [(profile: String, summaries: [DailySummary])],
         lookbackDays: Int,
-        timestamp: String
+        timestamp: String,
+        protectOnly: Set<String> = []
     ) -> FleetWorkbookModel? {
         let members = summariesByProfile.filter { !$0.summaries.isEmpty }
         guard !members.isEmpty else { return nil }
+        // A Protect-only workspace keeps its row and adds nothing to a Jamf Pro figure: its days
+        // hold none, and any older one is from before it dropped Jamf Pro.
+        let pro = members.filter { !protectOnly.contains($0.profile) }
 
         let latest: [(profile: String, summary: DailySummary)] = members.compactMap {
             guard let last = $0.summaries.last else { return nil }
             return (profile: $0.profile, summary: last)
         }
-        let current = latest.map(\.summary)
-        let previous = members.compactMap {
+        let current = pro.compactMap(\.summaries.last)
+        let previous = pro.compactMap {
             FleetReportEmitter.priorSummary($0.summaries, lookbackDays: lookbackDays)
         }
-        let pairs = members.compactMap { member in
+        let pairs = pro.compactMap { member in
             member.summaries.last.map {
                 ($0, FleetReportEmitter.priorSummary(member.summaries, lookbackDays: lookbackDays))
             }
@@ -137,19 +142,30 @@ struct FleetWorkbookModel: Sendable, Equatable {
         return FleetWorkbookModel(
             groupName: groupName,
             generatedAt: timestamp,
-            universal: universal,
-            perProfile: latest.map { profileRow(profile: $0.profile, latest: $0.summary) },
-            bandGroups: bandGroups(members),
-            trend: trend(members),
+            universal: pro.isEmpty ? [] : universal,
+            perProfile: latest.map {
+                protectOnly.contains($0.profile)
+                    ? protectOnlyRow($0.profile)
+                    : profileRow(profile: $0.profile, latest: $0.summary)
+            },
+            bandGroups: bandGroups(pro),
+            trend: trend(pro),
             mixedScope: rollup.mixedScope,
             withheld: rollup.withheld,
-            definitionBreaks: definitionBreaks(members),
-            scoreGap: scoreGap(members),
-            patchGap: patchGap(members)
+            definitionBreaks: definitionBreaks(pro),
+            scoreGap: scoreGap(pro),
+            patchGap: patchGap(pro)
         )
     }
 
     // MARK: - Per-profile rows
+
+    private static func protectOnlyRow(_ profile: String) -> ProfileRow {
+        ProfileRow(
+            profile: profile, devices: nil, fileVaultPct: nil, sipPct: nil, firewallPct: nil,
+            gatekeeperPct: nil, patchPct: nil, osCurrentPct: nil, securityScore: nil,
+            staleCount: nil, baselineNames: [], compliancePct: nil, bands: [:])
+    }
 
     private static func profileRow(profile: String, latest: DailySummary) -> ProfileRow {
         let bands = latest.mscpBands ?? [:]

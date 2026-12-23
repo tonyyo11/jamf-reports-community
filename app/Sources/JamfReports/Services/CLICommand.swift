@@ -54,7 +54,7 @@ enum CLICommand: Sendable, Equatable {
     /// Data Sources row run alone so its per-call timing lines on stderr can be read
     /// (`SourceTimingService`). The argv is the row's own collect argv, so the timing is of the
     /// call collect makes. Empty for a kind with no such row or one the timing leaves out.
-    case timing(kind: String, profile: String, staleDays: Int)
+    case timing(kind: String, profile: String, staleDays: Int, at: Date = Date())
 
     /// Argv passed to `jamf-cli`; the executor prepends the resolved binary path.
     ///
@@ -88,8 +88,9 @@ enum CLICommand: Sendable, Equatable {
             return ["-p", profile, "school", "dep-devices", "list", "--output", "json"]
         case .schoolIBeaconsList(let profile):
             return ["-p", profile, "school", "ibeacons", "list", "--output", "json"]
-        case .timing(let kind, let profile, let staleDays):
-            return Self.timingArgs(kind: kind, profile: profile, staleDays: staleDays) ?? []
+        case .timing(let kind, let profile, let staleDays, let runTime):
+            return Self.timingArgs(
+                kind: kind, profile: profile, staleDays: staleDays, now: runTime) ?? []
         case .configList:
             // Unreachable — handled by the early switch above. Returning the
             // canonical argv here keeps the switch exhaustive without forcing
@@ -112,13 +113,16 @@ enum CLICommand: Sendable, Equatable {
     /// for a row whose argv already carries a verbose flag, since `-v` is a count flag and a
     /// second one would raise the level past what the parser reads. The check reads the row built
     /// for a placeholder login, so a login named `-vault` is not taken for a verbose flag.
-    static func timingArgs(kind: String, profile: String, staleDays: Int) -> [String]? {
+    static func timingArgs(
+        kind: String, profile: String, staleDays: Int, now: Date = Date()
+    ) -> [String]? {
         guard !untimedKinds.contains(kind),
               let args = matrixArgs(kind: kind, profile: profile, staleDays: staleDays),
               let probe = matrixArgs(kind: kind, profile: "probe", staleDays: staleDays),
               !probe.contains(where: Self.isVerboseFlag)
         else { return nil }
-        return ["-v"] + args + ["--no-hints", "--no-version-check"]
+        return ["-v"] + ReportEngine.runArguments(kind: kind, args, now: now)
+            + ["--no-hints", "--no-version-check"]
     }
 
     private static func isVerboseFlag(_ argument: String) -> Bool {
@@ -385,7 +389,7 @@ extension CLICommand {
              .proDoctor(let profile),
              .schoolDepDevicesList(let profile),
              .schoolIBeaconsList(let profile),
-             .timing(_, let profile, _):
+             .timing(_, let profile, _, _):
             return profile
         case .configList, .proHelp:
             return ""

@@ -118,9 +118,11 @@ extension SiteScope {
         return SiteScopeRecord.load(stateDir: stateDir)
     }
 
-    /// The same, found through the profile's workspace.
+    /// The same, found through the profile's workspace. A Protect-only workspace has no Jamf Pro
+    /// login, so a record from before it dropped Jamf Pro says nothing.
     static func persisted(profile: String) -> SiteScope {
-        persisted(dataDir: try? WorkspacePaths.dataDir(for: profile))
+        if EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: profile) { return .unknown }
+        return persisted(dataDir: try? WorkspacePaths.dataDir(for: profile))
     }
 }
 

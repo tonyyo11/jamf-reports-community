@@ -20,8 +20,7 @@ extension CoreDashboard {
                 print("  " + line)
             }
         }
-        let window = "last \(ServerHealth.ActionLogs.windowDays) days; "
-            + "waiting actions of any age"
+        let window = "\(ServerHealth.ActionLogs.windowDays) days; waiting actions of any age"
         let figure: ServerHealth.ActionLogs?
         var stale: Date?
         if case .value(.actionLogs(let counts), let since) = state {
@@ -30,7 +29,7 @@ extension CoreDashboard {
         } else {
             figure = nil
         }
-        let subtitle = (asOf.map { "As of \(ServerHealth.day($0)), \(window)" }
+        let subtitle = (asOf.map { "As of \(ServerHealth.day($0)), last \(window)" }
             ?? "Last \(window)") + " | Generated: \(ISO8601Time.string(now))"
         let ws = workbook.addSheet(SheetID.actionLogs.rawValue)
         var row = ws.writeSheetHeader(title: t("Action Logs"), subtitle: subtitle, ncols: 10)

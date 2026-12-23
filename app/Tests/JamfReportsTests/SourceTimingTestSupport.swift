@@ -35,7 +35,7 @@ final class StubTimingExecutor: CLIExecutor, @unchecked Sendable {
 
     func executeCapturingStderr(_ command: CLICommand, timeout: TimeInterval) async throws
         -> CLICapture {
-        guard case .timing(let kind, let profile, _) = command else {
+        guard case .timing(let kind, let profile, _, _) = command else {
             throw CLIExecutorError.invalidProfile(command.profile)
         }
         let purpose = await MainActor.run { CLIBridge.holdPurpose }

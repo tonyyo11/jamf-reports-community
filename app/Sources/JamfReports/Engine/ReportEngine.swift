@@ -115,6 +115,10 @@ struct ReportEngine: Sendable {
         // Protect-only keeps the full workbook.
         let protectOnly = EnvironmentProfiles.isConfirmedProtectOnlyReport(
             config: config, workspace: workspaceName)
+        if let note = EnvironmentProfiles.reportRefusalNote(
+            config: config, workspace: workspaceName) {
+            onLine?(.init(timestamp: Date(), level: .warn, text: note))
+        }
 
         // PR-10 / threat-model T-11: strict-mode pre-flight. Abort before any
         // sheet writes if the workspace has tampered or corrupt-manifest
@@ -2420,6 +2424,11 @@ struct ReportEngine: Sendable {
     /// The Jamf Pro log of mass actions (jamf-cli 1.40.0+), read as counts. Opt-in, and it keeps the
     /// run's kind limit: `--all` walks a log that only grows.
     static let actionLogsKind = "action-logs"
+    /// The arguments one kind's read runs with, for the collect and for its timing: only the
+    /// action log depends on the run's time.
+    static func runArguments(kind: String, _ base: [String], now: Date) -> [String] {
+        kind == actionLogsKind ? actionLogsArguments(base, now: now) : base
+    }
     /// The action log walk bounded server-side: rows created since the day before the reduction's
     /// window opens, or not in a finished status, so a waiting action of any age is still read.
     /// `out=` lists the finished statuses the server accepts on every release (a filter naming
@@ -3182,8 +3191,7 @@ struct ReportEngine: Sendable {
                 guard let collected = try await Self.collectOneKind(
                     kind: kind,
                     profile: Self.platformOnlyKinds.contains(kind) ? platformProfile : profile,
-                    arguments: kind == Self.actionLogsKind
-                        ? Self.actionLogsArguments(args, now: collectStart) : args,
+                    arguments: Self.runArguments(kind: kind, args, now: collectStart),
                     supportsQuietFlags: supportsQuietFlags, bin: bin, bridge: bridge,
                     dataDir: dataDir, recordManifest: recordManifest,
                     keepAccountNames: keepAccountNames,
@@ -4947,6 +4955,10 @@ struct ReportEngine: Sendable {
             aiNarrative: aiNarrative, expandAll: false, locateJamfCLI: locateJamfCLI,
             now: now, onLine: onLine)
         let configProfile = workspace?.name ?? ""
+        if let note = EnvironmentProfiles.reportRefusalNote(
+            config: config, workspace: configProfile) {
+            onLine?(.init(timestamp: Date(), level: .warn, text: note))
+        }
         let written = try await report.generate(
             outputURL: outputURL, profileName: configProfile,
             sections: htmlSections(of: template, config: config, workspace: workspace)
