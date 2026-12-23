@@ -3021,10 +3021,16 @@ try await ReportEngine.inventoryCSV(
     /// Creates `profile`'s workspace on first use and records the profile in its
     /// config. Throws the reason the workspace can't be used, so callers need not
     /// guess one: a bare "not found" once hid a rejected profile name.
+    /// True when this call wrote the config.yaml: false for one that was there, or that a peer's
+    /// sync put there meanwhile, which is left as it is. `leavingExistingAsIs` also keeps this
+    /// call from recording the profile in a file that was already there (Config's reset, which
+    /// tells the user that such a file was kept).
+    @discardableResult
     func ensureWorkspace(
         profile: String,
         kind known: ProfilesConfigWriter.NewWorkspace? = nil,
         announcingLink: Bool = true,
+        leavingExistingAsIs: Bool = false,
         onLine: @Sendable @escaping (LogLine) -> Void,
         initialize: @Sendable (
             String, ProfilesConfigWriter.NewWorkspace, @Sendable @escaping (LogLine) -> Void
@@ -3033,7 +3039,7 @@ try await ReportEngine.inventoryCSV(
                 profile: profile, workspacesRoot: ProfileService.workspacesRoot(), kind: kind,
                 onLine: onLine)
         }
-    ) async throws {
+    ) async throws -> Bool {
         guard let workspace = ProfileService.workspaceURL(for: profile) else {
             onLine(Self.invalidProfileLine(profile))
             throw CLIBridgeError.invalidProfile(profile)
@@ -3050,6 +3056,7 @@ try await ReportEngine.inventoryCSV(
         let config = workspace.appendingPathComponent("config.yaml")
         // `isPresent`, not `fileExists`: a dangling link is a config.yaml, and writing a new one
         // would replace the link.
+        var wrote = false
         if !ConfigLoader.isPresent(config) {
             onLine(.init(timestamp: Date(), level: .info,
                          text: "[info] initializing workspace for \(profile)"))
@@ -3058,7 +3065,6 @@ try await ReportEngine.inventoryCSV(
             if let known { kind = known } else {
                 kind = await Task.detached { ProfilesConfigWriter.NewWorkspace.of(profile) }.value
             }
-            let wrote: Bool
             do {
                 wrote = try initialize(profile, kind, onLine)
             } catch {
@@ -3082,10 +3088,13 @@ try await ReportEngine.inventoryCSV(
                 onLine(.init(timestamp: Date(), level: .info,
                              text: "[info] config.yaml appeared while the workspace was set up; "
                                 + "left as it is"))
-                return
+                return false
             }
         }
-        try reconcileConfigProfile(config: config, profile: profile, onLine: onLine)
+        if wrote || !leavingExistingAsIs {
+            try reconcileConfigProfile(config: config, profile: profile, onLine: onLine)
+        }
+        return wrote
     }
 
     /// The one `[warn]` line of a run that writes through a linked folder

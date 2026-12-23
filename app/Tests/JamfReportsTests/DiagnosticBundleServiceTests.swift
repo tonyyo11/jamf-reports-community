@@ -871,6 +871,47 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertTrue(notes.joined().contains("may not be hidden"), "\(notes)")
     }
 
+    /// With the connections list unreadable, the IDs it would hide are not known, and the
+    /// manifest of a bundle made as Settings and the command line make it says so, in the one
+    /// note any unread file of names gives.
+    func testAnUnreadableConnectionsListIsNotedInTheManifest() throws {
+        let fm = FileManager.default
+        let root = try makeTempDir()
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        let store = ConnectionStore()
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? fm.removeItem(at: root)
+        }
+        XCTAssertTrue(store.url.path.hasPrefix(root.path), "never this Mac's own list")
+        let workspace = root.appendingPathComponent("unread", isDirectory: true)
+        for folder in [store.url.deletingLastPathComponent(), workspace] {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data("jamf_cli:\n  profile: unread\n".utf8)
+            .write(to: workspace.appendingPathComponent("config.yaml"))
+        // Damaged; there and not readable at all (a folder at its name, which root cannot read
+        // either); and a list of none.
+        let cases: [(text: String?, wanted: Int)] = [("{ not json", 1), (nil, 1), ("[]", 0)]
+        for (text, wanted) in cases {
+            try? fm.removeItem(at: store.url)
+            if let text { try Data(text.utf8).write(to: store.url) } else {
+                try fm.createDirectory(at: store.url, withIntermediateDirectories: false)
+            }
+            let zip = try DiagnosticBundleService.generate(profile: "unread")
+            let extracted = try makeTempDir()
+            defer { for url in [zip, extracted] { try? fm.removeItem(at: url) } }
+            try unzip(zip, into: extracted)
+            let data = try Data(contentsOf: extracted.appendingPathComponent("manifest.json"))
+            let manifest = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let notes = (manifest["notes"] as? [String]) ?? []
+            XCTAssertEqual(notes.count, wanted, "\(text ?? "a folder"): \(notes)")
+            XCTAssertEqual(
+                notes.filter { $0.contains("may not be hidden") }.count, wanted, "\(notes)")
+        }
+    }
+
     /// The logins `makeUndecodableLoginsWorkspace` names: connected, MDM slot and legacy.
     private static let undecodableLogins = [
         "Zenithapi", "Quasarshield", "Nimbusrisk", "Cobaltowner", "Vermilionschool", "Oldhollow",

@@ -225,6 +225,20 @@ final class ScheduleStoreTests: XCTestCase {
         XCTAssertEqual(try ScheduleStore(url: url).read(), [])
     }
 
+    /// A link to a file that is not there now (a volume not mounted) is a list nobody can read:
+    /// an empty one would unregister the background item, and a save would drop the link.
+    func testADanglingLinkIsUnreadNotEmptyAndStays() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        XCTAssertEqual(try ScheduleStore(url: url).read(), [], "no file is no schedules")
+        let target = dir.appendingPathComponent("elsewhere.json")
+        try FileManager.default.createSymbolicLink(at: url, withDestinationURL: target)
+        XCTAssertThrowsError(try ScheduleStore(url: url).read())
+        XCTAssertThrowsError(try ScheduleStore(url: url).remove(label: "none"))
+        XCTAssertEqual(
+            try FileManager.default.destinationOfSymbolicLink(atPath: url.path), target.path)
+    }
+
     private func brokenCopies(in dir: URL) throws -> [String] {
         try FileManager.default.contentsOfDirectory(atPath: dir.path)
             .filter { $0.hasPrefix("schedules.json.broken-") }

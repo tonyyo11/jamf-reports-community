@@ -1946,6 +1946,52 @@
         }
       }
     },
+    "%@ A config.yaml is there now, so your old one stays as %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Dort liegt jetzt eine config.yaml, daher bleibt Ihre alte als %2$@ erhalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ A config.yaml is there now, so your old one stays as %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Ahora hay un config.yaml ahí, así que el anterior se queda como %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Un config.yaml s’y trouve maintenant, votre ancien fichier reste donc sous le nom %2$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Ora lì c’è un config.yaml, quindi il vecchio resta come %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@現在その場所にはconfig.yamlがあるため、以前のファイルは%2$@として残されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Agora há um config.yaml ali, então o antigo fica como %2$@."
+          }
+        }
+      }
+    },
     "%@ A copy of config.yaml is in %@." : {
       "localizations" : {
         "de" : {
@@ -2712,48 +2758,88 @@
         }
       }
     },
-    "%@ Your old config.yaml was moved aside as %@; no replacement was written." : {
+    "%@ Your old config.yaml was moved aside as %@ and could not be put back." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Ihre alte config.yaml wurde als %@ beiseitegelegt; es wurde kein Ersatz geschrieben."
+            "value" : "%1$@ Ihre alte config.yaml wurde als %2$@ beiseitegelegt und konnte nicht zurückgelegt werden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ Your old config.yaml was moved aside as %2$@; no replacement was written."
+            "value" : "%1$@ Your old config.yaml was moved aside as %2$@ and could not be put back."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Su config.yaml anterior se ha movido aparte como %@; no se ha escrito ningún reemplazo."
+            "value" : "%1$@ Su config.yaml anterior se ha movido aparte como %2$@ y no se ha podido devolver a su sitio."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Votre ancien config.yaml a été déplacé sous le nom %@ ; aucun remplacement n’a été écrit."
+            "value" : "%1$@ Votre ancien config.yaml a été déplacé sous le nom %2$@ et n’a pas pu être remis en place."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Il vecchio config.yaml è stato spostato come %@; non è stato scritto alcun sostituto."
+            "value" : "%1$@ Il vecchio config.yaml è stato spostato come %2$@ e non è stato possibile rimetterlo al suo posto."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@以前のconfig.yamlは%@として別の場所に移動されました。置き換えは書き込まれていません。"
+            "value" : "%1$@以前のconfig.yamlは%2$@として別の場所に移動され、元に戻せませんでした。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Seu config.yaml antigo foi movido para %@; nenhum substituto foi gravado."
+            "value" : "%1$@ Seu config.yaml antigo foi movido para %2$@ e não foi possível colocá-lo de volta."
+          }
+        }
+      }
+    },
+    "%@ Your old config.yaml was put back." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Ihre alte config.yaml wurde zurückgelegt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Su config.yaml anterior se ha devuelto a su sitio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Votre ancien config.yaml a été remis en place."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Il vecchio config.yaml è stato rimesso al suo posto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@以前のconfig.yamlは元の場所に戻されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Seu config.yaml antigo foi colocado de volta."
           }
         }
       }
@@ -42782,6 +42868,86 @@
         }
       }
     },
+    "Another config.yaml was already in the workspace, so it was kept and no default was written." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Arbeitsbereich lag bereits eine andere config.yaml, daher wurde sie behalten und keine Standarddatei geschrieben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya había otro config.yaml en el espacio de trabajo, así que se conservó y no se escribió el predeterminado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre config.yaml se trouvait déjà dans l’espace de travail ; il a donc été conservé et aucun fichier par défaut n’a été écrit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nello spazio di lavoro c’era già un altro config.yaml, quindi è stato mantenuto e non è stato scritto quello predefinito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースに別のconfig.yamlがすでにあったため、それを残し、デフォルトは書き込みませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Já havia outro config.yaml no espaço de trabalho, então ele foi mantido e nenhum padrão foi gravado."
+          }
+        }
+      }
+    },
+    "Another config.yaml was already in the workspace, so it was kept and no default was written. Your old file is kept as %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Arbeitsbereich lag bereits eine andere config.yaml, daher wurde sie behalten und keine Standarddatei geschrieben. Ihre alte Datei bleibt als %@ erhalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya había otro config.yaml en el espacio de trabajo, así que se conservó y no se escribió el predeterminado. El archivo anterior se conserva como %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre config.yaml se trouvait déjà dans l’espace de travail ; il a donc été conservé et aucun fichier par défaut n’a été écrit. Votre ancien fichier est conservé sous %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nello spazio di lavoro c’era già un altro config.yaml, quindi è stato mantenuto e non è stato scritto quello predefinito. Il vecchio file è conservato come %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースに別のconfig.yamlがすでにあったため、それを残し、デフォルトは書き込みませんでした。以前のファイルは%@として残されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Já havia outro config.yaml no espaço de trabalho, então ele foi mantido e nenhum padrão foi gravado. O arquivo antigo foi mantido como %@."
+          }
+        }
+      }
+    },
     "Another line makes the same profile name. Pick another label." : {
       "localizations" : {
         "de" : {
@@ -63427,6 +63593,46 @@
         }
       }
     },
+    "Could not remove the demo schedules: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Demo-Zeitpläne konnten nicht entfernt werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido eliminar las programaciones de demo: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de supprimer les planifications de démo : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile rimuovere le pianificazioni demo: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デモのスケジュールを削除できませんでした: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível remover os agendamentos de demonstração: %@"
+          }
+        }
+      }
+    },
     "Could not render the chart for export." : {
       "localizations" : {
         "de" : {
@@ -63463,46 +63669,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível renderizar o gráfico para exportação."
-          }
-        }
-      }
-    },
-    "Could not reseed the default config — your old file is preserved as %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Standardkonfiguration konnte nicht neu angelegt werden — Ihre alte Datei bleibt als %@ erhalten."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido restablecer la configuración predeterminada: el archivo anterior se ha conservado como %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de réinitialiser la configuration par défaut — votre ancien fichier est conservé sous %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile ripristinare la configurazione predefinita: il vecchio file è stato conservato come %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デフォルト設定を再作成できませんでした。元のファイルは%@として保持されています。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível restaurar a configuração padrão — o arquivo antigo foi preservado como %@."
           }
         }
       }
@@ -63869,6 +64035,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível gravar %@: %@"
+          }
+        }
+      }
+    },
+    "Could not write the default config." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Standardkonfiguration konnte nicht geschrieben werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido escribir la configuración predeterminada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’écrire la configuration par défaut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile scrivere la configurazione predefinita."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デフォルト設定を書き込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível gravar a configuração padrão."
           }
         }
       }
@@ -168154,6 +168360,126 @@
         }
       }
     },
+    "The list of connections on this Mac could not be read and a copy of it could not be made, so it was not replaced. Check the free space and the folder permissions, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste der Verbindungen auf diesem Mac konnte nicht gelesen werden und eine Kopie davon konnte nicht erstellt werden, deshalb wurde sie nicht ersetzt. Prüfen Sie den freien Speicherplatz und die Ordnerberechtigungen und versuchen Sie es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la lista de conexiones de este Mac ni hacer una copia, así que no se reemplazó. Compruebe el espacio libre y los permisos de la carpeta e inténtelo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des connexions de ce Mac n’a pas pu être lue et une copie n’a pas pu en être faite ; elle n’a donc pas été remplacée. Vérifiez l’espace libre et les autorisations du dossier, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere l’elenco delle connessioni di questo Mac né farne una copia, quindi non è stato sostituito. Controllare lo spazio libero e i permessi della cartella, quindi riprovare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの接続リストを読み込めず、そのコピーも作成できなかったため、置き換えませんでした。空き容量とフォルダの権限を確認して、もう一度お試しください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a lista de conexões deste Mac nem fazer uma cópia dela, então ela não foi substituída. Verifique o espaço livre e as permissões da pasta e tente novamente."
+          }
+        }
+      }
+    },
+    "The list of connections on this Mac could not be read, so it was not changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste der Verbindungen auf diesem Mac konnte nicht gelesen werden und wurde daher nicht geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la lista de conexiones de este Mac, así que no se modificó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des connexions de ce Mac n’a pas pu être lue ; elle n’a donc pas été modifiée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere l’elenco delle connessioni di questo Mac, quindi non è stato modificato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの接続リストを読み込めなかったため、変更しませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a lista de conexões deste Mac, então ela não foi alterada."
+          }
+        }
+      }
+    },
+    "The list of connections on this Mac could not be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste der Verbindungen auf diesem Mac konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la lista de conexiones de este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des connexions de ce Mac n’a pas pu être lue."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere l’elenco delle connessioni di questo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの接続リストを読み込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a lista de conexões deste Mac."
+          }
+        }
+      }
+    },
     "The login keychain is locked" : {
       "localizations" : {
         "de" : {
@@ -172650,6 +172976,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este perfil é uma integração da Platform em nível de organização"
+          }
+        }
+      }
+    },
+    "This profile may already be part of a connection. Starting one begins a new list, and only once a copy of the old one is kept." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Profil gehört möglicherweise bereits zu einer Verbindung. Wenn Sie eine starten, wird eine neue Liste angelegt, aber erst, wenn eine Kopie der alten gesichert ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es posible que este perfil ya forme parte de una conexión. Al iniciar una se crea una lista nueva, y solo después de guardar una copia de la anterior."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce profil fait peut-être déjà partie d’une connexion. En démarrer une crée une nouvelle liste, et seulement une fois qu’une copie de l’ancienne est conservée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo profilo potrebbe già far parte di una connessione. Avviandone una si crea un nuovo elenco, ma solo dopo aver conservato una copia del vecchio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このプロファイルはすでに接続に含まれている可能性があります。接続を開始すると新しいリストを作成しますが、古いリストのコピーを保存できた場合に限ります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este perfil talvez já faça parte de uma conexão. Iniciar uma cria uma lista nova, e somente depois que uma cópia da antiga é guardada."
           }
         }
       }

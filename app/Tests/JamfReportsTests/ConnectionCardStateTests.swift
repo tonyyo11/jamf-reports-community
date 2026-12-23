@@ -20,22 +20,39 @@ final class ConnectionCardStateTests: XCTestCase {
     func testAMemberShowsItsConnectionWhateverItsAuthMethod() {
         XCTAssertEqual(
             ConnectionCardState.resolve(
-                profile: "acme-prod", authMethod: "oauth2", connections: [connection]),
+                profile: "acme-prod", authMethod: "oauth2", connections: [connection],
+                unreadable: false),
             .member(connection))
     }
 
     func testAPlatformProfileInNoConnectionOffersToStartOne() {
         XCTAssertEqual(
-            ConnectionCardState.resolve(profile: "solo", authMethod: "platform", connections: []),
+            ConnectionCardState.resolve(
+                profile: "solo", authMethod: "platform", connections: [], unreadable: false),
             .canStart)
+    }
+
+    /// The file is there and could not be read: the card says so, not "in no connection", and a
+    /// profile that uses no Platform API still has no card.
+    func testAnUnreadableListIsSaidOnThePlatformCardOnly() {
+        XCTAssertEqual(
+            ConnectionCardState.resolve(
+                profile: "solo", authMethod: "platform", connections: [], unreadable: true),
+            .unreadable)
+        XCTAssertEqual(
+            ConnectionCardState.resolve(
+                profile: "solo", authMethod: "oauth2", connections: [], unreadable: true),
+            .hidden)
     }
 
     func testAnOAuth2ProfileInNoConnectionShowsNoCard() {
         XCTAssertEqual(
-            ConnectionCardState.resolve(profile: "solo", authMethod: "oauth2", connections: []),
+            ConnectionCardState.resolve(
+                profile: "solo", authMethod: "oauth2", connections: [], unreadable: false),
             .hidden)
         XCTAssertEqual(
-            ConnectionCardState.resolve(profile: "solo", authMethod: "", connections: []),
+            ConnectionCardState.resolve(
+                profile: "solo", authMethod: "", connections: [], unreadable: false),
             .hidden)
     }
 

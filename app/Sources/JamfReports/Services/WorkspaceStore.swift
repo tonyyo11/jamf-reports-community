@@ -14,6 +14,9 @@ final class WorkspaceStore {
     /// This Mac's Platform API connections (`ConnectionStore`), loaded at launch and on every
     /// reload from disk. Demo mode never reads them; `activeConnections` is what screens use.
     private(set) var connections: [Connection] = []
+    /// The connections file is there and could not be read, so `connections` is empty because
+    /// nobody knows what is in it. Set wherever `connections` is.
+    private(set) var connectionsUnreadable = false
     @ObservationIgnored let connectionStore: ConnectionStore
     var schedules: [Schedule]
     /// Why the hand-built schedules are missing from `schedules` (`schedules.json` cannot be
@@ -450,10 +453,14 @@ final class WorkspaceStore {
 
     /// The connections screens group by: the demo's own in demo mode, else this Mac's store.
     var activeConnections: [Connection] { demoMode ? DemoData.connections : connections }
+    /// `connectionsUnreadable` for a screen: the demo's connections come from no file.
+    var activeConnectionsUnreadable: Bool { !demoMode && connectionsUnreadable }
 
     /// Re-reads this Mac's connections after the Connection card changed them.
     func reloadConnections() {
-        connections = demoMode ? [] : connectionStore.load()
+        let read = demoMode ? ([], false) : connectionStore.read()
+        connections = read.0
+        connectionsUnreadable = read.1
     }
 
     /// Workspaces for the sidebar menu, plus the active profile when it has no folder (right
@@ -620,7 +627,9 @@ final class WorkspaceStore {
         self.org = isDemo ? DemoData.org : Self.org(for: start)
         self.profile = isDemo ? DemoData.org.profile : (start?.name ?? DemoData.org.profile)
         self.profiles = isDemo ? DemoData.cliProfiles : realProfiles
-        self.connections = isDemo ? [] : connectionStore.load()
+        let storedConnections = isDemo ? ([], false) : connectionStore.read()
+        self.connections = storedConnections.0
+        self.connectionsUnreadable = storedConnections.1
         let list: (schedules: [Schedule], handBuiltUnreadable: String?) = isDemo
             ? (DemoData.scheduledRuns, nil)
             : Self.loadScheduleList(baseProfile: ManagedAutomation.managedBaseProfile(
@@ -798,7 +807,7 @@ final class WorkspaceStore {
             demoMode = false
             refreshToolStatus()
             profiles = real
-            connections = connectionStore.load()
+            reloadConnections()
             let list = Self.loadScheduleList(baseProfile: ManagedAutomation.managedBaseProfile(
                 profiles: real, policy: AutomationPolicy.current()))
             schedules = list.schedules
@@ -868,18 +877,16 @@ final class WorkspaceStore {
             // demo screens, and Config's Save reused the real YAML document.
             applyDemoConfig()
         } else {
-            let cleanupMessage = cleanupDemoProfileArtifacts()
+            let cleanup = cleanupDemoProfileArtifacts()
             // Back to the workspace open before the demo; the reload keeps it if it still exists.
             if let previous = profileBeforeDemo { profile = previous }
             profileBeforeDemo = nil
             reloadFromDisk()
-            if let cleanupMessage {
-                toast = Toast(message: cleanupMessage, style: .success)
-            }
+            if let cleanup { toast = cleanup }
         }
     }
 
-    private func cleanupDemoProfileArtifacts() -> String? {
+    private func cleanupDemoProfileArtifacts() -> Toast? {
         let demoProfile = DemoData.org.profile
         // A real jamf-cli profile can carry the demo's name. Its workspace and
         // schedules are the operator's, not what an older demo build left.
@@ -888,11 +895,24 @@ final class WorkspaceStore {
         // permanent, so data only a collect or backup writes keeps it too.
         guard !Self.workspaceHoldsCollectedData(profile: demoProfile) else { return nil }
         let store = ScheduleStore()
-        let all = store.loadOrEmpty()
+        let (all, unreadable) = store.loadWithReason()
         let kept = all.filter { $0.workspace != demoProfile }
-        let removedAgents = all.count - kept.count
+        var removedAgents = all.count - kept.count
+        // A list that cannot be read may still hold them.
+        var scheduleFailure = unreadable.map { L("Could not remove the demo schedules: \($0)") }
         if removedAgents > 0 {
-            try? store.save(kept)
+            do { try store.save(kept) } catch {
+                removedAgents = 0
+                scheduleFailure = L("Could not remove the demo schedules: \(error.localizedDescription)")
+            }
+        }
+        // A schedule list that kept the demo's entries is said beside whatever else happened.
+        func result(_ message: String?, failed: Bool = false) -> Toast? {
+            let parts = [message, scheduleFailure].compactMap { $0 }
+            guard !parts.isEmpty else { return nil }
+            return Toast(
+                message: parts.joined(separator: " "),
+                style: failed || scheduleFailure != nil ? .warning : .success)
         }
         do {
             let removedWorkspace = try ProfileService.removeLocalWorkspace(profile: demoProfile)
@@ -905,17 +925,20 @@ final class WorkspaceStore {
                     parts.append(removedAgents == 1
                         ? L("\(removedAgents) demo schedule") : L("\(removedAgents) demo schedules"))
                 }
-                return L("Removed demo \(Localization.joined(parts)).")
+                return result(L("Removed demo \(Localization.joined(parts))."))
             }
         } catch {
             if removedAgents > 0 {
-                return removedAgents == 1
+                return result(removedAgents == 1
                     ? L("Removed \(removedAgents) demo schedule, but could not remove workspace \(demoProfile): \(error.localizedDescription)")
-                    : L("Removed \(removedAgents) demo schedules, but could not remove workspace \(demoProfile): \(error.localizedDescription)")
+                    : L("Removed \(removedAgents) demo schedules, but could not remove workspace \(demoProfile): \(error.localizedDescription)"),
+                    failed: true)
             }
-            return L("Could not remove demo workspace \(demoProfile): \(error.localizedDescription)")
+            return result(
+                L("Could not remove demo workspace \(demoProfile): \(error.localizedDescription)"),
+                failed: true)
         }
-        return nil
+        return result(nil)
     }
 
     nonisolated static func liveJamfCLIProfileNames() -> Set<String> {
@@ -966,8 +989,16 @@ final class WorkspaceStore {
     /// bundled example — the "start from scratch" recovery for a config the
     /// engine cannot read (#181). The broken file is never deleted: it is kept
     /// beside the new one as `config.yaml.broken-<timestamp>` for diffing.
-    /// Returns a user-facing error message, or nil on success.
-    func restoreDefaultConfig() async -> String? {
+    /// When no default could be written the broken file goes back to `config.yaml`, unless
+    /// something is at that name by then. `reseed` writes the default and says whether it did
+    /// (false for a file another Mac put there first); a test passes one that fails. Returns a
+    /// user-facing error message, or nil when the workspace has a config.yaml again.
+    func restoreDefaultConfig(
+        reseed: @MainActor (_ profile: String) async throws -> Bool = {
+            try await CLIBridge().ensureWorkspace(
+                profile: $0, leavingExistingAsIs: true, onLine: CLIBridge.noOpOnLine)
+        }
+    ) async -> String? {
         guard !demoMode else { return nil }
         guard let workspaceURL = ProfileService.workspaceURL(for: profile) else {
             return L("Invalid profile name.")
@@ -980,6 +1011,7 @@ final class WorkspaceStore {
         // engine can't), so the result toast says what to rebuild.
         let priorSummary = clearedConfigSummary()
         var movedAside = false
+        let wrote: Bool
         do {
             // Before the file is moved: a workspaces folder that is a link is judged first.
             try ConfigService.rejectLinkedWorkspacesFolder(for: "restore default config")
@@ -990,22 +1022,27 @@ final class WorkspaceStore {
                 )
                 movedAside = true
             }
-            let exit = try await CLIBridge().initializeWorkspace(
-                profile: profile, onLine: CLIBridge.noOpOnLine
-            )
-            guard exit == 0, FileManager.default.fileExists(atPath: config.path) else {
-                return L("Could not reseed the default config — your old file is preserved as \(backupName).")
+            wrote = try await reseed(profile)
+            guard FileManager.default.fileExists(atPath: config.path) else {
+                return Self.resetFailed(
+                    L("Could not write the default config."), putBack: movedAside,
+                    config: config, backupName: backupName)
             }
         } catch {
-            // The rename may have already happened — never let the error hide
-            // that the user's config.yaml now lives under the backup name.
-            if movedAside {
-                return L("\(error.localizedDescription) Your old config.yaml was moved aside as \(backupName); no replacement was written.")
-            }
-            return error.localizedDescription
+            return Self.resetFailed(
+                error.localizedDescription, putBack: movedAside, config: config,
+                backupName: backupName)
         }
         configError = nil
         reloadFromDisk()
+        guard wrote else {
+            toast = Toast(
+                message: movedAside
+                    ? L("Another config.yaml was already in the workspace, so it was kept and no default was written. Your old file is kept as \(backupName).")
+                    : L("Another config.yaml was already in the workspace, so it was kept and no default was written."),
+                style: .warning)
+            return nil
+        }
         toast = Toast(
             message: priorSummary.isEmpty
                 ? L("Default config restored — old file kept as \(backupName)")
@@ -1013,6 +1050,29 @@ final class WorkspaceStore {
             style: .success
         )
         return nil
+    }
+
+    /// What a failed reset says. The user's file is put back under its own name only while that
+    /// name is free, in one step that never replaces what is there; the message always says where
+    /// the file is.
+    private static func resetFailed(
+        _ reason: String, putBack: Bool, config: URL, backupName: String
+    ) -> String {
+        guard putBack else { return reason }
+        let backup = config.deletingLastPathComponent().appendingPathComponent(backupName)
+        do {
+            try AtomicInstall.installExclusive(backup, at: config)
+            return L("\(reason) Your old config.yaml was put back.")
+        } catch let error as POSIXError where error.code == .EEXIST {
+            return L("\(reason) A config.yaml is there now, so your old one stays as \(backupName).")
+        } catch {
+            AppLogger.ui.error(
+                """
+                config reset: the old file could not be put back: \
+                \(error.englishDescription, privacy: .private)
+                """)
+            return L("\(reason) Your old config.yaml was moved aside as \(backupName) and could not be put back.")
+        }
     }
 
     /// Human-readable summary of the customizations the current config carries,
