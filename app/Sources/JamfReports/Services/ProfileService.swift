@@ -362,6 +362,20 @@ enum ProfileService {
                 profile.name, root: root, appSupport: appSupport, confirmedOnly: confirmedOnly)
     }
 
+    /// Why an all-profiles run leaves `profile` out, for its one `[info] skipping` line.
+    static func skippedReason(
+        _ profile: JamfCLIProfile, under root: URL? = nil, appSupport: URL = AppSupport.directory()
+    ) -> String {
+        if profile.status == .error { return profile.unusableReason ?? "not usable" }
+        guard neverAWorkspace(profile, under: root, appSupport: appSupport) else {
+            return "no workspace (add it from Data Sources)"
+        }
+        return neverAWorkspace(
+            profile, under: root, appSupport: appSupport, confirmedOnly: false)
+            ? "a Jamf Protect or Jamf Security Cloud login, not a workspace of its own"
+            : "its Jamf Protect login is not confirmed on this Mac (Config Doctor)"
+    }
+
     /// True when `name` has a workspace folder under `root` holding a `config.yaml`.
     static func hasWorkspace(_ name: String, under root: URL = workspacesRoot()) -> Bool {
         guard let id = WorkspaceID(name) else { return false }

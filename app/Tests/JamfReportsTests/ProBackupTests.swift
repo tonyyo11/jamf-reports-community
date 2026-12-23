@@ -544,6 +544,42 @@ final class ProBackupTests: XCTestCase {
         XCTAssertEqual(run.folder?.lastPathComponent, try kept.onlyBackup().lastPathComponent)
     }
 
+    /// A run that keeps nothing because a part waits for an answer exits 0, so nothing else tells
+    /// the webhook; the card names the part. A part the operator turned off is an answer, and a
+    /// run that keeps a folder is told by its Partial line.
+    func test_backupRun_saysWhichPartWasHeldBackWhenNothingWasKept() async throws {
+        let asking = try makeContext(config: shared)
+        let held = try await CLIBridge().backupRun(
+            profile: asking.profile, label: "scheduled-t", _testExecutable: asking.stub) { _ in }
+        let reason = try XCTUnwrap(held.nothingKeptReason)
+        XCTAssertTrue(reason.hasPrefix("the backup kept nothing. Jamf Pro: "), reason)
+        XCTAssertTrue(reason.contains("backup.pro_on_synced_storage"), reason)
+
+        let local = try makeContext(config: nil)
+        let kept = try await CLIBridge().backupRun(
+            profile: local.profile, label: "scheduled-t", _testExecutable: local.stub) { _ in }
+        XCTAssertNotNil(kept.folder)
+        XCTAssertNil(kept.nothingKeptReason)
+    }
+
+    func test_nothingKeptReason_countsOnlyPartsThatWaitForAnAnswer() {
+        func reason(_ pro: CLIBridge.ProSkip?, _ protect: BackupProductResult?) -> String? {
+            CLIBridge.nothingKeptReason(pro: pro, protect: protect)
+        }
+        let declined = CLIBridge.ProSkip(reason: "turned off", isPartial: false)
+        let asking = CLIBridge.ProSkip(reason: "needs a choice", isPartial: true)
+        let skipped = BackupProductResult(state: .skipped, reason: "not allowed here")
+        XCTAssertNil(reason(declined, nil))
+        XCTAssertNil(reason(declined, BackupProductResult(state: .partial, exitCode: 0)))
+        XCTAssertEqual(
+            reason(asking, nil), "the backup kept nothing. Jamf Pro: needs a choice")
+        XCTAssertEqual(
+            reason(asking, skipped),
+            "the backup kept nothing. Jamf Pro: needs a choice. Jamf Protect: not allowed here")
+        XCTAssertEqual(
+            reason(declined, skipped), "the backup kept nothing. Jamf Protect: not allowed here")
+    }
+
     /// A workspace on a local volume with no pin: the app cannot tell from config.yaml whether
     /// the folder is shared, so a file it cannot read holds the Jamf Pro part back, as it does on
     /// storage it recognizes. Reaches the backup and the Backups card, which both call

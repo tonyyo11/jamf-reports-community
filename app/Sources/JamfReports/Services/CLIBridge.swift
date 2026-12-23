@@ -2183,6 +2183,8 @@ try await ReportEngine.inventoryCSV(
         let folder: URL?
         /// jamf-cli could not open the login keychain, which its exit code does not say.
         var keychainLocked = false
+        /// For a run that kept no folder and did not fail: which parts wait for an answer.
+        var nothingKeptReason: String?
 
         /// Why the run failed, for its record: nil when the exit code says it all.
         var cause: RunFailureCause? {
@@ -2430,7 +2432,9 @@ try await ReportEngine.inventoryCSV(
                 noJamfPro: noJamfPro, proSkipIsPartial: proSkip?.isPartial == true,
                 protectSkipped: protectResult?.state == .skipped))
             await tightenOnSuccess(exit, profile: profile)
-            return BackupRun(exit: exit, folder: nil, keychainLocked: keychainLocked)
+            return BackupRun(
+                exit: exit, folder: nil, keychainLocked: keychainLocked,
+                nothingKeptReason: Self.nothingKeptReason(pro: proSkip, protect: protectResult))
         }
 
         // Rename temp dir to a timestamped final name.
@@ -2542,6 +2546,19 @@ try await ReportEngine.inventoryCSV(
         ))
         await tightenOnSuccess(exit, profile: profile)
         return BackupRun(exit: exit, folder: validatedFinal, keychainLocked: keychainLocked)
+    }
+
+    /// The failure card's sentence for a backup that kept nothing because a part waits for an
+    /// answer; nil when what was left out was a decision or there was nothing to keep.
+    nonisolated static func nothingKeptReason(
+        pro: ProSkip?, protect: BackupProductResult?
+    ) -> String? {
+        var parts: [String] = []
+        if let pro, pro.isPartial { parts.append("Jamf Pro: \(pro.reason)") }
+        if let protect, protect.state == .skipped {
+            parts.append("Jamf Protect: \(protect.reason ?? "skipped")")
+        }
+        return parts.isEmpty ? nil : (["the backup kept nothing"] + parts).joined(separator: ". ")
     }
 
     /// The line for a run that keeps no folder because Jamf Pro was left out and Protect left

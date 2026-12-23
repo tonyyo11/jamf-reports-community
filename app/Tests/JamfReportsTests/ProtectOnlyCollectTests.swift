@@ -716,6 +716,9 @@ final class ProtectOnlyCollectTests: XCTestCase {
         var login = JamfCLIProfile(name: planted, url: "", schedules: 0, status: .idle)
         login.product = .protect
         XCTAssertTrue(ProfileService.neverAWorkspace(login, under: root, appSupport: support))
+        XCTAssertEqual(
+            ProfileService.skippedReason(login, under: root, appSupport: support),
+            "its Jamf Protect login is not confirmed on this Mac (Config Doctor)")
         try SharedConfigPin.confirm(profile: planted, keys: [.protectProfile], appSupport: support)
         XCTAssertTrue(ProfileService.isProtectOnlyWorkspace(planted, root: root, appSupport: support))
 
@@ -724,6 +727,22 @@ final class ProtectOnlyCollectTests: XCTestCase {
         var created = JamfCLIProfile(name: "created", url: "", schedules: 0, status: .idle)
         created.product = .protect
         XCTAssertFalse(ProfileService.neverAWorkspace(created, under: root, appSupport: support))
+    }
+
+    /// An all-profiles run says why it leaves each profile out, a login that is no workspace too.
+    func testARunSaysWhyItLeavesAProfileOut() throws {
+        let root = try makeRoot()
+        let support = root.appendingPathComponent(".support", isDirectory: true)
+        func reason(_ status: JamfCLIProfile.Status, protect: Bool = false) -> String {
+            var profile = JamfCLIProfile(name: "acme", url: "", schedules: 0, status: status)
+            if protect { profile.product = .protect }
+            return ProfileService.skippedReason(profile, under: root, appSupport: support)
+        }
+        XCTAssertEqual(reason(.error), "not usable")
+        XCTAssertEqual(reason(.idle), "no workspace (add it from Data Sources)")
+        XCTAssertEqual(
+            reason(.idle, protect: true),
+            "a Jamf Protect or Jamf Security Cloud login, not a workspace of its own")
     }
 
     /// A listing keeps a workspace this Mac pinned as Protect-only when a peer adds a Jamf Pro
