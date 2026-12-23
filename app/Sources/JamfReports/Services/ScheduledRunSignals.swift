@@ -1017,8 +1017,9 @@ struct CLIRunSignals: Sendable {
     var startedAt: Date = Date()
 
     /// True only for `collect` — `generate` does not collect, so it never
-    /// evaluates alerts (mirrors the scheduled jamf-cli-only rule) — and for a collect only
-    /// when its summary is this run's own, the scheduled runs' question.
+    /// evaluates alerts (mirrors the scheduled jamf-cli-only rule) — and for a collect
+    /// unless its summary write failed with nothing of its own written, which leaves an
+    /// earlier run's file on disk (`evaluatesAlertsAfterRun`, the scheduled runs' question).
     var evaluatesAlerts: Bool {
         Self.evaluatesAlerts(for: kind)
             && ScheduledRunSignals.evaluatesAlertsAfterRun(mode: mode, honesty: honesty)

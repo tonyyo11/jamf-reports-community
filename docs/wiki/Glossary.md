@@ -364,8 +364,9 @@ due, catching up a missed fire on the next wake. Replaces the legacy per-schedul
 switch.*
 
 ### Binary missing
-A Mac that has never checked in and that Jamf lists as unmanaged or has never inventoried
-(an enrolled Mac, such as a "DEP - <serial>" record, with no Jamf binary). It is not stale and
+A Mac that has never checked in and that Jamf lists as unmanaged (on either the devices list or the
+compliance list) or has never inventoried (an enrolled Mac, such as a "DEP - <serial>" record, with
+no Jamf binary). A contact day on either list counts as a check-in. It is not stale and
 not a contact gap; Devices, Offline Outreach and the HTML report list it apart. *see also:
 Contact gap, Stale device.*
 
