@@ -47,11 +47,13 @@ func schoolPreviewWorkspace() -> WorkspaceStore {
     return workspace
 }
 
-/// A demo workspace whose hand-built schedule list could not be read: the managed schedules
-/// still list, and the screens say the rest are not listed instead of counting none.
+/// A workspace whose hand-built schedule list could not be read. The Schedules screen shows only
+/// with no managed policy, so nothing lists: the screens say the schedules are not listed instead
+/// of counting none.
 @MainActor
 func unreadableScheduleListPreviewWorkspace() -> WorkspaceStore {
     let workspace = WorkspaceStore(demoMode: true)
+    workspace.schedules = []
     workspace.handBuiltUnreadable = ScheduleStore.ReadFailure(failure: nil).errorDescription
     return workspace
 }

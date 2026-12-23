@@ -673,6 +673,29 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: url), Data("not json".utf8), "not moved aside")
     }
 
+    /// A list that is not valid data and a replacement the store refuses (over the limit): the
+    /// refusal leaves the file in place, so the apply still reads the list as unknown and keeps
+    /// the item. A file moved aside before the refusal reads as no schedules, and with no managed
+    /// policy the apply then unregisters the item.
+    func testARefusedWriteOverACorruptScheduleStoreLeavesTheItemRegistered() async throws {
+        let registrar = StubTickerRegistrar(status: .enabled)
+        let store = makeStore(registrar: registrar)
+        let url = ScheduleStore().url
+        try Data("not json".utf8).write(to: url)
+        let huge = try XCTUnwrap(ScheduleRecord(schedule: Schedule(
+            name: String(repeating: "x", count: ScheduleStore.readLimit), profile: "alpha",
+            schedule: "Daily 06:20", cadence: "daily", mode: .jamfCLIFull, next: "—", last: "—",
+            lastStatus: .ok, artifacts: [], enabled: true, tiers: [.refresh, .scan])))
+        XCTAssertThrowsError(try ScheduleStore().upsert(huge))
+        XCTAssertEqual(try Data(contentsOf: url), Data("not json".utf8), "still in place")
+        XCTAssertNil(ScheduleStore().readLogged(), "unknown, not an empty list")
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+        XCTAssertEqual(registrar.registerCalls, 0)
+    }
+
     /// What the screens read: the pass publishes why the list could not be read, and clears it
     /// once the file reads again.
     func testAHealthPassPublishesAndClearsWhyTheScheduleListCouldNotBeRead() async throws {

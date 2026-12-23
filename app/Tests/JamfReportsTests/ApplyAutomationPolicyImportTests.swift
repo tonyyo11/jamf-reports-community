@@ -158,6 +158,43 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
         XCTAssertFalse(AppSupport.defaults.bool(forKey: ScheduleImport.defaultsKey), "tries again")
     }
 
+    /// The import at launch has no screen: a list that was not valid data is copied aside by the
+    /// first write, and one `[warn]` line in the log names the copy.
+    func testAnImportOverAnInvalidStoreNamesTheCopyInOneWarning() throws {
+        try prepare()
+        let url = ScheduleStore().url
+        try Data("not json".utf8).write(to: url)
+        let lines = OSAllocatedUnfairLock(initialState: [String]())
+        let found = ["alpha", "beta"].map { profile in
+            Schedule(
+                name: "n", profile: profile, schedule: "Daily 06:00", cadence: "daily",
+                mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+                enabled: true,
+                launchAgentLabel: "\(LaunchAgentWriter.labelPrefix).\(profile).nightly")
+        }
+
+        WorkspaceStore.importLegacySchedulesIfNeeded(
+            installed: { (found, []) },
+            remove: { _ in
+                XCTFail("no managed plist to remove")
+                return .init(removed: [], rejected: [], archiveDir: nil, notifyLabels: [])
+            },
+            log: { line in lines.withLock { $0.append(line) } })
+
+        XCTAssertEqual(try ScheduleStore().read().count, 2)
+        let copies = try FileManager.default
+            .contentsOfDirectory(atPath: url.deletingLastPathComponent().path)
+            .filter { $0.hasPrefix("schedules.json.broken-") }
+        XCTAssertEqual(copies.count, 1)
+        let copy = url.deletingLastPathComponent()
+            .appendingPathComponent(try XCTUnwrap(copies.first))
+        XCTAssertEqual(try Data(contentsOf: copy), Data("not json".utf8))
+        let logged = lines.withLock { $0 }
+        XCTAssertEqual(logged.count, 1, "\(logged)")
+        XCTAssertTrue(logged.first?.hasPrefix("[warn] ") == true, "\(logged)")
+        XCTAssertTrue(logged.first?.contains(copy.lastPathComponent) == true, "\(logged)")
+    }
+
     /// L51: the import's removal of managed plists is one line with its counts.
     func testTheImportLogsWhatItRemovedAndKept() throws {
         try prepare()

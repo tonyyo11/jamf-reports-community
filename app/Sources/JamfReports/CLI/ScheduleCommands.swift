@@ -11,7 +11,14 @@ struct Schedules: AsyncParsableCommand {
         do { return try ScheduleStore().read() } catch { CLIRun.fail(error.englishDescription) }
     }
 
-    /// A write that set an unusable `schedules.json` aside says so, with the file's name.
+    /// A store write that fails stops the command with the error in English (and its domain and
+    /// code for Foundation's own, which the Mac's language words): the same line as a failed read.
+    /// The result is the copy of an invalid `schedules.json` the write made.
+    static func writing(_ write: () throws -> URL?) -> URL? {
+        do { return try write() } catch { CLIRun.fail(error.englishDescription) }
+    }
+
+    /// A write that copied an invalid `schedules.json` aside says so, with the copy's name.
     static func reportSetAside(_ aside: URL?) {
         guard let aside else { return }
         CLIRun.write("[warn] \(ScheduleStore.setAsideNotice(aside))\n", to: .standardError)
@@ -177,7 +184,7 @@ struct Schedules: AsyncParsableCommand {
                 // refusal is exit 1.
                 throw usage
             } catch { CLIRun.fail("\(error)") }
-            let aside = try ScheduleStore().upsert(record)
+            let aside = Schedules.writing { try ScheduleStore().upsert(record) }
             // The launch-time bootstrap ran before this record existed, so on
             // a zero-schedule host the ticker isn't registered yet; this call
             // is idempotent and picks it up now instead of the next launch.
@@ -204,7 +211,7 @@ struct Schedules: AsyncParsableCommand {
             guard Schedules.storedRecords().contains(where: { $0.label == label }) else {
                 CLIRun.fail("no schedule with label '\(label)'")
             }
-            let aside = try ScheduleStore().remove(label: label)
+            let aside = Schedules.writing { try ScheduleStore().remove(label: label) }
             print("removed \(label)")
             Schedules.reportSetAside(aside)
         }

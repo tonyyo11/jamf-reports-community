@@ -21,9 +21,7 @@ struct SchedulesView: View {
     @State private var newScheduleForm = ScheduleFormState()
     @State private var pendingDelete: Schedule? = nil
     @State private var showDeleteConfirm = false
-    @State private var writeError: String? = nil
-    @State private var showWriteError = false
-    @State private var setAsideNotice: String?
+    @State private var writeAlert = ScheduleWriteAlert()
     @State private var now = Date()
     private let countdownTick = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
@@ -149,11 +147,12 @@ struct SchedulesView: View {
         .searchable(text: $query, placement: .toolbar, prompt: "Filter by name, profile, cadence, or mode")
         .searchFocused($isSearchFocused)
         .onReceive(NotificationCenter.default.publisher(for: .focusSearch)) { _ in isSearchFocused = true }
-        .sheet(isPresented: $showNewSchedule) {
+        .sheet(isPresented: $showNewSchedule, onDismiss: { writeAlert.sheetClosed() }) {
             NewScheduleSheet(
                 form: $newScheduleForm,
                 profiles: workspace.profiles.map(\.name)
             ) { form in
+                writeAlert.sheetBeginsClosing()
                 showNewSchedule = false
                 Task { await saveSchedule(form) }
             } onCancel: {
@@ -170,14 +169,14 @@ struct SchedulesView: View {
             }
         }
         .alert(
-            setAsideNotice == nil ? L("Write Error") : L("Schedule list replaced"),
+            writeAlert.shown?.title ?? "",
             isPresented: Binding(
-                get: { showWriteError },
-                set: { showWriteError = $0; if !$0 { setAsideNotice = nil } })
+                get: { writeAlert.shown != nil },
+                set: { if !$0 { writeAlert.dismiss() } })
         ) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(setAsideNotice ?? writeError ?? L("Unknown error"))
+            Text(writeAlert.shown?.message ?? "")
         }
         .onReceive(countdownTick) { now = $0 }
     }
@@ -709,11 +708,12 @@ struct SchedulesView: View {
     private func toggleSchedule(_ schedule: Schedule) async {
         guard !workspace.demoMode else { return }
         guard var record = ScheduleRecord(schedule: schedule) else {
-            writeError = L("This schedule cannot be edited here."); showWriteError = true; return
+            writeAlert.raise(ScheduleWriteAlert.failure(L("This schedule cannot be edited here.")))
+            return
         }
         record.enabled.toggle()
         do { noteSetAside(try ScheduleStore().upsert(record)) } catch {
-            writeError = error.localizedDescription; showWriteError = true; return
+            writeAlert.raise(ScheduleWriteAlert.failure(error.localizedDescription)); return
         }
         workspace.reloadFromDisk()
     }
@@ -722,12 +722,12 @@ struct SchedulesView: View {
         guard !workspace.demoMode,
               let label = LaunchAgentWriter.label(for: schedule) else { return }
         guard !ManagedAutomation.owns(label) else {
-            writeError = L("\(schedule.name) is a managed automation agent — turn off Manage automation to remove it.")
-            showWriteError = true
+            writeAlert.raise(ScheduleWriteAlert.failure(
+                L("\(schedule.name) is a managed automation agent — turn off Manage automation to remove it.")))
             return
         }
         do { noteSetAside(try ScheduleStore().remove(label: label)) } catch {
-            writeError = error.localizedDescription; showWriteError = true; return
+            writeAlert.raise(ScheduleWriteAlert.failure(error.localizedDescription)); return
         }
         Task { await workspace.applyAutomationPolicy() }
     }
@@ -735,23 +735,23 @@ struct SchedulesView: View {
     private func saveSchedule(_ form: ScheduleFormState) async {
         guard !workspace.demoMode else { return }
         guard let record = ScheduleRecord(schedule: form.toSchedule()) else {
-            writeError = L("Schedule name or profile produces an invalid label.")
-            showWriteError = true
+            writeAlert.raise(ScheduleWriteAlert.failure(
+                L("Schedule name or profile produces an invalid label.")))
             return
         }
         do { noteSetAside(try ScheduleStore().upsert(record)) } catch {
-            writeError = L("Could not save schedule · \(error.localizedDescription)")
-            showWriteError = true
+            writeAlert.raise(ScheduleWriteAlert.failure(
+                L("Could not save schedule · \(error.localizedDescription)")))
             return
         }
         await workspace.applyAutomationPolicy()
     }
 
-    /// A write that had to set an unusable `schedules.json` aside says so, once it has saved.
+    /// A write that copied an invalid `schedules.json` aside says so, once it has saved. A save
+    /// from the New schedule sheet finishes while the sheet is closing: the alert waits for it.
     private func noteSetAside(_ aside: URL?) {
         guard let aside else { return }
-        setAsideNotice = ScheduleStore.setAsideNotice(aside)
-        showWriteError = true
+        writeAlert.raise(ScheduleWriteAlert.setAside(aside))
     }
 
     // MARK: - Helpers

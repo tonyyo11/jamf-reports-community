@@ -1,3 +1,5 @@
+import os
+import Synchronization
 import XCTest
 @testable import JamfReports
 
@@ -178,9 +180,9 @@ final class ScheduleStoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: url), before)
     }
 
-    /// A corrupt file is the operator's only copy: a writer moves it aside before the save
-    /// can replace it, and starts from empty. A merge's retarget leaves it alone and throws.
-    func testCorruptStoreIsMovedAsideBeforeTheNextSaveCanOverwriteIt() throws {
+    /// A corrupt file is the operator's only copy: a writer copies it aside before the save
+    /// replaces it, and starts from empty. A merge's retarget leaves it alone and throws.
+    func testCorruptStoreIsCopiedAsideBeforeTheNextSaveReplacesIt() throws {
         let dir = try tempDir()
         let url = dir.appendingPathComponent("schedules.json")
         try Data("not json".utf8).write(to: url)
@@ -195,7 +197,7 @@ final class ScheduleStoreTests: XCTestCase {
         let aside = try FileManager.default.contentsOfDirectory(atPath: dir.path)
             .filter { $0.hasPrefix("schedules.json.broken-") }
         XCTAssertEqual(aside.count, 1)
-        XCTAssertEqual(moved?.lastPathComponent, aside.first, "the write names the file it moved")
+        XCTAssertEqual(moved?.lastPathComponent, aside.first, "the write names the copy it made")
         let notice = ScheduleStore.setAsideNotice(try XCTUnwrap(moved))
         XCTAssertTrue(notice.contains(try XCTUnwrap(aside.first)), notice)
         XCTAssertFalse(notice.contains(dir.path), "the notice carries no folder")
@@ -213,7 +215,7 @@ final class ScheduleStoreTests: XCTestCase {
         XCTAssertNil(try store.remove(label: record.label))
     }
 
-    func testRemoveOnACorruptStoreNamesTheFileItMoved() throws {
+    func testRemoveOnACorruptStoreNamesTheCopyItMade() throws {
         let dir = try tempDir()
         let url = dir.appendingPathComponent("schedules.json")
         try Data("not json".utf8).write(to: url)
@@ -223,36 +225,188 @@ final class ScheduleStoreTests: XCTestCase {
         XCTAssertEqual(try ScheduleStore(url: url).read(), [])
     }
 
-    /// The caller of a write sees only its throw: when the save fails after the file was moved,
-    /// the error says where the old list is.
-    func testASaveThatFailsAfterASetAsideNamesTheFileItMoved() throws {
+    private func brokenCopies(in dir: URL) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: dir.path)
+            .filter { $0.hasPrefix("schedules.json.broken-") }
+    }
+
+    /// A refused save leaves the folder as it found it: the file under its own name, still read
+    /// as "cannot be read" (a missing file reads as an empty list, which an apply acts on), and
+    /// no copy made. A replacement over the limit is refused before anything is set aside.
+    func testAReplacementOverTheLimitIsRefusedBeforeAnythingIsSetAside() throws {
         let dir = try tempDir()
         let url = dir.appendingPathComponent("schedules.json")
         try Data("not json".utf8).write(to: url)
         let huge = try XCTUnwrap(ScheduleRecord(
             schedule: sample(name: String(repeating: "x", count: ScheduleStore.readLimit))))
 
-        XCTAssertThrowsError(try ScheduleStore(url: url).upsert(huge)) { error in
-            let failure = error as? ScheduleStore.SaveFailedAfterSetAside
-            XCTAssertEqual(failure?.underlying as? ScheduleStore.WriteFailure, .tooLarge)
-            let kept = failure?.setAside.lastPathComponent ?? ""
-            XCTAssertTrue(kept.hasPrefix("schedules.json.broken-"), kept)
-            XCTAssertEqual(
-                error.englishDescription,
-                "The schedule list is larger than the app reads, so it was not saved. "
-                    + "Remove schedules you do not use. "
-                    + "The old schedule list was not valid data; it is kept as \(kept).")
-            XCTAssertFalse(error.englishDescription.contains(dir.path), "no folder")
+        XCTAssertThrowsError(try ScheduleStore(url: url).upsert(huge)) {
+            XCTAssertEqual($0 as? ScheduleStore.WriteFailure, .tooLarge)
         }
-        let aside = try FileManager.default.contentsOfDirectory(atPath: dir.path)
-            .filter { $0.hasPrefix("schedules.json.broken-") }
-        XCTAssertEqual(aside.count, 1)
+        XCTAssertEqual(try Data(contentsOf: url), Data("not json".utf8), "still in place")
+        XCTAssertThrowsError(try ScheduleStore(url: url).read()) {
+            XCTAssertEqual(($0 as? ScheduleStore.ReadFailure)?.cause, .undecodable)
+        }
+        XCTAssertNil(ScheduleStore(url: url).readLogged(), "unknown, not an empty list")
+        XCTAssertEqual(try brokenCopies(in: dir), [], "nothing was set aside")
+    }
+
+    private struct DiskFull: Error {}
+
+    /// What the folder held at the moment the data write was attempted.
+    private final class FolderAtWrite: Sendable {
+        let copies = Mutex<[String]>([])
+    }
+
+    /// A save that fails after the file was copied aside (a full disk) leaves the old file where
+    /// it was and removes the copy: nothing the failure left behind can read as an empty store.
+    func testASaveThatFailsAfterTheCopyLeavesTheOldFileInPlaceAndNoCopy() throws {
+        let record = try XCTUnwrap(ScheduleRecord(schedule: sample()))
+        let writes: [(String, (ScheduleStore) throws -> URL?)] = [
+            ("upsert", { try $0.upsert(record) }),
+            ("remove", { try $0.remove(label: "none") }),
+        ]
+        for (name, write) in writes {
+            let dir = try tempDir()
+            let url = dir.appendingPathComponent("schedules.json")
+            try Data("not json".utf8).write(to: url)
+            let folder = FolderAtWrite()
+            let store = ScheduleStore(url: url, writeData: { _, _ in
+                folder.copies.withLock {
+                    $0 = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)
+                        .filter { $0.hasPrefix("schedules.json.broken-") }) ?? []
+                }
+                throw DiskFull()
+            })
+
+            XCTAssertThrowsError(try write(store), name) { XCTAssertTrue($0 is DiskFull, name) }
+            XCTAssertEqual(folder.copies.withLock { $0 }.count, 1, "\(name): copied first")
+            XCTAssertEqual(try Data(contentsOf: url), Data("not json".utf8), name)
+            XCTAssertNil(ScheduleStore(url: url).readLogged(), "\(name): unknown, not empty")
+            XCTAssertEqual(try brokenCopies(in: dir), [], "\(name): the copy is removed")
+        }
+    }
+
+    /// The copy is removed after a failed write only while the file still holds what was copied.
+    /// A write that replaced the file and then failed leaves the copy as the only record of it.
+    func testAWriteThatFailsAfterReplacingTheFileKeepsTheCopy() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        try Data("not json".utf8).write(to: url)
+        let store = ScheduleStore(url: url, writeData: { _, url in
+            try Data("replaced".utf8).write(to: url)
+            throw DiskFull()
+        })
+
+        XCTAssertThrowsError(try store.upsert(try XCTUnwrap(ScheduleRecord(schedule: sample()))))
+
+        let copies = try brokenCopies(in: dir)
+        XCTAssertEqual(copies.count, 1, "\(copies)")
         XCTAssertEqual(
-            try Data(contentsOf: dir.appendingPathComponent(try XCTUnwrap(aside.first))),
+            try Data(contentsOf: dir.appendingPathComponent(try XCTUnwrap(copies.first))),
             Data("not json".utf8))
     }
 
-    /// A refused save with nothing set aside throws the plain failure, not the wrapper.
+    /// What is copied aside is what the read judged invalid, held from that read: not whatever
+    /// the path holds a moment later.
+    func testTheReadThatJudgesAFileInvalidHoldsItsBytes() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        try Data("not json".utf8).write(to: url)
+
+        let start = try ScheduleStore(url: url).readForUpdate()
+
+        XCTAssertEqual(start.invalid?.bytes, Data("not json".utf8))
+    }
+
+    /// A copy that cannot be made (here a folder that takes no new file) refuses the save: the
+    /// file stays, nothing is written, and the failure names the copy, not an unreadable list.
+    func testACopyThatCannotBeMadeRefusesTheSaveAndNamesIt() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        try Data("not json".utf8).write(to: url)
+        let record = try XCTUnwrap(ScheduleRecord(schedule: sample()))
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: dir.path)
+        defer {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: dir.path)
+        }
+
+        XCTAssertThrowsError(try ScheduleStore(url: url).upsert(record)) {
+            XCTAssertEqual($0 as? ScheduleStore.WriteFailure, .copyFailed)
+        }
+        XCTAssertEqual(try Data(contentsOf: url), Data("not json".utf8), "left in place")
+        XCTAssertEqual(try brokenCopies(in: dir), [])
+    }
+
+    /// Two copies in one second do not collide: the stamp has one-second resolution, so the
+    /// second takes a number instead of failing the save.
+    func testACopyNamedLikeAnEarlierOneTakesANumber() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        try Data("not json".utf8).write(to: url)
+        let now = Date()
+        for date in [now, now.addingTimeInterval(1)] {
+            let taken = "schedules.json.broken-\(ScheduledRunRecorder.timestamp(from: date))"
+            try Data("older copy".utf8).write(to: dir.appendingPathComponent(taken))
+        }
+
+        let copy = try XCTUnwrap(ScheduleStore(url: url).upsert(
+            try XCTUnwrap(ScheduleRecord(schedule: sample()))))
+
+        XCTAssertTrue(copy.lastPathComponent.hasSuffix("-2"), copy.lastPathComponent)
+        XCTAssertEqual(try Data(contentsOf: copy), Data("not json".utf8))
+        let copies = try brokenCopies(in: dir)
+        XCTAssertEqual(copies.count, 3)
+        for earlier in copies where earlier != copy.lastPathComponent {
+            XCTAssertEqual(try Data(contentsOf: dir.appendingPathComponent(earlier)),
+                           Data("older copy".utf8), "an earlier copy is untouched")
+        }
+    }
+
+    /// Two writers judged the same invalid file: the second saves after the first made its
+    /// copy and before the first wrote. Each keeps a copy of its own, and each copy it names
+    /// is there.
+    func testTwoWritersOnOneInvalidFileEachKeepTheirOwnCopy() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        try Data("not json".utf8).write(to: url)
+        let record = try XCTUnwrap(ScheduleRecord(schedule: sample()))
+        let inner = OSAllocatedUnfairLock<URL?>(initialState: nil)
+        let outer = ScheduleStore(url: url, writeData: { data, url in
+            let copy = try ScheduleStore(url: url).upsert(record)
+            inner.withLock { $0 = copy }
+            try ScheduleStore.writeAtomically(data, to: url)
+        })
+
+        let first = try XCTUnwrap(outer.upsert(record))
+        let second = try XCTUnwrap(inner.withLock { $0 })
+
+        XCTAssertNotEqual(first.lastPathComponent, second.lastPathComponent)
+        for copy in [first, second] {
+            XCTAssertEqual(try Data(contentsOf: copy), Data("not json".utf8))
+        }
+        XCTAssertEqual(try brokenCopies(in: dir).count, 2)
+    }
+
+    /// The list is written when the permissions step runs: a failure there is logged and the
+    /// save stands, with the copy the caller must tell the user about.
+    func testAPermissionsStepThatFailsAfterTheWriteDoesNotFailTheSave() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        try Data("not json".utf8).write(to: url)
+        // A write that leaves no file at `url`, so the step that follows it cannot find one.
+        let store = ScheduleStore(url: url, writeData: { _, url in
+            try FileManager.default.removeItem(at: url)
+        })
+
+        let copy = try XCTUnwrap(try store.upsert(
+            try XCTUnwrap(ScheduleRecord(schedule: sample()))))
+
+        XCTAssertEqual(try Data(contentsOf: copy), Data("not json".utf8), "the copy is kept")
+    }
+
+    /// A refused save with nothing to copy aside throws the plain failure.
     func testASaveThatFailsOnAReadableStoreThrowsThePlainFailure() throws {
         let store = ScheduleStore(url: try tempDir().appendingPathComponent("schedules.json"))
         let huge = try XCTUnwrap(ScheduleRecord(

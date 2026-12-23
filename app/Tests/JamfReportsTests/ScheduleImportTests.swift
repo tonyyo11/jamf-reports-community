@@ -114,24 +114,30 @@ final class ScheduleImportTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: store.url), before)
     }
 
-    /// With nothing to import the store is not read for update: that read sets a corrupt file
-    /// aside, and the registration step after the import would then find no file and unregister
-    /// the background item.
-    func testRunIfNeededLeavesACorruptStoreWhereItIsWhenThereIsNothingToImport() throws {
+    /// With nothing to import the store is not read at all: a store that cannot be read (here
+    /// a folder at its name) would otherwise count as a failed import and the next launch would
+    /// try again for nothing, and a store that is not valid data is left as it is.
+    func testRunIfNeededDoesNotReadTheStoreWhenThereIsNothingToImport() throws {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
-        let store = ScheduleStore(url: dir.appendingPathComponent("schedules.json"))
-        try Data("not json".utf8).write(to: store.url)
+        let url = dir.appendingPathComponent("schedules.json")
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         let defaults = InMemoryDefaults(suiteName: "ScheduleImportTests-\(UUID().uuidString)")!
 
         _ = ScheduleImport.runIfNeeded(
-            store: store, defaults: defaults, installed: { ([], []) })
-
-        XCTAssertEqual(try Data(contentsOf: store.url), Data("not json".utf8), "not moved aside")
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 1)
+            store: ScheduleStore(url: url), defaults: defaults, installed: { ([], []) })
         XCTAssertTrue(defaults.bool(forKey: ScheduleImport.defaultsKey), "nothing left to retry")
+
+        try FileManager.default.removeItem(at: url)
+        try Data("not json".utf8).write(to: url)
+        _ = ScheduleImport.runIfNeeded(
+            store: ScheduleStore(url: url), defaults: InMemoryDefaults(
+                suiteName: "ScheduleImportTests-\(UUID().uuidString)")!,
+            installed: { ([], []) })
+        XCTAssertEqual(try Data(contentsOf: url), Data("not json".utf8), "not copied or replaced")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 1)
     }
 
     func testRunIfNeededNeverOverwritesAnExistingRecord() throws {

@@ -17,8 +17,6 @@ final class CardSaveFailureScanTests: XCTestCase {
             "A sheet over one connection; closing it drops the message.",
         "PresentView+Steps.swift:saveError":
             "A PNG export of one chart, not a config save; the chart is its own view.",
-        "SchedulesView.swift:writeError":
-            "The text of a modal alert shown the moment it is set (`showWriteError`).",
         "SettingsView.swift:aiSaveMessage":
             "`loadAIConfig` clears it, and runs on every profile or demo change.",
         "AddSheet.swift:errorText": "A sheet over one add flow; closing it drops the message.",
