@@ -542,7 +542,7 @@ struct SchedulesView: View {
                     }
                     .help(Text(verbatim: "\(s.name) · \(s.plainLanguageSummary())"))
                 }
-                .width(min: 160, ideal: 180)
+                .width(min: Self.scheduleColumn, ideal: Self.scheduleColumn)
 
                 // Ten columns ran past the card and put the row's menu out of reach. The cadence
                 // is in the schedule's summary line; mode sits under the profile and the last
@@ -554,7 +554,7 @@ struct SchedulesView: View {
                         Pill(text: s.mode.rawValue, tone: .muted).truncatingWithHelp()
                     }
                 }
-                .width(min: 124, ideal: 124)
+                .width(min: Self.profileColumn, ideal: Self.profileColumn)
                 TableColumn("Next Run", sortUsing: token(.nextRun)) { s in
                     Mono(text: s.next, color: s.enabled ? Theme.Colors.goldBright : Theme.Text.tertiary(contrast))
                         .spokenDash(s.next)
@@ -612,7 +612,7 @@ struct SchedulesView: View {
             }
             .pageTableHeight(
                 rows: filteredSchedules.count, rowHeight: PageTableMetrics.scheduleRowHeight,
-                columns: [44, 180, 124, nextRun.ideal, lastRun, outputs.ideal, 28])
+                columns: Self.columnIdeals())
             .scrollContentBackground(.hidden)
         }
     }
@@ -770,6 +770,18 @@ struct SchedulesView: View {
         case .inProgress:
             Pill(text: L("IN PROGRESS"), tone: .muted, icon: "arrow.triangle.2.circlepath")
         }
+    }
+
+    /// The two columns that gave up width to the run dates: long names cut with a tooltip.
+    static let scheduleColumn: CGFloat = 150
+    static let profileColumn: CGFloat = 112
+
+    /// What each column asks for, in table order.
+    static func columnIdeals() -> [CGFloat] {
+        [
+            44, scheduleColumn, profileColumn, nextRunWidth().ideal, lastRunWidth(),
+            PageTableMetrics.headerFit(L("Outputs"), min: 74, ideal: 74, sortable: true).ideal, 28,
+        ]
     }
 
     /// The Next Run column: its date in every region, or its title.

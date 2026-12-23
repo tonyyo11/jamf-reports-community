@@ -32,6 +32,14 @@ final class DateColumnWidthTests: XCTestCase {
             SchedulesView.lastRunWidth(), FileDisplay.shortDateColumnWidth)
     }
 
+    /// A table scrolls sideways, its row menu out of sight, when its columns ask for more than
+    /// its card: here an 1100 pt window less the sidebar and the page padding.
+    func testTheScheduleTableFitsAnElevenHundredPointWindow() {
+        let card = 1100 - Theme.Metrics.sidebarWidthExpanded - 2 * Theme.Metrics.pagePadH
+        XCTAssertLessThanOrEqual(
+            PageTableMetrics.columnsWidth(SchedulesView.columnIdeals()), card)
+    }
+
     /// The Sources file list shows the numeric day in its 110 pt column.
     func testEveryRegionsDayFitsTheSourcesColumn() throws {
         let font = try mono(size: 11.5)
