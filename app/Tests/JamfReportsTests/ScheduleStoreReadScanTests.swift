@@ -63,13 +63,14 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         "Views/AutomationView.swift": 1,
     ]
 
-    /// A writer that moved an unusable file aside returns it, and a caller that talks to the user
-    /// says so. A bare `try ...upsert(` or `.remove(label:` in `Sources` drops that: bind the
-    /// result (`let aside = try ...`, `noteSetAside(try ...)` on the Schedules screen, or `_ =`
-    /// with a reason where there is no screen to tell).
+    /// A writer that copied an invalid file aside returns the copy, and a caller that talks to the
+    /// user says so. A bare `try ...upsert(` or `.remove(label:` in `Sources` drops that: bind the
+    /// result (`let aside = try ...`, `Schedules.writing { try ... }` in the CLI, a
+    /// `ScheduleWriteAlert` raise on the Schedules screen, or `_ =` with a reason where there is
+    /// no screen to tell).
     private static let bareWrites = try! NSRegularExpression(
-        pattern: #"(?<!= )(?<!noteSetAside\()try[?!]? "#
-            + #"(ScheduleStore\([^)]*\)|store)\.(upsert|remove)\("#)
+        pattern: #"(?<!= )(?<!= Schedules\.writing \{ )(?<!noteSetAside\()try[?!]? "#
+            + #"(ScheduleStore\([^)]*\)|(?:self\.)?(?:scheduleStore|store))\.(upsert|remove)\("#)
 
     func testTheScanSeesABareWriteAndNotABoundOne() {
         func hits(_ line: String) -> Int {
@@ -83,6 +84,17 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         XCTAssertEqual(hits("let aside = try ScheduleStore().upsert(record)"), 0)
         XCTAssertEqual(hits("_ = try store.upsert(record)"), 0)
         XCTAssertEqual(hits("do { noteSetAside(try ScheduleStore().upsert(record)) } catch {"), 0)
+        XCTAssertEqual(
+            hits("let aside = Schedules.writing { try ScheduleStore().upsert(record) }"), 0)
+        // The helper carries the result out; a call that drops it drops the copy, as a bare try
+        // does.
+        XCTAssertEqual(hits("Schedules.writing { try ScheduleStore().upsert(record) }"), 1)
+        XCTAssertEqual(
+            hits("    _ = Schedules.writing { try ScheduleStore().remove(label: l) }"), 0)
+        // The other names a store is held under.
+        XCTAssertEqual(hits("try self.store.upsert(record)"), 1)
+        XCTAssertEqual(hits("try scheduleStore.remove(label: label)"), 1)
+        XCTAssertEqual(hits("let aside = try self.store.upsert(record)"), 0)
     }
 
     func testNoWriterInSourcesDropsTheSetAsideFile() throws {

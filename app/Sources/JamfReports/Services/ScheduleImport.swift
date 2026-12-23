@@ -73,8 +73,7 @@ enum ScheduleImport {
         var result = plan(installed: found.schedules, unparseable: found.unparseable)
         // A store that cannot be read is not an empty one: nothing is written, and the flag
         // stays unset so the next launch retries.
-        // With nothing to import the store is not touched: `readForUpdate` sets a corrupt file
-        // aside, and the registration step that follows would find no file and unregister.
+        // With nothing to import there is nothing to compare, so the store is not read.
         var existing: Set<String>? = []
         if !result.imported.isEmpty {
             do {
@@ -88,8 +87,8 @@ enum ScheduleImport {
         var failed = existing == nil
         for record in result.imported where existing?.contains(record.label) == false {
             do {
-                // Any file set aside was moved by the `readForUpdate` above and is logged there; an
-                // import at launch has no screen to say it.
+                // A copy of an invalid file made by the first write is logged there; an import at
+                // launch has no screen to say it.
                 _ = try store.upsert(record)
                 result.written += 1
             } catch {

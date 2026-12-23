@@ -81,8 +81,9 @@ struct ScheduleRecord: Codable, Sendable, Equatable {
     }
 }
 
-/// JSON file of `ScheduleRecord`s. Writes are atomic and 0o600. Every method re-reads the file,
-/// so two processes (GUI + tick) never overwrite each other's edits with a stale copy.
+/// JSON file of `ScheduleRecord`s. Writes are atomic and 0o600. `upsert` and `remove` re-read the
+/// file just before they write, so a stale copy does not replace a newer file; they take no lock,
+/// so two processes writing at the same moment (the app and `schedules add`) can lose a record.
 ///
 /// A file that is there and cannot be read is not an empty store. What acts on "nothing is
 /// scheduled" (unregistering the background item, a write that would replace the file, a merge
@@ -125,32 +126,45 @@ struct ScheduleStore: Sendable {
     /// then calls unreadable and every hand-built schedule would stop.
     enum WriteFailure: LocalizedError, Equatable {
         case tooLarge
+        /// The invalid file could not be copied aside, so the list was not replaced.
+        case copyFailed
 
         var errorDescription: String? {
-            L("""
-                The schedule list is larger than the app reads, so it was not saved. \
-                Remove schedules you do not use.
-                """)
-        }
-    }
-
-    /// A write that set a file aside and then could not save: the old list is in that file, and the
-    /// caller sees only this throw, so the text says where it is.
-    struct SaveFailedAfterSetAside: LocalizedError {
-        let setAside: URL
-        let underlying: Error
-
-        var errorDescription: String? {
-            L("\(underlying.localizedDescription) \(ScheduleStore.keptAsNotice(setAside))")
+            switch self {
+            case .tooLarge:
+                L("""
+                    The schedule list is larger than the app reads, so it was not saved. \
+                    Remove schedules you do not use.
+                    """)
+            case .copyFailed:
+                L("""
+                    schedules.json is not valid schedule data and a copy of it could not be made, \
+                    so it was not replaced. Check the free space and the folder permissions, \
+                    then try again.
+                    """)
+            }
         }
     }
 
     static var defaultURL: URL { AppSupport.directory().appendingPathComponent("schedules.json") }
     let url: URL
+    /// How the encoded list reaches the file: a test replaces it to fail a save the way a full
+    /// disk does, after everything before the write has happened.
+    let writeData: @Sendable (Data, URL) throws -> Void
 
-    init(url: URL = ScheduleStore.defaultURL) { self.url = url }
+    init(
+        url: URL = ScheduleStore.defaultURL,
+        writeData: @escaping @Sendable (Data, URL) throws -> Void = ScheduleStore.writeAtomically
+    ) {
+        self.url = url
+        self.writeData = writeData
+    }
 
-    /// `[]` only when there is no file. Never moves the file: that is for a writer.
+    static func writeAtomically(_ data: Data, to url: URL) throws {
+        try data.write(to: url, options: .atomic)
+    }
+
+    /// `[]` only when there is no file. Never changes the file: a copy aside is for a writer.
     func read() throws -> [ScheduleRecord] {
         let data: Data
         do {
@@ -189,23 +203,15 @@ struct ScheduleStore: Sendable {
     /// What a screen shows. Not for a decision: an unreadable store lists nothing here.
     func loadOrEmpty() -> [ScheduleRecord] { readLogged() ?? [] }
 
-    /// What a write starts from. A file that reads but is not valid schedule data is moved to
-    /// `schedules.json.broken-<stamp>` first, since the save would replace it, and the write
-    /// starts empty; `setAside` names that file, for the caller to tell the user. One that cannot
-    /// be read, or cannot be moved, throws: a save never replaces a file nobody saw.
-    func readForUpdate() throws -> (records: [ScheduleRecord], setAside: URL?) {
+    /// What a write starts from. A file that reads but is not valid schedule data starts the
+    /// write from an empty list, and `invalid` holds why: `commit` copies that file aside once
+    /// the new list is known to be savable. One that cannot be read throws, since a save never
+    /// replaces a file nobody saw. Changes nothing on disk.
+    func readForUpdate() throws -> (records: [ScheduleRecord], invalid: ReadFailure?) {
         do {
             return (try read(), nil)
         } catch let failure as ReadFailure {
-            if failure.cause == .undecodable, let aside = setAsideCorruptFile() {
-                AppLogger.schedule.error(
-                    """
-                    schedules.json is not valid schedule data — moved to \
-                    \(aside.lastPathComponent, privacy: .private)
-                    """
-                )
-                return ([], aside)
-            }
+            if failure.cause == .undecodable { return ([], failure) }
             // The reason is fixed words with no path, so it is safe to show in the log.
             AppLogger.schedule.error(
                 "schedule write refused: \(failure.reason, privacy: .public)")
@@ -213,59 +219,92 @@ struct ScheduleStore: Sendable {
         }
     }
 
-    private func setAsideCorruptFile() -> URL? {
-        let stamp = ScheduledRunRecorder.timestamp(from: Date())
-        let aside = url.appendingPathExtension("broken-\(stamp)")
-        do {
-            try FileManager.default.moveItem(at: url, to: aside)
-            return aside
-        } catch {
-            return nil
-        }
-    }
+    func save(_ records: [ScheduleRecord]) throws { _ = try commit(records, replacing: nil) }
 
-    func save(_ records: [ScheduleRecord]) throws {
+    /// Writes `records`. Every check that can refuse them (the encoding, the size against
+    /// `readLimit`) runs before anything is touched. A file that is not valid schedule data is
+    /// then COPIED to `schedules.json.broken-<stamp>`, never moved: a save that fails leaves the
+    /// old file where it was, and the list still reads as unknown, which keeps the background
+    /// item. A failed write removes the copy, so a failure leaves nothing behind; a copy that
+    /// cannot be made refuses the write. Once the list is written the save has happened: a
+    /// permissions step that fails after it is logged, since "could not save" would be untrue
+    /// and the copy is then the only record of the old file. Returns the copy, for the caller to
+    /// tell the user.
+    private func commit(
+        _ records: [ScheduleRecord], replacing invalid: ReadFailure?
+    ) throws -> URL? {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(records)
         guard data.count <= Self.readLimit else { throw WriteFailure.tooLarge }
-        try data.write(to: url, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        let copy = try invalid == nil ? nil : copyAside()
+        do {
+            try writeData(data, url)
+        } catch {
+            if let copy { try? FileManager.default.removeItem(at: copy) }
+            throw error
+        }
+        if let copy {
+            AppLogger.schedule.error(
+                """
+                schedules.json is not valid schedule data — copied to \
+                \(copy.lastPathComponent, privacy: .private)
+                """
+            )
+        }
+        do {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o600], ofItemAtPath: url.path)
+        } catch {
+            AppLogger.schedule.error(
+                """
+                schedules.json was saved; its permissions could not be set: \
+                \(error.englishDescription, privacy: .private)
+                """)
+        }
+        return copy
     }
 
-    /// Writes `record`. The result is the file the write set aside (see `readForUpdate`): a
-    /// caller that talks to the user says so with `setAsideNotice`. The compiler warns on a
-    /// dropped result, and `ScheduleStoreReadScanTests` fails on a bare call in `Sources`.
+    /// A copy that cannot be made refuses the write: the file is the operator's only copy of the
+    /// list. The name is unique (a second copy in the same second takes a number), so what is
+    /// removed after a failed copy is only what this call began.
+    private func copyAside() throws -> URL {
+        let stamp = ScheduledRunRecorder.timestamp(from: Date())
+        var copy = url.appendingPathExtension("broken-\(stamp)")
+        var number = 2
+        while FileManager.default.fileExists(atPath: copy.path) {
+            copy = url.appendingPathExtension("broken-\(stamp)-\(number)")
+            number += 1
+        }
+        do {
+            try FileManager.default.copyItem(at: url, to: copy)
+        } catch {
+            try? FileManager.default.removeItem(at: copy)
+            AppLogger.schedule.error(
+                "schedule write refused: the invalid schedules.json could not be copied aside")
+            throw WriteFailure.copyFailed
+        }
+        return copy
+    }
+
+    /// Writes `record`. The result is the copy of an invalid file the write made (see
+    /// `commit`): a caller that talks to the user says so with `setAsideNotice`. The compiler
+    /// warns on a dropped result, and `ScheduleStoreReadScanTests` fails on a bare call in
+    /// `Sources`.
     func upsert(_ record: ScheduleRecord) throws -> URL? {
         let start = try readForUpdate()
         var records = start.records.filter { $0.label != record.label }
         records.append(record)
-        try save(records.sorted { $0.label < $1.label }, setAside: start.setAside)
-        return start.setAside
+        return try commit(records.sorted { $0.label < $1.label }, replacing: start.invalid)
     }
 
     /// Removes `label`; the result is as for `upsert`.
     func remove(label: String) throws -> URL? {
         let start = try readForUpdate()
-        try save(start.records.filter { $0.label != label }, setAside: start.setAside)
-        return start.setAside
+        return try commit(start.records.filter { $0.label != label }, replacing: start.invalid)
     }
 
-    /// `save` for a write that began with `readForUpdate`: a failure after a file was set aside
-    /// says where the old list is.
-    private func save(_ records: [ScheduleRecord], setAside: URL?) throws {
-        do { try save(records) } catch {
-            guard let setAside else { throw error }
-            throw SaveFailedAfterSetAside(setAside: setAside, underlying: error)
-        }
-    }
-
-    /// What a failed save adds when it left an unusable file set aside. No folder.
-    static func keptAsNotice(_ aside: URL) -> String {
-        L("The old schedule list was not valid data; it is kept as \(aside.lastPathComponent).")
-    }
-
-    /// What a write that set the file aside tells the user. The name carries no folder.
+    /// What a write that copied the file aside tells the user. The name carries no folder.
     static func setAsideNotice(_ aside: URL) -> String {
         L("""
             The schedule list was not valid data, so it was kept as \(aside.lastPathComponent) \

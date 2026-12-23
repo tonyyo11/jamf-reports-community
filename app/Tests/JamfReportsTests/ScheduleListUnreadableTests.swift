@@ -93,6 +93,11 @@ final class ScheduleListUnreadableTests: XCTestCase {
     func testTheProfilePillsLeaveTheCountOutWhenTheListIsUnknown() {
         XCTAssertEqual(SchedulesView.allPillText(count: 2, handBuiltUnreadable: true), "All")
         XCTAssertEqual(SchedulesView.allPillText(count: 3, handBuiltUnreadable: false), "All · 3")
+        // The real screen is empty: it shows only with no managed policy, so no schedule lists.
+        XCTAssertEqual(SchedulesView.allPillText(count: 0, handBuiltUnreadable: true), "All")
+        XCTAssertEqual(
+            SchedulesView.profilePillText(name: "alpha", count: 0, handBuiltUnreadable: true),
+            "alpha")
         XCTAssertEqual(
             SchedulesView.profilePillText(name: "alpha", count: 2, handBuiltUnreadable: true),
             "alpha")
@@ -113,6 +118,11 @@ final class ScheduleListUnreadableTests: XCTestCase {
         XCTAssertEqual(
             SchedulesView.filterLabel(name: "alpha", count: 2, handBuiltUnreadable: false),
             "Filter by alpha, 2 schedules")
+        XCTAssertEqual(
+            SchedulesView.showAllLabel(count: 0, handBuiltUnreadable: true), "Show all profiles")
+        XCTAssertEqual(
+            SchedulesView.filterLabel(name: "alpha", count: 0, handBuiltUnreadable: true),
+            "Filter by alpha")
     }
 
     func testNextUpDoesNotSayNoneAreEnabledWhenItCannotRead() {
