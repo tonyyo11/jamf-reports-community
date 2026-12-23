@@ -228,6 +228,7 @@ struct ReportEngine: Sendable {
         CoreDashboard.writeCoverManifest(in: workbook, extra: Dictionary(
             (config.customEas ?? []).map { ($0.name, "Custom extension attribute: \($0.column)") },
             uniquingKeysWith: { first, _ in first }))
+        workbook.noteLeftOut(coreFailures)
         if let logo = ReportLogo.load(from: config, profile: workspaceName) {
             workbook.firstSheet?.insertLogo(data: logo, filename: "logo.png")
         }
@@ -5643,6 +5644,7 @@ struct ReportEngine: Sendable {
         reportSizeRefusals(artifact: "tabs", onLine: onLine)
 
         try workbook.arrange(by: sheets, leavingOut: schoolFailures)
+        workbook.noteLeftOut(schoolFailures)
         try workbook.write(to: outputURL)
         let folder = writeCSVFolder(
             of: workbook, besideWorkbook: outputURL, requested: csvFolder, config: config,

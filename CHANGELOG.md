@@ -1138,6 +1138,7 @@ files another Mac writes into a shared workspace.
 
 ### Changed
 
+- **Workbook layout, for anything that reads the workbooks automatically.** When a sheet could not be built and was left out, the Cover now says so in one new row below its list of tabs: "Not in this workbook: Patch Failures (could not be built in this run; the run log says why)". The Jamf School workbook has the row below the School Overview table. A workbook with every sheet has no such row, and no tab, column or other row moves.
 - Workbook charts have larger text, an axis title (Macs or percent of Macs), whole-number or
   0–100% axes and one label per day. The OS chart is now "macOS Adoption by Major Version": each
   bar is named from the SOFA feed ("macOS Tahoe 26"), shows its Macs and share, and says how many

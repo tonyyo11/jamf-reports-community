@@ -71,6 +71,20 @@ extension Workbook {
         guard worksheets.isEmpty, !failed.isEmpty else { return }
         throw ReportEngineError.noSheetWritten(failed)
     }
+
+    /// Names the sheets a partial run left out, on the front page, for a reader who has the file
+    /// and not the run log: one row under its table, only when a sheet was left out. A workbook
+    /// whose settings leave the Cover out (School Overview in a Jamf School one) says nothing: a
+    /// sentence under another tab's rows would read as one of them.
+    func noteLeftOut(_ failures: [SheetFailure]) {
+        let names = failures.filter { !$0.keepsTab && $0.plain == nil }.map(\.sheet)
+        guard !names.isEmpty,
+              let front = sheet(named: "Cover") ?? sheet(named: "School Overview") else { return }
+        front.write(
+            "Not in this workbook: \(names.joined(separator: ", ")) (could not be built in this "
+                + "run; the run log says why)",
+            row: (front.cells.map(\.row).max() ?? 0) + 2, col: 0, format: .cell)
+    }
 }
 
 // MARK: - SheetRegistry

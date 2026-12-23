@@ -125,7 +125,7 @@ final class FailedTabRunTests: AuditRunTestCase {
 
     private func generate(
         failing: Set<String>, in fixture: Workspace
-    ) async throws -> (tabs: [String], failed: [String]) {
+    ) async throws -> (tabs: [String], failed: [String], url: URL) {
         let config = try ConfigLoader.load(
             from: fixture.workspace.appendingPathComponent("config.yaml"))
         var engine = ReportEngine(
@@ -143,7 +143,7 @@ final class FailedTabRunTests: AuditRunTestCase {
         }
         let url = fixture.workspace.appendingPathComponent("Generated Reports/run.xlsx")
         let report = try await engine.generateReport(outputURL: url, locateJamfCLI: { nil })
-        return (try SheetsSettingsTests.tabs(of: url), report.failures.map(\.sheet))
+        return (try SheetsSettingsTests.tabs(of: url), report.failures.map(\.sheet), url)
     }
 
     private static func config(only: String) -> String {
@@ -157,6 +157,69 @@ final class FailedTabRunTests: AuditRunTestCase {
             let run = try await generate(failing: ["Patch Failures"], in: fixture)
             XCTAssertEqual(run.tabs, ["Audit Summary"])
             XCTAssertEqual(run.failed, ["Patch Failures"])
+        }
+    }
+
+    /// The Cover of a partial run names every sheet left out, in workbook order, under the list
+    /// of tabs; a sheet that kept its own note is there, so it is not named. A complete run's
+    /// Cover has no such row.
+    func testTheCoverNamesTheSheetsAPartialRunLeftOut() async throws {
+        let only = "\"Cover\", \"Audit Summary\", \"Patch Failures\", \"Update Failures\", "
+            + "\"Inventory Summary\""
+        try await withWorkspace(config: Self.config(only: only)) { fixture in
+            try fixture.save("audit", #"[{"name": "No FileVault", "severity": "WARNING"}]"#)
+            func notes(failing: Set<String>) async throws -> [String] {
+                let run = try await generate(failing: failing, in: fixture)
+                XCTAssertTrue(run.tabs.contains("Cover"))
+                let cells = try Self.strings(of: run.url, tab: "Cover")
+                return cells.filter { $0.hasPrefix("Not in this workbook") }
+            }
+            let complete = try await notes(failing: [])
+            XCTAssertEqual(complete, [])
+            // An unreadable scan keeps its tab with its own note.
+            try fixture.save("update-device-failures", "null")
+            let partial = try await notes(failing: ["Inventory Summary", "Patch Failures"])
+            XCTAssertEqual(partial, [
+                "Not in this workbook: \(Self.planOrder(["Inventory Summary", "Patch Failures"])) "
+                    + "(could not be built in this run; the run log says why)",
+            ])
+        }
+    }
+
+    private static func strings(of url: URL, tab: String) throws -> [String] {
+        let found = try XCTUnwrap(XLSXReader.tabs(of: url).first { $0.name == tab })
+        return found.rows.flatMap { $0 }.compactMap {
+            if case .text(let value) = $0 { return value }
+            return nil
+        }
+    }
+
+    /// `names` as the full template orders them.
+    private static func planOrder(_ names: Set<String>) -> String {
+        FullInstanceTemplate().includedSheets.map(\.rawValue).filter(names.contains)
+            .joined(separator: ", ")
+    }
+
+    /// The Jamf School workbook has no Cover: its first tab, School Overview, carries the row.
+    @MainActor
+    func testTheSchoolOverviewNamesTheSheetsAPartialRunLeftOut() async throws {
+        let config = Self.config(only: "\"School Overview\", \"User Groups\"")
+            + "school_cli:\n  enabled: true\n"
+        try await withWorkspace(config: config) { fixture in
+            try fixture.save(
+                "school-overview", #"[{"section":"Devices","resource":"iPad","value":"3"}]"#)
+            for (groups, wanted) in [("[]", 0), ("{}", 1)] {
+                try fixture.save(SchoolFleetService.userGroupsKind, groups)
+                let url = fixture.workspace.appendingPathComponent("school.xlsx")
+                _ = try await ReportEngine.schoolGenerateReport(
+                    config: try ConfigLoader.load(
+                        from: fixture.workspace.appendingPathComponent("config.yaml")),
+                    dataDir: fixture.data, outputURL: url)
+                let cells = try Self.strings(of: url, tab: "School Overview")
+                XCTAssertEqual(
+                    cells.filter { $0.hasPrefix("Not in this workbook: User Groups (") }.count,
+                    wanted, "\(groups): \(cells)")
+            }
         }
     }
 
