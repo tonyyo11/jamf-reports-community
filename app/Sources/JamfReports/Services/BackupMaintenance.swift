@@ -308,12 +308,9 @@ enum BackupMaintenance {
     ) -> Bool {
         guard backupRanHere(profile),
               let root = backupsRoot(for: profile),
-              let entries = try? FileManager.default.contentsOfDirectory(
-                  at: root, includingPropertiesForKeys: [.isDirectoryKey],
-                  options: [.skipsHiddenFiles]) else { return false }
-        return entries.contains { url in
-            (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
-                && manifestLabel(of: url)?.hasPrefix("scheduled-") == true
+              let folders = finishedFolders(in: root) else { return false }
+        return folders.contains { url in
+            manifestLabel(of: url)?.hasPrefix("scheduled-") == true
                 && ownerHostID(of: url) == SharedWorkspace.currentHost.id
                 && BackupProductResult.pro(inBackup: url)?.leavesNoJamfProBackup != true
         }
@@ -328,6 +325,56 @@ enum BackupMaintenance {
             guard schedule.mode == .backup, schedule.isMulti || schedule.profile == profile,
                   let label = schedule.launchAgentLabel else { return false }
             return succeeded[label] != nil
+        }
+    }
+
+    /// This Mac's enabled backup schedules that back `profile` up: its own, or an all-profiles or
+    /// listed one that does not exclude it. A schedule scoped by a group filter is left out, as
+    /// its members are not known here. Unlike `thisMacRanABackupSchedule` this asks what is
+    /// scheduled, not what has run.
+    static func backupSchedules(
+        covering profile: String, in schedules: [Schedule]
+    ) -> [Schedule] {
+        schedules.filter { schedule in
+            guard schedule.mode == .backup, schedule.enabled, schedule.launchAgentLabel != nil
+            else { return false }
+            guard let scope = schedule.multiTarget?.scope else {
+                return schedule.profile == profile
+            }
+            if schedule.excludedProfiles?.contains(profile) == true { return false }
+            switch scope {
+            case .all: return true
+            case .list(let names): return names.contains(profile)
+            case .filter: return false
+            }
+        }
+    }
+
+    /// When each backup in `profile`'s backups folder that holds a Jamf Pro part was made,
+    /// whichever Mac made it: a failed or skipped part, an empty folder and one with no manifest
+    /// (an interrupted run) are left out. Nil when the folder is there and cannot be listed: that
+    /// is not "none kept".
+    static func keptJamfProBackupDates(profile: String) -> [Date]? {
+        guard let root = backupsRoot(for: profile) else { return [] }
+        return finishedFolders(in: root)?.compactMap { url in
+            guard let manifest = manifestObject(of: url),
+                  (manifest["file_count"] as? Int) != 0,
+                  BackupProductResult.pro(inManifest: manifest)?.leavesNoJamfProBackup != true
+            else { return nil }
+            return BackupRecord.created(
+                manifest: (manifest["created_at"] as? String).flatMap(ISO8601Time.parse),
+                name: url.lastPathComponent, modified: mtime(url))
+        }
+    }
+
+    /// The folders of `root` a backup run finished (staging ones are hidden); nil when it cannot
+    /// be listed.
+    static func finishedFolders(in root: URL) -> [URL]? {
+        let entries = try? FileManager.default.contentsOfDirectory(
+            at: root, includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey],
+            options: [.skipsHiddenFiles])
+        return entries?.filter {
+            (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
         }
     }
 
@@ -450,13 +497,15 @@ enum BackupMaintenance {
     }
 
     private static func manifestLabel(of backupDir: URL) -> String? {
+        manifestObject(of: backupDir)?["label"] as? String
+    }
+
+    private static func manifestObject(of backupDir: URL) -> [String: Any]? {
         let manifestURL = backupDir.appendingPathComponent("manifest.json")
         guard let data = try? BoundedFile.read(
-                manifestURL, limit: BoundedFile.documentLimit, followSymlinks: false),
-              let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return nil
-        }
-        return payload["label"] as? String
+                manifestURL, limit: BoundedFile.documentLimit, followSymlinks: false)
+        else { return nil }
+        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 
     private static func mtime(_ url: URL) -> Date {
