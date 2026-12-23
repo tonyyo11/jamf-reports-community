@@ -876,6 +876,7 @@ versions in this repository map to git tags.
 - Send test notification no longer posts to the old address when the URL you just typed could not be saved (for example because another Mac changed the notification settings); it stops and says so instead of reporting Delivered.
 - Moving half-copied backups into the merged folder is now refused, with a sentence saying why, when the workspaces folder is a link into shared storage or the workspace folder is a link inside a shared folder; nothing is created or changed first.
 - Config Doctor lists a half-copied backup folder it could not read through to the end only after it has sat unchanged for a day instead of an hour, so a folder a merge on another Mac may still be writing is not offered for moving.
+- A file the app keeps aside after a failed install now stops looking for a free name at the first error that is not a taken name, so a folder that cannot be written no longer costs a thousand attempts. When no name is free, the log says the file stays under its staging name, which the daily clean-up removes.
 
 ## [2.12.0] - 2026-11-23
 

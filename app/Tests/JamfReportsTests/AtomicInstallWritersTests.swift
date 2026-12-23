@@ -280,6 +280,32 @@ final class AtomicInstallWritersTests: XCTestCase {
         }
     }
 
+    /// A name that is taken moves the search on; any other error ends it at once, and a search
+    /// that finds every name taken stops after exactly `recoveryNames`.
+    func testTheRecoverySearchStopsAtTheFirstErrorThatIsNotATakenName() {
+        var calls = 0
+        XCTAssertNil(AtomicInstall.firstFreeRecoveryStamp(from: 5) { _ in
+            calls += 1
+            throw POSIXError(.EACCES)
+        })
+        XCTAssertEqual(calls, 1, "a folder that cannot be written is tried once")
+
+        calls = 0
+        XCTAssertEqual(AtomicInstall.firstFreeRecoveryStamp(from: 5) { stamp in
+            calls += 1
+            if stamp < 8 { throw POSIXError(.EEXIST) }
+        }, 8)
+        XCTAssertEqual(calls, 4)
+
+        calls = 0
+        XCTAssertNil(AtomicInstall.firstFreeRecoveryStamp(from: 5) { _ in
+            calls += 1
+            throw POSIXError(.EEXIST)
+        })
+        XCTAssertEqual(calls, 1_000)
+        XCTAssertEqual(AtomicInstall.recoveryNames, 1_000)
+    }
+
     /// A rewrite stages its bytes under the file's OLD mtime and swaps; the name then holds the
     /// original, also old by mtime. The swap changes the ctime, so a peer's sweep leaves both.
     func testTheStagingSweepJudgesAgeByCtimeNotMtime() throws {
