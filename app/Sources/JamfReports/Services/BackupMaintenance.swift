@@ -349,10 +349,18 @@ enum BackupMaintenance {
         schedules.filter { $0.mode == .backup && $0.runs(for: profile) }
     }
 
-    /// When each backup in `profile`'s backups folder that holds a Jamf Pro part was made. Nil
-    /// when the folder is there and cannot be listed: that is not "none kept".
+    /// When each backup in `profile`'s backups folder that holds a Jamf Pro part was made. Empty
+    /// for a workspace that is there and has no such folder. Nil when that cannot be told (the
+    /// workspace is not there, or the folder is a refused link or cannot be listed): that is not
+    /// "none kept".
     static func keptJamfProBackupDates(profile: String, now: Date = Date()) -> [Date]? {
-        guard let root = backupsRoot(for: profile) else { return [] }
+        guard let workspace = ProfileService.workspaceURL(for: profile) else { return nil }
+        var info = stat()
+        if lstat(workspace.appendingPathComponent("backups").path, &info) != 0 {
+            return errno == ENOENT && FileManager.default.fileExists(atPath: workspace.path)
+                ? [] : nil
+        }
+        guard let root = backupsRoot(for: profile) else { return nil }
         return keptJamfProBackups(in: root, now: now)?.map(\.made)
     }
 

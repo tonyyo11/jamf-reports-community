@@ -225,6 +225,22 @@ final class BackupFreshnessTests: XCTestCase {
             [schedule()], started: ["com.example.backup": now.addingTimeInterval(-2 * day)]))
     }
 
+    /// A folder that is refused, or a workspace that is not there, is not one that keeps none.
+    func testNoneKeptIsSaidOnlyWhereTheFolderIsKnownToBeAbsent() throws {
+        let started = ["com.example.backup": now.addingTimeInterval(-2 * day)]
+        let folder = workspace.appendingPathComponent("backups")
+        try FileManager.default.removeItem(at: folder)
+        XCTAssertNotNil(item([schedule()], started: started), "no folder: none is kept")
+
+        let elsewhere = root.appendingPathComponent("elsewhere")
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: folder, withDestinationURL: elsewhere)
+        XCTAssertNil(item([schedule()], started: started), "a link is refused, not read")
+
+        try FileManager.default.removeItem(at: workspace)
+        XCTAssertNil(item([schedule()], started: started), "the workspace is not there")
+    }
+
     func testADailyScheduleReadsEveryDay() throws {
         try backup("old", daysAgo: 3)
         let raised = try XCTUnwrap(item([schedule("Daily 02:00")]))
