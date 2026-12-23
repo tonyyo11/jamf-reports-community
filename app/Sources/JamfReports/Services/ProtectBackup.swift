@@ -18,6 +18,8 @@ struct BackupProductResult: Sendable, Hashable {
     /// jamf-cli's output says the server could not be reached, and nothing about a rejected
     /// sign-in.
     var outage = false
+    /// jamf-cli reports that the server refused the sign-in.
+    var refusedSignIn = false
     /// Files per resource folder (a document at the top level counts as one object).
     var objectCounts: [String: Int] = [:]
     /// True when jamf-cli left a `_failures.yaml` naming the resources it could not export.
@@ -405,6 +407,7 @@ extension CLIBridge {
         var result = ProtectBackup.result(exit: exit, directory: validated)
         result.keychainLocked = exit != 0 && stderr.sawKeychainLocked
         result.outage = exit != 0 && stderr.connection.isOutage
+        result.refusedSignIn = exit != 0 && stderr.connection.reportedRefusal
         // It ran, so a skip is over; what it left decides the other code.
         AttentionLog.clear(.protectBackupSkipped)
         reportProtectBackup(
@@ -445,7 +448,7 @@ extension CLIBridge {
                          text: "[error] " + Localization.english {
                              BackupRun(
                                 exit: exit, folder: nil, keychainLocked: result.keychainLocked,
-                                outage: result.outage
+                                outage: result.outage, refusedSignIn: result.refusedSignIn
                              ).failureText(operation: "Protect backup") }))
         }
         if result.state == .failed {

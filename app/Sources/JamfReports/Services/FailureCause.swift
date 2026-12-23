@@ -20,13 +20,19 @@ struct JamfCLIErrorEnvelope: Decodable, Equatable, Sendable {
 /// answered. Every place that reads either signal reads it here.
 struct ConnectionSignals: Sendable, Equatable {
     private(set) var rejectedSignIn = false
+    /// A refusal jamf-cli reports on a `WARNING:` or `Error:` line, not a word that may be part
+    /// of a name it lists: the only one sure enough to name as a run's cause.
+    private(set) var reportedRefusal = false
     private var networkLine = false
 
     /// The server could not be reached, and nothing says it refused the sign-in.
     var isOutage: Bool { networkLine && !rejectedSignIn }
 
     mutating func read(_ text: String) {
-        if FailureCause.mentionsRejectedSignIn(text) { rejectedSignIn = true }
+        if FailureCause.mentionsRejectedSignIn(text) {
+            rejectedSignIn = true
+            if text.hasPrefix("WARNING:") || text.hasPrefix("Error:") { reportedRefusal = true }
+        }
         if FailureCause.mentionsUnreachableServer(text) { networkLine = true }
     }
 

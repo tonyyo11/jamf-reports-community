@@ -1021,8 +1021,8 @@ final class ProtectBackupTests: XCTestCase {
 
         let run = try await failedRun(ctx)
 
-        XCTAssertNil(run.cause)
-        XCTAssertTrue(run.failureText(operation: "Backup").contains("401"))
+        XCTAssertEqual(run.cause, .signInRejected)
+        XCTAssertTrue(run.failureText(operation: "Backup").contains("sign-in was rejected"))
     }
 
     func test_backup_aProtectOutageIsNotCalledARefusedSignIn() async throws {
@@ -1036,6 +1036,30 @@ final class ProtectBackupTests: XCTestCase {
         let failures = lines.texts.filter { $0.contains("Protect backup failed") }
         XCTAssertEqual(failures.count, 1, "\(lines.texts)")
         XCTAssertTrue(failures[0].contains("could not reach the server"), failures[0])
+    }
+
+    func test_backup_aProtectOnlyOutageNamesTheOutage() async throws {
+        let ctx = try makeContext(config: schoolConfig, protect: .offline)
+
+        let run = try await failedRun(ctx)
+
+        XCTAssertEqual(run.cause, .serverUnreachable)
+    }
+
+    func test_backup_anOutageBesideAKeptProtectPartIsNamedInTheLog() async throws {
+        let ctx = try makeContext(
+            config: connectedConfig, protect: .ok, proExit: 3, proStderr: Self.offlineLine)
+        let lines = Lines()
+
+        let run = try await CLIBridge().backupRun(
+            profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub
+        ) { lines.append($0) }
+
+        XCTAssertEqual(run.cause, .serverUnreachable)
+        XCTAssertTrue(
+            lines.texts.contains {
+                $0.hasPrefix("[error]") && $0.contains("could not reach the server")
+            }, "\(lines.texts)")
     }
 
     // MARK: - Permissions

@@ -2203,6 +2203,8 @@ try await ReportEngine.inventoryCSV(
         /// jamf-cli's output says the server could not be reached, and nothing about a
         /// rejected sign-in; its exit code says neither.
         var outage = false
+        /// jamf-cli reports that the server refused the sign-in.
+        var refusedSignIn = false
         /// For a run that kept no folder and did not fail: which parts wait for an answer.
         var nothingKeptReason: String?
 
@@ -2213,6 +2215,7 @@ try await ReportEngine.inventoryCSV(
             // jamf-cli 1.40.0's `pro backup` exits 1 for a server it cannot reach; a partial
             // export (exit 7) reached it.
             let failed = exit != 0 && exit != CLIBridge.exitCodePartialFailure
+            if failed && refusedSignIn { return .signInRejected }
             return failed && outage ? .serverUnreachable : nil
         }
 
@@ -2377,6 +2380,7 @@ try await ReportEngine.inventoryCSV(
         var exit: Int32
         var keychainLocked = false
         var outage = false
+        var refusedSignIn = false
         if proSkip == nil, let jamfProProfile {
             let stderr = StderrSignalWatcher()
             do {
@@ -2395,6 +2399,7 @@ try await ReportEngine.inventoryCSV(
             }
             keychainLocked = exit != 0 && stderr.sawKeychainLocked
             outage = exit != 0 && stderr.connection.isOutage
+            refusedSignIn = exit != 0 && stderr.connection.reportedRefusal
             if exit == Self.exitCodeTimedOut {
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] backup stopped after the "
@@ -2417,7 +2422,7 @@ try await ReportEngine.inventoryCSV(
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] " + Localization.english {
                              BackupRun(exit: exit, folder: nil, keychainLocked: keychainLocked,
-                             outage: outage)
+                             outage: outage, refusedSignIn: refusedSignIn)
                                  .failureText(operation: "Backup") }))
             // The unfinished Jamf Pro files are never kept; an empty staging folder lets
             // Protect still back up below. Not intermediate, so a name planted after the
@@ -2430,7 +2435,7 @@ try await ReportEngine.inventoryCSV(
                 await tightenOnSuccess(exit, profile: profile)
                 return BackupRun(
                 exit: exit, folder: nil, keychainLocked: keychainLocked,
-                outage: outage)
+                outage: outage, refusedSignIn: refusedSignIn)
             }
         }
 
@@ -2460,6 +2465,7 @@ try await ReportEngine.inventoryCSV(
         if noJamfPro, let protectResult {
             keychainLocked = protectResult.keychainLocked
             outage = protectResult.outage
+            refusedSignIn = protectResult.refusedSignIn
             if protectResult.state == .failed {
                 exit = protectResult.exitCode ?? ReportEngine.launchFailureExitCode
             } else if protectResult.state == .partial, protectResult.exitCode != 0 {
@@ -2472,7 +2478,7 @@ try await ReportEngine.inventoryCSV(
             await tightenOnSuccess(exit, profile: profile)
             return BackupRun(
                 exit: exit, folder: nil, keychainLocked: keychainLocked,
-                outage: outage)
+                outage: outage, refusedSignIn: refusedSignIn)
         }
         // A skipped Jamf Pro part with no Jamf Protect objects leaves nothing to restore from,
         // so no folder is written; the skip line, the Partial line and the attention item above
@@ -2485,7 +2491,7 @@ try await ReportEngine.inventoryCSV(
             await tightenOnSuccess(exit, profile: profile)
             return BackupRun(
                 exit: exit, folder: nil, keychainLocked: keychainLocked,
-                outage: outage,
+                outage: outage, refusedSignIn: refusedSignIn,
                 nothingKeptReason: Self.nothingKeptReason(pro: proSkip, protect: protectResult))
         }
 
@@ -2578,7 +2584,7 @@ try await ReportEngine.inventoryCSV(
             await tightenOnSuccess(exit, profile: profile)
             return BackupRun(
             exit: exit, folder: validatedFinal, keychainLocked: keychainLocked,
-            outage: outage)
+            outage: outage, refusedSignIn: refusedSignIn)
         }
         let protectIncomplete = protectResult?.isIncomplete == true
         onLine(.init(
@@ -2601,7 +2607,7 @@ try await ReportEngine.inventoryCSV(
         await tightenOnSuccess(exit, profile: profile)
         return BackupRun(
             exit: exit, folder: validatedFinal, keychainLocked: keychainLocked,
-            outage: outage)
+            outage: outage, refusedSignIn: refusedSignIn)
     }
 
     /// The failure card's sentence for a backup that kept nothing because a part waits for an

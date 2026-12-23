@@ -336,6 +336,22 @@ final class BackupRetryTests: XCTestCase {
         XCTAssertNil(cause(1, outage: false))
     }
 
+    /// 1.40.0's backup exits 1 for a refused sign-in too, and says which.
+    func testARefusedSignInIsNamedOnlyFromJamfCLIsOwnReport() {
+        var named = ConnectionSignals()
+        named.read(#"exported policy "Unauthorized USB""#)
+        XCTAssertFalse(named.reportedRefusal, "a name it lists is no refusal")
+        named.read(Captured.rejectedSignIn)
+        XCTAssertTrue(named.reportedRefusal)
+
+        func cause(_ exit: Int32) -> RunFailureCause? {
+            CLIBridge.BackupRun(exit: exit, folder: nil, refusedSignIn: true).cause
+        }
+        XCTAssertEqual(cause(1), .signInRejected)
+        XCTAssertNil(cause(7), "a partial export signed in")
+        XCTAssertNil(cause(0))
+    }
+
     // MARK: - Whole runs, with a script in jamf-cli's place
 
     /// Runs `schedule` with jamf-cli replaced by a script that says `text` and exits `code`; for
@@ -386,6 +402,8 @@ final class BackupRetryTests: XCTestCase {
         XCTAssertEqual(refused.exitCode, 1)
         XCTAssertNil(refused.backupRetry)
         XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertTrue(
+            WebhookCapture.posted[0].contains("sign-in was rejected"), WebhookCapture.posted[0])
         XCTAssertFalse(WebhookCapture.posted[0].contains("tried once more"))
     }
 
