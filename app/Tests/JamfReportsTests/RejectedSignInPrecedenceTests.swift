@@ -129,6 +129,30 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
         XCTAssertFalse(ConnectionSignals().reading(Data(output.utf8)).isOutage)
     }
 
+    /// Built from jamf-cli 1.40.0's source, not captured: a fatal error is printed with no
+    /// `Error:` (internal/commands/root.go, FprintError), as internal/client/client.go and
+    /// internal/commands/pro_auth.go wrap it.
+    func testABareFatalLineCountsOnlyWithARefusalAfterItsStart() {
+        let refused = "OAuth2 token exchange failed: invalid client credentials, verify it"
+        let unanswered = #"token exchange request failed: Post "https://x.example.com/t": EOF"#
+        for start in ["getting auth token: ", "obtaining access token: "] {
+            let said = ConnectionSignals().reading(network + "\n" + start + refused)
+            XCTAssertTrue(said.rejectedSignIn, start)
+            XCTAssertFalse(said.isOutage, start)
+
+            let silent = ConnectionSignals().reading(start + unanswered)
+            XCTAssertFalse(silent.rejectedSignIn, start)
+            XCTAssertTrue(silent.isOutage, start)
+
+            let named = "exported policy " + start + refused
+            XCTAssertFalse(ConnectionSignals().reading(named).rejectedSignIn, start)
+        }
+        // This start is the server's answer itself (internal/client/client.go).
+        let answered = #"authentication failed (HTTP 401): {"httpStatus":401}"#
+        XCTAssertTrue(ConnectionSignals().reading(answered).rejectedSignIn)
+        XCTAssertFalse(ConnectionSignals().reading("exported " + answered).rejectedSignIn)
+    }
+
     /// What jamf-cli prints for a refused exchange stays a refused sign-in.
     func testARefusedExchangeStaysARefusal() throws {
         for line in [

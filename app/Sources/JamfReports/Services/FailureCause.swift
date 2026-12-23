@@ -20,8 +20,8 @@ struct JamfCLIErrorEnvelope: Decodable, Equatable, Sendable {
 /// answered. Every place that reads either signal reads it here.
 struct ConnectionSignals: Sendable, Equatable {
     /// jamf-cli itself reports that the server refused the sign-in. Other lines carry tenant
-    /// names, so only its `Error:` and `WARNING:` lines and its error envelope count, and only in
-    /// a form a refusal takes.
+    /// names, so only the lines it starts as its own report and its error envelope count, and
+    /// only in a form a refusal takes.
     private(set) var rejectedSignIn = false
     private var networkLine = false
     private var noAnswerLine = false
@@ -33,9 +33,16 @@ struct ConnectionSignals: Sendable, Equatable {
     /// collect keeps its timeout as the cause, which the hold after two in a row counts.
     var isOutageOrNoAnswer: Bool { (networkLine || noAnswerLine) && !rejectedSignIn }
 
+    /// The starts of jamf-cli's own reports. Its fatal error has no `Error:` (1.40.0,
+    /// commands/root.go), so the three a sign-in fails with are listed.
+    private static let reportStarts = [
+        "Error:", "WARNING:", "getting auth token:", "obtaining access token:",
+        "authentication failed (HTTP 401):",
+    ]
+
     /// One line jamf-cli printed.
     mutating func read(_ line: String) {
-        note(line, ownReport: line.hasPrefix("Error:") || line.hasPrefix("WARNING:"))
+        note(line, ownReport: Self.reportStarts.contains { line.hasPrefix($0) })
     }
 
     /// Captured output, line by line.
