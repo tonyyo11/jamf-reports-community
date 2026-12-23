@@ -204028,42 +204028,42 @@
         }
       }
     },
-    "this Mac's pin for this workspace could not be put back, so it was kept under another name in the app's folder; every value in the workspace stays held until a Confirm in Config Doctor saves a new pin." : {
+    "this Mac's pin for this workspace could not be put back, so it was kept under another name in the app's folder; until a Confirm in Config Doctor saves a new pin, every value in the workspace stays held except which Jamf product it uses, which follows config.yaml." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "die Fixierung dieses Arbeitsbereichs auf diesem Mac konnte nicht zurückgelegt werden und wurde unter einem anderen Namen im Ordner der App aufbewahrt; alle Werte des Arbeitsbereichs bleiben zurückgehalten, bis eine Bestätigung in Config Doctor eine neue Fixierung speichert."
+            "value" : "die Fixierung dieses Arbeitsbereichs auf diesem Mac konnte nicht zurückgelegt werden und wurde unter einem anderen Namen im Ordner der App aufbewahrt; bis eine Bestätigung in Config Doctor eine neue Fixierung speichert, bleiben alle Werte des Arbeitsbereichs zurückgehalten, außer dem verwendeten Jamf-Produkt, das sich nach config.yaml richtet."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "la fijación de este espacio de trabajo en este Mac no se pudo restaurar, así que se conservó con otro nombre en la carpeta de la app; todos los valores del espacio de trabajo siguen retenidos hasta que una confirmación en Config Doctor guarde una nueva fijación."
+            "value" : "la fijación de este espacio de trabajo en este Mac no se pudo restaurar, así que se conservó con otro nombre en la carpeta de la app; hasta que una confirmación en Config Doctor guarde una nueva fijación, todos los valores del espacio de trabajo siguen retenidos, excepto el producto de Jamf que usa, que sigue lo que indica config.yaml."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "l’épinglage de cet espace de travail sur ce Mac n’a pas pu être remis en place ; il a été conservé sous un autre nom dans le dossier de l’app ; toutes les valeurs de l’espace de travail restent retenues jusqu’à ce qu’une confirmation dans Config Doctor enregistre un nouvel épinglage."
+            "value" : "l’épinglage de cet espace de travail sur ce Mac n’a pas pu être remis en place ; il a été conservé sous un autre nom dans le dossier de l’app ; jusqu’à ce qu’une confirmation dans Config Doctor enregistre un nouvel épinglage, toutes les valeurs de l’espace de travail restent retenues, sauf le produit Jamf qu’il utilise, qui suit config.yaml."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "il fissaggio di questo spazio di lavoro su questo Mac non è stato ripristinato ed è stato conservato con un altro nome nella cartella dell’app; tutti i valori dello spazio di lavoro restano trattenuti finché una conferma in Config Doctor non salva un nuovo fissaggio."
+            "value" : "il fissaggio di questo spazio di lavoro su questo Mac non è stato ripristinato ed è stato conservato con un altro nome nella cartella dell’app; finché una conferma in Config Doctor non salva un nuovo fissaggio, tutti i valori dello spazio di lavoro restano trattenuti, tranne il prodotto Jamf usato, che segue config.yaml."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このMacのこのワークスペースの固定を元に戻せなかったため、アプリのフォルダ内に別の名前で保管しました。Config Doctor で確認して新しい固定を保存するまで、ワークスペースのすべての値は保留されたままです。"
+            "value" : "このMacのこのワークスペースの固定を元に戻せなかったため、アプリのフォルダ内に別の名前で保管しました。Config Doctor で確認して新しい固定を保存するまで、ワークスペースの値は保留されたままです。ただし、使用する Jamf 製品だけは config.yaml に従います。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "a fixação deste espaço de trabalho neste Mac não pôde ser restaurada, então foi mantida com outro nome na pasta do app; todos os valores do espaço de trabalho permanecem retidos até que uma confirmação no Config Doctor salve uma nova fixação."
+            "value" : "a fixação deste espaço de trabalho neste Mac não pôde ser restaurada, então foi mantida com outro nome na pasta do app; até que uma confirmação no Config Doctor salve uma nova fixação, todos os valores do espaço de trabalho permanecem retidos, exceto o produto Jamf usado, que segue o config.yaml."
           }
         }
       }

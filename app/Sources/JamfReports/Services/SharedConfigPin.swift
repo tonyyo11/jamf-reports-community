@@ -1261,7 +1261,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             case .seenAsShared:
                 L("the app sees this folder as shared, so its pin stays.")
             case .pinNotRestored:
-                L("this Mac's pin for this workspace could not be put back, so it was kept under another name in the app's folder; every value in the workspace stays held until a Confirm in Config Doctor saves a new pin.")
+                L("this Mac's pin for this workspace could not be put back, so it was kept under another name in the app's folder; until a Confirm in Config Doctor saves a new pin, every value in the workspace stays held except which Jamf product it uses, which follows config.yaml.")
             case .sharedSwitchChanged:
                 L("shared_workspace.enabled in config.yaml changed since this Mac pinned the workspace; Confirm that change or put it back first, so it is not stopped.")
             }
