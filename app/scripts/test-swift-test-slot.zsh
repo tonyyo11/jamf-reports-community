@@ -225,9 +225,9 @@ leftover_run_queues() {
   run=$!
   if [[ -n "${holder_pid}" ]]; then
     for _ in {1..240}; do
-      grep -q "^ran-${word}\$" "${out}" 2>/dev/null && { early=1; break }
+      grep -q "^ran-${word}\$" "${out}" 2>/dev/null && { early=1; break; }
       line="$(cd "${tmp}/a" && zsh "${SCRIPT}" --slots 2 --status 2>&1 | grep '^checkout a')"
-      [[ "${line}" == *"held by pid "*" "* ]] && { early=0; break }
+      [[ "${line}" == *"held by pid "*" "* ]] && { early=0; break; }
       sleep 0.5
     done
   fi
