@@ -61,7 +61,8 @@ func failureFacts(
     mode: Schedule.RunMode,
     errorDescription: String,
     status: String = "Failed",
-    scopeIDs: (String) -> [String] = { DiagnosticBundleService.scopeIDs(profile: $0) }
+    scopeIDs: (String) -> [String] = { DiagnosticBundleService.scopeIDs(profile: $0) },
+    onHeld: () -> Void = {}
 ) -> [WebhookNotifier.Fact] {
     var facts: [WebhookNotifier.Fact] = [
         .init(label: "Profile", value: profile),
@@ -72,12 +73,13 @@ func failureFacts(
     let (scrubbed, listed) = LogRedactor.noticingGaps {
         LogRedactor.redactedForSharing(errorDescription, profile: profile, scopeIDs: scopeIDs)
     }
-    // Sent with no one to tell, so an error whose names could not all be listed stays here.
+    // Sent with no one to tell, so an error whose names could not all be hidden stays here.
+    if !listed { onHeld() }
     facts.append(.init(
         label: "Error",
         value: listed ? scrubbed
-            : "Not sent: a workspaces folder could not be read, so names in the error could "
-                + "not be hidden."))
+            : "Not sent: a workspaces folder or a config file could not be read, so names in "
+                + "the error could not be hidden."))
     return facts
 }
 
@@ -366,10 +368,11 @@ enum ScheduledRunSignals {
         guard let notify = SharedConfigPin.effectiveNotify(
                 config?.notify ?? fallbackNotify, profile: profile),
               notify.isUsable else { return }
+        var held = false
         // "Next" is not part of the fingerprint below: the retry's own failure is the same one.
         let facts = failureFacts(
             detail: notify.resolvedDetail, profile: profile, mode: mode,
-            errorDescription: errorDescription
+            errorDescription: errorDescription, onHeld: { held = true }
         ) + (isTriedAgain ? [.init(label: "Next", value: triedAgainFact)] : [])
         let folder = stateRoot.appendingPathComponent(
             ProfileName.labelComponent(scheduleKey), isDirectory: true)
@@ -377,8 +380,10 @@ enum ScheduledRunSignals {
         // retry that ends past midnight is still the day before's failure.
         let day = SummaryJSONParser.dateFormatter.string(from: cardDay ?? now)
         let failure = WebhookNotifier.DeliveryFailure()
+        // A held card has its own stamp: it does not stand for the card that carries the error.
+        let key = "\(day)-\(held ? "held-" : "")\(failureFingerprint(errorDescription))"
         let outcome = await DayMarker(name: "failure-card").sendOnce(
-            day: "\(day)-\(failureFingerprint(errorDescription))", in: [folder], now: now,
+            day: key, in: [folder], now: now,
             onLine: { fputs($0 + "\n", stderr) }
         ) {
             await WebhookNotifier.sendFailed(
@@ -391,6 +396,13 @@ enum ScheduledRunSignals {
             fputs(message + "\n", stderr)
             recorder?.record(message)
             AppLogger.webhook.error("\(message, privacy: .private)")
+        }
+        if held, outcome == .sent {
+            let message = "[warn] failure card for '\(profile)' sent without the error text: a "
+                + "workspaces folder or a config file could not be read"
+            fputs(message + "\n", stderr)
+            recorder?.record(message)
+            AppLogger.webhook.warning("\(message, privacy: .private)")
         }
         noteWebhook(outcome, failure: failure)
     }

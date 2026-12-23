@@ -147,6 +147,7 @@ struct EnvironmentProfiles: Equatable, Sendable {
         do {
             root = try ConfigLoader.rawMapping(fromYAML: ConfigLoader.readText(at: url))
         } catch {
+            LogRedactor.noteGap()
             AppLogger.collect.warning(
                 """
                 redaction: config.yaml not read; logins only its text names are not hidden: \

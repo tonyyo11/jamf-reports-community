@@ -152,6 +152,41 @@ final class ScheduledRunFailureCardTests: XCTestCase {
         XCTAssertEqual(WebhookCapture.posted.count, 2)
     }
 
+    /// A card held back for names that could not be hidden says so in the run log, and does not
+    /// stop the card that can carry the error later the same day.
+    func testAHeldBackCardIsSaidAndDoesNotCountAsTheErrorsCard() async throws {
+        let config = try loadConfig()
+        let state = root.appendingPathComponent("card-state")
+        let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        let recorder = try XCTUnwrap(ScheduledRunRecorder(
+            workspace: try XCTUnwrap(ProfileService.workspaceURL(for: profile)),
+            label: "com.github.tonyyo11.jamf-reports-community.card.snapshot-only"))
+        let now = Date.testNoon
+        func post() async {
+            await ScheduledRunSignals.notifyScheduledRunFailure(
+                config: config, profile: profile, mode: .snapshotOnly,
+                errorDescription: "the reason", recorder: recorder, scheduleKey: "a",
+                stateRoot: state, now: now)
+        }
+        // Searchable and not listable: the workspace's files open, its neighbours' names do not.
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o300], ofItemAtPath: workspaces.path)
+        await post()
+        await post()
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o700], ofItemAtPath: workspaces.path)
+        await post()
+        recorder.finish(outcome: .failed, exitCode: 1)
+
+        XCTAssertEqual(WebhookCapture.posted.count, 2, "one held card, then the whole one")
+        XCTAssertTrue(WebhookCapture.posted.first?.contains("Not sent") == true)
+        XCTAssertTrue(WebhookCapture.posted.last?.contains("the reason") == true)
+        let text = try String(contentsOf: recorder.logURL, encoding: .utf8)
+        XCTAssertTrue(
+            text.contains("[warn] failure card for '\(profile)' sent without the error text"),
+            text)
+    }
+
     func testAFailedSendStampsNothingSoTheNextPassRetries() async throws {
         try writeConfig("notify:\n  enabled: true\n  provider: teams\n"
             + "  url: \"https://127.0.0.1:1/hook\"\n")

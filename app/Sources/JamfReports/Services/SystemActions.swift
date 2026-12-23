@@ -55,10 +55,11 @@ enum SystemActions {
         let name = url.lastPathComponent
         switch refusal {
         case .outsideAllowedFolders:
+            let root = (ProfileService.workspacesRoot().path as NSString).abbreviatingWithTildeInPath
             // Two whole sentences: a verb put into one cannot be translated.
             return verb == "reveal"
-                ? L("Can't reveal \"\(name)\" — it's outside the app's allowed folders (~/Jamf-Reports, LaunchAgents, Logs).")
-                : L("Can't open \"\(name)\" — it's outside the app's allowed folders (~/Jamf-Reports, LaunchAgents, Logs).")
+                ? L("Can't reveal \"\(name)\" — it's outside the app's allowed folders (\(root), LaunchAgents, Logs).")
+                : L("Can't open \"\(name)\" — it's outside the app's allowed folders (\(root), LaunchAgents, Logs).")
         case .missingFolder:
             return L("Can't open \"\(name)\" — the folder does not exist yet.")
         case .notAFolder:
@@ -128,11 +129,11 @@ enum SystemActions {
         canonicalize(url, profile: profile, runLogsOf: runLogsOf) != nil
     }
 
-    /// Beside a Copy or Export made while a workspaces folder cannot be listed
+    /// Beside a Copy or Export made while a workspaces folder or a config file cannot be read
     /// (`LogRedactor.noticingGaps`, around the redaction).
     static func warnOfSharingGap(isListed: Bool) {
         guard !isListed else { return }
-        notify(L("A workspaces folder could not be read, so names from a linked or other workspace may not be hidden."))
+        notify(L("A workspaces folder or a config file could not be read, so some names may not be hidden."))
     }
 
     /// Copy a string to the general pasteboard.

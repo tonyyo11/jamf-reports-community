@@ -806,9 +806,12 @@ enum ProfileService {
     /// `maxConfigFileBytes` or not UTF-8. The one reader: `$XDG_CONFIG_HOME` can point it at a
     /// folder anyone can write, so no caller reads the file unbounded.
     nonisolated static func readConfigFileText(at url: URL?) -> String? {
-        guard let url, let data = try? BoundedFile.read(url, limit: maxConfigFileBytes)
-        else { return nil }
-        return String(data: data, encoding: .utf8)
+        guard let url else { return nil }
+        if let data = try? BoundedFile.read(url, limit: maxConfigFileBytes),
+           let text = String(data: data, encoding: .utf8) { return text }
+        // There and unread: a redaction seeded from it hides less than it should.
+        if ConfigLoader.isPresent(url) { LogRedactor.noteGap() }
+        return nil
     }
 
     /// The profiles in jamf-cli's config file, or nil when `readConfigFileText` gives none.

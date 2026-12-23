@@ -866,12 +866,15 @@ enum DiagnosticBundleService {
     /// config.yaml is peer-writable, so only a dotted host or a bracketed IPv6 literal is used:
     /// a bare word there would mask that word in every shared log.
     static func timestampAuthorityHosts(profile: String) -> [String] {
-        guard let workspace = ProfileService.workspaceURL(for: profile),
-              let text = try? ConfigLoader.readText(
-                at: workspace.appendingPathComponent("config.yaml")),
-              let root = try? ConfigLoader.rawMapping(fromYAML: text),
-              let url = ConfigLoader.rawValue(
-                at: ["output", "timestamp_authority"], in: root) as? String
+        guard let workspace = ProfileService.workspaceURL(for: profile) else { return [] }
+        let file = workspace.appendingPathComponent("config.yaml")
+        guard let text = try? ConfigLoader.readText(at: file),
+              let root = try? ConfigLoader.rawMapping(fromYAML: text) else {
+            if ConfigLoader.isPresent(file) { LogRedactor.noteGap() }
+            return []
+        }
+        guard let url = ConfigLoader.rawValue(
+            at: ["output", "timestamp_authority"], in: root) as? String
         else { return [] }
         return seedableHostForms(ofURL: url)
     }
@@ -1506,8 +1509,8 @@ enum DiagnosticBundleService {
         ]
         if redactor != nil, LogRedactor.gapSoFar {
             manifest["notes"] = [
-                "A workspaces folder could not be read, so names from a linked or other "
-                    + "workspace may not be hidden."
+                "A workspaces folder or a config file could not be read, so some names may not "
+                    + "be hidden."
             ]
         }
         return manifest

@@ -14,10 +14,14 @@ struct ConnectionStore: Sendable {
     init(url: URL = ConnectionStore.defaultURL) { self.url = url }
 
     func load() -> [Connection] {
-        guard let data = try? Data(contentsOf: url) else { return [] }
+        guard let data = try? Data(contentsOf: url) else {
+            if ConfigLoader.isPresent(url) { LogRedactor.noteGap() }
+            return []
+        }
         do {
             return try Self.decoder.decode([Connection].self, from: data)
         } catch {
+            LogRedactor.noteGap()
             // The decode error is left out of the log: a type mismatch can quote the value.
             let aside = setAsideCorruptFile()
             AppLogger.auth.error(
