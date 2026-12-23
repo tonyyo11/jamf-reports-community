@@ -901,6 +901,9 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         /// Why config.yaml could not be read, when that is what `drifts` stands for: every key
         /// is drifted (fail closed), and a Confirm cannot answer a file nobody can read.
         var unreadableConfig: ConfigLoader.LoadError?
+        /// This Mac's pin exists and cannot be read (damaged, or a stop's marker stands), which
+        /// is why every key is held; nothing changed. The run says so (`checkpoint`).
+        var pinUnreadable = false
 
         func isDrifted(_ key: Key) -> Bool { drifts.contains { $0.key == key } }
 
@@ -976,7 +979,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             // Fail closed: with no pin to compare against, every key reads as changed.
             return Check(
                 workspace: workspace, pinned: nil,
-                drifts: Key.allCases.map { held($0, unreadableNote, current: current) })
+                drifts: Key.allCases.map { held($0, unreadableNote, current: current) },
+                pinUnreadable: true)
         case .pin(let stored):
             var notes: [String] = []
             var pinned = stored
@@ -1906,6 +1910,18 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             }
             return result
         }
+        // Every key is held for the same reason, so it is said once, not once per key, and not as
+        // a change: none happened.
+        if result.pinUnreadable {
+            let line = pinUnreadableLine(profile: profile)
+            if announcements?.seen.withLock({ $0.insert("\(id)|\(line)").inserted }) ?? true {
+                AppLogger.collect.warning("\(line, privacy: .private)")
+                onLine?(.init(timestamp: Date(), level: .warn, text: line))
+            }
+            AttentionLog.raise(.sharedConfigPinUnreadable, pinUnreadableItem)
+            return result
+        }
+        if result.pinned != nil { AttentionLog.clear(.sharedConfigPinUnreadable) }
         // A pin that could not be saved is said once, in its note above, not once per key.
         let fresh = result.drifts.filter { !($0.pinnedIsNote && $0.pinned == pinNotSavedNote) }
             .filter { drift in
@@ -1938,6 +1954,23 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     ) -> String {
         "[warn] \(ConfigSchema.displayText(profile)): \(ConfigLoader.unreadableText(for: reason)). "
             + "Shared settings use their safe values on this Mac until it reads"
+    }
+
+    /// The run's one line for a pin this Mac cannot read. The product is the one setting with no
+    /// safe value to fall back to, so it follows the shared file (decision log 2026-12-20).
+    private static func pinUnreadableLine(profile: String) -> String {
+        "[warn] \(ConfigSchema.displayText(profile)): this Mac cannot read its record of the "
+            + "shared settings it accepted. Every shared setting uses its safe value, but the "
+            + "product follows the shared config.yaml until it reads. Confirm in Config Doctor "
+            + "on this Mac to replace the record"
+    }
+
+    /// The Needs attention text for the same state, in the catalog (`LShown` on display).
+    private static var pinUnreadableItem: String {
+        LK("""
+            This Mac cannot read its record of the shared settings it accepted, so the product \
+            follows the shared file. Confirm in Config Doctor.
+            """)
     }
 
     /// The run's one line for the keys an unattended first sight holds.
