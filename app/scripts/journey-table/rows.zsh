@@ -738,6 +738,8 @@ row_F6() {
   expect_exit 0
   expect_html_file
   expect_html_lacks 'security-controls'
+  # The appendix lists every snapshot the report read.
+  expect_html_lacks 'Security report (security)'
 }
 
 jt_row F7 "Protect-only workspace holding old Jamf Pro snapshots: a report run writes no daily summary from them"

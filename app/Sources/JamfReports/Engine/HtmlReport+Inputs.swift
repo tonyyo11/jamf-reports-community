@@ -656,12 +656,9 @@ extension HtmlReport {
     /// read it (devices, stale Macs) are Jamf Pro figures.
     private func loadProtectOnlyInputs(for sections: Set<SectionID>) -> Inputs {
         var inputs = Inputs()
-        var sources: [DataSource] = []
         if sections.contains(.protectAgents) || sections.contains(.needsAttention) {
             inputs.protectAgents = loadProtectAgents()
         }
-        inputs.sources = sources
-        inputs.staleSources = staleSources(in: sources)
         return inputs
     }
 

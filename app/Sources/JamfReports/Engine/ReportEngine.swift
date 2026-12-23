@@ -4822,8 +4822,7 @@ struct ReportEngine: Sendable {
         }
         // The computers and EA snapshots a confirmed Protect-only workspace keeps are from before
         // it dropped Jamf Pro: no export is built from them.
-        if EnvironmentProfiles.read(workspace: profile)
-            .isConfirmedProtectOnly(workspace: profile, persist: false) {
+        if EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: profile) {
             throw ReportEngineError.noJamfPro(profile: profile, operation: "The inventory CSV")
         }
         let dataDir = try workspacePaths.dataDir(for: profile)

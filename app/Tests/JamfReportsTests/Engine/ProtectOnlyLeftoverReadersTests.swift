@@ -11,10 +11,16 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
     private let ws = "leftover"
     private let protectOnly = "profiles:\n  protect: leftover-protect\n"
 
-    private func makeWorkspace() throws -> (config: ReportConfig, configURL: URL, dataDir: URL) {
+    /// `name` is the profile; its folder is `ProfileName.pathComponent(name)`. `shared` makes the
+    /// workspace a shared one, whose `profiles.protect` this Mac must have confirmed.
+    private func makeWorkspace(
+        name: String? = nil, shared: Bool = false
+    ) throws -> (config: ReportConfig, configURL: URL, dataDir: URL) {
+        let name = name ?? ws
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-leftover-\(UUID().uuidString)", isDirectory: true)
-        let workspace = root.appendingPathComponent(ws, isDirectory: true)
+        let workspace = root.appendingPathComponent(
+            ProfileName.pathComponent(name), isDirectory: true)
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         addTeardownBlock {
@@ -22,8 +28,9 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
             try? FileManager.default.removeItem(at: root)
         }
         let configURL = workspace.appendingPathComponent("config.yaml")
-        try protectOnly.write(to: configURL, atomically: true, encoding: .utf8)
-        let dataDir = try WorkspacePaths.dataDir(for: ws)
+        let text = (shared ? "shared_workspace:\n  enabled: true\n" : "") + protectOnly
+        try text.write(to: configURL, atomically: true, encoding: .utf8)
+        let dataDir = try WorkspacePaths.dataDir(for: name)
         for kind in ["overview", "security", "computers-v4"] {
             let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
             try TestFixtures.copyDir("jamf-cli-data/\(kind)", to: folder)
@@ -106,5 +113,94 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         } catch ReportEngineError.noJamfPro {
         }
         XCTAssertFalse(FileManager.default.fileExists(atPath: out.path))
+    }
+
+    /// A shared workspace whose `profiles.protect` the file now holds but this Mac pinned as
+    /// another value: unconfirmed, so every gate leaves it as a Jamf Pro workspace.
+    private func makeUnconfirmedWorkspace() throws -> (config: ReportConfig, configURL: URL, dataDir: URL) {
+        let made = try makeWorkspace(shared: true)
+        try "shared_workspace:\n  enabled: true\nprofiles:\n  protect: pinned-other\n".write(
+            to: made.configURL, atomically: true, encoding: .utf8)
+        _ = SharedConfigPin.check(profile: ws, appSupport: AppSupport.directory())
+        try ("shared_workspace:\n  enabled: true\n" + protectOnly).write(
+            to: made.configURL, atomically: true, encoding: .utf8)
+        return (try ConfigLoader.load(from: made.configURL), made.configURL, made.dataDir)
+    }
+
+    /// The Generate sheet and the engine ask one question, so they cannot disagree.
+    func testTheSheetAndTheEngineAgreeOnWhichWorkspaceIsProtectOnly() throws {
+        _ = try makeWorkspace()
+        XCTAssertTrue(EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: ws))
+        let (config, _, _) = try makeUnconfirmedWorkspace()
+        XCTAssertFalse(EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: ws))
+        XCTAssertFalse(EnvironmentProfiles.isConfirmedProtectOnlyReport(config: config, workspace: ws))
+        let state = GenerateSheetState()
+        state.noJamfPro = true
+        state.protectOnlyWorkbook = EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: ws)
+        XCTAssertTrue(state.offeredTypes.contains(.csv), "the full workbook, so the full choices")
+        XCTAssertEqual(state.offeredSheetGroups.flatMap(\.sheets).count,
+                       CustomSheetGroup.allGroups.flatMap(\.sheets).count)
+    }
+
+    /// An unconfirmed workspace is a Jamf Pro workspace to every reader: HTML, summary and
+    /// narrative still build from its Jamf Pro snapshots.
+    func testAnUnconfirmedProtectOnlyWorkspaceKeepsTheHTMLTheSummaryAndTheNarrative() async throws {
+        let (config, configURL, dataDir) = try makeUnconfirmedWorkspace()
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.html")
+        try await ReportEngine.generateHTML(
+            config: config, dataDir: dataDir, outputURL: out,
+            workspace: try WorkspaceID(validating: ws), locateJamfCLI: { nil })
+        XCTAssertTrue(try String(contentsOf: out, encoding: .utf8).contains("security-controls"))
+        XCTAssertNotNil(ReportNarrative.input(configURL: configURL, dataDir: dataDir, workspace: ws))
+        let xlsx = dataDir.deletingLastPathComponent().appendingPathComponent("report.xlsx")
+        try await ReportEngine(config: config, dataDir: dataDir, workspace: WorkspaceID(ws))
+            .generate(outputURL: xlsx, locateJamfCLI: { nil })
+        let files = try FileManager.default.contentsOfDirectory(
+            atPath: try WorkspacePaths.summariesDir(for: ws).path)
+        XCTAssertFalse(files.filter { $0.hasPrefix("summary_") }.isEmpty, "today's summary is written")
+    }
+
+    /// The folder name of a profile holding a colon is percent-encoded; the gate must look the
+    /// pin up under the profile, not the folder. This shared workspace is unconfirmed under its
+    /// profile name, so it keeps its narrative; under the folder name it has no pin at all and
+    /// would read as confirmed.
+    func testTheNarrativeGateUsesTheProfileNameNotItsEncodedFolder() throws {
+        let name = "po:1"
+        let (_, configURL, dataDir) = try makeWorkspace(name: name, shared: true)
+        try "shared_workspace:\n  enabled: true\nprofiles:\n  protect: pinned-other\n".write(
+            to: configURL, atomically: true, encoding: .utf8)
+        _ = SharedConfigPin.check(profile: name, appSupport: AppSupport.directory())
+        try ("shared_workspace:\n  enabled: true\n" + protectOnly).write(
+            to: configURL, atomically: true, encoding: .utf8)
+        XCTAssertNotEqual(configURL.deletingLastPathComponent().lastPathComponent, name)
+        XCTAssertFalse(EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: name))
+        XCTAssertNotNil(
+            ReportNarrative.input(configURL: configURL, dataDir: dataDir, workspace: name))
+    }
+
+    /// The newest daily summary can be a Jamf Pro day written before the workspace dropped Jamf
+    /// Pro: its device count and stale figure are not a Protect report's, and the Needs attention
+    /// sentences and the Macs fact read the newest one. The PDF builds the same inputs and
+    /// sections as the HTML report.
+    func testAJamfProEraSummaryIsNotReadForAProtectOnlyReport() throws {
+        let (config, _, dataDir) = try makeWorkspace()
+        let dir = try WorkspacePaths.summariesDir(for: ws)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let day = String(ISO8601DateFormatter().string(from: Date()).prefix(10))
+        try JSONSerialization.data(withJSONObject: [
+            "date": day, "totalDevices": 4321, "source": "jamf-cli", "staleCount": 77,
+        ]).write(to: dir.appendingPathComponent("summary_\(day).json"))
+        var report = HtmlReport(config: config, dataDir: dataDir)
+        report.workspace = try WorkspaceID(validating: ws)
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertTrue(inputs.summaries.isEmpty, "the Jamf Pro day was read")
+        XCTAssertTrue(inputs.sources.isEmpty, "no Jamf Pro snapshot is listed as a source")
+        // The same folder is readable by a Jamf Pro workspace, so the empty result is the gate.
+        var jamfPro = HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
+        jamfPro.workspace = try WorkspaceID(validating: ws)
+        XCTAssertEqual(jamfPro.loadInputs(for: Set(SectionID.allCases)).summaries.count, 1)
+        let kept = ReportEngine.htmlSections(
+            of: FullInstanceTemplate(), config: config, workspace: try WorkspaceID(validating: ws))
+        XCTAssertFalse(kept.contains(.securityTiles) || kept.isEmpty, "\(kept)")
     }
 }

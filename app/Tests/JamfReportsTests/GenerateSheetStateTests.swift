@@ -553,6 +553,12 @@ final class GenerateSheetStateTests: XCTestCase {
         XCTAssertEqual(state.offeredSheetGroups.flatMap(\.sheets).count,
                        CustomSheetGroup.allGroups.flatMap(\.sheets).count)
         state.noJamfPro = true
+        XCTAssertEqual(state.offeredSheetGroups.flatMap(\.sheets).count,
+                       CustomSheetGroup.allGroups.flatMap(\.sheets).count,
+                       "no Jamf Pro alone (Platform-only, or an unconfirmed edit) keeps the full list")
+        XCTAssertTrue(state.offeredTypes.contains(.csv))
+        state.protectOnlyWorkbook = true
+        XCTAssertFalse(state.offeredTypes.contains(.csv))
         let listed = state.offeredSheetGroups.flatMap(\.sheets)
         XCTAssertEqual(Set(listed), Set(CoreDashboard.protectOnlySheetIDs))
         XCTAssertEqual(listed.count, CoreDashboard.protectOnlySheetIDs.count, "listed once")

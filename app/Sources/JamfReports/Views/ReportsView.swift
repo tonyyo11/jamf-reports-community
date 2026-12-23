@@ -286,7 +286,10 @@ struct ReportsView: View {
             GenerateSheet(
                 profile: workspace.profile, bridge: bridge, freshness: generateFreshness,
                 schoolWorkspace: workspace.isSchoolWorkspace,
-                noJamfPro: !workspace.environmentProducts.has(.jamfPro), onGenerated: { reloads += 1 })
+                noJamfPro: !workspace.environmentProducts.has(.jamfPro),
+                protectOnlyWorkbook: !workspace.demoMode
+                    && EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: workspace.profile),
+                onGenerated: { reloads += 1 })
         }
         .sheet(isPresented: $showQuickLook) {
             NavigationStack {

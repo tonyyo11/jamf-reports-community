@@ -75,9 +75,15 @@ final class GenerateSheetState {
         }
     }
 
+    /// The engine will write the Cover and Protect workbook only: a Protect-only workspace whose
+    /// `profiles.protect` this Mac has confirmed (`EnvironmentProfiles.isConfirmedProtectOnlyReport`,
+    /// the engine's own test). Not `noJamfPro`: that is also true of an unconfirmed peer edit and
+    /// of a Platform-only workspace, whose workbook is the full one.
+    var protectOnlyWorkbook = false
+
     var offeredTypes: [GenerateOutputType] {
         schoolWorkspace ? [.xlsx, .csvFolder]
-            : noJamfPro ? GenerateOutputType.allCases.filter { $0 != .csv }
+            : protectOnlyWorkbook ? GenerateOutputType.allCases.filter { $0 != .csv }
             : Array(GenerateOutputType.allCases)
     }
 
@@ -86,11 +92,11 @@ final class GenerateSheetState {
             : noJamfPro ? TemplateResolver.allTemplates.filter { $0.identifier == Self.customTemplateID } : TemplateResolver.allTemplates
     }
 
-    /// The sheet groups the Custom template's checklist lists. A workspace with no Jamf Pro
-    /// lists the sheets its workbook can hold (`CoreDashboard.protectOnlySheetIDs`): a Jamf Pro
+    /// The sheet groups the Custom template's checklist lists. A Protect-only workbook
+    /// lists the sheets it can hold (`CoreDashboard.protectOnlySheetIDs`): a Jamf Pro
     /// sheet picked there would be left out of the workbook.
     var offeredSheetGroups: [CustomSheetGroup] {
-        guard noJamfPro, !schoolWorkspace else { return CustomSheetGroup.allGroups }
+        guard protectOnlyWorkbook, !schoolWorkspace else { return CustomSheetGroup.allGroups }
         let kept = Set(CoreDashboard.protectOnlySheetIDs)
         return CustomSheetGroup.allGroups.compactMap { group in
             let sheets = group.sheets.filter(kept.contains)
@@ -441,6 +447,18 @@ struct PartialReportBanner: View {
         .background(Theme.Surface.raised)
         .preferredColorScheme(.dark)
 }
+
+/// A confirmed Protect-only workspace: the Custom template alone, no CSV, only the Cover and the
+/// Protect sheets in the checklist.
+#Preview("Generate: Protect-only workspace") {
+    GenerateSheet(
+        profile: "preview", bridge: CLIBridge(), freshness: nil, noJamfPro: true,
+        protectOnlyWorkbook: true, onGenerated: {})
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: 540, height: 760)
+        .background(Theme.Surface.raised)
+        .preferredColorScheme(.dark)
+}
 #endif
 
 // MARK: - Sheet view
@@ -460,7 +478,7 @@ struct GenerateSheet: View {
     /// first frame; nil (demo mode) leaves it on.
     init(
         profile: String, bridge: CLIBridge, freshness: SnapshotFreshness.Decision?,
-        schoolWorkspace: Bool = false, noJamfPro: Bool = false,
+        schoolWorkspace: Bool = false, noJamfPro: Bool = false, protectOnlyWorkbook: Bool = false,
         onGenerated: @escaping @MainActor () -> Void
     ) {
         self.profile = profile
@@ -469,6 +487,7 @@ struct GenerateSheet: View {
         let state = GenerateSheetState()
         state.schoolWorkspace = schoolWorkspace
         state.noJamfPro = noJamfPro
+        state.protectOnlyWorkbook = protectOnlyWorkbook
         if let freshness { state.applySnapshotFreshness(freshness) }
         _state = State(initialValue: state)
     }

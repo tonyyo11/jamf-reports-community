@@ -300,6 +300,12 @@ struct EnvironmentProfiles: Equatable, Sendable {
             .isConfirmedProtectOnly(workspace: workspace, persist: false)
     }
 
+    /// The same answer for a caller with no loaded config: the Generate sheet's lists and the
+    /// inventory CSV, which must agree with what the engine writes.
+    static func isConfirmedProtectOnlyReport(workspace: String) -> Bool {
+        read(workspace: workspace).isConfirmedProtectOnly(workspace: workspace, persist: false)
+    }
+
     /// Protect-only, and this Mac has confirmed the `profiles.protect` change: the one test for
     /// treating a workspace as having no Jamf Pro where a peer's unconfirmed edit must not count.
     func isConfirmedProtectOnly(
