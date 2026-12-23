@@ -989,6 +989,12 @@ final class WorkspaceStore {
             at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
     }
 
+    /// Writes the default config.yaml; false, and nothing written, when one is there by then.
+    static func writeDefaultConfig(profile: String) async throws -> Bool {
+        try await CLIBridge().ensureWorkspace(
+            profile: profile, leavingExistingAsIs: true, onLine: CLIBridge.noOpOnLine)
+    }
+
     /// Move an unparseable `config.yaml` aside and reseed the default from the
     /// bundled example — the "start from scratch" recovery for a config the
     /// engine cannot read (#181). The broken file is never deleted: it is kept
@@ -998,10 +1004,8 @@ final class WorkspaceStore {
     /// (false for a file another Mac put there first); a test passes one that fails. Returns a
     /// user-facing error message, or nil when the workspace has a config.yaml again.
     func restoreDefaultConfig(
-        reseed: @MainActor (_ profile: String) async throws -> Bool = {
-            try await CLIBridge().ensureWorkspace(
-                profile: $0, leavingExistingAsIs: true, onLine: CLIBridge.noOpOnLine)
-        }
+        reseed: @MainActor (_ profile: String) async throws -> Bool
+            = WorkspaceStore.writeDefaultConfig
     ) async -> String? {
         guard !demoMode else { return nil }
         guard let workspaceURL = ProfileService.workspaceURL(for: profile) else {

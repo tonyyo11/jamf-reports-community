@@ -283,8 +283,7 @@ final class WorkspaceStoreRecoveryTests: XCTestCase {
         let theirs = "jamf_cli:\n  profile: theirs\n  data_dir: jamf-cli-data\n"
         let failure = await store.restoreDefaultConfig(reseed: { profile in
             try Data(theirs.utf8).write(to: root.appendingPathComponent("config.yaml"))
-            return try await CLIBridge().ensureWorkspace(
-                profile: profile, leavingExistingAsIs: true, onLine: CLIBridge.noOpOnLine)
+            return try await WorkspaceStore.writeDefaultConfig(profile: profile)
         })
         XCTAssertNil(failure)
         XCTAssertEqual(try configFiles(root)["broken"], "{{{{ mine")

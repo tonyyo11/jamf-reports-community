@@ -94,10 +94,6 @@ struct ConnectionStore: Sendable {
     /// Replaces the whole file. One that is no list is the only record of the connections it
     /// held, so it is first copied to `connections.json.broken-<stamp>-<id>`; when that cannot be
     /// done the save throws and the file stays as it is.
-    func save(_ connections: [Connection]) throws {
-        try commit(connections, replacing: readForUpdate().invalid)
-    }
-
     private func commit(_ connections: [Connection], replacing invalid: Data?) throws {
         let data = try Self.encoder.encode(connections)
         guard data.count <= ScheduleStore.readLimit else { throw WriteFailure.tooLarge }
@@ -146,22 +142,6 @@ struct ConnectionStore: Sendable {
         guard change(&all) else { return false }
         try commit(all, replacing: nil)
         return true
-    }
-
-    func upsert(_ connection: Connection) throws {
-        let start = try readForUpdate()
-        var all = start.all.filter { $0.id != connection.id }
-        // A profile belongs to one connection.
-        let taken = Set(connection.members.map(\.profile))
-        all = all.map { other in
-            var copy = other
-            copy.members.removeAll { taken.contains($0.profile) }
-            return copy
-        }.filter { !$0.members.isEmpty }
-        all.append(connection)
-        try commit(
-            all.sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) },
-            replacing: start.invalid)
     }
 
     func remove(id: UUID) throws {
