@@ -212,7 +212,8 @@ final class ReportUnreadInputsTests: XCTestCase {
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("automation"), withIntermediateDirectories: true)
         let newest = summaries.appendingPathComponent("summary_\(day(0)).json")
-        for (kind, damage, fix) in [
+        // Typed here, so the Swift 6.1 type checker does not infer each closure from the rest.
+        let cases: [(String, () throws -> Void, () throws -> Void)] = [
             ("daily-summaries", { try self.write("{", to: newest) },
              { try self.writeSummary(self.day(0)) }),
             ("daily-summaries", { try self.write("{", to: newest) },
@@ -227,7 +228,8 @@ final class ReportUnreadInputsTests: XCTestCase {
              }),
             ("sofa", { try self.write("{", to: self.feed) },
              { try FileManager.default.removeItem(at: self.feed) }),
-        ] as [(String, () throws -> Void, () throws -> Void)] {
+        ]
+        for (kind, damage, fix) in cases {
             if kind == "sofa" { try? FileManager.default.removeItem(at: feed) }
             try damage()
             let raised = try await itemAfterAReport()
