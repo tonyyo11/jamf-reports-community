@@ -830,8 +830,9 @@ the `[fail]` line it stops with `No cached jamf-cli data found` and exits 1. A f
 reader refused (past the size limit, a link, a folder) or a kind folder the picker cannot use is not
 this failure: it has its own log lines and the run stays clean (journey rows B1 to B3, B17 and B18).
 A refused file also raises a Needs attention item: `snapshotTooLarge` for one past the size
-limit (B7), `snapshotNotRead` for any other, a link, a folder where the file belongs or an
-unusable kind folder included (B8). The file is read whole through the logged reader,
+limit (journey row B7), and `snapshotNotRead` for any other: a link (B8), a folder where the
+file belongs (`BoundedFile.readNewestSnapshotResult` records it; B3 checks only the refusal) or
+an unusable kind folder (`BoundedFile.noteOtherRefusal`). The file is read whole through the logged reader,
 sharing bytes and parse with any tab that read it: only a parse tells a cut-off file from a list.
 `CoreDashboard.parseSnapshot` raises the same sentence for an unparsable Mac list, so a tab that
 failed on the file and the run name it once. No computers file at all is not a failure, and Fleet
