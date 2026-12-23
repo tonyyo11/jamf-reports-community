@@ -225,9 +225,9 @@ listed.
 
 **One more try.** A scheduled backup that fails because jamf-cli timed out, the login keychain
 was locked or the server could not be reached is tried once more the same day, at least an hour
-later, by the Mac where it failed, if that Mac is on. The failure card is posted at once and says
-that a second try follows. When the card does not say so, no second try is coming and someone has
-to act. A rejected sign-in or a full disk is not tried again. A second try that fails the same
+later, by the Mac where it failed, if that Mac is on. With a `notify` webhook, the failure card
+is posted at once and says that a second try follows. When the card does not say so, no second
+try is coming and someone has to act. A rejected sign-in or a full disk is not tried again. A second try that fails the same
 way posts no second card, so check Run History before you count on that day's backup. Run History
 shows both runs.
 
