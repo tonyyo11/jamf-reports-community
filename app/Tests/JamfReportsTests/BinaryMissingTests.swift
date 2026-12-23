@@ -203,12 +203,12 @@ final class BinaryMissingTests: XCTestCase {
         XCTAssertEqual(outreach.totalDevices, 0, "it is not also in the tiers")
     }
 
-    /// Unmanaged by either source counts, whichever source or row came first; a check-in either
-    /// source carries clears it.
-    func testSourcesThatDisagreeOnManagedStateCallTheMacUnmanagedInEitherOrder() {
+    /// Unmanaged by either source makes the Mac binary missing, whichever source or row came
+    /// first; a check-in either source carries clears it. The record's managed text is not part
+    /// of this (`testTheRecordKeepsTheComputersManagedTextWhileEitherSourceJudgesIt`).
+    func testSourcesThatDisagreeOnManagedStateJudgeTheMacBinaryMissingInEitherOrder() {
         let managed = computer("Both", managed: true, checkIn: nil)
         let records = merged(managed, complianceRow("Both", managed: false))
-        XCTAssertEqual(records.map(\.managedState), ["Unmanaged"])
         XCTAssertEqual(records.map(\.isBinaryMissing), [true])
         XCTAssertEqual(
             StaleDeviceService.snapshot(
@@ -223,12 +223,54 @@ final class BinaryMissingTests: XCTestCase {
         first.merge(fromCompliance)
         var second = fromCompliance
         second.merge(fromComputers)
-        XCTAssertEqual([first.managedState, second.managedState], ["Unmanaged", "Unmanaged"])
+        XCTAssertEqual([first.isBinaryMissing, second.isBinaryMissing], [true, true])
 
         let dated = merged(managed, complianceRow("Both", managed: false, daysSinceContact: 2))
         XCTAssertEqual(dated.map(\.isBinaryMissing), [false], "a merged check-in clears it")
         let agree = merged(managed, complianceRow("Both", managed: true))
         XCTAssertEqual(agree.map(\.isBinaryMissing), [false], "managed by both is not it")
+    }
+
+    /// The Managed column, the scope's flag and `MembershipByKeysTests` read the record's managed
+    /// text, which is the `computers` row's, first row winning, as the unmanaged-exclusion design
+    /// (Decision 5) has it. Only the binary-missing judgement takes the other source's
+    /// "unmanaged", in both directions.
+    func testTheRecordKeepsTheComputersManagedTextWhileEitherSourceJudgesIt() {
+        let managedHere = merged(
+            computer("A", managed: true, checkIn: nil), complianceRow("A", managed: false))
+        XCTAssertEqual(managedHere.map(\.managedState), ["Managed"])
+        XCTAssertEqual(managedHere.map(\.isBinaryMissing), [true])
+        let unmanagedHere = merged(
+            computer("B", managed: false, checkIn: nil), complianceRow("B", managed: true))
+        XCTAssertEqual(unmanagedHere.map(\.managedState), ["Unmanaged"])
+        XCTAssertEqual(unmanagedHere.map(\.isBinaryMissing), [true])
+    }
+
+    /// A source that said unmanaged is not forgotten by a later merge, or by merging a record
+    /// that carries it into one that did not hear it, whatever either record's own text reads.
+    func testTheUnmanagedFactSurvivesFurtherMergesAndRecordsThatCarryIt() {
+        let computers = record(computer("C", managed: true, checkIn: nil))
+        func compliance(_ managed: Bool) -> DeviceInventoryRecord {
+            DeviceInventoryService.recordFromCompliance(
+                complianceRow("C", managed: managed), source: "device-compliance",
+                staleThresholdDays: 30, now: Date())
+        }
+        var folded = computers
+        folded.merge(compliance(false))
+        folded.merge(compliance(true))
+        XCTAssertEqual(folded.managedState, "Managed")
+        XCTAssertTrue(folded.isBinaryMissing, "a later managed source does not undo it")
+
+        var heard = record(computer("C", managed: true, checkIn: nil))
+        heard.merge(compliance(false))
+        var fresh = record(computer("C", managed: true, checkIn: nil))
+        fresh.merge(heard)
+        XCTAssertEqual(fresh.managedState, "Managed")
+        XCTAssertTrue(fresh.isBinaryMissing, "a record that carries it passes it on")
+
+        var untouched = record(computer("C", managed: true, checkIn: nil))
+        untouched.merge(compliance(true))
+        XCTAssertFalse(untouched.isBinaryMissing, "managed by both is still not it")
     }
 
     func testOutreachTiersLeaveTheMacOutAndCountItApart() {

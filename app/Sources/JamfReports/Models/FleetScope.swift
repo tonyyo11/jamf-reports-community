@@ -83,9 +83,10 @@ struct FleetScope: Sendable, Equatable {
     /// (`UnmanagedKeys.make`), since it has read both files already and a store's facts outlive
     /// a switch change.
     /// The Macs' managed state: the `computers` text when it is not blank (parseable or not),
-    /// else the `device-compliance` flag. The Devices record merge (`BinaryMissing.settled`)
-    /// reads a Mac unmanaged when either source says so, which these keys do not: a Mac that
-    /// `computers` calls managed and compliance calls unmanaged is kept here. A source the
+    /// else the `device-compliance` flag, as the Devices record's own text reads. Only the
+    /// binary-missing judgement (`DeviceInventoryRecord.unmanagedInAnySource`) takes either
+    /// source's "unmanaged": a Mac that `computers` calls managed and compliance calls unmanaged
+    /// is kept here and still counts there when it never checked in. A source the
     /// caller could not read is nil, and nil when neither could be read: the figure then says so
     /// instead of counting zero Macs left out.
     func unmanagedKeys(
