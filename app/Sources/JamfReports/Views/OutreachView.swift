@@ -200,7 +200,7 @@ struct OutreachView: View {
     /// Mac left out is still a Mac, so collecting again would change nothing).
     enum EmptyKind: Equatable { case noInventory, everyMacLeftOut, notRead(String) }
 
-    static func emptyKind(_ snapshot: StaleDeviceService.Snapshot) -> EmptyKind? {
+    nonisolated static func emptyKind(_ snapshot: StaleDeviceService.Snapshot) -> EmptyKind? {
         guard snapshot.totalDevices == 0, snapshot.binaryMissingCount == 0,
               snapshot.undatedCount == 0 else { return nil }
         if let why = snapshot.notRead { return .notRead(why) }
