@@ -220,6 +220,8 @@ struct GenerateAllResult: Sendable {
     /// What the written HTML and PDF reports of `partial` could not read: they have no sheets,
     /// so what they lack is named by source, not counted as sheets.
     var unreadSources: [UnreadSource] = []
+    /// Why no workbook was saved, when the step says it better than its exit code.
+    var workbookFailure: String?
 
     var allSucceeded: Bool { failed.isEmpty && partial.isEmpty }
     var anySucceeded: Bool { !succeeded.isEmpty }
@@ -262,6 +264,7 @@ extension CLIBridge {
         let onLine = Self.droppingRepeatedFolderWarnings(rawOnLine)
         // Every format adds what it wrote; the run is sealed once, after the last one.
         let written = RunArtifacts()
+        workbookFailure = nil
         // The workbook step's `generate` checkpoints too; the run names each drift once.
         // Every format of the run reads the patch history once, against this run's "now".
         let patchHistory = PatchHistoryShare()
@@ -323,6 +326,7 @@ extension CLIBridge {
                     artifacts: files, config: written.config, profile: profile, onLine: onLine)
             }
             result.unreadSources = written.unread
+            result.workbookFailure = self.workbookFailure?.localizedDescription
             return result
           }
         }

@@ -993,4 +993,12 @@ extension ReportEngineError {
         default: false
         }
     }
+
+    /// A workbook run that ended by itself with exit 1, for a reason that says more than the code.
+    var saysWhyNoWorkbook: Bool {
+        switch self {
+        case .noSheetWritten, .noCachedData: true
+        default: false
+        }
+    }
 }

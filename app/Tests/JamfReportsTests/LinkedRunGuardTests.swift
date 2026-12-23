@@ -31,6 +31,7 @@ final class LinkedRunGuardTests: XCTestCase {
     private func makeWorkspace(at url: URL) throws {
         try "jamf_cli:\n  profile: ws\n".write(
             to: url.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        try TestFixtures.saveEmptyList(in: url.appendingPathComponent("jamf-cli-data"))
     }
 
     private func use(_ root: URL) {

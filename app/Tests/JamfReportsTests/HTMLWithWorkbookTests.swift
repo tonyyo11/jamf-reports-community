@@ -51,8 +51,7 @@ private func withHTMLWorkbookFixture(
     let root = FileManager.default.temporaryDirectory
         .appendingPathComponent("jrc-html-wb-\(UUID().uuidString)", isDirectory: true)
     let fixture = HTMLWorkbookFixture(root: root)
-    try FileManager.default.createDirectory(
-        at: fixture.workspace, withIntermediateDirectories: true)
+    try TestFixtures.saveEmptyList(in: fixture.workspace.appendingPathComponent("jamf-cli-data"))
     let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
     setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
     defer {

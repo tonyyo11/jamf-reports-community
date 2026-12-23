@@ -550,6 +550,7 @@ final class CSVFolderTests: XCTestCase {
         }
         try "columns: {}\n".write(to: workspace.appendingPathComponent("config.yaml"),
                                   atomically: true, encoding: .utf8)
+        try TestFixtures.saveEmptyList(in: workspace.appendingPathComponent("jamf-cli-data"))
 
         let result = await CLIBridge().generateAll(
             types: [.csvFolder], outputDir: nil, profile: "csvfolder",

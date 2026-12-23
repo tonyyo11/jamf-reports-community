@@ -310,7 +310,9 @@ final class SheetsSettingsTests: XCTestCase {
     private func chartData(in scratch: URL) throws -> URL {
         try TestFixtures.copyDir("snapshots/computers/summaries",
                                  to: scratch.appendingPathComponent("charts/snapshots/summaries"))
-        return try fixtureData([], in: scratch)
+        let dataDir = try fixtureData([], in: scratch)
+        try TestFixtures.saveEmptyList(in: dataDir)
+        return dataDir
     }
 
     /// generate into a folder that does not exist yet; the tabs and the PNGs beside it.

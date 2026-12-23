@@ -64,6 +64,21 @@ enum ExecutableLocator {
 @Observable
 final class CLIBridge {
 
+    /// Why this bridge's last workbook run saved no file, when the error says more than exit 1
+    /// does: no sheet could be written, or nothing was collected. A screen shows it in place of
+    /// the exit code.
+    @ObservationIgnored var workbookFailure: ReportEngineError?
+
+    /// The engine makes a bridge off the main actor; a stored property would tie the implicit
+    /// initializer to it.
+    nonisolated init() {}
+
+    private func keepWorkbookFailure(_ error: any Error) {
+        if let error = error as? ReportEngineError, error.saysWhyNoWorkbook {
+            workbookFailure = error
+        }
+    }
+
     enum LogLevel: String, Sendable {
         case info, ok, warn, fail
 
@@ -496,6 +511,7 @@ final class CLIBridge {
         written: RunArtifacts?,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
+        workbookFailure = nil
         try Self.refuseSensitiveDestination(outputDir, writing: "the workbook", onLine: onLine)
         try await ensureWorkspace(profile: profile, onLine: onLine)
         // A Generate with no collect before it (the Overview, onboarding) still names a drift.
@@ -573,6 +589,7 @@ await engine.writeHTMLWithWorkbook(
         } catch {
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] generate failed: \(error.englishDescription)"))
+            keepWorkbookFailure(error)
             // Engine-layer failure: no CLIBridgeError case — return 1 (real non-zero exit).
             await tightenOnSuccess(1, profile: profile)
             return 1
@@ -643,6 +660,7 @@ await engine.writeHTMLWithWorkbook(
         written: RunArtifacts? = nil,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
+        workbookFailure = nil
         try Self.refuseSensitiveDestination(outputDir, writing: "the workbook", onLine: onLine)
         guard await authGuard(profile: profile, onLine: onLine) else {
             return Self.exitCodeUnauthorized
@@ -721,6 +739,7 @@ try await ReportEngine.schoolGenerateReport(
         } catch {
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] school-generate failed: \(error.englishDescription)"))
+            keepWorkbookFailure(error)
             // Engine-layer failure: no CLIBridgeError case — return 1 (real non-zero exit).
             await tightenOnSuccess(1, profile: profile)
             return 1
@@ -986,6 +1005,20 @@ try await ReportEngine.schoolGenerateReport(
     /// The sentence for a locked login keychain, shared by `explainExit` and the auth probe.
     nonisolated static var keychainLockedDetail: String {
         L("the login keychain is locked, so jamf-cli could not read this profile's stored credentials. \(FailureCause.keychainLockedHint).")
+    }
+
+    /// The failure line of a workbook run a screen started: the collect's own reason when the
+    /// collect stopped it, else why no workbook was saved, else `fallback`, which names the run.
+    func workbookFailedMessage(collectExit: Int32?, else fallback: String) -> String {
+        Self.collectStoppedMessage(
+            collectExit, else: workbookFailure?.localizedDescription ?? fallback)
+    }
+
+    /// `exit`, or the error behind it when that says why no workbook was saved, for a caller that keeps no
+    /// bridge to ask.
+    func exitOrWorkbookFailure(_ exit: Int32) throws -> Int32 {
+        if let workbookFailure { throw workbookFailure }
+        return exit
     }
 
     /// The failure line for a collect-then-generate run that failed: the collect's own reason

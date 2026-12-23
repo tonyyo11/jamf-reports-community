@@ -112302,6 +112302,46 @@
         }
       }
     },
+    "No cached jamf-cli data found in %@. Run 'collect' first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine zwischengespeicherten jamf-cli-Daten in %@ gefunden. Führen Sie zuerst „collect“ aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron datos de jamf-cli en caché en %@. Ejecute primero «collect»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune donnée jamf-cli en cache trouvée dans %@. Exécutez d’abord « collect »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun dato di jamf-cli in cache trovato in %@. Esegui prima “collect”."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ にキャッシュ済みの jamf-cli データが見つかりません。先に「collect」を実行してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum dado do jamf-cli em cache encontrado em %@. Execute primeiro “collect”."
+          }
+        }
+      }
+    },
     "No cached tenant summaries are available for this profile yet." : {
       "localizations" : {
         "de" : {
@@ -117076,6 +117116,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sem número de série"
+          }
+        }
+      }
+    },
+    "No sheet of this report could be written: %@. The run log says why." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Tabellenblatt dieses Berichts konnte geschrieben werden: %@. Der Grund steht im Laufprotokoll."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo escribir ninguna hoja de este informe: %@. El motivo está en el registro de ejecución."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune feuille de ce rapport n’a pu être écrite : %@. La raison figure dans le journal d’exécution."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile scrivere alcun foglio di questo report: %@. Il motivo è nel log di esecuzione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このレポートのシートを1つも書き込めませんでした: %@。理由は実行ログにあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível gravar nenhuma planilha deste relatório: %@. O motivo está no log da execução."
           }
         }
       }

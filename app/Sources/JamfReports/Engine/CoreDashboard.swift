@@ -1558,8 +1558,11 @@ struct CoreDashboard: Sendable {
             // A newest audit the loader refused is there, not absent.
             return newestSnapshotUnreadable(names: names)
                 ? (nil, UnreadableScanError(names: names), nil) : (nil, nil, skip)
+        } catch let held as SnapshotHoldsNullError {
+            return (nil, held, nil)
         } catch {
-            return (nil, error, nil)
+            // Whatever else stopped the read (a cut-off file), the tab says it was not read.
+            return (nil, UnreadableScanError(names: names), nil)
         }
     }
 
@@ -4807,7 +4810,7 @@ enum CoreDashboardError: Error, LocalizedError, SheetSkippable {
 /// The newest snapshot of a kind whose empty list is `[]` holds `null`: a damaged file. Not a
 /// `CoreDashboardError`, which is `SheetSkippable`: a skipped sheet is an info line, and this
 /// is a failure to say.
-struct SnapshotHoldsNullError: Error, LocalizedError {
+struct SnapshotHoldsNullError: Error, LocalizedError, LeavesNoteTab {
     let names: [String]
     var errorDescription: String? {
         "The newest \(names.first ?? "?") snapshot holds null instead of a list"
@@ -4826,7 +4829,7 @@ struct SnapshotUnreadableError: Error, LocalizedError {
 /// A failure scan whose tab says it could not be read: thrown after the tab is written, so the
 /// sheet counts as failed and the run is partial, as for a School list that is no list
 /// (`SchoolListUnreadable`). Not `SheetSkippable`, which would leave the run clean.
-struct UnreadableScanError: Error, LocalizedError {
+struct UnreadableScanError: Error, LocalizedError, LeavesNoteTab {
     let names: [String]
     var errorDescription: String? {
         "The newest \(names.first ?? "?") scan could not be read"

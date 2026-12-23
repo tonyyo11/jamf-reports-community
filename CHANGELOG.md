@@ -350,6 +350,7 @@ versions in this repository map to git tags.
 - `jamf-reports check` numbers two security agents, or two mSCP baselines, whose long names
   read alike once cut: the later one is shown with ` (2)`, in config.yaml's order, as on the
   screens.
+- `jamf-reports generate`, and every workbook made in the app, now refuse a workspace where nothing has been collected yet: exit 1, "No cached jamf-cli data found in <folder>. Run 'collect' first.", and no file. Before, a Jamf Pro report with a Cover (the default and the executive one among them) saved a workbook of dashes, and a Jamf School report one with no tabs, and both ended with exit 0 and became the newest report. One collected source is enough to generate. The app's screens show that sentence. A scheduled run whose collect brought nothing says that instead; one that gave way to a refresh in the app, or to another Mac in a shared workspace, is not a failure. `jamf-reports html` still writes its page, which says what was not collected.
 
 ### Removed
 
@@ -975,6 +976,7 @@ versions in this repository map to git tags.
 - Three texts now match what the app does: Jamf School's first run collects before it generates,
   skipping it points to Report History › Generated, and the AI summary goes into the Jamf Pro
   workbook and HTML report, not the PDF.
+- When every sheet of a report fails, the run now names the sheets ("No sheet of this report could be written: Inventory Summary. The run log says why.") in the run log, on the failure card and on every screen that builds a report, where it could tell you to collect first or give only the exit code. No workbook is saved and the run ends with exit 1, so the last report stays the newest. The Jamf School report follows the same rule.
 
 ## [2.12.0] - 2026-11-23
 
@@ -1135,6 +1137,7 @@ files another Mac writes into a shared workspace.
 
 ### Changed
 
+- **Workbook layout, for anything that reads the workbooks automatically.** When a sheet could not be built and was left out, the Cover now says so in one new row below its list of tabs: "Not in this workbook: Patch Failures (could not be built in this run; the run log says why)". The Jamf School workbook has the row below the School Overview table. A workbook with every sheet has no such row, and no tab, column or other row moves.
 - Workbook charts have larger text, an axis title (Macs or percent of Macs), whole-number or
   0–100% axes and one label per day. The OS chart is now "macOS Adoption by Major Version": each
   bar is named from the SOFA feed ("macOS Tahoe 26"), shows its Macs and share, and says how many

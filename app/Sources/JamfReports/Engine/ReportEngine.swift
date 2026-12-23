@@ -33,6 +33,11 @@ struct ReportEngine: Sendable {
     /// "now" per run).
     let patchHistoryShare = PatchHistoryShare()
 
+    /// The sheet writers a run uses. A test swaps one for a writer that fails part-way, which no
+    /// writer does on data a test can stage.
+    var editPlan: @Sendable ([SheetWriter], Workbook) -> [SheetWriter] = { plan, _ in plan }
+    typealias SheetWriter = (name: String, write: () throws -> Void)
+
     /// The trend-chart tab, the one tab no sheet plan writes.
     static let chartsSheetName = "Charts"
 
@@ -158,7 +163,7 @@ struct ReportEngine: Sendable {
                                  includesPlatformAudit: AuditRows.includesPlatform(
                                      config: config, workspace: workspaceName),
                                  protectOnly: protectOnly, now: now)
-        let registry = SheetRegistry(plan: core.sheetPlan)
+        let registry = SheetRegistry(plan: editPlan(core.sheetPlan, workbook))
         for sheetID in sheetTemplate.includedSheets {
             AppLogger.report.debug("sheet \(sheetID.rawValue, privacy: .public)")
         }
@@ -209,20 +214,24 @@ struct ReportEngine: Sendable {
         // After the chart block: it reads snapshots too, and what it refuses is said.
         Self.reportSizeRefusals(artifact: "tabs", onLine: onLine)
         // Nothing to write: no jamf-cli sheet had data, no EA tab, and no Charts tab that stays.
-        // A sheet that failed after its tab was written (a scan it could not read) left a tab
-        // that says so: the workbook is saved, and the run ends partial.
-        let keptFailedTab = coreFailures.contains { workbook.sheet(named: $0.sheet) != nil }
-        if writtenCore.isEmpty, !keptFailedTab, eaWritten.isEmpty,
+        // The Cover, Compliance Posture, Patch Velocity and OS Currency are written with no data
+        // too, so a run where nothing was ever collected is asked for by the folder.
+        // A sheet that failed had data, so that run is not told to collect: `arrange` below ends it
+        // with the sheets by name. A damaged computers file no sheet asked for is no data: this
+        // error names it.
+        if writtenCore.isEmpty || Self.nothingCollected(in: dataDir),
+           sheetFailures.isEmpty, eaWritten.isEmpty,
            workbook.sheet(named: Self.chartsSheetName) == nil
             || !sheets.keeps(Self.chartsSheetName) {
             throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
         }
 
         // The tabs of every writer above, the Charts tab included, as one list.
-        workbook.arrange(by: sheets)
+        try workbook.arrange(by: sheets, leavingOut: coreFailures)
         CoreDashboard.writeCoverManifest(in: workbook, extra: Dictionary(
             (config.customEas ?? []).map { ($0.name, "Custom extension attribute: \($0.column)") },
             uniquingKeysWith: { first, _ in first }))
+        workbook.noteLeftOut(coreFailures)
         if let logo = ReportLogo.load(from: config, profile: workspaceName) {
             workbook.firstSheet?.insertLogo(data: logo, filename: "logo.png")
         }
@@ -235,6 +244,24 @@ struct ReportEngine: Sendable {
                        profile: workspaceName, provenance: prov, day: now, onLine: onLine)
 
         return GeneratedReport(failures: coreFailures, csvFolder: csvFolderURL)
+    }
+
+    /// Whether no source ever landed in `dataDir`: it is absent, or its folders hold nothing. The
+    /// app's own state and the public OS feeds are not data of this server. A folder that cannot
+    /// be listed, and a link or a file at a source's name, is not "nothing": the tabs say why
+    /// they could not read it.
+    static func nothingCollected(in dataDir: URL) -> Bool {
+        guard let entries = FileManager.snapshotFolderEntries(
+            in: dataDir.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)
+        else { return !ConfigLoader.isPresent(dataDir) }
+        return entries.allSatisfy { entry in
+            let name = entry.lastPathComponent
+            if SnapshotRetentionService.nonSnapshotSubdirs.contains(name) || name.hasPrefix("_") {
+                return true
+            }
+            return FileManager.snapshotFolderEntries(
+                in: entry, includingPropertiesForKeys: nil)?.isEmpty == true
+        }
     }
 
     /// This engine's workspace folder; nil for an engine with none (tests).
@@ -5634,10 +5661,16 @@ struct ReportEngine: Sendable {
                     configured: config.jamfCli?.collectSkip, profile: $0.name)
             } ?? [])
         let sheets = sheetSettings(config, tabs: core.sheetPlan.map(\.name), onLine: onLine)
-        let (_, schoolFailures) = core.writeAll(sheets: sheets, onLine: onLine)
+        let (written, schoolFailures) = core.writeAll(sheets: sheets, onLine: onLine)
         reportSizeRefusals(artifact: "tabs", onLine: onLine)
+        // Nothing to write, as in the Jamf Pro engine: a workbook with no tab would count as the
+        // newest report.
+        if written.isEmpty, schoolFailures.isEmpty {
+            throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
+        }
 
-        workbook.arrange(by: sheets)
+        try workbook.arrange(by: sheets, leavingOut: schoolFailures)
+        workbook.noteLeftOut(schoolFailures)
         try workbook.write(to: outputURL)
         let folder = writeCSVFolder(
             of: workbook, besideWorkbook: outputURL, requested: csvFolder, config: config,
@@ -6627,6 +6660,9 @@ enum ReportEngineError: Error, LocalizedError {
     /// Nothing in `URL` could be written. `refused` is what the read refused, kept at the moment
     /// the run ended: the shared record belongs to the next report, which clears it as it starts.
     case noCachedData(URL, refused: String?)
+    /// Every sheet failed and none left a note, so no workbook was saved. The sheets in workbook
+    /// order.
+    case noSheetWritten([String])
     /// No report folder for `profile`: its workspace is missing, or `Generated Reports` in it is a
     /// link or otherwise refused.
     case reportFolderUnavailable(String)
@@ -6686,7 +6722,9 @@ enum ReportEngineError: Error, LocalizedError {
             if let refused {
                 return "No cached jamf-cli data could be read in \(Self.shown(dir)): \(refused)."
             }
-            return "No cached jamf-cli data found in \(Self.shown(dir)). Run 'collect' first."
+            return L("No cached jamf-cli data found in \(Self.shown(dir)). Run 'collect' first.")
+        case .noSheetWritten(let sheets):
+            return L("No sheet of this report could be written: \(sheets.joined(separator: ", ")). The run log says why.")
         case .reportFolderUnavailable(let profile):
             return "No usable report folder for profile '\(ConfigSchema.displayText(profile))': "
                 + "output.output_dir was refused and \(WorkspacePaths.generatedReportsDirName) in "

@@ -48,6 +48,15 @@ enum TestFixtures {
         root.appendingPathComponent(relativePath)
     }
 
+    /// One collected list, of none, in `dataDir`: a report is refused where nothing was ever
+    /// collected, and a test about something else needs a workspace that has collected.
+    static func saveEmptyList(_ kind: String = "packages", in dataDir: URL) throws {
+        let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("[]".utf8).write(
+            to: folder.appendingPathComponent("\(kind)_20261201T080000.json"))
+    }
+
     // MARK: - iCloud-safe copying
     //
     // On checkouts synced by iCloud Drive (e.g. under `~/Documents`), freshly

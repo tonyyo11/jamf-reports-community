@@ -303,10 +303,10 @@ final class ReportEngineTests: XCTestCase {
 
     // MARK: - generate() — no cached data
 
-    func testGenerateProducesDiagnosticWorkbookWhenNoCachedData() async throws {
-        // Behavior change post-Cover-sheet: a workbook with only the always-on
-        // Cover and Compliance Posture sheets is more diagnostic than a hard
-        // failure — it dates the run and explains what would have been there.
+    func testGenerateRefusesWhenNothingWasCollected() async throws {
+        // Changed for 3.0. From 2026-05 the always-on Cover and Compliance Posture sheets were
+        // saved as a diagnostic workbook; it ended as a success, held only dashes and became the
+        // newest report. 2.2.0 already promised a refusal in place of an empty report.
         let emptyDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("empty-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: emptyDir, withIntermediateDirectories: true)
@@ -316,9 +316,14 @@ final class ReportEngineTests: XCTestCase {
         let engine = ReportEngine(config: config, dataDir: emptyDir)
         let outURL = emptyDir.appendingPathComponent("out.xlsx")
 
-        try await engine.generate(outputURL: outURL, locateJamfCLI: { nil })
-        XCTAssertTrue(FileManager.default.fileExists(atPath: outURL.path),
-                      "Workbook with Cover sheet should be produced even without data")
+        do {
+            try await engine.generate(outputURL: outURL, locateJamfCLI: { nil })
+            XCTFail("a report of nothing was written")
+        } catch ReportEngineError.noCachedData(let dir, let refused) {
+            XCTAssertEqual(dir, emptyDir)
+            XCTAssertNil(refused)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: outURL.path))
     }
 
     // MARK: - Fix 1: staleCount uses stale_device_days threshold, not the server stale flag

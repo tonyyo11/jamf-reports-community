@@ -158,8 +158,8 @@ extension TrendsView {
                 reloadCount += 1
             } else {
                 workspaceStore.toast = Toast(
-                    message: CLIBridge.collectStoppedMessage(
-                        collectExit, else: L("Archive failed · exit \(exit)")),
+                    message: bridge.workbookFailedMessage(
+                        collectExit: collectExit, else: L("Archive failed · exit \(exit)")),
                     style: .danger)
             }
         } catch {
