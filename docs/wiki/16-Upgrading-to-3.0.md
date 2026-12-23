@@ -216,8 +216,9 @@ A workspace is shared when another Mac or a sync provider can reach it.
   Protect login there, in Config Doctor. Every Mac asks for itself. Run History says that it is
   waiting. Leave the schedule as it is. A Mac that had accepted the workspace as Protect only
   still writes Protect only reports while it waits.
-- If a Mac cannot read its record of the settings it accepted, **Needs attention** lists it.
-  Confirming in Config Doctor replaces the record.
+- If a Mac cannot read its record of the settings it accepted, **Needs attention** lists it. Until
+  you confirm them again in Config Doctor, which replaces the record, shared settings stay at their
+  safe values, but which Jamf services the workspace uses still follows the shared `config.yaml`.
 - If the app cannot tell that a folder is shared, use **Treat as shared** in Config Doctor or
   `jamf-reports treat-as-shared --profile <name>`. The command only lists what would change
   until you add `--apply`.
