@@ -51,7 +51,11 @@ final class ReportUnreadInputsTests: XCTestCase {
             osCurrentPct: 80, crowdstrikePct: nil, patchPct: 70, source: "jamf-cli", sipPct: 95,
             actionItemsP0: 3)
         try FileManager.default.createDirectory(at: summaries, withIntermediateDirectories: true)
-        try JSONEncoder().encode(summary)
+        // The mobile figures are read by a line of their own under Needs attention.
+        var object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(summary)) as? [String: Any])
+        object["mobile"] = ["managed": 2, "unmanaged": 0, "jailbroken": 1]
+        try JSONSerialization.data(withJSONObject: object)
             .write(to: summaries.appendingPathComponent("summary_\(date).json"))
     }
 
@@ -109,12 +113,24 @@ final class ReportUnreadInputsTests: XCTestCase {
     private let staleSentence = "7 Macs have not checked in"
     private let gapSentence = "3 P0 security gaps"
 
+    /// What the report states from a newest daily summary, and only from one.
+    private var summaryFigures: [String] {
+        [staleSentence, gapSentence, "jailbreak detected", "Reporting week", "Daily summaries"]
+    }
+
+    private func assertStatesNoSummaryFigure(
+        _ page: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        for figure in summaryFigures {
+            XCTAssertFalse(page.contains(figure), figure, file: file, line: line)
+        }
+    }
+
     func testAReadableNewestSummaryStatesItsFiguresAndIsNotNamed() async throws {
         try writeSummary(day(2))
         try writeSummary(day(0))
         let page = try await html()
-        XCTAssertTrue(attention(page).contains(staleSentence))
-        XCTAssertTrue(attention(page).contains(gapSentence))
+        for figure in summaryFigures { XCTAssertTrue(page.contains(figure), figure) }
         XCTAssertFalse(page.contains("daily-summaries data"))
     }
 
@@ -123,8 +139,7 @@ final class ReportUnreadInputsTests: XCTestCase {
         try write("{", to: summaries.appendingPathComponent("summary_\(day(0)).json"))
         let page = try await html()
         assertNamed("daily-summaries", in: page)
-        XCTAssertFalse(attention(page).contains(staleSentence))
-        XCTAssertFalse(attention(page).contains(gapSentence))
+        assertStatesNoSummaryFigure(page)
         XCTAssertTrue(page.contains("the newest daily summary could not be read"))
         XCTAssertFalse(page.contains("a collect writes one"))
     }
@@ -134,12 +149,34 @@ final class ReportUnreadInputsTests: XCTestCase {
         let newest = summaries.appendingPathComponent("summary_\(day(0)).json")
         try write(String(repeating: " ", count: SummaryJSONParser.maxSummaryFileBytes + 1),
                   to: newest)
-        assertNamed("daily-summaries", in: try await html())
+        let oversized = try await html()
+        assertNamed("daily-summaries", in: oversized)
+        assertStatesNoSummaryFigure(oversized)
 
         try FileManager.default.removeItem(at: newest)
         try FileManager.default.createSymbolicLink(
             at: newest, withDestinationURL: root.appendingPathComponent("nowhere.json"))
-        assertNamed("daily-summaries", in: try await html())
+        let linked = try await html()
+        assertNamed("daily-summaries", in: linked)
+        assertStatesNoSummaryFigure(linked)
+    }
+
+    func testANewestSummaryHoldingAnotherDayIsNamed() async throws {
+        try writeSummary(day(2))
+        try writeSummary(day(5))
+        try FileManager.default.moveItem(
+            at: summaries.appendingPathComponent("summary_\(day(5)).json"),
+            to: summaries.appendingPathComponent("summary_\(day(0)).json"))
+        let page = try await html()
+        assertNamed("daily-summaries", in: page)
+        assertStatesNoSummaryFigure(page)
+    }
+
+    func testASummariesPathThatIsAFileIsNotCalledNoSummaryYet() async throws {
+        try write("", to: summaries)
+        let page = try await html()
+        assertNamed("daily-summaries", in: page)
+        XCTAssertFalse(page.contains("a collect writes one"))
     }
 
     func testALinkedSummariesFolderIsNotCalledNoSummaryYet() async throws {
@@ -160,6 +197,45 @@ final class ReportUnreadInputsTests: XCTestCase {
         let page = try await html()
         XCTAssertTrue(attention(page).contains(staleSentence))
         XCTAssertFalse(page.contains("daily-summaries data"))
+    }
+
+    // MARK: - The Needs attention item
+
+    /// The open "Not read" item's message after a report, nil when nothing is open.
+    private func itemAfterAReport() async throws -> String? {
+        try await AttentionLog.recording(profile: profile) { _ = try await html() }
+        return AttentionLog.openItems(profile: profile)
+            .first { $0.code == .snapshotNotRead }?.message
+    }
+
+    func testTheItemClearsOnceTheSummaryAndTheFeedAreReadableOrGone() async throws {
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("automation"), withIntermediateDirectories: true)
+        let newest = summaries.appendingPathComponent("summary_\(day(0)).json")
+        for (kind, damage, fix) in [
+            ("daily-summaries", { try self.write("{", to: newest) },
+             { try self.writeSummary(self.day(0)) }),
+            ("daily-summaries", { try self.write("{", to: newest) },
+             { try FileManager.default.removeItem(at: newest) }),
+            ("daily-summaries", {
+                try FileManager.default.removeItem(at: self.summaries)
+                try self.write("", to: self.summaries)
+             }, { try FileManager.default.removeItem(at: self.summaries) }),
+            ("sofa", { try self.write("{", to: self.feed) }, {
+                try TestFixtures.copyFile(
+                    TestFixtures.dir("sofa/macos_data_feed.json"), to: self.feed)
+             }),
+            ("sofa", { try self.write("{", to: self.feed) },
+             { try FileManager.default.removeItem(at: self.feed) }),
+        ] as [(String, () throws -> Void, () throws -> Void)] {
+            if kind == "sofa" { try? FileManager.default.removeItem(at: feed) }
+            try damage()
+            let raised = try await itemAfterAReport()
+            XCTAssertEqual(raised?.contains(kind), true, "\(kind): \(raised ?? "no item")")
+            try fix()
+            let cleared = try await itemAfterAReport()
+            XCTAssertNil(cleared, kind)
+        }
     }
 
     // MARK: - SOFA

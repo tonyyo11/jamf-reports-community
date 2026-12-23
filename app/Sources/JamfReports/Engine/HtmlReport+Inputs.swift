@@ -742,8 +742,11 @@ extension HtmlReport {
             in: dir, includingPropertiesForKeys: nil)
         else {
             // No folder is no summary yet; one that is there and is not listed is not read.
-            return (try? FileManager.default.attributesOfItem(atPath: dir.path)) != nil
-                && refused(BoundedFile.folderNotUsedReason)
+            if (try? FileManager.default.attributesOfItem(atPath: dir.path)) != nil {
+                return refused(BoundedFile.folderNotUsedReason)
+            }
+            AttentionLog.noteNone([kind], in: root)
+            return false
         }
         // The names sort by day. One dated past tomorrow is left out of the report on purpose.
         let limit = SummaryJSONParser.dateFormatter.string(
