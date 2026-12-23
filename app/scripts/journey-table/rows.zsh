@@ -18,7 +18,6 @@ JT_KNOWN_RED=(
 JT_RED_FAILS=(
   B8 'Needs attention has no item matching: "message" *: *"[^"]*computers'
   B9 $'exit 0, expected 7\nlog has no line matching: \\[warn\\] HTML report: the computers snapshot could not be read\nlog has no line matching: \\[partial\\]\nHTML report holds: no computers snapshot'
-  F5 $'workbook has a sheet named: Compliance Posture\nworkbook has a sheet named: Patch Velocity\nworkbook has a sheet named: OS Currency'
 )
 
 # One stamped file per kind, from the fixtures the unit tests already use (synthetic).
