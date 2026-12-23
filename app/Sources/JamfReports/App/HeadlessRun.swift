@@ -1532,10 +1532,9 @@ package func runJamfReports() async {
 
     // Every entry resolves the workspace root and AppSupport for the running user, so root would
     // write under /var/root. After the re-exec so the re-executed process is checked too.
-    if let refusal = JamfReportsCLI.rootRefusal(
+    if let status = JamfReportsCLI.refuseRoot(
         effectiveUID: geteuid(), arguments: CommandLine.arguments) {
-        fputs(refusal + "\n", stderr)
-        exit(1)
+        exit(status)
     }
 
     // Install uncaught-exception handler before any UI or CLI work. Crash logs land at
