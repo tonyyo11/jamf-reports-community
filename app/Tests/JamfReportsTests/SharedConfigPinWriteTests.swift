@@ -263,6 +263,8 @@ final class SharedConfigPinWriteTests: XCTestCase {
         XCTAssertThrowsError(try SharedConfigPin.removePin(
             at: url, ifEqualTo: shown,
             whileAside: { _ in
+                // Another process swaps the removal marker for a folder holding a file.
+                try? self.fileManager.removeItem(at: url)
                 try? self.fileManager.createDirectory(at: url, withIntermediateDirectories: true)
                 try? Data("x".utf8).write(to: url.appendingPathComponent("held"))
             })
@@ -271,6 +273,91 @@ final class SharedConfigPinWriteTests: XCTestCase {
         let kept = try XCTUnwrap(names.first { $0.contains(".recovered-") })
         XCTAssertEqual(try Data(contentsOf: appSupport.appendingPathComponent(kept)), bytes)
         XCTAssertFalse(names.contains { $0.contains(".tmp-") })
+    }
+
+    /// With no pin at its name a workspace reads as local and every value another Mac wrote takes
+    /// effect, so the name never stands empty while the pin is checked: the marker is there, it
+    /// reads as a pin that cannot be read, and a look in that time holds every key and writes no
+    /// pin of its own.
+    func testNoLookFindsNoPinWhileAStopHasThePinAside() throws {
+        let pin = try firstPin()
+        try save(pin)
+        let url = try pinURL()
+        var seen: [String] = []
+        var held = 0
+        try SharedConfigPin.removePin(at: url, ifEqualTo: pin, whileAside: { _ in
+            switch SharedConfigPin.read(profile: self.profile, appSupport: self.appSupport) {
+            case .absent: seen.append("absent")
+            case .unreadable: seen.append("unreadable")
+            case .pin: seen.append("pin")
+            }
+            held = SharedConfigPin.check(profile: self.profile, appSupport: self.appSupport)
+                .drifts.count
+        })
+        XCTAssertEqual(seen, ["unreadable"])
+        XCTAssertEqual(held, SharedConfigPin.Key.allCases.count)
+        XCTAssertEqual(try folderListing(), [], "the marker and the aside are gone after a stop")
+        guard case .absent = SharedConfigPin.read(profile: profile, appSupport: appSupport)
+        else { return XCTFail("a finished stop leaves no entry at the pin's name") }
+    }
+
+    /// A pin that cannot go back leaves the marker, not an empty name, so the workspace stays
+    /// held; the folder is made unwritable once the pin is aside.
+    func testAPinThatCannotBePutBackLeavesTheWorkspaceHeld() throws {
+        let shown = try firstPin()
+        var older = shown
+        older.notifyDetail = "older"
+        try save(older)
+        let url = try pinURL()
+        let support = try XCTUnwrap(appSupport)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: support.path)
+        }
+        XCTAssertThrowsError(try SharedConfigPin.removePin(
+            at: url, ifEqualTo: shown,
+            whileAside: { _ in
+                try? self.fileManager.setAttributes(
+                    [.posixPermissions: 0o500], ofItemAtPath: support.path)
+            })
+        ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .pinNotRestored) }
+        try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: support.path)
+        guard case .unreadable = SharedConfigPin.read(profile: profile, appSupport: appSupport)
+        else { return XCTFail("the name must not read as no pin") }
+        XCTAssertEqual(
+            SharedConfigPin.check(profile: profile, appSupport: appSupport).drifts.count,
+            SharedConfigPin.Key.allCases.count)
+    }
+
+    /// A pin another process saved over the marker is not removed unread.
+    func testAStopLeavesAPinAnotherProcessSavedOverTheMarker() throws {
+        let shown = try firstPin()
+        try save(shown)
+        var newer = shown
+        newer.notifyDetail = "newer"
+        let url = try pinURL()
+        XCTAssertThrowsError(try SharedConfigPin.removePin(
+            at: url, ifEqualTo: shown, whileAside: { _ in try? self.save(newer) })
+        ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .changedSinceShown) }
+        XCTAssertEqual(stored()?.notifyDetail, "newer")
+        XCTAssertEqual(try folderListing(), [url.lastPathComponent])
+    }
+
+    /// A look that pins the workspace between the move and the marker is not overwritten by the
+    /// marker: the stop does not start and the pin this Mac held comes back.
+    func testAStopDoesNotStartWhenAPinAppearsBeforeTheMarker() throws {
+        let shown = try firstPin()
+        var older = shown
+        older.notifyDetail = "older"
+        try save(older)
+        var intruder = shown
+        intruder.notifyDetail = "intruder"
+        let url = try pinURL()
+        XCTAssertThrowsError(try SharedConfigPin.removePin(
+            at: url, ifEqualTo: shown, beforeMarker: { try? self.save(intruder) })
+        ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .changedSinceShown) }
+        XCTAssertEqual(stored()?.notifyDetail, "older")
+        XCTAssertEqual(try folderListing(), [url.lastPathComponent])
     }
 
     /// A rename keeps the pin's old modification time, which another process's staging sweep
