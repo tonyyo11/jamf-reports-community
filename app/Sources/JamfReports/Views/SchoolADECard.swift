@@ -141,7 +141,7 @@ struct SchoolCopyItems: View {
 }
 
 #if DEBUG
-private func adePreview(sorts: [String: String] = [:]) -> some View {
+@MainActor private func adePreview(sorts: [String: String] = [:]) -> some View {
     let defaults = previewDefaults(suite: previewSuite("JRCPreview.ade", sorts), sorts: sorts)
     return SchoolADECard(devices: DemoData.schoolSnapshot.depDevices)
         .defaultAppStorage(defaults)
