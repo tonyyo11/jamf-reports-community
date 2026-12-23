@@ -119,6 +119,8 @@ enum SchoolFleetService {
 
         /// True once any School snapshot was read.
         var isDetected: Bool { devicesDate != nil || depDate != nil || overviewDate != nil }
+        /// No School list at all: one that could not be read is not one never collected.
+        var nothingCollected: Bool { !isDetected && unreadable.isEmpty }
         /// The newest snapshot's date: when School data was last collected.
         var collectedAt: Date? { [devicesDate, depDate, overviewDate].compactMap { $0 }.max() }
 
@@ -152,7 +154,16 @@ enum SchoolFleetService {
     }
 
     static func load(profile: String) -> Snapshot {
-        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return .empty }
+        guard let dataDir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
+            // A refused data folder is lists that could not be read; no workspace collected none.
+            guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
+            var refused = Snapshot()
+            refused.unreadable = [
+                devicesKind, depDevicesKind, overviewKind, usersKind, userGroupsKind, groupsKind,
+                classesKind, deviceDetailKind,
+            ]
+            return refused
+        }
         return load(dataDir: dataDir)
     }
 
@@ -337,6 +348,8 @@ enum SchoolFleetService {
 
     private static func readRows(kind: String, in dataDir: URL) -> RowsRead {
         let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
+        // A folder that cannot be read as one, or a newer link in it, is unread, not missing.
+        guard !FileManager.isUnreadableSnapshotFolder(dir) else { return .unreadable }
         guard let file = FileManager.newestSnapshotFile(in: dir) else { return .missing }
         guard let rows = decodedRows(at: file) else { return .unreadable }
         // No trusted date (a far-future stamp): not read, rather than dated 0001-01-01.

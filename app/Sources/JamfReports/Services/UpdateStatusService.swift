@@ -124,16 +124,20 @@ struct UpdateStatusService: Sendable {
 
     /// `load(profile:)` over an explicit data directory, so tests need no workspace.
     static func load(dataDir dir: URL) -> Snapshot {
-        let failuresDir = dir.appendingPathComponent("update-device-failures", isDirectory: true)
+        // The workbook's pick, under every name the scan is saved as.
+        let failureKinds = CoreDashboard.updateFailureKinds
         // A link or a plain file where the scan folder should be, a folder that cannot be listed,
         // or a newest entry that is a link is a scan nobody could read, not one never run; the
         // picker would drop that link and let an older scan stand in for it.
         let statusDir = dir.appendingPathComponent("update-status", isDirectory: true)
-        let scanFolderUnreadable = FileManager.isUnreadableSnapshotFolder(failuresDir)
+        let scanFolderUnreadable = CoreDashboard.hasUnusableSnapshotFolder(
+            names: failureKinds, dataDir: dir)
         let summaryFolderUnreadable = FileManager.isUnreadableSnapshotFolder(statusDir)
         var snapshot = load(
             statusURL: summaryFolderUnreadable ? nil : FileManager.newestJSONFile(in: statusDir),
-            failuresURL: scanFolderUnreadable ? nil : FileManager.newestJSONFile(in: failuresDir)
+            failuresURL: scanFolderUnreadable
+                ? nil : CoreDashboard.newestSnapshot(
+                names: failureKinds, dataDir: dir, recording: false)
         )
         if scanFolderUnreadable { snapshot.scanFailuresUnreadable = true }
         if summaryFolderUnreadable {
