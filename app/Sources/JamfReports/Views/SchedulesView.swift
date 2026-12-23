@@ -380,12 +380,8 @@ struct SchedulesView: View {
                         handBuiltUnreadable: workspace.handBuiltUnreadable != nil))
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(Theme.Colors.fg)
-                    HStack(spacing: 4) {
-                        if let s = next {
-                            let cadence = ScheduleCadenceText.shown(s.schedule)
-                            Mono(text: "\(cadence) · \(s.mode.rawValue) · ", size: 11.5)
-                            Text(s.profile).font(Theme.Fonts.mono(11.5)).foregroundStyle(Theme.Colors.goldBright)
-                        }
+                    if let s = next {
+                        Text(Self.nextUpLine(s)).font(Theme.Fonts.mono(11.5))
                     }
                 }
 
@@ -507,7 +503,7 @@ struct SchedulesView: View {
         let lastRun = Self.lastRunWidth()
         // Headers keep room for the sort chevron beside their title.
         let nextRun = Self.nextRunWidth()
-        let outputs = PageTableMetrics.headerFit(L("Outputs"), min: 74, ideal: 74, sortable: true)
+        let outputs = Self.outputsWidth()
         return Card(padding: 0) {
             Table(sortedSchedules, sortOrder: sort) {
                 TableColumn("") { s in
@@ -525,9 +521,12 @@ struct SchedulesView: View {
                 TableColumn("Schedule", sortUsing: token(.schedule)) { s in
                     VStack(alignment: .leading, spacing: 1) {
                         Text(s.name).font(.callout.weight(.semibold))
-                        Text(s.plainLanguageSummary())
+                        // The cadence alone: the mode is the pill beside it, the rest is in
+                        // the help. Cut in the middle so the time of day stays in view.
+                        Text(ScheduleCadenceText.shown(s.schedule))
                             .font(.caption)
                             .foregroundStyle(Theme.Text.secondary)
+                            .truncationMode(.middle)
                         if s.needsMigrationNudge {
                             HStack(spacing: 4) {
                                 Image(systemName: "info.circle")
@@ -772,16 +771,35 @@ struct SchedulesView: View {
         }
     }
 
+    /// Cadence, mode and profile as one paragraph, so a long cadence wraps as a sentence does.
+    static func nextUpLine(_ schedule: Schedule) -> AttributedString {
+        let cadence = ScheduleCadenceText.shown(schedule.schedule)
+        var line = AttributedString("\(cadence) · \(schedule.mode.rawValue) · ")
+        line.foregroundColor = Theme.Colors.fgMuted
+        var profile = AttributedString(schedule.profile)
+        profile.foregroundColor = Theme.Colors.goldBright
+        return line + profile
+    }
+
     /// The two columns that gave up width to the run dates: long names cut with a tooltip.
-    static let scheduleColumn: CGFloat = 150
+    static let scheduleColumn: CGFloat = 136
     static let profileColumn: CGFloat = 112
 
     /// What each column asks for, in table order.
-    static func columnIdeals() -> [CGFloat] {
+    static func columnIdeals(
+        nextRun: String = L("Next Run"), lastRun: String = L("Last Run"),
+        outputs: String = L("Outputs")
+    ) -> [CGFloat] {
         [
-            44, scheduleColumn, profileColumn, nextRunWidth().ideal, lastRunWidth(),
-            PageTableMetrics.headerFit(L("Outputs"), min: 74, ideal: 74, sortable: true).ideal, 28,
+            44, scheduleColumn, profileColumn, nextRunWidth(title: nextRun).ideal,
+            lastRunWidth(title: lastRun), outputsWidth(title: outputs).ideal, 28,
         ]
+    }
+
+    static func outputsWidth(
+        title: String = L("Outputs")
+    ) -> (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
+        PageTableMetrics.headerFit(title, min: 74, ideal: 74, sortable: true)
     }
 
     /// The Next Run column: its date in every region, or its title.
@@ -1251,7 +1269,23 @@ extension SchedulesView {
 }
 
 #if DEBUG
+private func longestPreviewForm() -> ScheduleFormState {
+    var form = ScheduleFormState()
+    form.name = "Monthly compliance report"
+    form.profile = "meridianedu"
+    form.cadenceType = .monthly
+    form.monthDay = 28
+    return form
+}
+
 #Preview("Automation schedules") { sortedPagePreview(SchedulesView(), sorts: [:]) }
+#Preview("New schedule sheet, longest preview line") {
+    NewScheduleSheet(
+        form: .constant(longestPreviewForm()), profiles: ["meridianedu"],
+        onSave: { _ in }, onCancel: {}
+    )
+    .preferredColorScheme(.dark)
+}
 #Preview("Automation schedules, Jamf School") {
     sortedPagePreview(SchedulesView(), sorts: [:], workspace: schoolPreviewWorkspace())
 }

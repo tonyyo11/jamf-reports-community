@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 
 @testable import JamfReports
@@ -38,6 +39,30 @@ final class DateColumnWidthTests: XCTestCase {
         let card = 1100 - Theme.Metrics.sidebarWidthExpanded - 2 * Theme.Metrics.pagePadH
         XCTAssertLessThanOrEqual(
             PageTableMetrics.columnsWidth(SchedulesView.columnIdeals()), card)
+    }
+
+    /// The same card in every language the app ships: a longer header widens its column.
+    func testTheScheduleTableFitsInEveryLanguage() throws {
+        let card = 1100 - Theme.Metrics.sidebarWidthExpanded - 2 * Theme.Metrics.pagePadH
+        for language in LocalizationCatalogTests.languages {
+            let title = { (key: String) throws -> String in
+                let entry = LocalizationCatalogTests.catalog.first { $0.key == key }
+                return try XCTUnwrap(entry?.units[language]?.first?.value, "\(language) \(key)")
+            }
+            let ideals = SchedulesView.columnIdeals(
+                nextRun: try title("Next Run"), lastRun: try title("Last Run"),
+                outputs: try title("Outputs"))
+            XCTAssertLessThanOrEqual(PageTableMetrics.columnsWidth(ideals), card, language)
+        }
+    }
+
+    /// A free-text pill wider than its column is cut there, not drawn over the next cell.
+    func testAPillTakesNoMoreThanItsColumn() {
+        let pill = Pill(text: "a-very-long-profile-name-that-no-column-holds", tone: .gold)
+            .truncatingWithHelp()
+        let size = NSHostingController(rootView: pill)
+            .sizeThatFits(in: CGSize(width: 90, height: 40))
+        XCTAssertLessThanOrEqual(size.width, 90)
     }
 
     /// The Sources file list shows the numeric day in its 110 pt column.
