@@ -27,6 +27,8 @@ struct ReportsView: View {
     @State private var showGenerate = false
     /// Read before the Generate sheet opens; see `presentGenerate`.
     @State private var generateFreshness: SnapshotFreshness.Decision?
+    /// Read with it: whether the workbook holds only the Protect tabs.
+    @State private var generateProtectOnly = false
     @State private var isGeneratingPDF = false
     @State private var isExportingCSV = false
     /// A failed PDF or CSV export, shown while the workspace it was made for is live.
@@ -287,8 +289,7 @@ struct ReportsView: View {
                 profile: workspace.profile, bridge: bridge, freshness: generateFreshness,
                 schoolWorkspace: workspace.isSchoolWorkspace,
                 noJamfPro: !workspace.environmentProducts.has(.jamfPro),
-                protectOnlyWorkbook: !workspace.demoMode
-                    && EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: workspace.profile),
+                protectOnlyWorkbook: generateProtectOnly,
                 onGenerated: { reloads += 1 })
         }
         .sheet(isPresented: $showQuickLook) {
@@ -569,11 +570,13 @@ struct ReportsView: View {
     /// read lands on a large workspace.
     private func presentGenerate() async {
         let profile = workspace.profile
-        let freshness = await Task.detached(priority: .userInitiated) {
-            SnapshotFreshness.evaluate(profile: profile)
+        let (freshness, protectOnly) = await Task.detached(priority: .userInitiated) {
+            (SnapshotFreshness.evaluate(profile: profile),
+             EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: profile))
         }.value
         guard profile == workspace.profile, !Task.isCancelled else { return }
         generateFreshness = freshness
+        generateProtectOnly = protectOnly
         showGenerate = true
     }
 

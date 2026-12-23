@@ -57,7 +57,12 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
     /// (a) The HTML report builds its Jamf Pro sections from the newest `overview`, `security`
     /// and the rest, whatever the workspace reports on.
     func testTheHTMLReportReadsNoJamfProSnapshotForAProtectOnlyWorkspace() async throws {
-        let (config, _, dataDir) = try makeWorkspace()
+        let (_, _, dataDir) = try makeWorkspace()
+        let alerts = dataDir.appendingPathComponent("protect-alerts", isDirectory: true)
+        try FileManager.default.createDirectory(at: alerts, withIntermediateDirectories: true)
+        try Data(#"[{"status":"New","severity":"High","computer":"mac-1","eventType":"e"}]"#.utf8)
+            .write(to: alerts.appendingPathComponent("protect-alerts.json"))
+        let config = try ConfigLoader.loadFromString(protectOnly + "protect:\n  enabled: true\n")
         let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.html")
         try await ReportEngine.generateHTML(
             config: config, dataDir: dataDir, outputURL: out,
@@ -65,7 +70,7 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         let html = try String(contentsOf: out, encoding: .utf8)
         // The leftover security file's figures: its section anchor and the FileVault line.
         XCTAssertFalse(html.contains("security-controls"), "a security section is built from it")
-        XCTAssertTrue(html.contains("Protect"), "the Protect sections are still built")
+        XCTAssertTrue(html.contains(#"id="protect-alerts""#), "the Protect sections are still built")
     }
 
     /// (c) The narrative's figures go to a model, so a Jamf Pro figure from the leftover
@@ -202,5 +207,28 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         let kept = ReportEngine.htmlSections(
             of: FullInstanceTemplate(), config: config, workspace: try WorkspaceID(validating: ws))
         XCTAssertFalse(kept.contains(.securityTiles) || kept.isEmpty, "\(kept)")
+    }
+
+    /// (g) The period report reads the daily summaries and the `ea-results` snapshots, which a
+    /// Protect-only workspace holds only from before it dropped Jamf Pro.
+    func testThePeriodReportIsRefusedForAProtectOnlyWorkspace() throws {
+        let (_, configURL, _) = try makeWorkspace()
+        let summaries = try WorkspacePaths.summariesDir(for: ws)
+        try FileManager.default.createDirectory(at: summaries, withIntermediateDirectories: true)
+        try Data(#"{"date":"2026-04-01","totalDevices":9,"fileVaultPct":50,"source":"test"}"#.utf8)
+            .write(to: summaries.appendingPathComponent("summary_2026-04-01.json"))
+        let kind = ReportPeriod.Kind.explicit(start: Date(timeIntervalSince1970: 0), end: Date())
+
+        XCTAssertTrue(PeriodReportService.catalog(profile: ws).isEmpty)
+        XCTAssertNil(PeriodReportService.resolvedPeriod(profile: ws, kind: kind))
+        XCTAssertThrowsError(try PeriodReportService.generate(
+            profile: ws, kind: kind, metricIDs: [])) { error in
+            XCTAssertEqual(error as? PeriodReportService.ServiceError, .noJamfPro)
+        }
+
+        // The same files in a Jamf Pro workspace are a period's figures.
+        try "".write(to: configURL, atomically: true, encoding: .utf8)
+        XCTAssertFalse(PeriodReportService.catalog(profile: ws).isEmpty)
+        XCTAssertNotNil(PeriodReportService.resolvedPeriod(profile: ws, kind: kind))
     }
 }

@@ -202,6 +202,10 @@ struct PeriodReportSheet: View {
         let profile = workspace.profile
         let found = PeriodReportService.catalog(profile: profile)
         catalog = found
+        // The list is then empty and Generate disabled; say why.
+        if EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: profile) {
+            errorText = PeriodReportService.ServiceError.noJamfPro.errorDescription
+        }
         if selected.isEmpty {
             selected = Set(PeriodReportService.defaultSelection(from: found))
         } else {
