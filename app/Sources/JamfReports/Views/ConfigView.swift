@@ -88,8 +88,18 @@ struct ConfigView: View {
         case idle, saving, saved, error(String)
     }
 
+    /// A save's state with the workspace it was for: the screen stays when the workspace changes,
+    /// and shows `idle` for another one (`ProfileSaveNote` does the same for a sentence).
+    struct ProfileSaveStatus: Equatable {
+        var profile = ""
+        var status = SaveStatus.idle
+
+        func shown(for live: String) -> SaveStatus { live == profile ? status : .idle }
+    }
+
     @State private var tab: ConfigTab = .agents
-    @State private var saveStatus: SaveStatus = .idle
+    @State private var saveStatus = ProfileSaveStatus()
+    private var shownSaveStatus: SaveStatus { saveStatus.shown(for: workspace.profile) }
     @State private var saveTask: Task<Void, Never>?
     /// Key-path detail from the report engine's strict parse, when it fails
     /// on a file the lenient GUI editor tolerates (#181 recovery card).
@@ -386,7 +396,7 @@ struct ConfigView: View {
             wrapsTrailing: true
         ) {
             WrappingRow {
-                if workspace.hasUnsavedChanges && saveStatus == .idle {
+                if workspace.hasUnsavedChanges && shownSaveStatus == .idle {
                     Pill(text: L("Unsaved changes"), tone: .warn, icon: "pencil")
                         .transition(.opacity)
                 }
@@ -428,7 +438,7 @@ struct ConfigView: View {
 
     @ViewBuilder
     private var saveStatusPill: some View {
-        switch saveStatus {
+        switch shownSaveStatus {
         case .saved:
             Pill(text: "saved", tone: .teal, icon: "checkmark")
                 .transition(.opacity)
@@ -484,28 +494,33 @@ struct ConfigView: View {
     private func save() {
         guard !workspace.demoMode else { return }
         saveTask?.cancel()
-        saveStatus = .saving
+        let started = workspace.profile
+        saveStatus = .init(profile: started, status: .saving)
         saveTask = Task { @MainActor in
             do {
                 saveReport = try await workspace.saveConfig()
                 changedOnDisk = false
                 // A save rewrites the blocks this screen edits; re-read what the card lists.
                 refreshEngineParseStatus()
-                withMotionSafeAnimation { saveStatus = .saved }
+                withMotionSafeAnimation {
+                    saveStatus = .init(profile: started, status: .saved)
+                }
             } catch ConfigService.ConfigError.changedOnDisk {
                 // Nothing was written: the notice says why and offers Reload.
                 changedOnDisk = true
-                saveStatus = .idle
+                saveStatus = .init()
                 return
             } catch {
                 let message = (error as? LocalizedError)?.errorDescription
                     ?? error.localizedDescription
-                withMotionSafeAnimation { saveStatus = .error(message) }
+                withMotionSafeAnimation {
+                    saveStatus = .init(profile: started, status: .error(message))
+                }
                 workspace.toast = Toast(message: L("Save failed: \(message)"), style: .danger)
             }
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled else { return }
-            withMotionSafeAnimation { saveStatus = .idle }
+            withMotionSafeAnimation { saveStatus = .init() }
         }
     }
 }

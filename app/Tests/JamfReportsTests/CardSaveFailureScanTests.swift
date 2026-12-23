@@ -35,9 +35,6 @@ final class CardSaveFailureScanTests: XCTestCase {
         "RunsView.swift:explainError":
             "An AI explanation of the selected run; `selectRun` clears it and `reload()` runs on "
             + "every profile change.",
-        "SchedulesView.swift:lastRunMessage":
-            "Names the schedule that ran and its exit code; the list shows every workspace's "
-            + "schedules (`profileFilter`).",
         "SourcesView.swift:resolutionError":
             "Recomputed by `sourceChanged()` on every profile change, and cleared there.",
         "CSVEAWalkthroughSheet.swift:adoptError":
