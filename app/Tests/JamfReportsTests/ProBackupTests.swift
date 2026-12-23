@@ -303,6 +303,28 @@ final class ProBackupTests: XCTestCase {
             ProBackupGrace.used(profile: ctx.profile), BackupMaintenance.graceRunsBeforeAsking)
     }
 
+    /// Back up now and Delete change which backups are kept, which is what the missing-backup item
+    /// is read from.
+    func testBackUpNowAndDeleteReadTheMissingBackupItemAgain() throws {
+        let view = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/BackupsView.swift"),
+            encoding: .utf8)
+        for start in ["private func runBackup() {", "private func deleteBackup("] {
+            let body = try XCTUnwrap(view.components(separatedBy: start).last?
+                .components(separatedBy: "\n    }\n").first)
+            XCTAssertTrue(body.contains("await reloadAfterChange()"), start)
+            XCTAssertFalse(body.contains("await reload()"), start)
+            if start.contains("runBackup") {
+                XCTAssertTrue(body.contains("run.folder != nil"), "a partial backup is kept too")
+            }
+        }
+        let shared = try XCTUnwrap(view.components(separatedBy: "func reloadAfterChange() async {")
+            .last?.components(separatedBy: "\n    }\n").first)
+        XCTAssertTrue(shared.contains("await workspace.refreshDataFreshness()"), shared)
+    }
+
     /// What `backup` exits with on shared storage: 7 while nobody has chosen whether Jamf Pro may
     /// be kept there (at once for a new workspace, after the grace runs for one that was backed
     /// up before), 0 during the grace runs and once the answer is no.

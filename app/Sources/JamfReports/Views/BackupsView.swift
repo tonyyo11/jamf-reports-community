@@ -786,10 +786,10 @@ struct BackupsView: View {
             }
             backupReading = .of(exit: run.exit, honesty: honesty)
             isRunningBackup = false
-            if run.exit == 0 {
-                backupLabel = ""
-                await reload()
-            } else {
+            if run.exit == 0 { backupLabel = "" }
+            // A partial backup is kept too.
+            if run.exit == 0 || run.folder != nil { await reloadAfterChange() }
+            if run.exit != 0 {
                 errorNote = ProfileSaveNote(
                     profile: profile,
                     line: run.failureText(operation: L("Backup for \(profile)")))
@@ -883,7 +883,13 @@ struct BackupsView: View {
             }
         }.value
         if let failure { errorNote = ProfileSaveNote(profile: profile, line: failure) }
+        await reloadAfterChange()
+    }
+
+    /// The list, and the missing-backup item, which is read from the backups kept.
+    private func reloadAfterChange() async {
         await reload()
+        await workspace.refreshDataFreshness()
     }
 
     private func color(for level: CLIBridge.LogLevel) -> Color {
