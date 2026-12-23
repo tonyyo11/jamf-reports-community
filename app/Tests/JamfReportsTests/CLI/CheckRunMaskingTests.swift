@@ -207,7 +207,8 @@ final class CheckRunMaskingTests: XCTestCase {
     }
 
     /// A row built from a name in a file declares it (`DoctorRow.idParts`): the document masks that
-    /// part and keeps the fixed words around it, whichever other workspace is named like one.
+    /// part, once for each time it declares it, and keeps the fixed words around it, whichever
+    /// other workspace is named like one.
     func testTheDocumentMasksOnlyTheNameARowDeclaresInItsId() throws {
         _ = try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
         _ = try workspace("drift", config: "profiles:\n  jamf_pro: drift\n")
@@ -215,7 +216,8 @@ final class CheckRunMaskingTests: XCTestCase {
             DoctorRow(id: "shared_config.drift", severity: .warn, title: "t", detail: "d", hint: nil),
             DoctorRow(id: "custom_ea.drift.ea_results", idParts: ["drift"], severity: .warn,
                       title: "t", detail: "d", hint: nil),
-            DoctorRow(id: "custom_ea.drift.true_value.drift", idParts: ["drift"], severity: .warn,
+            DoctorRow(id: "custom_ea.drift.true_value.drift", idParts: ["drift", "drift"],
+                      severity: .warn,
                       title: "t", detail: "d", hint: nil),
         ]
         let text = try CheckJSON.document(

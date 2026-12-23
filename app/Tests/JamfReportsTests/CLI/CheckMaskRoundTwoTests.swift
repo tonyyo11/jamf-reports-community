@@ -171,6 +171,40 @@ final class CheckMaskRoundTwoTests: XCTestCase {
         XCTAssertTrue(shown.contains("not found"), shown)
     }
 
+    // MARK: - a linked workspace reads the folder it links to
+
+    private func link(_ name: String, to target: String) throws {
+        let workspaces = try XCTUnwrap(workspacesRoot)
+        try FileManager.default.createSymbolicLink(
+            at: workspaces.appendingPathComponent(name),
+            withDestinationURL: workspaces.appendingPathComponent(target))
+    }
+
+    /// `emea` is a link to `global`'s folder, so a row of its run holds what `global` saved:
+    /// its server, the environment it recorded and the logins its last Source timing named.
+    func testALinkedWorkspaceHidesWhatTheWorkspaceItLinksToSaved() throws {
+        try workspace("global", config: "profiles:\n  jamf_pro: global\n  protect: np1\n")
+        try workspace("apac", config: "profiles:\n  jamf_pro: apac\n")
+        try link("emea", to: "global")
+        let masker = CheckMasker()
+        masker.prepare(
+            profile: "emea",
+            serverHosts: { $0 == "global" ? ["reports.example.org"] : [] },
+            configNames: { $0 == "global" ? ["acme-protect"] : [] },
+            scopeIDs: { $0 == "global" ? ["t8f2c01d9b4e"] : [] })
+        let shown = masker.mask(
+            "Cannot reach reports.example.org for environment t8f2c01d9b4e (acme-protect); "
+                + "'np1' is not in jamf-cli's profiles")
+        for secret in ["reports.example.org", "t8f2c01d9b4e", "acme-protect", "'np1'"] {
+            XCTAssertFalse(shown.contains(secret), "\(secret) in: \(shown)")
+        }
+        // A workspace that does not share the folder is none of this run's business.
+        masker.prepare(
+            profile: "emea",
+            serverHosts: { $0 == "apac" ? ["tokyo.example.net"] : [] })
+        XCTAssertTrue(masker.mask("tokyo.example.net").contains("tokyo.example.net"))
+    }
+
     // MARK: - a name that is part of what the run says anyway
 
     func testAPrefixThatIsAWordOfTheRunsOwnNameLeavesTheNameWhole() throws {
@@ -231,6 +265,44 @@ final class CheckMaskRoundTwoTests: XCTestCase {
         let shown = CheckMasker.prepared(for: "Fabrikam")
             .maskID("accuracy.coverage_drift.drift", parts: ["drift"])
         XCTAssertTrue(shown.hasPrefix("accuracy.coverage_drift.workspace-"), shown)
+    }
+
+    /// The ids a reviewer named: a baseline and a workspace both called `base`, and an EA and a
+    /// workspace both called `true`. Only the place the row put the name is masked.
+    func testANameThatIsAlsoAWordOfTheIdIsMaskedOnlyWhereTheRowPutItIn() throws {
+        try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        try workspace("base", config: "profiles:\n  jamf_pro: base\n")
+        try workspace("true", config: "profiles:\n  jamf_pro: true\n")
+        let masker = CheckMasker.prepared(for: "Fabrikam")
+        let baseline = masker.maskID("compliance.baseline.base", parts: ["base"])
+        XCTAssertTrue(baseline.hasPrefix("compliance.baseline.workspace-"), baseline)
+        let boolean = masker.maskID("custom_ea.true.true_value", parts: ["true"])
+        XCTAssertTrue(boolean.hasPrefix("custom_ea.workspace-"), boolean)
+        XCTAssertTrue(boolean.hasSuffix(".true_value"), boolean)
+    }
+
+    /// A name spelled exactly like a fixed segment of its own id (`baseline` for `compliance`'s
+    /// `baseline` word) is masked where the row put it, and the fixed word survives.
+    func testANameSpelledLikeAFixedSegmentLeavesTheFixedSegmentReadable() throws {
+        try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        try workspace("ea_results", config: "profiles:\n  jamf_pro: ea_results\n")
+        let shown = CheckMasker.prepared(for: "Fabrikam")
+            .maskID("custom_ea.ea_results.ea_results", parts: ["ea_results"])
+        XCTAssertTrue(shown.hasPrefix("custom_ea.workspace-"), shown)
+        XCTAssertTrue(shown.hasSuffix(".ea_results"), shown)
+        XCTAssertEqual(shown.components(separatedBy: "workspace-").count, 2, shown)
+    }
+
+    /// A part a row names twice is masked at both places. One it names once is masked at one, and
+    /// a second place that holds more than the fixed alphabet hides the rest of the id.
+    func testAPartIsMaskedOncePerTimeARowDeclaresIt() throws {
+        try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        try workspace("Globex", config: "profiles:\n  jamf_pro: Globex\n")
+        let masker = CheckMasker.prepared(for: "Fabrikam")
+        let twice = masker.maskID("a.Globex.Globex", parts: ["Globex", "Globex"])
+        XCTAssertFalse(twice.contains("Globex"), twice)
+        let named = masker.maskID("a.Globex.Globex", parts: ["Globex"])
+        XCTAssertFalse(named.contains("Globex"), named)
     }
 
     /// A declared part found only inside a fixed word is not the name the id holds, so the rest

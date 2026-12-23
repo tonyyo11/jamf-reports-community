@@ -19,12 +19,13 @@ final class DoctorRowIdPartsScanTests: XCTestCase {
     private static let interpolation = try! NSRegularExpression(
         pattern: #"\\\(((?:[^()]|\([^()]*\))*)\)"#)
 
-    /// The names a row declares in the first `idParts: [...]` of `text`, whole tokens.
-    private static func declaredParts(in text: String) -> Set<String> {
+    /// The names a row declares in the first `idParts: [...]` of `text`, whole tokens, one for
+    /// each place its id holds one.
+    private static func declaredParts(in text: String) -> [String] {
         guard let key = text.range(of: #"idParts(?:: | = )\["#, options: .regularExpression),
               let end = text[key.upperBound...].firstIndex(of: "]") else { return [] }
-        return Set(text[key.upperBound..<end].split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespaces) })
+        return text[key.upperBound..<end].split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
     /// The ids `lines` build from text, by line number (from 1), each with whether the
@@ -49,7 +50,7 @@ final class DoctorRowIdPartsScanTests: XCTestCase {
             guard !fromText.isEmpty else { continue }
             let window = lines[number..<min(number + 3, lines.count)].joined(separator: "\n")
             let declared = declaredParts(in: window)
-            sites.append((number + 1, fromText.allSatisfy(declared.contains)))
+            sites.append((number + 1, fromText.sorted() == declared.sorted()))
         }
         return sites
     }
@@ -105,6 +106,17 @@ final class DoctorRowIdPartsScanTests: XCTestCase {
         XCTAssertEqual(Self.undeclaredIDSites(in: counted), [])
         let named = [#"DoctorRow(id: "alerts.rule.\(indexName)", severity: .fail,"#]
         XCTAssertEqual(Self.undeclaredIDSites(in: named), [1], "only `index` itself is a position")
+    }
+
+    /// `maskID` masks each declared part once, so a name an id holds twice is declared twice, and a
+    /// part the id does not hold would hide the rest of the id.
+    func testTheScanCountsThePlacesAnIdHoldsAName() {
+        let twice = #"DoctorRow(id: "x.\(a).\(a)", idParts: [a], severity: .warn,"#
+        XCTAssertEqual(Self.undeclaredIDSites(in: [twice]), [1], "the second `a` is not declared")
+        let both = #"DoctorRow(id: "x.\(a).\(a)", idParts: [a, a], severity: .warn,"#
+        XCTAssertEqual(Self.undeclaredIDSites(in: [both]), [])
+        let extra = #"DoctorRow(id: "x.\(a)", idParts: [a, b], severity: .warn,"#
+        XCTAssertEqual(Self.undeclaredIDSites(in: [extra]), [1], "`b` is not in the id")
     }
 
     /// An id with two interpolations is declared only when both are, whole token for whole token.
