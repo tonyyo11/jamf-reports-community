@@ -480,14 +480,15 @@ struct MobileFleetService: Sendable {
             refused.inventoryUnreadable = true
             return refused
         }
-        return load(dataDir: dir)
+        // A screen's read is not a report's: it records no SOFA refusal.
+        return load(dataDir: dir, recordingFeed: false)
     }
 
     /// `load(profile:)` over an explicit data directory, so tests need no workspace.
     ///
     /// The inventory rows come from the newest of `mobile-devices-list` and a legacy
     /// `mobile-device-inventory-details` snapshot whose rows carry inventory sections.
-    static func load(dataDir dir: URL) -> Snapshot {
+    static func load(dataDir dir: URL, recordingFeed: Bool = true) -> Snapshot {
         func newest(_ kind: String) -> URL? {
             FileManager.newestJSONFile(in: dir.appendingPathComponent(kind, isDirectory: true))
         }
@@ -517,7 +518,7 @@ struct MobileFleetService: Sendable {
             || (!candidates.isEmpty && !snapshot.inventoryCollected)
         guard snapshot.isDetected else { return snapshot }
         snapshot.latestByFeed = SOFAFeedService.mobileLatestByMajor(
-            SOFAFeedService.load(dataDir: dir).rows)
+            SOFAFeedService.load(dataDir: dir, recording: recordingFeed).rows)
         // The workbook's pick: the newest file across the scan's spellings, a planted link
         // included, so a refusal is recorded for the file the report read, not an older one.
         let scanKinds = CoreDashboard.updateFailureKinds

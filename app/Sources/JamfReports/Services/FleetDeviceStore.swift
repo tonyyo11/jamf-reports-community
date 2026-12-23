@@ -499,7 +499,7 @@ final class FleetDeviceStore {
         facts.macSections = MacSectionFacts.load(dataDir: dataDir)
         var siteWarnings: [String] = []
         let sites = LocationNames.load(dataDir: dataDir, root: root, warnings: &siteWarnings).sites
-        let mobile = MobileFleetService.load(dataDir: dataDir)
+        let mobile = MobileFleetService.load(dataDir: dataDir, recordingFeed: false)
         // Mobile devices are judged at the file their rows came from, or at a list that read
         // and held none.
         if mobile.inventoryCollected, let date = snapshotStamp(

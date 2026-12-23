@@ -287,4 +287,15 @@ final class ReportUnreadInputsTests: XCTestCase {
         _ = SOFAFeedService.load(dataDir: data)
         XCTAssertNotNil(BoundedFile.refusalSentence(forAnyOf: ["sofa"]))
     }
+
+    /// The Mobile Devices, Security Cloud and Fleet screens read the feed through here.
+    func testAMobileScreenReadRecordsNoFeedRefusal() throws {
+        try write("{", to: feed)
+        try save("mobile-devices-list",
+                 #"[{"id":"1","name":"iPad","serialNumber":"ABC123"}]"#)
+        XCTAssertTrue(MobileFleetService.load(profile: profile).isDetected)
+        XCTAssertNil(BoundedFile.refusalSentence(forAnyOf: ["sofa"]))
+        _ = MobileFleetService.load(dataDir: data)
+        XCTAssertNotNil(BoundedFile.refusalSentence(forAnyOf: ["sofa"]))
+    }
 }
