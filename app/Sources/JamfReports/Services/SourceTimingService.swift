@@ -385,14 +385,18 @@ enum SourceTimingService {
     /// rules, so the two-character rule is the only length rule left. A login that is a log word
     /// (`warn`, `info`) is left out, as the config seed leaves it out, so no `[warn]` marker
     /// turns into a placeholder; the plan lines that print a login mask it by position. The file
-    /// is this Mac's own and holds only names the launcher accepted. A file that is not read adds
-    /// nothing (the card and the bundle report it); no read is logged here, since this runs per
-    /// redaction.
+    /// is this Mac's own and holds only names the launcher accepted. A file that is there and not
+    /// read adds nothing, which is noted as a redaction gap; it is not logged here, since this
+    /// runs per redaction.
     static func loginForms(profile: String, dependencies: Dependencies = .live) -> [String] {
-        guard let url = try? fileURL(profile: profile, dependencies: dependencies),
-              let data = try? BoundedFile.read(
+        guard let url = try? fileURL(profile: profile, dependencies: dependencies)
+        else { return [] }
+        guard let data = try? BoundedFile.read(
                 url, limit: BoundedFile.documentLimit, followSymlinks: false),
-              let record = SourceTiming.validated(from: data) else { return [] }
+              let record = SourceTiming.validated(from: data) else {
+            if ConfigLoader.isPresent(url) { LogRedactor.noteGap() }
+            return []
+        }
         return Set(record.commands.compactMap(\.login))
             .filter { !LogRedactor.commonLogWords.contains($0.lowercased()) }
             .flatMap {

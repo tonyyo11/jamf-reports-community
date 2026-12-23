@@ -5,6 +5,29 @@ import XCTest
 /// network send is not exercised here.
 final class WebhookNotifierTests: XCTestCase {
 
+    private var root: URL!
+    private var saved: [String: String?] = [:]
+
+    // The failure card's redaction lists the workspaces folder and reads the jamf-cli config: an
+    // empty folder of the class's own for both, so the tests do not depend on what ran before
+    // them or on this Mac.
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-webhook-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        for key in ["JRC_TEST_WORKSPACES_ROOT", "XDG_CONFIG_HOME"] {
+            saved[key] = ProcessInfo.processInfo.environment[key]
+            setenv(key, root.path, 1)
+        }
+    }
+
+    override func tearDownWithError() throws {
+        for (key, value) in saved {
+            if let value { setenv(key, value, 1) } else { unsetenv(key) }
+        }
+        try? FileManager.default.removeItem(at: root)
+    }
+
     private let facts: [WebhookNotifier.Fact] = [
         .init(label: "Profile", value: "prod"),
         .init(label: "Status", value: "Success"),

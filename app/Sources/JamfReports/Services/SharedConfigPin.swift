@@ -646,7 +646,11 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     private static func decoded(at url: URL) -> Stored {
         guard let data = bytes(at: url),
               let pin = try? JSONDecoder().decode(SharedConfigPin.self, from: data)
-        else { return .unreadable }
+        else {
+            // The logins and file prefix it pins are then not added to what gets hidden.
+            LogRedactor.noteGap()
+            return .unreadable
+        }
         return .pin(pin)
     }
 

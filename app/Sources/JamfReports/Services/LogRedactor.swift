@@ -320,9 +320,10 @@ enum LogRedactor {
         do {
             return try ProfileService.rootEntries(of: root, options: options)
         } catch {
-            // Nothing at `root` (a fresh install, a second folder never made) has no names to
-            // hide. A link to nothing, a file in its place or a locked folder is a gap.
-            guard ConfigLoader.isPresent(root) else { return [] }
+            // The default folder not made yet (a fresh install, no second folder) has no names
+            // to hide. A chosen folder that is missing, a link to nothing, a file in its place
+            // or a locked folder is a gap.
+            if !ConfigLoader.isPresent(root), WorkspaceRootStore.isDefault(root) { return [] }
             noteGap()
             AppLogger.collect.warning(
                 """
@@ -360,10 +361,12 @@ enum LogRedactor {
         "output", "complete", "saved", "written",
     ]
 
-    /// Every workspace folder under the workspaces root, as typed and in its path and label forms.
+    /// Every workspace folder under the workspaces roots, the current one and the default a
+    /// moved one leaves behind, as typed and in its path and label forms.
     static func localWorkspaceNameForms() -> [String] {
-        let folders = listedEntries(
-            of: ProfileService.workspacesRoot(), options: [.skipsHiddenFiles]) ?? []
+        let folders = ProfileService.workspaceSearchRoots().flatMap {
+            listedEntries(of: $0, options: [.skipsHiddenFiles]) ?? []
+        }
         // Only a folder with a config.yaml is a workspace; a data folder is not a name to hide.
         // Other workspaces' names are hidden only from 4 characters, and never a word the logs
         // use themselves (`test`, `partial`, `warn`, ...), so such a workspace name does not mask

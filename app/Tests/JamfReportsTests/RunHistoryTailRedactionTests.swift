@@ -6,6 +6,7 @@ import XCTest
 /// tail starts at its first whole line.
 final class RunHistoryTailRedactionTests: XCTestCase {
     private var root: URL!
+    private var xdgBefore: String?
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -15,10 +16,16 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         root = folder
         setenv("JRC_TEST_WORKSPACES_ROOT", folder.path, 1)
+        // Redaction seeds from the jamf-cli config: none here, never this Mac's.
+        xdgBefore = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"]
+        setenv("XDG_CONFIG_HOME", folder.path, 1)
     }
 
     override func tearDownWithError() throws {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
+        if let xdgBefore { setenv("XDG_CONFIG_HOME", xdgBefore, 1) } else {
+            unsetenv("XDG_CONFIG_HOME")
+        }
         try super.tearDownWithError()
     }
 
@@ -138,10 +145,13 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         LogRedactor.noticingGaps { work() }.listed
     }
 
-    /// A folder that does not exist has no names to hide: a fresh install, or a Mac with no second
-    /// workspaces folder, is not told something could not be read.
+    /// The default folder not made yet has no names to hide: a fresh install, or a Mac with no
+    /// second workspaces folder, is not told something could not be read.
     func testAWorkspacesFolderThatDoesNotExistIsNoGap() {
-        setenv("JRC_TEST_WORKSPACES_ROOT", root.appendingPathComponent("never-made").path, 1)
+        XCTAssertTrue(listed { _ = LogRedactor.localWorkspaceNameForms() }, "no second folder")
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: ProfileService.defaultSearchRoot.path))
+        setenv("JRC_TEST_WORKSPACES_ROOT", ProfileService.defaultSearchRoot.path, 1)
 
         XCTAssertTrue(listed { _ = LogRedactor.localWorkspaceNameForms() })
         XCTAssertTrue(listed { _ = LogRedactor.workspacesSharingFolder(with: "real") })
@@ -149,6 +159,21 @@ final class RunHistoryTailRedactionTests: XCTestCase {
             detail: .full, profile: "real", mode: .jamfCLIFull,
             errorDescription: "peerteam said no", scopeIDs: { _ in [] })
         XCTAssertEqual(facts.first { $0.label == "Error" }?.value, "peerteam said no")
+    }
+
+    /// A folder someone chose that is missing is one this Mac cannot read, such as an unmounted
+    /// share: its names are not nothing.
+    func testAChosenWorkspacesFolderThatIsMissingIsAGap() throws {
+        XCTAssertTrue(listed { _ = LogRedactor.localWorkspaceNameForms() }, "there and listable")
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.appendingPathComponent("never-made").path, 1)
+
+        XCTAssertFalse(listed { _ = LogRedactor.localWorkspaceNameForms() })
+        let facts = failureFacts(
+            detail: .full, profile: "real", mode: .jamfCLIFull,
+            errorDescription: "peerteam said no", scopeIDs: { _ in [] })
+        let error = try XCTUnwrap(facts.first { $0.label == "Error" }?.value)
+        XCTAssertFalse(error.contains("peerteam"), error)
+        XCTAssertTrue(error.contains("could not be read"), error)
     }
 
     /// A file where the folder should be, or a link to nothing, is something there that cannot
@@ -188,7 +213,13 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         let absent = root.appendingPathComponent("absent.yaml")
         let folder = root.appendingPathComponent("a-folder", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for (url, expected) in [(absent, true), (folder, false)] {
+        let latin = root.appendingPathComponent("latin.yaml")
+        try Data([0xE9]).write(to: latin)
+        let dangling = root.appendingPathComponent("dangling.yaml")
+        try FileManager.default.createSymbolicLink(at: dangling, withDestinationURL: absent)
+        for (url, expected) in [
+            (absent, true), (folder, false), (latin, false), (dangling, false),
+        ] {
             let name = url.lastPathComponent
 
             XCTAssertEqual(listed { _ = DiagnosticBundleService.serverHosts(
@@ -201,15 +232,80 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         }
     }
 
+    /// A workspace left under the default folder after a move is still a name to hide.
+    func testAWorkspaceUnderTheDefaultFolderIsHidden() throws {
+        let left = ProfileService.defaultSearchRoot
+            .appendingPathComponent("left-behind-team", isDirectory: true)
+        try FileManager.default.createDirectory(at: left, withIntermediateDirectories: true)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: ProfileService.defaultSearchRoot)
+        }
+        try Data().write(to: left.appendingPathComponent("config.yaml"))
+
+        XCTAssertTrue(LogRedactor.localWorkspaceNameForms().contains("left-behind-team"))
+    }
+
     /// Names past the cap are not hidden, so the copy says so.
     func testMoreWorkspacesThanAreReadIsAGap() throws {
-        for index in 0...200 {
+        func make(_ index: Int) throws {
             let folder = root.appendingPathComponent("fleet-\(index)", isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try Data().write(to: folder.appendingPathComponent("config.yaml"))
         }
+        for index in 1...200 { try make(index) }
+        XCTAssertTrue(listed { _ = LogRedactor.localWorkspaceNameForms() })
+
+        try make(201)
 
         XCTAssertFalse(listed { _ = LogRedactor.localWorkspaceNameForms() })
+    }
+
+    /// A damaged connections file is said by every read, not only the first, and is set aside
+    /// when the next save would replace it.
+    func testADamagedConnectionsFileStaysAGapUntilItIsReplaced() throws {
+        let url = root.appendingPathComponent("connections.json")
+        try Data("{ not json".utf8).write(to: url)
+        let store = ConnectionStore(url: url)
+        _ = store.load()
+
+        XCTAssertFalse(listed { _ = store.load() })
+
+        try store.save([])
+        XCTAssertTrue(listed { _ = store.load() })
+    }
+
+    /// A pin that cannot be read holds logins and a file prefix nobody can add.
+    func testAPinThatCannotBeReadIsAGap() throws {
+        let url = try XCTUnwrap(SharedConfigPin.storeURL(workspace: "real", appSupport: root))
+        XCTAssertTrue(listed { _ = SharedConfigPin.load(profile: "real", appSupport: root) })
+
+        try Data("not a pin".utf8).write(to: url)
+
+        XCTAssertFalse(listed { _ = SharedConfigPin.load(profile: "real", appSupport: root) })
+    }
+
+    /// A Source timing result holds logins config.yaml may no longer name.
+    func testASourceTimingResultThatCannotBeReadIsAGap() throws {
+        // A profile of its own: the result's folder outlives the test.
+        let url = try SourceTimingService.fileURL(profile: "timing-gap")
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        XCTAssertTrue(listed { _ = SourceTimingService.loginForms(profile: "timing-gap") })
+
+        try Data("not a result".utf8).write(to: url)
+
+        XCTAssertFalse(listed { _ = SourceTimingService.loginForms(profile: "timing-gap") })
+    }
+
+    /// The bundle hides the names its snapshots hold, so one it cannot read is said.
+    func testASnapshotTheBundleCannotReadIsAGap() throws {
+        let data = root.appendingPathComponent("data", isDirectory: true)
+        XCTAssertTrue(listed { _ = DiagnosticRedactor().seedFromWorkspace(data) }, "no folder")
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        try Data("[{\"name\":".utf8).write(to: data.appendingPathComponent("cut.json"))
+
+        XCTAssertFalse(listed { _ = DiagnosticRedactor().seedFromWorkspace(data) })
     }
 
     /// A linked workspace folder lists the path the link leads to, outside the workspaces root;

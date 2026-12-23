@@ -165,6 +165,13 @@ enum WorkspaceRootStore {
     private static let testProcessRoot = FileManager.default.temporaryDirectory
         .appendingPathComponent("jrc-workspaces-\(UUID().uuidString)", isDirectory: true)
 
+    /// True for the root nobody chose. Missing, it means no workspace yet; a chosen folder that
+    /// is missing is one this Mac cannot read, such as an unmounted share.
+    static func isDefault(_ root: URL) -> Bool {
+        [defaultRoot, testProcessRoot, ProfileService.defaultSearchRoot]
+            .contains { $0.path == root.path }
+    }
+
     /// `~/Jamf-Reports` — the value used when nothing is configured.
     static var defaultRoot: URL {
         FileManager.default.homeDirectoryForCurrentUser

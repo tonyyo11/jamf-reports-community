@@ -380,9 +380,13 @@ enum ScheduledRunSignals {
         // retry that ends past midnight is still the day before's failure.
         let day = SummaryJSONParser.dateFormatter.string(from: cardDay ?? now)
         let failure = WebhookNotifier.DeliveryFailure()
-        // A held card has its own stamp: it does not stand for the card that carries the error.
-        let key = "\(day)-\(held ? "held-" : "")\(failureFingerprint(errorDescription))"
-        let outcome = await DayMarker(name: "failure-card").sendOnce(
+        // A held card has a marker of its own, so it does not stand for the card that carries
+        // the error; once that one has gone, there is nothing left to hold.
+        let key = "\(day)-\(failureFingerprint(errorDescription))"
+        let whole = DayMarker(name: "failure-card")
+        if held, whole.isStamped(key, in: folder) { return }
+        let marker = held ? DayMarker(name: "failure-card-held") : whole
+        let outcome = await marker.sendOnce(
             day: key, in: [folder], now: now,
             onLine: { fputs($0 + "\n", stderr) }
         ) {

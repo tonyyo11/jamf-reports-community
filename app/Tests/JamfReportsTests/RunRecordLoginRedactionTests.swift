@@ -134,6 +134,24 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         XCTAssertTrue(text.contains("(profile REDACTED_PLATFORM_LOGIN)"), text)
     }
 
+    /// The size cap keeps a peer's config.yaml from compiling megabytes into a pattern, never
+    /// at the price of a form the app prints: many bytes can still be few characters.
+    func testALoginOfManyBytesThatPrintsWholeOrCutIsHidden() throws {
+        for count in [33, 100] {
+            let login = String(repeating: "👍🏽", count: count)
+            let printed = ConfigSchema.displayText(login)
+            XCTAssertEqual(printed == login, count == 33, "\(count): whole, then cut")
+            XCTAssertGreaterThan(printed.utf8.count, 256)
+
+            let text = try record(
+                ["[error] profile '\(printed)' not found"],
+                config: "profiles:\n  jamf_pro: ws-name\n  platform: \(login)\n")
+
+            XCTAssertFalse(text.contains("👍🏽"), "\(count): \(text)")
+            XCTAssertTrue(text.contains("REDACTED_PLATFORM_LOGIN"), "\(count): \(text)")
+        }
+    }
+
     /// The attention items other Macs read from a status file hide the same logins.
     func testAnAttentionMessageHidesAShortLogin() throws {
         let workspace = root.appendingPathComponent("ws-name", isDirectory: true)

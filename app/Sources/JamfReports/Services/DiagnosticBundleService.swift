@@ -420,7 +420,16 @@ final class DiagnosticRedactor {
     @discardableResult
     func seedFromWorkspace(_ dataDir: URL) -> Int {
         let fm = FileManager.default
-        guard let enumerator = fm.enumerator(at: dataDir, includingPropertiesForKeys: nil) else {
+        guard ConfigLoader.isPresent(dataDir) else { return 0 }
+        // A folder or snapshot that cannot be read holds names nobody adds: the bundle says so.
+        guard let enumerator = fm.enumerator(
+            at: dataDir, includingPropertiesForKeys: nil,
+            errorHandler: { _, _ in
+                LogRedactor.noteGap()
+                return true
+            }
+        ) else {
+            LogRedactor.noteGap()
             return 0
         }
         var jsonFiles: [URL] = []
@@ -434,7 +443,10 @@ final class DiagnosticRedactor {
             // snapshots holds them all until the loop ends.
             autoreleasepool {
                 guard let data = BoundedFile.readLogged(url, record: false),
-                      let obj = try? JSONSerialization.jsonObject(with: data) else { return }
+                      let obj = try? JSONSerialization.jsonObject(with: data) else {
+                    LogRedactor.noteGap()
+                    return
+                }
                 harvest(obj, into: &sets)
             }
         }
@@ -800,7 +812,7 @@ enum DiagnosticBundleService {
         let names = [profile] + (connectedProfiles
             ?? EnvironmentProfiles.read(workspace: profile).seedLogins(workspace: profile))
         let siblings = names.flatMap { connections.scopeIDs(sharingConnectionWith: $0) }
-        guard let configURL, FileManager.default.fileExists(atPath: configURL.path)
+        guard let configURL, ConfigLoader.isPresent(configURL)
         else { return siblings }
         guard let text = ProfileService.readConfigFileText(at: configURL) else {
             AppLogger.collect.warning(

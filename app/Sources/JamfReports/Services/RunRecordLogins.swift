@@ -45,16 +45,18 @@ struct RunRecordLogins: Sendable {
         // As typed, as printed (cut and cleaned) and in the forms of folders and labels.
         var products: [String: Set<String>] = [:]
         for (login, product) in logins {
+            let shown = ConfigSchema.displayText(login)
             let forms = [
-                login, ConfigSchema.displayText(login),
+                login, shown,
                 login.replacingOccurrences(of: #"\p{Cc}"#, with: " ", options: .regularExpression),
                 ProfileName.pathComponent(login), ProfileName.labelComponent(login),
             ]
             // The size cap, in bytes, keeps a peer's config.yaml from compiling megabytes into a
-            // pattern; a longer value is still hidden in the cut form a line prints.
+            // pattern. It never drops a form the app prints: the cut one, or one shown whole.
             for form in forms
-            where form.count >= 2 && form.utf8.count <= 256
-                && form.caseInsensitiveCompare(own) != .orderedSame {
+            where form.count >= 2 && form.caseInsensitiveCompare(own) != .orderedSame
+                && (form == shown || form.utf8.count <= 256
+                    || ConfigSchema.displayText(form) == form) {
                 products[form, default: []].insert(product)
             }
         }

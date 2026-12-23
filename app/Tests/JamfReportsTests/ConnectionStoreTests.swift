@@ -105,10 +105,17 @@ final class ConnectionStoreTests: XCTestCase {
         let store = try store()
         try "{ not json".write(to: store.url, atomically: true, encoding: .utf8)
         XCTAssertEqual(store.load(), [])
-        XCTAssertFalse(FileManager.default.fileExists(atPath: store.url.path))
-        let siblings = try FileManager.default.contentsOfDirectory(
-            atPath: store.url.deletingLastPathComponent().path)
-        XCTAssertTrue(siblings.contains { $0.hasPrefix("connections.json.broken-") })
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.url.path), "a read moves nothing")
+
+        try store.save([])
+
+        let folder = store.url.deletingLastPathComponent()
+        let aside = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            .filter { $0.hasPrefix("connections.json.broken-") }
+        XCTAssertEqual(aside.count, 1)
+        XCTAssertEqual(
+            try String(contentsOf: folder.appendingPathComponent(aside[0]), encoding: .utf8),
+            "{ not json")
     }
 
     func testConnectionUpsertMovesAProfileToItsNewConnection() throws {
