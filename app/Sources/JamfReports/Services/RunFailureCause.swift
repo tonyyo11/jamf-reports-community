@@ -82,7 +82,7 @@ enum RunFailureCause: String, Sendable, CaseIterable {
         case .configUnreadable:
             L("\(operation) failed: config.yaml could not be read, so the run stopped. Config Doctor says why.")
         case .folderRefused:
-            L("\(operation) failed: a folder the run uses was refused or cannot be used. Check the workspace folder and the folders set in config.yaml.")
+            L("\(operation) failed: a folder or file the run uses was refused or could not be created or moved, for example because the disk is full. Check the workspace folder, the folders set in config.yaml and the free space on the disk.")
         }
     }
 }

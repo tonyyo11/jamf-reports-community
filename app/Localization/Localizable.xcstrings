@@ -5429,42 +5429,42 @@
         }
       }
     },
-    "%@ failed: a folder the run uses was refused or cannot be used. Check the workspace folder and the folders set in config.yaml." : {
+    "%@ failed: a folder or file the run uses was refused or could not be created or moved, for example because the disk is full. Check the workspace folder, the folders set in config.yaml and the free space on the disk." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fehlgeschlagen: Ein Ordner, den der Lauf verwendet, wurde abgelehnt oder kann nicht verwendet werden. Prüfen Sie den Ordner des Arbeitsbereichs und die in config.yaml festgelegten Ordner."
+            "value" : "%@ fehlgeschlagen: Ein Ordner oder eine Datei, die der Lauf verwendet, wurde abgelehnt oder konnte nicht angelegt oder verschoben werden, zum Beispiel weil der Datenträger voll ist. Prüfen Sie den Ordner des Arbeitsbereichs, die in config.yaml festgelegten Ordner und den freien Speicherplatz."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ha fallado: una carpeta que usa la ejecución fue rechazada o no se puede usar. Revise la carpeta del espacio de trabajo y las carpetas definidas en config.yaml."
+            "value" : "%@ ha fallado: una carpeta o un archivo que usa la ejecución fue rechazado o no se pudo crear ni mover, por ejemplo porque el disco está lleno. Revise la carpeta del espacio de trabajo, las carpetas definidas en config.yaml y el espacio disponible en disco."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec de %@ : un dossier utilisé par l’exécution a été refusé ou est inutilisable. Vérifiez le dossier de l’espace de travail et les dossiers définis dans config.yaml."
+            "value" : "Échec de %@ : un dossier ou un fichier utilisé par l’exécution a été refusé ou n’a pas pu être créé ou déplacé, par exemple parce que le disque est plein. Vérifiez le dossier de l’espace de travail, les dossiers définis dans config.yaml et l’espace disque disponible."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non riuscito: una cartella usata dall’esecuzione è stata rifiutata o non è utilizzabile. Controllare la cartella dello spazio di lavoro e le cartelle impostate in config.yaml."
+            "value" : "%@ non riuscito: una cartella o un file usato dall’esecuzione è stato rifiutato oppure non è stato possibile crearlo o spostarlo, ad esempio perché il disco è pieno. Controllare la cartella dello spazio di lavoro, le cartelle impostate in config.yaml e lo spazio disponibile su disco."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は失敗: 実行が使用するフォルダが拒否されたか、使用できません。ワークスペースのフォルダと、config.yamlで設定したフォルダを確認してください。"
+            "value" : "%@は失敗: 実行が使用するフォルダまたはファイルが拒否されたか、たとえばディスクがいっぱいで作成または移動できませんでした。ワークスペースのフォルダ、config.yamlで設定したフォルダ、ディスクの空き容量を確認してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ falhou: uma pasta que a execução usa foi recusada ou não pode ser usada. Verifique a pasta do espaço de trabalho e as pastas definidas no config.yaml."
+            "value" : "%@ falhou: uma pasta ou um arquivo que a execução usa foi recusado ou não pôde ser criado ou movido, por exemplo porque o disco está cheio. Verifique a pasta do espaço de trabalho, as pastas definidas no config.yaml e o espaço livre em disco."
           }
         }
       }
@@ -204354,42 +204354,42 @@
         }
       }
     },
-    "timed out: jamf-cli did not answer within its time limit and was stopped. The server may be overloaded or unreachable; the next run tries again." : {
+    "timed out: jamf-cli did not answer within its time limit and was stopped. The server may be overloaded or unreachable." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zeitlimit überschritten: jamf-cli hat nicht innerhalb seines Zeitlimits geantwortet und wurde gestoppt. Der Server ist möglicherweise überlastet oder nicht erreichbar; der nächste Lauf versucht es erneut."
+            "value" : "Zeitlimit überschritten: jamf-cli hat nicht innerhalb seines Zeitlimits geantwortet und wurde gestoppt. Der Server ist möglicherweise überlastet oder nicht erreichbar."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "tiempo de espera agotado: jamf-cli no ha respondido dentro de su límite de tiempo y se ha detenido. Puede que el servidor esté sobrecargado o inaccesible; la siguiente ejecución lo intentará de nuevo."
+            "value" : "tiempo de espera agotado: jamf-cli no ha respondido dentro de su límite de tiempo y se ha detenido. Puede que el servidor esté sobrecargado o inaccesible."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "délai dépassé : jamf-cli n’a pas répondu dans le temps imparti et a été arrêté. Le serveur est peut-être surchargé ou injoignable ; la prochaine exécution réessaiera."
+            "value" : "délai dépassé : jamf-cli n’a pas répondu dans le temps imparti et a été arrêté. Le serveur est peut-être surchargé ou injoignable."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "scaduto: jamf-cli non ha risposto entro il limite di tempo ed è stato interrotto. Il server potrebbe essere sovraccarico o non raggiungibile; la prossima esecuzione riprova."
+            "value" : "scaduto: jamf-cli non ha risposto entro il limite di tempo ed è stato interrotto. Il server potrebbe essere sovraccarico o non raggiungibile."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "タイムアウト: jamf-cliが制限時間内に応答せず、停止されました。サーバが過負荷か、到達できない可能性があります。次回の実行で再試行されます。"
+            "value" : "タイムアウト: jamf-cliが制限時間内に応答せず、停止されました。サーバが過負荷か、到達できない可能性があります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "tempo esgotado: o jamf-cli não respondeu dentro do limite de tempo e foi interrompido. O servidor pode estar sobrecarregado ou inacessível; a próxima execução tenta novamente."
+            "value" : "tempo esgotado: o jamf-cli não respondeu dentro do limite de tempo e foi interrompido. O servidor pode estar sobrecarregado ou inacessível."
           }
         }
       }

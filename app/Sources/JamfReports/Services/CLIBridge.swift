@@ -993,7 +993,7 @@ try await ReportEngine.schoolGenerateReport(
         case exitCodePartialFailure:
             detail = L("partial failure (exit 7) — some sub-operations failed but partial data was returned and saved. Review this run's log output for the specific failures.")
         case exitCodeTimedOut:
-            detail = L("timed out: jamf-cli did not answer within its time limit and was stopped. The server may be overloaded or unreachable; the next run tries again.")
+            detail = L("timed out: jamf-cli did not answer within its time limit and was stopped. The server may be overloaded or unreachable.")
         case exitCodeUsage:
             detail = L("internal argument error (exit 2) — please report this along with this run's log output. On a Platform API profile, exit 2 is also the retired `apigw.jamf.com` host or an environment/tenant scope conflict — run `jamf-cli config validate`.")
         case exitCodeRefusedByPolicy:

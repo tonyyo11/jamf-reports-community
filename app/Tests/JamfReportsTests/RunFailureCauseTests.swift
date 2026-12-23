@@ -162,8 +162,19 @@ final class RunFailureCauseTests: XCTestCase {
                 + "Config Doctor says why.")
         XCTAssertEqual(
             RunFailureCause.folderRefused.text(operation: "Last run"),
-            "Last run failed: a folder the run uses was refused or cannot be used. "
-                + "Check the workspace folder and the folders set in config.yaml.")
+            "Last run failed: a folder or file the run uses was refused or could not be "
+                + "created or moved, for example because the disk is full. Check the "
+                + "workspace folder, the "
+                + "folders set in config.yaml and the free space on the disk.")
+    }
+
+    /// The sentence is shared by a run a person started, which nothing runs again, and a
+    /// scheduled one, which backs off after two timeouts in a row: it promises no retry.
+    func testTheTimedOutSentencePromisesNoRetry() {
+        let text = CLIBridge.explainExit(CLIBridge.exitCodeTimedOut, operation: "Group analysis")
+        XCTAssertTrue(text.contains("did not answer within its time limit"), text)
+        XCTAssertFalse(text.contains("next run"), text)
+        XCTAssertFalse(text.contains("tries again"), text)
     }
 
     /// Tony's wording for a rotated secret: say where to check it. A School key and a Protect
