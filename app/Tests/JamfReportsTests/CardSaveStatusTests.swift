@@ -549,4 +549,21 @@ final class CardSaveStatusTests: XCTestCase {
         let rest = String(text[start.upperBound...])
         return try XCTUnwrap(rest.components(separatedBy: closing).first)
     }
+
+    /// The Config screen stays when the workspace changes; its marks belong to one workspace.
+    func testAConfigSaveIsShownOnlyForItsOwnWorkspace() throws {
+        for status in [ConfigView.SaveStatus.saving, .saved, .error("no room")] {
+            let kept = ConfigView.ProfileSaveStatus(profile: "acme", status: status)
+            XCTAssertEqual(kept.shown(for: "acme"), status)
+            XCTAssertEqual(kept.shown(for: "other"), .idle)
+        }
+        XCTAssertEqual(ConfigView.ProfileSaveStatus().shown(for: "acme"), .idle)
+        // The screen reads it only through the workspace that is open.
+        let view = try code("ConfigView.swift")
+        XCTAssertFalse(view.contains("saveStatus.status"))
+        XCTAssertFalse(view.contains("switch saveStatus"))
+        XCTAssertFalse(view.contains("&& saveStatus =="))
+        XCTAssertTrue(view.contains("saveStatus.shown(for: workspace.profile)"))
+    }
+
 }

@@ -14,7 +14,9 @@ struct SchedulesView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var profileFilter: String = "All"
     @State private var isRunning = false
-    @State private var lastRunMessage: String? = nil
+    /// How the last Run now ended, shown while the workspace it was started in is open.
+    @State private var lastRun: ProfileSaveNote?
+    private var lastRunMessage: String? { lastRun?.line(for: workspace.profile) }
     @State private var runLogLines: [CLIBridge.LogLine] = []
     @State private var showRunLog = false
     @State private var showNewSchedule = false
@@ -688,6 +690,7 @@ struct SchedulesView: View {
     private func runScheduleNow(_ schedule: Schedule) async {
         guard !workspace.demoMode,
               let label = LaunchAgentWriter.label(for: schedule) else { return }
+        let started = workspace.profile
         isRunning = true
         runLogLines = []
         let buf = LineBuffer()
@@ -699,9 +702,11 @@ struct SchedulesView: View {
         isRunning = false
         // A queued run has not happened yet — reporting "exit 75" would read as
         // a failure, and reporting "exit 0" would claim a run that never ran.
-        lastRunMessage = exit == TickRunner.queuedExitCode
-            ? L("\(schedule.name) · queued — another run is in progress")
-            : L("\(schedule.name) · exit \(exit)")
+        lastRun = ProfileSaveNote(
+            profile: started,
+            line: exit == TickRunner.queuedExitCode
+                ? L("\(schedule.name) · queued — another run is in progress")
+                : L("\(schedule.name) · exit \(exit)"))
         workspace.reloadFromDisk()
     }
 
