@@ -229,7 +229,8 @@ enum LogRedactor {
     /// the same `redactor`, so a name reads as one placeholder throughout (each redactor draws
     /// its own); `otherNames` and `otherHosts` are further names and hosts to hide, such as the
     /// other Macs of a shared workspace that a Config Doctor row prints, or the Jamf hosts of a
-    /// run that seeds no profile.
+    /// run that seeds no profile. `loginRules` are further login rules to apply, for a caller
+    /// that seeds no profile and holds that workspace's logins itself.
     static func redactedForSharing(
         _ text: String,
         profiles: [String],
@@ -240,7 +241,8 @@ enum LogRedactor {
         scopeIDs: (String) -> [String] = { DiagnosticBundleService.scopeIDs(profile: $0) },
         serverHosts: (String) -> [String] = { DiagnosticBundleService.serverHosts(profile: $0) },
         localWorkspaces: () -> [String] = { localWorkspaceNameForms() },
-        savedLogins: (String) -> [String] = { SourceTimingService.loginForms(profile: $0) }
+        savedLogins: (String) -> [String] = { SourceTimingService.loginForms(profile: $0) },
+        loginRules: [RunRecordLogins] = []
     ) -> String {
         // A workspace linked to another's folder shows that folder's logs: hide what either wrote.
         var seen = Set<String>()
@@ -253,7 +255,7 @@ enum LogRedactor {
             workspaceNameSeeds(
                 profiles: profiles, localWorkspaces: localWorkspaces, savedLogins: savedLogins)
                 + otherNames)
-        redactor.seedLoginRules(profiles.map(RunRecordLogins.init(profile:)))
+        redactor.seedLoginRules(profiles.map(RunRecordLogins.init(profile:)) + loginRules)
         // Names the caller knows are in the text go before the generic patterns, which would
         // otherwise cut one (a Mac named after its serial) in two; the pass after this one
         // keeps its place for every other name, so a workspace name still never splits a host.

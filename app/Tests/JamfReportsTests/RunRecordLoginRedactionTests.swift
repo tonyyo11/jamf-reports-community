@@ -407,6 +407,22 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         }
     }
 
+    /// A caller that seeds no profile can still hand over login rules: a login too short for the
+    /// name seeds is then hidden where a line names it, and the workspace's own name stays.
+    func testLoginRulesHandedOverAreAppliedWithNoProfileSeeded() throws {
+        try configure("jamf_cli:\n  profile: abc\n")
+        let line = "config.yaml sets jamf_cli.profile to 'abc' but this workspace is 'ws-name'."
+        func shared(_ rules: [RunRecordLogins]) -> String {
+            LogRedactor.redactedForSharing(
+                line, profiles: [], localWorkspaces: { [] }, loginRules: rules)
+        }
+
+        XCTAssertEqual(shared([]), line)
+        XCTAssertEqual(
+            shared([RunRecordLogins(profile: "ws-name")]),
+            line.replacingOccurrences(of: "'abc'", with: "'REDACTED_PRO_LOGIN'"))
+    }
+
     private func configure(_ config: String) throws {
         let workspace = root.appendingPathComponent("ws-name", isDirectory: true)
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
