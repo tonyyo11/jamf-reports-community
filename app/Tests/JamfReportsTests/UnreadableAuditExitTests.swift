@@ -142,6 +142,53 @@ final class UnreadableAuditExitTests: AuditRunTestCase {
         }
     }
 
+    /// The Generate sheet's run carries what the HTML report and the PDF could not read, once,
+    /// and its summary names that source, not sheets. A clean `[]` carries nothing.
+    func testGenerateAllCarriesTheUnreadSourcesToItsSummary() async throws {
+        try await withWorkspace { fixture in
+            try fixture.save("audit", "null")
+            let lines = Lines()
+            let result = await CLIBridge().generateAll(
+                types: [.html, .pdf], outputDir: nil, profile: Self.profile, onLine: lines.add)
+            XCTAssertEqual(Set(result.partial), [.html, .pdf], "\(lines.all)")
+            XCTAssertTrue(result.failed.isEmpty, "\(lines.all)")
+            XCTAssertEqual(result.unreadSources, [.auditSnapshot], "named once, not per format")
+            let (_, message, isNote) = GenerateSheetState.summarize(result)
+            XCTAssertEqual(
+                message, "Generated HTML, PDF. \(UnreadSource.auditSnapshot.sentence)")
+            XCTAssertTrue(isNote)
+        }
+        try await withWorkspace { fixture in
+            try fixture.save("audit", "[]")
+            let result = await CLIBridge().generateAll(
+                types: [.html], outputDir: nil, profile: Self.profile, onLine: { _ in })
+            XCTAssertEqual(result.succeeded, [.html])
+            XCTAssertTrue(result.partial.isEmpty)
+            XCTAssertTrue(result.unreadSources.isEmpty)
+        }
+    }
+
+    /// The `html` command's run record is partial, and says no sheet failed: an HTML report has
+    /// none, and the stored count is read as sheets.
+    func testTheHtmlCommandRecordsNoFailedSheetsForAnUnreadSource() async throws {
+        try await withWorkspace { fixture in
+            try fixture.save("audit", "null")
+            let config = try ConfigLoader.loadFromString(Self.proConfig)
+            let outcome = try await Html.write(
+                config: config, dataDir: fixture.data, outputURL: fixture.html,
+                profile: Self.profile)
+            XCTAssertEqual(outcome, .partial)
+            let label = CLIRunSignals.cliLabel(
+                workspace: try XCTUnwrap(WorkspaceID(Self.profile)), kind: .html)
+            let record = fixture.workspace.appendingPathComponent("automation")
+                .appendingPathComponent("\(label)_status.json")
+            let json = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: Data(contentsOf: record)) as? [String: Any])
+            XCTAssertEqual(json["outcome"] as? String, "partial")
+            XCTAssertEqual(json["sheet_failures"] as? Int, 0)
+        }
+    }
+
     /// Generate All reads an HTML exit of 7 as a report written without part of what it names:
     /// listed as written and as partial, never as failed.
     func testGenerateAllListsAPartialHTMLAsWrittenAndPartial() async {

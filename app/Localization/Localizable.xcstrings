@@ -35680,6 +35680,46 @@
         }
       }
     },
+    "A report was written without a source it could not read. This run's log says which." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Bericht wurde ohne eine Quelle erstellt, die nicht gelesen werden konnte. Das Protokoll dieses Laufs nennt sie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se generó un informe sin una fuente que no se pudo leer. El registro de esta ejecución indica cuál."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un rapport a été créé sans une source illisible. Le journal de cette exécution indique laquelle."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un report è stato creato senza un’origine dati che non è stato possibile leggere. Il log di questa esecuzione indica quale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み取れなかったデータソースを除いてレポートが作成されました。どのデータソースかはこの実行のログに記録されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um relatório foi gerado sem uma fonte que não pôde ser lida. O log desta execução diz qual."
+          }
+        }
+      }
+    },
     "A required directory could not be created or moved — check available disk space and folder permissions." : {
       "localizations" : {
         "de" : {
@@ -164734,6 +164774,46 @@
         }
       }
     },
+    "The Platform API checks could not be read, so the report was written without them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Platform-API-Prüfungen konnten nicht gelesen werden, daher wurde der Bericht ohne sie erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las comprobaciones de la Platform API no se pudieron leer, así que el informe se generó sin ellas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les contrôles de la Platform API sont illisibles : le rapport a été créé sans eux."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I controlli dell’API Platform non sono leggibili, quindi il report è stato creato senza di essi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platform API のチェックを読み取れなかったため、レポートはそれを除いて作成されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As verificações da API Platform não puderam ser lidas, então o relatório foi gerado sem elas."
+          }
+        }
+      }
+    },
     "The Protect profile may belong to another environment, Protect may be installed on Macs this %@ does not manage, or the two products may report different hardware identifiers." : {
       "localizations" : {
         "de" : {
@@ -165460,6 +165540,46 @@
         }
       }
     },
+    "The audit snapshot could not be read, so the report was written without it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Prüfungs-Snapshot konnte nicht gelesen werden, daher wurde der Bericht ohne ihn erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La instantánea de auditoría no se pudo leer, así que el informe se generó sin ella."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’instantané d’audit est illisible : le rapport a été créé sans lui."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo snapshot dell’audit non è leggibile, quindi il report è stato creato senza di esso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "監査スナップショットを読み取れなかったため、レポートはそれを除いて作成されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O snapshot da auditoria não pôde ser lido, então o relatório foi gerado sem ele."
+          }
+        }
+      }
+    },
     "The automation folder is a link" : {
       "localizations" : {
         "de" : {
@@ -165822,6 +165942,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o arquivo de valores coletados, então nenhum valor é exibido."
+          }
+        }
+      }
+    },
+    "The computers snapshot could not be read, so the report was written without it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Computer-Snapshot konnte nicht gelesen werden, daher wurde der Bericht ohne ihn erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La instantánea de ordenadores no se pudo leer, así que el informe se generó sin ella."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’instantané des ordinateurs est illisible : le rapport a été créé sans lui."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo snapshot dei computer non è leggibile, quindi il report è stato creato senza di esso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンピュータのスナップショットを読み取れなかったため、レポートはそれを除いて作成されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O snapshot de computadores não pôde ser lido, então o relatório foi gerado sem ele."
           }
         }
       }
@@ -168342,6 +168502,46 @@
         }
       }
     },
+    "The patch failure scan could not be read, so the report was written without it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Patch-Fehlerscan konnte nicht gelesen werden, daher wurde der Bericht ohne ihn erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El análisis de fallos de parches no se pudo leer, así que el informe se generó sin él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’analyse des échecs de correctifs est illisible : le rapport a été créé sans elle."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La scansione degli errori delle patch non è leggibile, quindi il report è stato creato senza di essa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッチの失敗スキャンを読み取れなかったため、レポートはそれを除いて作成されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A varredura de falhas de patch não pôde ser lida, então o relatório foi gerado sem ela."
+          }
+        }
+      }
+    },
     "The path %@ contains a link" : {
       "localizations" : {
         "de" : {
@@ -169350,6 +169550,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O registro da mesclagem inacabada é movido para a pasta mesclada. Os arquivos que ela já copiou ficam onde estão."
+          }
+        }
+      }
+    },
+    "The update failure scan could not be read, so the report was written without it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Update-Fehlerscan konnte nicht gelesen werden, daher wurde der Bericht ohne ihn erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El análisis de fallos de actualizaciones no se pudo leer, así que el informe se generó sin él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’analyse des échecs de mises à jour est illisible : le rapport a été créé sans elle."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La scansione degli errori degli aggiornamenti non è leggibile, quindi il report è stato creato senza di essa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデートの失敗スキャンを読み取れなかったため、レポートはそれを除いて作成されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A varredura de falhas de atualizações não pôde ser lida, então o relatório foi gerado sem ela."
           }
         }
       }

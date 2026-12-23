@@ -277,7 +277,7 @@ final class RefusedSectionOmissionTests: XCTestCase {
         let out = root.appendingPathComponent("boundary.html")
         let workspace = try WorkspaceID(validating: "boundary")
         let folder = data.appendingPathComponent("computers", isDirectory: true)
-        func unread(_ template: any ReportTemplate) async throws -> [String] {
+        func unread(_ template: any ReportTemplate) async throws -> [UnreadSource] {
             BoundedFile.resetSizeRefusals()
             return try await ReportEngine.generateHTML(
                 config: ReportConfig(), dataDir: data, outputURL: out, workspace: workspace,
@@ -287,7 +287,7 @@ final class RefusedSectionOmissionTests: XCTestCase {
             try damaged("computers", text)
             for template: any ReportTemplate in [FullInstanceTemplate(), ExecutiveTemplate()] {
                 let named = try await unread(template)
-                XCTAssertEqual(named, ["the computers snapshot"], "\(text) \(template)")
+                XCTAssertEqual(named, [.computersSnapshot], "\(text) \(template)")
             }
         }
         for text in ["[]", #"{"results":[]}"#, #"{"results":[{"id":"1","name":"Mac-1"}]}"#] {

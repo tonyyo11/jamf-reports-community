@@ -4931,7 +4931,8 @@ struct ReportEngine: Sendable {
         // is read without the file does. The caller decides what that does to the run.
         if !written.unreadSources.isEmpty {
             onLine?(.init(timestamp: Date(), level: .warn, text: "[warn] HTML report: "
-                + written.unreadSources.joined(separator: ", ") + " could not be read"))
+                + written.unreadSources.map(\.logName).joined(separator: ", ")
+                + " could not be read"))
         }
         // Write SHA-256 manifest alongside the HTML artifact.
         writeManifestStatic(for: outputURL, profile: configProfile, template: template.identifier)
@@ -5001,7 +5002,7 @@ struct ReportEngine: Sendable {
         limits: PDFExporter.PrintLimits = .standard,
         locateJamfCLI: @Sendable () -> URL? = { ExecutableLocator.locate("jamf-cli") },
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
-    ) async throws -> [String] {
+    ) async throws -> [UnreadSource] {
         // PR-10 / threat-model T-11: strict-mode pre-flight applies to PDF
         // generation too. PDF is built on top of HTML; the underlying snapshot
         // data must be verified before either artifact is produced.

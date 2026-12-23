@@ -213,7 +213,7 @@ struct HtmlReport: Sendable {
     /// section can show as zero findings). A run that wrote the report ends partial on them.
     struct Written {
         let digest: String
-        let unreadSources: [String]
+        let unreadSources: [UnreadSource]
     }
 
     // MARK: - Section builders

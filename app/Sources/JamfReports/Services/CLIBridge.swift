@@ -928,11 +928,17 @@ try await ReportEngine.schoolGenerateReport(
         sheetFailures == 0 ? 0 : exitCodePartialFailure
     }
 
+    /// The same exit for an HTML or PDF report written without a source it could not read: it
+    /// has no sheets, so its sources are not counted as failed ones.
+    nonisolated static func reportExit(unreadSources: [UnreadSource]) -> Int32 {
+        unreadSources.isEmpty ? 0 : exitCodePartialFailure
+    }
+
     /// The line for a written HTML or PDF report: `[ok]`, or `[partial]` naming the sources it
     /// says it could not read (the report's own sentences say why; for HTML so does the engine's
     /// `[warn]` line).
     nonisolated static func reportWrittenLine(
-        _ what: String, file: String, unreadSources: [String]
+        _ what: String, file: String, unreadSources: [UnreadSource]
     ) -> LogLine {
         guard !unreadSources.isEmpty else {
             return .init(timestamp: Date(), level: .ok, text: "[ok] \(what) written: \(file)")
@@ -940,7 +946,7 @@ try await ReportEngine.schoolGenerateReport(
         return .init(
             timestamp: Date(), level: .warn,
             text: "[partial] \(what) written without \(unreadSources.count) unread source(s): "
-                + unreadSources.joined(separator: ", "))
+                + unreadSources.map(\.logName).joined(separator: ", "))
     }
 
     /// True when a `generate`, `schoolGenerate` or `collectThenGenerate` exit left a workbook on
@@ -960,6 +966,12 @@ try await ReportEngine.schoolGenerateReport(
     /// What a run says when its workbook was written without some sheets (exit 7).
     nonisolated static var reportPartialNote: String {
         L("Some sheets could not be built. Review this run's log for the ones that failed.")
+    }
+
+    /// What a run says when an HTML or PDF report was written without a source it could not
+    /// read and the run no longer holds which (`UnreadSource.sentence` names them).
+    nonisolated static var reportUnreadNote: String {
+        L("A report was written without a source it could not read. This run's log says which.")
     }
 
     /// The sentence for a locked login keychain, shared by `explainExit` and the auth probe.
@@ -1741,9 +1753,10 @@ try await ReportEngine.generateHTML(
 }
             onLine(Self.reportWrittenLine(
                 "HTML report", file: outputURL.lastPathComponent, unreadSources: unread))
+            written?.noteUnread(unread)
             await RunArtifacts.record(
                 [outputURL], in: written, config: config, profile: profile, onLine: onLine)
-            let exit = Self.reportExit(sheetFailures: unread.count)
+            let exit = Self.reportExit(unreadSources: unread)
             await tightenOnSuccess(exit, profile: profile)
             return exit
         } catch {
@@ -1816,10 +1829,11 @@ try await ReportEngine.generatePDF(
 }
             onLine(Self.reportWrittenLine(
                 "PDF report", file: outputURL.lastPathComponent, unreadSources: unread))
+            written?.noteUnread(unread)
             await RunArtifacts.record(
                 [outputURL], in: written, config: config, profile: profile,
                 copiesLatest: copiesLatest, onLine: onLine)
-            let exit = Self.reportExit(sheetFailures: unread.count)
+            let exit = Self.reportExit(unreadSources: unread)
             await tightenOnSuccess(exit, profile: profile)
             return exit
         } catch {

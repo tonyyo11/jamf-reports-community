@@ -13,7 +13,7 @@ final class UnreadSourcesEveryTemplateTests: AuditRunTestCase {
 
     private func build(
         _ fixture: Workspace, sections: [SectionID]
-    ) throws -> (html: String, unread: [String]) {
+    ) throws -> (html: String, unread: [UnreadSource]) {
         let report = HtmlReport(
             config: try ConfigLoader.loadFromString(Self.proConfig), dataDir: fixture.data)
         let built = report.buildTemplatedHTML(
@@ -27,10 +27,10 @@ final class UnreadSourcesEveryTemplateTests: AuditRunTestCase {
     }
 
     func testEveryTemplateNamesAnUnreadableSourceExactlyWhenItsReportSaysSo() async throws {
-        let cases: [(kind: String, name: String)] = [
-            ("audit", "the audit snapshot"),
-            ("patch-device-failures", "the patch failure scan"),
-            ("update-device-failures", "the update failure scan"),
+        let cases: [(kind: String, name: UnreadSource)] = [
+            ("audit", UnreadSource.auditSnapshot),
+            ("patch-device-failures", .patchFailureScan),
+            ("update-device-failures", .updateFailureScan),
         ]
         // One assertion over every pair, so a red run lists each template that fails.
         var problems: [String] = []
@@ -100,7 +100,7 @@ final class UnreadSourcesEveryTemplateTests: AuditRunTestCase {
             XCTAssertEqual(
                 inputs.unreadSources(for: [.needsAttention]), [], "no Platform line in the list")
             XCTAssertEqual(
-                inputs.unreadSources(for: [.auditEvidence]), ["the Platform audit checks"])
+                inputs.unreadSources(for: [.auditEvidence]), [.platformAudit])
         }
     }
 }

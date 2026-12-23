@@ -424,6 +424,32 @@ final class WebhookNotifierTests: XCTestCase {
         XCTAssertEqual(minimal.first { $0.label == "Status" }?.value, "Partial")
     }
 
+    /// An HTML report written without a source it could not read is a partial run, and the card
+    /// names the source in the report's own words; a report has no sheets, so no sheet count.
+    func testSuccessFactsNameTheSourcesAReportCouldNotRead() {
+        let unread: [UnreadSource] = [.auditSnapshot, .patchFailureScan]
+        let full = successFacts(
+            detail: .full, profile: "prod", mode: .jamfCLIOnly, artifact: "report.html",
+            sheetFailures: 0, unreadSources: unread)
+        XCTAssertEqual(
+            full.map { $0.label }, ["Profile", "Run", "Status", "Sources not read", "Report"])
+        XCTAssertEqual(full.first { $0.label == "Status" }?.value, "Partial")
+        XCTAssertEqual(
+            full.first { $0.label == "Sources not read" }?.value,
+            "the audit snapshot, the patch failure scan")
+        let both = successFacts(
+            detail: .full, profile: "prod", mode: .jamfCLIFull, artifact: "report.xlsx",
+            sheetFailures: 2, unreadSources: unread)
+        XCTAssertEqual(
+            both.map { $0.label },
+            ["Profile", "Run", "Status", "Sheets failed", "Sources not read", "Report"])
+        let minimal = successFacts(
+            detail: .minimal, profile: "prod", mode: .jamfCLIOnly, artifact: "report.html",
+            sheetFailures: 0, unreadSources: unread)
+        XCTAssertEqual(minimal.map { $0.label }, ["Profile", "Run", "Status"])
+        XCTAssertEqual(minimal.first { $0.label == "Status" }?.value, "Partial")
+    }
+
     func testFailureFactsFullRedactsHostnameFromError() {
         // A network errorDescription can embed the Jamf server hostname — the
         // only free-text egress channel. Full mode must scrub it.

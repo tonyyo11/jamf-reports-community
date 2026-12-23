@@ -188,20 +188,20 @@ extension HtmlReport {
         /// template shows: every one counts Macs from it. Needs attention says the audit and each
         /// failure scan whichever other sections a template shows, so it counts them; the Platform
         /// checks it does not mention, so they count with the audit section alone.
-        func unreadSources(for sections: Set<SectionID>) -> [String] {
+        func unreadSources(for sections: Set<SectionID>) -> [UnreadSource] {
             let attention = sections.contains(.needsAttention)
-            var names: [String] = []
-            if computersUnread { names.append("the computers snapshot") }
+            var sources: [UnreadSource] = []
+            if computersUnread { sources.append(.computersSnapshot) }
             if auditNotRead && (sections.contains(.auditEvidence) || attention) {
-                names.append("the audit snapshot")
+                sources.append(.auditSnapshot)
             }
             if platformAuditUnreadable && sections.contains(.auditEvidence) {
-                names.append("the Platform audit checks")
+                sources.append(.platformAudit)
             }
             if sections.contains(.recentFailures) || attention {
-                names += unreadableFailureScans.map { "the \($0) failure scan" }
+                sources += unreadableFailureScans.compactMap(UnreadSource.init(failureScan:))
             }
-            return names
+            return sources
         }
     }
 

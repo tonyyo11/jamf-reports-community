@@ -23,9 +23,10 @@ func successFacts(
     products: String? = nil,
     scope: String? = nil,
     changes: FleetChangeSummary? = nil,
-    proBackup: String? = nil
+    proBackup: String? = nil,
+    unreadSources: [UnreadSource] = []
 ) -> [WebhookNotifier.Fact] {
-    let statusValue = sheetFailures > 0 ? "Partial" : "Success"
+    let statusValue = sheetFailures > 0 || !unreadSources.isEmpty ? "Partial" : "Success"
     var facts: [WebhookNotifier.Fact] = [
         .init(label: "Profile", value: profile),
         .init(label: "Run", value: mode.displayTitle),
@@ -34,6 +35,11 @@ func successFacts(
     guard detail == .full else { return facts }
     if sheetFailures > 0 {
         facts.append(.init(label: "Sheets failed", value: "\(sheetFailures)"))
+    }
+    if !unreadSources.isEmpty {
+        facts.append(.init(
+            label: "Sources not read",
+            value: unreadSources.map(\.logName).joined(separator: ", ")))
     }
     if let artifact { facts.append(.init(label: "Report", value: artifact)) }
     if let products { facts.append(.init(label: "Products", value: products)) }
@@ -284,6 +290,7 @@ enum ScheduledRunSignals {
         mode: Schedule.RunMode,
         artifact: String?,
         sheetFailures: Int = 0,
+        unreadSources: [UnreadSource] = [],
         recorder: ScheduledRunRecorder?,
         now: Date = Date()
     ) async {
@@ -305,12 +312,13 @@ enum ScheduledRunSignals {
             products: EnvironmentProducts.webhookValue(workspace: profile),
             scope: SiteScope.persisted(profile: profile).summary,
             changes: changes,
-            proBackup: notify.resolvedDetail == .full ? ProBackup.cardValue(profile: profile) : nil
+            proBackup: notify.resolvedDetail == .full ? ProBackup.cardValue(profile: profile) : nil,
+            unreadSources: unreadSources
         )
         let failure = WebhookNotifier.DeliveryFailure()
         let sent = await WebhookNotifier.send(
             config: notify, title: "Scheduled run finished — \(profile)", facts: facts,
-            tone: sheetFailures > 0 ? .warning : .good,
+            tone: sheetFailures > 0 || !unreadSources.isEmpty ? .warning : .good,
             organization: WebhookNotifier.organization(from: config), failure: failure
         )
         if !sent {
@@ -878,9 +886,12 @@ final class CollectHonestyWatcher: Sendable {
     var nothingLanded: Bool { flags.withLock { $0.noSourceLanded && !$0.provesJamfPro } }
 
     /// The run's outcome from what this watcher saw (`RunOutcome.decide`).
-    func outcome(exitCode: Int32, sheetFailures: Int = 0, skipped: Bool) -> RunOutcome {
+    func outcome(
+        exitCode: Int32, sheetFailures: Int = 0, reportIncomplete: Bool = false, skipped: Bool
+    ) -> RunOutcome {
         RunOutcome.decide(
-            exitCode: exitCode, sheetFailures: sheetFailures, incomplete: incomplete,
+            exitCode: exitCode, sheetFailures: sheetFailures,
+            incomplete: incomplete || reportIncomplete,
             nothingLanded: nothingLanded, skipped: skipped)
     }
 
@@ -888,9 +899,15 @@ final class CollectHonestyWatcher: Sendable {
     /// the sheets that failed to write (a run that wrote none passes none). A stand-down skips
     /// the collect and keeps the row skipped, but sheets that failed to write are this run's: a
     /// skip never hides them.
-    func reportOutcome(exitCode: Int32 = 0, sheetFailures: Int = 0) -> RunOutcome {
+    ///
+    /// `reportIncomplete` is a report written without a source it could not read: partial, but
+    /// no sheet failed.
+    func reportOutcome(
+        exitCode: Int32 = 0, sheetFailures: Int = 0, reportIncomplete: Bool = false
+    ) -> RunOutcome {
         outcome(exitCode: exitCode, sheetFailures: sheetFailures,
-                skipped: stoodDown && sheetFailures == 0)
+                reportIncomplete: reportIncomplete,
+                skipped: stoodDown && sheetFailures == 0 && !reportIncomplete)
     }
 
     /// The run deferred to another machine — no snapshot, no summary, nothing
@@ -1135,8 +1152,11 @@ struct CLIRunSignals: Sendable {
     /// alerts (collect only), and close the run record with its outcome, which it returns for the
     /// command's exit code. A collect where nothing landed posts the failure card instead.
     @discardableResult
-    func finishSuccess(artifact: URL? = nil, sheetFailures: Int = 0) async -> RunOutcome {
-        let outcome = honesty.reportOutcome(sheetFailures: sheetFailures)
+    func finishSuccess(
+        artifact: URL? = nil, sheetFailures: Int = 0, unreadSources: [UnreadSource] = []
+    ) async -> RunOutcome {
+        let outcome = honesty.reportOutcome(
+            sheetFailures: sheetFailures, reportIncomplete: !unreadSources.isEmpty)
         let verb = kind == .collect ? "collect" : kind == .backup ? "backup" : "report"
         if let artifact {
             recorder?.record("[ok] \(verb) complete: \(artifact.lastPathComponent)")
@@ -1151,7 +1171,7 @@ struct CLIRunSignals: Sendable {
             await ScheduledRunSignals.notifyScheduledRun(
                 config: config, profile: profile, mode: mode,
                 artifact: artifact?.lastPathComponent, sheetFailures: sheetFailures,
-                recorder: recorder, now: startedAt
+                unreadSources: unreadSources, recorder: recorder, now: startedAt
             )
         }
         // The alert rules ask their own question, as the scheduled runs' do: a collect whose

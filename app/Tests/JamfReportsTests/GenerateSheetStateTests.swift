@@ -227,6 +227,60 @@ final class GenerateSheetStateTests: XCTestCase {
         XCTAssertFalse(bothArePartialNote, "a failed format is an error with Retry")
     }
 
+    /// An HTML report or PDF has no sheets: one written without a source it could not read says
+    /// which, in that source's own sentence, and never that some sheets could not be built.
+    func testSummarizeAReportWrittenWithoutASourceNamesTheSourceNotSheets() {
+        var result = GenerateAllResult(succeeded: [.html, .pdf], partial: [.html, .pdf])
+        result.unreadSources = [.auditSnapshot, .patchFailureScan]
+        let (count, message, isNote) = GenerateSheetState.summarize(result)
+        XCTAssertEqual(count, 2)
+        XCTAssertEqual(
+            message,
+            "Generated HTML, PDF. \(UnreadSource.auditSnapshot.sentence) "
+                + UnreadSource.patchFailureScan.sentence)
+        XCTAssertEqual(
+            UnreadSource.auditSnapshot.sentence,
+            "The audit snapshot could not be read, so the report was written without it.")
+        XCTAssertFalse(message?.contains("sheets") == true, message ?? "<nil>")
+        XCTAssertTrue(isNote, "a partial-only run is a note: a warning banner with no Retry")
+    }
+
+    /// The workbook lacks sheets and the HTML report lacks a source: each is said in its own
+    /// words, once.
+    func testSummarizeSaysSheetsForTheWorkbookAndSourcesForTheReport() {
+        var result = GenerateAllResult(succeeded: [.xlsx, .html], partial: [.xlsx, .html])
+        result.unreadSources = [.platformAudit]
+        let (count, message, isNote) = GenerateSheetState.summarize(result)
+        XCTAssertEqual(count, 2)
+        XCTAssertEqual(
+            message,
+            "Generated HTML, XLSX. \(CLIBridge.reportPartialNote) "
+                + UnreadSource.platformAudit.sentence)
+        XCTAssertTrue(isNote)
+    }
+
+    /// A format that failed leads, as before, and the written report's sentence follows it; the
+    /// run is an error with Retry, not a note.
+    func testSummarizeAFailedFormatBesideAReportWithAnUnreadSource() {
+        var result = GenerateAllResult(
+            succeeded: [.html], partial: [.html], failed: [(.pdf, 1)])
+        result.unreadSources = [.updateFailureScan]
+        let (_, message, isNote) = GenerateSheetState.summarize(result)
+        XCTAssertEqual(
+            message,
+            "Generated HTML. " + CLIBridge.explainExit(1, operation: "PDF generation") + " "
+                + UnreadSource.updateFailureScan.sentence)
+        XCTAssertFalse(isNote)
+    }
+
+    /// A partial report whose sources the result does not hold still says what kind of
+    /// shortfall it is, in words that are true of a report with no sheets.
+    func testSummarizeAPartialReportWithNoNamesSaysSoWithoutSheets() {
+        let result = GenerateAllResult(succeeded: [.html], partial: [.html])
+        let (_, message, _) = GenerateSheetState.summarize(result)
+        XCTAssertEqual(message, "Generated HTML. \(CLIBridge.reportUnreadNote)")
+    }
+
     /// The result's own verdicts, which the sheet, the Overview and `runCollectThenGenerate`
     /// read: clean 0, partial-only 7, anything failed 1 (failure outranks a partial workbook).
     func testGenerateAllResultExitFollowsTheWorstOutcome() {
