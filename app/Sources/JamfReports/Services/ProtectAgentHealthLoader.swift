@@ -58,12 +58,13 @@ enum ProtectAgentHealthLoader {
     }
 
     /// The saved rows: `id` a digit string or a whole number, `created` an ISO 8601 time; a row
-    /// missing either is skipped. Nil for anything but an array.
+    /// missing either is skipped. Nil for anything but an array, and for one with no row read:
+    /// that is a file not understood, not a tenant that published nothing.
     static func decodePublished(_ data: Data) -> [ProtectAgentHealth.PublishedSignature]? {
         guard let rows = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else {
             return nil
         }
-        return rows.compactMap { item in
+        let published = rows.compactMap { item -> ProtectAgentHealth.PublishedSignature? in
             guard let row = item as? [String: Any],
                   let created = (row["created"] as? String).flatMap(ISO8601Time.parse)
             else { return nil }
@@ -79,6 +80,7 @@ enum ProtectAgentHealthLoader {
             }
             return id.map { ProtectAgentHealth.PublishedSignature(id: $0, created: created) }
         }
+        return published.isEmpty && !rows.isEmpty ? nil : published
     }
 
     static func loadInstaller(

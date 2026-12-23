@@ -252,6 +252,18 @@ extension HtmlReport {
                         break
                     }
                 }
+                // A Mac missing a field leaves that check's count, not the fleet's.
+                for (finding, field) in [
+                    (health.signaturesBehind, "signature version"),
+                    (health.agentBehind, "comparable agent version"),
+                    (health.disconnected, "connection status"),
+                ] {
+                    guard let of = finding.share?.of, of < health.macs.count else { continue }
+                    let n = health.macs.count - of
+                    sentences.append(n == 1
+                        ? "1 Mac reports no \(field), so it was not checked."
+                        : "\(n) Macs report no \(field), so they were not checked.")
+                }
                 switch health.disconnectedTimeUnknown {
                 case 0: break
                 case 1: sentences.append(

@@ -151,6 +151,26 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         XCTAssertFalse(report.html.contains("Nothing needs attention"))
         XCTAssertEqual(report.unread, [])
     }
+    func testAProtectOnlyReportCountsTheMacsNoCheckCouldJudge() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        let stamp = "20260101T000000"
+        try put(#"[{"connectionStatus":"Connected","signaturesVersion":100,"version":"6.0.0"},"#
+                + #"{"hostname":"m2"}]"#,
+                "protect-computers_\(stamp).json", kind: "protect-computers", in: dataDir)
+        try put(#"[{"id":"100","created":"2020-01-01T00:00:00Z"}]"#,
+                "protect-signature-versions_\(stamp).json",
+                kind: "protect-signature-versions", in: dataDir)
+        try put(#"[{"installerVersion":"6.0.0"}]"#, "protect-installer_20251201T000000.json",
+                kind: "protect-installer", in: dataDir)
+        try put("[]", "protect-alerts.json", kind: "protect-alerts", in: dataDir)
+        let report = try await protectReport(dataDir)
+        for field in ["signature version", "comparable agent version", "connection status"] {
+            XCTAssertTrue(
+                report.html.contains("1 Mac reports no \(field), so it was not checked."), field)
+        }
+        XCTAssertFalse(report.html.contains("Nothing needs attention"))
+    }
+
     func testAProtectOnlyReportSaysWhichProtectFileItCouldNotCheck() async throws {
         let (_, _, dataDir) = try makeWorkspace()
         let stamp = "20260101T000000"
