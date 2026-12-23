@@ -131,13 +131,17 @@ extension CLIBridgeAuthGuardTests {
         XCTAssertFalse(texts.contains { $0.contains("re-authenticate") }, "\(texts)")
     }
 
+    /// The stub exits at once, so the limit only ends a hang. A short one made the probe read
+    /// "timed out" when a loaded machine took over 5 s to start the script.
+    private static let patientLimit: TimeInterval = 120
+
     func test_probeToken_lockedKeychainOnStdoutEnvelopeIsKeychainLocked() async throws {
         let dir = try SleepingCLIStub.makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
         let envelope = #"{"error":"request failed","message":"reading keychain item a/b: "#
             + #"exit status 36","exitCode":1}"#
         let stub = try failingStub(in: dir, stdout: envelope, stderr: "")
-        let probe = await CLIBridge().probeToken(for: "locked-probe", executable: stub, timeout: 5)
+        let probe = await CLIBridge().probeToken(for: "locked-probe", executable: stub, timeout: Self.patientLimit)
         guard case .keychainLocked = probe else { return XCTFail("got \(probe)") }
     }
 
@@ -147,7 +151,7 @@ extension CLIBridgeAuthGuardTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         let stub = try failingStub(
             in: dir, stderr: "Error: dial tcp: lookup x: no such host", exit: 3)
-        let probe = await CLIBridge().probeToken(for: "offline-probe", executable: stub, timeout: 5)
+        let probe = await CLIBridge().probeToken(for: "offline-probe", executable: stub, timeout: Self.patientLimit)
         guard case .serverUnreachable = probe else { return XCTFail("got \(probe)") }
     }
 
@@ -155,7 +159,7 @@ extension CLIBridgeAuthGuardTests {
         let dir = try SleepingCLIStub.makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
         let stub = try failingStub(in: dir, stderr: "Error: boom")
-        let probe = await CLIBridge().probeToken(for: "plain-probe", executable: stub, timeout: 5)
+        let probe = await CLIBridge().probeToken(for: "plain-probe", executable: stub, timeout: Self.patientLimit)
         guard case .status(let status) = probe else { return XCTFail("got \(probe)") }
         XCTAssertEqual(status?.isValid, false)
         XCTAssertEqual(status?.keychainLocked, false)
