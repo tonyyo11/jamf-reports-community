@@ -59,6 +59,33 @@ final class FleetScopeLeftoversTests: XCTestCase {
         XCTAssertEqual(keys.unmanagedNoBinaryCount, 1, "only C has no check-in anywhere")
     }
 
+    /// The merged record Outreach judges does not take a compliance row whose Jamf ID is another
+    /// record's, so neither does the count; a row with no ID still joins by serial.
+    func testAComplianceRowForAnotherJamfIDGivesNoContact() throws {
+        let computers = [computer(id: "1", serial: "S", managed: false, checkIn: nil)]
+        for (row, missing) in [(["id": "2"], 1), (["id": "1"], 0), ([:], 0)] {
+            var compliance: [String: Any] = row
+            compliance["serial"] = "S"
+            compliance["managed"] = false
+            compliance["days_since_contact"] = "2"
+            let keys = try XCTUnwrap(
+                on.unmanagedKeys(computers: computers, compliance: [compliance]))
+            XCTAssertEqual(keys.unmanagedNoBinaryCount, missing, "\(row)")
+            let outreach = DeviceInventoryService.records(
+                computerRows: computers, complianceRows: [compliance], snapshotDate: day
+            ).records.filter(\.isBinaryMissing)
+            XCTAssertEqual(outreach.count, missing, "Outreach, \(row)")
+        }
+    }
+
+    func testAComplianceFlagForAnotherJamfIDDoesNotMarkTheMacUnmanaged() throws {
+        let bare: [String: Any] = ["id": "1", "hardware": ["serialNumber": "S"]]
+        let keys = try XCTUnwrap(on.unmanagedKeys(
+            computers: [bare], compliance: [["id": "2", "serial": "S", "managed": false]]))
+        XCTAssertEqual(keys.unmanagedCount, 0)
+        XCTAssertEqual(keys.unknownCount, 1)
+    }
+
     func testTheNoteSaysHowManyLeftOutMacsHaveNoBinaryOnlyWhenSome() {
         var note = FleetScopeNote(macsLeftOut: 4, macsLeftOutNoBinary: 3)
         XCTAssertEqual(note.sentences[1], "3 of them have no Jamf binary and stay under Outreach.")

@@ -8,7 +8,10 @@ enum PeriodEAReader {
     /// name, matching how `MSCPComplianceService.primaryIdentifier` joins rows
     /// across the differing shapes jamf-cli has emitted.
     static func snapshot(from data: Data, at date: Date) -> PeriodEASnapshot? {
-        guard let rows = EAResultRow.decodeSnapshot(data).rows else { return nil }
+        // A cut-off file is a part of the fleet, so no value of the day comes from it.
+        let decoded = EAResultRow.decodeSnapshot(data)
+        guard let rows = decoded.rows, !EAResultRow.isSalvageReason(decoded.reason)
+        else { return nil }
         var byEA: [String: [String: String]] = [:]
         for row in rows {
             guard let name = row.eaName else { continue }
@@ -19,7 +22,7 @@ enum PeriodEAReader {
         return PeriodEASnapshot(date: date, valuesByEA: byEA)
     }
 
-    /// Newest `ea-results` snapshot on or before `date`, if one exists.
+    /// Newest `ea-results` snapshot on or before `date`'s day, if one exists.
     static func load(dataDir: URL, on date: Date) -> PeriodEASnapshot? {
         let dir = dataDir.appendingPathComponent("ea-results", isDirectory: true)
         let files = FileManager.snapshotFolderEntries(
@@ -32,7 +35,11 @@ enum PeriodEAReader {
                 guard let d = CloudStorage.snapshotTimestamp(of: url) else { return nil }
                 return (d, url)
             }
-        let candidate = dated.filter { $0.0 <= date }.sorted { $0.0 < $1.0 }.last
+        // A period's boundary is its day's midnight, so the whole of that day counts.
+        let calendar = Calendar(identifier: .gregorian)
+        let nextDay = calendar.date(
+            byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) ?? date
+        let candidate = dated.filter { $0.0 < nextDay }.sorted { $0.0 < $1.0 }.last
         // A period that ends before the newest file reads an older day: a file too large is
         // logged by name, and is the kind's refusal only when it is the newest.
         guard let candidate, let data = BoundedFile.readLogged(

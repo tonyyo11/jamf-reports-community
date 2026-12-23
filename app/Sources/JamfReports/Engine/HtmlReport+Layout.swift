@@ -340,7 +340,9 @@ extension HtmlReport {
                 if inputs.platformAuditNotRead { parts.append("Platform checks not read") }
             }
             if shown.contains(.agentHealth), let low = lowestAgentCoverage(inputs) {
-                parts.append("\(low.name) on \(PercentFormat.whole.text(low.pct))")
+                let partial = BoundedFile.partialSentence(kind: "ea-results") == nil
+                    ? "" : ", partial snapshot"
+                parts.append("\(low.name) on \(PercentFormat.whole.text(low.pct))\(partial)")
             }
             if shown.contains(.exceptionList) {
                 parts.append(f.plural(config.exceptions?.count ?? 0, "exception"))

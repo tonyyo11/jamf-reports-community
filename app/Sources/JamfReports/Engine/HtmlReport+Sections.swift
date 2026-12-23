@@ -845,7 +845,12 @@ extension HtmlReport {
                     : "no Mac reports \(agent.column)"
             ))
         }
+        let cutOff = BoundedFile.partialSentence(kind: "ea-results").map { sentence in
+            let shown = sentence.prefix(1).uppercased() + sentence.dropFirst()
+            return "<p class=\"note\">" + f.escapeHTML(shown) + ".</p>"
+        } ?? ""
         return .shown(f.block(id: "agent-health", title: "Security agent health", body: """
+            \(cutOff)
             \(f.renderCardGrid(cards: barCards))
             \(f.renderTable(
                 headers: ["Agent", "Installed", "Missing", "Unknown", "Coverage"],
@@ -907,6 +912,7 @@ extension HtmlReport {
             BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
             return nil
         }
+        AttentionLog.noteReadable([kind])
         return result
     }
 

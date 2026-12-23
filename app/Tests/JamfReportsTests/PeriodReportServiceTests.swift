@@ -55,6 +55,43 @@ final class PeriodReportServiceTests: XCTestCase {
         try json.data(using: .utf8)!.write(to: dir.appendingPathComponent(filename))
     }
 
+    /// A period's boundary is its day's midnight; a collect later that day is that day's file.
+    func testTheEAReaderTakesAFileFromAnyTimeOfTheAskedDay() throws {
+        let data = try WorkspacePaths.dataDir(for: profile)
+        func loaded() -> String? {
+            PeriodEAReader.load(dataDir: data, on: d("2026-06-30"))?.valuesByEA["Agent"]?["mac-0"]
+        }
+        try writeEAResults("ea-results_20260629T080000.json", ea: "Agent", values: ["earlier"])
+        try writeEAResults("ea-results_20260701T000000.json", ea: "Agent", values: ["next day"])
+        XCTAssertEqual(loaded(), "earlier", "no file that day: the newest earlier one")
+        try writeEAResults("ea-results_20260630T000000.json", ea: "Agent", values: ["midnight"])
+        XCTAssertEqual(loaded(), "midnight")
+        try writeEAResults("ea-results_20260630T080000.json", ea: "Agent", values: ["morning"])
+        XCTAssertEqual(loaded(), "morning")
+    }
+
+    func testAPeriodRowCountsTheMorningFileOfItsStartAndEndDays() throws {
+        let data = try WorkspacePaths.dataDir(for: profile)
+        let period = try XCTUnwrap(ReportPeriod.resolve(
+            kind: .explicit(start: d("2026-04-01"), end: d("2026-06-30")),
+            availableDates: [d("2026-04-01"), d("2026-06-30")], now: d("2026-07-15")))
+        func row() -> PeriodReportModel.Row {
+            PeriodReportModel.eaRow(
+                metric: PeriodMetric(id: "ea:Agent", label: "Agent", unit: .count,
+                                     source: .extensionAttribute(name: "Agent", match: "On")),
+                name: "Agent", match: "On", period: period,
+                snapshots: [period.start.resolved, period.end.resolved].compactMap {
+                    PeriodEAReader.load(dataDir: data, on: $0)
+                })
+        }
+        try writeEAResults("ea-results_20260401T080000.json", ea: "Agent", values: ["On", "Off"])
+        try writeEAResults("ea-results_20260629T080000.json", ea: "Agent", values: ["On"])
+        XCTAssertEqual(row().startValue, 1)
+        XCTAssertNil(row().endValue, "no file on the end day says none, not an earlier day's")
+        try writeEAResults("ea-results_20260630T080000.json", ea: "Agent", values: ["On", "On"])
+        XCTAssertEqual(row().endValue, 2)
+    }
+
     func testCatalogOffersFleetMetricsFromWrittenSummaries() throws {
         try writeSummary("2026-04-01", total: 600, fv: 96)
         try writeSummary("2026-06-30", total: 662, fv: 98)

@@ -24,7 +24,8 @@ enum SnapshotReadScanBaselines {
         "Engine/ServerHealthReduction.swift": 1,
         "Engine/SnapshotManifest.swift": 1,
         "Models/DeploymentHealth.swift": 4,
-        "Models/EnrollmentToken.swift": 1,
+        // Records what it could not open; parses its own shape, not a row.
+        "Models/EnrollmentToken.swift": 2,
         "Models/HardwareEncryption.swift": 1,
         "Models/MacSectionFacts.swift": 2,
         "Models/ManagementHealth.swift": 2,
@@ -48,7 +49,8 @@ enum SnapshotReadScanBaselines {
         "Services/GroupInventoryService.swift": 6,
         "Services/MDMCommandHealthService.swift": 2,
         "Services/MSCPComplianceService.swift": 1,
-        "Services/MobileFleetService.swift": 8,
+        // The inventory read records what it could not open; it parses its own shape.
+        "Services/MobileFleetService.swift": 9,
         "Services/OverviewLiveData.swift": 1,
         "Services/PatchReleaseDateService+Versions.swift": 2,
         "Services/PatchReleaseDateService.swift": 1,

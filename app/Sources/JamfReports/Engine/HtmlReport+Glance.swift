@@ -358,8 +358,10 @@ extension HtmlReport {
         let partial = agentCoverage(inputs).filter { $0.pct < 100 }
         if !partial.isEmpty {
             let list = partial.map { "\($0.name) \(config.percentFormat.text($0.pct))" }
+            let cutOff = BoundedFile.partialSentence(kind: "ea-results") == nil
+                ? "" : " (partial snapshot)"
             add(.agentHealth, .security,
-                "Security agents are not on every Mac: \(list.joined(separator: ", ")).")
+                "Security agents are not on every Mac: \(list.joined(separator: ", "))\(cutOff).")
         }
         if let mobile = latest?.mobile {
             for finding in MobileFinding.allCases {

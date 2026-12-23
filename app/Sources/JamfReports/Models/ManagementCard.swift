@@ -187,10 +187,11 @@ struct ManagementCard: Sendable, Equatable {
 
     /// The card for a workspace: the inventory's management health and the newest token
     /// snapshot. Runs off the main actor.
-    /// No Mac and a warning from the reader: a snapshot that could not be read, not an empty
-    /// fleet.
+    /// No Mac and a warning from the reader that is not only advice: a snapshot that could not
+    /// be read, not an empty fleet.
     nonisolated static func unreadableInventory(_ inventory: DeviceInventorySnapshot) -> Bool {
-        inventory.devices.isEmpty && !inventory.warnings.isEmpty
+        inventory.devices.isEmpty
+            && inventory.warnings.contains { !inventory.advisories.contains($0) }
     }
 
     /// `hasJamfPro`: the environment has Jamf Pro, the only product whose ADE list is read.

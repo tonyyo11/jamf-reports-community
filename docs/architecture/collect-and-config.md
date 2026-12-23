@@ -241,11 +241,12 @@ than the first not-stale one. The Devices list already gave a binary-missing Mac
 reads dates only `computers` has, with no `computers` snapshot, counts the check-in alone;
 `StaleRule.applied(computers:)` is that fallback for all four feeders, and the workbook's shared
 `isStale` helper uses it too. The daily summary takes that fallback only when there is no `computers`
-file: one that is there and holds no list (`null`, cut off), or that the app refuses to read (a link,
-an oversize file, an unusable folder: `snapshotWasRefused`), gives the day no stale count, ages, rule
-or source and one `[warn] stale count not measured: ...` line, so Historical Trends shows a gap, not
-a check-in-only figure under a basis that counts more (`buildSummaryFromCLI`; a same-day rebuild
-keeps an earlier run's count through `filling`). The score's Checked in factor and the workbook
+file to read, which includes one older than `max_cache_age_hours`: one that is there and holds no
+list (`null`, cut off), or that the app refuses to read (a link, an oversize file, an unusable
+folder: `snapshotWasRefused`), gives the day no stale count, ages, rule or source and one `[warn]
+stale count not measured: ...` line, so Historical Trends shows a gap, not a check-in-only figure
+under a basis that counts more (`buildSummaryFromCLI`; a same-day rebuild keeps an earlier run's
+count through `filling`). The score's Checked in factor and the workbook
 keep the fallback, with the check-in basis named beside their figure. A screen or report that words the rule reads the newest `computers` dates once
 (`SecurityScoreInputs.computerDates(for:dataDir:)`, nil unless the rule needs them) and applies
 the rule to them with `StaleRule.applied(computers:)` (the Security Posture and Config scoring
@@ -766,9 +767,8 @@ order, and `slowLastLine` logs `[plan] running last (slow on their last run): â€
 `generate`, `generateHTML`, `generatePDF` and the Jamf School report). `CoreDashboardError`/
 `SchoolDashboardError.noCachedData` word the skip line from it ("the ea-results snapshot is 402
 MB, over the 256 MB this Mac reads; left out"), `ReportEngine.reportSizeRefusals` logs one `[warn]`
-per kind and raises `AttentionCode.snapshotTooLarge` (cleared by a workbook run with none), and
-the HTML appendix lists it under "Not included". The per-device scan kinds are inventory kinds
-(256 MB).
+per kind and raises `AttentionCode.snapshotTooLarge`, and the HTML appendix lists it under "Not
+included". The per-device scan kinds are inventory kinds (256 MB).
 **Refused for another reason (3.0).** The two tab loaders read their newest snapshot through
 `BoundedFile.readNewestSnapshotLogged`, which records a refusal other than size or a missing file
 (a folder where the file should be, a link, a read error) as an `OtherRefusal` under the kind's own
@@ -776,12 +776,25 @@ name, the first of the names the loader passes; no other read records one. `Fail
 is its fixed English text (no path, link destination or system message). The same skip line and
 `reportSizeRefusals`' `[warn]` carry it; the tab stays skipped, so the run is not `[partial]`,
 and `reportSizeRefusals` raises `AttentionCode.snapshotNotRead` ("Not read, so left out of
-reports: <kinds>"; cleared by a workbook run with none, as `snapshotTooLarge` is). Neither
-item lists a snapshot that the run's own `eaSnapshotUnreadable` item names: one file, one item. The HTML
-appendix lists both kinds. A file that read but is no list is recorded alike by the HTML report's
-loader and the workbook's `loadLatestJSON` (`BoundedFile.notAListReason`, or `nullListReason` for
-a `null` in a kind of `emptyIsNeverNullKinds`), so an HTML run and a workbook run raise and clear
-the item together.
+reports: <kinds>"). Neither item lists a snapshot that the open `eaSnapshotUnreadable` item
+names, whichever run raised it: one file, one item. The HTML appendix lists both kinds. A file
+that read but is no list is recorded alike by the HTML report's loader and the workbook's `loadLatestJSON`
+(`BoundedFile.notAListReason`, or `nullListReason` for a `null` in a kind of
+`emptyIsNeverNullKinds`), so both raise the item.
+**Cut off (3.0).** An `ea-results` file cut off part way through gives the rows before the cut.
+Each figure from it says how many rows were read, the daily summary records none, and the run
+raises `AttentionCode.snapshotReadInPart` ("Read only in part: <kinds>").
+**Clearing these three (3.0).** One rule for every report (workbook, HTML, PDF, School): a report
+drops a name only when it read that kind's newest file and could use it, or looked for one and found
+none, and it raises the item for any file it read and could not use. "Found none" is a look it could
+make: the data folder was listed and the file is not there. A data folder that is missing (an
+unmounted share), a folder that cannot be listed, or a file that is there and cannot be opened keeps
+or raises the item. Once no file is left, the report says what it says for data never collected: the
+workbook leaves the tab out, and the HTML report lists the section as left out ("no computers
+snapshot"). A kind a report does not read keeps its name, and so does one that any report of the
+same run could not use. The item clears when no name is left (`keepUnread`). A loader says what it
+could use with `AttentionLog.noteReadable`, or `noteNone` when it found no file; one that says
+neither leaves the kind's item open.
 **A `null` computers list (3.0).** The Jamf Pro computer list is captured printing `[]` for no Macs
 (`jamf-cli-json-shapes.md:21`, "An empty list"), so a saved `null` is a damaged file, never a fleet
 of no Macs. `ReportEngine.emptyIsNeverNullKinds` holds `computers` under each spelling the app
@@ -802,9 +815,11 @@ and the DDM count, the site scope check and the inventory CSV. Under the default
 admin is told: Device Security State fails (`[fail] Device Security State: unexpected error: The newest computers
 snapshot holds null instead of a list`), so the run is `[partial]` and `generate` exits 7;
 Management Health logs a `[warn]` and is skipped, or, with the enrollment list collected, is
-written from the safety net alone; Fleet Drift is skipped with the reason; the HTML report ends 0
-with one `[warn] the computers snapshot was not read: null where a list is expected`, its Mac
-sections say that file was not read (never "no computers snapshot"), and Needs attention names it; the Devices tab names the file unreadable; the CSV export exits 1 with `[error]
+written from the safety net alone; Fleet Drift is skipped with the reason; the HTML report ends
+partial (exit 7) with one `[warn] the computers snapshot was not read: null where a list is
+expected`, its Mac
+sections say that file was not read (never "no computers snapshot"), and Needs attention names it;
+the Devices tab names the file unreadable; the CSV export exits 1 with `[error]
 inventory-csv failed: The newest computers snapshot holds null instead of a list` and writes no
 file; the change log stores the day as not compared (`undecodable`) instead of every Mac gone and
 back. The remaining readers (the score's secure-boot and OS factors, the check-in health fallback,

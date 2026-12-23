@@ -309,6 +309,44 @@ enum BoundedFile {
 
     private static let otherRefusals = Mutex<[String: OtherRefusal]>([:])
 
+    /// A snapshot that was cut off and read up to the cut: every figure from it is a part of
+    /// what was collected.
+    struct PartialRead: Sendable, Equatable {
+        let kind: String
+        let rows: Int
+
+        var sentence: String {
+            "the \(kind) snapshot is cut off: only "
+                + (rows == 1 ? "1 row was read" : "\(rows) rows were read")
+        }
+    }
+
+    private static let partialReads = Mutex<[String: PartialRead]>([:])
+
+
+    static func kindName(_ kind: String) -> String {
+        kind.replacingOccurrences(of: "_", with: "-")
+    }
+
+    static func notePartialRead(kind: String, rows: Int) {
+        let name = kindName(kind)
+        partialReads.withLock { $0[name] = PartialRead(kind: name, rows: rows) }
+    }
+
+    static var allPartialReads: [PartialRead] {
+        partialReads.withLock { $0.values.sorted { $0.kind < $1.kind } }
+    }
+
+    /// The sentence for a cut-off file of `kind`, nil when this run read none.
+    static func partialSentence(kind: String) -> String? {
+        partialReads.withLock { $0[kindName(kind)] }?.sentence
+    }
+
+    /// `text`, with the cut-off sentence after it when the figures beside it are from one.
+    static func withPartialNote(_ text: String, kind: String) -> String {
+        partialSentence(kind: kind).map { "\(text); \($0)" } ?? text
+    }
+
     /// Old spellings of a kind with a stray link or plain file where the folder would be, which
     /// the picker skipped because another spelling had a snapshot to read; named once per report,
     /// not once per pick.
@@ -323,6 +361,8 @@ enum BoundedFile {
     /// and the run log word one damaged file alike. `null` is damage only for a kind whose empty
     /// answer is `[]` (`ReportEngine.emptyIsNeverNullKinds`).
     static let notAListReason = "not a list of rows"
+    static let unexpectedShapeReason = "not in the shape the report reads"
+    static let folderNotUsedReason = "its folder is a link, a plain file or cannot be listed"
     static let nullListReason = "null where a list is expected"
 
     /// Files a refusal of the newest snapshot of `kind` that the read itself does not carry: a
@@ -375,6 +415,7 @@ enum BoundedFile {
         sizeRefusals.withLock { $0.removeAll() }
         otherRefusals.withLock { $0.removeAll() }
         skippedFolders.withLock { $0.removeAll() }
+        partialReads.withLock { $0.removeAll() }
     }
 
     /// `readLogged` for the newest snapshot of the kind `names` that a loader picked (a tab, or

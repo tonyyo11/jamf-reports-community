@@ -660,6 +660,25 @@ await engine.writeHTMLWithWorkbook(
         written: RunArtifacts? = nil,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
+        try await AttentionLog.recording(profile: profile) {
+            try await schoolGenerateRecording(
+                profile: profile,
+                outputDir: outputDir,
+                csvFolder: csvFolder,
+                now: now,
+                written: written,
+                onLine: onLine)
+        }
+    }
+
+    private func schoolGenerateRecording(
+        profile: String,
+        outputDir: URL?,
+        csvFolder: Bool,
+        now: Date,
+        written: RunArtifacts?,
+        onLine: @Sendable @escaping (LogLine) -> Void
+    ) async throws -> Int32 {
         workbookFailure = nil
         try Self.refuseSensitiveDestination(outputDir, writing: "the workbook", onLine: onLine)
         guard await authGuard(profile: profile, onLine: onLine) else {
@@ -1735,6 +1754,25 @@ try await ReportEngine.schoolGenerateReport(
         written: RunArtifacts? = nil,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
+        try await AttentionLog.recording(profile: profile) {
+            try await generateHTMLRecording(
+                profile: profile,
+                outFile: outFile,
+                template: template,
+                aiNarrative: aiNarrative,
+                written: written,
+                onLine: onLine)
+        }
+    }
+
+    private func generateHTMLRecording(
+        profile: String,
+        outFile: String?,
+        template: any ReportTemplate,
+        aiNarrative: String?,
+        written: RunArtifacts?,
+        onLine: @Sendable @escaping (LogLine) -> Void
+    ) async throws -> Int32 {
         // HTML generation reads only cached jamf-cli JSON snapshots; no live API calls are made.
         // authGuard is intentionally omitted — stale/expired credentials do not prevent rendering.
         try Self.refuseSensitiveDestination(
@@ -1816,6 +1854,25 @@ try await ReportEngine.generateHTML(
         template: any ReportTemplate = FullInstanceTemplate(),
         written: RunArtifacts? = nil,
         copiesLatest: Bool = true,
+        onLine: @Sendable @escaping (LogLine) -> Void
+    ) async throws -> Int32 {
+        try await AttentionLog.recording(profile: profile) {
+            try await generatePDFRecording(
+                profile: profile,
+                outFile: outFile,
+                template: template,
+                written: written,
+                copiesLatest: copiesLatest,
+                onLine: onLine)
+        }
+    }
+
+    private func generatePDFRecording(
+        profile: String,
+        outFile: String,
+        template: any ReportTemplate,
+        written: RunArtifacts?,
+        copiesLatest: Bool,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
         // PDF generation reads only cached jamf-cli JSON snapshots; no live API calls.

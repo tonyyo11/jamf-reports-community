@@ -37,7 +37,8 @@ enum DeviceInventoryService {
         let now = Date()
         var warnings: [String] = []
         let config = loadConfigHints(root: root, warnings: &warnings)
-        warnings.append(contentsOf: linkedFolderWarnings(config: config, root: root))
+        let folders = linkedFolderWarnings(config: config, root: root)
+        warnings.append(contentsOf: folders.all)
         var sourceFiles: [String] = []
         var newestSourceDate: Date?
         var computersDate: Date?
@@ -160,6 +161,7 @@ enum DeviceInventoryService {
             patchTitles: patchTitles,
             sourceFiles: uniqueSources,
             warnings: warnings,
+            advisories: folders.passedOver,
             generatedDate: newestSourceDate,
             computersDate: computersDate,
             isDemo: false,
@@ -214,13 +216,10 @@ enum DeviceInventoryService {
     /// The rows of a snapshot's bytes: the top-level array, or the first list under an envelope
     /// key; `null` is no rows, as it was for every reader before the empty form was ruled per
     /// command, unless `nullIsEmpty` is false: a file the app wrote, whose empty form is `[]`, so
-    /// `null` there is not read. Nil when the bytes are not a list or an object. An object with
-    /// no known key is no rows, or nil when `strict`, so a caller that treats missing rows as
-    /// departures never reads an object as an empty list. The one reader of a snapshot's shape,
-    /// for the newest-file load and a per-day read.
-    static func rows(
-        decoding data: Data, strict: Bool = false, nullIsEmpty: Bool = true
-    ) -> [[String: Any]]? {
+    /// `null` there is not read. Nil for anything else, an object with no known key and a list of
+    /// no records included, so none of them reads as an empty fleet. The one reader of a
+    /// snapshot's shape, for the newest-file load and a per-day read.
+    static func rows(decoding data: Data, nullIsEmpty: Bool = true) -> [[String: Any]]? {
         // A bare number or string parses with fragments allowed and is no list: it stays nil.
         guard let object = try? JSONSerialization.jsonObject(
             with: data, options: .fragmentsAllowed),
@@ -232,7 +231,7 @@ enum DeviceInventoryService {
                 if let rows = dict[key] as? [[String: Any]] { return rows }
             }
         }
-        return strict ? nil : []
+        return nil
     }
 
     /// A merged record's `stale` from the stale rule. The merge keeps the newest source's
@@ -382,29 +381,42 @@ fileprivate extension DeviceInventoryService {
     ]
 
     /// One warning per folder Devices reads that is a link: `validatedDirectory` refuses it,
-    /// and without this the screen would go blank with no reason given.
-    static func linkedFolderWarnings(config: ConfigHints, root: URL) -> [String] {
-        guard let dataDir = config.jamfCLIDataDir else { return [] }
-        let folders = snapshotKinds.flatMap(\.names).map {
-            dataDir.appendingPathComponent($0, isDirectory: true)
-        }
-        let linked = folders.filter(isLink).map {
-            L("""
-                Ignoring \(displayPath($0, root: root)) — it is a symbolic link, and Devices \
-                reads only real folders, since another Mac on a shared folder could plant a link. \
-                Replace it with the folder itself.
-                """)
-        }
+    /// and without this the screen would go blank with no reason given. `passedOver` holds the
+    /// ones about a kind that was read all the same: advice, not a failed read.
+    static func linkedFolderWarnings(
+        config: ConfigHints, root: URL
+    ) -> (all: [String], passedOver: Set<String>) {
+        guard let dataDir = config.jamfCLIDataDir else { return ([], []) }
+        var linked: [String] = []
         // A plain file where a folder belongs, or a folder the app cannot list, reads as none.
-        let unusable = folders.filter { !isLink($0) && FileManager.kindFolderProblem($0) != nil }
-            .map {
-                L("""
-                    Ignoring \(displayPath($0, root: root)) — it is not a folder Devices can \
-                    read (a plain file, or a folder it cannot list). Replace it with the folder \
-                    itself.
-                    """)
+        var unusable: [String] = []
+        var passedOver: Set<String> = []
+        for entry in snapshotKinds {
+            let read = latestCachedJSON(dataDir: dataDir, names: entry.names, root: root) != nil
+            for name in entry.names {
+                let folder = dataDir.appendingPathComponent(name, isDirectory: true)
+                let shown = displayPath(folder, root: root)
+                let warning: String
+                if isLink(folder) {
+                    warning = L("""
+                        Ignoring \(shown) — it is a symbolic link, and Devices reads only \
+                        real folders, since another Mac on a shared folder could plant a link. \
+                        Replace it with the folder itself.
+                        """)
+                    linked.append(warning)
+                } else if FileManager.kindFolderProblem(folder) != nil {
+                    warning = L("""
+                        Ignoring \(shown) — it is not a folder Devices can read (a plain \
+                        file, or a folder it cannot list). Replace it with the folder itself.
+                        """)
+                    unusable.append(warning)
+                } else {
+                    continue
+                }
+                if read { passedOver.insert(warning) }
             }
-        return linked + unusable
+        }
+        return (linked + unusable, passedOver)
     }
 
     /// Why a kind whose folders gave no file is not a kind never collected: one of its folders

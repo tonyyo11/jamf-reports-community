@@ -97,6 +97,7 @@ struct SnapshotKindRow: Sendable, Hashable {
             BoundedFile.noteOtherRefusal(kind: name, reason: BoundedFile.notAListReason)
             return .notRead(.damaged(shown))
         }
+        AttentionLog.noteReadable([name])
         return .value(rows)
     }
 }
