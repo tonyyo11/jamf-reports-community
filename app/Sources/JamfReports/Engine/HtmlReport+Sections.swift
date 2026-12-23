@@ -573,35 +573,23 @@ extension HtmlReport {
         }
         let framework = config.compliance?.displayFramework ?? "Not configured"
 
-        // ISO-8601 date parser for expires_date — yyyy-MM-dd only.
-        let isoDF: DateFormatter = {
-            let df = DateFormatter()
-            df.locale = Locale(identifier: "en_US_POSIX")
-            df.dateFormat = "yyyy-MM-dd"
-            return df
-        }()
         let today = Calendar.current.startOfDay(for: now)
 
         let tableRows: [String] = exceptions.map { ex -> String in
-            let isExpired: Bool
-            if let raw = ex.expiresDate, !DeviceInventoryService.lacksFullYear(raw),
-               let date = isoDF.date(from: raw) {
-                isExpired = date < today
-            } else {
-                isExpired = false
-            }
+            let isExpired = ex.expiryDay().map { $0 < today } ?? false
+            let typed = f.escapeHTML(ex.expiresDate ?? "")
 
             let expiresCell: String
-            if let raw = ex.expiresDate, !raw.isEmpty {
-                let pill = isExpired
-                    ? "<span class=\"sev-pill sev-error\">Expired</span>"
-                    : f.escapeHTML(raw)
-                expiresCell = "<td>\(pill)</td>"
+            if ex.hasUnreadExpiry {
+                expiresCell = "<td><span class=\"sev-pill sev-error\">Not valid</span> \(typed)</td>"
+            } else if isExpired {
+                expiresCell = "<td><span class=\"sev-pill sev-error\">Expired</span></td>"
             } else {
-                expiresCell = "<td>—</td>"
+                expiresCell = "<td>\(typed.isEmpty ? "—" : typed)</td>"
             }
 
-            let rowClass = isExpired ? " class=\"exception-expired\"" : ""
+            let notInForce = isExpired || ex.hasUnreadExpiry
+            let rowClass = notInForce ? " class=\"exception-expired\"" : ""
             return """
             <tr\(rowClass)>
               <td>\(f.escapeHTML(f.isBlank(ex.id) ? "\u{2014}" : ex.id))</td>

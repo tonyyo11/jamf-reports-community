@@ -723,11 +723,11 @@ compliance:
 # Documented waivers for the HTML report's Exception List section, headed with
 # compliance.framework above. Each entry needs id, description, signed_off_by and
 # signed_off_date, all shown as written; an entry missing one stops config.yaml
-# loading. expires_date and linked_finding are optional, and an expires_date in
-# yyyy-MM-dd form that has passed shows an "Expired" pill on its row.
+# loading. expires_date and linked_finding are optional. An expires_date in
+# yyyy-MM-dd form that has passed shows "Expired" on its row; one that cannot be
+# read shows "Not valid".
 #
-# With no entries the Exception List falls back to a table of the custom_eas
-# below and a hint to add this block; with neither, it says none are configured.
+# With no entries the report has no Exception List.
 
 exceptions: []
 # exceptions:

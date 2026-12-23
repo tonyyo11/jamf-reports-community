@@ -257,17 +257,12 @@ extension ConfigDoctorService {
         }
     }
 
-    /// The same parse `HtmlReport` uses to mark an exception expired.
+    /// The same reading `HtmlReport` uses to mark an exception not valid.
     private static func exceptionValueRows(_ config: ReportConfig) -> [DoctorRow] {
-        let day = DateFormatter()
-        day.locale = Locale(identifier: "en_US_POSIX")
-        day.dateFormat = "yyyy-MM-dd"
-        return (config.exceptions ?? []).enumerated().compactMap { index, exception in
-            guard let typed = exception.expiresDate, !typed.isEmpty,
-                  DeviceInventoryService.lacksFullYear(typed) || day.date(from: typed) == nil
-            else { return nil }
+        (config.exceptions ?? []).enumerated().compactMap { index, exception in
+            guard exception.hasUnreadExpiry, let typed = exception.expiresDate else { return nil }
             return valueRow("exceptions[\(index)].expires_date",
-                            L("\(shown(typed)) is not a yyyy-MM-dd date. The report never marks this exception expired."),
+                            L("Exception \(shown(exception.id)): \(shown(typed)) is not a yyyy-MM-dd date. The report marks this exception not valid."),
                             L("Write it as yyyy-MM-dd, for example 2027-03-31."))
         }
     }

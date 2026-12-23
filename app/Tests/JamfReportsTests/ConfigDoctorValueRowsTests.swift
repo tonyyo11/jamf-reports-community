@@ -476,7 +476,7 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         XCTAssertEqual(sheets.applyTo(plan).map(\.name), ["B"])
     }
 
-    func testAnExpiresDateThatIsNotYYYYMMDDIsNamedBecauseTheReportNeverMarksItExpired() throws {
+    func testAnExpiresDateThatIsNotYYYYMMDDIsNamedWithItsExceptionAndTheReportMarksIt() throws {
         func exception(_ id: String, expires: String) -> String {
             "  - id: \(id)\n    description: d\n    signed_off_by: s\n"
                 + "    signed_off_date: \"2026-01-01\"\n    expires_date: \"\(expires)\"\n"
@@ -488,8 +488,11 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         XCTAssertEqual(titles(found),
                        ["exceptions[0].expires_date", "exceptions[1].expires_date",
                         "exceptions[4].expires_date"])
-        XCTAssertEqual(found.first?.detail, "\"12/31/2026\" is not a yyyy-MM-dd date. The report "
-                       + "never marks this exception expired.")
+        XCTAssertEqual(found.map(\.detail), ["E-1\": \"12/31/2026", "E-2\": \"2026-13-45",
+                                              "E-5\": \"26-12-31"].map {
+            "Exception \"\($0)\" is not a yyyy-MM-dd date. The report marks this exception "
+                + "not valid."
+        })
     }
 
     func testThresholdsAtOrBelowZeroAndAWarningAboveItsCriticalAreStated() throws {

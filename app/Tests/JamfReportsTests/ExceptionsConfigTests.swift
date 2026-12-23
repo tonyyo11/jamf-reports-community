@@ -156,8 +156,8 @@ final class ExceptionsConfigTests: XCTestCase {
         )
     }
 
-    func testExceptionWithInvalidDateFormatIsNotFlaggedExpired() throws {
-        // Non-ISO date stored verbatim; must not trigger expired logic.
+    func testExceptionWithInvalidDateFormatIsMarkedNotValidNotExpired() throws {
+        // Non-ISO date stored verbatim: not "Expired", and not a waiver that looks in force.
         let yaml = """
         exceptions:
           - id: "BAD-DATE"
@@ -168,9 +168,7 @@ final class ExceptionsConfigTests: XCTestCase {
         """
         let config = try configWithExceptions(yaml)
         let html = makeReport(config: config).buildExceptionList().html
-        XCTAssertFalse(
-            html.contains("sev-error"),
-            "Non-ISO expires_date must not trigger Expired pill"
-        )
+        XCTAssertTrue(html.contains("Not valid</span> not-a-date"))
+        XCTAssertFalse(html.contains(">Expired</span>"), "an unread date is not an expired one")
     }
 }

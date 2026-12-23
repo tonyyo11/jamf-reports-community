@@ -35,19 +35,44 @@ final class ShortYearDateTests: XCTestCase {
         XCTAssertEqual(days("3 days ago"), 3)
     }
 
-    func testAnExceptionExpiryWithAShortYearIsNotExpired() throws {
-        let config = try ConfigLoader.loadFromString("""
-        exceptions:
-          - id: "EX-1"
-            description: "d"
-            signed_off_by: "A"
-            signed_off_date: "2026-01-01"
-            expires_date: "26-01-02"
-        """)
-        let report = HtmlReport(config: config, dataDir: URL(fileURLWithPath: "/tmp/nonexistent"))
-        let html = report.buildExceptionList().html
-        XCTAssertTrue(html.contains("26-01-02"), "the date stays as typed")
-        XCTAssertFalse(html.contains("Expired"), "the year 26 is not read")
+    func testAnExpiryIsReadWhereTheDayHasNoMidnightAndWithStraySpace() throws {
+        func exception(_ expires: String) -> ConfigException {
+            ConfigException(id: "EX-1", description: "d", signedOffBy: "A",
+                            signedOffDate: "2026-01-01", expiresDate: expires)
+        }
+        let havana = try XCTUnwrap(TimeZone(identifier: "America/Havana"))
+        XCTAssertNotNil(exception("2026-03-08").expiryDay(in: havana))
+        XCTAssertFalse(exception(" 2099-01-02\n").hasUnreadExpiry)
+        XCTAssertTrue(exception("2099-01-02 05").hasUnreadExpiry)
+    }
+
+    /// Unmarked, an unread expiry reads as a waiver that is in force, and for good.
+    func testAnExceptionExpiryThatCannotBeReadIsMarkedNotValid() throws {
+        func row(_ expires: String?) throws -> String {
+            let line = expires.map { "\n    expires_date: \"\($0)\"" } ?? ""
+            let config = try ConfigLoader.loadFromString("""
+            exceptions:
+              - id: "EX-1"
+                description: "d"
+                signed_off_by: "A"
+                signed_off_date: "2026-01-01"\(line)
+            """)
+            let report = HtmlReport(
+                config: config, dataDir: URL(fileURLWithPath: "/tmp/nonexistent"))
+            let html = report.buildExceptionList().html
+            XCTAssertTrue(html.contains("EX-1"), "the row is never dropped")
+            return html
+        }
+        for typed in ["26-01-02", "13/01/26", "12/31/2099", "2099-13-45"] {
+            let html = try row(typed)
+            XCTAssertTrue(html.contains("Not valid</span> \(typed)"), typed)
+            XCTAssertTrue(html.contains("class=\"exception-expired\""), typed)
+        }
+        for typed in ["2099-01-02", nil] {
+            let html = try row(typed)
+            XCTAssertFalse(html.contains("Not valid"), "\(typed ?? "no expiry")")
+            XCTAssertFalse(html.contains("class=\"exception-expired\""))
+        }
     }
 
     func testFourDigitYearsReadAsBefore() {

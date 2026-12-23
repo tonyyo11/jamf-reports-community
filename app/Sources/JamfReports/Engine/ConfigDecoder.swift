@@ -1396,8 +1396,8 @@ struct SharedWorkspaceConfig: Decodable, Sendable {
 
 /// A single documented compliance exception or waiver entry under `exceptions:` in config.yaml.
 ///
-/// When `expires_date` is present and is a valid ISO-8601 `yyyy-MM-dd` date that has passed,
-/// the HTML renderer highlights the row with an "Expired" pill.
+/// The HTML renderer marks a row "Expired" when `expires_date` is a `yyyy-MM-dd` date that has
+/// passed, and "Not valid" when it is typed but cannot be read. No `expires_date` is no expiry.
 struct ConfigException: Decodable, Sendable, Equatable {
     let id: String
     let description: String
@@ -1413,6 +1413,21 @@ struct ConfigException: Decodable, Sendable, Equatable {
         case expiresDate = "expires_date"
         case linkedFinding = "linked_finding"
     }
+
+    /// The typed expiry as a day; nil when there is none or it cannot be read.
+    func expiryDay(in timeZone: TimeZone = .current) -> Date? {
+        let typed = (expiresDate ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !DeviceInventoryService.lacksFullYear(typed) else { return nil }
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.timeZone = timeZone
+        // Read at noon: where the clocks jump at midnight, that day has no midnight to parse.
+        day.dateFormat = "yyyy-MM-dd HH"
+        return day.date(from: "\(typed) 12")
+    }
+
+    /// A typed expiry that cannot be read makes the exception not valid, never one without expiry.
+    var hasUnreadExpiry: Bool { !(expiresDate ?? "").isEmpty && expiryDay() == nil }
 
     init(
         id: String,
