@@ -1615,7 +1615,9 @@ extension HtmlReport {
         let f = HtmlSectionFormatters.self
         let sofaSnapshot = SOFAFeedService.load(dataDir: dataDir)
         guard !sofaSnapshot.rows.isEmpty else {
-            return .omitted("the SOFA feed is not cached; a collect fetches it")
+            return .omitted(BoundedFile.refusalSentence(forAnyOf: ["sofa"]) == nil
+                ? "the SOFA feed is not cached; a collect fetches it"
+                : "the SOFA feed cache could not be read")
         }
 
         // HTML section shows SOFA latest data only — fleet counts require the

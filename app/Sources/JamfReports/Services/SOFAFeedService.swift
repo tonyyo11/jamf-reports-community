@@ -70,23 +70,45 @@ struct SOFAFeedService: Sendable {
     ///   - referenceDate: "Today" for daysSinceRelease. Defaults to `Date()`.
     /// - Returns: A `Snapshot` with one row per OS family across all platforms.
     ///            Empty when no cache files exist.
-    static func load(dataDir: URL, referenceDate: Date = Date()) -> Snapshot {
+    static func load(
+        dataDir: URL, referenceDate: Date = Date(), recording: Bool = true
+    ) -> Snapshot {
+        // A screen passes `recording: false`: the record is the one a report run prints.
+        func refused(_ reason: String) {
+            if recording { BoundedFile.noteOtherRefusal(kind: "sofa", reason: reason) }
+        }
         guard let sofaDir = WorkspacePaths.confinedFolderOrWarn(["sofa"], under: dataDir) else {
+            refused(BoundedFile.folderNotUsedReason)
             return .empty
         }
         var rows: [OSFamilyRow] = []
         var warnings: [String] = []
+        var found = 0
         for platform in allPlatforms {
             let cacheURL = sofaDir.appendingPathComponent("\(platform)_data_feed.json")
-            guard FileManager.default.fileExists(atPath: cacheURL.path) else { continue }
-            guard let data = BoundedFile.readLogged(cacheURL),
+            // Not `fileExists`, which follows a link: a dangling one is there and is not read.
+            guard (try? FileManager.default.attributesOfItem(atPath: cacheURL.path)) != nil
+            else { continue }
+            found += 1
+            let read = BoundedFile.readLoggedResult(cacheURL, sizeKind: "sofa", record: recording)
+            guard case .success(let data) = read,
                   let feed = try? JSONDecoder().decode(SOFAFeed.self, from: data)
             else {
+                switch read {
+                case .success: refused(BoundedFile.unexpectedShapeReason)
+                case .failure(.tooLarge): break  // the reader recorded the size
+                case .failure(let failure): refused(failure.refusalReason)
+                }
                 warnings.append("Could not decode SOFA cache for \(platform)")
                 continue
             }
             rows.append(contentsOf: normalizeFeed(platform: platform, feed: feed,
                                                   referenceDate: referenceDate))
+        }
+        if recording, found == 0 {
+            AttentionLog.noteNone(["sofa"], in: dataDir)
+        } else if recording, warnings.isEmpty {
+            AttentionLog.noteReadable(["sofa"])
         }
         return Snapshot(rows: rows, loadedAt: Date(), warnings: warnings)
     }

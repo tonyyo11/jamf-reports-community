@@ -247,7 +247,9 @@ final class PresentController {
             }
             return PresentLoad(
                 trendSnapshot: trend, inventoryRows: rows, inventoryDate: inventory?.date,
-                sofaRows: dataDir.map { SOFAFeedService.load(dataDir: $0).rows } ?? [],
+                sofaRows: dataDir.map {
+                    SOFAFeedService.load(dataDir: $0, recording: false).rows
+                } ?? [],
                 school: isSchool ? SchoolFleetService.load(profile: profile) : nil,
                 // Read the saved file, never an unsaved toggle, and after the summaries.
                 scope: FleetScope.load(profile: profile))

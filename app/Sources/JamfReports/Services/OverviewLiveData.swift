@@ -206,7 +206,7 @@ enum OverviewLiveDataLoader {
             return
         }
         let counts = Dictionary(rows.map { ($0.osVersion, $0.count) }, uniquingKeysWith: +)
-        let sofa = SOFAFeedService.load(dataDir: dataDir).rows.filter { $0.platform == "macOS" }
+        let sofa = SOFAFeedService.load(dataDir: dataDir, recording: false).rows.filter { $0.platform == "macOS" }
         let built = osDistribution(counts: counts,
                                    latestByMajor: SOFAFeedService.latestByMajor(sofa),
                                    limit: osRowLimit)

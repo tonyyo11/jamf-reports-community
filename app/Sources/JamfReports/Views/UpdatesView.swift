@@ -108,7 +108,7 @@ struct UpdatesView: View {
             stillCurrent: { source == dataSource },
             read: { () -> (UpdateStatusService.Snapshot, [SOFAFeedService.OSFamilyRow]) in
                 let rows = (try? WorkspacePaths.dataDir(for: profile))
-                    .map { SOFAFeedService.load(dataDir: $0).rows } ?? []
+                    .map { SOFAFeedService.load(dataDir: $0, recording: false).rows } ?? []
                 return (UpdateStatusService.load(profile: profile), rows)
             }
         ) else { return }

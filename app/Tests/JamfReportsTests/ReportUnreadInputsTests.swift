@@ -161,4 +161,54 @@ final class ReportUnreadInputsTests: XCTestCase {
         XCTAssertTrue(attention(page).contains(staleSentence))
         XCTAssertFalse(page.contains("daily-summaries data"))
     }
+
+    // MARK: - SOFA
+
+    private var feed: URL { data.appendingPathComponent("sofa/macos_data_feed.json") }
+
+    func testADamagedSOFAFeedIsNotCalledNotCached() async throws {
+        try write("{", to: feed)
+        let page = try await html()
+        assertNamed("sofa", in: page)
+        XCTAssertTrue(page.contains("the SOFA feed cache could not be read"))
+        XCTAssertFalse(page.contains("the SOFA feed is not cached"))
+    }
+
+    func testADanglingFeedLinkAndALinkedSOFAFolderAreNamed() async throws {
+        try FileManager.default.createDirectory(
+            at: feed.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: feed, withDestinationURL: root.appendingPathComponent("nowhere.json"))
+        assertNamed("sofa", in: try await html())
+
+        try FileManager.default.removeItem(at: feed.deletingLastPathComponent())
+        let elsewhere = root.appendingPathComponent("feeds", isDirectory: true)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: feed.deletingLastPathComponent(), withDestinationURL: elsewhere)
+        assertNamed("sofa", in: try await html())
+    }
+
+    func testOneDamagedPlatformAmongGoodOnesIsNamed() async throws {
+        try FileManager.default.createDirectory(
+            at: feed.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try TestFixtures.copyFile(TestFixtures.dir("sofa/macos_data_feed.json"), to: feed)
+        try write("{", to: data.appendingPathComponent("sofa/ios_data_feed.json"))
+        let page = try await html()
+        assertNamed("sofa", in: page)
+        XCTAssertFalse(page.contains("the SOFA feed cache could not be read"))
+    }
+
+    func testNoFeedStaysNotCachedAndAScreenReadRecordsNothing() async throws {
+        let page = try await html()
+        XCTAssertTrue(page.contains("the SOFA feed is not cached"))
+        XCTAssertFalse(page.contains("sofa data"))
+
+        try write("{", to: feed)
+        BoundedFile.resetSizeRefusals()
+        _ = SOFAFeedService.load(dataDir: data, recording: false)
+        XCTAssertNil(BoundedFile.refusalSentence(forAnyOf: ["sofa"]))
+        _ = SOFAFeedService.load(dataDir: data)
+        XCTAssertNotNil(BoundedFile.refusalSentence(forAnyOf: ["sofa"]))
+    }
 }
