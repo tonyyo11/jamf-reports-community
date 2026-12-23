@@ -33,8 +33,7 @@ final class TrendsChartExportTests: XCTestCase {
         let plain = try render(changes: [], levels: [])
         let marked = try render(changes: [points[6].date],
                                 levels: [AlertLevel(metric: .stale, threshold: 2, isBelow: false)])
-        XCTAssertNotEqual(plain.representation(using: .png, properties: [:]),
-                          marked.representation(using: .png, properties: [:]))
+        XCTAssertGreaterThan(try bytesDiffering(plain, marked), 0)
         if let dir = ProcessInfo.processInfo.environment["JRC_CHART_PREVIEW_DIR"], !dir.isEmpty {
             let url = URL(fileURLWithPath: dir).appendingPathComponent("trends-export-marked.png")
             try marked.representation(using: .png, properties: [:])?.write(to: url)
@@ -72,10 +71,12 @@ final class TrendsChartExportTests: XCTestCase {
     private func bytesDiffering(
         _ left: NSBitmapImageRep, _ right: NSBitmapImageRep, by step: Int = 8
     ) throws -> Int {
-        XCTAssertEqual(left.pixelsWide, right.pixelsWide)
-        XCTAssertEqual(left.pixelsHigh, right.pixelsHigh)
         let count = left.bytesPerRow * left.pixelsHigh
-        XCTAssertEqual(count, right.bytesPerRow * right.pixelsHigh)
+        guard left.bitsPerSample == 8, right.bitsPerSample == 8, left.pixelsWide == right.pixelsWide,
+              count == right.bytesPerRow * right.pixelsHigh else {
+            XCTFail("the two renders are not the same size at 8 bits a channel")
+            return Int.max
+        }
         let leftBytes = UnsafeBufferPointer(start: try XCTUnwrap(left.bitmapData), count: count)
         let rightBytes = UnsafeBufferPointer(start: try XCTUnwrap(right.bitmapData), count: count)
         return zip(leftBytes, rightBytes).reduce(0) {
