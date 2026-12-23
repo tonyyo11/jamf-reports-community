@@ -440,6 +440,46 @@ final class CardSaveStatusTests: XCTestCase {
         assertStored("writeAppliedHardwareLevel")
     }
 
+    /// A flushed save that was refused leaves the form on what the file holds or on a URL that
+    /// was never saved; the test send stops there instead of posting and saying Delivered.
+    func testTheTestSendStopsAfterARefusedFlushAndSaysWhy() throws {
+        XCTAssertNil(
+            NotificationsCard.testSendRefusal(after: nil, formUnsaved: false), "nothing was pending")
+        XCTAssertNil(NotificationsCard.testSendRefusal(
+            after: .landed(block: nil, note: nil), formUnsaved: false))
+        let changed = try XCTUnwrap(NotificationsCard.testSendRefusal(
+            after: .refused(changedOnDisk: true), formUnsaved: false))
+        let failed = try XCTUnwrap(NotificationsCard.testSendRefusal(
+            after: .refused(changedOnDisk: false), formUnsaved: false))
+        // An earlier save (a debounce, Return, a toggle) that was refused leaves the form unsaved
+        // with nothing pending for the flush; a flush that landed after it has written the form.
+        XCTAssertEqual(
+            NotificationsCard.testSendRefusal(after: nil, formUnsaved: true), failed)
+        XCTAssertNil(NotificationsCard.testSendRefusal(
+            after: .landed(block: nil, note: nil), formUnsaved: true))
+        XCTAssertTrue(changed.hasPrefix("Not sent:") && changed.contains("another Mac"), changed)
+        XCTAssertTrue(failed.hasPrefix("Not sent:") && failed.contains("could not be saved"), failed)
+
+        // The outcome reaches the helper from the save, through the flush, to the result line.
+        let text = try code("NotificationsCard.swift")
+        let save = try body(of: "private func save(_ edit: PendingNotifySave) -> NotifySaveOutcome", in: text)
+        XCTAssertTrue(save.contains("return outcome"))
+        let flush = try body(of: "private func flushNotifySave() -> NotifySaveOutcome?", in: text)
+        XCTAssertTrue(flush.contains("return save(edit)"))
+        let send = try body(of: "private func sendTestNotification() async", in: text)
+        XCTAssertTrue(send.contains("formUnsaved: notifyFormUnsaved"))
+        // The state is set by a refused save that did not reload the form, cleared by a landed
+        // one and by a reload.
+        XCTAssertTrue(save.contains("notifyFormUnsaved = true"))
+        XCTAssertTrue(save.contains("notifyFormUnsaved = false"))
+        let load = try body(of: "private func loadNotifyConfig()", in: text)
+        XCTAssertTrue(load.contains("notifyFormUnsaved = false"))
+        XCTAssertTrue(send.contains("notifyTestResult = refusal"))
+        let stop = try XCTUnwrap(send.range(of: "return\n"))
+        let post = try XCTUnwrap(send.range(of: "currentNotifyConfig"))
+        XCTAssertLessThan(stop.lowerBound, post.lowerBound, "the stop comes before the form is read")
+    }
+
     // MARK: Source text
 
     private func code(_ file: String) throws -> String {

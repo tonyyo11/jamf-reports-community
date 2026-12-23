@@ -27,6 +27,9 @@ struct NotificationsCard: View {
     @State private var notifyBaseProfile: String?
     /// What a save did not keep (a backup was made), shown while its profile is live.
     @State private var notifySaveNote: ProfileSaveNote?
+    /// The form holds an edit no save has written (the last one was refused for a reason other
+    /// than another Mac's change, which reloads the form): a test would post it unconfirmed.
+    @State private var notifyFormUnsaved = false
     @State private var notifyTestResult: String?
     @State private var notifyTesting = false
     @State private var notifyURLSaveTask: Task<Void, Never>?
@@ -176,6 +179,7 @@ struct NotificationsCard: View {
         notifyHeartbeat = config.sendsHeartbeat
         notifySaveNote = nil
         notifyTestResult = nil
+        notifyFormUnsaved = false
     }
 
     /// The form's values and the profile they belong to.
@@ -189,11 +193,14 @@ struct NotificationsCard: View {
         save(currentEdit)
     }
 
-    private func save(_ edit: PendingNotifySave) {
+    @discardableResult
+    private func save(_ edit: PendingNotifySave) -> NotifySaveOutcome {
         // A debounced save can land after a profile switch, whose base is the other one's.
         let forThisProfile = notifyBaseProfile == edit.profile
-        switch Self.write(edit, base: forThisProfile ? notifyBase : nil, in: workspace) {
+        let outcome = Self.write(edit, base: forThisProfile ? notifyBase : nil, in: workspace)
+        switch outcome {
         case .landed(let block, let note):
+            if edit.profile == profile { notifyFormUnsaved = false }
             if forThisProfile { notifyBase = ConfigBlockBase(value: block) }
             // A debounced save can land after a profile switch; its note keeps its own profile.
             if let note { notifySaveNote = note }
@@ -206,8 +213,11 @@ struct NotificationsCard: View {
                 notifyURLSaveTask = nil
                 pendingNotifySave = nil
                 loadNotifyConfig()
+            } else if edit.profile == profile {
+                notifyFormUnsaved = true
             }
         }
+        return outcome
     }
 
     /// What one `notify:` save did.
@@ -270,18 +280,40 @@ struct NotificationsCard: View {
     /// Write a pending URL edit now (Return pressed, or the card going away).
     /// With nothing pending there is nothing to write: the card used to rewrite
     /// config.yaml, and create one where none existed, whenever it left the screen.
-    private func flushNotifySave() {
-        guard let pending = notifyURLSaveTask else { return }
+    /// Returns how that write went; nil when nothing was pending.
+    @discardableResult
+    private func flushNotifySave() -> NotifySaveOutcome? {
+        guard let pending = notifyURLSaveTask else { return nil }
         pending.cancel()
         notifyURLSaveTask = nil
         let edit = pendingNotifySave ?? currentEdit
         pendingNotifySave = nil
-        save(edit)
+        return save(edit)
+    }
+
+    /// Why a test must not go out after the flush of a typed URL, nil when it may. A refused
+    /// flush leaves the form on what the file holds (another Mac changed it) or on a URL that
+    /// was never saved, so the test would post to a URL nobody just typed and say Delivered.
+    /// `formUnsaved` is the same state after an earlier save (a debounce, Return, a toggle) that
+    /// was refused, where this flush found nothing pending.
+    static func testSendRefusal(after flushed: NotifySaveOutcome?, formUnsaved: Bool) -> String? {
+        let notSaved = L("Not sent: the notification settings could not be saved first.")
+        switch flushed {
+        case .refused(changedOnDisk: true)?:
+            return L("Not sent: another Mac changed the notification settings, so the card now shows what is saved. Check the URL and send again.")
+        case .refused(changedOnDisk: false)?: return notSaved
+        case .landed?: return nil
+        case nil: return formUnsaved ? notSaved : nil
+        }
     }
 
     private func sendTestNotification() async {
         // A URL typed a moment ago is written, and so confirmed, before the test reads the pin.
-        flushNotifySave()
+        if let refusal = Self.testSendRefusal(
+            after: flushNotifySave(), formUnsaved: notifyFormUnsaved) {
+            notifyTestResult = refusal
+            return
+        }
         notifyTesting = true
         notifyTestResult = nil
         let profile = profile

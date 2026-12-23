@@ -140,14 +140,42 @@ enum AtomicInstall {
     /// An earlier recovery of the same second is not written over: the stamp moves on.
     @discardableResult
     static func recover(_ aside: URL, of final: URL, now: Date = Date()) -> URL {
-        let stamp = Int(now.timeIntervalSince1970)
-        let kept = (stamp..<stamp + 10).lazy
-            .map { final.deletingLastPathComponent().appendingPathComponent(
-                "\(final.lastPathComponent).recovered-\($0)") }
-            .first { (try? installExclusive(aside, at: $0)) != nil } ?? aside
+        let named = { (stamp: Int) in
+            final.deletingLastPathComponent().appendingPathComponent(
+                "\(final.lastPathComponent).recovered-\(stamp)")
+        }
+        let kept = firstFreeRecoveryStamp(from: Int(now.timeIntervalSince1970)) {
+            try installExclusive(aside, at: named($0))
+        }.map(named) ?? aside
         AppLogger.collect.error(
-            "AtomicInstall: \(final.lastPathComponent, privacy: .private) could not be put back; the earlier copy is at \(kept.path, privacy: .private)")
+            "AtomicInstall: \(final.lastPathComponent, privacy: .private) could not be put back; the earlier copy is at \(kept.path, privacy: .private)\(kept == aside ? stagingNameNote : "")")
         return kept
+    }
+
+    /// How many `.recovered-<stamp>` names a recovery tries (one a second onward) before it
+    /// leaves the entry under its staging name, which the sweep removes a day later. Two Macs
+    /// recovering one name in the same second are the only reason to try a second.
+    static let recoveryNames = 1_000
+
+    /// Said in the log when no recovered name was free: the entry stays under its staging name.
+    private static let stagingNameNote = " (its staging name, which the sweep removes after a day)"
+
+    /// Offers `attempt` each of `recoveryNames` consecutive stamps from `stamp` until one lands
+    /// and returns it. A name that is taken (EEXIST) moves on to the next; any other error ends
+    /// the search, since a folder that cannot be written would otherwise cost a round trip, on a
+    /// share, for every name.
+    static func firstFreeRecoveryStamp(from stamp: Int, _ attempt: (Int) throws -> Void) -> Int? {
+        for candidate in stamp..<stamp + recoveryNames {
+            do {
+                try attempt(candidate)
+                return candidate
+            } catch let error as POSIXError where error.code == .EEXIST {
+                continue
+            } catch {
+                return nil
+            }
+        }
+        return nil
     }
 
     /// True when something, a dangling link included, is at `url`.
@@ -333,12 +361,12 @@ enum AtomicInstall {
     static func recover(
         _ aside: String, of final: String, inFolder folder: Int32, now: Date = Date()
     ) -> String {
-        let stamp = Int(now.timeIntervalSince1970)
-        let kept = (stamp..<stamp + 10).lazy
-            .map { "\(final).recovered-\($0)" }
-            .first { (try? installExclusive(aside, as: $0, inFolder: folder)) != nil } ?? aside
+        let named = { (stamp: Int) in "\(final).recovered-\(stamp)" }
+        let kept = firstFreeRecoveryStamp(from: Int(now.timeIntervalSince1970)) {
+            try installExclusive(aside, as: named($0), inFolder: folder)
+        }.map(named) ?? aside
         AppLogger.collect.error(
-            "AtomicInstall: \(final, privacy: .private) could not be put back; the earlier copy is \(kept, privacy: .private)")
+            "AtomicInstall: \(final, privacy: .private) could not be put back; the earlier copy is \(kept, privacy: .private)\(kept == aside ? stagingNameNote : "")")
         return kept
     }
 

@@ -617,11 +617,15 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// The pin file at `url`, which exists: its pin, or `unreadable`. The one place a pin file is
     /// read, so a pin taken aside by `removePin` is read the way `read` reads it.
     private static func decoded(at url: URL) -> Stored {
-        guard let data = try? Data(contentsOf: url),
+        guard let data = bytes(at: url),
               let pin = try? JSONDecoder().decode(SharedConfigPin.self, from: data)
         else { return .unreadable }
         return .pin(pin)
     }
+
+    /// The one raw read of a file in this Mac's own settings folder (the pin, the removal marker),
+    /// not of a workspace file.
+    private static func bytes(at url: URL) -> Data? { try? Data(contentsOf: url) }
 
     static func load(profile: String, appSupport: URL) -> SharedConfigPin? {
         read(profile: profile, appSupport: appSupport).pin
@@ -670,13 +674,25 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         }
     }
 
+    /// What stands at the pin's name while a removal is under way. It does not decode as a pin,
+    /// so every reader finds an unreadable one and holds every key `check` holds, and a removal
+    /// that cannot finish leaves the workspace held, not released. A Confirm in Config Doctor
+    /// replaces it.
+    private static let removalMarker = Data("removal pending: this is not a pin\n".utf8)
+
     /// Removes the pin at `url` only if it is `shown`. The file is moved aside first, so what is
     /// compared is the very file taken away: a pin written since the preview is put back, not
-    /// deleted unread. `notPinned` for no file; `pinUnreadable` and `changedSinceShown` leave the
-    /// pin as it was, and `pinNotRestored` says it could not be put back. `whileAside` runs with
-    /// the pin aside, for a test that stands in for another process.
+    /// deleted unread. A marker takes its place at once, so no reader finds the workspace with no
+    /// pin (which reads as local, and lets values and a webhook another Mac wrote take effect)
+    /// while the pin is checked, and a stop that stops half way, or whose put-back fails, still
+    /// holds every value. States of the pin's name: the pin; the marker, with the pin aside; no
+    /// entry, after the aside is removed. `notPinned` for no file; `pinUnreadable` and
+    /// `changedSinceShown` put the pin back as it was, and `pinNotRestored` says it could not be
+    /// put back. `beforeMarker` and `whileAside` run with the pin aside, before and after the
+    /// marker is written, for a test that stands in for another process.
     static func removePin(
-        at url: URL, ifEqualTo shown: SharedConfigPin, whileAside: (URL) -> Void = { _ in }
+        at url: URL, ifEqualTo shown: SharedConfigPin, beforeMarker: () -> Void = {},
+        whileAside: (URL) -> Void = { _ in }
     ) throws {
         let aside = AtomicInstall.stagedURL(for: url)
         do {
@@ -688,6 +704,21 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         // A rename keeps the pin's old mtime and a sweep in another process reads that as a
         // crash leftover; touching the aside makes it as new as it is.
         lutimes(aside.path, nil)
+        beforeMarker()
+        do {
+            try AtomicInstall.write(removalMarker, to: url, mode: 0o600, exclusive: true)
+        } catch {
+            // A look wrote a pin in the gap (another process's pin stands until this one is put
+            // back over it), or no marker can be written: the removal does not start. The error
+            // is logged first, since a put-back that fails too throws `pinNotRestored` instead.
+            AppLogger.collect.error(
+                "SharedConfigPin: the removal marker was not written: \(error.englishDescription, privacy: .private)")
+            try putBack(aside, at: url)
+            if let cocoa = error as? CocoaError, cocoa.code == .fileWriteFileExists {
+                throw ConfirmError.changedSinceShown
+            }
+            throw error
+        }
         whileAside(aside)
         guard let taken = decoded(at: aside).pin else {
             try putBack(aside, at: url)
@@ -697,13 +728,34 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             try putBack(aside, at: url)
             throw ConfirmError.changedSinceShown
         }
+        // Only the marker is removed. Another process's pin at the name stands, and the aside is
+        // dropped; anything else (the name unreadable or gone, bytes that are no pin) is not a
+        // pin that replaced this one, so the pin this Mac held goes back.
+        let standing = bytes(at: url)
+        guard standing == removalMarker else {
+            if standing != nil, decoded(at: url).pin != nil {
+                try? FileManager.default.removeItem(at: aside)
+            } else {
+                try putBack(aside, at: url)
+            }
+            throw ConfirmError.changedSinceShown
+        }
+        // A marker that cannot be removed leaves the workspace held, and the pin goes back
+        // where it was, not left under a staging name a sweep deletes.
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch {
+            try putBack(aside, at: url)
+            throw error
+        }
         try? FileManager.default.removeItem(at: aside)
     }
 
-    /// Returns a pin taken aside to its place, over a pin a look wrote there in the meantime: the
-    /// aside is the one this Mac held, and the other was built from config.yaml as it is. A pin
-    /// that cannot go back is kept under a name no staging sweep matches (`recover` logs where)
-    /// and the caller is told, not left to report the pin as unchanged.
+    /// Returns a pin taken aside to its place, over the marker or a pin a look wrote there in the
+    /// meantime: the aside is the one this Mac held, and the other was built from config.yaml as
+    /// it is. A pin that cannot go back is kept under a name no staging sweep matches (`recover`
+    /// logs where) and the caller is told, not left to report the pin as unchanged. The marker
+    /// stays at the pin's name, so the workspace is held until a Confirm.
     private static func putBack(_ aside: URL, at url: URL) throws {
         do {
             try AtomicInstall.install(aside, at: url)
@@ -1108,32 +1160,30 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         /// release every value held since, with the change itself unconfirmed.
         case sharedSwitchChanged
 
+        /// English under `Localization.english` (`englishDescription`: the CLI and the log); the
+        /// app shows it in its language, as a toast does through `localizedDescription`.
         var errorDescription: String? {
             switch self {
             case .changedSinceShown:
-                "config.yaml changed since the row was shown; reload Config Doctor and check again."
+                L("config.yaml changed since the row was shown; reload Config Doctor and check again.")
             case .configUnreadable:
-                "config.yaml cannot be read, so nothing was confirmed; Config Doctor says why."
+                L("config.yaml cannot be read, so nothing was confirmed; Config Doctor says why.")
             case .reviewChanged(let key):
-                "\(key.rawValue) changed since the review was shown; reload Config Doctor and "
-                    + "check again."
+                L("\(key.rawValue) changed since the review was shown; reload Config Doctor and check again.")
             case .notShownWhole(let key):
-                "\(key.rawValue) has a value that cannot be shown whole; retype it in the app."
+                L("\(key.rawValue) has a value that cannot be shown whole; retype it in the app.")
             case .alreadyPinned:
-                "this Mac already pins this workspace; nothing was changed."
+                L("this Mac already pins this workspace; nothing was changed.")
             case .notPinned:
-                "this Mac holds no pin for this workspace; nothing was changed."
+                L("this Mac holds no pin for this workspace; nothing was changed.")
             case .pinUnreadable:
-                "this Mac's pin for this workspace cannot be read, so it was not stopped; "
-                    + "Config Doctor says why."
+                L("this Mac's pin for this workspace cannot be read, so it was not stopped; Config Doctor says why.")
             case .seenAsShared:
-                "the app sees this folder as shared, so its pin stays."
+                L("the app sees this folder as shared, so its pin stays.")
             case .pinNotRestored:
-                "this Mac's pin for this workspace could not be put back, so it was kept under "
-                    + "another name in the app's folder; the next look starts a new pin."
+                L("this Mac's pin for this workspace could not be put back, so it was kept under another name in the app's folder; every value in the workspace stays held until a Confirm in Config Doctor saves a new pin.")
             case .sharedSwitchChanged:
-                "shared_workspace.enabled in config.yaml changed since this Mac pinned the "
-                    + "workspace; Confirm that change or put it back first, so it is not stopped."
+                L("shared_workspace.enabled in config.yaml changed since this Mac pinned the workspace; Confirm that change or put it back first, so it is not stopped.")
             }
         }
     }

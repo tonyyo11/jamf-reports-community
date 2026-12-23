@@ -259,6 +259,53 @@ final class AtomicInstallWritersTests: XCTestCase {
             try kept.map { try String(contentsOf: $0, encoding: .utf8) }, ["first", "second"])
     }
 
+    /// Ten recoveries of one name in a window no longer use up the names: the next one is still
+    /// kept under `.recovered-`, not left under the staging name the sweep removes.
+    func testARecoveryAfterTenInTheSameWindowIsStillKeptUnderARecoveredName() throws {
+        let final = root.appendingPathComponent("state.json")
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        for _ in 0..<11 {
+            let aside = AtomicInstall.stagedURL(for: final)
+            try Data("old".utf8).write(to: aside)
+            let kept = AtomicInstall.recover(aside, of: final, now: now)
+            XCTAssertTrue(kept.lastPathComponent.contains(".recovered-"), kept.lastPathComponent)
+        }
+        let fd = open(root.path, O_RDONLY | O_DIRECTORY)
+        defer { close(fd) }
+        for _ in 0..<11 {
+            let aside = ".state.json.tmp-\(UUID().uuidString)"
+            try Data("old".utf8).write(to: root.appendingPathComponent(aside))
+            let kept = AtomicInstall.recover(aside, of: "folder.json", inFolder: fd, now: now)
+            XCTAssertTrue(kept.contains(".recovered-"), kept)
+        }
+    }
+
+    /// A name that is taken moves the search on; any other error ends it at once, and a search
+    /// that finds every name taken stops after exactly `recoveryNames`.
+    func testTheRecoverySearchStopsAtTheFirstErrorThatIsNotATakenName() {
+        var calls = 0
+        XCTAssertNil(AtomicInstall.firstFreeRecoveryStamp(from: 5) { _ in
+            calls += 1
+            throw POSIXError(.EACCES)
+        })
+        XCTAssertEqual(calls, 1, "a folder that cannot be written is tried once")
+
+        calls = 0
+        XCTAssertEqual(AtomicInstall.firstFreeRecoveryStamp(from: 5) { stamp in
+            calls += 1
+            if stamp < 8 { throw POSIXError(.EEXIST) }
+        }, 8)
+        XCTAssertEqual(calls, 4)
+
+        calls = 0
+        XCTAssertNil(AtomicInstall.firstFreeRecoveryStamp(from: 5) { _ in
+            calls += 1
+            throw POSIXError(.EEXIST)
+        })
+        XCTAssertEqual(calls, 1_000)
+        XCTAssertEqual(AtomicInstall.recoveryNames, 1_000)
+    }
+
     /// A rewrite stages its bytes under the file's OLD mtime and swaps; the name then holds the
     /// original, also old by mtime. The swap changes the ctime, so a peer's sweep leaves both.
     func testTheStagingSweepJudgesAgeByCtimeNotMtime() throws {
