@@ -188,7 +188,36 @@ final class HeldProtectOnlyTests: XCTestCase {
         XCTAssertEqual(openCodes, [])
     }
 
+    /// `collect` is refused before its run's own log opens, so the refusal says it.
+    func testACLICollectListsTheUnreadableRecordWhenItIsRefused() throws {
+        // The status file goes where earlier runs of the workspace left theirs.
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("\(profile)/automation"),
+            withIntermediateDirectories: true)
+        let config = try ConfigLoader.load(from: configURL)
+        XCTAssertNotNil(Collect.refusalBeforeWorkspace(profile: profile, config: config))
+        XCTAssertEqual(openCodes, [], "the login waits, and the record reads")
+        try damageTheRecord()
+        XCTAssertNotNil(Collect.refusalBeforeWorkspace(profile: profile, config: config))
+        XCTAssertEqual(openCodes, [.sharedConfigPinUnreadable])
+    }
+
     // MARK: - What the app shows and reports
+
+    /// A first look that could not be saved is still what this Mac accepted: until it is saved the
+    /// workspace is shown as the Protect-only one it was seen as.
+    func testAFirstLookThatCouldNotBeSavedStillMakesItProtectOnly() throws {
+        let locked = root.appendingPathComponent(".locked", isDirectory: true)
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        chmod(locked.path, 0o500)
+        addTeardownBlock { chmod(locked.path, 0o700) }
+        try XCTSkipIf(
+            FileManager.default.isWritableFile(atPath: locked.path), "the folder stayed writable")
+        XCTAssertFalse(SharedConfigPin.runsAsProtectOnly(profile: profile, appSupport: locked))
+        _ = SharedConfigPin.check(profile: profile, appSupport: locked, origin: .person)
+        XCTAssertNil(SharedConfigPin.load(profile: profile, appSupport: locked), "not saved")
+        XCTAssertTrue(SharedConfigPin.runsAsProtectOnly(profile: profile, appSupport: locked))
+    }
 
     private func assertShownAsProtectOnly(_ why: String) async throws {
         let environment = environment()

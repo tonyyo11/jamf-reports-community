@@ -127,6 +127,21 @@ final class StaleHealthReadTests: XCTestCase {
         XCTAssertFalse(AutomationHealthModel.shared.freshnessIssues.isEmpty)
     }
 
+    /// No run raises the missing-backup item, so the refresh has to put it in the list.
+    func testARefreshListsABackupThatStoppedArriving() async throws {
+        try useTemporaryRoot(creating: ["alpha"])
+        addTeardownBlock { @MainActor in AutomationHealthModel.shared.clearWorkspaceState() }
+        try "profiles:\n  jamf_pro: alpha\n".write(
+            to: try XCTUnwrap(ProfileService.workspaceURL(for: "alpha"))
+                .appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        try scheduleABackupThatKeepsNothing(for: "alpha")
+        let store = makeStore()
+        store.profile = "alpha"
+        await store.refreshDataFreshness()
+        XCTAssertEqual(
+            AutomationHealthModel.shared.attentionItems.filter { $0.code == .backupStale }.count, 1)
+    }
+
     // MARK: - First-sight review
 
     private func writeSharedConfig(profile: String) throws {

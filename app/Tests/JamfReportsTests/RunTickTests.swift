@@ -98,6 +98,30 @@ final class RunTickTests: XCTestCase {
         XCTAssertEqual(log.values.count, 2, "and asked for nothing")
     }
 
+    /// The background item's own wake looks for backups that stopped arriving; a Run now does not.
+    func testAWakeSendsTheMissingBackupCardAndARunNowDoesNot() async throws {
+        WebhookCapture.start()
+        addTeardownBlock { WebhookCapture.stop() }
+        try """
+            notify:
+              enabled: true
+              provider: teams
+              url: "\(WebhookCapture.webhookURL)"
+            """.write(
+                to: try XCTUnwrap(ProfileService.workspaceURL(for: "alpha"))
+                    .appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        try scheduleABackupThatKeepsNothing(for: "alpha")
+        let env = try environment(perform: { _ in
+            ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        let cards = { WebhookCapture.posted.filter { $0.contains("No recent backup") } }
+
+        _ = await runTick(arguments: ["--tick", "--now", label], environment: env)
+        XCTAssertEqual(cards().count, 0)
+        _ = await runTick(arguments: ["--tick"], environment: env)
+        XCTAssertEqual(cards().count, 1, "\(WebhookCapture.posted)")
+    }
+
     /// `lastWake` is the agent's own evidence: a plain wake stamps it, a Run now does not.
     func testOnlyAWakeWithoutNowStampsLastWake() async throws {
         let env = try environment(perform: { _ in

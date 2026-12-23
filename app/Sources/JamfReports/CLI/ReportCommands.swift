@@ -130,10 +130,14 @@ struct Collect: AsyncParsableCommand {
     }
 
     /// The check `run()` makes before the workspace exists: a School login nobody has collected
-    /// passes, and `refusal` asks again once its config.yaml is written.
+    /// passes, and `refusal` asks again once its config.yaml is written. A record of the shared
+    /// settings that cannot be read is said and listed here: the run's own log never opens.
     static func refusalBeforeWorkspace(profile: String, config: ReportConfig?) -> String? {
-        CollectRouter.runRefusal(
+        guard let refusal = CollectRouter.runRefusal(
             profile: profile, operation: "Collect", config: config, beforeWorkspaceSetup: true)
+        else { return nil }
+        CollectRouter.sayUnreadablePin(ofRefused: profile, config: config)
+        return refusal
     }
 
     func run() async throws {
@@ -143,7 +147,6 @@ struct Collect: AsyncParsableCommand {
         // profile that belongs to another product. A School login nobody has collected has no
         // config.yaml yet, so it passes here and `prepared` below writes its School config.
         if let refusal = Self.refusalBeforeWorkspace(profile: profile, config: config) {
-            CollectRouter.sayUnreadablePin(ofRefused: profile, config: config)
             CLIRun.fail(refusal)
         }
         let tiers = try CLIRun.parseTiers(tiers)
