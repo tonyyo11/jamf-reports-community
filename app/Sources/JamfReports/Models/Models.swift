@@ -1784,18 +1784,29 @@ struct MetricLabelInputs: Equatable, Sendable {
     /// number of its own, whichever list a caller hands over.
     static func agentLabels(edrAgentName: String?, agentNames: [String]) -> [String: String] {
         let names = [edrAgentName].compactMap { $0 } + agentNames
-        func key(_ name: String) -> String { SecurityScoreInputs.agentKey(name).lowercased() }
-        var firstOfKey: [String: String] = [:]
-        var agents: [String] = []
-        for name in names where !key(name).isEmpty && firstOfKey[key(name)] == nil {
-            firstOfKey[key(name)] = name
-            agents.append(name)
-        }
+        let agents = distinctAgents(names)
         let numbered = ConfigSchema.distinctDisplayTexts(agents)
+        let firstOfKey = Dictionary(
+            agents.map { (agentIdentity($0), $0) }, uniquingKeysWith: { first, _ in first })
         return Dictionary(
             names.compactMap { name in
-                firstOfKey[key(name)].flatMap { numbered[$0] }.map { (name, $0) }
+                firstOfKey[agentIdentity(name)].flatMap { numbered[$0] }.map { (name, $0) }
             }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// What makes two `security_agents` names one agent: the name trimmed, in any case.
+    static func agentIdentity(_ name: String) -> String {
+        SecurityScoreInputs.agentKey(name).lowercased()
+    }
+
+    /// `names` with each agent once, the first spelling kept, in order: an entry that is another
+    /// spelling of an agent listed before it is dropped, and so is one with no name.
+    static func distinctAgents(_ names: [String]) -> [String] {
+        var seen = Set<String>()
+        return names.filter {
+            let identity = agentIdentity($0)
+            return !identity.isEmpty && seen.insert(identity).inserted
+        }
     }
 }
 

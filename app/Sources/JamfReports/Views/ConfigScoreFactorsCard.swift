@@ -535,13 +535,7 @@ private struct EDRAgentPickerRow: View {
 
     /// Each agent once, as the Overview and Trends count them: an entry that is another spelling
     /// of an agent listed before it (a space around it, another case) is not a second agent.
-    private var agents: [String] {
-        var seen = Set<String>()
-        return names.filter {
-            let key = SecurityScoreInputs.agentKey($0).lowercased()
-            return !key.isEmpty && seen.insert(key).inserted
-        }
-    }
+    private var agents: [String] { MetricLabelInputs.distinctAgents(names) }
 
     var body: some View {
         if agents.count > 1 {

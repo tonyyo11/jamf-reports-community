@@ -77,6 +77,13 @@ final class NameNumberingTests: XCTestCase {
         }
     }
 
+    /// The EDR picker lists the agents this returns: one per agent, the first spelling kept.
+    func testTheDistinctAgentsKeepTheFirstSpellingOfEach() {
+        XCTAssertEqual(
+            MetricLabelInputs.distinctAgents(["Falcon", " ", "falcon ", "Defender", "DEFENDER"]),
+            ["Falcon", "Defender"])
+    }
+
     /// The scored and the unscored factors of one score are listed on one screen, so they share
     /// one numbering: a name is not plain in one list and "(2)" in the other.
     func testAScoreNumbersItsScoredAndUnscoredFactorsTogether() {
