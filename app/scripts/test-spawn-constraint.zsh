@@ -22,7 +22,7 @@ expect() {
   fi
 }
 
-work="$(mktemp -d)"
+work="$(mktemp -d)" || exit 1
 trap 'rm -rf "$work"' EXIT
 src="${APP_DIR}/LaunchAgents/com.github.tonyyo11.jamf-reports-community.tick.plist"
 plist="${work}/tick.plist"

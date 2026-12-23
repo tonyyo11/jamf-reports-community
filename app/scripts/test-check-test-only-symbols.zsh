@@ -46,7 +46,7 @@ lacks() {
   fi
 }
 
-tmp_root="$(mktemp -d)"
+tmp_root="$(mktemp -d)" || exit 1
 trap 'rm -rf "$tmp_root"' EXIT
 
 # put <file> <line>...: writes the lines to the file, creating its directory.

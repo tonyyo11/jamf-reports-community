@@ -17,7 +17,7 @@ if ! command -v lockf >/dev/null || ! command -v lsof >/dev/null; then
   exit 0
 fi
 
-tmp="$(mktemp -d)"
+tmp="$(mktemp -d)" || exit 1
 trap 'rm -rf "${tmp}"' EXIT
 export JRC_SWIFT_SLOT_DIR="${tmp}/slots"
 unset JRC_SWIFT_SLOTS JRC_SWIFT_SLOT_HELD JRC_SWIFT_SLOT_PID SWIFTPM_BUILD_DIR
@@ -81,6 +81,8 @@ expect "an absolute package path in this checkout runs" $'--package-path='"${tmp
   "$(pkg_run "--package-path=${tmp}/a/app")"
 expect "a package path in another checkout is refused" 2 "$(pkg_run --package-path "${tmp}/b/app")"
 expect "a relative path into another checkout is refused" 2 "$(pkg_run --package-path ../../b/app)"
+expect "a parent path is read from app/, the command's folder" $'--package-path ..\n0' \
+  "$(pkg_run --package-path ..)"
 expect "the equals form is refused too" 2 "$(pkg_run "--package-path=${tmp}/b/app")"
 msg="$(cd "${tmp}/a" &&
   JRC_SWIFT_SLOT_DIR="${tmp}/pkg-refused" zsh "${SCRIPT}" -- \
@@ -175,6 +177,11 @@ expect "a nested run says it takes no lock of its own" 1 \
   "$(print -r -- "${out}" | grep -c 'running inside the slot its parent holds')"
 nested 'zsh "$0" --slots 1 -- /bin/sh -c "zsh \"$0\" --slots 1 -- true; exit \$?"; r=$?; exit $r' "${SCRIPT}" >/dev/null
 expect "two levels of nesting return" 0 "$?"
+# A child that closed the lock's descriptor (as Process does) is let through on the marker's pid.
+closed="$(nested 'zsh "$0" --slots 1 -- echo ran-closed 8>&-; r=$?; exit $r')"
+closed_rc=$?
+expect "a nested run that closed the lock still runs under its parent" "0 1" \
+  "${closed_rc} $(print -r -- "${closed}" | grep -c '^ran-closed$')"
 
 # A run in another checkout is not let through on the parent's marker: with that checkout's lock
 # held by someone else it queues behind it (two slots here, so it finishes) and says nothing.

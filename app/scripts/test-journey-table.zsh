@@ -204,9 +204,11 @@ check "a row function that is not registered stops the run" $?
 # 17. A command that does not exist and has no expect_ or jt_ prefix is not caught at load; it must
 # fail the row instead of printing to stderr and passing.
 table "$(rows notfound 'jt_row P "x"
-row_P() { jt_new P; jt_run exit0; exect_exit 0 }')"
-[[ ${rc} == 1 && "${out}" == *"FAIL P"* && "${out}" == *"exect_exit"* ]]
-check "a row that calls a command that does not exist fails" $?
+row_P() { jt_new P; jt_run exit0; exect_exit 0 }
+jt_row Q "clean"
+row_Q() { jt_new Q; jt_run exit0; expect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"FAIL P"* && "${out}" == *"exect_exit"* && "${out}" == *"pass Q"* ]]
+check "a row that calls a command that does not exist fails, and only that row" $?
 
 # 17b. The same outside any row: a command missing while the rows file loads stops the run.
 table "$(rows toplevel 'no-such-setup
@@ -241,10 +243,11 @@ check "an override of the binary, the root or the rows file is named" $?
 
 # 19. The stated failures of a known-red row match whatever order the row fails them in.
 table "$(rows redorder 'JT_KNOWN_RED=(P "the finding")
-JT_RED_FAILS=(P "log has no line matching: never printed
+JT_RED_FAILS=(P "no workbook written
+log has no line matching: never printed
 exit 3, expected 0")
 jt_row P "red"
-row_P() { jt_new P; jt_run exit3; expect_exit 0; expect_log "never printed" }')"
+row_P() { jt_new P; jt_run exit3; expect_workbook; expect_exit 0; expect_log "never printed" }')"
 [[ ${rc} == 0 && "${out}" == *"xfail P"* ]]
 check "a known-red row's stated failures match in any order" $?
 
