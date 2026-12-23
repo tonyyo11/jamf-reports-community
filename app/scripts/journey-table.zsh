@@ -71,6 +71,10 @@ load_problems=0
 for id in "${JT_ROWS[@]}"; do
   (($+functions[row_${id}])) || { print -u2 "journey-table: row ${id} has no function row_${id}"; load_problems=1 }
 done
+for id in "${(@k)JT_RED_FAILS}"; do
+  [[ -n "${JT_KNOWN_RED[${id}]:-}" ]] ||
+    { print -u2 "journey-table: JT_RED_FAILS states failures for ${id}, which is not known red"; load_problems=1 }
+done
 for id in "${(@k)JT_KNOWN_RED}"; do
   (($JT_ROWS[(Ie)${id}])) || { print -u2 "journey-table: known-red ${id} is not a row"; load_problems=1 }
   [[ -n "${JT_RED_FAILS[${id}]:-}" ]] ||

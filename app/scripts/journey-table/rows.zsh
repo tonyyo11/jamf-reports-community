@@ -17,7 +17,6 @@ JT_KNOWN_RED=(
 # fails on anything else (a crash, a missing report, another assertion) is a FAIL, not known red,
 # and a row that stops failing on one of these is reported until it comes off the list.
 JT_RED_FAILS=(
-  E4 'log has no line matching: schedules\.json\.broken-'
   B8 'Needs attention has no item matching: "message" *: *"[^"]*computers'
   B9 $'exit 0, expected 7\nlog has no line matching: \\[warn\\] HTML report: the computers snapshot could not be read\nlog has no line matching: \\[partial\\]\nHTML report holds: no computers snapshot'
   F5 $'workbook has a sheet named: Compliance Posture\nworkbook has a sheet named: Patch Velocity\nworkbook has a sheet named: OS Currency'

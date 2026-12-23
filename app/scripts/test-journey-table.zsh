@@ -110,6 +110,13 @@ row_P() { jt_new P; jt_run exit3; expect_exit 0 }')"
 [[ ${rc} == 1 && "${out}" == *"states no failures"* ]]
 check "a known-red row with no stated failures stops the run" $?
 
+# 10b. Stated failures for a row that is not known red are a stale entry.
+table "$(rows redstale 'JT_RED_FAILS=(P "exit 3, expected 0")
+jt_row P "red"
+row_P() { jt_new P; jt_run exit3; expect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"which is not known red"* ]]
+check "stated failures for a row that is not known red stop the run" $?
+
 # 11. The binary gets the row's home and nothing of the caller's environment.
 XDG_CONFIG_HOME=/leak JRC_WORKSPACES_ROOT=/leak table "$(rows env 'jt_row P "env"
 row_P() {
