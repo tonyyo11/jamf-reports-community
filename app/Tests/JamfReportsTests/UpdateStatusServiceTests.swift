@@ -763,6 +763,22 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertEqual(UpdatesView.expectedKinds(snapshot), ["update-device-failures"])
     }
 
+    /// The card of a summary that could not be read has its own title, never the one that says
+    /// nothing was collected. Read from the source: the card is not hosted in a test.
+    func testTheUnreadableCardHasItsOwnTitle() throws {
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/UpdatesView.swift"),
+            encoding: .utf8)
+        let start = try XCTUnwrap(source.range(of: "static func unreadableSummaryCard("))
+        let card = source[start.upperBound...].prefix(700)
+        XCTAssertTrue(
+            card.contains(#"title: L("Update status could not be read"),"#), "\(card)")
+        XCTAssertFalse(card.contains("No update status data yet"))
+    }
+
     /// A summary file that is there and cannot be read (it does not decode) is not "never
     /// collected", whether or not a scan stands in; a report of no updates reads fine.
     func testASummaryFileThatCannotBeReadIsUnreadableNotUnrun() throws {

@@ -147,16 +147,22 @@ final class UnreadableAuditExitTests: AuditRunTestCase {
     func testGenerateAllCarriesTheUnreadSourcesToItsSummary() async throws {
         try await withWorkspace { fixture in
             try fixture.save("audit", "null")
-            let lines = Lines()
-            let result = await CLIBridge().generateAll(
-                types: [.html, .pdf], outputDir: nil, profile: Self.profile, onLine: lines.add)
-            XCTAssertEqual(Set(result.partial), [.html, .pdf], "\(lines.all)")
-            XCTAssertTrue(result.failed.isEmpty, "\(lines.all)")
-            XCTAssertEqual(result.unreadSources, [.auditSnapshot], "named once, not per format")
-            let (_, message, isNote) = GenerateSheetState.summarize(result)
-            XCTAssertEqual(
-                message, "Generated HTML, PDF. \(UnreadSource.auditSnapshot.sentence)")
-            XCTAssertTrue(isNote)
+            // Each format alone too: beside the other, one that lost its note would not show.
+            for (types, names) in [
+                ([GenerateOutputType.html, .pdf], "HTML, PDF"), ([.html], "HTML"), ([.pdf], "PDF"),
+            ] {
+                let lines = Lines()
+                let result = await CLIBridge().generateAll(
+                    types: Set(types), outputDir: nil, profile: Self.profile, onLine: lines.add)
+                XCTAssertEqual(Set(result.partial), Set(types), "\(lines.all)")
+                XCTAssertTrue(result.failed.isEmpty, "\(lines.all)")
+                XCTAssertEqual(
+                    result.unreadSources, [.auditSnapshot], "\(names): named once, not per format")
+                let (_, message, isNote) = GenerateSheetState.summarize(result)
+                XCTAssertEqual(
+                    message, "Generated \(names). \(UnreadSource.auditSnapshot.sentence)")
+                XCTAssertTrue(isNote)
+            }
         }
         try await withWorkspace { fixture in
             try fixture.save("audit", "[]")
