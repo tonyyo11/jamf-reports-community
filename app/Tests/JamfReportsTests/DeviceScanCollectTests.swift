@@ -384,6 +384,7 @@ final class DeviceScanCollectTests: XCTestCase {
 
         let lines = try await runScan(probe: { _, _ in .unconfirmed })
 
+        XCTAssertTrue(lines.contains { $0.contains("credentials rejected") }, "\(lines)")
         XCTAssertFalse(lines.contains { $0.contains("could not reach the server") }, "\(lines)")
         let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
         XCTAssertNotEqual(store.cause(for: "mdm-command-health")?.kind, .serverUnreachable)

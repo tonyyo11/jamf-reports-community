@@ -31,7 +31,8 @@ struct ConnectionSignals: Sendable, Equatable {
     mutating func read(_ text: String) {
         if FailureCause.mentionsRejectedSignIn(text) {
             rejectedSignIn = true
-            if text.hasPrefix("WARNING:") || text.hasPrefix("Error:") { reportedRefusal = true }
+            if text.hasPrefix("WARNING:") || text.hasPrefix("Error:"),
+               FailureCause.mentionsRefusedCredentials(text) { reportedRefusal = true }
         }
         if FailureCause.mentionsUnreachableServer(text) { networkLine = true }
     }
@@ -180,10 +181,10 @@ struct FailureCause: Codable, Equatable, Sendable {
 
     /// Go's network error text, which jamf-cli passes through when no HTTP answer came back
     /// ("dial tcp: lookup <host>: no such host"). `BackupRetryTests` pins it to lines captured
-    /// from jamf-cli 1.40.0.
+    /// from jamf-cli 1.40.0; "x509:" is Go's certificate error, which no capture covers.
     static let unreachableServerMarkers = [
         "dial tcp", "no such host", "connection refused", "network is unreachable",
-        "no route to host", "TLS handshake timeout",
+        "no route to host", "TLS handshake timeout", "x509:",
     ]
 
     /// True for jamf-cli text that says the server could not be reached at all.
@@ -203,6 +204,14 @@ struct FailureCause: Codable, Equatable, Sendable {
         let lower = text.lowercased()
         return mentionsUnauthorized(text) || lower.contains("invalid client")
             || lower.contains("invalid_client")
+    }
+
+    /// The forms only a refusal takes. The bare word "unauthorized" can be in a server's own
+    /// error body, which a `WARNING:` line carries too.
+    static func mentionsRefusedCredentials(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        return lower.contains("invalid client") || lower.contains("invalid_client")
+            || lower.contains(/\b(http|status)[ :]*401\b/)
     }
 
     /// `exit`, or 1 when exit 3 came from a server that could not be reached: jamf-cli also
