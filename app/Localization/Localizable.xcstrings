@@ -7210,7 +7210,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ è nascosto; mostralo in Impostazioni › Visibilità barra laterale"
+            "value" : "%@ è nascosto; mostrarlo in Impostazioni › Visibilità barra laterale"
           }
         },
         "ja" : {
@@ -22886,7 +22886,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld Mac no se pudieron evaluar para %3$@, por lo que %4$@ corresponde al %5$lld que sí se evaluó"
+            "value" : "%1$lld de %2$lld Mac no se pudieron evaluar para %3$@, por lo que %4$@ corresponde a %5$lld Mac, el único que sí se evaluó"
           }
         },
         "fr" : {
@@ -22898,7 +22898,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld su %2$lld Mac non hanno potuto essere valutati per %3$@, quindi %4$@ riguarda il %5$lld che lo è stato"
+            "value" : "%1$lld su %2$lld Mac non hanno potuto essere valutati per %3$@, quindi %4$@ riguarda %5$lld Mac, l’unico valutato"
           }
         },
         "ja" : {
@@ -22944,7 +22944,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld su %2$lld Mac non hanno potuto essere valutati per %3$@, quindi %4$@ riguarda i %5$lld che lo sono stati"
+            "value" : "%1$lld su %2$lld Mac non hanno potuto essere valutati per %3$@, quindi %4$@ riguarda i %5$lld Mac valutati"
           }
         },
         "ja" : {
@@ -22978,7 +22978,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld Mac no informaron de %3$@, por lo que %4$@ corresponde al %5$lld que se contó"
+            "value" : "%1$lld de %2$lld Mac no informaron de %3$@, por lo que %4$@ corresponde a %5$lld Mac, el único que se contó"
           }
         },
         "fr" : {
@@ -22990,7 +22990,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld su %2$lld Mac non hanno riportato %3$@, quindi %4$@ riguarda il %5$lld conteggiato"
+            "value" : "%1$lld su %2$lld Mac non hanno riportato %3$@, quindi %4$@ riguarda %5$lld Mac, l’unico conteggiato"
           }
         },
         "ja" : {
@@ -34245,7 +34245,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un accesso Jamf Security Cloud non contiene alcun inventario di dispositivi, quindi non è uno spazio di lavoro. Aggiungilo dalle Origini dati dello spazio di lavoro Jamf Pro o Jamf School."
+            "value" : "Un accesso Jamf Security Cloud non contiene alcun inventario di dispositivi, quindi non è uno spazio di lavoro. Aggiungerlo dalle Origini dati dello spazio di lavoro Jamf Pro o Jamf School."
           }
         },
         "ja" : {
@@ -35297,7 +35297,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’unione di %@ in questo spazio di lavoro non è stata completata. Riprendila o ricomincia prima di unire un altro spazio di lavoro."
+            "value" : "L’unione di %@ in questo spazio di lavoro non è stata completata. Riprenderla o ricominciare prima di unire un altro spazio di lavoro."
           }
         },
         "ja" : {
@@ -36263,7 +36263,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un’unione di spazi di lavoro di una versione precedente dell’app ha copiato backup in questo spazio di lavoro e si è fermata a metà; queste cartelle nascoste sono ciò che ha lasciato. Il pulsante le sposta, con tutti i file, in una nuova cartella dentro la cartella unita accanto ai propri spazi di lavoro, dove è possibile controllarle ed eliminarle manualmente."
+            "value" : "Un’unione di spazi di lavoro di una versione precedente dell’app ha copiato backup in questo spazio di lavoro e si è fermata a metà; queste cartelle nascoste sono ciò che ha lasciato. Il pulsante le sposta, con tutti i file, in una nuova cartella dentro la cartella unita accanto agli spazi di lavoro, dove è possibile controllarle ed eliminarle manualmente."
           }
         },
         "ja" : {
@@ -51280,7 +51280,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cambiado en otro Mac; confírmalo en Config Doctor"
+            "value" : "Cambiado en otro Mac; confírmelo en Config Doctor"
           }
         },
         "fr" : {
@@ -53450,7 +53450,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elija si se hace copia de seguridad de Jamf Pro en esta carpeta, que es %@. %@ Las copias de seguridad programadas que ya se ejecutaron aquí continúan durante %lld ejecuciones mientras usted decide y después se detienen. Un espacio de trabajo nuevo pregunta antes de su primera copia de seguridad."
+            "value" : "Elija si se hace copia de seguridad de Jamf Pro en esta carpeta, que está %@. %@ Las copias de seguridad programadas que ya se ejecutaron aquí continúan durante %lld ejecuciones mientras usted decide y después se detienen. Un espacio de trabajo nuevo pregunta antes de su primera copia de seguridad."
           }
         },
         "fr" : {
@@ -59537,7 +59537,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connetti qui un nuovo profilo Platform API, oppure aggiungine uno che jamf-cli ha già dall'elenco qui sotto. Deve raggiungere il Jamf Pro di questo spazio di lavoro. I report Platform vengono raccolti con questo spazio di lavoro."
+            "value" : "Connettere qui un nuovo profilo Platform API, oppure aggiungerne uno che jamf-cli ha già dall'elenco qui sotto. Deve raggiungere il Jamf Pro di questo spazio di lavoro. I report Platform vengono raccolti con questo spazio di lavoro."
           }
         },
         "ja" : {
@@ -94625,7 +94625,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Pro tiene copia de seguridad en esta carpeta, que es %@. %@"
+            "value" : "Jamf Pro tiene copia de seguridad en esta carpeta, que está %@. %@"
           }
         },
         "fr" : {
@@ -94671,7 +94671,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Pro no tiene copia de seguridad: este espacio de trabajo es %@. %@"
+            "value" : "Jamf Pro no tiene copia de seguridad: este espacio de trabajo está %@. %@"
           }
         },
         "fr" : {
@@ -95511,7 +95511,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Protect tiene copia de seguridad en esta carpeta, que es %@. Sus copias contienen configuraciones de acciones con encabezados de solicitud y ajustes de reenvío de datos."
+            "value" : "Jamf Protect tiene copia de seguridad en esta carpeta, que está %@. Sus copias contienen configuraciones de acciones con encabezados de solicitud y ajustes de reenvío de datos."
           }
         },
         "fr" : {
@@ -95591,7 +95591,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Protect no tiene copia de seguridad: este espacio de trabajo es %@, y una copia de Protect contiene configuraciones de acciones con encabezados de solicitud y ajustes de reenvío de datos."
+            "value" : "Jamf Protect no tiene copia de seguridad: este espacio de trabajo está %@, y una copia de Protect contiene configuraciones de acciones con encabezados de solicitud y ajustes de reenvío de datos."
           }
         },
         "fr" : {
@@ -102891,7 +102891,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El MDM no está aprobado por el usuario. Aprueba el perfil MDM en Ajustes del Sistema › Privacidad y seguridad › Perfiles."
+            "value" : "El MDM no está aprobado por el usuario. Apruebe el perfil MDM en Ajustes del Sistema › Privacidad y seguridad › Perfiles."
           }
         },
         "fr" : {
@@ -104116,7 +104116,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Managed Software Update Plans está desactivado en Jamf Pro; actívalo o desactiva esta fuente en Data Sources"
+            "value" : "Managed Software Update Plans está desactivado en Jamf Pro; actívelo o desactive esta fuente en Data Sources"
           }
         },
         "fr" : {
@@ -115421,7 +115421,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessun profilo di jamf-cli è libero da aggiungere. Collegane uno nuovo qui sopra."
+            "value" : "Nessun profilo di jamf-cli è libero da aggiungere. Collegarne uno nuovo qui sopra."
           }
         },
         "ja" : {
@@ -115981,7 +115981,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessun agente di sicurezza configurato. Aggiungine uno per monitorare i tassi di installazione."
+            "value" : "Nessun agente di sicurezza configurato. Aggiungerne uno per monitorare i tassi di installazione."
           }
         },
         "ja" : {
@@ -119520,7 +119520,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non inclusi se non vengono scelti. I valori provengono da script propri e possono identificare singoli dispositivi."
+            "value" : "Non inclusi se non vengono scelti. I valori provengono da script personalizzati e possono identificare singoli dispositivi."
           }
         },
         "ja" : {
@@ -122042,7 +122042,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non viene eliminato nulla. Le cartelle vengono spostate in una nuova cartella dentro la cartella unita accanto ai propri spazi di lavoro, senza il punto iniziale nel nome così il Finder le mostra. Una cartella che non può essere spostata resta dove si trova e la riga continua a elencarla."
+            "value" : "Non viene eliminato nulla. Le cartelle vengono spostate in una nuova cartella dentro la cartella unita accanto agli spazi di lavoro, senza il punto iniziale nel nome così il Finder le mostra. Una cartella che non può essere spostata resta dove si trova e la riga continua a elencarla."
           }
         },
         "ja" : {
@@ -125626,7 +125626,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apri Dispositivi per concentrarti sui record di inventario obsoleti."
+            "value" : "Apri Dispositivi per concentrarsi sui record di inventario obsoleti."
           }
         },
         "ja" : {
@@ -132005,7 +132005,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scegli gli attributi di estensione già raccolti da jamf-cli e adottali come campi monitorati, senza modificare manualmente la configurazione."
+            "value" : "Scegliere gli attributi di estensione già raccolti da jamf-cli e adottarli come campi monitorati, senza modificare manualmente la configurazione."
           }
         },
         "ja" : {
@@ -135929,7 +135929,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mettilo tra virgolette per mantenerlo come testo."
+            "value" : "Metterlo tra virgolette per mantenerlo come testo."
           }
         },
         "ja" : {
@@ -135975,7 +135975,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mettili tra virgolette per mantenerli come testo. Se tutti gli elementi vengono saltati, l’elenco è vuoto e non ha effetto."
+            "value" : "Metterli tra virgolette per mantenerli come testo. Se tutti gli elementi vengono saltati, l’elenco è vuoto e non ha effetto."
           }
         },
         "ja" : {
@@ -140677,7 +140677,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quítalo de la lista; no desactiva nada."
+            "value" : "Quítelo de la lista; no desactiva nada."
           }
         },
         "fr" : {
@@ -152751,7 +152751,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostato dal profilo di configurazione della propria organizzazione"
+            "value" : "Impostato dal profilo di configurazione dell’organizzazione"
           }
         },
         "ja" : {
@@ -153019,7 +153019,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Establécelo en false para eliminarlos de las nuevas instantáneas."
+            "value" : "Establézcalo en false para eliminarlos de las nuevas instantáneas."
           }
         },
         "fr" : {
@@ -153391,7 +153391,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Imposta profiles.security_cloud sul profilo creato da `jamf-cli security setup`, oppure svuotalo."
+            "value" : "Impostare profiles.security_cloud sul profilo creato da `jamf-cli security setup`, oppure svuotarlo."
           }
         },
         "ja" : {
@@ -165163,7 +165163,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app rileva jamf-cli in locale. L’installazione resta sotto il proprio controllo; copiare il comando Homebrew se manca."
+            "value" : "L’app rileva jamf-cli in locale. L’installazione resta sotto il controllo dell’utente; copiare il comando Homebrew se manca."
           }
         },
         "ja" : {
@@ -165929,7 +165929,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La copia non include l’indirizzo dell’autorità di marca temporale; inseriscilo di nuovo dopo un ripristino."
+            "value" : "La copia non include l’indirizzo dell’autorità di marca temporale; inserirlo di nuovo dopo un ripristino."
           }
         },
         "ja" : {
@@ -165969,7 +165969,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La copia non include l’URL del webhook né l’indirizzo dell’autorità di marca temporale; inseriscili di nuovo dopo un ripristino."
+            "value" : "La copia non include l’URL del webhook né l’indirizzo dell’autorità di marca temporale; inserirli di nuovo dopo un ripristino."
           }
         },
         "ja" : {
@@ -166009,7 +166009,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La copia non include l’URL del webhook; inseriscila di nuovo dopo un ripristino."
+            "value" : "La copia non include l’URL del webhook; inserirla di nuovo dopo un ripristino."
           }
         },
         "ja" : {
@@ -170087,7 +170087,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questi sono gli attributi di estensione raccolti da jamf-cli nell’ultimo aggiornamento. Seleziona quelli da monitorare e adottali in config.yaml: le impostazioni esistenti vengono mantenute."
+            "value" : "Questi sono gli attributi di estensione raccolti da jamf-cli nell’ultimo aggiornamento. Selezionare quelli da monitorare e adottarli in config.yaml: le impostazioni esistenti vengono mantenute."
           }
         },
         "ja" : {
@@ -172013,7 +172013,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo profilo usa la Jamf Platform API ma non fa parte di una connessione. Avviane una per aggiungere gli altri ambienti della stessa integrazione Jamf Account, ciascuno con il proprio profilo jamf-cli."
+            "value" : "Questo profilo usa la Jamf Platform API ma non fa parte di una connessione. Avviarne una per aggiungere gli altri ambienti della stessa integrazione Jamf Account, ciascuno con il proprio profilo jamf-cli."
           }
         },
         "ja" : {
@@ -172979,7 +172979,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este espacio de trabajo es %@. %@ %@"
+            "value" : "Este espacio de trabajo está %@. %@ %@"
           }
         },
         "fr" : {
@@ -173019,7 +173019,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este espacio de trabajo es %@. Una copia de seguridad de Protect contiene configuraciones de acciones con encabezados de solicitud y ajustes de reenvío de datos, por lo que aquí las copias de seguridad incluyen solo Jamf Pro."
+            "value" : "Este espacio de trabajo está %@. Una copia de seguridad de Protect contiene configuraciones de acciones con encabezados de solicitud y ajustes de reenvío de datos, por lo que aquí las copias de seguridad incluyen solo Jamf Pro."
           }
         },
         "fr" : {
@@ -179332,7 +179332,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usa da 1 a 24 lettere, cifre o trattini (senza trattini bassi né spazi), oppure svuotalo in Config › Output."
+            "value" : "Usare da 1 a 24 lettere, cifre o trattini (senza trattini bassi né spazi), oppure svuotarlo in Config › Output."
           }
         },
         "ja" : {
@@ -182581,7 +182581,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avviso: il portachiavi di login è bloccato. Sbloccalo oppure disattiva la raccolta di dati aggiornati."
+            "value" : "Avviso: il portachiavi di login è bloccato. Sbloccarlo oppure disattivare la raccolta di dati aggiornati."
           }
         },
         "ja" : {
@@ -184868,7 +184868,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Posizione dello spazio di lavoro aggiornata. I profili già presenti altrove non vengono spostati; copiali qui se necessario. Le esecuzioni pianificate usano la nuova cartella dalla prossima esecuzione."
+            "value" : "Posizione dello spazio di lavoro aggiornata. I profili già presenti altrove non vengono spostati; copiarli qui se necessario. Le esecuzioni pianificate usano la nuova cartella dalla prossima esecuzione."
           }
         },
         "ja" : {

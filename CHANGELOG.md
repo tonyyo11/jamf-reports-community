@@ -914,6 +914,8 @@ versions in this repository map to git tags.
 - A refresh that waited for another run now says that the run has ended or is still working, not that it stopped for the refresh or is on one source, which the app does not know. Config Doctor says when another Mac's expired claim was last written instead of when its run started, no longer says a removal of account names "did not finish" when another Mac finished it, and the log names when a pre-2.8 leftover that could not be removed is really tried again.
 - The message for a run that ended because a folder or file could not be made or moved now says so and names a full disk as one cause, where it said only that a folder was refused.
 - A failed write of the background item's state file now puts the error's domain and code in the system log, where Console shows them; the error's own words stay private there.
+- Spanish and Italian read better in a few places: the Backups and Config Doctor sentences about a shared folder say "está en un volumen de red" where they said "es en un volumen de red", the note under a score that counts a single Mac says "1 Mac, el único que sí se evaluó" or "1 Mac, l’unico valutato" in place of a word-for-word "the 1 that was", and a few Italian lines no longer say "own" of the wrong thing.
+- More Italian hints that added a pronoun to a command ("mostralo", "Aggiungilo", "inseriscilo") and a few Spanish notices that spoke to you informally ("Quítalo", "actívalo", "Aprueba") now use the impersonal Italian and formal Spanish of the rest of the app.
 
 ## [2.12.0] - 2026-11-23
 
