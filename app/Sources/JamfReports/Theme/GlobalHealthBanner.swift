@@ -38,7 +38,8 @@ struct GlobalHealthBanner: View {
     /// Open attention items for the active profile, newest first (`AttentionLog`).
     var attentionItems: [AttentionItem] = []
     /// Opens Backups, where a Protect backup is run and its result shown.
-    var onOpenBackups: (() -> Void)?
+    /// The workspace the item is about, nil for the open one.
+    var onOpenBackups: ((String?) -> Void)?
     /// Opens Run History on the named log, or on the newest run for nil.
     var onOpenRunHistory: ((String?) -> Void)?
     /// Hides the open attention items on this Mac until each is seen again.
@@ -78,7 +79,7 @@ struct GlobalHealthBanner: View {
 
     /// `InlineBanner` renders one button, so the strip offers the action that
     /// resolves what it is complaining about rather than two competing ones.
-    private func bannerAction() -> InlineBannerAction {
+    func bannerAction() -> InlineBannerAction {
         switch Self.primaryAction(
             freshness: freshnessIssues, canCollect: onCollectNow != nil,
             sharedConfig: sharedConfigKeys, firstSightReview: firstSightReviewKeys,
@@ -91,7 +92,10 @@ struct GlobalHealthBanner: View {
                 label: PrimaryAction.openBackups.label,
                 icon: "externaldrive",
                 help: L("Run a backup and see what it kept"),
-                handler: onOpenBackups ?? onOpenAutomation
+                handler: {
+                    guard let onOpenBackups else { return onOpenAutomation() }
+                    onOpenBackups(attentionItems.first?.profile)
+                }
             )
         case .openRunHistory:
             let log = attentionItems.first?.runLog
