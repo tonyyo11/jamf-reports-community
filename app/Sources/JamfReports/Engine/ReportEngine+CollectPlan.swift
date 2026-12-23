@@ -262,6 +262,7 @@ extension ReportEngine {
             var refused = false
             var outcome: RunOutcome?
             var backupRetryAt: Date?
+            var retryCard: RetryCard?
         }
         private let state = Mutex(State())
 
@@ -291,6 +292,12 @@ extension ReportEngine {
             set { state.withLock { $0.refused = newValue } }
         }
         /// When a failed backup is tried once more today; nil for no retry.
+        /// The failure card of a backup that is to be tried again, not sent yet.
+        var retryCard: RetryCard? {
+            get { state.withLock { $0.retryCard } }
+            set { state.withLock { $0.retryCard = newValue } }
+        }
+
         var backupRetryAt: Date? {
             get { state.withLock { $0.backupRetryAt } }
             set { state.withLock { $0.backupRetryAt = newValue } }

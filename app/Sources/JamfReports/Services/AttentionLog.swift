@@ -46,6 +46,15 @@ final class AttentionLog: Sendable {
         state.withLock { $0.record = Record(statusURL: statusURL, runLog: runLog) }
     }
 
+    /// An empty log that commits where this one does, for what a run learns after it ended.
+    func following() -> AttentionLog {
+        let next = AttentionLog(profile: profile, usesAppRecord: usesAppRecord)
+        if let record = state.withLock({ $0.record }) {
+            next.record(into: record.statusURL, runLog: record.runLog)
+        }
+        return next
+    }
+
     /// Records `code` for the current run, beside its `[warn]` line. A no-op outside a run.
     static func raise(_ code: AttentionCode, _ message: String, kinds: [String]? = nil) {
         guard let log = current else { return }

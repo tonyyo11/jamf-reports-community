@@ -217,6 +217,29 @@ final class BackupRetryTests: XCTestCase {
         }
     }
 
+    /// The card is sent once the tick knows whether the later try is on disk.
+    func testTheCardIsSentAfterTheRetryIsSavedAndSaysWhetherItWas() async {
+        struct Full: Error {}
+        let label = label
+        for fails in [false, true] {
+            nonisolated(unsafe) var saved = TickState()
+            nonisolated(unsafe) var saves = 0
+            nonisolated(unsafe) var told: [Bool] = []
+            nonisolated(unsafe) var onDisk: BackupRetry?
+            var outcome = failed(retryAt: at(7, 8))
+            outcome.retryCard = { told.append($0); onDisk = saved.backupRetry[label] }
+            let ends = outcome
+            _ = await TickLoop.runDue(
+                due(TickState(), at(7, 7)), state: TickState(), runNowLabels: [],
+                clock: { self.at(7, 7) },
+                save: { saves += 1; if fails, saves > 1 { throw Full() }; saved = $0 },
+                clearRunNowMarker: { _ in }, perform: { _ in ends },
+                recordFailure: { _, _ in }, notifyOverdue: {})
+            XCTAssertEqual(told, [!fails])
+            XCTAssertEqual(onDisk != nil, !fails)
+        }
+    }
+
     func testAStateFileWithNoRetryOrADamagedOneKeepsItsStamps() throws {
         for extra in ["", #","backupRetry":"junk","backupRetriedOn":7"#] {
             let text = #"{"lastStarted":{"x":"2026-09-07T07:00:00Z"}\#(extra)}"#
@@ -406,7 +429,7 @@ final class BackupRetryTests: XCTestCase {
     private func run(
         _ schedule: Schedule, says text: String, exits code: Int32, fine: String = "none",
         mayRetry: Bool = true, only: Set<String>? = nil, startedAt: Date = Date(),
-        onStdout: Bool = false, asTheBackgroundItem: Bool = false
+        onStdout: Bool = false, asTheBackgroundItem: Bool = false, retrySaved: Bool? = true
     ) async throws -> ScheduleRunOutcome {
         let script = root.appendingPathComponent("stand-in-cli")
         let words = root.appendingPathComponent("stand-in-says")
@@ -426,7 +449,7 @@ final class BackupRetryTests: XCTestCase {
         let probe = JamfCLIInstaller.installedVersionProbe
         JamfCLIInstaller.installedVersionProbe = { nil }
         defer { JamfCLIInstaller.installedVersionProbe = probe }
-        return await ExecutableLocator.$standIn.withValue(script) {
+        let outcome = await ExecutableLocator.$standIn.withValue(script) {
             if asTheBackgroundItem {
                 return await TickEnvironment().perform(
                     TickScheduler.DueRun(schedule: schedule, reason: .fire, mayRetryBackup: mayRetry))
@@ -435,6 +458,9 @@ final class BackupRetryTests: XCTestCase {
                 schedule, verbose: false, only: only, triesBackupAgain: mayRetry,
                 startedAt: startedAt)
         }
+        // As the tick does, once it has saved the retry; nil sends none yet.
+        if let retrySaved { await outcome.retryCard?(retrySaved) }
+        return outcome
     }
 
     /// jamf-cli exits 1 both for a server it could not reach and for a rejected sign-in; its text
@@ -488,6 +514,45 @@ final class BackupRetryTests: XCTestCase {
         XCTAssertEqual(outcome.exitCode, 1)
         XCTAssertNil(outcome.backupRetry)
         XCTAssertFalse(WebhookCapture.posted[0].contains("tried once more"))
+    }
+
+    /// The card promises the later try only when it was saved, and waits to be told. What the
+    /// webhook answers then still reaches Needs attention.
+    func testACardPromisesNoRetryThatWasNotSaved() async throws {
+        try skipNearMidnight()
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("Jamf-Reports/\(workspaceName)/automation"),
+            withIntermediateDirectories: true)
+        let outcome = try await run(
+            backup(), says: Captured.noSuchHost, exits: 1, retrySaved: nil)
+        XCTAssertNotNil(outcome.backupRetry)
+        XCTAssertEqual(WebhookCapture.posted.count, 0, "not before the retry is saved")
+        WebhookCapture.respond(with: 500)
+        await outcome.retryCard?(false)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertFalse(try XCTUnwrap(WebhookCapture.posted.first).contains("tried once more"))
+        let item = try XCTUnwrap(
+            AttentionLog.openItems(profile: workspaceName).first { $0.code == .webhookRejected })
+        XCTAssertNotNil(item.runLog, "it still opens the run that failed")
+    }
+
+    /// A run of several workspaces saves its one retry at the end, so each card goes out when its
+    /// workspace has failed and names no later try.
+    func testEachWorkspacesCardGoesOutBeforeTheRunEndsAndPromisesNothing() async throws {
+        try skipNearMidnight()
+        for name in ["away-1", "away-2"] {
+            try addWorkspace(name)
+            let config = root.appendingPathComponent("Jamf-Reports/\(name)/config.yaml")
+            let text = try String(contentsOf: config, encoding: .utf8)
+                + "notify:\n  enabled: true\n  provider: teams\n  url: \"\(WebhookCapture.webhookURL)\"\n"
+            try text.write(to: config, atomically: true, encoding: .utf8)
+        }
+        let outcome = try await run(
+            backup(all: true), says: Captured.noSuchHost, exits: 1, retrySaved: nil)
+        XCTAssertEqual(outcome.backupRetry?.profiles, [workspaceName, "away-1", "away-2"])
+        XCTAssertNil(outcome.retryCard)
+        XCTAssertEqual(WebhookCapture.posted.count, 3)
+        XCTAssertFalse(WebhookCapture.posted.contains { $0.contains("tried once more") })
     }
 
     /// The background item hands its run the leave to plan a second try, and only that leave.

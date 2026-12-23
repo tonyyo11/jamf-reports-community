@@ -202,6 +202,15 @@ func runTick(
                 environment.retireLegacyPlist(schedule, kept)
             }
         },
+        // It reads the workspace, which may be on a share that stalls.
+        sendCard: { card, retrySaved in
+            await hold.keepingAlive(
+                every: environment.heartbeatEvery, limit: environment.heartbeatLimit,
+                onGiveUp: { exitAfterLockGiveUp(profiles: profiles, exit: environment.exit) }
+            ) {
+                await card(retrySaved)
+            }
+        },
         // Once per wake, after all runs, so a schedule that just fired is not
         // reported overdue by the same process. Inside the heartbeat like the runs, so a slow
         // webhook send cannot let the lock read as stale.
@@ -394,6 +403,7 @@ enum TickLoop {
         recordFailure: (Schedule, String) -> Void,
         holdsLock: () -> Bool = { true },
         retireLegacyPlist: (Schedule, String?) async -> Void = { _, _ in },
+        sendCard: (RetryCard, _ retrySaved: Bool) async -> Void = { await $0($1) },
         notifyOverdue: () async -> Void
     ) async -> Int32 {
         var state = initial
@@ -431,6 +441,7 @@ enum TickLoop {
             // A Run now pays no day and ends no retries, but a backup it made leaves nothing for
             // the planned retry to do.
             let scheduled = run.reason != .runNow
+            var retrySaved = ran.backupRetry != nil
             if !scheduled, ran.outcome == .ok, state.backupRetry[label] != nil {
                 state.backupRetry[label] = nil
                 do { try save(state) } catch {
@@ -488,7 +499,7 @@ enum TickLoop {
                             tick: \(label, privacy: .private) retry verdict not recorded: \
                             \(error.englishDescription, privacy: .private)
                             """)
-                        // The failure card has promised this one.
+                        retrySaved = false
                         if ran.backupRetry != nil {
                             failed = true
                             let text = stateWriteFailure(
@@ -499,6 +510,9 @@ enum TickLoop {
                         }
                     }
                 }
+            }
+            if let card = ran.retryCard {
+                await sendCard(card, retrySaved && state.backupRetry[label] != nil)
             }
             // R5: the tick ran this schedule to the end, so a pre-2.8 plist launchd still fires
             // for the label is a second copy. Not after a stop (the day goes on), a refusal or a
