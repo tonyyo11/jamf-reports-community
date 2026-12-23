@@ -15192,6 +15192,98 @@
         }
       }
     },
+    "%@: left out %lld row that could not be matched to one Mac, because the serial, ID or name they carry fits more than one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %lld Zeile ausgeschlossen, die keinem einzelnen Mac zugeordnet werden konnte, weil die enthaltene Seriennummer, ID oder der Name auf mehrere passt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: left out %2$lld row that could not be matched to one Mac, because the serial, ID or name they carry fits more than one."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: se excluyó %lld fila que no se pudo asociar a un único Mac, porque el número de serie, el ID o el nombre que contiene corresponde a más de uno."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : %lld ligne exclue, car elle n’a pas pu être associée à un seul Mac : le numéro de série, l’identifiant ou le nom qu’elle porte correspond à plusieurs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: esclusa %lld riga che non è stato possibile associare a un solo Mac, perché il numero di serie, l’ID o il nome che riporta corrisponde a più di uno."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 1台のMacに対応付けられなかった %lld 行を除外しました。行のシリアル番号、ID、または名前が複数のMacに一致するためです。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %lld linha excluída por não ser possível associá-la a um único Mac, porque o número de série, o ID ou o nome que ela traz corresponde a mais de um."
+          }
+        }
+      }
+    },
+    "%@: left out %lld rows that could not be matched to one Mac, because the serial, ID or name they carry fits more than one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %lld Zeilen ausgeschlossen, die keinem einzelnen Mac zugeordnet werden konnten, weil die enthaltene Seriennummer, ID oder der Name auf mehrere passt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: left out %2$lld rows that could not be matched to one Mac, because the serial, ID or name they carry fits more than one."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: se excluyeron %lld filas que no se pudieron asociar a un único Mac, porque el número de serie, el ID o el nombre que contienen corresponde a más de uno."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : %lld lignes exclues, car elles n’ont pas pu être associées à un seul Mac : le numéro de série, l’identifiant ou le nom qu’elles portent correspond à plusieurs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: escluse %lld righe che non è stato possibile associare a un solo Mac, perché il numero di serie, l’ID o il nome che riportano corrisponde a più di uno."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 1台のMacに対応付けられなかった %lld 行を除外しました。行のシリアル番号、ID、または名前が複数のMacに一致するためです。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %lld linhas excluídas por não ser possível associá-las a um único Mac, porque o número de série, o ID ou o nome que elas trazem corresponde a mais de um."
+          }
+        }
+      }
+    },
     "%@: never collected" : {
       "localizations" : {
         "de" : {
@@ -63661,6 +63753,46 @@
         }
       }
     },
+    "Could not parse %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konnte nicht analysiert werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo analizar %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’analyser %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile analizzare %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を解析できませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível analisar %@"
+          }
+        }
+      }
+    },
     "Could not parse jamf-cli doctor output." : {
       "localizations" : {
         "de" : {
@@ -63697,6 +63829,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível interpretar a saída do jamf-cli doctor."
+          }
+        }
+      }
+    },
+    "Could not read %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler %@"
           }
         }
       }
@@ -91745,6 +91917,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se o seu espaço de trabalho de relatórios já existe — uma pasta de equipe sincronizada ou uma pasta de uma instalação anterior — aponte o app para ele e pule as etapas abaixo. Escolha a pasta que contém as pastas de perfil."
+          }
+        }
+      }
+    },
+    "Ignoring %@ — it is a symbolic link, and Devices reads only real folders, since another Mac on a shared folder could plant a link. Replace it with the folder itself." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird ignoriert: Es ist ein symbolischer Link, und „Geräte“ liest nur echte Ordner, weil ein anderer Mac in einem freigegebenen Ordner einen Link ablegen könnte. Ersetzen Sie ihn durch den Ordner selbst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ignora %@: es un enlace simbólico y Dispositivos solo lee carpetas reales, ya que otro Mac en una carpeta compartida podría colocar un enlace. Sustitúyalo por la propia carpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est ignoré : c’est un lien symbolique, et Appareils ne lit que de vrais dossiers, car un autre Mac sur un dossier partagé pourrait y placer un lien. Remplacez-le par le dossier lui-même."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ viene ignorato: è un collegamento simbolico e Dispositivi legge solo cartelle reali, perché un altro Mac in una cartella condivisa potrebbe inserire un collegamento. Sostituirlo con la cartella stessa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は無視されます。これはシンボリックリンクであり、共有フォルダ上の別のMacがリンクを仕込むおそれがあるため、「デバイス」は実体のフォルダのみを読み込みます。フォルダそのものに置き換えてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está sendo ignorado: é um link simbólico, e Dispositivos lê somente pastas reais, pois outro Mac em uma pasta compartilhada poderia plantar um link. Substitua-o pela própria pasta."
+          }
+        }
+      }
+    },
+    "Ignoring %@ — it is not a folder Devices can read (a plain file, or a folder it cannot list). Replace it with the folder itself." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird ignoriert: Es ist kein Ordner, den „Geräte“ lesen kann (eine einfache Datei oder ein Ordner, dessen Inhalt sich nicht auflisten lässt). Ersetzen Sie ihn durch den Ordner selbst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ignora %@: no es una carpeta que Dispositivos pueda leer (un archivo normal o una carpeta que no se puede listar). Sustitúyalo por la propia carpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est ignoré : ce n’est pas un dossier qu’Appareils peut lire (un simple fichier, ou un dossier dont le contenu ne peut pas être listé). Remplacez-le par le dossier lui-même."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ viene ignorato: non è una cartella che Dispositivi può leggere (un semplice file o una cartella di cui non è possibile elencare il contenuto). Sostituirlo con la cartella stessa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は無視されます。「デバイス」が読み込めるフォルダではありません（通常のファイル、または内容を一覧できないフォルダです）。フォルダそのものに置き換えてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está sendo ignorado: não é uma pasta que Dispositivos possa ler (um arquivo comum ou uma pasta que não pode ser listada). Substitua-o pela própria pasta."
           }
         }
       }
@@ -158640,6 +158892,132 @@
         }
       }
     },
+    "Skipped %@; file is larger than %lld MB" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde übersprungen: Die Datei ist größer als %lld MB"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Skipped %1$@; file is larger than %2$lld MB"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se omitió %@: el archivo supera los %lld MB"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a été ignoré : le fichier dépasse %lld Mo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è stato ignorato: il file supera %lld MB"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は %lld MB を超えるため、スキップしました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ foi ignorado: o arquivo é maior que %lld MB"
+          }
+        }
+      }
+    },
+    "Skipped %@; it is not UTF-8 text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde übersprungen: Es ist kein UTF-8-Text"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se omitió %@: no es texto UTF-8"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a été ignoré : ce n’est pas du texte UTF-8"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è stato ignorato: non è testo UTF-8"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は UTF-8 のテキストではないため、スキップしました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ foi ignorado: não é texto UTF-8"
+          }
+        }
+      }
+    },
+    "Skipped %@; it is not a regular file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde übersprungen: Es ist keine reguläre Datei"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se omitió %@: no es un archivo normal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a été ignoré : ce n’est pas un fichier standard"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è stato ignorato: non è un file regolare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は通常のファイルではないため、スキップしました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ foi ignorado: não é um arquivo comum"
+          }
+        }
+      }
+    },
     "Skipped by the reader" : {
       "localizations" : {
         "de" : {
@@ -186733,6 +187111,46 @@
         }
       }
     },
+    "Workspace is missing or not contained in %@/" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsbereich fehlt oder liegt nicht in %@/"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El espacio de trabajo falta o no está dentro de %@/"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace de travail est absent ou ne se trouve pas dans %@/"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo spazio di lavoro è mancante o non si trova in %@/"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースが見つからないか、%@/ の中にありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O espaço de trabalho está ausente ou não está dentro de %@/"
+          }
+        }
+      }
+    },
     "Workspace location" : {
       "localizations" : {
         "de" : {
@@ -191089,6 +191507,46 @@
         }
       }
     },
+    "config.yaml could not be read; its settings were not read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml konnte nicht gelesen werden; ihre Einstellungen wurden nicht gelesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer config.yaml; no se leyeron sus ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’a pas pu être lu ; ses réglages n’ont pas été lus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere config.yaml; le sue impostazioni non sono state lette"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml を読み取れなかったため、その設定は読み込まれませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o config.yaml; as configurações dele não foram lidas"
+          }
+        }
+      }
+    },
     "config.yaml does not exist yet — save first." : {
       "localizations" : {
         "de" : {
@@ -191575,6 +192033,46 @@
         }
       }
     },
+    "config.yaml is not a regular file inside the workspace; its settings were not read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml ist keine reguläre Datei im Arbeitsbereich; ihre Einstellungen wurden nicht gelesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml no es un archivo normal dentro del espacio de trabajo; no se leyeron sus ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’est pas un fichier standard dans l’espace de travail ; ses réglages n’ont pas été lus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml non è un file regolare nello spazio di lavoro; le sue impostazioni non sono state lette"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml はワークスペース内の通常のファイルではないため、その設定は読み込まれませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O config.yaml não é um arquivo comum dentro do espaço de trabalho; as configurações dele não foram lidas"
+          }
+        }
+      }
+    },
     "config.yaml is not a regular file, so it was not read." : {
       "localizations" : {
         "de" : {
@@ -191651,6 +192149,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O config.yaml não é um YAML válido (precisa conter um mapeamento de configurações), então não foi lido."
+          }
+        }
+      }
+    },
+    "config.yaml is not valid YAML; its settings were not read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml ist kein gültiges YAML; ihre Einstellungen wurden nicht gelesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml no es YAML válido; no se leyeron sus ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’est pas du YAML valide ; ses réglages n’ont pas été lus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml non è YAML valido; le sue impostazioni non sono state lette"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml は有効な YAML ではないため、その設定は読み込まれませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O config.yaml não é um YAML válido; as configurações dele não foram lidas"
           }
         }
       }
@@ -194404,6 +194942,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "não foi importado porque %@"
+          }
+        }
+      }
+    },
+    "its folder is a link, a plain file or cannot be listed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sein Ordner ist ein Link, eine einfache Datei oder lässt sich nicht auflisten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "su carpeta es un enlace, un archivo normal o no se puede listar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "son dossier est un lien, un simple fichier ou son contenu ne peut pas être listé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la sua cartella è un collegamento, un semplice file o non è possibile elencarne il contenuto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダがリンクか通常のファイルであるか、内容を一覧できません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a pasta dele é um link, um arquivo comum ou não pode ser listada"
           }
         }
       }

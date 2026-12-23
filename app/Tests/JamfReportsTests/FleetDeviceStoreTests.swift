@@ -41,6 +41,61 @@ final class FleetDeviceStoreTests: XCTestCase {
         return write
     }
 
+    /// A newest mobile or School list that cannot be read gives its source no collected date;
+    /// one that reads does.
+    func testAnUnreadMobileOrSchoolListDatesNothing() throws {
+        let profile = "fleetunreaddate"
+        let write = try makeWorkspace(profile, computers: nil)
+        let lists: [(Bool, DeviceSource, String)] = [
+            (false, .jamfProMobile, MobileFleetService.deviceKind),
+            (true, .jamfSchool, SchoolFleetService.devicesKind),
+        ]
+        for (school, source, kind) in lists {
+            let facts = {
+                FleetDeviceStore.readFacts(
+                    source: .init(
+                        workspace: profile, demoMode: false, school: school, protect: false),
+                    stamps: [:])
+            }
+            try write("{", kind, "20261101T060000")
+            XCTAssertNotNil(facts().unreadable[source], "\(source)")
+            XCTAssertNil(facts().collected[source], "\(source)")
+            XCTAssertNil(facts().judgedAt[source], "\(source): nothing judged by an unread file")
+
+            try write("[]", kind, "20261102T060000")
+            XCTAssertNil(facts().unreadable[source], "\(source)")
+            XCTAssertNotNil(facts().collected[source], "\(source)")
+        }
+    }
+
+    /// An older mobile inventory file that reads dates the source and its ages, not a newer
+    /// list that does not; a profiles file beside an unread list dates nothing.
+    func testOnlyTheReadMobileFileDatesTheSource() throws {
+        let profile = "fleetmixedmobile"
+        let write = try makeWorkspace(profile, computers: nil)
+        let facts = {
+            FleetDeviceStore.readFacts(
+                source: .init(
+                    workspace: profile, demoMode: false, school: false, protect: false),
+                stamps: [:])
+        }
+        let day = { (date: Date?) -> String in
+            guard let date else { return "none" }
+            let parts = Calendar(identifier: .gregorian).dateComponents([.month, .day], from: date)
+            return "\(parts.month ?? 0)-\(parts.day ?? 0)"
+        }
+        try write("{", MobileFleetService.deviceKind, "20261222T120000")
+        try write("[]", "classic-ios-profiles", "20261223T120000")
+        XCTAssertEqual(day(facts().collected[.jamfProMobile]), "none")
+
+        try write(
+            #"[{"general": {"udid": "u1", "displayName": "Pad", "managed": true}}]"#,
+            MobileFleetService.legacyInventoryKind, "20261001T120000")
+        XCTAssertEqual(facts().mobile.map(\.name), ["Pad"])
+        XCTAssertEqual(day(facts().judgedAt[.jamfProMobile]), "10-1")
+        XCTAssertEqual(day(facts().collected[.jamfProMobile]), "10-1")
+    }
+
     /// `{noBinary}`: Macs with no Jamf binary that the stale rule alone calls stale, judged at
     /// the snapshot date. A stale Mac with its binary is not one of them.
     /// What reading the Mac inventory skipped reaches the store, after the unreadable sources,
@@ -87,6 +142,103 @@ final class FleetDeviceStoreTests: XCTestCase {
                 .warnings.contains(line), "the inventory reports it too once computers exist")
         let both = FleetDeviceStore.readFacts(source: source, stamps: [:])
         XCTAssertEqual(both.readWarnings.filter { $0 == line }.count, 1, "\(both.readWarnings)")
+    }
+
+    /// The sentences the Devices list shows go through the catalog; the log lines made from the
+    /// same reads stay English. Pseudo-localization marks what went through `L`.
+    func testDevicesSentencesAreTranslatableAndTheirLogLinesStayEnglish() throws {
+        let mark = "\u{27E6}"
+        let excluding = FleetScope(raw: ["devices": ["exclude_unmanaged": true]])
+        let folder = { (profile: String, path: String) throws -> URL in
+            try XCTUnwrap(ProfileService.workspaceURL(for: profile)).appendingPathComponent(path)
+        }
+        /// The Devices list's lines for `profile`, each marked, after a match read of the same.
+        let shown = { (profile: String) -> [String] in
+            Localization.$isPseudo.withValue(true) {
+                let inventory = DeviceInventoryService.load(profile: profile, demoMode: false)
+                _ = DeviceInventoryService.readComputerRecordsSplit(
+                    profile: profile, scope: excluding)
+                let lines = inventory.warnings + inventory.unreadable.values
+                // The data folder's refusal is `WorkspacePaths`' wording and stays English.
+                for line in lines where !line.hasPrefix("jamf_cli.data_dir is not used") {
+                    XCTAssertTrue(line.hasPrefix(mark), line)
+                }
+                return lines
+            }
+        }
+
+        // Unread files, a linked file and a plain file where a kind folder belongs.
+        var write = try makeWorkspace("wordsunread", computers: "{")
+        try write("{", "buildings", "20261107T060000")
+        try Data("x".utf8).write(to: folder("wordsunread", "jamf-cli-data/patch-device-failures"))
+        try FileManager.default.createDirectory(
+            at: folder("wordsunread", "jamf-cli-data/device-compliance"),
+            withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: folder("wordsunread",
+                       "jamf-cli-data/device-compliance/device-compliance_20261107T060000.json"),
+            withDestinationURL: folder("wordsunread",
+                                       "jamf-cli-data/buildings/buildings_20261107T060000.json"))
+        XCTAssertGreaterThanOrEqual(shown("wordsunread").count, 6)
+
+        // Two Macs one compliance row fits, and a names file that does not read.
+        let pair = #"[{"id":"1","general":{"name":"A1","remoteManagement":{"managed":true}}},"#
+            + #"{"id":"2","general":{"name":"A1","remoteManagement":{"managed":true}}}]"#
+        write = try makeWorkspace("wordspair", computers: pair)
+        try write(#"[{"name":"A1"}]"#, "device-compliance", "20261101T060000")
+        try write("{", "buildings", "20261108T060000")
+        XCTAssertGreaterThanOrEqual(shown("wordspair").count, 2)
+
+        // A config.yaml that is not text, not a settings mapping and a link.
+        for (profile, bytes) in [
+            ("wordsbinary", Data([0xFF, 0xFE, 0x00])), ("wordsyaml", Data("- a list, not settings\n".utf8)),
+            ("wordslink", nil as Data?),
+        ] {
+            write = try makeWorkspace(profile, computers: "[]")
+            let config = try folder(profile, "config.yaml")
+            if let bytes {
+                try bytes.write(to: config)
+            } else {
+                try FileManager.default.createSymbolicLink(
+                    at: config, withDestinationURL: folder(profile, "jamf-cli-data"))
+            }
+            let lines = shown(profile)
+            XCTAssertTrue(lines.contains { $0.contains("config.yaml") }, "\(profile): \(lines)")
+        }
+
+        // A computers folder that is a plain file, and a compliance folder that is one.
+        write = try makeWorkspace("wordsfolder", computers: nil)
+        try FileManager.default.createDirectory(
+            at: folder("wordsfolder", "jamf-cli-data"), withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: folder("wordsfolder", "jamf-cli-data/computers"))
+        XCTAssertGreaterThanOrEqual(shown("wordsfolder").count, 2)
+        write = try makeWorkspace("wordscompliance", computers: pair)
+        try Data("x".utf8).write(to: folder("wordscompliance", "jamf-cli-data/device-compliance"))
+        XCTAssertGreaterThanOrEqual(shown("wordscompliance").count, 2)
+
+        XCTAssertFalse(shown("wordsnoworkspace").isEmpty)
+
+        Localization.$isPseudo.withValue(true) {
+            _ = ManagementReport.merged(
+                computers: [["general": ["name": "A1"], "id": "1"],
+                            ["general": ["name": "A1"], "id": "2"]],
+                compliance: [["name": "A1"]], complianceDate: nil, now: Date(), onLine: nil)
+        }
+
+        let logged = LogBuffer.shared.snapshot(minLevel: .debug, limit: 2000).map(\.message)
+            .filter { $0.hasPrefix("device inventory:") || $0.hasPrefix("management health:") }
+        for part in [
+            "could not read computers_20261101T060000.json for the match",
+            "Could not parse buildings_20261108T060000.json; its names are blank",
+            "the computers snapshot could not be read for the match: its folder is a link",
+            "could not read device-compliance for the left-out Macs (its folder is a link",
+            "management health: ",
+        ] {
+            XCTAssertTrue(logged.contains { $0.contains(part) }, "not logged: \(part)")
+        }
+        XCTAssertFalse(logged.contains { $0.contains(mark) },
+                       "\(logged.filter { $0.contains(mark) })")
+        _ = write
     }
 
     /// The read the match makes builds the same records, so an unreadable names file is logged

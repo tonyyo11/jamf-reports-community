@@ -161,7 +161,8 @@ struct StaleDeviceService: Sendable {
         // The Devices list judges a Mac from its check-in date at the computers snapshot's date,
         // and drops the day count the loader took at its own clock (`FleetDeviceStore.judged`).
         // So does this screen, or one Mac is Recent here and in no tier there.
-        let dates = DeviceInventoryService.sourceDates(profile: profile, demoMode: demoMode)
+        let dates = DeviceInventoryService.readDates(
+            profile: profile, demoMode: demoMode, inventory: deviceSnapshot)
         var built = snapshot(
             from: deviceSnapshot.devices.map(FleetDeviceStore.judged),
             staleDays: staleDays,

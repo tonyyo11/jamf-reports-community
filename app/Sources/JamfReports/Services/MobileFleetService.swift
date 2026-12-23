@@ -256,6 +256,8 @@ struct MobileFleetService: Sendable {
         /// on-disk kind names (`mobile-devices-list`, `classic-ios-profiles`); a
         /// kind absent from disk is absent from the map.
         var sourceDates: [String: Date] = [:]
+        /// The date of the read file the device rows came from: the list, else the inventory.
+        var rowsDate: Date?
         /// A device snapshot was collected and read, whether or not it holds any device.
         var inventoryCollected = false
         /// Each cached mobile feed's newest release per major, for the OS-behind finding.
@@ -458,6 +460,7 @@ struct MobileFleetService: Sendable {
             lhs.profiles.count == rhs.profiles.count &&
             lhs.sourceFile == rhs.sourceFile &&
             lhs.snapshotDate == rhs.snapshotDate &&
+            lhs.rowsDate == rhs.rowsDate &&
             lhs.sourceDates == rhs.sourceDates &&
             lhs.inventoryCollected == rhs.inventoryCollected &&
             lhs.inventoryUnreadable == rhs.inventoryUnreadable &&
@@ -619,7 +622,9 @@ struct MobileFleetService: Sendable {
         var listRead = false
         let lightDevices = loadDeviceList(from: listURL, success: &listRead)
         readSomething = readSomething || listRead
-        let profiles = loadProfiles(from: profilesURL, success: &readSomething)
+        var profilesRead = false
+        let profiles = loadProfiles(from: profilesURL, success: &profilesRead)
+        readSomething = readSomething || profilesRead
 
         // Determine source file and date from the most recent of the three
         // The date a file stands for is its name's stamp, mtime only without one, so a sync
@@ -629,7 +634,11 @@ struct MobileFleetService: Sendable {
             (FileManager.snapshotDate(of: $0) ?? .distantPast)
                 < (FileManager.snapshotDate(of: $1) ?? .distantPast)
         }
-        let snapshotDate = sourceFile.flatMap(FileManager.snapshotDate(of:))
+        // Only a file that was read dates the snapshot (`inventoryURL` is set for none other).
+        let readFiles = [listRead ? listURL : nil, inventoryURL, profilesRead ? profilesURL : nil]
+        let snapshotDate = readFiles
+            .compactMap { $0.flatMap(FileManager.snapshotDate(of:)) }
+            .max()
 
         // Per-kind freshness for the chip row, from a file that is there — honest even when a
         // kind's own decode failed (see PatchStatusService). A stamp that lies reads as no date.
@@ -652,6 +661,7 @@ struct MobileFleetService: Sendable {
             sourceFile: sourceFile,
             snapshotDate: snapshotDate,
             sourceDates: sourceDates,
+            rowsDate: (listRead ? listURL : inventoryURL).flatMap(FileManager.snapshotDate(of:)),
             inventoryCollected: listRead || inventoryRows != nil
         )
     }

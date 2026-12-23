@@ -658,8 +658,7 @@ extension HtmlReport {
             if mobile.totalDevices > 0 {
                 sources.append(.init(
                     label: "Mobile devices", kind: MobileFleetService.deviceKind,
-                    date: mobile.sourceDates[MobileFleetService.deviceKind]
-                        ?? mobile.snapshotDate))
+                    date: mobile.rowsDate))
             }
         }
         inputs.sources = sources
