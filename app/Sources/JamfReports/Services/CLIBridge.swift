@@ -2498,7 +2498,7 @@ try await ReportEngine.inventoryCSV(
                 throw error
             }
             keychainLocked = exit != 0 && stderr.sawKeychainLocked
-            outage = exit != 0 && stderr.connection.isOutage
+            outage = exit != 0 && stderr.connection.isOutageOrNoAnswer
             refusedSignIn = exit != 0 && stderr.connection.reportedRefusal
             if exit == Self.exitCodeTimedOut {
                 onLine(.init(timestamp: Date(), level: .fail,

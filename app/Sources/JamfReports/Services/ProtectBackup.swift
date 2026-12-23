@@ -412,7 +412,7 @@ extension CLIBridge {
         }
         var result = ProtectBackup.result(exit: exit, directory: validated)
         result.keychainLocked = exit != 0 && stderr.sawKeychainLocked
-        result.outage = exit != 0 && stderr.connection.isOutage
+        result.outage = exit != 0 && stderr.connection.isOutageOrNoAnswer
         result.refusedSignIn = exit != 0 && stderr.connection.reportedRefusal
         // It ran, so a skip is over; what it left decides the other code.
         AttentionLog.clear(.protectBackupSkipped)

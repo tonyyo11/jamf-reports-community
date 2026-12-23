@@ -555,6 +555,20 @@ final class BackupRetryTests: XCTestCase {
         XCTAssertFalse(WebhookCapture.posted.contains { $0.contains("tried once more") })
     }
 
+    /// A server that takes the connection and never answers is tried again like one that is not
+    /// reached.
+    func testAServerThatNeverAnswersIsTriedAgain() async throws {
+        try skipNearMidnight()
+        for line in RejectedSignInPrecedenceTests.unanswered {
+            let outcome = try await run(
+                backup(), says: RejectedSignInPrecedenceTests.smallerPage + "\n" + line, exits: 1)
+            XCTAssertEqual(outcome.backupRetry?.profiles, [workspaceName], line)
+        }
+        let paged = try await run(
+            backup(), says: RejectedSignInPrecedenceTests.smallerPage, exits: 1)
+        XCTAssertNil(paged.backupRetry)
+    }
+
     /// The background item hands its run the leave to plan a second try, and only that leave.
     func testTheBackgroundItemsRunPlansTheRetryOnlyWithLeave() async throws {
         try skipNearMidnight()
