@@ -101,6 +101,18 @@ final class CheckMasker: @unchecked Sendable {
     private var otherNames: [String] = []
     private var scopeIDs: [String] = []
     private var loginRules: [RunRecordLogins] = []
+    private var unlisted = false
+
+    /// The line a `check` command prints when a workspaces folder could not be listed while
+    /// `prepare` gathered the names, as Copy, Export and the bundle say it; nil when all were.
+    var gapNote: String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return unlisted
+            ? "[warn] A workspaces folder could not be read, so names from a linked or other "
+                + "workspace may not be hidden."
+            : nil
+    }
 
     /// A masker for `profile`'s run, for a caller that is not the shared one (the JSON document).
     static func prepared(for profile: String) -> CheckMasker {
@@ -134,7 +146,10 @@ final class CheckMasker: @unchecked Sendable {
                 .map { $0.lowercased() })
         // A workspace linked to another's folder reads that folder's logs, which hold what the
         // other workspace saved: its server, its environments and its logins.
-        let linked = LogRedactor.workspacesSharingFolder(with: profile)
+        let (names, listed) = LogRedactor.noticingGaps {
+            (LogRedactor.workspacesSharingFolder(with: profile), localWorkspaces())
+        }
+        let (linked, localNames) = names
         let foundHosts = linked.flatMap {
             serverHosts?($0)
                 ?? CheckMasker.knownHosts(profile: $0, showingConfigValues: showingConfigValues)
@@ -157,7 +172,7 @@ final class CheckMasker: @unchecked Sendable {
         let ownWords = Set(isPlainName ? own.flatMap { name in
             name.split { !$0.isLetter && !$0.isNumber }.map(String.init)
         } : [])
-        let foundNames = (localWorkspaces() + fromConfig).filter {
+        let foundNames = (localNames + fromConfig).filter {
             let name = $0.lowercased()
             return !own.contains(name) && !ownWords.contains(name)
                 && !RunRecordLogins.productWords.contains(name)
@@ -181,6 +196,7 @@ final class CheckMasker: @unchecked Sendable {
         otherNames = foundNames
         scopeIDs = ids
         loginRules = rules
+        unlisted = !listed
     }
 
     /// The Jamf hosts jamf-cli and the connections hold, the timestamp authority and proxy, and
@@ -339,7 +355,8 @@ final class CheckMasker: @unchecked Sendable {
     static func maskedRefusal(for profile: String) -> String? {
         guard let refusal = CLIRun.profileRefusal(profile) else { return nil }
         shared.prepare(profile: profile)
-        return shared.mask(refusal)
+        let shown = shared.mask(refusal)
+        return shared.gapNote.map { "\(shown)\n\($0)" } ?? shown
     }
 }
 

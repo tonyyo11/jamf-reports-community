@@ -255,6 +255,8 @@ struct CheckJSON: Encodable {
     static func write(
         profile: String, report: DoctorReport, masker: CheckMasker, to stream: FileHandle
     ) throws {
+        // On stderr, so the document stays the one shape a script reads.
+        if let note = masker.gapNote { CLIRun.write(note + "\n", to: .standardError) }
         CLIRun.write(
             try document(profile: profile, report: report, masker: masker) + "\n", to: stream)
     }

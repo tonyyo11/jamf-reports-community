@@ -31,6 +31,69 @@ final class CheckMaskRoundTwoTests: XCTestCase {
             to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
     }
 
+    // MARK: - a workspaces folder that cannot be listed
+
+    /// What `body` writes to `descriptor` (1 stdout, 2 stderr).
+    private func written(to descriptor: Int32, _ body: () throws -> Void) throws -> String {
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JRC-CheckMask2-out-\(UUID().uuidString)")
+        XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: nil))
+        defer { try? FileManager.default.removeItem(at: file) }
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        fflush(nil)
+        let saved = dup(descriptor)
+        dup2(handle.fileDescriptor, descriptor)
+        defer {
+            fflush(nil)
+            dup2(saved, descriptor)
+            close(saved)
+        }
+        try body()
+        return try String(contentsOf: file, encoding: .utf8)
+    }
+
+    /// `check` prints the run's names masked, so when a workspaces folder cannot be listed it
+    /// says that another workspace's name may show, as Copy and the bundle do.
+    func testEveryCheckPathSaysWhenAWorkspacesFolderIsNotListed() throws {
+        try XCTSkipIf(getuid() == 0, "mode 0 does not stop root")
+        try workspace("Fabrikam", config: "profiles:\n  jamf_pro: Fabrikam\n")
+        let root = try XCTUnwrap(workspacesRoot)
+        let support = root.deletingLastPathComponent().appendingPathComponent("support")
+        let runs: [(String, () -> Void)] = [
+            ("check", { _ = runCheck(profile: "Fabrikam") }),
+            ("school-check", { _ = runSchoolCheck(profile: "Fabrikam") }),
+            ("treat-as-shared", {
+                _ = runTreatAsShared(profile: "Fabrikam", apply: false, appSupport: support)
+            }),
+        ]
+        for (command, run) in runs {
+            let shown = try written(to: STDOUT_FILENO, run)
+            XCTAssertFalse(shown.contains("may not be hidden"), "\(command): \(shown)")
+        }
+        // Readable by path, not listable.
+        let files = FileManager.default
+        try files.setAttributes([.posixPermissions: 0o300], ofItemAtPath: root.path)
+        defer { try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path) }
+        for (command, run) in runs {
+            let shown = try written(to: STDOUT_FILENO, run)
+            XCTAssertTrue(shown.contains("may not be hidden"), "\(command): \(shown)")
+        }
+        let refusal = try XCTUnwrap(CheckMasker.maskedRefusal(for: "acme\n"))
+        XCTAssertTrue(refusal.contains("may not be hidden"), refusal)
+        // `check --json` keeps its document and says it on stderr.
+        let pipe = Pipe()
+        let errors = try written(to: STDERR_FILENO) {
+            try CheckJSON.write(
+                profile: "Fabrikam", report: DoctorReport(rows: []),
+                masker: CheckMasker.prepared(for: "Fabrikam"), to: pipe.fileHandleForWriting)
+        }
+        try pipe.fileHandleForWriting.close()
+        let document = try XCTUnwrap(try pipe.fileHandleForReading.readToEnd())
+        XCTAssertTrue(errors.contains("may not be hidden"), errors)
+        XCTAssertNotNil(try JSONSerialization.jsonObject(with: document))
+    }
+
     // MARK: - a conflict copy names the Mac that lost the race
 
     /// The pattern before this round, kept here so the new one can be held to it on the same

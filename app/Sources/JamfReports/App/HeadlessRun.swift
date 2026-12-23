@@ -1069,7 +1069,7 @@ func runSchedule(
 
 @Sendable
 func runCheck(profile: String) -> Int32 {
-    CheckMasker.shared.prepare(profile: profile)
+    prepareCheckLines(for: profile)
     guard ProfileService.isValid(profile) else {
         checkLine("[error] Invalid profile '\(ConfigSchema.displayText(profile))'",
                   to: .standardError)
@@ -1169,6 +1169,13 @@ func checkPathText(_ url: URL) -> String {
     ConfigSchema.fullDisplayText(url.path).text
 }
 
+/// Prepares the mask for a `check` command's lines, and says before the first one when a
+/// name may show in them.
+private func prepareCheckLines(for profile: String, showingConfigValues: Bool = false) {
+    CheckMasker.shared.prepare(profile: profile, showingConfigValues: showingConfigValues)
+    if let note = CheckMasker.shared.gapNote { checkLine(note) }
+}
+
 /// One `check` line. A row's names and a `data_dir` path come from config.yaml, the EA results
 /// and the data folder, which a peer on a shared workspace can write, so the line goes through
 /// the writer that makes text safe for a terminal. Escaped for a pipe or a file too: `check`
@@ -1192,7 +1199,7 @@ func runTreatAsShared(
     // Its lines name the folders and hosts the pin would hold, so the mask knows this run's hosts
     // and the other workspaces' names before the first one prints, and leaves what config.yaml
     // says readable: those values are what the list asks a person to review.
-    CheckMasker.shared.prepare(profile: profile, showingConfigValues: true)
+    prepareCheckLines(for: profile, showingConfigValues: true)
     let checkCommand = "jamf-reports check \(ProfileName.profileOption(profile))"
     guard ProfileService.isValid(profile), let workspace = ProfileService.workspaceURL(for: profile)
     else {
@@ -1366,7 +1373,7 @@ private func severityRank(_ severity: DoctorSeverity) -> Int {
 
 @Sendable
 func runSchoolCheck(profile: String) -> Int32 {
-    CheckMasker.shared.prepare(profile: profile)
+    prepareCheckLines(for: profile)
     guard ProfileService.isValid(profile) else {
         checkLine("[error] Invalid profile '\(ConfigSchema.displayText(profile))'",
                   to: .standardError)
