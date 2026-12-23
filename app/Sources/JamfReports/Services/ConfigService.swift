@@ -497,10 +497,10 @@ enum ConfigService {
             ? ["devices"] : []
         let removed = Set(report.removedRetiredKeys).intersection(retiredTopLevelKeys)
             .union(emptied)
+        let encoded = try readableBack(YAMLCodec.encode(
+            document, replacingTopLevelKeys: keys, removingTopLevelKeys: removed))
         try backUpDropped(
             from: document, rewriting: keys, removing: emptied, at: url, into: &report)
-        let encoded = try YAMLCodec.encode(
-            document, replacingTopLevelKeys: keys, removingTopLevelKeys: removed)
         let writtenStamp = try replace(url, with: encoded)
 
         let written = try YAMLCodec.decode(encoded)
@@ -587,8 +587,9 @@ enum ConfigService {
         }
         document.root = .mapping(root)
         var report = ConfigSaveReport(removedRetiredKeys: removed)
+        let encoded = try readableBack(
+            YAMLCodec.encode(document, replacingTopLevelKeys: [key]))
         try backUpDropped(from: document, rewriting: [key], at: url, into: &report)
-        let encoded = try YAMLCodec.encode(document, replacingTopLevelKeys: [key])
         // The next base is the block as the file will hold it, not the values `apply` set: the
         // writer rewrites a value or key it cannot keep as typed, and a base that differs from
         // the file's block would refuse the form's next save.
@@ -717,10 +718,15 @@ enum ConfigService {
         }
     }
 
+    /// `encoded`, unless no read would take it back. Asked before a save copies or writes anything.
+    private static func readableBack(_ encoded: String) throws -> String {
+        guard encoded.utf8.count <= ConfigLoader.maxConfigBytes else { throw ConfigError.tooLarge }
+        return encoded
+    }
+
     /// Replaces the file at `url` with `encoded` through a staged file beside it (keeping the
     /// mode of the file it replaces), and returns the stamp of what was written.
     private static func replace(_ url: URL, with encoded: String) throws -> ConfigFileStamp {
-        guard encoded.utf8.count <= ConfigLoader.maxConfigBytes else { throw ConfigError.tooLarge }
         try AtomicInstall.write(Data(encoded.utf8), to: url)
         var stamp = ConfigFileStamp.of(url)
         stamp.digest = ConfigFileStamp.digest(encoded)

@@ -50,13 +50,15 @@ final class ConfigReadCapTests: XCTestCase {
         XCTAssertEqual(try ConfigLoader.readText(at: url).utf8.count, cap)
     }
 
-    /// A save whose text no read would take back is refused, and the file stays as it was. A file
+    /// A save whose text no read would take back is refused, and the file stays as it was, with no
+    /// copy of it made for the comment such a save would drop. A file
     /// already past the cap (typed by hand) is refused by the read a save starts with.
     func testASaveOverTheCapIsRefusedAndKeepsTheFile() throws {
         let folder = root.appendingPathComponent("capped", isDirectory: true)
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent("config.yaml")
-        let old = Data("jamf_cli:\n  profile: capped\n".utf8)
+        let old = Data(
+            "jamf_cli:\n  profile: capped\nnotify:\n  # mine\n  url: a\n".utf8)
         try old.write(to: url)
         func save(_ length: Int) throws {
             let url = YAMLCodec.YAMLValue.scalar(.string(String(repeating: "x", count: length)))
@@ -69,6 +71,7 @@ final class ConfigReadCapTests: XCTestCase {
             XCTAssertTrue($0.localizedDescription.hasSuffix("The file is as it was."))
         }
         XCTAssertEqual(try Data(contentsOf: url), old)
+        XCTAssertEqual(try fileManager.contentsOfDirectory(atPath: folder.path), ["config.yaml"])
 
         let typed = Data("# ".utf8) + Data(repeating: UInt8(ascii: "x"), count: cap)
         try typed.write(to: url)

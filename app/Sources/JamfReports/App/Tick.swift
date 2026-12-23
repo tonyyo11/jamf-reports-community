@@ -157,9 +157,10 @@ func runTick(
     state.lastTick = now
     if !isRunNow { state.lastWake = now }
     let copy = read.damaged.flatMap { copyDamagedState($0, of: environment.stateURL) }
+    // At the end of the wake, and only while the file still holds what was copied: saves that all
+    // fail would add a copy a wake, and one that fails here can be followed by one that works.
+    defer { if let copy { AtomicInstall.discardCopy(copy, of: environment.stateURL) } }
     saveLastTick(state, to: environment.stateURL)
-    // Kept unless the file still holds what was copied: a save that fails would add a copy a wake.
-    if let copy { AtomicInstall.discardCopy(copy, of: environment.stateURL) }
     let failures = TickFailureLog(
         profiles: profiles, now: now, stampRoot: environment.stateURL.deletingLastPathComponent())
     defer { failures.finish() }

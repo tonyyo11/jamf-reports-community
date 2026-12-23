@@ -514,6 +514,29 @@ final class RunTickTests: XCTestCase {
         XCTAssertTrue(logs.contains { $0.contains("was damaged") }, "\(logs)")
     }
 
+    /// The wake's first save fails and the one before the run works (a disk that was full): the
+    /// damaged file is replaced after all, so its copy stays.
+    func testADamagedStateReplacedByALaterSaveOfTheWakeKeepsItsCopy() async throws {
+        try configureBoth()
+        let url = root.appendingPathComponent("tick-state.json")
+        let asked = Mutex(0)
+        let env = try environment(clock: {
+            // Asked first for the wake itself, then for the start of the run it saves next.
+            if asked.withLock({ $0 += 1; return $0 }) == 2 {
+                try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: url.path)
+            }
+            return nil
+        }, perform: { _ in ScheduleRunOutcome(exitCode: 0, incomplete: false) })
+        let damaged = Data("not a record".utf8)
+        try damaged.write(to: url)
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: url.path)
+        _ = await runTick(arguments: ["--tick"], environment: env)
+        XCTAssertEqual(TickState.load(url: url).lastStarted[label], now)
+        let copies = try stateCopies()
+        XCTAssertEqual(copies.count, 1)
+        XCTAssertEqual(try copies.first.map { try Data(contentsOf: $0) }, damaged)
+    }
+
     func testAHeldLockExitsQueuedKeepsTheMarkerAndRunsNothing() async throws {
         let ran = Counter()
         let env = try environment(perform: { _ in
