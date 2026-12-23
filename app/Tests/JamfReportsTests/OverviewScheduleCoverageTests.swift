@@ -51,6 +51,11 @@ final class OverviewScheduleCoverageTests: XCTestCase {
             hasRunnableSchedule(try records(cadence: "3× weekly · Mon 08:00"), profile: "ws"))
     }
 
+    func testAScheduleTheAppRefusesToRunDoesNotCount() throws {
+        XCTAssertFalse(
+            hasRunnableSchedule(try records(), profile: "ws", refusal: { _ in "refused" }))
+    }
+
     /// Jamf Pro Overview, Jamf School Overview and the health pass answer "is this workspace
     /// covered" from the same rule; a new caller has to use it too.
     func testEveryCoverageAnswerCountsRunnableSchedulesOnly() throws {

@@ -297,12 +297,12 @@ struct GlobalHealthBanner: View {
         let detail: String?
     }
 
-    /// The names of up to three schedules; a lone failing one also says why when its run recorded
-    /// a cause (a rotated secret is the fix the admin can make from anywhere in the app).
+    /// The names of up to three schedules; a lone failing one also says why: the reason it can
+    /// never run, else the cause its run recorded (a rotated secret is a fix the admin can make).
     nonisolated private static func automationDetail(_ issues: [AutomationHealthIssue]) -> String {
         if issues.count == 1, let issue = issues.first, issue.kind == .failing,
-           let cause = issue.lastRunCause {
-            return "\(issue.displayName) — \(cause.text(operation: L("Last run")))"
+           let why = issue.reason ?? issue.lastRunCause?.text(operation: L("Last run")) {
+            return "\(issue.displayName) — \(why)"
         }
         return issues.prefix(3).map(\.displayName).joined(separator: ", ")
     }
