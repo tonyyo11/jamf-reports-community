@@ -304,7 +304,7 @@ struct GlobalHealthBanner: View {
            let why = issue.reason ?? issue.lastRunCause?.text(operation: L("Last run")) {
             return "\(issue.displayName) — \(why)"
         }
-        return issues.prefix(3).map(\.displayName).joined(separator: ", ")
+        return Localization.joinedNarrow(issues.prefix(3).map(\.displayName))
     }
 
     /// One line summarising the worst thing currently wrong, plus a detail line
@@ -355,7 +355,7 @@ struct GlobalHealthBanner: View {
         }
         if !sharedConfig.isEmpty {
             let named = withOverflow(
-                sharedConfig.prefix(maxNamedKinds).joined(separator: ", "),
+                Localization.joinedNarrow(Array(sharedConfig.prefix(maxNamedKinds))),
                 extra: sharedConfig.count - min(sharedConfig.count, maxNamedKinds))
             return Headline(
                 icon: "lock.trianglebadge.exclamationmark",
@@ -456,7 +456,7 @@ struct GlobalHealthBanner: View {
         // collected yet, or a schedule that is off, overdue or failing.
         if !firstSightReview.isEmpty {
             let named = withOverflow(
-                firstSightReview.prefix(maxNamedKinds).joined(separator: ", "),
+                Localization.joinedNarrow(Array(firstSightReview.prefix(maxNamedKinds))),
                 extra: firstSightReview.count - min(firstSightReview.count, maxNamedKinds))
             return Headline(
                 icon: "list.bullet.clipboard",
@@ -506,7 +506,8 @@ struct GlobalHealthBanner: View {
     /// broken kinds must not push the banner into a wall of text.
     nonisolated private static func kindList(_ issues: [DataFreshnessIssue]) -> String {
         let named = issues.prefix(maxNamedKinds).map(\.snapshotKind)
-        return withOverflow(named.joined(separator: ", "), extra: issues.count - named.count)
+        return withOverflow(
+            Localization.joinedNarrow(Array(named)), extra: issues.count - named.count)
     }
 }
 

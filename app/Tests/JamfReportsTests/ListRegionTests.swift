@@ -26,6 +26,27 @@ final class ListRegionTests: XCTestCase {
         XCTAssertEqual(app.identifier, "fr")
     }
 
+    /// A list that "+2 more" or a dash follows: the language's separator, no "and" in English.
+    func testANarrowListTakesTheLanguagesSeparator() {
+        func joined(_ id: String) -> String {
+            Localization.joinedNarrow(["a", "b"], locale: Locale(identifier: id))
+        }
+        XCTAssertEqual(joined("en"), "a, b")
+        XCTAssertEqual(joined("ja"), "a、b")
+    }
+
+    func testTheReviewedScreenListsUseTheLanguagesSeparator() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        for file in ["Views/GenerateSheet.swift", "Views/ConfigScoringTab.swift",
+                     "Theme/GlobalHealthBanner.swift"] {
+            let text = try String(
+                contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
+            XCTAssertFalse(text.contains(#"joined(separator: ", ")"#), file)
+        }
+    }
+
     func testOtherLanguagesUseTheirOwnSeparatorAndLastWord() {
         XCTAssertEqual(StaleRule.orList(items, locale: Locale(identifier: "de")),
                        "check-in, inventory update oder contact")

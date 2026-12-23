@@ -395,6 +395,8 @@ versions in this repository map to git tags.
 - A patch failure's status date on the Patch screen is now the day in the Mac's time zone, written
   for its region; it was cut from the UTC time, so it could be a day off. VoiceOver reads the trend
   charts' days the same way.
+- Searching Devices now ignores accents, as the other searches do ("Rene" finds "René"), and more
+  lists on screen use the app language's own separator.
 - The Schedules list no longer shows an OK status for a schedule that has not run yet.
 - The free-space check before a backup and the "Latest" tile in Backups no longer count folders that are not finished backups. They and the clean-up of old scheduled backups no longer count one whose date is still to come.
 - A server whose certificate cannot be verified is now reported as one that could not be reached, not as a rejected sign-in, so it does not send you to change credentials that are fine.

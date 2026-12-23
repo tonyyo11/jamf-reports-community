@@ -163,6 +163,12 @@ enum Localization {
         items.formatted(.list(type: .or, width: .standard).locale(locale ?? languageLocale))
     }
 
+    /// Items side by side with the language's own separator, for a list that "+2 more" or a
+    /// dash follows. English reads "a, b", with no "and"; Japanese "a、b".
+    static func joinedNarrow(_ items: [String], locale: Locale? = nil) -> String {
+        items.formatted(.list(type: .and, width: .narrow).locale(locale ?? languageLocale))
+    }
+
     /// True while the sentence's language is English: the language whose hand-built lists
     /// ("A, B or C") already read right, and whose text a report shares.
     static func speaksEnglish(_ locale: Locale? = nil) -> Bool {
