@@ -9,7 +9,6 @@
 # stays green while the row keeps failing; a row that starts to pass is reported until it comes off.
 JT_KNOWN_RED=(
   B8 "a refused newest snapshot that is not over the size limit (a link, a folder) is named in the log and the report but raises no Needs attention item, because ReportEngine.reportSizeRefusals raises snapshotTooLarge only; the rollup lane"
-  F5 "a Protect-only workbook also gets Compliance Posture, Patch Velocity and OS Currency, which are Jamf Pro tabs; Cover is left out of the check because it lists the tabs written; the jamf-cli lane"
   B9 "the HTML report reads a computers file that holds null as no rows (HtmlReport+Inputs.swift rows(_:_:); unreadSources has no computers entry), ends 0 and says no computers snapshot; the rollup lane, layer 58 entry 4"
 )
 

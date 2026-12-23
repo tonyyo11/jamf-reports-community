@@ -27,6 +27,9 @@ struct CoreDashboard: Sendable {
     let optInKinds: Set<String>
     /// The Audit Summary adds the `audit-platform` rows (`AuditRows.includesPlatform`).
     let includesPlatformAudit: Bool
+    /// A confirmed Protect-only workspace: the plan is the Cover and the Protect tabs
+    /// (`protectOnlySheetIDs`), since every other tab reads Jamf Pro data the workspace has none of.
+    let protectOnly: Bool
     /// The generate run's one time, so the tabs of a workbook agree on days left.
     let now: Date
     /// Shared by the copies of this struct that `sheetPlan`'s closures hold.
@@ -64,12 +67,14 @@ struct CoreDashboard: Sendable {
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil,
         optInKinds: Set<String> = [],
         includesPlatformAudit: Bool = false,
+        protectOnly: Bool = false,
         now: Date = Date()
     ) {
         self.now = now
         self.onLine = onLine
         self.optInKinds = optInKinds
         self.includesPlatformAudit = includesPlatformAudit
+        self.protectOnly = protectOnly
         self.config = config
         self.dataDir = dataDir
         self.workbook = workbook
@@ -100,6 +105,7 @@ struct CoreDashboard: Sendable {
     /// range comment (e.g., "sheets 28–32"), and add a corresponding test in
     /// `SheetOrderTests.swift`.
     var sheetPlan: [(name: String, write: () throws -> Void)] {
+        if protectOnly { return [("Cover", writeCoverSheet)] + protectSheetPlan }
         let leading: [(name: String, write: () throws -> Void)] = [
             // --- Framing / exec-priority (sheets 1–8) ---
             ("Executive Summary", writeExecutiveSummary),
@@ -172,6 +178,13 @@ struct CoreDashboard: Sendable {
         "Protect Overview", "Protect Alerts", "Protect Computers",
         "Protect Plans", "Protect Settings", "Protect Threat Overview",
     ]
+
+    /// What a confirmed Protect-only workbook holds, in tab order.
+    static let protectOnlySheetIDs: [SheetID] = [
+        .cover, .protectOverview, .protectAlerts, .protectComputers, .protectPlans,
+        .protectSettings, .protectThreatOverview,
+    ]
+    static var protectOnlySheetNames: [String] { protectOnlySheetIDs.map(\.rawValue) }
 
     var protectSheetPlan: [(name: String, write: () throws -> Void)] {
         [
@@ -3768,8 +3781,8 @@ struct CoreDashboard: Sendable {
             ("Run ID", provenance?.runID ?? "—"),
             ("Tenant URL", provenance?.jamfTenantURL ?? "—"),
             ("Operator", provenance?.operatorUserHost ?? "—"),
-            ("Enrolled Devices", "see Fleet Overview sheet"),
         ]
+        if !protectOnly { metadataRows.append(("Enrolled Devices", "see Fleet Overview sheet")) }
         if let note = scopeNoteText { metadataRows.append(("Unmanaged Devices", note)) }
         ws.write("Field", row: row, col: 0, format: .header)
         ws.write("Value", row: row, col: 1, format: .header)
@@ -4270,6 +4283,9 @@ struct CoreDashboard: Sendable {
     /// The file is read whole through the logged reader, once per run: a tab that read it shares
     /// its bytes and its parse, and only a parse tells a cut-off file from a list.
     func damagedComputersFailure(alreadyNamed failures: [SheetFailure]) -> SheetFailure? {
+        // A Protect-only workbook has no tab that reads the computers list; a leftover one is not
+        // this run's data.
+        guard !protectOnly else { return nil }
         guard let error = computersListError() else { return nil }
         guard !failures.contains(where: { $0.error == SheetRegistry.failureText(error) })
         else { return nil }

@@ -135,6 +135,15 @@ struct ReportEngine: Sendable {
         // template order rather than plan order. Unknown SheetID values are skipped
         // with a warning — they are engine-team follow-ups, not fatal errors.
         BoundedFile.resetSizeRefusals()
+        // Read-only: a report never writes the pin. Without the Mac's confirmation of
+        // `profiles.protect` the workspace keeps the full workbook.
+        let protectOnly = EnvironmentProfiles.resolve(config: config, workspace: workspaceName)
+            .isConfirmedProtectOnly(workspace: workspaceName, persist: false)
+        // A Protect-only workbook ignores the template, as the Jamf School one does: every tab a
+        // template could name besides these reads Jamf Pro data.
+        let sheetTemplate: any ReportTemplate = protectOnly
+            ? CustomTemplate(includedSheets: CoreDashboard.protectOnlySheetIDs) : template
+        let chartsOn = config.charts?.isEnabled == true && !protectOnly
         let core = CoreDashboard(config: config, dataDir: dataDir, workbook: workbook,
                                  provenance: prov, aiNarrative: aiNarrative, onLine: onLine,
                                  optInKinds: SharedConfigPin.collectOptIn(
@@ -142,22 +151,22 @@ struct ReportEngine: Sendable {
                                      profile: workspaceName),
                                  includesPlatformAudit: AuditRows.includesPlatform(
                                      config: config, workspace: workspaceName),
-                                 now: now)
+                                 protectOnly: protectOnly, now: now)
         let registry = SheetRegistry(plan: core.sheetPlan)
-        for sheetID in template.includedSheets {
+        for sheetID in sheetTemplate.includedSheets {
             AppLogger.report.debug("sheet \(sheetID.rawValue, privacy: .public)")
         }
         // The EA results are read first so `sheets.only` is judged against every tab this
         // workbook can have.
-        let eaSheets = EASheets.load(
+        let eaSheets = protectOnly ? nil : EASheets.load(
             config: config, workbook: workbook, dataDir: dataDir, now: now, onLine: onLine)
         let sheets = Self.sheetSettings(
-            config, tabs: template.includedSheets.map(\.rawValue)
+            config, tabs: sheetTemplate.includedSheets.map(\.rawValue)
                 + (eaSheets?.sheetPlan.map(\.name) ?? [])
-                + (config.charts?.isEnabled == true ? [Self.chartsSheetName] : []),
+                + (chartsOn ? [Self.chartsSheetName] : []),
             onLine: onLine)
         let (writtenCore, sheetFailures, unimplementedSheets) =
-            registry.writeSelected(template: template, sheets: sheets, onLine: onLine)
+            registry.writeSelected(template: sheetTemplate, sheets: sheets, onLine: onLine)
         // Not a tab's verdict: a template with no tab that fails on the file still ends partial.
         let fileFailure = core.damagedComputersFailure(alreadyNamed: sheetFailures)
         if let fileFailure { SheetRegistry.emit(fileFailure, onLine: onLine) }
@@ -184,7 +193,7 @@ struct ReportEngine: Sendable {
         // 2.7.0, so PNGs always appeared, and absent config must keep doing that.
         // A Charts tab the lists drop is still rendered when its PNGs are saved.
         let savePNGs = config.charts?.savePng ?? true
-        if config.charts?.isEnabled == true, savePNGs || sheets.keeps(Self.chartsSheetName),
+        if chartsOn, savePNGs || sheets.keeps(Self.chartsSheetName),
            let summariesDir = resolvedSummariesDir(profile: workspaceName, onLine: onLine) {
             // The PNGs are written before the workbook creates its folder.
             let pngDir = savePNGs ? outputURL.deletingLastPathComponent() : nil
