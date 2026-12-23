@@ -450,6 +450,53 @@ final class RefusedSectionOmissionTests: XCTestCase {
         XCTAssertTrue(clean.isEmpty, "a folder with no audit is not an unread audit: \(clean)")
     }
 
+    /// A sections run over a computers file that holds `null` or is cut off raises the Needs
+    /// attention item and logs one warning naming the file, as the journey table's built binary
+    /// does; a sections or PDF run with nothing to refuse clears nothing the tabs run raised.
+    func testASectionsRunRaisesTheNotReadItemAndAnotherWithNothingToRefuseClearsNone() async throws {
+        let folder = data.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for text in ["null", #"[{"id": "#] {
+            BoundedFile.resetSizeRefusals()
+            try Data(text.utf8).write(to: folder.appendingPathComponent(
+                "computers_20261219T080000.json"))
+            let log = AttentionLog(profile: "omission-test", usesAppRecord: false)
+            let lines = Lines()
+            try await AttentionLog.$current.withValue(log) {
+                try await ReportEngine.generateHTML(
+                    config: ReportConfig(), dataDir: data,
+                    outputURL: root.appendingPathComponent("raised.html"),
+                    workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
+                    onLine: lines.add)
+            }
+            guard case .raised(let message)? = log.changes[.snapshotNotRead] else {
+                return XCTFail("\(text): \(log.changes)")
+            }
+            XCTAssertTrue(message.contains("computers"), message)
+            XCTAssertEqual(
+                lines.all.filter { $0.hasPrefix("[warn] the computers snapshot was not read") }.count,
+                1, "\(text): \(lines.all)")
+        }
+
+        try FileManager.default.removeItem(at: folder)
+        BoundedFile.resetSizeRefusals()
+        let log = AttentionLog(profile: "omission-test", usesAppRecord: false)
+        try await AttentionLog.$current.withValue(log) {
+            _ = try await ReportEngine.generateHTML(
+                config: ReportConfig(), dataDir: data,
+                outputURL: root.appendingPathComponent("clean.html"),
+                workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
+                onLine: { _ in })
+            _ = try await ReportEngine.generatePDF(
+                config: ReportConfig(), dataDir: data,
+                outputURL: root.appendingPathComponent("clean.pdf"),
+                workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
+                onLine: { _ in })
+        }
+        XCTAssertNil(log.changes[.snapshotNotRead], "\(log.changes)")
+        XCTAssertNil(log.changes[.snapshotTooLarge], "\(log.changes)")
+    }
+
     // MARK: - The readers that feed a section
 
     /// The release dates a report reads (days from release to patch) are the newest merged file;

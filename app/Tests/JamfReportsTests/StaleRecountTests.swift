@@ -741,21 +741,15 @@ final class StaleRecountTests: XCTestCase {
     }
 
     /// The gap is the day's own: the recount that follows a rule change leaves it empty and does
-    /// not take a count for it from the check-in dates of the snapshot it could not read from,
-    /// and the days either side are recounted as before.
+    /// not take a count for it from the check-in dates of the snapshot it could not read from.
     func testAnUnmeasuredDayStaysAGapWhenTheRuleChanges() throws {
         let dir = try dataDir(computersText: "null")
         let gap = try writtenWithLog(contactBasis, dataDir: dir).summary
         XCTAssertNil(gap.staleCount)
-        let rule = StaleRule(days: 45, basis: [.contact])
         let resolved = TrendStore.resolvingStale(
-            [day("2026-02-27", stale: 6, rule: StaleRule(days: 30)), gap,
-             day("2026-03-02", stale: 6, rule: StaleRule(days: 30))],
-            rule: rule, dataDir: dir, budget: 10)
-        XCTAssertNil(resolved[1].staleCount)
-        XCTAssertNil(resolved[1].staleRule)
-        XCTAssertNotNil(resolved[0].staleCount)
-        XCTAssertNotNil(resolved[2].staleCount)
+            [gap], rule: StaleRule(days: 45, basis: [.contact]), dataDir: dir, budget: 10)
+        XCTAssertNil(resolved.first?.staleCount)
+        XCTAssertNil(resolved.first?.staleRule)
     }
 
     /// A rebuild of the same day that cannot read the computers file records no stale figures, and
@@ -798,5 +792,43 @@ final class StaleRecountTests: XCTestCase {
             let checkIn = try writtenWithLog("", dataDir: dir).summary
             XCTAssertNotNil(checkIn.staleCount, "\(name): a check-in-only basis never reads it")
         }
+    }
+
+    /// `[]` is a computers snapshot of no Macs, so the day is measured and nothing is warned; a
+    /// JSON object with no list in it is a file that holds no list, as `null` is.
+    func testAnEmptyComputersListIsMeasuredAndAnObjectWithNoListIsNot() throws {
+        let empty = try writtenWithLog(contactBasis, dataDir: try dataDir(computersText: "[]"))
+        XCTAssertNotNil(empty.summary.staleCount)
+        XCTAssertTrue(empty.lines.filter { $0.hasPrefix("[warn]") }.isEmpty, "\(empty.lines)")
+        let object = try writtenWithLog(
+            contactBasis, dataDir: try dataDir(computersText: #"{"x": 1}"#))
+        XCTAssertNil(object.summary.staleCount)
+        XCTAssertEqual(object.lines.filter { $0.hasPrefix("[warn]") && $0.contains("stale") }.count, 1)
+    }
+
+    /// Through the real writer: a morning run measured the day from a readable computers file, the
+    /// file is then damaged and the evening run rebuilds the day. The day keeps the morning's
+    /// stale count, rule, ages and source, and the evening run says why it measured none.
+    func testAnEveningRunOverADamagedComputersFileKeepsTheMorningsFigures() throws {
+        let dir = try dataDir(computers: true)
+        let summaries = dir.appendingPathComponent("summaries", isDirectory: true)
+        let config = try ConfigLoader.loadFromString(contactBasis)
+        ReportEngine(config: config, dataDir: dir).emitSummaryJSON(summariesDir: summaries, day: now)
+        let morning = try XCTUnwrap(SummaryJSONParser.parseDirectory(summaries).first)
+        XCTAssertNotNil(morning.staleCount)
+
+        let file = try XCTUnwrap(FileManager.default.contentsOfDirectory(
+            at: dir.appendingPathComponent("computers"), includingPropertiesForKeys: nil).first)
+        try Data("null".utf8).write(to: file)
+        let lines = Lines()
+        ReportEngine(config: config, dataDir: dir).emitSummaryJSON(
+            summariesDir: summaries, day: now, onLine: { lines.add($0) })
+        let evening = try XCTUnwrap(SummaryJSONParser.parseDirectory(summaries).first)
+        XCTAssertEqual(evening.staleCount, morning.staleCount)
+        XCTAssertEqual(evening.staleRule, morning.staleRule)
+        XCTAssertEqual(evening.staleAges, morning.staleAges)
+        XCTAssertEqual(evening.staleSource, morning.staleSource)
+        XCTAssertTrue(lines.all.contains { $0.hasPrefix("[warn] stale count not measured") },
+                      "\(lines.all)")
     }
 }

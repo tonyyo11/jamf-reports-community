@@ -239,7 +239,7 @@ reads dates only `computers` has, with no `computers` snapshot, counts the check
 `isStale` helper uses it too. The daily summary takes that fallback only when there is no `computers`
 file: one that is there and holds no list (`null`, cut off), or that the app refuses to read (a link,
 an oversize file, an unusable folder: `snapshotWasRefused`), gives the day no stale count, ages, rule
-or source and one `[warn] stale count not recorded: ...` line, so Historical Trends shows a gap, not
+or source and one `[warn] stale count not measured: ...` line, so Historical Trends shows a gap, not
 a check-in-only figure under a basis that counts more (`buildSummaryFromCLI`; a same-day rebuild
 keeps an earlier run's count through `filling`). The score's Checked in factor and the workbook
 keep the fallback, with the check-in basis named beside their figure. A screen or report that words the rule reads the newest `computers` dates once
@@ -780,7 +780,10 @@ summary's kept-Mac rows), the Devices load and the match's record read (and its 
 which is not available, never empty), Stale Devices and the Overview's Recent Activity (each says
 the computers snapshot could not be read where it had said no inventory yet, from the one accessor
 `DeviceInventorySnapshot.computersUnreadable`, which the Management card and the Devices load read
-too; with a compliance report saved beside the file they still draw that report's Macs), the change
+too; with a compliance report saved beside the file they still draw that report's Macs, and the
+Management card says the file could not be read, since those Macs carry no management data), the
+HTML Devices headline and Needs attention (`HtmlReport.staleFigure` is nil when neither the day nor
+the snapshot gave a count, so no "0 Macs idle" is printed), the change
 log's Mac day,
 the HTML report's safety net and scope rows, the security score's inputs, the device scan's targets
 and the DDM count, the site scope check and the inventory CSV. What an admin is told: Device

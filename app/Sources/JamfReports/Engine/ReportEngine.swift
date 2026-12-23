@@ -1131,7 +1131,7 @@ struct ReportEngine: Sendable {
                 // A check-in-only count stored under that basis would be taken for the day's
                 // figure, so the day records none (a gap in Historical Trends, as for a
                 // device-compliance file never collected); `filling` keeps an earlier run's.
-                let msg = "[warn] stale count not recorded: stale_basis counts the inventory or "
+                let msg = "[warn] stale count not measured: stale_basis counts the inventory or "
                     + "contact date and the computers snapshot could not be read"
                 AppLogger.collect.warning("\(msg, privacy: .private)")
                 onLine?(.init(timestamp: Date(), level: .warn, text: msg))

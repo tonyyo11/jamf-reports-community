@@ -260,9 +260,26 @@ extension ReportEngine {
     private static func loadScanTargets(
         dataDir: URL, onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) -> [DeviceScanTarget]? {
-        guard let data = try? loadLatestSnapshotData(kind: "computers", dataDir: dataDir),
-              let found = DeviceScanPasses.scanTargets(from: data),
-              found.unsafe + found.targets.count > 0 else {
+        // A file that is there and cannot be read (refused, `null`, cut off) is not a snapshot
+        // that was never collected.
+        let unreadable = CLIBridge.LogLine(
+            timestamp: Date(), level: .warn,
+            text: "[warn] device scan: the computers snapshot could not be read")
+        let data: Data
+        do {
+            data = try loadLatestSnapshotData(kind: "computers", dataDir: dataDir)
+        } catch {
+            onLine(snapshotWasRefused(kind: "computers", error: error, dataDir: dataDir)
+                ? unreadable
+                : .init(timestamp: Date(), level: .info,
+                        text: "[skip] device scan: no computers snapshot"))
+            return nil
+        }
+        guard let found = DeviceScanPasses.scanTargets(from: data) else {
+            onLine(unreadable)
+            return nil
+        }
+        guard found.unsafe + found.targets.count > 0 else {
             onLine(.init(timestamp: Date(), level: .info,
                          text: "[skip] device scan: no computers snapshot"))
             return nil

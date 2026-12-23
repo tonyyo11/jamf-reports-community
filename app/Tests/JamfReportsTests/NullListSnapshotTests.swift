@@ -671,5 +671,11 @@ final class NullListComputersReadersTests: NullListSnapshotCase {
         let loaded = DeviceInventoryService.load(profile: profile, demoMode: false)
         XCTAssertFalse(loaded.devices.isEmpty, "the compliance report's Macs")
         XCTAssertNotNil(loaded.computersUnreadable)
+        let card = ManagementCard.load(
+            dataDir: dataDir, inventory: loaded, warningDays: 30, diskLevels: .defaults,
+            hasJamfPro: true)
+        XCTAssertEqual(
+            card?.inventoryNote, "Computers snapshot: could not be read",
+            "those Macs carry no management data, so the card must not look empty-handed by choice")
     }
 }

@@ -124,7 +124,7 @@ final class FleetScopeHtmlTests: XCTestCase {
         XCTAssertEqual(scoped.complianceRows.count, 26)
         XCTAssertEqual(scoped.totalDevices, 26)
         XCTAssertEqual(scoped.agentFleetDevices, 30, "agent coverage divides by every Mac")
-        XCTAssertEqual(HtmlReport.staleFigure(scoped).count, kept.staleCount)
+        XCTAssertEqual(HtmlReport.staleFigure(scoped)?.count, kept.staleCount)
         XCTAssertEqual(scoped.scopeRun?.macsLeftOut, 4)
     }
 
@@ -155,7 +155,7 @@ final class FleetScopeHtmlTests: XCTestCase {
     func testTheIncludesNoteCountsTheBinaryMissingMacsTheSummaryHolds() throws {
         _ = try summary(config: on)
         let (_, scoped) = try inputs(on)
-        XCTAssertEqual(HtmlReport.staleFigure(scoped).includingBinaryMissing, 1)
+        XCTAssertEqual(HtmlReport.staleFigure(scoped)?.includingBinaryMissing, 1)
         XCTAssertEqual(HtmlReport.binaryMissingNote(scoped),
                        "includes 1 without the Jamf binary, listed apart")
     }
