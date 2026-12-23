@@ -2210,7 +2210,10 @@ try await ReportEngine.inventoryCSV(
         var cause: RunFailureCause? {
             if exit == CLIBridge.exitCodeTimedOut { return .timedOut }
             if exit != 0 && keychainLocked { return .keychainLocked }
-            return exit == CLIBridge.exitCodeUnauthorized && outage ? .serverUnreachable : nil
+            // jamf-cli 1.40.0's `pro backup` exits 1 for a server it cannot reach; a partial
+            // export (exit 7) reached it.
+            let failed = exit != 0 && exit != CLIBridge.exitCodePartialFailure
+            return failed && outage ? .serverUnreachable : nil
         }
 
         /// The failure in words: the cause's, else the exit code's.

@@ -324,6 +324,18 @@ final class BackupRetryTests: XCTestCase {
         XCTAssertFalse(FailureCause.mentionsUnreachableServer(Captured.rejectedSignIn))
     }
 
+    /// 1.40.0's backup exits 1, not 3, for a server it cannot reach.
+    func testAnyFailedBackupWhoseTextSaysOutageRecordsTheOutage() {
+        func cause(_ exit: Int32, outage: Bool) -> RunFailureCause? {
+            CLIBridge.BackupRun(exit: exit, folder: nil, outage: outage).cause
+        }
+        XCTAssertEqual(cause(1, outage: true), .serverUnreachable)
+        XCTAssertEqual(cause(3, outage: true), .serverUnreachable)
+        XCTAssertNil(cause(7, outage: true), "a partial export reached the server")
+        XCTAssertNil(cause(0, outage: true))
+        XCTAssertNil(cause(1, outage: false))
+    }
+
     // MARK: - Whole runs, with a script in jamf-cli's place
 
     /// Runs `schedule` with jamf-cli replaced by a script that says `text` and exits `code`; for
