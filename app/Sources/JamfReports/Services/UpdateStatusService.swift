@@ -29,8 +29,9 @@ struct UpdateStatusService: Sendable {
         /// A failure scan file is on disk and could not be read or decoded.
         var scanFailuresUnreadable: Bool = false
         /// The `update-status` folder is a link, a plain file or cannot be listed, its newest entry
-        /// is a link, or its newest file does not read or decode: the summary was not read, and no
-        /// older file stands in for it.
+        /// is a link, or its newest file does not read or decode, or the data folder set in the
+        /// configuration was refused: the summary was not read, and no older file stands in for
+        /// it.
         var summaryUnreadable: Bool = false
         /// The file carried `plan_total`. Without it `planTotal` is 0 for want of a figure, and
         /// a screen must not read that 0 as "no plans".
@@ -109,8 +110,14 @@ struct UpdateStatusService: Sendable {
     /// Returns the newest snapshot for `profile`. Returns `.empty` when no
     /// snapshot exists — that's a normal state pre-first-collect.
     static func load(profile: String) -> Snapshot {
-        guard let dir = (try? WorkspacePaths.dataDir(for: profile)) else {
-            return .empty
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
+            // No workspace has collected nothing; a refused data folder is a read that did not
+            // happen, which the screen says apart from "never collected".
+            guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
+            var refused = Snapshot.empty
+            refused.summaryUnreadable = true
+            refused.scanFailuresUnreadable = true
+            return refused
         }
         return load(dataDir: dir)
     }

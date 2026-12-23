@@ -57,8 +57,9 @@ struct PatchStatusService: Sendable {
         var failuresUnreadable = false
 
         /// The `patch-status` folder is a link, a plain file or cannot be listed, its newest entry
-        /// is a link, or its newest file does not read or decode: the titles were not read, and no
-        /// older file stands in for them. Not "never collected", which is a folder not there.
+        /// is a link, or its newest file does not read or decode, or the data folder set in the
+        /// configuration was refused: the titles were not read, and no older file stands in for
+        /// them. Not "never collected", which is a folder not there.
         var summaryUnreadable = false
 
         /// Distinct failing devices per patch title; nil when no failure scan was read. A
@@ -119,8 +120,14 @@ struct PatchStatusService: Sendable {
     /// snapshot exists — that's a normal state pre-first-collect and the view
     /// should render a "Run Collect" prompt rather than an error.
     static func load(profile: String) -> Snapshot {
-        guard let dir = (try? WorkspacePaths.dataDir(for: profile)) else {
-            return .empty
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
+            // No workspace has collected nothing; a refused data folder is a read that did not
+            // happen, which the screen says apart from "never collected".
+            guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
+            var refused = Snapshot.empty
+            refused.summaryUnreadable = true
+            refused.failuresUnreadable = true
+            return refused
         }
         return load(dataDir: dir)
     }

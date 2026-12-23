@@ -108,20 +108,30 @@ final class RunActivityCallerScanTests: XCTestCase {
         XCTAssertEqual(try Self.calls(Self.hold, in: declaration), 0)
     }
 
-    /// The text of the first `runAndCapture(...)` call after `RunActivity.begin("label")`: the
-    /// call a hold of that name covers. Nil when there is no such begin or call.
-    static func callAfter(begin label: String, in source: String) -> String? {
-        guard let begin = source.range(of: "RunActivity.begin(\"\(label)\")"),
-              let call = source.range(
-                of: "runAndCapture(", range: begin.upperBound..<source.endIndex)
-        else { return nil }
-        var depth = 1
-        var end = call.upperBound
-        while end < source.endIndex, depth > 0 {
-            if source[end] == "(" { depth += 1 } else if source[end] == ")" { depth -= 1 }
-            end = source.index(after: end)
+    /// The text of every `runAndCapture(...)` call from `RunActivity.begin("label")` to the next
+    /// begin: the calls a hold of that name covers (the Health audit's request covers its platform
+    /// pass too). A mention in a comment is not a call. Empty when there is no such begin or call.
+    static func callsAfter(begin label: String, in source: String) -> [String] {
+        guard let begin = source.range(of: "RunActivity.begin(\"\(label)\")") else { return [] }
+        let stop = source.range(
+            of: "RunActivity.begin(", range: begin.upperBound..<source.endIndex)?.lowerBound
+            ?? source.endIndex
+        var calls: [String] = []
+        var from = begin.upperBound
+        while let call = source.range(of: "runAndCapture(", range: from..<stop) {
+            from = call.upperBound
+            let lineStart = source[..<call.lowerBound].lastIndex(of: "\n")
+                .map { source.index(after: $0) } ?? source.startIndex
+            if source[lineStart..<call.lowerBound].contains("//") { continue }
+            var depth = 1
+            var end = call.upperBound
+            while end < source.endIndex, depth > 0 {
+                if source[end] == "(" { depth += 1 } else if source[end] == ")" { depth -= 1 }
+                end = source.index(after: end)
+            }
+            calls.append(String(source[call.upperBound..<end]))
         }
-        return String(source[call.upperBound..<end])
+        return calls
     }
 
     /// The call's arguments name a limit: `timeout:` followed by a value, not `nil`, and not in a
@@ -144,12 +154,36 @@ final class RunActivityCallerScanTests: XCTestCase {
             of: "ReportEngine.collectKindTimeout", with: "nil")
         let commented = unbounded.replacingOccurrences(
             of: "arguments: args,", with: "arguments: args, // timeout: limit,")
-        let callOf = { (text: String) in Self.callAfter(begin: "A", in: text) }
-        XCTAssertEqual(callOf(bounded).map(Self.hasTimeout), true)
-        for text in [unbounded, nilLimit, commented] {
-            XCTAssertEqual(callOf(text).map(Self.hasTimeout), false, text)
+        let callOf = { (text: String) in
+            Self.callsAfter(begin: "A", in: text).map(Self.hasTimeout)
         }
-        XCTAssertNil(Self.callAfter(begin: "B", in: bounded))
+        XCTAssertEqual(callOf(bounded), [true])
+        for text in [unbounded, nilLimit, commented] {
+            XCTAssertEqual(callOf(text), [false], text)
+        }
+        XCTAssertEqual(Self.callsAfter(begin: "B", in: bounded), [])
+    }
+
+    /// One request can cover more than one call (the Health audit's platform pass), and every
+    /// call up to the next request needs its limit: the second one without it is caught, a
+    /// call after the next request belongs to that one, and a comment is not a call.
+    func testTheCallScanReadsEveryCallUpToTheNextBegin() {
+        let two = """
+            RunActivity.begin("A")
+            let first = try await runAndCapture(arguments: a, timeout: limit)
+            // runAndCapture( is the seam
+            let second = try? await runAndCapture(arguments: b, timeout: limit)
+            RunActivity.begin("B")
+            let other = try await runAndCapture(arguments: c)
+            """
+        let callOf = { (label: String, text: String) in
+            Self.callsAfter(begin: label, in: text).map(Self.hasTimeout)
+        }
+        XCTAssertEqual(callOf("A", two), [true, true])
+        XCTAssertEqual(callOf("B", two), [false])
+        let secondUnbounded = two.replacingOccurrences(
+            of: "arguments: b, timeout: limit", with: "arguments: b")
+        XCTAssertEqual(callOf("A", secondUnbounded), [true, false])
     }
 
     /// The reads that hold the Mac awake around one jamf-cli call (every `RunActivity.begin` in
@@ -165,9 +199,15 @@ final class RunActivityCallerScanTests: XCTestCase {
         let labels = named.filter { $0 != "Backup" }
         XCTAssertTrue(labels.contains("Health audit"), "the scan found no labels: broken")
         for label in labels {
-            let call = try XCTUnwrap(Self.callAfter(begin: label, in: source), label)
-            XCTAssertTrue(Self.hasTimeout(call), "\(label): its jamf-cli call has no timeout")
+            let calls = Self.callsAfter(begin: label, in: source)
+            XCTAssertFalse(calls.isEmpty, "\(label): no jamf-cli call after its request")
+            for call in calls {
+                XCTAssertTrue(Self.hasTimeout(call), "\(label): a jamf-cli call has no timeout")
+            }
         }
+        XCTAssertEqual(
+            Self.callsAfter(begin: "Health audit", in: source).count, 2,
+            "the audit and its platform pass: the scan reads both")
     }
 
     func testEveryCollectIsInsideAHoldThatAsksForAwake() throws {

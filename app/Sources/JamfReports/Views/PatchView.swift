@@ -191,12 +191,24 @@ struct PatchView: View {
             + (snapshot.failuresUnreadable ? [L("Failure scan could not be read")] : [])
     }
 
+    /// The empty card's title and message: a summary on disk that could not be read is not a
+    /// collect never run.
+    nonisolated static func emptyTitle(_ snapshot: PatchStatusService.Snapshot) -> String {
+        snapshot.summaryUnreadable ? L("Patch status could not be read") : L("No patch data yet")
+    }
+
+    nonisolated static func emptyMessage(_ snapshot: PatchStatusService.Snapshot) -> String {
+        snapshot.summaryUnreadable
+            ? L("The patch status summary could not be read, so there is nothing to show here. Collect again, or check that the data folder holds a readable file.")
+            : L("Collect data for this screen with the Collect now banner when it shows, or run this command.")
+    }
+
     private var emptyState: some View {
         Card(padding: 24) {
             EmptyStateView(
                 systemImage: "shippingbox",
-                title: L("No patch data yet"),
-                message: L("Collect data for this screen with the Collect now banner when it shows, or run this command."),
+                title: Self.emptyTitle(snapshot),
+                message: Self.emptyMessage(snapshot),
                 commands: [EmptyStateView.collectCommand(
                     profile: workspace.profile, kinds: ["patch-status"])],
                 primaryAction: workspace.collectEmptyAction(tiers: [.refresh])

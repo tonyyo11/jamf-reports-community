@@ -229,6 +229,61 @@ final class CoreDashboardSecurityTests: XCTestCase {
         XCTAssertThrowsError(try dash.writePatch())
     }
 
+    /// A newest file that is there and does not decode is a snapshot not read, not one never
+    /// collected: the skip line and the run's refusals say so. `null` still reads as no rows,
+    /// and a kind with no file says there is no snapshot.
+    func testATypedReadThatCannotDecodeIsRecordedAsNotRead() throws {
+        BoundedFile.resetSizeRefusals()
+        defer { BoundedFile.resetSizeRefusals() }
+        let dir = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try seedJSON("[{\"title\":", kind: "patch-status", in: dir)
+        try seedJSON("[{\"total\":", kind: "update-status", in: dir)
+        try seedJSON("[{\"device\":", kind: "ea-results", in: dir)
+        let dash = makeDashboard(dataDir: dir)
+        for (kind, write) in [
+            ("patch-status", { try dash.writePatch() }),
+            ("update-status", { try dash.writeUpdateStatus() }),
+            ("ea-results", { try dash.writeEACoverage() }),
+        ] as [(String, () throws -> Void)] {
+            XCTAssertThrowsError(try write(), kind) { error in
+                XCTAssertEqual(
+                    (error as? CoreDashboardError)?.skipReason,
+                    "the \(kind) snapshot was not read: not in the shape the report reads; "
+                        + "left out", kind)
+            }
+        }
+
+        BoundedFile.resetSizeRefusals()
+        let empty = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: empty) }
+        try seedJSON("null", kind: "patch-status", in: empty)
+        XCTAssertThrowsError(try makeDashboard(dataDir: empty).writePatch()) { error in
+            XCTAssertEqual(
+                (error as? CoreDashboardError)?.skipReason,
+                "No cached jamf-cli snapshot found for: patch-status")
+        }
+        XCTAssertEqual(BoundedFile.allOtherRefusals, [], "null is an empty list, not a refusal")
+        XCTAssertThrowsError(try makeDashboard(dataDir: try makeTempDir()).writeUpdateStatus()) {
+            XCTAssertEqual(
+                ($0 as? CoreDashboardError)?.skipReason,
+                "No cached jamf-cli snapshot found for: update-status")
+        }
+    }
+
+    /// The Executive Summary and the Cover read `patch-status` under both spellings; a file under
+    /// either that does not decode is refused under the kind's one name, not read as none.
+    func testThePatchReadOfTheCoverAndSummaryRecordsAFileThatCannotDecode() throws {
+        BoundedFile.resetSizeRefusals()
+        defer { BoundedFile.resetSizeRefusals() }
+        let dir = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try seedJSON("[{\"title\":", kind: "patch_status", in: dir)
+        XCTAssertNil(makeDashboard(dataDir: dir).loadLatestTyped(
+            names: ["patch-status", "patch_status"], as: [PatchStatusRow].self))
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["patch-status"])
+    }
+
     // MARK: - Reading a written sheet
 
     private static func text(_ value: CellValue) -> String {

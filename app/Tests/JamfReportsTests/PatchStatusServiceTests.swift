@@ -364,11 +364,28 @@ final class PatchStatusServiceTests: XCTestCase {
         XCTAssertTrue(summary.summaryUnreadable)
         XCTAssertFalse(summary.failuresUnreadable)
         XCTAssertEqual(PatchView.unreadableNotes(summary), ["Status summary could not be read"])
+        XCTAssertEqual(PatchView.emptyTitle(summary), "Patch status could not be read")
+        XCTAssertTrue(
+            PatchView.emptyMessage(summary).contains("could not be read"),
+            "not a collect never run")
+        // The card takes both from the helpers: the view itself is not rendered here.
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/PatchView.swift"),
+            encoding: .utf8)
+        for pinned in [#"title:\s*Self\.emptyTitle\(snapshot\)"#,
+                       #"message:\s*Self\.emptyMessage\(snapshot\)"#] {
+            XCTAssertNotNil(source.range(of: pinned, options: .regularExpression), pinned)
+        }
 
         try plant("patch-status", "[]")
         let empty = PatchStatusService.load(dataDir: dir)
         XCTAssertFalse(empty.summaryUnreadable, "a list with no titles is a report")
         XCTAssertEqual(PatchView.unreadableNotes(empty), [])
+        XCTAssertEqual(PatchView.emptyTitle(empty), "No patch data yet")
+        XCTAssertTrue(PatchView.emptyMessage(empty).hasPrefix("Collect data for this screen"))
 
         try plant("patch-device-failures", "not json")
         try FileManager.default.removeItem(at: dir.appendingPathComponent("patch-status"))

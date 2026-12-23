@@ -130981,6 +130981,46 @@
         }
       }
     },
+    "Patch status could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patch-Status konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer el estado de los parches"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’état des correctifs n’a pas pu être lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere lo stato delle patch"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッチの状況を読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o status de patch"
+          }
+        }
+      }
+    },
     "Patch title configurations" : {
       "localizations" : {
         "de" : {
@@ -168542,6 +168582,46 @@
         }
       }
     },
+    "The patch status summary could not be read, so there is nothing to show here. Collect again, or check that the data folder holds a readable file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Patch-Statuszusammenfassung konnte nicht gelesen werden, daher gibt es hier nichts anzuzeigen. Erfassen Sie erneut oder prüfen Sie, ob der Datenordner eine lesbare Datei enthält."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El resumen de estado de los parches no se pudo leer, así que no hay nada que mostrar aquí. Vuelva a recopilar o compruebe que la carpeta de datos contenga un archivo legible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le résumé de l’état des correctifs n’a pas pu être lu, il n’y a donc rien à afficher ici. Collectez de nouveau, ou vérifiez que le dossier de données contient un fichier lisible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere il riepilogo dello stato delle patch, quindi non c’è nulla da mostrare qui. Raccogliere di nuovo, oppure verificare che la cartella dei dati contenga un file leggibile."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パッチ状況のサマリーを読み取れなかったため、ここに表示できるものはありません。もう一度収集するか、データフォルダに読み取れるファイルがあることを確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o resumo de status de patch, então não há nada a mostrar aqui. Colete novamente ou verifique se a pasta de dados contém um arquivo legível."
+          }
+        }
+      }
+    },
     "The path %@ contains a link" : {
       "localizations" : {
         "de" : {
@@ -169590,6 +169670,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A varredura de falhas de atualizações não pôde ser lida, então o relatório foi gerado sem ela."
+          }
+        }
+      }
+    },
+    "The update status summary could not be read, so there is nothing to chart here. Collect again, or check that the data folder holds a readable file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zusammenfassung des Update-Status konnte nicht gelesen werden, daher gibt es hier nichts darzustellen. Erfassen Sie erneut oder prüfen Sie, ob der Datenordner eine lesbare Datei enthält."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El resumen del estado de las actualizaciones no se pudo leer, así que no hay nada que representar aquí. Vuelva a recopilar o compruebe que la carpeta de datos contenga un archivo legible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le résumé de l’état des mises à jour n’a pas pu être lu, il n’y a donc rien à représenter ici. Collectez de nouveau, ou vérifiez que le dossier de données contient un fichier lisible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere il riepilogo dello stato degli aggiornamenti, quindi non c’è nulla da mostrare nei grafici. Raccogliere di nuovo, oppure verificare che la cartella dei dati contenga un file leggibile."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデート状況のサマリーを読み取れなかったため、ここにグラフ表示できるものはありません。もう一度収集するか、データフォルダに読み取れるファイルがあることを確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o resumo de status de atualização, então não há nada a exibir nos gráficos aqui. Colete novamente ou verifique se a pasta de dados contém um arquivo legível."
           }
         }
       }
@@ -179225,6 +179345,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Planos de atualização acompanhados"
+          }
+        }
+      }
+    },
+    "Update status could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update-Status konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer el estado de las actualizaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’état des mises à jour n’a pas pu être lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere lo stato degli aggiornamenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデート状況を読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o status de atualização"
           }
         }
       }

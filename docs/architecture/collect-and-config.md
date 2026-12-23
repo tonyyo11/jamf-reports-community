@@ -928,7 +928,7 @@ since the launch sweep runs them unattended. Correction (2026-12-22): the group-
 (`CLIBridge.groupHygiene`) was listed here as unbounded by decision, which held while it held
 nothing. It now asks the Mac to stay awake as the audit does, so a hung call would have held it
 awake until the app quit; it takes `collectKindTimeout` too, and `RunActivityCallerScanTests`
-fails when a read that asks on its own has a jamf-cli call with no `timeout:`.
+fails when a read that asks on its own has a jamf-cli call with no `timeout:`, in any call from its request to the next one.
 
 **Source timing (3.0).** Data Sources can time up to five of the rows that run as a plain jamf-cli
 command (`CollectSourcesPlan.timeableSources`: `CLICommand.isTimeable` leaves out the Platform API

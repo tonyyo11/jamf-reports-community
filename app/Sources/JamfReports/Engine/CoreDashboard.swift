@@ -1280,7 +1280,7 @@ struct CoreDashboard: Sendable {
 
     func writeEACoverage() throws {
         let names = ["ea-results", "ea_results"]
-        guard let items = EAResultRow.decodeSnapshot(try loadLatestJSONData(names: names)).rows
+        guard let items = try loadEAResultRows(names: names)
         else { throw CoreDashboardError.noCachedData(names: names) }
         let ws = workbook.addSheet("EA Coverage")
         let ts = ISO8601Time.string(now)
@@ -3360,10 +3360,12 @@ struct CoreDashboard: Sendable {
         }
     }
 
-    /// Returns {osVersion: count} for macOS from the cached security report.
-    func macosOSCounts() -> [String: Int] {
+    /// Returns {osVersion: count} for macOS from the cached security report. nil when the report
+    /// is there and was refused or does not decode: the rows then show a dash, not 0 Macs on the
+    /// latest release (`mobileOSCounts` does the same).
+    func macosOSCounts() -> [String: Int]? {
         guard let items = loadLatestTyped(names: ["security"], as: [SecurityReportItem].self)
-        else { return [:] }
+        else { return BoundedFile.refusalSentence(forAnyOf: ["security"]) == nil ? [:] : nil }
         var counts: [String: Int] = [:]
         for item in items {
             if case .osVersion(let v) = item {
@@ -4167,26 +4169,44 @@ struct CoreDashboard: Sendable {
     //      established there.
 
     /// Locate the newest JSON snapshot for any of the given data-kind names and decode
-    /// it as `T`. Returns nil and logs a warning when the file is absent or malformed.
+    /// it as `T`. Returns nil when the file is absent, and when it is there and does not decode:
+    /// that is recorded as a refusal of the kind (a `[warn]` line, the skip line of the sheet
+    /// that asked, the report's list of what it left out), so no typed reader turns a damaged
+    /// file into "no snapshot".
     ///
     /// This is the typed successor to `loadLatestJSON(names:)`. Prefer this for all new
     /// sheet writers. Existing writers will be migrated incrementally via the recipe above.
     func loadLatestTyped<T: Decodable>(names: [String], as type: T.Type) -> T? {
-        let rawData: Data
+        let picked: (url: URL, data: Data)
         do {
-            rawData = try loadLatestJSONData(names: names)
+            picked = try latestSnapshot(names: names)
         } catch {
             // No cached snapshot — normal on first run or missing collect step; skip silently.
             return nil
         }
         do {
-            return try JSONDecoder().decode(type, from: ReportEngine.listBytes(rawData, kinds: names))
+            return try JSONDecoder().decode(
+                type, from: ReportEngine.listBytes(picked.data, kinds: names))
         } catch {
             AppLogger.report.warning(
                 "CoreDashboard: failed to decode \(names.first ?? "?") as \(String(describing: type)): \(error)"
             )
+            BoundedFile.noteOtherRefusal(
+                kind: Self.spelling(of: picked.url, in: names) ?? names.first ?? "?",
+                reason: "not in the shape the report reads")
             return nil
         }
+    }
+
+    /// The `ea-results` rows of the newest snapshot. nil when there is none, and when its file is
+    /// there and does not decode, which is recorded as a refusal as `loadLatestTyped` does.
+    private func loadEAResultRows(names: [String]) throws -> [EAResultRow]? {
+        let picked = try latestSnapshot(names: names)
+        if let rows = EAResultRow.decodeSnapshot(picked.data).rows { return rows }
+        BoundedFile.noteOtherRefusal(
+            kind: Self.spelling(of: picked.url, in: names) ?? names.first ?? "?",
+            reason: "not in the shape the report reads")
+        return nil
     }
 
     /// Returns the raw `Data` of the newest JSON snapshot matching any of the given names.
@@ -4586,9 +4606,7 @@ struct CoreDashboard: Sendable {
 
         // decodeSnapshot, like every other ea-results reader: an envelope or a
         // truncated snapshot still yields its rows instead of an empty sheet.
-        guard let eaData = try? loadLatestJSONData(names: ["ea-results"]),
-              let eaRows = EAResultRow.decodeSnapshot(eaData).rows,
-              !eaRows.isEmpty
+        guard let eaRows = try? loadEAResultRows(names: ["ea-results"]), !eaRows.isEmpty
         else {
             throw CoreDashboardError.noCachedData(names: ["ea-results"])
         }

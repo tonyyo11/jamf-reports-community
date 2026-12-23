@@ -39,6 +39,10 @@ final class RefusedSectionOmissionTests: XCTestCase {
     private func html(refusing kinds: [String], config: ReportConfig = ReportConfig()) async throws
         -> String {
         for kind in kinds { try refusedFolder(kind) }
+        return try await generate(config: config)
+    }
+
+    private func generate(config: ReportConfig = ReportConfig()) async throws -> String {
         let out = root.appendingPathComponent("refused.html")
         try await ReportEngine.generateHTML(
             config: config, dataDir: data, outputURL: out,
@@ -67,6 +71,36 @@ final class RefusedSectionOmissionTests: XCTestCase {
             let line = "\(section.title) — the \(kind) snapshot was not read: not a regular file"
             XCTAssertTrue(
                 report.contains(HtmlSectionFormatters.escapeHTML(line)), "\(section): \(kind)")
+        }
+    }
+
+    /// A `patch-status` file that is there and cut off, or a link carrying the newest name, is
+    /// named by the patch chart and the patch queue as not read, never "no patch-status
+    /// snapshot": the same rule as a refused file, through the shared row reader.
+    func testAPatchStatusFileThatCannotBeReadIsNamedByTheChartAndTheQueue() async throws {
+        let folder = data.appendingPathComponent("patch-status", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let older = folder.appendingPathComponent("patch-status_20261218T080000.json")
+        try Data(#"[{"title": "Safari", "compliance_pct": "90%", "on_other": 3}]"#.utf8)
+            .write(to: older)
+        let newest = folder.appendingPathComponent("patch-status_20261219T080000.json")
+        for (label, plant): (String, () throws -> Void) in [
+            ("cut off", { try Data("[{\"title\":".utf8).write(to: newest) }),
+            ("a link", {
+                try? FileManager.default.removeItem(at: newest)
+                try FileManager.default.createSymbolicLink(at: newest, withDestinationURL: older)
+            }),
+        ] {
+            BoundedFile.resetSizeRefusals()
+            try plant()
+            let report = try await generate()
+            for section in [SectionID.patchBar, .patchQueue] {
+                let prefix = "\(section.title) — the patch-status snapshot was not read: "
+                XCTAssertTrue(
+                    report.contains(HtmlSectionFormatters.escapeHTML(prefix)),
+                    "\(label): \(section)")
+            }
+            XCTAssertFalse(report.contains("no patch-status snapshot"), label)
         }
     }
 
