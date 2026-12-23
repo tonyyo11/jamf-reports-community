@@ -15,7 +15,7 @@ final class WorkspaceRootStoreTests: XCTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         suiteName = "jrc.rootstore.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
+        defaults = InMemoryDefaults(suiteName: suiteName)
         // Home-relative, NOT temporaryDirectory: the system temp dir resolves to
         // /private/var/folders, which isSensitiveAbsolutePath denies by design —
         // every validation here would come back .sensitiveLocation and prove
@@ -26,7 +26,6 @@ final class WorkspaceRootStoreTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        defaults.removePersistentDomain(forName: suiteName)
         try? FileManager.default.removeItem(at: scratch)
         try super.tearDownWithError()
     }
@@ -132,7 +131,9 @@ final class WorkspaceRootStoreTests: XCTestCase {
                 XCTAssertTrue($0.localizedDescription.contains("configuration profile"))
             }
         }
-        XCTAssertNil(defaults.string(forKey: WorkspaceRootStore.defaultsKey))
+        // The store the call was given: a second store built on the same suite name no longer
+        // shares its values, so asking `defaults` could not see a write through `forced`.
+        XCTAssertNil(forced.string(forKey: WorkspaceRootStore.defaultsKey))
         XCTAssertFalse(FileManager.default.fileExists(atPath: fresh.path))
     }
 
@@ -413,8 +414,9 @@ final class WorkspaceRootStoreTests: XCTestCase {
     }
 }
 
-/// Stands in for a configuration profile: `objectIsForced` is all `ManagedPreference` reads.
-final class ForcedDefaults: UserDefaults {
+/// Stands in for a configuration profile: `objectIsForced` is all `ManagedPreference` reads. Its
+/// values are held in memory like every test suite's.
+final class ForcedDefaults: InMemoryDefaults, @unchecked Sendable {
     private let forced: Set<String>
 
     init?(suiteName: String, forced: Set<String>) {
