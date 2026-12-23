@@ -135,6 +135,32 @@ final class LinkedWorkspacesRootCallSiteTests: XCTestCase {
         try assertTargetUntouched()
     }
 
+    /// The move makes `_merged` and sets its mode through the workspaces folder before it renames
+    /// anything, so a link there is refused first: no `_merged` where the link leads, the half
+    /// copy still where it was.
+    func testMovingHalfCopiedBackupsIsRefusedBeforeTheMergedFolderIsMade() throws {
+        let hidden = target.appendingPathComponent(
+            "\(profile)/backups/.scheduled-1.tmp-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: hidden, withIntermediateDirectories: true)
+        try "{}".write(
+            to: hidden.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
+        let later = Date().addingTimeInterval(2 * 3600)
+        let shown = try XCTUnwrap(HalfCopiedBackups.find(profile: profile, now: later))
+
+        XCTAssertThrowsError(
+            try HalfCopiedBackups.move(profile: profile, shown: shown, now: later)
+        ) { error in
+            guard case HalfCopiedBackups.MoveError.unavailable(let reason) = error else {
+                return XCTFail("expected unavailable, got \(error)")
+            }
+            XCTAssertTrue(reason.contains("workspaces folder"), reason)
+        }
+        XCTAssertEqual(try entries(in: target), [bare, profile].sorted(), "no _merged folder")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: hidden.path))
+        let mode = try FileManager.default.attributesOfItem(atPath: target.path)[.posixPermissions]
+        XCTAssertEqual(mode as? Int, 0o755, "the linked folder keeps its mode")
+    }
+
     func testTheCLIScaffoldIsRefusedForAWorkspaceUnderALinkedWorkspacesFolder() async throws {
         for name in [bare, profile] {
             let out = root.appendingPathComponent("\(name)/config.yaml").path

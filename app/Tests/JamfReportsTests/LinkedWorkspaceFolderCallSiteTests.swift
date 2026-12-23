@@ -116,6 +116,27 @@ final class LinkedWorkspaceFolderCallSiteTests: XCTestCase {
 
     /// The merge's benchmark copy reads the source's config.yaml, and the target's when the
     /// source lists some: a link at either workspace folder is refused, not read through.
+    func testMovingHalfCopiedBackupsRefusesALinkedWorkspaceFolder() throws {
+        _ = try linkedWorkspace(profile, to: elsewhere)
+        let hidden = elsewhere.appendingPathComponent(
+            "backups/.scheduled-1.tmp-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: hidden, withIntermediateDirectories: true)
+        try "{}".write(
+            to: hidden.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
+        let later = Date().addingTimeInterval(2 * 3600)
+        let shown = try XCTUnwrap(HalfCopiedBackups.find(profile: profile, now: later))
+
+        XCTAssertThrowsError(
+            try HalfCopiedBackups.move(profile: profile, shown: shown, now: later)
+        ) { error in
+            guard case HalfCopiedBackups.MoveError.unavailable = error else {
+                return XCTFail("expected unavailable, got \(error)")
+            }
+        }
+        XCTAssertEqual(try entries(in: root).filter { $0 == "_merged" }, [], "no _merged folder")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: hidden.path))
+    }
+
     func testTheBenchmarkCopyRefusesALinkedSourceFolder() throws {
         _ = try linkedWorkspace("merge-source", to: elsewhere)
         assertRefused { try WorkspaceMergeExecutor.copyBenchmarks("merge-source", "merge-target") }

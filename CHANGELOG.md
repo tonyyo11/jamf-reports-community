@@ -874,6 +874,7 @@ versions in this repository map to git tags.
 - A file the app keeps aside after a failed install now has a thousand names to choose from, not ten, so a run of failures in the same second can no longer leave one under a name the daily clean-up removes.
 - Stop treating a workspace as shared no longer lets the workspace read as having no pin while the stop runs. If this Mac's pin cannot be put back afterwards, every value stays held until you Confirm in Config Doctor, and the message now says so in the app's language.
 - Send test notification no longer posts to the old address when the URL you just typed could not be saved (for example because another Mac changed the notification settings); it stops and says so instead of reporting Delivered.
+- Moving half-copied backups into the merged folder is now refused, with a sentence saying why, when the workspaces folder is a link into shared storage or the workspace folder is a link inside a shared folder; nothing is created or changed first.
 
 ## [2.12.0] - 2026-11-23
 

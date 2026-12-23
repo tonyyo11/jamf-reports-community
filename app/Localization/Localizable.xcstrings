@@ -203348,6 +203348,46 @@
         }
       }
     },
+    "the workspaces folder is a link into shared storage, so nothing was moved; choose a real folder in Settings, under Workspace location" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "der Ordner der Arbeitsbereiche ist ein Link auf geteilten Speicher, daher wurde nichts verschoben; wählen Sie in den Einstellungen unter „Speicherort des Arbeitsbereichs“ einen echten Ordner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la carpeta de espacios de trabajo es un enlace a un almacenamiento compartido, así que no se movió nada; elija una carpeta real en Ajustes, en Ubicación del espacio de trabajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le dossier des espaces de travail est un lien vers un stockage partagé, donc rien n’a été déplacé ; choisissez un vrai dossier dans Réglages, sous Emplacement de l’espace de travail"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la cartella degli spazi di lavoro è un collegamento a un archivio condiviso, quindi nulla è stato spostato; scegliere una cartella reale in Impostazioni, sotto Posizione dello spazio di lavoro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースのフォルダは共有ストレージへのリンクのため、何も移動されませんでした。設定の「ワークスペースの場所」で実際のフォルダを選んでください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a pasta dos espaços de trabalho é um link para um armazenamento compartilhado, então nada foi movido; escolha uma pasta real em Ajustes, em Local do espaço de trabalho"
+          }
+        }
+      }
+    },
     "this Mac already pins this workspace; nothing was changed." : {
       "localizations" : {
         "de" : {
@@ -203624,6 +203664,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "a pasta de dados deste espaço de trabalho"
+          }
+        }
+      }
+    },
+    "this workspace's folder is a link inside a shared folder, so nothing was moved; replace the link with a real folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "der Ordner dieses Arbeitsbereichs ist ein Link in einem geteilten Ordner, daher wurde nichts verschoben; ersetzen Sie den Link durch einen echten Ordner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la carpeta de este espacio de trabajo es un enlace dentro de una carpeta compartida, así que no se movió nada; sustituya el enlace por una carpeta real"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le dossier de cet espace de travail est un lien situé dans un dossier partagé, donc rien n’a été déplacé ; remplacez le lien par un vrai dossier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la cartella di questo spazio di lavoro è un collegamento all’interno di una cartella condivisa, quindi nulla è stato spostato; sostituire il collegamento con una cartella reale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースのフォルダは共有フォルダ内のリンクのため、何も移動されませんでした。リンクを実際のフォルダに置き換えてください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a pasta deste espaço de trabalho é um link dentro de uma pasta compartilhada, então nada foi movido; substitua o link por uma pasta real"
           }
         }
       }

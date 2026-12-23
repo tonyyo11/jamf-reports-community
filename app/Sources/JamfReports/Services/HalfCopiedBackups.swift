@@ -104,9 +104,17 @@ enum HalfCopiedBackups {
         beforeEachMove: (URL) -> Void = { _ in }
     ) throws -> Moved {
         guard let id = WorkspaceID(profile),
+              let workspace = ProfileService.workspaceURL(for: profile),
               let backups = BackupMaintenance.backupsRoot(for: profile) else {
             throw MoveError.unavailable(L("this workspace has no backups folder"))
         }
+        // `mergedFolder` makes and re-modes a folder through the workspaces folder, which a peer
+        // can point into shared storage, as it can the workspace folder itself.
+        do {
+            try WorkspacePaths.rejectLinkedWorkspace(
+                workspace, root: ProfileService.workspacesRoot(),
+                operation: "moving half-copied backups")
+        } catch { throw MoveError.unavailable(reason(of: error)) }
         // Not "changed since shown": a folder that cannot be listed has not changed.
         guard AtomicInstall.stagedFolders(in: backups) != nil else {
             throw MoveError.unavailable(L("the backups folder could not be listed"))
@@ -200,6 +208,15 @@ enum HalfCopiedBackups {
     }
 
     private static func reason(of error: Error) -> String {
+        if let config = error as? ConfigService.ConfigError {
+            switch config {
+            case .linkedWorkspacesFolder:
+                return L("the workspaces folder is a link into shared storage, so nothing was moved; choose a real folder in Settings, under Workspace location")
+            case .symlinkDestination:
+                return L("this workspace's folder is a link inside a shared folder, so nothing was moved; replace the link with a real folder")
+            default: break
+            }
+        }
         if let posix = error as? POSIXError {
             switch posix.code {
             case .EEXIST: return L("a folder with that name is already in the merged folder")
