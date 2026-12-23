@@ -110,27 +110,30 @@ extension ReportEngine {
     /// workbook and the HTML report make) under the age rule `computers` is read by, which
     /// complete the Macs' dates and flags as on the card. None when the report was not collected
     /// or is past the limit; none, with a line in the run's log, when it is there and does not
-    /// read as a list. An empty newest list is the answer, not a reason to read an older one.
+    /// read as a list. An empty newest list is the answer, not a reason to read an older one. The
+    /// file's day comes with the rows, which a count of days in them is true on.
     private static func managementCompliance(
         dataDir: URL, landed: Set<String>, maxCacheAgeHours: Int, now: Date,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
-    ) -> [[String: Any]] {
-        guard let file = CoreDashboard.newestComplianceSnapshot(dataDir: dataDir) else { return [] }
+    ) -> (rows: [[String: Any]], date: Date?) {
+        guard let file = CoreDashboard.newestComplianceSnapshot(dataDir: dataDir) else {
+            return ([], nil)
+        }
         let kind = CoreDashboard.spelling(of: file, in: CoreDashboard.complianceKinds)
             ?? CoreDashboard.complianceKinds[0]
         guard (try? requireWithinCacheAge(
             file, kind: kind, maxCacheAgeHours: landed.contains(kind) ? 0 : maxCacheAgeHours,
             now: now)) != nil
-        else { return [] }
+        else { return ([], nil) }
         guard let rows = snapshotRows(
             BoundedFile.readNewestSnapshotLogged(
                 file, kind: CoreDashboard.complianceKinds, inside: dataDir),
             kinds: CoreDashboard.complianceKinds)
         else {
             ManagementReport.noteComplianceUnreadable(onLine: onLine)
-            return []
+            return ([], nil)
         }
-        return rows
+        return (rows, FileManager.snapshotDate(of: file, now: now))
     }
 
     /// One `ManagementHealth` over the newest `computers` snapshot and the section snapshots,
@@ -158,13 +161,14 @@ extension ReportEngine {
             dataDir: dataDir, landed: landed, maxCacheAgeHours: maxCacheAgeHours,
             now: now, onLine: onLine)
         guard let health = ManagementReport.health(
-            computers: rows, compliance: compliance, rule: thresholds.staleRule,
+            computers: rows, compliance: compliance.rows, complianceDate: compliance.date,
+            rule: thresholds.staleRule,
             warningDays: thresholds.resolvedCertWarningDays, now: now,
             sections: MacSectionFacts.load(dataDir: dataDir, now: now),
             diskLevels: thresholds.resolvedDiskLevels, onLine: onLine)
         else { return nil }
         var management = ManagementSummary(health: health)
-        management?.basis = ManagementSummary.basis(withCompliance: !compliance.isEmpty)
+        management?.basis = ManagementSummary.basis(withCompliance: !compliance.rows.isEmpty)
         let figures = health.figures
         let warning = figures[.bootVolumeWarning]?.count
         let critical = figures[.bootVolumeCritical]?.count

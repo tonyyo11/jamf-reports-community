@@ -82,8 +82,8 @@ final class ManagementReadersMergedTests: XCTestCase {
     func testTwoRowsWithEqualFactsAreOneMac() throws {
         let health = ManagementReport.health(
             computers: twiceWithEqualFacts + [mac(3, profile: 400, approved: true)],
-            compliance: [], rule: StaleRule(days: 30), warningDays: 90, now: Date(),
-            sections: .empty,
+            compliance: [], complianceDate: nil, rule: StaleRule(days: 30), warningDays: 90,
+            now: Date(), sections: .empty,
             diskLevels: .defaults, onLine: nil)
         XCTAssertEqual(health?.managedCount, 2)
         let expired = try figure(health, .profileExpired)
@@ -100,8 +100,9 @@ final class ManagementReadersMergedTests: XCTestCase {
             let rows = order.map { mac(1, profile: -5, approved: $0) }
                 + [mac(3, profile: 400, approved: true)]
             let health = ManagementReport.health(
-                computers: rows, compliance: [], rule: StaleRule(days: 30), warningDays: 90,
-                now: Date(), sections: .empty, diskLevels: .defaults, onLine: nil)
+                computers: rows, compliance: [], complianceDate: nil, rule: StaleRule(days: 30),
+                warningDays: 90, now: Date(), sections: .empty, diskLevels: .defaults,
+                onLine: nil)
             XCTAssertEqual(health?.managedCount, 2, "\(order)")
             let expired = try figure(health, .profileExpired)
             XCTAssertEqual(expired.count, 0, "\(order): the Mac's facts are not kept")
@@ -309,10 +310,38 @@ final class ManagementReadersMergedTests: XCTestCase {
         let later = Date().addingTimeInterval(40 * 86_400)
         let health = ManagementReport.health(
             computers: [mac(1, profile: 60, approved: true)], compliance: [],
-            rule: StaleRule(days: 30),
+            complianceDate: nil, rule: StaleRule(days: 30),
             warningDays: 90, now: later, sections: .empty, diskLevels: .defaults, onLine: nil)
         XCTAssertEqual(try figure(health, .profileExpiringStale).count, 1)
         XCTAssertEqual(try figure(health, .profileExpiringCheckingIn).count, 0)
+    }
+
+    /// A Mac the `computers` row last saw 40 days ago and the newest `device-compliance` row says
+    /// checked in 3 days ago (a count, true on that snapshot's day): the merge keeps the later
+    /// check-in, so its expiring profile is under "still checking in" in the workbook and in the
+    /// HTML report. The workbook passes the snapshot's day, as the report does, so the count is
+    /// not left with no time and passed over for the older dated one.
+    func testTheWorkbookDatesTheComplianceCountAsTheReportDoes() throws {
+        var row = mac(1, profile: 60, approved: true)
+        var general = row["general"] as? [String: Any] ?? [:]
+        general["lastCheckIn"] = iso(days: -40)
+        general["reportDate"] = iso(days: -40)
+        row["general"] = general
+        var counted = complianceRow(1, managed: true)
+        counted["days_since_contact"] = 3
+        let rows = [row, mac(2, profile: 400, approved: true)]
+
+        let all = try sheet(try dataDir(rows, compliance: [counted]))
+        func workbook(_ title: String) -> String? {
+            all.first { $0[0] == title }?[1]
+        }
+        let pair = try inputs(try dataDir(rows, compliance: [counted], folder: "jamf-cli-data"))
+        XCTAssertEqual(try figure(pair.1.management, .profileExpiringCheckingIn).count, 1,
+                       "the HTML report")
+        XCTAssertEqual(try figure(pair.1.management, .profileExpiringStale).count, 0,
+                       "the HTML report")
+        XCTAssertEqual(workbook("MDM profile expiring, still checking in"), "1", "the workbook")
+        XCTAssertEqual(workbook("MDM profile expiring, also stale"), "0", "the workbook")
     }
 
     /// Two Macs on one serial and a row that fits both: a serial held by two Jamf records and a
@@ -898,8 +927,8 @@ final class ManagementReadersMergedTests: XCTestCase {
             rule: StaleRule(days: 30), warningDays: 90, now: now, sections: .empty,
             diskLevels: .defaults)
         let reader = try XCTUnwrap(ManagementReport.health(
-            computers: rows, compliance: [], rule: StaleRule(days: 30), warningDays: 90, now: now,
-            sections: .empty, diskLevels: .defaults, onLine: nil))
+            computers: rows, compliance: [], complianceDate: nil, rule: StaleRule(days: 30),
+            warningDays: 90, now: now, sections: .empty, diskLevels: .defaults, onLine: nil))
         XCTAssertEqual(ManagementSummary(health: reader), ManagementSummary(health: card))
         XCTAssertEqual(reader.managedCount, card.managedCount)
     }

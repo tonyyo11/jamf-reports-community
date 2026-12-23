@@ -18,7 +18,8 @@ extension CoreDashboard {
             computers = try loadManagementComputers(names, unreadable: &unreadable)
             health = ManagementReport.health(
                 computers: computers, compliance: managementCompliance(),
-                rule: config.staleRule, warningDays: warningDays, now: now,
+                complianceDate: managementComplianceDate(), rule: config.staleRule,
+                warningDays: warningDays, now: now,
                 serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
                 sections: MacSectionFacts.load(dataDir: dataDir, now: now),
                 diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults, onLine: onLine)
