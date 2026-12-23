@@ -396,8 +396,13 @@ extension WorkspaceStore {
         },
         log: (String) -> Void = { LegacyResidueCleanup.Dependencies.live.log($0) }
     ) {
-        guard let result = ScheduleImport.runIfNeeded(installed: installed),
-              !result.managedLabels.isEmpty else { return }
+        guard let result = ScheduleImport.runIfNeeded(installed: installed) else { return }
+        // No screen says it at launch, so the log an operator can open names the copy.
+        if let copy = result.invalidStoreCopy {
+            log("[warn] import of pre-2.8 schedules: schedules.json was not valid schedule data; "
+                + "it was kept as \(copy.lastPathComponent) and a new list was started")
+        }
+        guard !result.managedLabels.isEmpty else { return }
         let removal = remove(result.managedLabels)
         let notify = removal.notifyLabels.isEmpty ? ""
             : "; --notify webhook not carried over for "

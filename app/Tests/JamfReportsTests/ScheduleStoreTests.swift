@@ -1,3 +1,4 @@
+import os
 import Synchronization
 import XCTest
 @testable import JamfReports
@@ -355,7 +356,37 @@ final class ScheduleStoreTests: XCTestCase {
 
         XCTAssertTrue(copy.lastPathComponent.hasSuffix("-2"), copy.lastPathComponent)
         XCTAssertEqual(try Data(contentsOf: copy), Data("not json".utf8))
-        XCTAssertEqual(try brokenCopies(in: dir).count, 3, "the earlier copies are untouched")
+        let copies = try brokenCopies(in: dir)
+        XCTAssertEqual(copies.count, 3)
+        for earlier in copies where earlier != copy.lastPathComponent {
+            XCTAssertEqual(try Data(contentsOf: dir.appendingPathComponent(earlier)),
+                           Data("older copy".utf8), "an earlier copy is untouched")
+        }
+    }
+
+    /// Two writers judged the same invalid file: the second saves after the first made its
+    /// copy and before the first wrote. Each keeps a copy of its own, and each copy it names
+    /// is there.
+    func testTwoWritersOnOneInvalidFileEachKeepTheirOwnCopy() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        try Data("not json".utf8).write(to: url)
+        let record = try XCTUnwrap(ScheduleRecord(schedule: sample()))
+        let inner = OSAllocatedUnfairLock<URL?>(initialState: nil)
+        let outer = ScheduleStore(url: url, writeData: { data, url in
+            let copy = try ScheduleStore(url: url).upsert(record)
+            inner.withLock { $0 = copy }
+            try ScheduleStore.writeAtomically(data, to: url)
+        })
+
+        let first = try XCTUnwrap(outer.upsert(record))
+        let second = try XCTUnwrap(inner.withLock { $0 })
+
+        XCTAssertNotEqual(first.lastPathComponent, second.lastPathComponent)
+        for copy in [first, second] {
+            XCTAssertEqual(try Data(contentsOf: copy), Data("not json".utf8))
+        }
+        XCTAssertEqual(try brokenCopies(in: dir).count, 2)
     }
 
     /// The list is written when the permissions step runs: a failure there is logged and the

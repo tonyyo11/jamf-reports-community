@@ -21,6 +21,8 @@ enum ScheduleImport {
         /// How many of `imported` this run put in the store: none when the store could not be
         /// read, and not one the store already had.
         var written = 0
+        /// The copy of a store that was not valid schedule data, made by the first write.
+        var invalidStoreCopy: URL?
     }
 
     static func plan(installed: [Schedule], unparseable: [String]) -> Result {
@@ -87,9 +89,7 @@ enum ScheduleImport {
         var failed = existing == nil
         for record in result.imported where existing?.contains(record.label) == false {
             do {
-                // A copy of an invalid file made by the first write is logged there; an import at
-                // launch has no screen to say it.
-                _ = try store.upsert(record)
+                if let copy = try store.upsert(record) { result.invalidStoreCopy = copy }
                 result.written += 1
             } catch {
                 failed = true
