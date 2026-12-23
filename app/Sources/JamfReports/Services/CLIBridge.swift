@@ -2447,11 +2447,12 @@ try await ReportEngine.inventoryCSV(
         // On storage other Macs reach, the operator decides whether Jamf Pro is backed up here.
         // A Jamf School workspace has no Jamf Pro part to decide about.
         let noJamfPro = jamfProProfile == nil
-        let proSkip = noJamfPro
-            ? ProSkip(reason: BackupProductResult.noJamfProReason, isPartial: false)
+        let decision = noJamfPro
+            ? ProDecision(skip: ProSkip(reason: BackupProductResult.noJamfProReason, isPartial: false))
             : await decideProBackup(
                 profile: profile, workspace: workspace, backupsRoot: backupsRoot,
                 isScheduled: trimmedLabel?.hasPrefix("scheduled-") == true, onLine: onLine)
+        let proSkip = decision.skip
         let proSkipped = proSkip != nil
         // Only the Jamf Pro part is sized: a run that leaves it out writes little or nothing.
         let (shortfall, isMeasured) = proSkipped ? (nil, true) : await Task.detached {
@@ -2464,6 +2465,9 @@ try await ReportEngine.inventoryCSV(
                              + "read; the backup runs without that check"))
         }
         if let shortfall {
+            await giveBackGraceRun(
+                decision, staging: validatedTemp, profile: profile, backupsRoot: backupsRoot,
+                onLine: onLine)
             discardStaging(validatedTemp, onLine: onLine)
             let error = CLIBridgeError.notEnoughSpace(free: shortfall.free, need: shortfall.need)
             onLine(.init(timestamp: Date(), level: .fail,
@@ -2487,6 +2491,9 @@ try await ReportEngine.inventoryCSV(
                 )
             } catch {
                 // Partial configuration must not stay: shared storage never sweeps staging.
+                await giveBackGraceRun(
+                    decision, staging: validatedTemp, profile: profile, backupsRoot: backupsRoot,
+                    onLine: onLine)
                 discardStaging(validatedTemp, onLine: onLine)
                 throw error
             }
@@ -2517,6 +2524,9 @@ try await ReportEngine.inventoryCSV(
                              BackupRun(exit: exit, folder: nil, keychainLocked: keychainLocked,
                              outage: outage, refusedSignIn: refusedSignIn)
                                  .failureText(operation: "Backup") }))
+            await giveBackGraceRun(
+                decision, staging: validatedTemp, profile: profile, backupsRoot: backupsRoot,
+                onLine: onLine)
             // The unfinished Jamf Pro files are never kept; an empty staging folder lets
             // Protect still back up below. Not intermediate, so a name planted after the
             // removal fails the create and goes to the discard below.
@@ -2747,6 +2757,51 @@ try await ReportEngine.inventoryCSV(
         let isPartial: Bool
     }
 
+    struct ProDecision: Sendable {
+        var skip: ProSkip?
+        /// A run counted against the few that go on while nobody has chosen (`ProBackupGrace`).
+        var usedGrace = false
+    }
+
+    /// The run is counted before jamf-cli starts, since it exports straight into the shared
+    /// folder: a run that is killed, or whose files another Mac's sync already took, has used its
+    /// turn. Only one that wrote no file there gets it back. Asked before `staging` is removed.
+    private func giveBackGraceRun(
+        _ decision: ProDecision, staging: URL, profile: String, backupsRoot: URL,
+        onLine: @Sendable (LogLine) -> Void
+    ) async {
+        guard decision.usedGrace, Self.holdsNoFile(staging) else { return }
+        do { try ProBackupGrace.giveBack(profile: profile) } catch {
+            onLine(.init(timestamp: Date(), level: .warn,
+                         text: "[warn] this run wrote no backup but still counts: "
+                             + LogRedactor.redact(error.englishDescription)))
+            return
+        }
+        // Asked again: a choice made while the run went on ends the count for good.
+        let (plan, _, _) = await Task.detached(priority: .userInitiated) {
+            Self.proBackupPlan(profile: profile, backupsRoot: backupsRoot)
+        }.value
+        guard case .runWhileAsking(let place, let runsLeft) = plan else { return }
+        let message = ProBackup.choiceNeededMessage(place: place, runsLeft: runsLeft)
+        onLine(.init(timestamp: Date(), level: .info,
+                     text: "[info] this run wrote no Jamf Pro file, so it does not count: \(message)"))
+        AttentionLog.raise(.proBackupChoiceNeeded, message)
+    }
+
+    /// False also when the folder is gone or cannot be listed to the end.
+    private nonisolated static func holdsNoFile(_ folder: URL) -> Bool {
+        var readsWhole = true
+        guard FileManager.default.fileExists(atPath: folder.path),
+              let entries = FileManager.default.enumerator(
+            at: folder, includingPropertiesForKeys: [.isDirectoryKey],
+            errorHandler: { _, _ in readsWhole = false; return false }) else { return false }
+        for case let entry as URL in entries
+        where (try? entry.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true {
+            return false
+        }
+        return readsWhole
+    }
+
     /// Decides whether this backup includes Jamf Pro (`ProBackup.plan`), logs what that means
     /// and keeps the Needs-attention item in step. Returns the skip when it is skipped. A skip
     /// is never a failure (no `[error]`); it is Partial only when nobody has decided yet, the
@@ -2782,7 +2837,7 @@ try await ReportEngine.inventoryCSV(
     private func decideProBackup(
         profile: String, workspace: URL, backupsRoot: URL, isScheduled: Bool,
         onLine: @Sendable (LogLine) -> Void
-    ) async -> ProSkip? {
+    ) async -> ProDecision {
         // config.yaml, the sync-provider walk, the pin and the backup manifests are file work,
         // so they run off the main actor; the log lines and attention items stay in this task.
         let (plan, place, decodeFailure) = await Task.detached(priority: .userInitiated) {
@@ -2790,7 +2845,7 @@ try await ReportEngine.inventoryCSV(
         }.value
         func skip(
             _ reason: String, _ kind: ProBackup.SkipKind, place: String, detail: String? = nil
-        ) -> ProSkip {
+        ) -> ProDecision {
             let full = reason + (detail.map { ": \($0)" } ?? "")
             onLine(.init(timestamp: Date(), level: .warn, text: ProBackup.skipLine(reason: full)))
             if kind.makesRunPartial {
@@ -2807,12 +2862,12 @@ try await ReportEngine.inventoryCSV(
             case .declined, .awaitingConfirmation:
                 AttentionLog.clear(.proBackupChoiceNeeded)
             }
-            return ProSkip(reason: reason, isPartial: kind.makesRunPartial)
+            return ProDecision(skip: ProSkip(reason: reason, isPartial: kind.makesRunPartial))
         }
         switch plan {
         case .run:
             AttentionLog.clear(.proBackupChoiceNeeded)
-            return nil
+            return ProDecision()
         case .runOnSyncedStorage(let place):
             AttentionLog.clear(.proBackupChoiceNeeded)
             onLine(.init(timestamp: Date(), level: .info,
@@ -2820,7 +2875,7 @@ try await ReportEngine.inventoryCSV(
                              + "\(place), and "
                              + "\(SharedConfigPin.Key.proBackupOnSyncedStorage.rawValue) allows "
                              + "it on this Mac"))
-            return nil
+            return ProDecision()
         case .skip(let reason, let kind):
             return skip(reason, kind, place: place ?? "on synced storage", detail: decodeFailure)
         case .runWhileAsking(let place, let runsLeft):
@@ -2843,7 +2898,7 @@ try await ReportEngine.inventoryCSV(
             let message = ProBackup.choiceNeededMessage(place: place, runsLeft: left)
             onLine(.init(timestamp: Date(), level: .warn, text: "[warn] \(message)"))
             AttentionLog.raise(.proBackupChoiceNeeded, message)
-            return nil
+            return ProDecision(usedGrace: isScheduled)
         }
     }
 

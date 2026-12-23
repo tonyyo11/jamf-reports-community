@@ -217,6 +217,92 @@ final class ProBackupTests: XCTestCase {
         XCTAssertEqual(folders.count, 4, "the history folder and the three grace runs: \(folders)")
     }
 
+    /// While nobody has chosen, a run that puts nothing on the shared storage uses none of the few
+    /// runs left: one refused for room, and one that ends with no file written. One that wrote a
+    /// file used its turn, kept or not, since another Mac's sync may have taken it.
+    func test_backup_onlyARunThatWroteToTheStorageUsesAGraceRun() async throws {
+        let all = BackupMaintenance.graceRunsBeforeAsking
+        func asks(_ left: Int, _ changes: [AttentionCode: AttentionChange], _ why: String) {
+            guard case .raised(let message)? = changes[.proBackupChoiceNeeded]
+            else { return XCTFail("\(why): \(changes)") }
+            XCTAssertTrue(message.contains("\(left) scheduled backup"), "\(why): \(message)")
+        }
+        let ctx = try makeContext(config: shared)
+        try addHistory(ctx, "20260101T010101")
+        for _ in 0...all {
+            let log = AttentionLog(profile: ctx.profile, usesAppRecord: false)
+            do {
+                _ = try await AttentionLog.$current.withValue(log) {
+                    try await CLIBridge().backupRun(
+                        profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub,
+                        freeSpace: { _ in 1_000 }) { _ in }
+                }
+                XCTFail("the backup ran")
+            } catch {
+                guard case .notEnoughSpace? = error as? CLIBridgeError
+                else { return XCTFail("\(error)") }
+            }
+            asks(all, log.changes, "refused for room")
+        }
+        XCTAssertEqual(ProBackupGrace.used(profile: ctx.profile), 0)
+        XCTAssertEqual(try ctx.calls().count, 0)
+        let kept = try await backup(ctx, label: "scheduled-t")
+        XCTAssertEqual(kept.exit, 0)
+        XCTAssertEqual(ProBackupGrace.used(profile: ctx.profile), 1)
+
+        for wrote in [false, true] {
+            let failing = try makeContext(
+                config: shared, proError: "connection refused", writesBeforeProError: wrote)
+            try addHistory(failing, "20260101T010101")
+            let failed = try await backup(failing, label: "scheduled-t")
+            XCTAssertNotEqual(failed.exit, 0)
+            XCTAssertEqual(ProBackupGrace.used(profile: failing.profile), wrote ? 1 : 0)
+            asks(wrote ? all - 1 : all, failed.changes, "wrote a file: \(wrote)")
+            XCTAssertEqual(
+                failed.lines.contains { $0.contains("does not count") }, !wrote, "\(failed.lines)")
+        }
+    }
+
+    /// A run stopped part way has used its turn: jamf-cli had already written into the shared
+    /// folder. The time limit stops it here, as a quit or a lost lock would.
+    func test_backup_aRunStoppedAfterItWroteAFileUsesItsGraceRun() async throws {
+        let ctx = try makeContext(
+            config: shared, proError: "stopped", writesBeforeProError: true, hangs: true)
+        try addHistory(ctx, "20260101T010101")
+        let ran = try await CLIBridge().backupRun(
+            profile: ctx.profile, label: "scheduled-t", timeout: 5, _testExecutable: ctx.stub
+        ) { _ in }
+        XCTAssertEqual(ran.exit, CLIBridge.exitCodeTimedOut)
+        XCTAssertNil(ran.folder)
+        XCTAssertEqual(try ctx.calls().count, 1)
+        XCTAssertEqual(ProBackupGrace.used(profile: ctx.profile), 1)
+    }
+
+    /// A person chose while the run went on: giving its turn back must not open the question again.
+    func test_backup_aChoiceMadeDuringARunThatWroteNothingEndsTheCount() async throws {
+        let ctx = try makeContext(config: shared)
+        try addHistory(ctx, "20260101T010101")
+        let config = ctx.workspace.appendingPathComponent("config.yaml")
+        let chosen = shared + "backup:\n  pro_on_synced_storage: false\n"
+        let log = AttentionLog(profile: ctx.profile, usesAppRecord: false)
+        do {
+            _ = try await AttentionLog.$current.withValue(log) {
+                try await CLIBridge().backupRun(
+                    profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub,
+                    freeSpace: { _ in
+                        try? chosen.write(to: config, atomically: true, encoding: .utf8)
+                        return 1_000
+                    }) { _ in }
+            }
+            XCTFail("the backup ran")
+        } catch {
+            guard case .notEnoughSpace? = error as? CLIBridgeError
+            else { return XCTFail("\(error)") }
+        }
+        XCTAssertEqual(
+            ProBackupGrace.used(profile: ctx.profile), BackupMaintenance.graceRunsBeforeAsking)
+    }
+
     /// What `backup` exits with on shared storage: 7 while nobody has chosen whether Jamf Pro may
     /// be kept there (at once for a new workspace, after the grace runs for one that was backed
     /// up before), 0 during the grace runs and once the answer is no.
@@ -1198,7 +1284,8 @@ final class ProBackupTests: XCTestCase {
 
     private func makeContext(
         config: String?, protectPartial: Bool = false, protectFailuresOnly: Bool = false,
-        proError: String? = nil
+        proError: String? = nil, writesBeforeProError: Bool = false,
+        hangs: Bool = false
     ) throws -> Context {
         let root = try tempDir()
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
@@ -1229,6 +1316,8 @@ final class ProBackupTests: XCTestCase {
         \(protectPartial ? "echo 'plans: boom' > \"$out/_failures.yaml\"; exit 7" : "")
         ;;
         *)
+        \(writesBeforeProError ? "echo '{}' > \"$out/computers.json\"" : "")
+        \(hangs ? "exec sleep 60" : "")
         \(proError.map { "echo '\($0)' >&2; exit 1" }
             ?? "echo '{\"a\":1}' > \"$out/computers.json\"")
         ;;
