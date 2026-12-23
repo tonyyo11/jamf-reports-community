@@ -68,28 +68,47 @@ final class UnreadFileDatesTests: XCTestCase {
         XCTAssertEqual(sources.first { $0.kind == kind }?.date, try date(read))
     }
 
+    /// The Audit screen's loader drops a file it cannot read, so the screen asks the folder.
+    func testAKindWithAFileNotReadStillHoldsASnapshot() throws {
+        let folder = dir.appendingPathComponent("audit", isDirectory: true)
+        XCTAssertFalse(FileManager.holdsSnapshot(in: folder), "no folder")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        XCTAssertFalse(FileManager.holdsSnapshot(in: folder), "empty folder")
+        let cut = try file("audit", old, "{")
+        XCTAssertTrue(FileManager.holdsSnapshot(in: folder), "cut off")
+        try FileManager.default.removeItem(at: cut)
+        try FileManager.default.createSymbolicLink(
+            at: cut, withDestinationURL: dir.appendingPathComponent("elsewhere.json"))
+        XCTAssertTrue(FileManager.holdsSnapshot(in: folder), "a link")
+    }
+
     /// The Protect-only report builds its own source list.
     func testAProtectOnlyReportListsNoSourceItDidNotRead() throws {
         let config = try ConfigLoader.loadFromString("profiles:\n  protect: lab\n")
         let workspace = try WorkspaceID(validating: "lab")
         let kinds = ["protect-computers", "protect-alerts"]
-        func listed() -> [String] {
+        let both = ["Protect agents", "Protect alerts"]
+        func listed(_ sections: Set<SectionID> = Set(SectionID.allCases)) -> [String] {
             HtmlReport(config: config, dataDir: dir, workspace: workspace)
-                .loadInputs(for: Set(SectionID.allCases)).sources.map(\.label)
+                .loadInputs(for: sections).sources.map(\.label)
         }
         for kind in kinds { try file(kind, old, "[]") }
-        XCTAssertEqual(listed(), ["Protect agents", "Protect alerts"])
+        XCTAssertEqual(listed(), both, "read, with no computers")
+        try file("protect-computers", "20260205T060000", #"[{"uuid":"a"}]"#)
+        XCTAssertEqual(listed(), both, "read, with computers")
+        XCTAssertEqual(listed([.protectAgents]), ["Protect agents"], "alerts were not read")
         for kind in kinds { try file(kind, new, "{") }
         XCTAssertEqual(listed(), [])
     }
 
     func testServerHealthGivesNoDateForAKindItDidNotRead() throws {
         let kind = ReportEngine.adeDevicesKind
-        func asOf() -> Date? {
+        func fact() -> (ServerHealth.FactState, asOf: Date?) {
             ServerHealth.loadFact(kind: kind, dataDir: dir, now: now, maxAgeHours: nil) {
                 _, _ in nil
-            }.asOf
+            }
         }
+        func asOf() -> Date? { fact().asOf }
         try file(kind, old, "{")
         XCTAssertNil(asOf(), "unreadable")
         try file(kind, new, "[]")
@@ -101,6 +120,7 @@ final class UnreadFileDatesTests: XCTestCase {
             .failed(exitCode: 1), report: kind, at: now,
             cause: FailureCause(kind: .notConfiguredOnServer, names: [], hint: nil, exitCode: 1))
         XCTAssertNil(asOf(), "not configured: nothing was read")
+        guard case .notConfigured = fact().0 else { return XCTFail("\(fact().0)") }
     }
 
     func testProtectDatesThePageByAFileItRead() throws {
@@ -274,13 +294,16 @@ final class UnreadFileDatesTests: XCTestCase {
         ] {
             let at = try XCTUnwrap(lines.firstIndex { $0.contains(flag) }, flag)
             let branch = lines[at...].prefix { $0.trimmingCharacters(in: .whitespaces) != "}" }
-            XCTAssertTrue(branch.contains { $0.contains(assignment) }, flag)
+            XCTAssertTrue(
+                branch.contains { $0.trimmingCharacters(in: .whitespaces) == assignment }, flag)
         }
         let source = lines.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " ")
         for wiring in [
             #"auditNotRead ? L("Last audit: not read")"#,
             #"hygieneNotRead ? L("Last analysis: not read")"#,
             "unread: auditNotRead)", "unread: hygieneNotRead)",
+            #"auditSnapshots.first != nil || Self.holdsSnapshot(loadProfile, kind: "audit")"#,
+            #"|| Self.holdsSnapshot(loadProfile, kind: "group-tools-analyze")"#,
         ] {
             XCTAssertTrue(source.contains(wiring), wiring)
         }

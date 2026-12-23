@@ -45,7 +45,8 @@ enum SnapshotReadScanBaselines {
         "Services/DuplicateSerialService.swift": 2,
         "Services/EAParseHealthService.swift": 1,
         "Services/ExtensionAttributeService.swift": 5,
-        "Services/FileSystemHelpers.swift": 4,
+        // holdsSnapshot picks to say a file is there; reads nothing.
+        "Services/FileSystemHelpers.swift": 5,
         "Services/FleetDeviceStore.swift": 2,
         "Services/GroupInventoryService.swift": 6,
         "Services/MDMCommandHealthService.swift": 2,

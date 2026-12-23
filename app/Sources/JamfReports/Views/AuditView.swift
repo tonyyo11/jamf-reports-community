@@ -1613,6 +1613,14 @@ struct AuditView: View {
     }
     private var isLoading: Bool { loadedKey != loadKey }
 
+    /// The cached reader drops a file that does not read, so an empty list asks the folder:
+    /// a kind with a file is "not read", never "Never".
+    private static func holdsSnapshot(_ profile: String, kind: String) -> Bool {
+        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return false }
+        return FileManager.holdsSnapshot(
+            in: dataDir.appendingPathComponent(kind, isDirectory: true))
+    }
+
     /// The mobile findings and their scope note, which read the saved scope: also read again
     /// when a save or a collect may have moved it (`savedScopeLoadKey`), without the loading
     /// card the reload of every other part brings.
@@ -1782,11 +1790,11 @@ struct AuditView: View {
                 platformBefore: decodedFindings(platformSnapshots.dropFirst().first))
             newFindingKeys = drift.new
             resolvedFindings = drift.resolved
-        } else if auditSnapshots.first != nil {
-            // There and not a list (`null`, say): not "Never", and no drift against the older
-            // audit. The Platform checks read above still belong on the screen.
+        } else if auditSnapshots.first != nil || Self.holdsSnapshot(loadProfile, kind: "audit") {
+            // There and not a list (`null`, say), or not readable at all: not "Never", and no
+            // drift against the older audit. The Platform checks read above still belong on screen.
             auditNotRead = true
-            AppLogger.ui.warning("AuditView: newest audit snapshot is not a list of findings")
+            AppLogger.ui.warning("AuditView: newest audit snapshot is not a readable list")
             findings = AuditRows.merged([], platform: platformNow ?? [])
             platformChecksNotRead = [.snapshot, .unknown].contains(platformSource)
                 && platformNow == nil
@@ -1865,9 +1873,10 @@ struct AuditView: View {
             guard !superseded() else { return }
             unusedGroups = UnusedGroup.merging(decoded, withGroupCounts: groupsSnapshots.first?.data)
             lastHygieneDate = latestHygiene.modified
-        } else if hygieneSnapshots.first != nil {
+        } else if hygieneSnapshots.first != nil
+                    || Self.holdsSnapshot(loadProfile, kind: "group-tools-analyze") {
             hygieneNotRead = true
-            AppLogger.ui.warning("AuditView: newest group analysis is not a list of unused groups")
+            AppLogger.ui.warning("AuditView: newest group analysis is not a readable list")
             lastHygieneDate = nil
         }
         loadedKey = key
