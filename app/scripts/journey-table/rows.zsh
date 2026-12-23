@@ -348,6 +348,8 @@ row_B4() {
   expect_workbook
   expect_no_sheet "Device Security State"
   expect_log '\[fail\] Device Security State: .*computers snapshot holds null instead of a list'
+  # The run's own check for the file stays quiet when this tab already failed on it: one failure.
+  expect_no_log '\[fail\] Computers snapshot'
   expect_log '\[partial\]'
   # The HTML report reads any damaged file as no rows (its sections say "no computers snapshot",
   # as they do for [], so this leg cannot tell null from [] and the fleet of 101 Macs comes from the
@@ -386,6 +388,138 @@ row_B9() {
   expect_log '\[warn\] HTML report: the computers snapshot could not be read'
   expect_log '\[partial\]'
   expect_html_lacks 'no computers snapshot'
+}
+
+# B4's contract for a template with no Device Security State tab. The run's verdict on a damaged
+# computers file must not depend on which tabs a template holds: the Asset template reads the file
+# through Fleet Drift only (a [skip] line, exit 0), the Executive template through no tab at all,
+# and the scope, dates and score figures read it behind every tab.
+jt_row B10 "generate --template asset on a computers snapshot that holds null: partial, names the file"
+row_B10() {
+  jt_new B10
+  jt_stage_base computers
+  jt_put inventory-summary 2 "${JT_FIXTURES}/inventory-summary/inventory-summary.json"
+  jt_put device-compliance 2 "${JT_FIXTURES}/device-compliance/device-compliance.json"
+  jt_put computers 3 "${JT_FIXTURES}/${JT_BASE[computers]}"
+  jt_put_text computers 1 null
+  jt_run generate --profile "${JT_PROFILE}" --template asset
+  expect_exit 7
+  expect_workbook
+  expect_sheet "Check-in Health"
+  expect_sheet "Hardware Models"
+  expect_log '\[fail\] Computers snapshot: .*computers snapshot holds null instead of a list'
+  expect_log '\[partial\]'
+}
+
+jt_row B11 "generate --template executive (no tab reads computers) on a null computers snapshot: partial"
+row_B11() {
+  jt_new B11
+  jt_stage_base computers
+  jt_put computers 3 "${JT_FIXTURES}/${JT_BASE[computers]}"
+  jt_put_text computers 1 null
+  jt_run generate --profile "${JT_PROFILE}" --template executive
+  expect_exit 7
+  expect_workbook
+  expect_log '\[fail\] Computers snapshot: .*computers snapshot holds null instead of a list'
+  expect_log '\[partial\]'
+}
+
+jt_row B12 "Device Security State and Fleet Drift skipped by config on a null computers snapshot: still partial"
+row_B12() {
+  jt_new B12
+  jt_config "output:\n  timestamp_outputs: false\nsheets:\n  skip:\n    - \"Device Security State\"\n    - \"Fleet Drift\""
+  jt_stage_base computers
+  jt_put computers 3 "${JT_FIXTURES}/${JT_BASE[computers]}"
+  jt_put_text computers 1 null
+  W
+  expect_exit 7
+  expect_workbook
+  expect_no_sheet "Device Security State"
+  expect_log '\[fail\] Computers snapshot: .*computers snapshot holds null instead of a list'
+  expect_log '\[partial\]'
+}
+
+# B10 to B12 for the other ways a computers file that was read fails to give a list (a refused one
+# keeps its own record: B1 to B3). One rule: whatever the content, the run is partial under every
+# template, and the line says so in plain words. Fleet Drift keeps its own skip line.
+jt_computers_unread_row() {
+  jt_new "$1"
+  jt_stage_base computers
+  jt_put inventory-summary 2 "${JT_FIXTURES}/inventory-summary/inventory-summary.json"
+  jt_put device-compliance 2 "${JT_FIXTURES}/device-compliance/device-compliance.json"
+  jt_put computers 3 "${JT_FIXTURES}/${JT_BASE[computers]}"
+}
+
+expect_computers_unread() {
+  expect_exit 7
+  expect_workbook
+  expect_log '\[fail\] Computers snapshot: The newest computers snapshot could not be read as a list'
+  expect_no_log '\[fail\] Computers snapshot: unexpected error'
+  expect_log '\[partial\]'
+}
+
+jt_row B13 "generate --template asset on a computers snapshot cut off mid-array: partial, in plain words"
+row_B13() {
+  jt_computers_unread_row B13
+  jt_put_text computers 1 '[{"name":"Mac-1","serialNumber":"C02A"},{"name":"Mac-2","serial'
+  jt_run generate --profile "${JT_PROFILE}" --template asset
+  expect_computers_unread
+  expect_log '\[skip\] Fleet Drift'
+}
+
+jt_row B14 "generate --template executive on a computers snapshot that is an object, not a list: partial"
+row_B14() {
+  jt_computers_unread_row B14
+  jt_put_text computers 1 '{"name":"Mac-1"}'
+  jt_run generate --profile "${JT_PROFILE}" --template executive
+  expect_computers_unread
+}
+
+jt_row B15 "generate on a computers snapshot cut off mid-array: the tab and the run name the file once"
+row_B15() {
+  jt_computers_unread_row B15
+  jt_put_text computers 1 '[{"name":"Mac-1","serialNumber":"C02A"},{"name":"Mac-2","serial'
+  W
+  expect_exit 7
+  expect_workbook
+  expect_log '\[fail\] Device Security State: unexpected error .*computers snapshot could not be read as a list'
+  expect_no_log '\[fail\] Computers snapshot'
+  expect_log '\[partial\]'
+}
+
+jt_row B16 "generate --template asset with no computers snapshot at all: not a failure of its own"
+row_B16() {
+  jt_new B16
+  jt_stage_base computers
+  jt_put inventory-summary 2 "${JT_FIXTURES}/inventory-summary/inventory-summary.json"
+  jt_run generate --profile "${JT_PROFILE}" --template asset
+  expect_no_log '\[fail\] Computers snapshot'
+}
+
+# B1 to B3 and B7 run the default template, where the Device Security State tab is the first reader
+# of the computers file. Asset and Executive have no such tab, so the run-level check is the first
+# reader there and must treat a refusal the same way: its own record, a clean run.
+jt_row B17 "generate --template executive on a computers snapshot over the read limit: refused, a clean run"
+row_B17() {
+  jt_computers_unread_row B17
+  jt_put_oversized computers 1
+  jt_run generate --profile "${JT_PROFILE}" --template executive
+  expect_exit 0
+  expect_workbook
+  expect_no_log '\[fail\] Computers snapshot'
+  expect_no_log '\[partial\]'
+  expect_log 'over the 256 MB'
+}
+
+jt_row B18 "generate --template asset on a computers snapshot that is a link: refused, a clean run"
+row_B18() {
+  jt_computers_unread_row B18
+  jt_put_link computers 1 "${JT_FIXTURES}/${JT_BASE[computers]}"
+  jt_run generate --profile "${JT_PROFILE}" --template asset
+  expect_exit 0
+  expect_workbook
+  expect_no_log '\[fail\] Computers snapshot'
+  expect_no_log '\[partial\]'
 }
 
 jt_row B5 "audit under two spellings, the newer one damaged: the report says the audit was not read"

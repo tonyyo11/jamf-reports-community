@@ -108,6 +108,24 @@ final class SheetRegistryFailureTests: XCTestCase {
         XCTAssertEqual(sink.lines.first?.level, .fail)
     }
 
+    /// A failure the run reports itself carries its own sentence and is not called unexpected;
+    /// a sheet that threw keeps the type-and-message form.
+    func testARunReportedFailureIsInPlainWords() {
+        let sink = SkipLineSink()
+        SheetRegistry.emit(
+            SheetFailure(
+                sheet: "Computers snapshot", error: "SomeError: the sentence",
+                plain: "the sentence"),
+            onLine: sink.append)
+        SheetRegistry.emit(
+            SheetFailure(sheet: "Fleet Overview", error: "SomeError: the sentence"),
+            onLine: sink.append)
+        XCTAssertEqual(sink.lines.map(\.text), [
+            "  [fail] Computers snapshot: the sentence",
+            "  [fail] Fleet Overview: unexpected error — SomeError: the sentence",
+        ])
+    }
+
     // MARK: - Unexpected error → failure entry
 
     func testUnexpectedErrorProducesFailureEntry() {

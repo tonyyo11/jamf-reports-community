@@ -779,6 +779,19 @@ of 0 decides, the list only confirms it), `SummaryDeviceMaps` and the management
 read (Foundation refuses a top-level `null` without fragments, so they read no maps, as for any
 file that is not a list), and `EASheets.serialsByName` (a name to serial lookup, not a Mac count).
 Any other listing keeps reading `null` as no rows until it is captured printing `[]`.
+**A computers file that does not read (3.0).** After the tabs are written, whatever the template,
+the run judges the newest computers snapshot once (`CoreDashboard.damagedComputersFailure`). A file
+that was read and gives no list of Macs is the run's own failure: `null`, cut off, not JSON, an
+object with no `results`, or entries that are not records (the answer of
+`ReportEngine.snapshotRows(object:kinds:)`). It prints `[fail] Computers snapshot: <sentence>` in
+plain words, not "unexpected error", so the run is `[partial]` and exits 7. A file the logged reader
+refused (past the size limit, a link, a folder) or a kind folder the picker cannot use has its own
+log line and Needs attention item and stays as it is (journey rows B1 to B3 and B7). The file is
+read whole through the logged reader, sharing bytes and parse with any tab that read it: only a
+parse tells a cut-off file from a list. `CoreDashboard.parseSnapshot` raises the same sentence for
+an unparsable Mac list, so a tab that failed on the file and the run name it once. No computers
+file at all is not a failure, and Fleet Drift keeps its own `[skip]` line.
+
 **Early summary (2.12).** Before the first slow source and before a due device scan, `collect`
 writes today's summary once (`writeEarlySummary`), only when every source attempted so far
 landed, so the dead-run verdicts at the end still decide a run with a failure; the end of the

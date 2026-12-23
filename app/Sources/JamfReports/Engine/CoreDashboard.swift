@@ -4257,6 +4257,44 @@ struct CoreDashboard: Sendable {
         return FileManager.snapshotDate(of: url, now: now)
     }
 
+    /// The newest computers snapshot was read and does not give a list of Macs: it holds `null`,
+    /// is cut off, is not JSON, is an object with no `results`, or has entries that are not
+    /// records. A damaged file whichever tabs the template holds: the scope, the dates, the score
+    /// and the change counts read it as well, and each goes unknown without a line of its own.
+    /// The failure the run reports for it, so the run is partial and the log says so. Nil when
+    /// the list reads (`[]` is no Macs), when there is no file, when a read refused the file
+    /// (past the size limit, a link, a folder: a refusal has its own record and the run stays
+    /// as it is), and when `failures` already carries the same failure, as the Device Security
+    /// State tab's does.
+    ///
+    /// The file is read whole through the logged reader, once per run: a tab that read it shares
+    /// its bytes and its parse, and only a parse tells a cut-off file from a list.
+    func damagedComputersFailure(alreadyNamed failures: [SheetFailure]) -> SheetFailure? {
+        guard let error = computersListError() else { return nil }
+        guard !failures.contains(where: { $0.error == SheetRegistry.failureText(error) })
+        else { return nil }
+        var failure = SheetRegistry.failure(sheet: "Computers snapshot", error: error)
+        failure.plain = error.englishDescription
+        return failure
+    }
+
+    private func computersListError() -> (any Error)? {
+        let names = Self.computersKinds
+        let unread = SnapshotUnreadableError(names: names)
+        do {
+            let object = try loadLatestJSON(names: names)
+            return ReportEngine.snapshotRows(object: object, kinds: names) == nil ? unread : nil
+        } catch let error as SnapshotHoldsNullError {
+            return error
+        } catch CoreDashboardError.noCachedData {
+            // No file is not damage, and a refusal (past the size limit, a link, a folder) has its
+            // own record in the log and the report: the run stays as it is for those.
+            return nil
+        } catch {
+            return unread
+        }
+    }
+
     /// Every JSON file under `dataDir` that could be the snapshot of one of `names`: the
     /// kind's own directory, and flat `<name>_*.json` files beside it. The one listing the
     /// workbook, the HTML report and the daily summary choose a snapshot from.
@@ -4357,7 +4395,15 @@ struct CoreDashboard: Sendable {
     /// a sheet that does not catch it fails the sheet and the run is partial, as for any file that
     /// does not parse.
     private static func parseSnapshot(_ data: Data, kinds: [String]) throws -> Any {
-        let object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
+        let object: Any
+        do {
+            object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
+        } catch {
+            // The parser's own message tells an admin nothing; the run reports the Mac list in the
+            // same words (`damagedComputersFailure`), so a tab and the run name one file once.
+            guard kinds.contains(where: Self.computersKinds.contains) else { throw error }
+            throw SnapshotUnreadableError(names: kinds)
+        }
         guard object is NSNull else { return object }
         guard !kinds.contains(where: ReportEngine.emptyIsNeverNullKinds.contains) else {
             throw SnapshotHoldsNullError(names: kinds)
@@ -4660,6 +4706,15 @@ struct SnapshotHoldsNullError: Error, LocalizedError {
     let names: [String]
     var errorDescription: String? {
         "The newest \(names.first ?? "?") snapshot holds null instead of a list"
+    }
+}
+
+/// The newest snapshot of the Mac list was read and does not give a list: cut off, not JSON, or
+/// not a list of records. A failure to say, as `SnapshotHoldsNullError` is, not `SheetSkippable`.
+struct SnapshotUnreadableError: Error, LocalizedError {
+    let names: [String]
+    var errorDescription: String? {
+        "The newest \(names.first ?? "?") snapshot could not be read as a list"
     }
 }
 
