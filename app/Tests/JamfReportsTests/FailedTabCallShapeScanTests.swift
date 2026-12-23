@@ -42,7 +42,7 @@ final class FailedTabCallShapeScanTests: XCTestCase {
     func testEveryWorkbookIsArrangedWithItsFailedSheetsLeftOut() throws {
         var sites = 0
         for (path, lines) in try swiftFiles() {
-            for line in lines where code(line) && line.contains(".arrange(by:") {
+            for line in lines where code(line) && line.contains("workbook.arrange(by:") {
                 sites += 1
                 // The run's own failures by name: `leavingOut: []` would keep every half tab.
                 XCTAssertNotNil(

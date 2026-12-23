@@ -40,7 +40,7 @@ struct SheetFailure: Sendable {
     /// The writer wrote its own tab with the sentence that says what it could not read and then
     /// threw (`LeavesNoteTab`), so the saved workbook keeps that tab. A failed sheet without it
     /// is left out of the saved workbook, half-written or not (`SheetsConfig.leavingOut`).
-    let keepsTab: Bool
+    var keepsTab = false
 }
 
 /// The one signal that a failed sheet's tab stays in the saved workbook: the error a writer
@@ -61,22 +61,15 @@ extension SheetsConfig {
 }
 
 extension Workbook {
-    static let failedSheetsTab = "Failed Sheets"
-
     /// The last step before a save, for the Jamf Pro and the Jamf School workbook: the configured
-    /// lists, less the sheets that failed. When that leaves no tab, one tab names what failed, so
-    /// the run is saved and partial like any other with a failed sheet: there was data, and a
-    /// workbook with no tab does not open.
-    func arrange(by sheets: SheetsConfig, leavingOut failures: [SheetFailure]) {
+    /// lists, less the sheets that failed. When that leaves no tab it throws, so a run whose every
+    /// sheet failed saves no file: one with nothing in it would count as the newest report.
+    func arrange(by sheets: SheetsConfig, leavingOut failures: [SheetFailure]) throws {
         arrange(by: sheets.leavingOut(failures))
-        guard worksheets.isEmpty, !failures.isEmpty else { return }
-        let ws = addSheet(Self.failedSheetsTab)
-        ws.setColumnWidth(0, 0, 60)
-        ws.write("No sheet of this report could be written. The run log says why for each.",
-                 row: 0, col: 0, format: .cell)
-        for (index, failure) in failures.enumerated() {
-            ws.write(failure.sheet, row: index + 1, col: 0, format: .cell)
-        }
+        // A failure the run itself reports (`plain`) is a damaged file, not a sheet.
+        let failed = failures.filter { $0.plain == nil }.map(\.sheet)
+        guard worksheets.isEmpty, !failed.isEmpty else { return }
+        throw ReportEngineError.noSheetWritten(failed)
     }
 }
 

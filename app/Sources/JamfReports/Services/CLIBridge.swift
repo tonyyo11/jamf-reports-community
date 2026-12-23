@@ -64,6 +64,20 @@ enum ExecutableLocator {
 @Observable
 final class CLIBridge {
 
+    /// Why this bridge's last workbook run saved no file, when the error says more than exit 1
+    /// does: no sheet could be written. A screen shows it in place of the exit code.
+    @ObservationIgnored var workbookFailure: ReportEngineError?
+
+    /// The engine makes a bridge off the main actor; a stored property would tie the implicit
+    /// initializer to it.
+    nonisolated init() {}
+
+    private func keepWorkbookFailure(_ error: any Error) {
+        if let error = error as? ReportEngineError, case .noSheetWritten = error {
+            workbookFailure = error
+        }
+    }
+
     enum LogLevel: String, Sendable {
         case info, ok, warn, fail
 
@@ -496,6 +510,7 @@ final class CLIBridge {
         written: RunArtifacts?,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
+        workbookFailure = nil
         try Self.refuseSensitiveDestination(outputDir, writing: "the workbook", onLine: onLine)
         try await ensureWorkspace(profile: profile, onLine: onLine)
         // A Generate with no collect before it (the Overview, onboarding) still names a drift.
@@ -573,6 +588,7 @@ await engine.writeHTMLWithWorkbook(
         } catch {
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] generate failed: \(error.englishDescription)"))
+            keepWorkbookFailure(error)
             // Engine-layer failure: no CLIBridgeError case — return 1 (real non-zero exit).
             await tightenOnSuccess(1, profile: profile)
             return 1
@@ -643,6 +659,7 @@ await engine.writeHTMLWithWorkbook(
         written: RunArtifacts? = nil,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
+        workbookFailure = nil
         try Self.refuseSensitiveDestination(outputDir, writing: "the workbook", onLine: onLine)
         guard await authGuard(profile: profile, onLine: onLine) else {
             return Self.exitCodeUnauthorized
@@ -721,6 +738,7 @@ try await ReportEngine.schoolGenerateReport(
         } catch {
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] school-generate failed: \(error.englishDescription)"))
+            keepWorkbookFailure(error)
             // Engine-layer failure: no CLIBridgeError case — return 1 (real non-zero exit).
             await tightenOnSuccess(1, profile: profile)
             return 1
