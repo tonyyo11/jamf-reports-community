@@ -35,6 +35,8 @@ final class CheckMaskingClassTests: XCTestCase {
             profile: "acme", report: DoctorReport(rows: rows), masker: CheckMasker())
         XCTAssertFalse(text.localizedCaseInsensitiveContains("Avas-Studio"), text)
         XCTAssertFalse(text.contains("jdoe"), text)
+        XCTAssertTrue(text.contains("custom_ea."), text)
+        XCTAssertTrue(text.contains(".ea_results"), text)
     }
 
     /// The mask knows nothing of a run's server hosts or the other workspaces' names unless the
@@ -213,6 +215,8 @@ final class CheckMaskingClassTests: XCTestCase {
         let shown = CheckMasker().mask("[warn] \(name) collected here", names: [name])
         XCTAssertFalse(shown.localizedCaseInsensitiveContains("ACME"), shown)
         XCTAssertFalse(shown.contains("C02XK1Y2JG5H"), shown)
+        XCTAssertTrue(shown.hasPrefix("[warn] "), shown)
+        XCTAssertTrue(shown.hasSuffix(" collected here"), shown)
     }
 
     // MARK: - the id is a contract

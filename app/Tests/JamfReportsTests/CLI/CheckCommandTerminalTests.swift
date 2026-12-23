@@ -175,6 +175,7 @@ final class CheckCommandTerminalTests: XCTestCase {
                 XCTAssertFalse(text.contains(scalar), "\(name) got a raw control or override")
             }
             XCTAssertTrue(text.contains("\"findings\""), "\(name): the document is written")
+            XCTAssertTrue(text.contains("no values for Falcon"), "\(name): with its findings' words")
             // A pseudo-terminal turns the line feed into CR LF.
             let ended = text.hasSuffix("}\n") || text.hasSuffix("}\r\n")
             XCTAssertTrue(ended, "\(name): the document ends in a line")
