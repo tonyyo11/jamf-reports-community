@@ -262,6 +262,47 @@ row_P() { jt_new P; print -r -- "${unset_thing}" }')"
 [[ ${rc} != 0 && "${out}" == *"unset_thing: parameter not set"* ]]
 check "a row that stops the shell shows why" $?
 
+# 17g. A byte that is not text on stderr does not hide what follows it.
+LC_ALL=en_US.UTF-8 table "$(rows bytes 'jt_row P "x"
+row_P() { jt_new P; jt_run exit0; print -u2 -- "caf$(printf "\351")"; /no/such/after; expect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"FAIL P"*"/no/such/after"* ]]
+check "a stray byte on stderr does not hide a missing command" $?
+
+# 17h. The other ways zsh reports a command or a write that did not happen.
+table "$(rows reports 'jt_row I "no interpreter"
+row_I() {
+  jt_new I
+  jt_run exit0
+  print -r -- "#!/no/such/interpreter" >"${ROW_ROOT}/bad"
+  chmod +x "${ROW_ROOT}/bad"
+  "${ROW_ROOT}/bad"
+}
+jt_row L "a link loop"
+row_L() { jt_new L; jt_run exit0; ln -s loop "${ROW_ROOT}/loop"; print x >"${ROW_ROOT}/loop/x" }
+jt_row N "a name too long"
+row_N() { jt_new N; jt_run exit0; print x >"${ROW_ROOT}/${(l:300::a:):-}" }
+jt_row D "a folder"
+row_D() { jt_new D; jt_run exit0; print x >"${ROW_ROOT}" }
+jt_row T "a file for a folder"
+row_T() { jt_new T; jt_run exit0; print x >/etc/hosts/x }')"
+[[ ${rc} == 1 && "${out}" == *"FAIL I"*"/no/such/interpreter"* && "${out}" == *"FAIL L"*"/loop/x"* &&
+  "${out}" == *"FAIL N"*"/aaaa"* && "${out}" == *"FAIL D"* && "${out}" == *"FAIL T"*"/etc/hosts/x"* ]]
+check "a row whose interpreter or redirect fails is a failure" $?
+
+# 17i. What a row writes on stderr is still shown.
+table "$(rows echoed 'jt_row P "x"
+row_P() { jt_new P; jt_run exit0; print -u2 from-the-row; expect_exit 0 }')"
+[[ ${rc} == 0 && "${out}" == *"from-the-row"* && "${out}" == *"pass P"* ]]
+check "what a row writes on stderr is shown" $?
+
+# 17j. A row with no workspace of its own does not run in the last row's.
+table "$(rows nonew 'jt_row P "runs"
+row_P() { jt_new P; jt_run exit0; expect_exit 0 }
+jt_row Q "makes no workspace"
+row_Q() { jt_run exit0; expect_exit 0 }')"
+[[ ${rc} == 1 && "${out}" == *"pass P"* && "${out}" == *"FAIL Q"*"before jt_new"* ]]
+check "a command before jt_new is refused" $?
+
 # 17c. A skip does not drop a failure the row already has; a skip with none is still a skip.
 table "$(rows skipfail 'jt_row P "x"
 row_P() { jt_new P; misspelt-probe || { jt_skip "cannot stage"; return } }')"

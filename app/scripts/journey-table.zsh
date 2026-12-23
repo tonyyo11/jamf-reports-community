@@ -82,9 +82,16 @@ command_not_found_handler() {
 # kept, shown once it ends, and read for that report.
 jt_read_stderr() {
   cat -- "${JT_STDERR}" >&2
-  # The line number is left out for a function written on one line.
-  sed -n -E 's/^.*: (no such file or directory|permission denied|read-only file system|is a directory|not a directory|operation not permitted): //p' \
-    "${JT_STDERR}" >>"${JT_NOT_FOUND}"
+  # The line number is left out for a function written on one line. In the C locale, or one byte
+  # that is not UTF-8 stops sed at that line. A missing interpreter is named before its reason.
+  local reasons="no such file or directory|permission denied|exec format error|read-only file system"
+  reasons+="|is a directory|not a directory|operation not permitted"
+  reasons+="|too many levels of symbolic links|file name too long"
+  LC_ALL=C sed -n -E \
+    -e 's/^.*: bad interpreter: (.*): no such file or directory$/\1/p' \
+    -e "s/^.*: (${reasons}): //p" \
+    "${JT_STDERR}" >>"${JT_NOT_FOUND}" ||
+    print -r -- "(what it wrote on stderr could not be read)" >>"${JT_NOT_FOUND}"
   : >|"${JT_STDERR}"
 }
 # The names noted since the last call, for a failure line.
@@ -185,6 +192,9 @@ for id in "${JT_ROWS[@]}"; do
   # A row is judged on its own run only, not on the exit code and log of the one before.
   RC=""
   ROW_LOG=""
+  ROW_ROOT=""
+  WS=""
+  DATA=""
   "row_${id}" 2>|"${JT_STDERR}"
   jt_read_stderr
   # A helper with no expect_ or jt_ prefix, which the scan above cannot know, or a path.
