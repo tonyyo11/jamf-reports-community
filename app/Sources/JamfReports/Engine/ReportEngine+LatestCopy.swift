@@ -268,9 +268,11 @@ extension ReportEngine {
             try putBack(aside, at: name, in: folder)
             throw error
         }
-        let hashes = moved.keys.reduce(into: [String: String]()) { found, key in
-            found[key] = listed[key.isEmpty ? name : "\(name)/\(key)"]
-        }
+        // Finder rewrites its own files, so a listed digest of one is stale: its stamp checks it.
+        let hashes = moved.keys.filter { !isMetadata($0) }
+            .reduce(into: [String: String]()) { found, key in
+                found[key] = listed[key.isEmpty ? name : "\(name)/\(key)"]
+            }
         if let why = removeReplaced(aside, stamps: moved, hashes: hashes, in: folder) {
             warnLatest("\(aside): \(why)", marker: latestLeftoverMarker, onLine: onLine)
         }
