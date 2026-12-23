@@ -460,11 +460,13 @@ struct BackupsView: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(backup.accessibilityLabel)
                     }
-                    .width(min: 100, ideal: 144)
+                    .width(min: 100, ideal: 138)
                     TableColumn("Created", sortUsing: token(.created, order: .reverse)) { backup in
                         Mono(text: backup.createdLabel)
                     }
-                    .width(min: 120, ideal: 132, max: 160)
+                    .width(
+                        min: FileDisplay.shortDateColumnWidth,
+                        ideal: FileDisplay.shortDateColumnWidth, max: 170)
                     TableColumn("Files", sortUsing: token(.files, order: .reverse)) { backup in
                         Mono(text: "\(backup.fileCount)")
                     }

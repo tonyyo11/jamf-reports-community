@@ -25,6 +25,9 @@ enum FileDisplay {
         sizeFormatter.string(fromByteCount: bytes)
     }
 
+    /// Shown for `.distantPast`, the stand-in for a date nothing could read: never a day in year 1.
+    static let unreadDate = "—"
+
     /// The one-argument form for `map(FileDisplay.date)`, which cannot use defaulted parameters.
     static func date(_ date: Date) -> String {
         Self.date(date, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)
@@ -33,20 +36,26 @@ enum FileDisplay {
     /// A moment on screen in the Mac's region: its order, month name and 12 or 24 hour clock.
     /// Only GUI text uses it; a report, log line or file name keeps its fixed English form.
     static func date(_ date: Date, locale: Locale, timeZone: TimeZone) -> String {
-        date.formatted(
+        guard date != .distantPast else { return unreadDate }
+        return date.formatted(
             Date.FormatStyle(
                 date: .abbreviated, time: .shortened, locale: locale, timeZone: timeZone))
     }
 
-    /// A calendar day on screen, in the Mac's region.
+    /// A calendar day on screen as the region's numbers, narrow enough for a table cell or a tile
+    /// ("12/22/2026", "22.12.2026"). The abbreviated form is 125 pt in pt_BR.
     static func day(
         _ date: Date, locale: Locale = .autoupdatingCurrent,
         timeZone: TimeZone = .autoupdatingCurrent
     ) -> String {
-        date.formatted(
-            Date.FormatStyle(
-                date: .abbreviated, time: .omitted, locale: locale, timeZone: timeZone))
+        guard date != .distantPast else { return unreadDate }
+        return date.formatted(
+            Date.FormatStyle(date: .numeric, time: .omitted, locale: locale, timeZone: timeZone))
     }
+
+    /// A table column that shows `shortDate`: the widest region measured is 125 pt in the bundled
+    /// mono at 11.5 pt (en_US, "Jan 28 at 12:58 AM"), plus 12 pt of cell padding (`PageTableMetrics`).
+    static let shortDateColumnWidth: CGFloat = 138
 
     /// The one-argument form for `map(FileDisplay.shortDate)`.
     static func shortDate(_ date: Date) -> String {
@@ -59,7 +68,8 @@ enum FileDisplay {
         _ date: Date, locale: Locale = .autoupdatingCurrent,
         timeZone: TimeZone = .autoupdatingCurrent
     ) -> String {
-        date.formatted(
+        guard date != .distantPast else { return unreadDate }
+        return date.formatted(
             Date.FormatStyle(locale: locale, timeZone: timeZone)
                 .month(.abbreviated).day().hour().minute())
     }
