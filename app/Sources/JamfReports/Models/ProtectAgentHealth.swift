@@ -36,6 +36,14 @@ struct ProtectAgentHealth: Sendable, Equatable {
         case noCollectionTime
         case noMacReports
 
+        /// The data was not there to judge with, as against nothing yet to judge against.
+        var isMissingData: Bool {
+            switch self {
+            case .notCollected, .unreadable, .noCollectionTime: return true
+            default: return false
+            }
+        }
+
         var englishText: String {
             switch self {
             case .notCollected(let kind): return "\(kind) not collected"

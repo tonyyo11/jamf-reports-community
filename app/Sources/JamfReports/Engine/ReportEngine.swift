@@ -4982,14 +4982,17 @@ struct ReportEngine: Sendable {
 
     /// The sections the HTML report and the PDF render. A confirmed Protect-only workspace keeps
     /// the template's Protect sections and the ones that read no Jamf Pro file: every other
-    /// section builds from a Jamf Pro snapshot the workspace no longer reports on.
+    /// section builds from a Jamf Pro snapshot the workspace no longer reports on. A template
+    /// that lists no Protect section gets them all, or its report would hold nothing.
     static func htmlSections(
         of template: any ReportTemplate, config: ReportConfig, workspace: WorkspaceID?
     ) -> [SectionID] {
         guard let workspace, EnvironmentProfiles.isConfirmedProtectOnlyReport(
             config: config, workspace: workspace.name) else { return template.htmlSections }
         let kept: Set<SectionID> = [.needsAttention, .protectAlerts, .protectAgents, .auditAppendix]
-        return template.htmlSections.filter(kept.contains)
+        let shown = template.htmlSections.filter(kept.contains)
+        if shown.contains(.protectAlerts) || shown.contains(.protectAgents) { return shown }
+        return FullInstanceTemplate().htmlSections.filter(kept.contains)
     }
 
     /// The HTML report for `template`: its display name for the header, the groups it opens,
@@ -5059,6 +5062,10 @@ struct ReportEngine: Sendable {
         try preflightStrictManifestCheck(config: config, dataDir: dataDir)
         // The HTML appendix lists the refusals of this run, not an earlier one's.
         BoundedFile.resetSizeRefusals()
+        if let note = EnvironmentProfiles.reportRefusalNote(
+            config: config, workspace: workspace?.name ?? "") {
+            onLine?(.init(timestamp: Date(), level: .warn, text: note))
+        }
         // The HTML goes to a temp file first; the PDF is rendered from its text.
         let tmpDir = FileManager.default.temporaryDirectory
         let tmpHTML = tmpDir.appendingPathComponent(

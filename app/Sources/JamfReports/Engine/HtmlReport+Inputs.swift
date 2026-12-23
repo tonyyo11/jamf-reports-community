@@ -180,6 +180,11 @@ extension HtmlReport {
         var deploymentLevels = DeploymentHealth.Levels.defaults
         /// Protect agent currency over the newest `protect-computers` file, or why there is none.
         var protectAgents: ProtectAgentsInput = .notConfigured
+        /// A confirmed Protect-only workspace, whose report has the Protect files and no other
+        /// source.
+        var protectOnly = false
+        /// Why the alerts file answered nothing, or nil when it did (or was not asked).
+        var protectAlertsGap: ProtectAlertsGap?
 
         /// The sources the report prints a "not read" sentence for, in the report's order, for the
         /// sections it shows: the flags the sentences come from, so the run says what the report
@@ -201,6 +206,10 @@ extension HtmlReport {
             if sections.contains(.recentFailures) || attention {
                 sources += unreadableFailureScans.compactMap(UnreadSource.init(failureScan:))
             }
+            if protectOnly {
+                sources += protectAgents.unreadSources
+                if protectAlertsGap == .unreadable { sources.append(.protectAlerts) }
+            }
             return sources
         }
     }
@@ -215,6 +224,62 @@ extension HtmlReport {
         var health: ProtectAgentHealth? {
             if case .health(let health) = self { return health }
             return nil
+        }
+
+        /// What a Protect-only report could not check, one sentence each: with no Jamf Pro
+        /// figure beside them, silence would read as all clear. No computers is an answer, and
+        /// so is a baseline too new to judge against.
+        var notCheckedSentences: [String] {
+            switch self {
+            case .notCollected:
+                return ["No protect-computers snapshot was collected, so no agent was checked."]
+            case .unreadable:
+                return ["The newest protect-computers file could not be read, so no agent was "
+                    + "checked."]
+            case .notConfigured, .noComputers:
+                return []
+            case .health(let health):
+                var sentences: [String] = []
+                for finding in [
+                    health.signaturesBehind, health.agentBehind, health.disconnected,
+                ] {
+                    switch finding.notEvaluated {
+                    case let reason? where reason.isMissingData:
+                        let text = "Protect agents were not fully checked: \(reason.englishText)."
+                        if !sentences.contains(text) { sentences.append(text) }
+                    default:
+                        break
+                    }
+                }
+                return sentences
+            }
+        }
+
+        /// Protect agent files that are there and could not be read.
+        var unreadSources: [UnreadSource] {
+            switch self {
+            case .unreadable:
+                return [.protectAgents]
+            case .health(let health):
+                let unread = [health.signaturesBehind, health.agentBehind].contains { finding in
+                    if case .unreadable? = finding.notEvaluated { return true }
+                    return false
+                }
+                return unread ? [.protectAgents] : []
+            case .notConfigured, .notCollected, .noComputers:
+                return []
+            }
+        }
+    }
+
+    enum ProtectAlertsGap {
+        case notCollected, unreadable
+
+        var sentence: String {
+            let why = self == .notCollected
+                ? "No protect-alerts snapshot was collected"
+                : "The newest protect-alerts file could not be read"
+            return why + ", so no alert was checked."
         }
     }
 
@@ -237,6 +302,16 @@ extension HtmlReport {
     }
 
     /// Loads what the sections in `sections` and the figures at the top need.
+    /// The newest file of `kind`, added to `sources` for the appendix and the header's dates.
+    @discardableResult
+    private func recordSource(
+        _ label: String, _ kind: String, into sources: inout [DataSource]
+    ) -> URL? {
+        guard let url = newestSnapshotURL(kind: kind) else { return nil }
+        sources.append(.init(label: label, kind: kind, date: FileManager.snapshotDate(of: url)))
+        return url
+    }
+
     func loadInputs(for sections: Set<SectionID>) -> Inputs {
         if let workspace, EnvironmentProfiles.isConfirmedProtectOnlyReport(
             config: config, workspace: workspace.name) {
@@ -248,9 +323,7 @@ extension HtmlReport {
         var pickedFiles: [[String]: URL] = [:]
 
         func track(_ label: String, _ kind: String) -> URL? {
-            guard let url = newestSnapshotURL(kind: kind) else { return nil }
-            sources.append(.init(label: label, kind: kind, date: FileManager.snapshotDate(of: url)))
-            return url
+            recordSource(label, kind, into: &sources)
         }
         /// The newest snapshot of `kinds`, whichever spelling it is saved under, as rows; an empty
         /// or unreadable newest file is no rows, not a reason to read an older one. `ownsNull`: the
@@ -656,9 +729,23 @@ extension HtmlReport {
     /// read it (devices, stale Macs) are Jamf Pro figures.
     private func loadProtectOnlyInputs(for sections: Set<SectionID>) -> Inputs {
         var inputs = Inputs()
-        if sections.contains(.protectAgents) || sections.contains(.needsAttention) {
-            inputs.protectAgents = loadProtectAgents()
+        inputs.protectOnly = true
+        let agents = sections.contains(.protectAgents) || sections.contains(.needsAttention)
+        if agents { inputs.protectAgents = loadProtectAgents() }
+        guard let dir = protectDir else { return inputs }
+        let alerts = sections.contains(.protectAlerts) || sections.contains(.needsAttention)
+        if alerts {
+            inputs.protectAlertsGap = protectAlertsNeverCollected(dataDir: dir) ? .notCollected
+                : loadProtectJSON(kind: "protect-alerts", dataDir: dir) == nil ? .unreadable : nil
         }
+        // The appendix's rows and the header's dates come from the files this report reads.
+        for (label, kind, read) in [
+            ("Protect agents", "protect-computers", agents),
+            ("Protect alerts", "protect-alerts", alerts),
+        ] where read {
+            recordSource(label, kind, into: &inputs.sources)
+        }
+        inputs.staleSources = staleSources(in: inputs.sources)
         return inputs
     }
 

@@ -9,6 +9,8 @@ enum UnreadSource: String, Sendable {
     case platformAudit = "the Platform audit checks"
     case patchFailureScan = "the patch failure scan"
     case updateFailureScan = "the update failure scan"
+    case protectAgents = "the Protect agent files"
+    case protectAlerts = "the Protect alerts file"
 
     /// A failure scan by the label `HtmlReport.Inputs.unreadableFailureScans` holds ("patch",
     /// "update"); nil for a label with no case.
@@ -32,6 +34,10 @@ enum UnreadSource: String, Sendable {
             L("The patch failure scan could not be read, so the report was written without it.")
         case .updateFailureScan:
             L("The update failure scan could not be read, so the report was written without it.")
+        case .protectAgents:
+            L("The Protect agent files could not be read, so the report was written without them.")
+        case .protectAlerts:
+            L("The Protect alerts file could not be read, so the report was written without it.")
         }
     }
 }

@@ -70,7 +70,110 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         let html = try String(contentsOf: out, encoding: .utf8)
         // The leftover security file's figures: its section anchor and the FileVault line.
         XCTAssertFalse(html.contains("security-controls"), "a security section is built from it")
+        // Left in the template's list, the section would still be named as not included.
+        XCTAssertFalse(html.contains("Security controls —"), "a Jamf Pro section is asked for")
         XCTAssertTrue(html.contains(#"id="protect-alerts""#), "the Protect sections are still built")
+    }
+
+    private let openAlert =
+        #"[{"status":"New","severity":"High","computer":"mac-1","eventType":"e"}]"#
+
+    private func put(_ text: String, _ file: String, kind: String, in dataDir: URL) throws {
+        let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: folder.appendingPathComponent(file))
+    }
+
+    private func protectReport(
+        _ dataDir: URL, template: any ReportTemplate = FullInstanceTemplate()
+    ) async throws -> (html: String, unread: [String]) {
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.html")
+        let written = try await ReportEngine.generateHTML(
+            config: try ConfigLoader.loadFromString(protectOnly), dataDir: dataDir,
+            outputURL: out, workspace: try WorkspaceID(validating: ws), template: template,
+            locateJamfCLI: { nil })
+        return (try String(contentsOf: out, encoding: .utf8), written.unreadSources.map(\.logName))
+    }
+
+    /// A Protect-only report has no other source, so a file it never had, or could not read,
+    /// is not "nothing needs attention", nor a fleet with no alerts.
+    func testAProtectOnlyReportDoesNotCallAMissingOrUnreadFileClear() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        var report = try await protectReport(dataDir)
+        XCTAssertTrue(report.html.contains(
+            "No protect-computers snapshot was collected, so no agent was checked."))
+        XCTAssertFalse(report.html.contains("Nothing needs attention"))
+        XCTAssertTrue(report.html.contains("no protect-alerts snapshot collected"))
+        XCTAssertFalse(report.html.contains("no Protect alerts in the snapshot"))
+        XCTAssertEqual(report.unread, [], "never collected is not unread")
+
+        try put("[{", "protect-computers.json", kind: "protect-computers", in: dataDir)
+        try put("[{", "protect-alerts.json", kind: "protect-alerts", in: dataDir)
+        report = try await protectReport(dataDir)
+        XCTAssertTrue(report.html.contains(
+            "The newest protect-computers file could not be read, so no agent was checked."))
+        XCTAssertFalse(report.html.contains("Nothing needs attention"))
+        XCTAssertEqual(report.unread, ["the Protect agent files", "the Protect alerts file"])
+    }
+
+    func testAProtectOnlyReportDatesTheProtectFilesItReads() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        try put(openAlert, "protect-alerts_20200101T000000.json", kind: "protect-alerts",
+                in: dataDir)
+        let html = try await protectReport(dataDir).html
+        XCTAssertFalse(html.contains("No snapshots were read."))
+        XCTAssertTrue(html.contains("Protect alerts (protect-alerts)"), "the appendix row")
+        XCTAssertTrue(html.contains("Older data"), "the header says it is not current")
+        // Jamf Pro definitions, one of them worded from the leftover `computers` file.
+        XCTAssertFalse(html.contains("thresholds.stale_device_days"))
+        XCTAssertFalse(html.contains("Security policy in effect"))
+    }
+
+    /// Readable agents do not stand for the other Protect files.
+    func testAProtectOnlyReportSaysWhichProtectFileItCouldNotCheck() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        let stamp = "20260101T000000"
+        try put(#"[{"connectionStatus":"Connected"}]"#, "protect-computers_\(stamp).json",
+                kind: "protect-computers", in: dataDir)
+        var report = try await protectReport(dataDir)
+        XCTAssertTrue(report.html.contains(
+            "No protect-alerts snapshot was collected, so no alert was checked."))
+        XCTAssertTrue(report.html.contains("Protect agents were not fully checked: "
+            + "protect-signature-versions not collected."))
+        XCTAssertFalse(report.html.contains("Nothing needs attention"))
+
+        try put("[{", "protect-alerts.json", kind: "protect-alerts", in: dataDir)
+        try put("[{", "protect-signature-versions_\(stamp).json",
+                kind: "protect-signature-versions", in: dataDir)
+        report = try await protectReport(dataDir)
+        XCTAssertTrue(report.html.contains(
+            "The newest protect-alerts file could not be read, so no alert was checked."))
+        XCTAssertTrue(report.html.contains("protect-signature-versions could not be read."))
+        XCTAssertEqual(report.unread, [
+            "the Protect agent files", "the Protect alerts file",
+        ])
+    }
+
+    /// The Executive template lists no Protect section, and every other one it lists reads Jamf
+    /// Pro, so without the Protect sections the report would hold nothing.
+    func testATemplateWithNoProtectSectionStillShowsThemForAProtectOnlyWorkspace() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        try put(openAlert, "protect-alerts.json", kind: "protect-alerts", in: dataDir)
+        let html = try await protectReport(dataDir, template: ExecutiveTemplate()).html
+        XCTAssertTrue(html.contains(#"id="protect-alerts""#))
+    }
+
+    /// The PDF has the HTML's sections, so it names a refused block as the HTML run does.
+    func testThePDFRunNamesARefusedBlock() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        let lines = Lines()
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.pdf")
+        _ = try? await ReportEngine.generatePDF(
+            config: try ConfigLoader.loadFromString("profiles:\n  protect: other\n"),
+            dataDir: dataDir, outputURL: out, workspace: try WorkspaceID(validating: ws),
+            limits: .patient, locateJamfCLI: { nil }, onLine: { lines.add($0.text) })
+        XCTAssertTrue(lines.all.contains { $0.contains("profiles block is refused") },
+                      "\(lines.all)")
     }
 
     /// (c) The narrative's figures go to a model, so a Jamf Pro figure from the leftover
@@ -131,7 +234,7 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         let protect = try await cells(protectOnly + scoped)
         XCTAssertFalse(protect.contains("limited to some sites"), "the site-limit sentence")
         XCTAssertFalse(protect.contains("Unmanaged Devices"), "the Cover row")
-        XCTAssertFalse(protect.lowercased().contains("whole fleet"), "a Protect tab's note")
+        XCTAssertFalse(protect.contains("count every device"), "a Protect tab's note")
         XCTAssertNil(SiteScope.persisted(profile: ws).summary, "the run card's Scope fact")
         XCTAssertEqual(FleetReportEmitter.siteScopeNotes(profiles: [ws]), [])
         XCTAssertEqual(ConfigDoctorService.siteScopeRows(profile: ws), [], "Config Doctor's row")
@@ -140,6 +243,7 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         let jamfPro = try await cells(scoped)
         XCTAssertTrue(jamfPro.contains("limited to some sites"))
         XCTAssertTrue(jamfPro.contains("Unmanaged Devices"))
+        XCTAssertTrue(jamfPro.contains("count every device"))
         XCTAssertNotNil(SiteScope.persisted(profile: ws).summary)
         XCTAssertFalse(ConfigDoctorService.siteScopeRows(profile: ws).isEmpty)
     }
@@ -308,4 +412,11 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         XCTAssertFalse(PeriodReportService.catalog(profile: ws).isEmpty)
         XCTAssertNotNil(PeriodReportService.resolvedPeriod(profile: ws, kind: kind))
     }
+}
+
+private final class Lines: @unchecked Sendable {
+    private let lock = NSLock()
+    private var texts: [String] = []
+    func add(_ text: String) { lock.withLock { texts.append(text) } }
+    var all: [String] { lock.withLock { texts } }
 }
