@@ -149,7 +149,7 @@ final class LinkedWorkspacesRootListingTests: XCTestCase {
             one.map(\.id),
             ["environment.profile_shared", "environment.profile_shared_unchecked"])
         XCTAssertEqual(one.last?.severity, .warn)
-        XCTAssertTrue(one.last?.detail.hasPrefix("1 other workspace was not compared") == true)
+        XCTAssertTrue(one.last?.detail.hasPrefix("'broken' was not compared") == true)
         try fileManager.createDirectory(
             at: real.appendingPathComponent("empty"), withIntermediateDirectories: true)
         XCTAssertEqual(rows().count, 2, "a folder with no config.yaml is no workspace")

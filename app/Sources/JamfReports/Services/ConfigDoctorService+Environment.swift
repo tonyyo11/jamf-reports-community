@@ -8,6 +8,7 @@ extension ConfigDoctorService {
         environment: EnvironmentProfiles, workspace: String
     ) -> [DoctorRow] {
         let shown = ConfigSchema.displayText(workspace)
+        let nameALogin = L("If it has only Jamf Protect, connect it in Data Sources under the name \(shown). Otherwise set `profiles.jamf_pro` or `profiles.jamf_school` to \(shown) in config.yaml.")
         let row: (id: String, title: String, detail: String, hint: String)
         switch environment.refusalReason(workspace: workspace) {
         case nil: return []
@@ -20,14 +21,12 @@ extension ConfigDoctorService {
             row = (
                 "environment.no_login", L("profiles names no login"),
                 L("The profiles block names no Jamf Pro, Jamf School or Jamf Protect login, so nothing runs for this workspace."),
-                L("If it has only Jamf Protect, connect it in Data Sources under the name \(shown). Otherwise set `profiles.jamf_pro` or `profiles.jamf_school` to \(shown) in config.yaml."))
+                nameALogin)
         case .otherLogin(let key, let name):
             row = (
                 "environment.other_login", L("\(key) names another login"),
                 L("\(key) is '\(ConfigSchema.displayText(name))' but this workspace is '\(shown)', so nothing runs for it."),
-                environment.mdm == nil
-                    ? L("Connect Jamf Protect in Data Sources under the name \(shown).")
-                    : L("Set `\(key)` to \(shown) in config.yaml."))
+                environment.mdm == nil ? nameALogin : L("Set `\(key)` to \(shown) in config.yaml."))
         }
         return [DoctorRow(
             id: row.id, severity: .fail, title: row.title, detail: row.detail, hint: row.hint)]
@@ -224,16 +223,22 @@ extension ConfigDoctorService {
         }
         var others: [(workspace: String, environment: EnvironmentProfiles)] = []
         var notCompared = max(0, folders.count - sharedLoginFolderCap)
+        var unreadable: [String] = []
         for folder in folders.prefix(sharedLoginFolderCap) {
             do {
                 if let other = try otherEnvironment(at: folder, mine: mine, myKey: key) {
                     others.append(other)
                 }
-            } catch { notCompared += 1 }
+            } catch {
+                notCompared += 1
+                unreadable.append(ConfigSchema.displayText(folder.lastPathComponent))
+            }
         }
-        let unchecked = notCompared == 0 ? [] : [sharedUncheckedRow(notCompared == 1
-            ? L("1 other workspace was not compared, because its config.yaml could not be read.")
-            : L("\(notCompared) other workspaces were not compared, because their config.yaml could not be read or there are more than \(sharedLoginFolderCap)."))]
+        let unchecked = notCompared == 0 ? [] : [sharedUncheckedRow(
+            notCompared == 1 && unreadable.count == 1
+            ? L("'\(unreadable[0])' was not compared, because its config.yaml could not be read.")
+            : L("\(notCompared) other workspaces were not compared, because their config.yaml could not be read or there are more than \(sharedLoginFolderCap)."),
+            names: unreadable)]
         return profileSharedRows(
             profile: profile, environment: environment, others: others,
             // Other workspaces are only looked at: no first pin is written for one nobody on this
@@ -257,12 +262,15 @@ extension ConfigDoctorService {
     private static let sharedLoginFolderCap = 200
 
     /// `.warn`, as the folder checks that cannot be made are: nothing is known to be wrong.
-    private static func sharedUncheckedRow(_ detail: String) -> DoctorRow {
+    private static func sharedUncheckedRow(
+        _ detail: String, names: [String] = []
+    ) -> DoctorRow {
         DoctorRow(
             id: "environment.profile_shared_unchecked", severity: .warn,
             title: L("Not checked whether another workspace collects the same tenant"),
             detail: detail,
-            hint: L("Check that the workspaces folder is connected and readable, and open Config Doctor for the workspaces whose config.yaml does not load."))
+            hint: L("Check that the workspaces folder is connected and readable, and open Config Doctor for the workspaces whose config.yaml does not load."),
+            names: names)
     }
 
     /// Another workspace's environment, or nil for a folder that is this one (a link or a case

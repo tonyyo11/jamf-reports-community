@@ -134,10 +134,7 @@ struct ContentView: View {
                             onCollectNow: {
                                 Task { await workspace.collectFailingNow() }
                             },
-                            onOpenConfigDoctor: {
-                                AutomationHealthModel.shared.openConfigDoctorRequested = true
-                                land(.audit)
-                            },
+                            onOpenConfigDoctor: { openConfigDoctor(of: $0) },
                             attentionItems: AutomationHealthModel.shared.attentionItems,
                             onOpenBackups: { land(.backups) },
                             onOpenRunHistory: { log in
@@ -335,6 +332,13 @@ struct ContentView: View {
         tab = Tab.afterVisibilityChange(
             current: tab, visibility: workspace.tabVisibility(hiddenRaw: hiddenTabsRaw),
             composition: workspace.environmentComposition)
+    }
+
+    /// Config Doctor of `owner`, the workspace an item is about; nil is the open one.
+    private func openConfigDoctor(of owner: String?) {
+        if let owner, owner != workspace.profile { workspace.setProfile(owner) }
+        AutomationHealthModel.shared.openConfigDoctorRequested = true
+        land(.audit)
     }
 
     private func land(_ target: Tab) {

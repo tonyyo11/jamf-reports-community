@@ -14,7 +14,7 @@ enum EnvironmentAttention {
     private static func item(
         profile: String, now: Date, schedules: [Schedule]?
     ) -> AttentionItem? {
-        // A config.yaml that does not load has its own banner and row.
+        // One that does not load is not this item: its runs fail and say so.
         guard let url = ProfileService.workspaceURL(for: profile)?
             .appendingPathComponent("config.yaml"),
             let config = try? ConfigLoader.loadIfPresent(from: url),

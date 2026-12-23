@@ -7,7 +7,7 @@ struct ProtectProductControl: View {
     let state: ProtectConnection.State
     let demoMode: Bool
     /// The workspace runs on this login alone, so it cannot be disconnected.
-    var isOnlyLogin = false
+    let isOnlyLogin: Bool
     let onConnect: () -> Void
     /// Called after config.yaml was rewritten, so the card reloads.
     let onDisconnected: () -> Void
@@ -137,7 +137,7 @@ extension ProtectProductControl {
     /// The control as it reads after a disconnect kept a copy of config.yaml that leaves out both
     /// addresses: the longest note a disconnect adds.
     fileprivate init(afterKeptCopy workspace: String) {
-        self.init(workspace: workspace, state: .notConnected, demoMode: false,
+        self.init(workspace: workspace, state: .notConnected, demoMode: false, isOnlyLogin: false,
                   onConnect: {}, onDisconnected: {})
         var report = ConfigSaveReport()
         report.backupName = "config.yaml.bak-20261219-213045"

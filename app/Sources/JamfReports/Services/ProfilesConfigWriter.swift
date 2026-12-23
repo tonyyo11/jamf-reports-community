@@ -43,7 +43,7 @@ enum ProfilesConfigWriter {
             case .onlyLogin(let offersTrash):
                 [L("""
                     This is the only login this workspace has, so nothing could run without it. \
-                    To stop collecting, exclude the workspace in Automation.
+                    To stop collecting, turn off its schedules or exclude the workspace in Automation.
                     """),
                  offersTrash
                     ? L("To remove the workspace, move its folder to the Trash in Finder.") : nil,
@@ -215,11 +215,15 @@ enum ProfilesConfigWriter {
             workspace: workspace, offersTrash: { false })
     }
 
-    /// Whether `workspace`'s folder is on this Mac alone. False when that cannot be told.
-    private static func isLocalOnly(_ workspace: String, config: ReportConfig?) -> Bool {
+    /// Whether `workspace`'s folder is on this Mac alone. False when that cannot be told, and when
+    /// this Mac treats it as shared: the file's own key is one any Mac can switch off.
+    private static func isLocalOnly(
+        _ workspace: String, config: ReportConfig?, appSupport: URL
+    ) -> Bool {
         guard let folder = ProfileService.workspaceURL(for: workspace),
               CloudStorage.isOnLocalVolume(folder) == true else { return false }
         return config?.sharedWorkspace?.enabled != true && !CloudStorage.isSharedStorage(folder)
+            && !SharedConfigPin.hasPin(profile: workspace, appSupport: appSupport)
     }
 
     @discardableResult
@@ -246,7 +250,7 @@ enum ProfilesConfigWriter {
         var derived = EnvironmentProfiles.resolve(config: config, workspace: profile, pinned: false)
         if let refused = refusal(
             of: slot, to: name, in: derived, workspace: profile,
-            offersTrash: { isLocalOnly(profile, config: config) }) { throw refused }
+            offersTrash: { isLocalOnly(profile, config: config, appSupport: appSupport) }) { throw refused }
         let seeding = config?.profiles == nil
         if seeding, derived.protectWithoutProfile { throw WriteError.protectHasNoProfile }
         // A Platform write sets the slot itself, so what the workspace's own login is cannot change it.

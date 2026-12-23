@@ -58,8 +58,9 @@ final class EnvironmentAttentionTests: XCTestCase {
             XCTAssertTrue(item.message.hasPrefix("Nothing runs for \(item.profile): "), item.message)
             XCTAssertLessThan(item.message.count, AttentionItem.maxMessageLength, "not cut")
         }
-        XCTAssertTrue(found[1].message.contains("profiles.protect"), found[1].message)
-        XCTAssertFalse(found[1].message.contains(": protect"), "the other login is not named")
+        let renamed = try XCTUnwrap(found.first { $0.profile == "renamed" }).message
+        XCTAssertTrue(renamed.contains("profiles.protect"), renamed)
+        XCTAssertFalse(renamed.contains(": protect"), "the other login is not named")
         XCTAssertEqual(AttentionCode.environmentCannotRun.destination, .configDoctor)
     }
 
@@ -91,6 +92,36 @@ final class EnvironmentAttentionTests: XCTestCase {
         try stamp(now)
         XCTAssertFalse(AttentionDismissals.isDismissed(
             try XCTUnwrap(items(["ws"], [schedule()]).first), in: defaults))
+    }
+
+    /// The list the app shows has to hold the workspace, or the item is never asked for and nobody
+    /// can open it to put it right: jamf-cli says its login is a Protect one, which is no workspace.
+    func testAWorkspaceThatLostItsLoginIsStillListedAndNotRun() throws {
+        try workspace("disconnected", "profiles: {}\n")
+        try workspace("renamed", "profiles:\n  protect: protect\n")
+        try workspace("leftover", "jamf_cli:\n  data_dir: jamf-cli-data\n")
+        let logins = ["disconnected", "renamed", "leftover", "unassigned"].map { name in
+            var login = JamfCLIProfile(name: name, url: "", schedules: 0, status: .ok)
+            login.product = .protect
+            return login
+        }
+        let listed = ProfileService.droppingPairedProductProfiles(logins)
+        XCTAssertEqual(listed.map(\.name), ["disconnected", "renamed"])
+        XCTAssertEqual(ProfileService.runnableWorkspaces(listed, excluding: []).map(\.name), [])
+        XCTAssertEqual(
+            items(listed.map(\.name), [schedule()]).map(\.profile), ["disconnected", "renamed"])
+    }
+
+    /// The button opens the Doctor of the workspace the item is about.
+    func testTheButtonOpensThatWorkspacesDoctor() throws {
+        try workspace("ws", "profiles: {}\n")
+        let found = items(["ws"], [schedule()])
+        XCTAssertEqual(
+            GlobalHealthBanner.primaryAction(freshness: [], canCollect: true, attention: found),
+            .openConfigDoctor)
+        XCTAssertEqual(GlobalHealthBanner.doctorWorkspace(attention: found, leads: true), "ws")
+        XCTAssertNil(GlobalHealthBanner.doctorWorkspace(attention: found, leads: false))
+        XCTAssertNil(GlobalHealthBanner.doctorWorkspace(attention: [], leads: true))
     }
 
     /// An all-workspaces run still runs the others and says why it leaves this one out.

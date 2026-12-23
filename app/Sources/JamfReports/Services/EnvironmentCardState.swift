@@ -67,7 +67,8 @@ struct EnvironmentCardState: Equatable, Sendable {
                 authMethod: resolved?.authMethod, level: level,
                 newestSnapshot: profile == nil ? nil : newest(slot),
                 pinNeedsConfirming: pin.map(drifted) ?? false,
-                isOnlyLogin: slot == .protect && environment.isProtectOnly)
+                isOnlyLogin: slot == .protect
+                    && environment.runsOnProtectAlone(workspace: workspace))
         }
         var rows: [Row] = []
         if environment.isSchool {

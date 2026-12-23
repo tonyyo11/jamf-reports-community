@@ -71,6 +71,9 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         // managed schedules are judged. That the hand-built ones could not be read is told on the
         // Schedules screen, in the app-wide banner, and by the background item in its own record.
         "Services/BackupFreshness.swift": 1,
+        // Which workspaces a schedule covers whose `profiles:` block nothing can run for: told as
+        // the line above says when the hand-built ones could not be read.
+        "Services/EnvironmentAttention.swift": 1,
         // The overdue digest's list: an unreadable store leaves hand-built schedules out of it;
         // `overdueDigestListWarning` logs that, and the tick records the failure that wake.
         "App/HeadlessRun.swift": 1,

@@ -1237,7 +1237,7 @@ struct SourcesView: View {
                         configured: environment.protect,
                         cliProfiles: cliProfileNames),
                     demoMode: workspace.demoMode,
-                    isOnlyLogin: environment.isProtectOnly,
+                    isOnlyLogin: environment.runsOnProtectAlone(workspace: workspace.profile),
                     onConnect: { showingProtectConnect = true },
                     onDisconnected: reloadEnvironment)
 

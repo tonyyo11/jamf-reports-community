@@ -229,7 +229,7 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
 
         let school = OnboardingFlow()
         school.productPath = .school
-        school.configsWritten = pro.configsWritten
+        school.takeOver(from: pro)
         school.profileName = "campus"
         try school.createWorkspace()
         try school.writeSchoolConfig(profileSlug: "campus", schoolProfileName: "campus")

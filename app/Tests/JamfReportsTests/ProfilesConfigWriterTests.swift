@@ -103,6 +103,32 @@ final class ProfilesConfigWriterTests: XCTestCase {
         }
     }
 
+    /// Any Mac can switch the file's own key off, and a sync tool may leave no sign: what this Mac
+    /// treats as shared, and a sync marker in the folder, count too.
+    func testAFolderThisMacTreatsAsSharedGetsNoTrashAdvice() throws {
+        try write(protectOnly)
+        SharedConfigPin.confirmWritten(ws, key: .protectProfile, profile: ws, appSupport: support)
+        if !SharedConfigPin.hasPin(profile: ws, appSupport: support) {
+            let pin = try XCTUnwrap(SharedConfigPin.storeURL(workspace: ws, appSupport: support))
+            try FileManager.default.createDirectory(
+                at: pin.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("{}".utf8).write(to: pin)
+        }
+        XCTAssertThrowsError(try save(.protect, nil)) {
+            XCTAssertEqual($0 as? ProfilesConfigWriter.WriteError, .onlyLogin(offersTrash: false))
+        }
+    }
+
+    func testAFolderWithASyncMarkerGetsNoTrashAdvice() throws {
+        try write(protectOnly)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent(ws).appendingPathComponent(".stfolder"),
+            withIntermediateDirectories: true)
+        XCTAssertThrowsError(try save(.protect, nil)) {
+            XCTAssertEqual($0 as? ProfilesConfigWriter.WriteError, .onlyLogin(offersTrash: false))
+        }
+    }
+
     /// Reconnecting under another name makes a block that names another login, which nothing runs.
     func testAProtectOnlyWorkspaceTakesNoOtherLogin() throws {
         try write(protectOnly)
@@ -127,6 +153,8 @@ final class ProfilesConfigWriterTests: XCTestCase {
             XCTAssertEqual(
                 OnboardingFlow.suggestedProtectLogin(for: ws), ws, "the name that repairs it")
             XCTAssertThrowsError(try save(.protect, "protect"), "one broken block for another")
+            try save(.protect, nil)
+            try write(broken)
             try save(.protect, ws)
             XCTAssertNil(try environment().refusal(workspace: ws), broken)
         }

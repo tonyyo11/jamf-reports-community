@@ -307,6 +307,12 @@ struct EnvironmentProfiles: Equatable, Sendable {
     /// A `profiles:` block with a `protect` slot and neither MDM slot.
     var isProtectOnly: Bool { source == .profilesBlock && mdm == nil && protect != nil }
 
+    /// Whether the Protect login is the one `workspace` runs on. False for a block that names
+    /// another login: nothing runs on that one, so it can be cleared.
+    func runsOnProtectAlone(workspace: String) -> Bool {
+        isProtectOnly && refusalReason(workspace: workspace) == nil
+    }
+
     /// Whether a report, summary or model input for this workspace has no Jamf Pro to read:
     /// `showsProtectOnly`, which never writes the pin here (a report never confirms a peer's
     /// edit). One answer for the workbook, the HTML report, the narrative, the daily summary and

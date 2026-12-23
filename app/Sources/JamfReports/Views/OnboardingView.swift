@@ -960,10 +960,10 @@ struct OnboardingView: View {
     private func startSchoolWorkspace() {
         flow.clearAllSecrets()
         OnboardingFlow.pendingProductPath = .school
-        let written = flow.configsWritten
+        let earlier = flow
         flow = OnboardingFlow()
-        // The Jamf Pro attempt's config.yaml is this setup's, so the School path may reuse it.
-        flow.configsWritten = written
+        // The Jamf Pro attempt's config.yaml and login are this setup's: School may reuse them.
+        flow.takeOver(from: earlier)
         Task { await flow.refreshJamfCLIStatus() }
     }
 
