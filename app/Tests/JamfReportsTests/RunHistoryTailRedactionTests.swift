@@ -90,6 +90,50 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         XCTAssertEqual(LogRedactor.workspacesSharingFolder(with: "real"), ["real", "stale"])
     }
 
+    /// A workspace folder that cannot be searched is still a workspace: its name is hidden.
+    func testAWorkspaceFolderThatCannotBeSearchedKeepsItsNameHidden() throws {
+        try XCTSkipIf(getuid() == 0, "mode 0 does not stop root")
+        let closed = root.appendingPathComponent("closedteam", isDirectory: true)
+        try FileManager.default.createDirectory(at: closed, withIntermediateDirectories: true)
+        try Data("jamf_cli:\n  profile: closedteam\n".utf8)
+            .write(to: closed.appendingPathComponent("config.yaml"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: closed.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: closed.path)
+        }
+
+        let names = LogRedactor.localWorkspaceNameForms()
+
+        XCTAssertTrue(names.contains("closedteam"), "\(names)")
+    }
+
+    /// A card is sent with no one to tell, so it leaves the error text out when the names in it
+    /// could not all be listed.
+    func testAFailureCardKeepsTheErrorBackWhenWorkspacesCannotBeListed() throws {
+        try XCTSkipIf(getuid() == 0, "mode 0 does not stop root")
+        let path = try XCTUnwrap(root).path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path)
+        }
+
+        let facts = failureFacts(
+            detail: .full, profile: "real", mode: .jamfCLIFull,
+            errorDescription: "peerteam said no", scopeIDs: { _ in [] })
+
+        let error = try XCTUnwrap(facts.first { $0.label == "Error" }?.value)
+        XCTAssertFalse(error.contains("peerteam"), error)
+        XCTAssertTrue(error.contains("could not be read"), error)
+
+        // The pass that redacts reports it, and a failure inside it counts outside too.
+        let outer = LogRedactor.noticingGaps {
+            LogRedactor.noticingGaps { LogRedactor.localWorkspaceNameForms() }.listed
+        }
+        XCTAssertFalse(outer.value)
+        XCTAssertFalse(outer.listed)
+    }
+
     /// A linked workspace folder lists the path the link leads to, outside the workspaces root;
     /// its log reads like any other, and a linked logs folder inside it still does not.
     func testALinkedWorkspacesLogReads() throws {

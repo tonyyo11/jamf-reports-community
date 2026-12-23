@@ -92,6 +92,8 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         for line in [
             "/Users/x/OneDrive - Acme)Finance/a", "see ~/OneDrive - Acme)Finance",
             "the folder \"OneDrive - Acme]Finance\" is gone",
+            "/Users/x/OneDrive - Acme)4Finance/a", "/Users/x/OneDrive - Acme)_Finance/a",
+            "/Users/x/OneDrive - Acme)&Finance/a",
         ] {
             let out = redactor.redactText(line)
 
@@ -838,6 +840,7 @@ final class DiagnosticBundleServiceTests: XCTestCase {
     /// A workspaces folder that cannot be listed may leave a linked workspace's names in the
     /// bundle, and its manifest says so.
     func testAnUnlistableWorkspacesFolderIsNotedInTheManifest() throws {
+        try XCTSkipIf(getuid() == 0, "mode 0 does not stop root")
         let fm = FileManager.default
         let root = try makeTempDir()
         try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: root.path)

@@ -343,8 +343,15 @@ struct DiagnosticBundleCommand: AsyncParsableCommand {
 
     func run() async throws {
         CLIRun.requireValidProfile(profile)
-        let url = try DiagnosticBundleService.generate(profile: profile)
+        let (url, listed) = try LogRedactor.noticingGaps {
+            try DiagnosticBundleService.generate(profile: profile)
+        }
         print(url.path)
+        if !listed {
+            let warning = "warning: a workspaces folder could not be read, so names from a "
+                + "linked or other workspace may not be hidden.\n"
+            FileHandle.standardError.write(Data(warning.utf8))
+        }
     }
 }
 

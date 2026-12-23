@@ -470,8 +470,9 @@ struct SchedulesView: View {
                     let profile = workspace.demoMode ? nil : workspace.profile
                     Task {
                         let (redacted, listed) = await Task.detached(priority: .userInitiated) {
-                            (LogRedactor.redactedForSharing(joined, profile: profile),
-                             LogRedactor.workspacesAreListed)
+                            LogRedactor.noticingGaps {
+                                LogRedactor.redactedForSharing(joined, profile: profile)
+                            }
                         }.value
                         SystemActions.copyToClipboard(redacted)
                         SystemActions.warnOfSharingGap(isListed: listed)

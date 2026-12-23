@@ -351,6 +351,7 @@ versions in this repository map to git tags.
 - Copy, Export and the diagnostic bundle now say when a workspaces folder cannot be read, since names from a linked or other workspace may then be left in them.
 - A OneDrive folder name with a bracket followed straight by letters, as `Acme)Finance`, is hidden whole.
 - The messages shown when a file or folder cannot be shown or opened are now translated.
+- A failure card leaves the error text out when a workspaces folder cannot be read, since names in it could then not be hidden.
 - When workspace folders are linked, Source timing results hide the other workspace's environment IDs too, and a linked workspace left under the default workspaces folder is found after the folder has moved.
 - `jamf-reports treat-as-shared` shows the webhook and time-stamp authority hosts and the logins it asks you to review as config.yaml has them, not as placeholders. Your Mac user name and the other workspaces' names stay hidden.
 - The `jamf-reports check --profile` command that `treat-as-shared` suggests quotes a profile name that needs it, as the app's screens do.

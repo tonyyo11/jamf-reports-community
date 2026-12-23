@@ -475,6 +475,19 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         XCTAssertTrue(logins.contains("acme-old"), "\(logins)")
     }
 
+    /// A login from a peer's config.yaml is not compiled into a pattern past 256 bytes, however
+    /// few characters the bytes make.
+    func testAnOversizedLoginIsNotCompiled() {
+        for long in [
+            String(repeating: "q", count: 257),
+            "a" + String(repeating: "\u{301}", count: 400) + "bcde",
+        ] {
+            let rules = RunRecordLogins(logins: [(long, "PROTECT")], own: "ws-name")
+
+            XCTAssertEqual(rules.hiding(in: "as \(long) now"), "as \(long) now")
+        }
+    }
+
     /// A caller that seeds no profile can still hand over login rules: a login too short for the
     /// name seeds is then hidden where a line names it, and the workspace's own name stays.
     func testLoginRulesHandedOverAreAppliedWithNoProfileSeeded() throws {

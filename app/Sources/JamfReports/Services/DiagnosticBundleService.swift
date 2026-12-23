@@ -355,9 +355,10 @@ final class DiagnosticRedactor {
         // word, or a plural's before the name goes on; a closing bracket when the name goes on.
         let pair = #"\([^()/"'\n]*\)|\[[^\[\]/"'\n]*\]|\{[^{}/"'\n]*\}"#
         let goesOn = #"(?=\s[A-Z0-9(&-])"#
-        // A closing bracket with a letter or digit straight after it is part of the name too.
-        let inside = #"['’](?=\p{L})|(?<=[sS])['’]"# + goesOn + #"|[)\]}](?=[\p{L}\p{N}])|[)\]}]"#
-            + goesOn
+        // A closing bracket with a letter, digit, `_`, `-`, `&` or `+` straight after it is
+        // part of the name too.
+        let inside = #"['’](?=\p{L})|(?<=[sS])['’]"# + goesOn
+            + #"|[)\]}](?=[\p{L}\p{N}_&+-])|[)\]}]"# + goesOn
         let part = "(?:" + pair + "|" + inside + #"|[^)\]}/"'’\s])"#
         let rest = #"(?:\([^()/"':\n]*\)|\[[^\[\]/"':\n]*\]|\{[^{}/"':\n]*\}|"# + inside
             + #"|[^)\]}/"'’:\n])*"#
@@ -695,13 +696,17 @@ enum DiagnosticBundleService {
     static func generate(
         profile: String, options: DiagnosticBundleOptions = .init(), now: Date = Date()
     ) throws -> URL {
-        let sources = try makeSources(profile: profile, options: options)
-        let outputDir = try WorkspacePaths.diagnosticsDir(for: profile)
-        // The per-profile folder is made 0700 by `buildBundle`; its parent holds every profile's.
-        try makePrivateFolder(outputDir.deletingLastPathComponent())
-        return try buildBundle(
-            sources: sources, outputDir: outputDir,
-            profileSlug: slug(profile), options: options, now: now)
+        // `makeSources` lists the workspaces too: its failures belong to this bundle.
+        try LogRedactor.noticingGaps {
+            let sources = try makeSources(profile: profile, options: options)
+            let outputDir = try WorkspacePaths.diagnosticsDir(for: profile)
+            // The per-profile folder is made 0700 by `buildBundle`; its parent holds every
+            // profile's.
+            try makePrivateFolder(outputDir.deletingLastPathComponent())
+            return try buildBundle(
+                sources: sources, outputDir: outputDir,
+                profileSlug: slug(profile), options: options, now: now)
+        }.value
     }
 
     /// The folders a bundle for `profile` reads. A fixed workspace folder that is a symlink is
@@ -951,6 +956,18 @@ enum DiagnosticBundleService {
     /// Core builder: stage files into a temp dir, write the manifest, archive to
     /// `<outputDir>/jamf-reports-diagnostic-<slug>-<ts>.zip`, return the zip URL.
     static func buildBundle(
+        sources: Sources, outputDir: URL, profileSlug: String,
+        options: DiagnosticBundleOptions, now: Date
+    ) throws -> URL {
+        // The manifest says when a workspaces folder could not be listed while redacting.
+        try LogRedactor.noticingGaps {
+            try writeBundle(
+                sources: sources, outputDir: outputDir, profileSlug: profileSlug,
+                options: options, now: now)
+        }.value
+    }
+
+    private static func writeBundle(
         sources: Sources, outputDir: URL, profileSlug: String,
         options: DiagnosticBundleOptions, now: Date
     ) throws -> URL {
@@ -1486,7 +1503,7 @@ enum DiagnosticBundleService {
             "redaction_policy": policy,
             "files": entries.map { $0.asDict() },
         ]
-        if redactor != nil, !LogRedactor.workspacesAreListed {
+        if redactor != nil, LogRedactor.gapSoFar {
             manifest["notes"] = [
                 "A workspaces folder could not be read, so names from a linked or other "
                     + "workspace may not be hidden."

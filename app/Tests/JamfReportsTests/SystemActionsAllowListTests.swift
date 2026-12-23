@@ -172,6 +172,13 @@ final class SystemActionsAllowListTests: XCTestCase {
         }
         // Another workspace's name opens none of it.
         XCTAssertFalse(allowed(log, of: "someone"))
+        // `openFolder` passes the grant on: a log is refused as no folder, not as outside. No
+        // Finder window opens either way.
+        let said = expectation(forNotification: .systemActionDenied, object: nil) {
+            ($0.userInfo?["message"] as? String)?.contains("it is not a folder") == true
+        }
+        SystemActions.openFolder(log, runLogsOf: "linked")
+        wait(for: [said], timeout: 2)
 
         // A link whose name is no workspace's opens nothing.
         let other = base.appendingPathComponent("other", isDirectory: true)

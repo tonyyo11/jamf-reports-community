@@ -50,10 +50,10 @@ struct RunRecordLogins: Sendable {
                 login.replacingOccurrences(of: #"\p{Cc}"#, with: " ", options: .regularExpression),
                 ProfileName.pathComponent(login), ProfileName.labelComponent(login),
             ]
-            // The length cap keeps a peer's config.yaml from compiling megabytes into a pattern;
-            // a longer value is still hidden in the cut form a line prints.
+            // The size cap, in bytes, keeps a peer's config.yaml from compiling megabytes into a
+            // pattern; a longer value is still hidden in the cut form a line prints.
             for form in forms
-            where (2...256).contains(form.count)
+            where form.count >= 2 && form.utf8.count <= 256
                 && form.caseInsensitiveCompare(own) != .orderedSame {
                 products[form, default: []].insert(product)
             }

@@ -48,6 +48,20 @@ final class SystemActionsDenialTests: XCTestCase {
     }
 
     /// `open` launches whatever is at the path, so Open Folder takes a folder only.
+    /// A Copy or Export made while a workspaces folder could not be read says so.
+    func testASharingGapIsSaidAndOnlyThen() {
+        let said = expectation(forNotification: .systemActionDenied, object: nil) {
+            ($0.userInfo?["message"] as? String)?.contains("may not be hidden") == true
+        }
+        SystemActions.warnOfSharingGap(isListed: false)
+        wait(for: [said], timeout: 2)
+
+        let quiet = expectation(forNotification: .systemActionDenied, object: nil)
+        quiet.isInverted = true
+        SystemActions.warnOfSharingGap(isListed: true)
+        wait(for: [quiet], timeout: 0.2)
+    }
+
     func testOpenFolderRefusesAFileOrAnAppWhereAFolderBelongs() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-openfolder-\(UUID().uuidString)", isDirectory: true)

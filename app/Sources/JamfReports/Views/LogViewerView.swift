@@ -114,8 +114,9 @@ struct LogViewerView: View {
         let profiles = workspace.profiles.map(\.name)
         Task {
             let (scrubbed, listed) = await Task.detached {
-                (LogRedactor.redactedForSharing(body, profiles: profiles),
-                 LogRedactor.workspacesAreListed)
+                LogRedactor.noticingGaps {
+                    LogRedactor.redactedForSharing(body, profiles: profiles)
+                }
             }.value
             let panel = NSSavePanel()
             panel.nameFieldStringValue = "jamf-reports-logs.txt"

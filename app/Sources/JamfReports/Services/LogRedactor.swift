@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Redacts credential patterns from free-text log lines before they leave the host
 /// (clipboard exports, on-disk exports, UI display).
@@ -289,12 +290,24 @@ enum LogRedactor {
         return sharing
     }
 
-    /// False while a workspaces folder cannot be listed: linked and other workspaces' names are
-    /// found in those listings, so what is shared then may keep one. Every publisher says so
-    /// (`SystemActions.warnOfSharingGap`, the bundle's manifest notes).
-    static var workspacesAreListed: Bool {
-        searchedRoots().allSatisfy { listedEntries(of: $0) != nil }
+    /// Set by `listedEntries` while a `noticingGaps` call runs.
+    @TaskLocal private static var gapFound: OSAllocatedUnfairLock<Bool>?
+
+    /// `work`'s value, and whether every workspaces folder listed inside it could be read. Linked
+    /// and other workspaces' names are found in those listings, so a publisher redacts inside
+    /// this and says when one failed: Copy and Export (`SystemActions.warnOfSharingGap`), the
+    /// bundle (manifest notes, Settings, the command line) and the webhook failure card.
+    static func noticingGaps<T>(_ work: () throws -> T) rethrows -> (value: T, listed: Bool) {
+        let outer = gapFound
+        let found = OSAllocatedUnfairLock(initialState: outer?.withLock { $0 } ?? false)
+        let value = try $gapFound.withValue(found) { try work() }
+        let failed = found.withLock { $0 }
+        if failed { outer?.withLock { $0 = true } }
+        return (value, !failed)
     }
+
+    /// Whether a listing has failed inside the enclosing `noticingGaps` so far.
+    static var gapSoFar: Bool { gapFound?.withLock { $0 } ?? false }
 
     /// The workspaces roots to list. Only the other root may be absent: a current root that
     /// cannot be listed counts as a gap.
@@ -311,6 +324,7 @@ enum LogRedactor {
         do {
             return try ProfileService.rootEntries(of: root, options: options)
         } catch {
+            gapFound?.withLock { $0 = true }
             AppLogger.collect.warning(
                 """
                 redaction: workspaces folder not listed; other workspaces' names not added: \
@@ -357,8 +371,8 @@ enum LogRedactor {
         // that word or a `[partial]` marker in every shared log; the run's own name keeps the
         // bundle's two-character rule. The scan is capped like the other folder listings.
         return folders
-            .filter { FileManager.default.fileExists(
-                atPath: $0.appendingPathComponent("config.yaml").path) }
+            // `isPresent`: a folder that cannot be searched still counts, and its name hides.
+            .filter { ConfigLoader.isPresent($0.appendingPathComponent("config.yaml")) }
             .prefix(200)
             .compactMap { ProfileName.name(fromPathComponent: $0.lastPathComponent) }
             .filter { $0.count >= 4 && !commonLogWords.contains($0.lowercased()) }

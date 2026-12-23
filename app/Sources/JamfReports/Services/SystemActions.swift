@@ -129,7 +129,7 @@ enum SystemActions {
     }
 
     /// Beside a Copy or Export made while a workspaces folder cannot be listed
-    /// (`LogRedactor.workspacesAreListed`, read where the text was redacted).
+    /// (`LogRedactor.noticingGaps`, around the redaction).
     static func warnOfSharingGap(isListed: Bool) {
         guard !isListed else { return }
         notify(L("A workspaces folder could not be read, so names from a linked or other workspace may not be hidden."))

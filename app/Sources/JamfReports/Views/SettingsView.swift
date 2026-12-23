@@ -1183,8 +1183,9 @@ struct SettingsView: View {
         Task {
             do {
                 let (url, listed) = try await Task.detached(priority: .userInitiated) {
-                    let url = try DiagnosticBundleService.generate(profile: profile)
-                    return (url, LogRedactor.workspacesAreListed)
+                    try LogRedactor.noticingGaps {
+                        try DiagnosticBundleService.generate(profile: profile)
+                    }
                 }.value
                 SystemActions.warnOfSharingGap(isListed: listed)
                 let revealed = SystemActions.reveal(url)

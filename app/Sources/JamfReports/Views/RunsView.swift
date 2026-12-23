@@ -466,8 +466,9 @@ struct RunsView: View {
         let profile = sharingProfile
         Task {
             let (redacted, listed) = await Task.detached(priority: .userInitiated) {
-                (LogRedactor.redactedForSharing(text, profile: profile),
-                 LogRedactor.workspacesAreListed)
+                LogRedactor.noticingGaps {
+                    LogRedactor.redactedForSharing(text, profile: profile)
+                }
             }.value
             SystemActions.copyToClipboard(redacted)
             SystemActions.warnOfSharingGap(isListed: listed)
@@ -483,8 +484,9 @@ struct RunsView: View {
             let (redacted, listed) = await Task.detached(priority: .userInitiated) {
                 let lines = demoLines ?? RunHistoryService.loadLog(url)
                 let text = lines.map(\.text).joined(separator: "\n")
-                return (LogRedactor.redactedForSharing(text, profile: profile),
-                        LogRedactor.workspacesAreListed)
+                return LogRedactor.noticingGaps {
+                    LogRedactor.redactedForSharing(text, profile: profile)
+                }
             }.value
             SystemActions.copyToClipboard(redacted)
             SystemActions.warnOfSharingGap(isListed: listed)
@@ -532,9 +534,10 @@ struct RunsView: View {
             Task {
                 do {
                     let listed = try await Task.detached(priority: .userInitiated) {
-                        let text = RunsView.renderExport(from: url, profile: profile)
-                        try text.write(to: dest, atomically: true, encoding: .utf8)
-                        return LogRedactor.workspacesAreListed
+                        try LogRedactor.noticingGaps {
+                            let text = RunsView.renderExport(from: url, profile: profile)
+                            try text.write(to: dest, atomically: true, encoding: .utf8)
+                        }.listed
                     }.value
                     SystemActions.warnOfSharingGap(isListed: listed)
                 } catch {
