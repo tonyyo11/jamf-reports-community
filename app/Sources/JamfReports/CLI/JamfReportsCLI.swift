@@ -453,12 +453,13 @@ enum CLIRun {
         LogRedactor.redact(ConfigLoader.undecodableText(error))
     }
 
-    /// `undecodableConfigText` and where to look next, for a command that names a profile.
+    /// `undecodableConfigText` and where to look next, for a command that names a profile. The
+    /// pointer is a command to paste, so the name is quoted as `ProfileName.profileOption` does.
     /// `check` prints the plain text: it is the command the pointer names.
     static func undecodableConfigRefusal(_ error: Error, profile: String) -> String {
         let text = undecodableConfigText(error)
         return (text.hasSuffix(".") ? text : text + ".")
-            + " Run `jamf-reports check --profile \(profile)` for what to fix."
+            + " Run `jamf-reports check \(ProfileName.profileOption(profile))` for what to fix."
     }
 
     /// `routingConfig(profile:)`, or exit 1 with the decode error.
