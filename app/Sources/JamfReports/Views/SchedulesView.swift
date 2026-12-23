@@ -1284,6 +1284,7 @@ private func longestPreviewForm() -> ScheduleFormState {
         form: .constant(longestPreviewForm()), profiles: ["meridianedu"],
         onSave: { _ in }, onCancel: {}
     )
+    .frame(height: 900)
     .preferredColorScheme(.dark)
 }
 #Preview("Automation schedules, Jamf School") {
