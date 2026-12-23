@@ -4,6 +4,7 @@ import XCTest
 @testable import JamfReports
 
 /// A table cell that shows `FileDisplay.shortDate` must hold it in every region measured here.
+@MainActor
 final class DateColumnWidthTests: XCTestCase {
     /// The cell's text starts inside the column.
     private let cellPadding: CGFloat = 12
@@ -22,6 +23,13 @@ final class DateColumnWidthTests: XCTestCase {
                 widest.width + cellPadding, FileDisplay.shortDateColumnWidth,
                 "\(region): \(widest.text) is \(widest.width) pt")
         }
+    }
+
+    func testTheScheduleRunColumnsHoldTheWidestDate() {
+        XCTAssertGreaterThanOrEqual(
+            SchedulesView.nextRunWidth().min, FileDisplay.shortDateColumnWidth)
+        XCTAssertGreaterThanOrEqual(
+            SchedulesView.lastRunWidth(), FileDisplay.shortDateColumnWidth)
     }
 
     /// The Sources file list shows the numeric day in its 110 pt column.

@@ -505,7 +505,7 @@ struct SchedulesView: View {
     private var schedulesTable: some View {
         let lastRun = Self.lastRunWidth()
         // Headers keep room for the sort chevron beside their title.
-        let nextRun = PageTableMetrics.headerFit(L("Next Run"), min: 96, ideal: 96, sortable: true)
+        let nextRun = Self.nextRunWidth()
         let outputs = PageTableMetrics.headerFit(L("Outputs"), min: 74, ideal: 74, sortable: true)
         return Card(padding: 0) {
             Table(sortedSchedules, sortOrder: sort) {
@@ -771,12 +771,21 @@ struct SchedulesView: View {
         }
     }
 
-    /// The Last Run column: 104 pt, or its widest status pill (Brazilian "EM ANDAMENTO") or its
-    /// title, so the header is never cut (German and Spanish titles were).
+    /// The Next Run column: its date in every region, or its title.
+    static func nextRunWidth(
+        title: String = L("Next Run")
+    ) -> (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
+        PageTableMetrics.headerFit(
+            title, min: FileDisplay.shortDateColumnWidth,
+            ideal: FileDisplay.shortDateColumnWidth, sortable: true)
+    }
+
+    /// The Last Run column: its date in every region, its widest status pill (Brazilian
+    /// "EM ANDAMENTO") or its title, so the header is never cut (German and Spanish titles were).
     static func lastRunWidth(title: String = L("Last Run")) -> CGFloat {
         let pills = [Schedule.LastStatus.ok, .warn, .fail, .partial, .inProgress].map(statusPill)
         return PageTableMetrics.pillColumn(
-            pills.map(\.text), floor: 104, title: title, glyph: true,
+            pills.map(\.text), floor: FileDisplay.shortDateColumnWidth, title: title, glyph: true,
             icons: pills.compactMap(\.icon), sortable: true)
     }
 
