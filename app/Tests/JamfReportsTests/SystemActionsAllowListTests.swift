@@ -129,6 +129,52 @@ final class SystemActionsAllowListTests: XCTestCase {
         XCTAssertFalse(SystemActions.isURLAllowed(url))
     }
 
+    // MARK: - A linked workspace's run logs
+
+    /// A linked workspace's log lives where the link leads, outside the workspaces root: Show in
+    /// Finder and Open Folder take it, and nothing else out there.
+    func test_aLinkedWorkspacesRunLogs_areAllowed_andNothingElseThere() throws {
+        let base = fm.temporaryDirectory
+            .appendingPathComponent("jrc-reveal-\(UUID().uuidString)", isDirectory: true)
+        let root = base.appendingPathComponent("root", isDirectory: true)
+        let elsewhere = base.appendingPathComponent("elsewhere", isDirectory: true)
+        let logs = elsewhere.appendingPathComponent("automation/logs", isDirectory: true)
+        try fm.createDirectory(at: logs, withIntermediateDirectories: true)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(
+            at: root.appendingPathComponent("linked"), withDestinationURL: elsewhere)
+        addTeardownBlock { try? FileManager.default.removeItem(at: base) }
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+
+        let log = logs.appendingPathComponent("a.log")
+        let secret = base.appendingPathComponent("secret.log")
+        let config = elsewhere.appendingPathComponent("config.yaml")
+        let command = logs.appendingPathComponent("a.command")
+        for file in [log, secret, config, command] { try Data("x\n".utf8).write(to: file) }
+        let outward = logs.appendingPathComponent("out.log")
+        try fm.createSymbolicLink(at: outward, withDestinationURL: secret)
+
+        XCTAssertTrue(SystemActions.isURLAllowed(log))
+        XCTAssertTrue(SystemActions.isURLAllowed(logs))
+        XCTAssertTrue(SystemActions.isURLAllowed(
+            root.appendingPathComponent("linked/automation/logs/a.log")))
+        for refused in [elsewhere, config, command, secret, outward] {
+            XCTAssertFalse(SystemActions.isURLAllowed(refused), refused.lastPathComponent)
+        }
+
+        // A link whose name is no workspace's opens nothing.
+        let other = base.appendingPathComponent("other", isDirectory: true)
+        let otherLogs = other.appendingPathComponent("automation/logs", isDirectory: true)
+        try fm.createDirectory(at: otherLogs, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(
+            at: root.appendingPathComponent(".linked"), withDestinationURL: other)
+        let otherLog = otherLogs.appendingPathComponent("a.log")
+        try Data("x\n".utf8).write(to: otherLog)
+        XCTAssertFalse(SystemActions.isURLAllowed(otherLogs))
+        XCTAssertFalse(SystemActions.isURLAllowed(otherLog))
+    }
+
     // MARK: - Symlink traversal: symlink inside allowed root pointing outside
 
     /// A symlink located inside the workspaces root that points to a directory outside

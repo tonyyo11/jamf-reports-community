@@ -742,9 +742,11 @@ struct BackupsView: View {
         isRunningBackup = true
         let honesty = CollectHonestyWatcher()
         Task {
-            let exit: Int32
+            let run: CLIBridge.BackupRun
             do {
-                exit = try await bridge.backup(profile: profile, label: label.isEmpty ? nil : label) { line in
+                run = try await bridge.backupRun(
+                    profile: profile, label: label.isEmpty ? nil : label
+                ) { line in
                     honesty.observe(line.text)
                     Task { @MainActor in backupOutput.append(line) }
                 }
@@ -754,13 +756,13 @@ struct BackupsView: View {
                 errorMessage = L("Backup failed: \(error.localizedDescription)")
                 return
             }
-            backupReading = .of(exit: exit, honesty: honesty)
+            backupReading = .of(exit: run.exit, honesty: honesty)
             isRunningBackup = false
-            if exit == 0 {
+            if run.exit == 0 {
                 backupLabel = ""
                 await reload()
             } else {
-                errorMessage = CLIBridge.explainExit(exit, operation: L("Backup for \(profile)"))
+                errorMessage = run.failureText(operation: L("Backup for \(profile)"))
             }
         }
     }

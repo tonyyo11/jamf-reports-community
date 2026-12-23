@@ -1,6 +1,7 @@
 import Foundation
 import CoreGraphics
 import CryptoKit
+import Synchronization
 
 // MARK: - ReportEngine
 
@@ -2519,30 +2520,23 @@ struct ReportEngine: Sendable {
         return .outage
     }
 
-    /// The cause of a Protect-only run's dead verdict. The router is handed only the landed
-    /// kinds, so the exit codes are read back from the state store: this run's failures
-    /// (recorded at `start`, which the store floors to the second), as outcomes. A kind that did
-    /// not run keeps an older record, and a peer's later stamp is no part of this run: neither is
-    /// judged. A kind that landed, even signature or
-    /// installer metadata, shows the login works, so the verdict is an outage.
+    /// The cause of a Protect-only run's dead verdict, from what this run's calls answered. A
+    /// kind that landed, even signature or installer metadata, shows the login works, so the
+    /// verdict is an outage.
     static func protectDeadRunCause(
-        profile: String, stateDir: URL?, landed: [String], since start: Date
+        attempts: [CollectOutcome], landed: [String]
     ) -> DeadRunCause {
-        guard landed.isEmpty, let stateDir else { return .outage }
-        let store = StateFileStore(directory: stateDir)
-        let floor = Date(timeIntervalSince1970: start.timeIntervalSince1970.rounded(.down))
-        let outcomes = protectCommandMatrix(profile: profile).map { $0.kind }
-            .compactMap { kind -> CollectOutcome? in
-                // This run's failures all carry its own instant: a later stamp is a peer's.
-                guard let failure = store.failures(report: kind), failure.last == floor
-                else { return nil }
-                return CollectOutcome(
-                    kind: kind,
-                    exitCode: store.lastFailureExitCode(for: kind) ?? launchFailureExitCode,
-                    cause: store.cause(for: kind)?.kind)
-            }
-        return deadRunCause(outcomes, countsSignInRejection: true)
+        landed.isEmpty ? deadRunCause(attempts, countsSignInRejection: true) : .outage
     }
+
+    /// What a Protect collect's calls answered, for a caller that sets `protectAttempts`.
+    final class OutcomeCollector: Sendable {
+        private let list = Mutex<[CollectOutcome]>([])
+        func append(_ outcome: CollectOutcome) { list.withLock { $0.append(outcome) } }
+        var outcomes: [CollectOutcome] { list.withLock { $0 } }
+    }
+
+    @TaskLocal static var protectAttempts: OutcomeCollector?
 
     /// Confirmation probe run before honoring an `isCollectAuthDead` verdict — one
     /// cheap `pro auth token` call, checked for exit 0. Injectable for tests; defaults
@@ -2585,8 +2579,9 @@ struct ReportEngine: Sendable {
     }
 
     /// Production `AuthConfirmationProbe`: runs `pro auth token` and treats exit 0
-    /// as alive. A launch failure or non-zero exit is `rejected`, which preserves today's
-    /// throw behavior; a call that timed out is `unconfirmed`, which does not.
+    /// as alive and another exit as `rejected`, which throws. A call that got no answer from
+    /// the server (timed out, unreachable, or jamf-cli did not start) is `unconfirmed`, which
+    /// does not.
     static let defaultAuthConfirmationProbe: AuthConfirmationProbe =
         authConfirmationProbe(timeout: authProbeTimeout)
 
@@ -2595,21 +2590,22 @@ struct ReportEngine: Sendable {
         ["-p", profile, "pro", "auth", "token", "--refresh", "--output", "json", "--no-input"]
     }
 
-    /// The real probe with a limit; a call that gets no answer in time is `unconfirmed`.
+    /// The real probe with a limit.
     static func authConfirmationProbe(timeout: TimeInterval) -> AuthConfirmationProbe {
         { profile, bin in
             let probeBridge = CLIBridge()
+            let stderr = StderrSignalWatcher()
             guard let (exitCode, stdout) = try? await probeBridge.runAndCapture(
                 executable: bin,
                 arguments: authRefreshArguments(profile: profile),
                 environment: CLIBridge.environmentForJamfCLI(),
                 timeout: timeout,
-                onLine: { _ in }
+                onLine: stderr.forwarding(to: { _ in })
             ) else {
-                return .rejected
+                return .unconfirmed
             }
             if exitCode == CLIBridge.exitCodeTimedOut { return .unconfirmed }
-            if exitCode != 0, FailureCause.mentionsUnreachableServer(
+            if exitCode != 0, stderr.sawUnreachableServer || FailureCause.mentionsUnreachableServer(
                 String(decoding: stdout, as: UTF8.self)) { return .unconfirmed }
             return exitCode == 0 ? .alive : .rejected
         }
@@ -3276,8 +3272,9 @@ struct ReportEngine: Sendable {
                 AppLogger.collect.warning("\(msg, privacy: .private)")
                 onLine(.init(timestamp: Date(), level: .warn, text: msg))
             case .unconfirmed(let warnedKinds):
-                let msg = "[warn] auth check timed out for '\(profile)'; could not confirm "
-                    + "whether the credentials are valid. \(warnedKinds.joined(separator: ", ")) "
+                let msg = "[warn] auth check got no answer for '\(profile)' (timed out, or the "
+                    + "server or jamf-cli could not be reached); could not confirm whether the "
+                    + "credentials are valid. \(warnedKinds.joined(separator: ", ")) "
                     + "returned 401. Not treated as expired credentials; each source keeps "
                     + "the result it got."
                 AppLogger.collect.warning("\(msg, privacy: .private)")
@@ -4496,7 +4493,7 @@ struct ReportEngine: Sendable {
     /// times in a row, or an exit every later title would repeat (`repeatingTitleExits`), end
     /// the walk as failed, as in the patch summaries; a walk where no title answered is failed,
     /// never an empty snapshot.
-    private static func collectPatchReleaseDates(
+    static func collectPatchReleaseDates(
         profile: String,
         bin: URL,
         dataDir: URL,
@@ -4527,6 +4524,8 @@ struct ReportEngine: Sendable {
         var attempted = 0
         var answered = 0
         var lastFailure: Int32?
+        /// The stderr of the call `lastFailure` came from, which classifies the record.
+        var lastFailureStderr: StderrSignalWatcher?
         // Every definition of each title whose body parsed, for `patch-version-dates`.
         var versionRows: [String: [PatchVersionDate]] = [:]
         var currentTitles: [String: String] = [:]
@@ -4544,10 +4543,11 @@ struct ReportEngine: Sendable {
             }
             attempted += 1
             let args = patchDefinitionArguments(profile: profile, titleId: titleId)
+            let stderr = StderrSignalWatcher()
             let captureResult = try? await bridge.runAndCapture(
                 executable: bin, arguments: args,
                 environment: CLIBridge.environmentForJamfCLI(),
-                timeout: limits.timeout, onLine: { _ in })
+                timeout: limits.timeout, onLine: stderr.forwarding(to: { _ in }))
             let exit = captureResult.map {
                 FailureCause.exitCountingServerTimeout($0.0, stdout: $0.1)
             }
@@ -4557,12 +4557,13 @@ struct ReportEngine: Sendable {
                 onLine(.init(timestamp: Date(), level: .warn,
                              text: "[warn] patch-definitions: title \(titleId) \(what) — skipping"))
                 lastFailure = exit ?? launchFailureExitCode
+                lastFailureStderr = stderr
                 if let exit, repeatingTitleExits.contains(exit) {
                     onLine(.init(
                         timestamp: Date(), level: .warn,
                         text: "[warn] stopped \(patchReleaseDatesKind): \(exitText(exit)), which "
                             + "every later title would repeat"))
-                    return .failed(exitCode: exit)
+                    return .failed(exitCode: exit, cause: walkFailureCause(exit, stderr: stderr))
                 }
                 if timeoutStreak >= limits.stopAfterTimeouts {
                     onLine(.init(
@@ -4598,7 +4599,9 @@ struct ReportEngine: Sendable {
         if attempted > 0, answered == 0 {
             onLine(.init(timestamp: Date(), level: .warn,
                          text: "[warn] \(patchReleaseDatesKind): no title answered — not written"))
-            return .failed(exitCode: lastFailure)
+            return .failed(
+                exitCode: lastFailure,
+                cause: lastFailure.flatMap { walkFailureCause($0, stderr: lastFailureStderr) })
         }
         // Write merged snapshot.
         do {
@@ -4698,7 +4701,7 @@ struct ReportEngine: Sendable {
     }
 
     /// How `collectPatchReleaseDates` ended when it attempted the walk.
-    private enum PatchReleaseResult {
+    enum PatchReleaseResult {
         case landed
         case failed(exitCode: Int32?, cause: FailureCause? = nil)
     }
@@ -5352,6 +5355,11 @@ struct ReportEngine: Sendable {
         let bridge = CLIBridge()
         var unlanded: [String] = []
         var stoppedAt: Int?
+        // Kept in memory for the dead verdict: a failure record that cannot be written still
+        // counts.
+        func saw(_ kind: String, _ exitCode: Int32, _ cause: FailureCause.Kind? = nil) {
+            protectAttempts?.append(CollectOutcome(kind: kind, exitCode: exitCode, cause: cause))
+        }
         for (index, (args, kind)) in commands.enumerated() {
             if stopsRun(left: commands[index...].map(\.kind), onLine: onLine) {
                 stoppedAt = index
@@ -5374,6 +5382,7 @@ struct ReportEngine: Sendable {
             }
             guard let (exitCode, data) = protectResult else {
                 unlanded.append(kind)
+                saw(kind, launchFailureExitCode)
                 stateStore?.record(.failed(exitCode: nil), report: kind, at: collectStart)
                 continue
             }
@@ -5386,6 +5395,7 @@ struct ReportEngine: Sendable {
                         text: "[warn] \(kind): output is not JSON (renamed/unsupported "
                             + "command on this jamf-cli?) — snapshot not saved"))
                     unlanded.append(kind)
+                    saw(kind, exitCode, .unexpectedOutput)
                     stateStore?.record(.failed(exitCode: exitCode), report: kind,
                                        at: collectStart, cause: .unexpectedOutput)
                     continue
@@ -5399,6 +5409,7 @@ struct ReportEngine: Sendable {
                         onLine(.init(timestamp: Date(), level: .warn,
                             text: "[warn] \(kind) not saved: unexpected shape"))
                         unlanded.append(kind)
+                        saw(kind, exitCode, .unexpectedOutput)
                         stateStore?.record(
                             .failed(exitCode: exitCode), report: kind, at: collectStart,
                             cause: .unexpectedOutput)
@@ -5425,6 +5436,7 @@ struct ReportEngine: Sendable {
                              text: "[warn] \(kind): exit \(exitCode) — skipped"
                                 + causeSuffix(cause)))
                 unlanded.append(kind)
+                saw(kind, exitCode, cause.kind)
                 stateStore?.record(
                     .failed(exitCode: exitCode), report: kind, at: collectStart, cause: cause)
             }

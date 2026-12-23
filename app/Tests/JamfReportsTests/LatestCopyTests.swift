@@ -561,6 +561,67 @@ final class LatestCopyTests: XCTestCase {
         XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
     }
 
+    /// A save that keeps the size and time is seen by content, and the old copy stays.
+    func testACopyChangedKeepingItsSizeAndTimeIsNotRemoved() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let edit: @Sendable (URL, URL) -> Void = { final, aside in
+            guard final.pathExtension == "html" else { return }
+            var info = stat()
+            guard lstat(aside.path, &info) == 0,
+                  let handle = try? FileHandle(forWritingTo: aside) else { return }
+            try? handle.write(contentsOf: Data("ONE HTML".utf8))  // the size of "one html"
+            try? handle.close()
+            var times = [info.st_atimespec, info.st_mtimespec]
+            _ = utimensat(AT_FDCWD, aside.path, &times, 0)
+        }
+
+        var lines = Lines()
+        try await ReportEngine.$latestMovedAside.withValue(edit) {
+            lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        XCTAssertEqual(try String(contentsOf: copiedHTML, encoding: .utf8), "two html")
+        let kept = try names(in: latest).filter { $0.hasPrefix("jamf_report_latest-copy.html.") }
+        XCTAssertEqual(kept.count, 1, "\(kept)")
+        XCTAssertEqual(
+            try String(
+                contentsOf: latest.appendingPathComponent(try XCTUnwrap(kept.first)),
+                encoding: .utf8), "ONE HTML")
+        XCTAssertEqual(
+            lines.all.filter { $0.hasPrefix(ReportEngine.latestLeftoverMarker) }.count, 1,
+            "\(lines.all)")
+    }
+
+    func testAFileInTheCopiedFolderChangedKeepingItsSizeAndTimeIsNotRemoved() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let edit: @Sendable (URL, URL) -> Void = { final, aside in
+            guard final.lastPathComponent.hasSuffix("_csv") else { return }
+            let file = aside.appendingPathComponent("Devices.csv")
+            var info = stat()
+            guard lstat(file.path, &info) == 0,
+                  let handle = try? FileHandle(forWritingTo: file) else { return }
+            try? handle.write(contentsOf: Data("D-ONE\n".utf8))  // the size of "d-one\n"
+            try? handle.close()
+            var times = [info.st_atimespec, info.st_mtimespec]
+            _ = utimensat(AT_FDCWD, file.path, &times, 0)
+        }
+
+        var lines = Lines()
+        try await ReportEngine.$latestMovedAside.withValue(edit) {
+            lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        let kept = try names(in: latest).filter { $0.hasPrefix("jamf_report_latest-copy_csv.") }
+        XCTAssertEqual(kept.count, 1, "\(kept)")
+        let aside = latest.appendingPathComponent(try XCTUnwrap(kept.first))
+        XCTAssertEqual(
+            try String(contentsOf: aside.appendingPathComponent("Devices.csv"), encoding: .utf8),
+            "D-ONE\n")
+        XCTAssertEqual(
+            lines.all.filter { $0.hasPrefix(ReportEngine.latestLeftoverMarker) }.count, 1,
+            "\(lines.all)")
+    }
+
     func testAFileAddedToTheFolderWhileItIsCheckedPutsItBack() async throws {
         _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
         let folder = latest.appendingPathComponent("jamf_report_latest-copy_csv")
@@ -781,7 +842,8 @@ final class LatestCopyTests: XCTestCase {
         try Data("longer".utf8).write(to: aside.appendingPathComponent("changed.csv"))
         try Data("late".utf8).write(to: aside.appendingPathComponent("late.csv"))
 
-        XCTAssertNotNil(ReportEngine.removeReplaced("aside", stamps: stamps, in: descriptor))
+        XCTAssertNotNil(ReportEngine.removeReplaced(
+            "aside", stamps: stamps, hashes: [:], in: descriptor))
 
         XCTAssertEqual(try names(in: aside), ["changed.csv", "late.csv"])
     }

@@ -342,21 +342,32 @@ final class DiagnosticRedactor {
         })
     }
 
-    /// The sync folder rule. The name ends at a `/` or before a word that starts lowercase,
-    /// which is the sentence's; a seeded name there is taken whole, lowercase words and all,
-    /// and punctuation straight after it (`, Inc`, `&Partners`, `(Europe)`, `;Ltd`, but not a
-    /// closing bracket or a colon) makes the rest of the path component part of it.
+    /// The sync folder rule, plain or percent-encoded, after `/` or inside quotes. The name
+    /// ends at a `/` or before a word that starts lowercase, which is the sentence's; a seeded
+    /// name there is taken whole, lowercase words and all, and punctuation straight after it
+    /// (`, Inc`, `&Partners`, `(Europe)`, `;Ltd`, `'s`, but not a colon) makes the rest of the
+    /// path component part of it. A closing bracket that opens nothing in the name is the
+    /// sentence's unless a capitalised word, the name going on, follows it.
     private static func syncFolderExpression(seeded: [String]) -> NSRegularExpression {
         let names = seeded.filter { $0.count >= 2 }.sorted { $0.count > $1.count }
             .map(NSRegularExpression.escapedPattern(for:))
+        // One character of a name: a balanced pair of brackets whole; an apostrophe inside a
+        // word, or a plural's before the name goes on; a closing bracket when the name goes on.
+        let pair = #"\([^()/"'\n]*\)|\[[^\[\]/"'\n]*\]|\{[^{}/"'\n]*\}"#
+        let goesOn = #"(?=\s[A-Z0-9(&-])"#
+        let inside = #"['’](?=\p{L})|(?<=[sS])['’]"# + goesOn + #"|[)\]}]"# + goesOn
+        let part = "(?:" + pair + "|" + inside + #"|[^)\]}/"'’\s])"#
+        let rest = #"(?:\([^()/"':\n]*\)|\[[^\[\]/"':\n]*\]|\{[^{}/"':\n]*\}|"# + inside
+            + #"|[^)\]}/"'’:\n])*"#
         let first = names.isEmpty
-            ? #"[^/"'\s]+"#
+            ? part + "+"
             : "(?:(?i:" + names.joined(separator: "|") + ")"
-                + #"(?:(?=[^\p{L}\p{N}_.\-\s/"':)\]\}]| [&+])[^/"':\n]*"#
-                + #"|(?![\p{L}\p{N}_.\-]))|[^/"'\s]+)"#
+                + #"(?:(?=[^\p{L}\p{N}_.\-\s/"':)\]\}]|"# + inside + "| [&+])" + rest
+                + #"|(?![\p{L}\p{N}_.\-]))|"# + part + "+)"
         return mustCompile(
-            #"(/Library/CloudStorage/[A-Za-z]+|/OneDrive)( - |-)("# + first
-                + #"(?: (?:(?:of|and|for|the|de) )?[A-Z0-9(&-][^/"'\s]*)*)"#)
+            #"(/Library/CloudStorage/[A-Za-z]+|/OneDrive|(?<=["'“‘])OneDrive)( - |-|%20-%20)("#
+                + first + #"(?: (?:(?:of|and|for|the|de) )?(?:"# + pair + #"|[A-Z0-9(&-])"#
+                + part + "*)*)")
     }
 
     /// The login rules a run record is written with, for text that did not pass through one.
@@ -451,7 +462,7 @@ final class DiagnosticRedactor {
             let alternation = chunk.map { NSRegularExpression.escapedPattern(for: $0) }
                 .joined(separator: "|")
             // A device named like a log word leaves the `[marker]` a line starts with.
-            let pattern = "(?<![A-Za-z0-9])(?!(?<=^\\[)(?:" + Self.leadingMarkers + ")\\])"
+            let pattern = "(?<![A-Za-z0-9])(?!(?<=^\\[)(?i:" + Self.leadingMarkers + ")\\])"
                 + "(?:\(alternation))(?![A-Za-z0-9])"
             do {
                 let regex = try NSRegularExpression(
@@ -734,7 +745,9 @@ enum DiagnosticBundleService {
             configURL: workspace.appendingPathComponent("config.yaml"),
             dataDir: try WorkspacePaths.dataDir(for: profile),
             cliProfile: profile,
-            scopeIDs: options.redact ? scopeIDs(profile: profile) : [],
+            scopeIDs: options.redact
+                ? LogRedactor.workspacesSharingFolder(with: profile)
+                    .flatMap { scopeIDs(profile: $0) } : [],
             serverHosts: options.redact ? serverHosts(profile: profile) : [],
             refused: refused,
             legacyCleanupLog: LegacyResidueLog.logsDirectory()
@@ -961,10 +974,11 @@ enum DiagnosticBundleService {
         redactor?.seedScopeIDs(sources.scopeIDs)
         redactor?.seedServerHosts(sources.serverHosts)
         if !sources.cliProfile.isEmpty {
+            let profiles = LogRedactor.workspacesSharingFolder(with: sources.cliProfile)
             redactor?.seedWorkspaceNames(
                 [sources.workspaceName, profileSlug]
-                    + LogRedactor.workspaceNameSeeds(profiles: [sources.cliProfile]))
-            redactor?.seedLoginRules([RunRecordLogins(profile: sources.cliProfile)])
+                    + LogRedactor.workspaceNameSeeds(profiles: profiles))
+            redactor?.seedLoginRules(profiles.map(RunRecordLogins.init(profile:)))
         }
 
         let entries = try stageFiles(

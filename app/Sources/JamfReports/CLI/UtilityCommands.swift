@@ -21,16 +21,14 @@ struct Backup: AsyncParsableCommand {
             CLIRun.fail(CLIRun.undecodableConfigRefusal(error, profile: profile))
         }
         if let refusal { CLIRun.fail(refusal) }
-        let (code, outcome) = try await CLIRun.exclusively(profile: profile) {
-            () -> (Int32, RunOutcome) in
+        let (code, outcome, detail) = try await CLIRun.exclusively(profile: profile) {
+            () -> (Int32, RunOutcome, String?) in
             try await Self.perform(profile: profile)
         }
         // After the lock is given back: `fail` and `finish` can end the process. jamf-cli's own
         // code passes through; a timeout's -2 exits 1, not 254.
-        if code != 0 {
-            CLIRun.fail(
-                CLIBridge.explainExit(code, operation: "Backup for '\(profile)'"),
-                code: outcome.exitCode(passthrough: code))
+        if let detail {
+            CLIRun.fail(detail, code: outcome.exitCode(passthrough: code))
         }
         try CLIRun.finish(
             outcome,
@@ -39,8 +37,9 @@ struct Backup: AsyncParsableCommand {
             failed: "backup for '\(profile)' failed")
     }
 
-    /// The backup in a Run History record of its own, returning jamf-cli's exit and the outcome.
-    static func perform(profile: String) async throws -> (Int32, RunOutcome) {
+    /// The backup in a Run History record of its own, returning jamf-cli's exit, the outcome, and
+    /// why it failed in words (nil for exit 0).
+    static func perform(profile: String) async throws -> (Int32, RunOutcome, String?) {
         let signals = CLIRunSignals.begin(profile: profile, kind: .backup)
         let onLine = signals.teeing(CLIRun.printLogLine)
         do {
@@ -59,11 +58,12 @@ struct Backup: AsyncParsableCommand {
             }
             // Explain the exit code (cause + remediation) rather than a bare integer: the same
             // translation the GUI and the scheduled path use.
-            let detail = run.exit == 0 ? nil : CLIBridge.explainExit(
-                run.exit, operation: "Backup for '\(profile)'")
+            let detail = run.exit == 0 ? nil : run.failureText(
+                operation: "Backup for '\(profile)'")
             let outcome = await signals.finishBackup(
-                code: run.exit, keptNothing: run.folder == nil, failureDetail: detail)
-            return (run.exit, outcome)
+                code: run.exit, keptNothing: run.folder == nil, failureDetail: detail,
+                failureCause: run.cause)
+            return (run.exit, outcome, detail)
         } catch {
             await signals.finishFailure(error)
             throw error

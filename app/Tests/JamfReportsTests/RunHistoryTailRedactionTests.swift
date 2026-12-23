@@ -47,6 +47,31 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         return logs.appendingPathComponent(name)
     }
 
+    /// A workspace linked to another's folder shows that folder's logs, so a share hides what
+    /// either of them wrote there.
+    func testASharedLogOfALinkedWorkspaceHidesTheOtherWorkspacesIDs() throws {
+        let real = root.appendingPathComponent("real", isDirectory: true)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try Data("jamf_cli:\n  profile: real\n".utf8)
+            .write(to: real.appendingPathComponent("config.yaml"))
+        try FileManager.default.createSymbolicLink(
+            at: root.appendingPathComponent("linked"), withDestinationURL: real)
+
+        let own = root.appendingPathComponent("unrelated", isDirectory: true)
+        try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+
+        XCTAssertEqual(
+            Set(LogRedactor.workspacesSharingFolder(with: "linked")), ["linked", "real"])
+        for (shown, other) in [("linked", "real"), ("real", "linked")] {
+            let shared = LogRedactor.redactedForSharing(
+                "[error] Environment 'env-\(other)-0001' not found", profile: shown,
+                scopeIDs: { ["env-\($0)-0001"] }, serverHosts: { _ in [] },
+                localWorkspaces: { [] }, savedLogins: { _ in [] })
+
+            XCTAssertFalse(shared.contains("env-\(other)-0001"), "\(shown): \(shared)")
+        }
+    }
+
     /// A linked workspace folder lists the path the link leads to, outside the workspaces root;
     /// its log reads like any other, and a linked logs folder inside it still does not.
     func testALinkedWorkspacesLogReads() throws {
@@ -198,6 +223,23 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         }
 
         XCTAssertTrue(decodes)
+        let raw = try BoundedFile.readTail(file, limit: 101 + BoundedFile.tailContext)
+        XCTAssertNil(String(data: raw.data, encoding: .utf8), "the window starts inside a character")
+    }
+
+    /// Redaction can grow a file that fit the limit past it, so the cut is judged on what it
+    /// returns, and says it cut.
+    func testRedactionThatGrowsTheTextPastTheLimitIsCutAndSaysSo() throws {
+        let file = try log("grown.log")
+        try Data(String(repeating: "x\n", count: 40).utf8).write(to: file)
+
+        let tail = try BoundedFile.redactedTail(file, limit: 100) { read in
+            String(decoding: read, as: UTF8.self).replacingOccurrences(of: "x", with: "xxxx")
+        }
+
+        XCTAssertTrue(tail.truncated)
+        XCTAssertLessThanOrEqual(tail.data.count, 100)
+        XCTAssertTrue(String(decoding: tail.data, as: UTF8.self).hasPrefix("xxxx\n"))
     }
 
     func testTheTailOfALargeLogStartsAtItsFirstWholeLine() throws {

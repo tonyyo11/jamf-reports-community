@@ -26,7 +26,8 @@ extension ReportEngine {
     /// The once-per-run benchmark listing, shared by both compliance kinds.
     enum BenchmarkDiscovery: Sendable {
         case selected(BenchmarkSelection)
-        case failed(exitCode: Int32, data: Data)
+        /// `stderr` carries jamf-cli's own lines: an outage can be said there alone.
+        case failed(exitCode: Int32, data: Data, stderr: StderrSignalWatcher)
         case launchFailed
     }
 
@@ -140,9 +141,11 @@ extension ReportEngine {
             stateStore?.record(.failed(exitCode: nil), report: kind, at: collectStart)
             return KindCollectResult(
                 outcome: CollectOutcome(kind: kind, exitCode: launchFailureExitCode), saved: false)
-        case .failed(let exitCode, let data):
+        case .failed(let exitCode, let data, let stderr):
             return try recordUnlandedAttempt(
-                kind: kind, exitCode: exitCode, data: data, useCachedData: useCachedData,
+                kind: kind, exitCode: exitCode, data: data, sawForbidden: stderr.sawForbidden,
+                sawKeychainLocked: stderr.sawKeychainLocked,
+                sawUnreachable: stderr.sawUnreachableServer, useCachedData: useCachedData,
                 dataDir: dataDir, stateStore: stateStore, collectStart: collectStart,
                 onLine: onLine)
         case .selected(let selection):
@@ -162,9 +165,11 @@ extension ReportEngine {
         // Exit 7 on any title makes the merged kind partial, not a clean success.
         var sawPartialFailure = false
         for title in titles {
+            let stderr = StderrSignalWatcher()
             let captured = await invokeWithRetry(
                 kind: kind, arguments: benchmarkReportArguments(arguments, title: title),
-                supportsQuietFlags: supportsQuietFlags, bin: bin, bridge: bridge, onLine: onLine)
+                supportsQuietFlags: supportsQuietFlags, bin: bin, bridge: bridge,
+                onLine: stderr.forwarding(to: onLine), beforeRetry: { stderr.reset() })
             guard let (exitCode, data) = captured else {
                 stateStore?.record(.failed(exitCode: nil), report: kind, at: collectStart)
                 return KindCollectResult(
@@ -173,7 +178,9 @@ extension ReportEngine {
             }
             guard exitCode == 0 || exitCode == CLIBridge.exitCodePartialFailure else {
                 return try recordUnlandedAttempt(
-                    kind: kind, exitCode: exitCode, data: data, useCachedData: useCachedData,
+                    kind: kind, exitCode: exitCode, data: data, sawForbidden: stderr.sawForbidden,
+                    sawKeychainLocked: stderr.sawKeychainLocked,
+                    sawUnreachable: stderr.sawUnreachableServer, useCachedData: useCachedData,
                     dataDir: dataDir, stateStore: stateStore, collectStart: collectStart,
                     onLine: onLine)
             }
@@ -243,13 +250,15 @@ extension ReportEngine {
         bridge: CLIBridge,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) async -> BenchmarkDiscovery {
+        let stderr = StderrSignalWatcher()
         let captured = await invokeWithRetry(
             kind: kind, arguments: benchmarkListArguments(profile: profile),
-            supportsQuietFlags: supportsQuietFlags, bin: bin, bridge: bridge, onLine: onLine)
+            supportsQuietFlags: supportsQuietFlags, bin: bin, bridge: bridge,
+            onLine: stderr.forwarding(to: onLine), beforeRetry: { stderr.reset() })
         guard let (exitCode, data) = captured else { return .launchFailed }
         guard exitCode == 0,
               let selection = benchmarkSelection(fromListOutput: data, configured: configuredTitles)
-        else { return .failed(exitCode: exitCode, data: data) }
+        else { return .failed(exitCode: exitCode, data: data, stderr: stderr) }
         // `[info]`, not `[warn]`/`[skip]`: the setup screen tallies those prefixes per kind.
         func info(_ text: String) { onLine(.init(timestamp: Date(), level: .info, text: text)) }
         info("[info] compliance benchmarks to collect: \(selection.titles.count)")

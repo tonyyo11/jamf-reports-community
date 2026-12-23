@@ -92854,46 +92854,6 @@
         }
       }
     },
-    "It is a link into shared storage, so another Mac could change where this Mac writes." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Er ist ein Link in gemeinsamen Speicher, sodass ein anderer Mac ändern könnte, wohin dieser Mac schreibt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es un enlace al almacenamiento compartido, así que otro Mac podría cambiar dónde escribe este Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C’est un lien vers un stockage partagé : un autre Mac pourrait changer l’endroit où ce Mac écrit."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "È un link all’archiviazione condivisa, quindi un altro Mac potrebbe cambiare dove scrive questo Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "共有ストレージへのリンクのため、別のMacがこのMacの書き込み先を変更できます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "É um link para o armazenamento compartilhado; outro Mac pode mudar onde este Mac grava."
-          }
-        }
-      }
-    },
     "It is generated text." : {
       "localizations" : {
         "de" : {
@@ -166982,6 +166942,46 @@
         }
       }
     },
+    "The link sits in or leads to shared storage, so another Mac could change where this Mac writes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Link liegt in gemeinsamem Speicher oder führt dorthin, sodass ein anderer Mac ändern könnte, wohin dieser Mac schreibt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El enlace está en un almacenamiento compartido o lleva a él, así que otro Mac podría cambiar dónde escribe este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le lien se trouve dans un stockage partagé ou y mène : un autre Mac pourrait changer l’endroit où ce Mac écrit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il link si trova in un’archiviazione condivisa o vi porta, quindi un altro Mac potrebbe cambiare dove scrive questo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このリンクは共有ストレージ内にあるか共有ストレージに向かっているため、別のMacがこのMacの書き込み先を変更できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O link está em um armazenamento compartilhado ou leva a ele; outro Mac pode mudar onde este Mac grava."
+          }
+        }
+      }
+    },
     "The list is empty, so the security score counts nothing." : {
       "localizations" : {
         "de" : {
@@ -169144,82 +169144,82 @@
         }
       }
     },
-    "The workspaces folder is a link" : {
+    "The workspaces folder is reached through a link" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Ordner der Arbeitsbereiche ist ein Link"
+            "value" : "Der Ordner der Arbeitsbereiche wird über einen Link erreicht"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La carpeta de espacios de trabajo es un enlace"
+            "value" : "A la carpeta de espacios de trabajo se llega a través de un enlace"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le dossier des espaces de travail est un lien"
+            "value" : "Le dossier des espaces de travail est atteint par un lien"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La cartella degli spazi di lavoro è un link"
+            "value" : "La cartella degli spazi di lavoro si raggiunge tramite un link"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ワークスペースのフォルダがリンクです"
+            "value" : "ワークスペースを格納するフォルダはリンクを経由しています"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A pasta dos espaços de trabalho é um link"
+            "value" : "O acesso à pasta dos espaços de trabalho passa por um link"
           }
         }
       }
     },
-    "The workspaces folder is a link into shared storage, which a teammate could repoint; point Settings > Workspace at the folder it leads to" : {
+    "The workspaces folder is reached through a link that sits in or leads to shared storage, which a teammate could repoint; point Settings > Workspace at the folder it leads to" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Ordner der Arbeitsbereiche ist ein Link in gemeinsamen Speicher, den ein Teammitglied umleiten könnte. Wählen Sie unter Einstellungen > Arbeitsbereich den Ordner, zu dem er führt"
+            "value" : "Der Ordner der Arbeitsbereiche wird über einen Link erreicht, der in gemeinsamem Speicher liegt oder dorthin führt und den ein Teammitglied umleiten könnte. Wählen Sie unter Einstellungen > Arbeitsbereich den Ordner, zu dem er führt"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La carpeta de espacios de trabajo es un enlace al almacenamiento compartido que otra persona del equipo podría redirigir; indique en Ajustes > Espacio de trabajo la carpeta a la que lleva"
+            "value" : "A la carpeta de espacios de trabajo se llega a través de un enlace que está en un almacenamiento compartido o lleva a él y que otra persona del equipo podría redirigir; indique en Ajustes > Espacio de trabajo la carpeta a la que lleva"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le dossier des espaces de travail est un lien vers un stockage partagé qu’un membre de l’équipe pourrait rediriger ; dans Réglages > Espace de travail, choisissez le dossier vers lequel il mène"
+            "value" : "Le dossier des espaces de travail est atteint par un lien qui se trouve dans un stockage partagé ou y mène, et qu’un membre de l’équipe pourrait rediriger ; dans Réglages > Espace de travail, choisissez le dossier vers lequel il mène"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La cartella degli spazi di lavoro è un link all’archiviazione condivisa che un membro del team potrebbe reindirizzare; in Impostazioni > Spazio di lavoro indica la cartella a cui porta"
+            "value" : "La cartella degli spazi di lavoro si raggiunge tramite un link che si trova in un’archiviazione condivisa o vi porta e che un membro del team potrebbe reindirizzare; in Impostazioni > Spazio di lavoro indicare la cartella a cui porta"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ワークスペースのフォルダは共有ストレージへのリンクで、チームの別の人がリンク先を変更できます。設定 > ワークスペースでリンク先のフォルダを指定してください"
+            "value" : "ワークスペースのフォルダは、共有ストレージ内にあるか共有ストレージに向かうリンクを経由していて、チームの別の人がリンク先を変更できます。設定 > ワークスペースでリンク先のフォルダを指定してください"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A pasta dos espaços de trabalho é um link para o armazenamento compartilhado que alguém da equipe poderia redirecionar; em Ajustes > Espaço de trabalho, indique a pasta para a qual ele leva"
+            "value" : "O acesso à pasta dos espaços de trabalho passa por um link que está em um armazenamento compartilhado ou leva a ele e que alguém da equipe poderia redirecionar; em Ajustes > Espaço de trabalho, indique a pasta para a qual ele leva"
           }
         }
       }

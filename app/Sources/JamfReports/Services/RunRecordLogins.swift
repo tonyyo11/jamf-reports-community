@@ -1,6 +1,6 @@
 import Foundation
 
-/// The logins a workspace's other products use (Protect, Platform, Security Cloud, School),
+/// The logins a workspace names besides its own (`EnvironmentProfiles.seedLoginProducts`),
 /// hidden in what the other Macs on a shared workspace read and in what leaves this Mac. The
 /// workspace's own name is left, since its folder carries it.
 ///
@@ -11,15 +11,16 @@ import Foundation
 struct RunRecordLogins: Sendable {
     private static let productWords = Set(
         "jamf pro protect school platform security cloud".split(separator: " ").map(String.init))
-    private static let productOrder = ["PLATFORM", "PROTECT", "SECURITY_CLOUD", "SCHOOL"]
+    private static let productOrder = ["PRO", "PLATFORM", "PROTECT", "SECURITY_CLOUD", "SCHOOL"]
 
     /// A login inside a longer name or a host name is not this login; a sentence's period is.
     private static let notAfter = #"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])"#
     private static let anywhere = #"(?<![A-Za-z0-9_-])(?<![A-Za-z0-9]\.)"#
     private static let whereNamed = #"(?:(?<=\b(?i:for|as|profile|login) )"#
-        + #"|(?<=\b(?i:profile|login): )|(?<=-profile=)|(?<=-p )|(?<=['"])"#
-        // jamf-cli also names one inside brackets or parentheses; a `[marker]` is the log's own.
-        + #"|(?<=[\[(])(?!(?:"# + DiagnosticRedactor.leadingMarkers + #")\]))"#
+        + #"|(?<=\b(?i:profile|login): )|(?<=\b(?i:profile|login)=)|(?<=-p[ =])|(?<=['"“‘])"#
+        // jamf-cli also names one inside brackets or parentheses; a `[marker]` is the log's own,
+        // in any case, as the line classifier reads it.
+        + #"|(?<=[\[({<])(?!(?i:"# + DiagnosticRedactor.leadingMarkers + #")\]))"#
 
     private struct Rule: Sendable {
         let expression: NSRegularExpression
@@ -54,25 +55,22 @@ struct RunRecordLogins: Sendable {
                 products[form, default: []].insert(product)
             }
         }
-        var groups: [String: [Bool: Set<String>]] = [:]
-        for (form, served) in products {
-            let names = Self.productOrder.filter(served.contains).joined(separator: "_")
-            let word = form.lowercased()
-            let distinct = form.count >= 4 && !Self.productWords.contains(word)
-                && !LogRedactor.commonLogWords.contains(word)
-            groups["REDACTED_\(names)_LOGIN", default: [:]][distinct, default: []].insert(form)
+        // One rule per form, longest first across every product, so a login that starts another
+        // one never takes part of it. No rule matches inside a placeholder: `_` ends a name.
+        let longestFirst = products.keys.sorted {
+            $0.count != $1.count ? $0.count > $1.count : $0 < $1
         }
-        // The group holding the longest form runs first, so a login that starts another one
-        // never takes part of it.
-        self.rules = groups.flatMap { placeholder, byMatch in
-            byMatch.map { (placeholder: placeholder, distinct: $0.key, forms: $0.value) }
-        }
-        .sorted { ($0.forms.map(\.count).max() ?? 0, $0.placeholder)
-            > ($1.forms.map(\.count).max() ?? 0, $1.placeholder) }
-        .compactMap { group in
-            Self.expression(group.forms, distinct: group.distinct)
-                .map { Rule(expression: $0, placeholder: group.placeholder) }
-        }
+        self.rules = longestFirst.map { Self.rule($0, served: products[$0] ?? []) }
+    }
+
+    private static func rule(_ form: String, served: Set<String>) -> Rule {
+        let names = productOrder.filter(served.contains).joined(separator: "_")
+        let word = form.lowercased()
+        let distinct = form.count >= 4 && !productWords.contains(word)
+            && !LogRedactor.commonLogWords.contains(word)
+        return Rule(
+            expression: expression(form, distinct: distinct),
+            placeholder: "REDACTED_\(names)_LOGIN")
     }
 
     /// `line` with each login replaced, past a leading `[marker]` Run History reads.
@@ -96,17 +94,12 @@ struct RunRecordLogins: Sendable {
             .map(hiding(in:)).joined(separator: "\n")
     }
 
-    /// One alternation of `literals`, longest first: anywhere and in any case for a distinct
-    /// name, else only where a line names a login.
-    private static func expression(_ literals: Set<String>, distinct: Bool)
-        -> NSRegularExpression?
-    {
-        guard !literals.isEmpty else { return nil }
-        let alternatives = literals.sorted { $0.count != $1.count ? $0.count > $1.count : $0 < $1 }
-            .map(NSRegularExpression.escapedPattern(for:))
-            .joined(separator: "|")
-        return DiagnosticRedactor.mustCompile(
-            (distinct ? anywhere : whereNamed) + "(?:" + alternatives + ")" + notAfter,
+    /// `literal` anywhere and in any case for a distinct name, else only where a line names a
+    /// login.
+    private static func expression(_ literal: String, distinct: Bool) -> NSRegularExpression {
+        DiagnosticRedactor.mustCompile(
+            (distinct ? anywhere : whereNamed) + NSRegularExpression.escapedPattern(for: literal)
+                + notAfter,
             distinct ? [.caseInsensitive] : [])
     }
 }

@@ -99,23 +99,27 @@ struct EnvironmentProfiles: Equatable, Sendable {
         [platform, protect, securityCloud, foreignSchool].compactMap { $0 }
     }
 
-    /// The logins a redaction seed hides: `connectedProfiles` and the Protect, Platform and
-    /// Security Cloud logins this Mac pinned, since a file a peer edited may no longer name the
-    /// one this Mac uses. A config.yaml that did not load holds none, so the values in its text
-    /// are read too (none when it is not UTF-8, over the size limit or a link). A diagnostic
-    /// bundle made to debug that file is the one that must hide them. The MDM login is the
-    /// workspace's own name wherever anything runs, so it is a seed only where it is another
-    /// name (`refusal`): `check` and the bundle's config rows still print it.
+    /// The logins a redaction seed hides: `seedLoginProducts` without the products.
     func seedLogins(workspace: String) -> [String] {
         seedLoginProducts(workspace: workspace).map(\.login)
-            + [mdm.flatMap { $0 == workspace ? nil : $0 }].compactMap { $0 }
     }
 
-    /// The other products' logins with the product each serves, as a run record's placeholder
-    /// names it. A `jamf_pro` login that is not the workspace's own name is not here: that
-    /// workspace is refused, so no run record names it.
+    /// The logins besides the workspace's own name, with the product each serves, as a run
+    /// record's placeholder names it: `connectedProfiles`, the Protect, Platform and Security
+    /// Cloud logins this Mac pinned (a file a peer edited may no longer name the one this Mac
+    /// uses), and another login in the MDM slot or `jamf_cli.profile`. Those last never run, but
+    /// a refused run's record, a backup's ignored-profile line, `check` and the bundle's config
+    /// rows quote them. A config.yaml that did not load holds none, so the Platform, Protect and
+    /// Security Cloud values in its text are read too (none when it is not UTF-8, over the size
+    /// limit or a link): a diagnostic bundle made to debug that file is the one that must hide
+    /// them.
     func seedLoginProducts(workspace: String) -> [(login: String, product: String)] {
-        let connected: [(String?, String)] = [
+        let owners: [(String?, String)] = [
+            (jamfPro, "PRO"), (jamfSchool, "SCHOOL"),
+            // A `profiles:` block's owner is its MDM slot, already listed.
+            (source == .legacyKeys ? namedOwner : nil, "PRO"),
+        ]
+        let connected: [(String?, String)] = owners.filter { $0.0 != workspace } + [
             (platform, "PLATFORM"), (protect, "PROTECT"),
             (securityCloud, "SECURITY_CLOUD"), (foreignSchool, "SCHOOL"),
         ]
