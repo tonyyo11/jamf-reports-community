@@ -3,6 +3,7 @@ import XCTest
 
 /// The dates the GUI prints follow the Mac's region (order, month name, 12 or 24 hour clock).
 /// Every test injects the locale and zone, so none reads this Mac's.
+@MainActor
 final class ScreenDateRegionTests: XCTestCase {
 
     /// 22 December 2026 14:05 UTC.
@@ -46,14 +47,28 @@ final class ScreenDateRegionTests: XCTestCase {
     }
 
     /// The screens call the one-argument forms: they are the Mac's region and zone, nothing fixed.
-    func testTheOneArgumentFormsUseTheMacsRegionAndZone() {
-        XCTAssertEqual(
-            FileDisplay.date(moment),
-            FileDisplay.date(moment, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent))
-        XCTAssertEqual(
-            FileDisplay.shortDate(moment),
-            FileDisplay.shortDate(
-                moment, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent))
+    /// A test cannot change the Mac's region, so the source says it.
+    func testTheOneArgumentFormsUseTheMacsRegionAndZone() throws {
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Services/ReportLibrary.swift"),
+            encoding: .utf8)
+        let macs = "locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)"
+        XCTAssertEqual(source.components(separatedBy: macs).count - 1, 2)
+    }
+
+    /// A backup's row shows the table form, and Protect shows an old date as the region's day.
+    func testBackupAndProtectCellsKeepTheirForms() {
+        let backup = BackupRecord(
+            name: "n", label: "l", created: moment, sizeBytes: 1, fileCount: 1,
+            url: URL(fileURLWithPath: "/tmp/nonexistent"))
+        XCTAssertEqual(backup.createdLabel, FileDisplay.shortDate(moment))
+        let shown = ProtectView.createdText(
+            moment, now: moment.addingTimeInterval(90 * 86_400),
+            locale: Locale(identifier: "de_DE"))
+        XCTAssertEqual(shown, "22.12.2026")
     }
 
     func testDateAndShortDatePrintInTheCallersZone() throws {

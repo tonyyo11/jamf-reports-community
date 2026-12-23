@@ -46,30 +46,45 @@ final class ShortYearDateTests: XCTestCase {
         XCTAssertTrue(exception("2099-01-02 05").hasUnreadExpiry)
     }
 
+    private func exceptionRow(_ expires: String?) throws -> String {
+        let line = expires.map { "\n    expires_date: \"\($0)\"" } ?? ""
+        let config = try ConfigLoader.loadFromString("""
+        exceptions:
+          - id: "EX-1"
+            description: "d"
+            signed_off_by: "A"
+            signed_off_date: "2026-01-01"\(line)
+        """)
+        let report = HtmlReport(config: config, dataDir: URL(fileURLWithPath: "/tmp/nonexistent"))
+        let html = report.buildExceptionList().html
+        XCTAssertTrue(html.contains("EX-1"), "the row is never dropped")
+        return html
+    }
+
+    /// The day an exception expires is its last day in force.
+    func testAnExceptionExpiringTodayIsStillInForce() throws {
+        let today = SummaryJSONParser.dateFormatter.string(from: Date())
+        XCTAssertFalse(try exceptionRow(today).contains("Expired</span>"))
+        XCTAssertTrue(try exceptionRow("2000-01-01").contains("Expired</span>"))
+    }
+
+    /// What was typed reaches the report as text, never as markup.
+    func testAnExceptionExpiryIsShownAndEscaped() throws {
+        let hostile = try exceptionRow("<b>soon</b>")
+        XCTAssertTrue(hostile.contains("Not valid</span> &lt;b&gt;soon&lt;"), hostile)
+        XCTAssertFalse(hostile.contains("<b>soon"))
+        XCTAssertTrue(try exceptionRow("2099-01-02").contains("<td>2099-01-02</td>"))
+    }
+
     /// Unmarked, an unread expiry reads as a waiver that is in force, and for good.
     func testAnExceptionExpiryThatCannotBeReadIsMarkedNotValid() throws {
-        func row(_ expires: String?) throws -> String {
-            let line = expires.map { "\n    expires_date: \"\($0)\"" } ?? ""
-            let config = try ConfigLoader.loadFromString("""
-            exceptions:
-              - id: "EX-1"
-                description: "d"
-                signed_off_by: "A"
-                signed_off_date: "2026-01-01"\(line)
-            """)
-            let report = HtmlReport(
-                config: config, dataDir: URL(fileURLWithPath: "/tmp/nonexistent"))
-            let html = report.buildExceptionList().html
-            XCTAssertTrue(html.contains("EX-1"), "the row is never dropped")
-            return html
-        }
         for typed in ["26-01-02", "13/01/26", "12/31/2099", "2099-13-45"] {
-            let html = try row(typed)
+            let html = try exceptionRow(typed)
             XCTAssertTrue(html.contains("Not valid</span> \(typed)"), typed)
             XCTAssertTrue(html.contains("class=\"exception-expired\""), typed)
         }
         for typed in ["2099-01-02", nil] {
-            let html = try row(typed)
+            let html = try exceptionRow(typed)
             XCTAssertFalse(html.contains("Not valid"), "\(typed ?? "no expiry")")
             XCTAssertFalse(html.contains("class=\"exception-expired\""))
         }

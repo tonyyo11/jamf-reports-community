@@ -1437,12 +1437,17 @@ struct ProtectView: View {
         guard let date = ISO8601Time.parse(dateString) else { return L("Unknown") }
 
         // Demo ages are measured from the demo's own "now", not today's date.
-        let now = workspace.demoMode ? DemoData.referenceDate : Date()
+        return Self.createdText(date, now: workspace.demoMode ? DemoData.referenceDate : Date())
+    }
+
+    static func createdText(
+        _ date: Date, now: Date, locale: Locale = .autoupdatingCurrent
+    ) -> String {
         let daysSince = Calendar.current.dateComponents([.day], from: date, to: now).day ?? 0
 
         if daysSince >= 60 {
             // For spans ≥60 days, use absolute date
-            return FileDisplay.day(date)
+            return FileDisplay.day(date, locale: locale)
         } else {
             // For spans <60 days, use relative formatting
             return Localization.relative(date, to: now, named: false, abbreviated: true)

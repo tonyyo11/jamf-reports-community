@@ -595,4 +595,14 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
             SharedConfigPin.check(profile: profile, appSupport: appSupport).drifts.map(\.key),
             [.protectProfile])
     }
+
+    /// The held keys read as a sentence's list, in the app's language.
+    func testTheDialogJoinsTheHeldKeysAsAList() {
+        let held = [SharedConfigPin.Key.notifyURL, .notifyDetail].map {
+            SharedConfigPin.Drift(key: $0, pinned: "a", current: "b")
+        }
+        let dialog = AuditView.treatAsSharedMessage(.init(held: held, review: []))
+        XCTAssertTrue(dialog.contains("notify.url and notify.detail"), dialog)
+    }
+
 }

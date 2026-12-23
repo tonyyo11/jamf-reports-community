@@ -63,6 +63,30 @@ final class ScheduleCadenceTextTests: XCTestCase {
         XCTAssertFalse(SchedulesView.matches(schedule, "tuesday"))
     }
 
+    func testSearchAndTheNextUpLineNameTheWorkspaceAndTheShownCadence() throws {
+        var state = form(.weekly, weekday: 1)
+        state.profile = "fleet-east"
+        let schedule = state.toSchedule()
+        XCTAssertTrue(SchedulesView.matches(schedule, "fleet-east"))
+        let line = String(SchedulesView.nextUpLine(schedule).characters)
+        XCTAssertTrue(line.hasPrefix(ScheduleCadenceText.shown(schedule.schedule)), line)
+        XCTAssertTrue(line.hasSuffix("fleet-east"), line)
+        let view = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/SchedulesView.swift"),
+            encoding: .utf8)
+        XCTAssertTrue(view.contains("Text(ScheduleCadenceText.shown(s.schedule))"),
+                      "the table cell shows the sentence, not the stored text")
+    }
+
+    func testTheWeekdayFollowsTheAppsLanguage() {
+        let shown = ScheduleCadenceText.shown(
+            "Mon 14:05", locale: Locale(identifier: "en_GB"), language: Locale(identifier: "de"))
+        XCTAssertEqual(shown, "Every Montag at 14:05")
+    }
+
     /// A cadence the writer cannot read is shown as it was written, not dropped or invented.
     func testAnUnreadableCadenceIsShownAsItWas() {
         // The scheduler cannot run "5× weekly …" either, so it must not read like one that runs.
