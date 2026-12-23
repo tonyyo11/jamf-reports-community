@@ -43,6 +43,11 @@ existing ones can only shrink.
 New services and business-logic functions should have a corresponding
 `<ServiceName>Tests.swift`.
 
+`app/scripts/swift-test-slot.zsh` queues a swift build or test on the checkout's lock and one of the
+machine's slots. A run of it inside a command it already started, in the same checkout (the journey
+table builds through it, so running the table through it nests), takes no lock and says so on
+stderr; one in another checkout still queues, so give a nested cross-checkout run a slot to spare.
+
 ## The damaged-workspace journey table
 
 `app/scripts/journey-table.zsh` runs the built `jamf-reports` CLI on workspaces staged in a stated
@@ -61,13 +66,32 @@ zsh app/scripts/journey-table.zsh --list
 ```
 
 It exits 0 when every row passed. A row in `JT_KNOWN_RED` states a contract the product does not
-meet yet and must still fail; one that starts to pass is reported until it comes off the list.
-Each run gets its own folder under `app/.build/journey-table/` (`--keep` leaves it), and a
-workspace's own state (tick lock, schedules file) sits under that folder, never in the Mac's own
-Application Support. The debug binary reads `JRC_TEST_WORKSPACES_ROOT` for that. A row that needs
-a jamf-cli that is not installed (G2) is skipped on a Mac that has one. CI runs the table after the
-Swift tests, on the binary the build made. The fixtures it adds are under `app/Tests/JourneyTable/`
-and are synthetic; most kinds come from the fixtures the unit tests already use.
+meet yet and must still fail, and `JT_RED_FAILS` names the assertions it must fail on, one per line:
+a known-red row that fails on anything else (a crash, a missing report) is a failure, and one that
+starts to pass is reported until it comes off the list. A row function that does not exist, a helper
+the rows call that does not exist and a rows file that does not load stop the run instead of ending
+as passes (zsh goes on after each). Each run gets a fresh folder under `app/.build/journey-table/`
+(`--keep` leaves it).
+
+A row's run reads and changes nothing of the Mac's own. `jt_run` starts the binary with
+`env -i` and five variables: `PATH`, `HOME` and `CFFIXED_USER_HOME` (the row's `home` folder),
+`TMPDIR` (the row's `tmp` folder) and `JRC_TEST_WORKSPACES_ROOT` (the row's folder). `HOME` alone is
+not enough: Foundation's home folder follows `CFFIXED_USER_HOME`, so a `HOME`-only run read the
+Mac's own `~/Library/LaunchAgents` and `~/.config/jamf-cli`. Row Z1 proves the home is the row's.
+In a debug build `JRC_TEST_WORKSPACES_ROOT` also keeps the tick lock and schedules file under the
+row's folder, skips the old-agent import and the background item (`JamfReportsCLI.bootstrapTicker`)
+and finds no installed jamf-cli (`ExecutableLocator.withholdsInstalledJamfCLI`), so G2 runs on a Mac
+that has one. A release build ignores the variable, so the table first runs one probe (an unreadable
+`schedules.json` in the row's folder must make `schedules list` fail naming it) and stops with a
+message when the binary does not honour the variable. `app/scripts/test-journey-table.zsh` tests the
+runner itself on stub rows and a stub binary, and CI runs it before the table. CI runs the table
+after the Swift tests, on the binary the build made. The fixtures it adds are under
+`app/Tests/JourneyTable/` and are synthetic; most kinds come from the fixtures the unit tests
+already use.
+
+Any other script that runs the debug binary outside its own root must give it the same
+environment, or a run can read the Mac's own home. Two such scripts live under `.claude/skills/`
+(`verify`, `format-diff`); they are not covered by this change.
 
 ### What the table does not cover
 
@@ -76,8 +100,8 @@ and are synthetic; most kinds come from the fixtures the unit tests already use.
 - The inventory CSV export has no CLI command; `NullListSnapshotTests` covers it through
   `CLIBridge.exportInventoryCSV`.
 - D1's warning about a link into shared storage: the attribute cannot be staged from a script.
-- A tenant. Rows stage cached snapshots; none runs a live jamf-cli collect, and the one that needs
-  jamf-cli absent (G2) is skipped on a Mac that has it.
+- A tenant. Rows stage cached snapshots; none runs a live jamf-cli collect, and no row can reach an
+  installed jamf-cli (the locator finds none in an isolated debug run).
 - Needs attention beyond the status file a CLI `generate` writes into an existing `automation/`
   folder (B7, B8); how the app shows the items is the GUI's.
 
@@ -85,7 +109,12 @@ and are synthetic; most kinds come from the fixtures the unit tests already use.
 
 - A test never launches jamf-cli: under XCTest in a debug build the locator and the Homebrew
   lookup find none, and profile discovery reads no jamf-cli config file. A test that needs one
-  injects a stub that is not named `jamf-cli`.
+  injects a stub that is not named `jamf-cli`. A debug CLI run with `JRC_TEST_WORKSPACES_ROOT` set
+  (the journey table) gets the same locator and Homebrew answer, and also runs no `launchctl`,
+  no SOFA fetch and no start-up bootstrap (`WorkspaceRootStore.isIsolatedTestRun`; the GUI's own
+  import and registration are not gated). `IsolatedRunScanTests` names each site that asks. Its
+  jamf-cli config file and the other home-relative paths are the row's own, through
+  `CFFIXED_USER_HOME`.
 - A test never touches the real workspaces root, tick lock, schedule store or run-now markers:
   set `JRC_TEST_WORKSPACES_ROOT` for a workspace root (a debug build reads it), and under
   XCTest every build, a release-configuration one included, gives each test process its own

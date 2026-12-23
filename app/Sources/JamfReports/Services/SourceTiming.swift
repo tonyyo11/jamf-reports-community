@@ -88,7 +88,8 @@ struct SourceTiming: Codable, Equatable, Sendable {
         var retry: Int?
         /// Milliseconds spent before the last attempt began: the silence of each attempt jamf-cli
         /// gave up on and the pause after it (`SourceTimingParser.Notice`). `headersMs` and
-        /// `totalMs` are the last attempt's alone. Nil when no such retry was seen.
+        /// `totalMs` are the last attempt's alone. Nil when no such retry was seen, or when the
+        /// response that ended the call could not be told from another open request's.
         var retryWaitMs: Int?
 
         /// What the slowest-call choice and the card compare: the end of the body when known,

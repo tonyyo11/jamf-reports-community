@@ -109,16 +109,15 @@ struct EnvironmentProfiles: Equatable, Sendable {
     /// Cloud logins this Mac pinned (a file a peer edited may no longer name the one this Mac
     /// uses), and another login in the MDM slot or `jamf_cli.profile`. Those last never run, but
     /// a refused run's record, a backup's ignored-profile line, `check` and the bundle's config
-    /// rows quote them. A config.yaml that did not load holds none, so the Platform, Protect and
-    /// Security Cloud values in its text are read too (none when it is not UTF-8, over the size
-    /// limit or a link): a diagnostic bundle made to debug that file is the one that must hide
-    /// them.
+    /// rows quote them. A config.yaml that did not load holds none, so the logins its text names
+    /// are read too (none when it is not YAML, not UTF-8, over the size limit or a link): a
+    /// diagnostic bundle made to debug that file is the one that must hide them.
     func seedLoginProducts(workspace: String) -> [(login: String, product: String)] {
         let owners: [(String?, String)] = [
             (jamfPro, "PRO"), (jamfSchool, "SCHOOL"),
             // A `profiles:` block's owner is its MDM slot, already listed.
             (source == .legacyKeys ? namedOwner : nil, "PRO"),
-        ]
+        ] + typedOwners(of: workspace)
         let connected: [(String?, String)] = owners.filter { $0.0 != workspace } + [
             (platform, "PLATFORM"), (protect, "PROTECT"),
             (securityCloud, "SECURITY_CLOUD"), (foreignSchool, "SCHOOL"),
@@ -127,8 +126,41 @@ struct EnvironmentProfiles: Equatable, Sendable {
             [(pin.platformProfile, "PLATFORM"), (pin.protectProfile, "PROTECT"),
              (pin.securityCloudProfile, "SECURITY_CLOUD")]
         }
-        return connected.compactMap { login, product in login.map { (login: $0, product: product) } }
-            + typed.filter { !$0.0.isEmpty }.map { (login: $0.0, product: $0.1) }
+        let named: [(login: String, product: String)] = connected.compactMap { login, product in
+            login.map { (login: $0, product: product) }
+        }
+        let pinned: [(login: String, product: String)] = typed.filter { !$0.0.isEmpty }
+            .map { (login: $0.0, product: $0.1) }
+        // A slot and the file's text usually name the same login: each pair once.
+        var seen = Set<[String]>()
+        return (named + pinned).filter { seen.insert([$0.login, $0.product]).inserted }
+    }
+
+    /// The MDM and old-key logins config.yaml's text names, with their products. Read whether or
+    /// not the file loaded: `pins(of:)` recovers only the connected ones, and a pin that holds
+    /// the workspace Protect-only takes the MDM login out of the slots above.
+    private func typedOwners(of workspace: String) -> [(String?, String)] {
+        guard let folder = ProfileService.workspaceURL(for: workspace) else { return [] }
+        let url = folder.appendingPathComponent("config.yaml")
+        guard ConfigLoader.isPresent(url) else { return [] }
+        let root: [String: Any]
+        do {
+            root = try ConfigLoader.rawMapping(fromYAML: ConfigLoader.readText(at: url))
+        } catch {
+            AppLogger.collect.warning(
+                """
+                redaction: config.yaml not read; logins only its text names are not hidden: \
+                \(error.englishDescription, privacy: .private)
+                """)
+            return []
+        }
+        return [
+            ("profiles", "jamf_pro", "PRO"), ("profiles", "jamf_school", "SCHOOL"),
+            ("jamf_cli", "profile", "PRO"), ("school_cli", "profile", "SCHOOL"),
+        ].map { section, key, product in
+            let typed = ConfigLoader.rawValue(at: [section, key], in: root)
+            return (Self.named(ConfigLoader.textValue(typed)), product)
+        }
     }
 
     private func pins(of workspace: String) -> [SharedConfigPin] {

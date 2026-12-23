@@ -175,6 +175,8 @@ enum CollectionTier: String, Sendable, Hashable, CaseIterable, Codable {
         "laps-pending-rotations":         .inventory,
         "admin-accounts":                 .inventory,
         "api-integrations":               .inventory,
+        // The mass-action log: opt-in, one `--all` walk.
+        "action-logs":                    .inventory,
         // Deployment health: daily counts that move as installs land; one list call each.
         "app-installers-deployments":     .refresh,
         "patch-policies":                 .refresh,

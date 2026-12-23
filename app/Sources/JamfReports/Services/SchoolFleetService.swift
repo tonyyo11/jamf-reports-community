@@ -219,7 +219,7 @@ enum SchoolFleetService {
 
     /// The devices of one `school-devices` file, or nil when it does not decode as a row list.
     static func devicesSnapshot(at file: URL, inside root: URL? = nil) -> Snapshot? {
-        guard let rows = decodedRows(at: file, inside: root) else { return nil }
+        guard let rows = decodedRows(at: file, inside: root, record: false) else { return nil }
         guard let date = snapshotDate(of: file) else { return nil }
         return devicesSnapshot(rows: rows, date: date)
     }
@@ -356,8 +356,10 @@ enum SchoolFleetService {
         return n.boolValue
     }
 
-    private static func decodedRows(at file: URL, inside root: URL? = nil) -> [[String: Any]]? {
-        BoundedFile.readLogged(file, inside: root).flatMap(listRows(from:))
+    private static func decodedRows(
+        at file: URL, inside root: URL? = nil, record: Bool = true
+    ) -> [[String: Any]]? {
+        BoundedFile.readLogged(file, inside: root, record: record).flatMap(listRows(from:))
     }
 
     /// The rows of a School list as jamf-cli saved it: a list of records, `null`, which it

@@ -50,8 +50,11 @@ struct RunRecordLogins: Sendable {
                 login.replacingOccurrences(of: #"\p{Cc}"#, with: " ", options: .regularExpression),
                 ProfileName.pathComponent(login), ProfileName.labelComponent(login),
             ]
+            // The size cap, in bytes, keeps a peer's config.yaml from compiling megabytes into a
+            // pattern; a longer value is still hidden in the cut form a line prints.
             for form in forms
-            where form.count >= 2 && form.caseInsensitiveCompare(own) != .orderedSame {
+            where form.count >= 2 && form.utf8.count <= 256
+                && form.caseInsensitiveCompare(own) != .orderedSame {
                 products[form, default: []].insert(product)
             }
         }
@@ -95,11 +98,17 @@ struct RunRecordLogins: Sendable {
     }
 
     /// `literal` anywhere and in any case for a distinct name, else only where a line names a
-    /// login.
+    /// login: after one of `whereNamed`, or, under four characters, starting the line as jamf-cli
+    /// prefixes a profile (`ops: …`, `ops=…`, `ops` and a tab). A longer log or product word
+    /// starts lines of its own (`backup: …`), so it is not read that way.
     private static func expression(_ literal: String, distinct: Bool) -> NSRegularExpression {
-        DiagnosticRedactor.mustCompile(
-            (distinct ? anywhere : whereNamed) + NSRegularExpression.escapedPattern(for: literal)
-                + notAfter,
-            distinct ? [.caseInsensitive] : [])
+        let name = NSRegularExpression.escapedPattern(for: literal)
+        if distinct {
+            return DiagnosticRedactor.mustCompile(anywhere + name + notAfter, [.caseInsensitive])
+        }
+        let named = whereNamed + name + notAfter
+        guard literal.count < 4 else { return DiagnosticRedactor.mustCompile(named) }
+        let startsLine = #"(?<=^[ \t]{0,64})"# + name + #"(?=[ \t]*[:=]|\t)"#
+        return DiagnosticRedactor.mustCompile("(?:\(named)|\(startsLine))", [.anchorsMatchLines])
     }
 }

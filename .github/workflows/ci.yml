@@ -101,6 +101,20 @@ jobs:
         shell: zsh {0}
         run: zsh app/scripts/test-spawn-constraint.zsh
 
+      # The journey table's own checks (a missing row function, a misspelt helper, a known-red row
+      # that fails for another reason, the environment a row's run gets) run on stub rows and a stub
+      # binary before the table runs on the real one. shellcheck cannot parse these zsh scripts
+      # (it stops on their glob qualifiers), so `zsh -n` is their syntax check.
+      - name: Test the journey table's own checks
+        timeout-minutes: 5
+        shell: zsh {0}
+        run: |
+          for f in app/scripts/journey-table.zsh app/scripts/lib/journey-lib.zsh \
+            app/scripts/journey-table/rows.zsh app/scripts/test-journey-table.zsh; do
+            zsh -n "$f"
+          done
+          zsh app/scripts/test-journey-table.zsh
+
       # The damaged-workspace journey table runs the built CLI on staged workspaces (cached
       # snapshots only: no jamf-cli, no network) and checks each run's exit code, files and log.
       # The binary is the one the build step just made.

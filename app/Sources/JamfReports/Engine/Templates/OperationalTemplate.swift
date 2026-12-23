@@ -34,6 +34,7 @@ struct OperationalTemplate: ReportTemplate {
             .serverAdminHealth,
             .deploymentHealth,
             .managementSettings,
+            .actionLogs,
         ]
     }
 

@@ -57,6 +57,21 @@ enum WorkspaceRootStore {
         }
     }
 
+    /// A debug run a harness has pointed at a root of its own with `JRC_TEST_WORKSPACES_ROOT`
+    /// (the journey table). Its CLI start-up does not import the old schedule agents or register
+    /// the background item, and it runs no launchctl, no SOFA fetch and no installed jamf-cli
+    /// (each names this test; the GUI's own import and registration are not gated). A release
+    /// build is never one: it ignores the variable, as `current` does.
+    static func isIsolatedTestRun(
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> Bool {
+        #if DEBUG
+        return !(environment["JRC_TEST_WORKSPACES_ROOT"] ?? "").isEmpty
+        #else
+        return false
+        #endif
+    }
+
     /// The active workspace root.
     ///
     /// Resolution order — first match wins:

@@ -151,10 +151,14 @@ struct MSCPChartDataBuilder: Sendable {
         // Sort ascending by snapshot date so last-writer-wins is deterministic:
         // the newest file for a given date overwrites earlier ones.
         let jsonFiles = sortedBySnapshotDate(files
-            .filter { $0.pathExtension == "json" && $0.lastPathComponent != "manifest.json" }
+            .filter {
+                $0.pathExtension.lowercased() == "json" && $0.lastPathComponent != "manifest.json"
+            }
             .filter { !CloudStorage.isLikelySyncConflict($0.lastPathComponent) })
         for url in jsonFiles {
-            guard let data = BoundedFile.readLogged(url, inside: dataDir) else { continue }
+            guard let data = BoundedFile.readLogged(
+                url, inside: dataDir, record: url == jsonFiles.last)
+            else { continue }
             let decoded = EAResultRow.decodeSnapshot(data)
             guard let rows = decoded.rows else {
                 // `.notice` (not `.debug`) so the shape surfaces without verbose

@@ -441,6 +441,19 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         XCTAssertEqual(try rows("sheets:\n  skip: [Cover, charts]\n"), [], "a Jamf Pro profile")
     }
 
+    func testSheetNamesOnAProtectOnlyWorkspaceAreMatchedAgainstItsTabs() throws {
+        let protectOnly = "profiles:\n  protect: po\n"
+        let found = try rows(protectOnly + "sheets:\n  skip: [Fleet Overview, Protect Alerts, cover]\n")
+        XCTAssertEqual(titles(found), ["sheets.skip"])
+        XCTAssertEqual(detail(found, "sheets.skip"),
+                       "\"Fleet Overview\" matches no sheet, so the app ignores it.")
+        let dash = CoreDashboard(
+            config: ReportConfig(), dataDir: FileManager.default.temporaryDirectory,
+            workbook: Workbook(), protectOnly: true, now: .testNoon)
+        XCTAssertEqual(dash.sheetPlan.map(\.name), CoreDashboard.protectOnlySheetNames,
+                       "the list the Doctor matches against is the plan")
+    }
+
     func testAnOnlyListThatMatchesNoSheetIsStatedAsIgnoredWhole() throws {
         XCTAssertEqual(
             detail(try rows("sheets:\n  only: [Patch Complience, Fleet Overveiw]\n"),

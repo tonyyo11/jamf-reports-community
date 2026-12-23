@@ -3,8 +3,8 @@ import XCTest
 
 /// Every jamf-cli command and long flag the app issues exists in jamf-cli's own command catalog.
 ///
-/// The catalog is the fixture `Fixtures/jamf-cli/commands-1.38.0.json`, captured from
-/// `jamf-cli commands -o json` (1.38.0, 2026-11-24). Tests never run jamf-cli, so the fixture
+/// The catalog is the fixture `Fixtures/jamf-cli/commands-1.40.0.json`, captured from
+/// `jamf-cli commands -o json` (1.40.0, 2026-12-22). Tests never run jamf-cli, so the fixture
 /// is refreshed by hand when the jamf-cli floor moves: run
 /// `app/scripts/capture-jamf-cli-catalog.zsh`, then fix whatever this suite reports.
 ///
@@ -279,7 +279,7 @@ final class CLIHelpContractTests: XCTestCase {
     // MARK: - Tests
 
     private func catalog() throws -> CommandCatalog {
-        let url = TestFixtures.dir("jamf-cli/commands-1.38.0.json")
+        let url = TestFixtures.dir("jamf-cli/commands-1.40.0.json")
         return try CommandCatalog(data: Data(contentsOf: url))
     }
 

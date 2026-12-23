@@ -83,12 +83,7 @@ struct SchoolDashboard: Sendable {
             } catch {
                 let failure = SheetRegistry.failure(sheet: name, error: error)
                 failures.append(failure)
-                let text = "  [fail] \(name): unexpected error — \(failure.error)"
-                if let onLine {
-                    onLine(.init(timestamp: Date(), level: .fail, text: text))
-                } else {
-                    print(text)
-                }
+                SheetRegistry.emit(failure, onLine: onLine)
             }
         }
         return (written, failures)
@@ -751,7 +746,7 @@ struct SchoolDashboard: Sendable {
             let subdir = dataDir.appendingPathComponent(name, isDirectory: true)
             if let files = FileManager.snapshotFolderEntries(in: subdir) {
                 candidates.append(contentsOf: files.filter {
-                    $0.pathExtension == "json"
+                    $0.pathExtension.lowercased() == "json"
                     && $0.lastPathComponent.lowercased() != SnapshotManifest.fileName
                 })
             }

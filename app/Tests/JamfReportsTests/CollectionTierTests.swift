@@ -282,7 +282,7 @@ final class CollectionTierLookupTests: XCTestCase {
             XCTAssertTrue(ReportEngine.knownCollectKinds.contains(kind), kind)
             func expected(_ optIn: Set<String>, advisory: Set<String> = []) -> Bool {
                 WorkspaceStore.expectedKinds(
-                    skipExpensive: false, authMethod: "oauth2", jamfCLIVersion: "1.38.0",
+                    skipExpensive: false, authMethod: "oauth2", jamfCLIVersion: "1.40.0",
                     advisory: advisory, optIn: optIn).contains(kind)
             }
             XCTAssertFalse(expected([]), kind)

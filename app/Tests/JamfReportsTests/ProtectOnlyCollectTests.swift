@@ -787,6 +787,66 @@ final class ProtectOnlyCollectTests: XCTestCase {
         }
     }
 
+    /// A pinned Protect-only workspace whose config.yaml a peer then rewrote (another Jamf Pro
+    /// login), under the app's own store, as the Add sheet and Config Doctor read it.
+    private func peerEditedPinnedProtectOnly(_ name: String) throws -> JamfCLIProfile {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ProtectOnlyListing-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent(".stfolder"), withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        try OnboardingFlow.createProtectOnlyEnvironment(login: name)
+        XCTAssertEqual(
+            SharedConfigPin.pinnedProduct(profile: name, appSupport: AppSupport.directory()),
+            .protectOnly)
+        try "profiles:\n  protect: \(name)\n  jamf_pro: other\n".write(
+            to: root.appendingPathComponent(name).appendingPathComponent("config.yaml"),
+            atomically: true, encoding: .utf8)
+        var login = JamfCLIProfile(name: name, url: "", schedules: 0, status: .idle)
+        login.product = .protect
+        return login
+    }
+
+    /// The Add sheet asks the listing's question, so a Protect login that is a listed workspace
+    /// is not offered again as a login to add to the current workspace.
+    func testTheAddSheetDoesNotOfferALoginAListedProtectOnlyWorkspaceOwns() throws {
+        let login = try peerEditedPinnedProtectOnly("created")
+        let rows = AddSheetPlan.unassigned(
+            profiles: [login], workspaces: [], paired: [], unusable: [:])
+        guard case .unavailable(let why)? = rows.first?.use else {
+            return XCTFail("offered as \(String(describing: rows.first?.use))")
+        }
+        XCTAssertEqual(why, "This Jamf Protect login is an environment of its own.")
+        let listed = AddSheetDiscovery.workspaceNames(
+            listed: [login], under: ProfileService.workspacesRoot(), cliNames: [login.name])
+        XCTAssertEqual(listed, ["created"], "the sheet counts it as a workspace, as the list does")
+
+        // `load` cannot run under test (it needs the CLI's profile list), so its use of the filter
+        // is read from the source.
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Services/AddSheetPlan.swift"),
+            encoding: .utf8)
+        let load = try XCTUnwrap(source.range(of: "static func load(currentWorkspace"))
+        XCTAssertTrue(
+            source[load.upperBound...].prefix(900).contains("workspaceNames(listed: listed"),
+            "load asks the filter the test above drives")
+    }
+
+    /// Config Doctor does not say the app no longer lists a login the list keeps.
+    func testDoctorDoesNotSayTheAppNoLongerListsAListedProtectOnlyWorkspace() throws {
+        let login = try peerEditedPinnedProtectOnly("created")
+        let config = try ConfigLoader.loadFromString(
+            "protect:\n  enabled: true\n  profile: created\n")
+        XCTAssertTrue(ConfigDoctorService.protectProfileFolderRows(
+            profile: "prod", config: config, discovered: { [login] }).isEmpty)
+    }
+
     func testAListingDoesNotKeepAProtectLoginThisMacNeverPinnedAsProtectOnly() throws {
         let root = try makeRoot()
         let support = root.appendingPathComponent(".support", isDirectory: true)

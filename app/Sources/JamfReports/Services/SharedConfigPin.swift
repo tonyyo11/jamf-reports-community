@@ -278,6 +278,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
 
     static let firstSightNote = "(first seen, not confirmed)"
     static let unreadableNote = "(pin unreadable)"
+    static let pinNotSavedNote = "(pin not saved)"
     static let configUnreadableNote = "(config.yaml unreadable)"
 
     /// The pin for a workspace seen for the first time. A folder or file outside the workspace
@@ -616,11 +617,15 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// The pin file at `url`, which exists: its pin, or `unreadable`. The one place a pin file is
     /// read, so a pin taken aside by `removePin` is read the way `read` reads it.
     private static func decoded(at url: URL) -> Stored {
-        guard let data = try? Data(contentsOf: url),
+        guard let data = bytes(at: url),
               let pin = try? JSONDecoder().decode(SharedConfigPin.self, from: data)
         else { return .unreadable }
         return .pin(pin)
     }
+
+    /// The one raw read of a file in this Mac's own settings folder (the pin, the removal marker),
+    /// not of a workspace file.
+    private static func bytes(at url: URL) -> Data? { try? Data(contentsOf: url) }
 
     static func load(profile: String, appSupport: URL) -> SharedConfigPin? {
         read(profile: profile, appSupport: appSupport).pin
@@ -669,13 +674,25 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         }
     }
 
+    /// What stands at the pin's name while a removal is under way. It does not decode as a pin,
+    /// so every reader finds an unreadable one and holds every key `check` holds, and a removal
+    /// that cannot finish leaves the workspace held, not released. A Confirm in Config Doctor
+    /// replaces it.
+    private static let removalMarker = Data("removal pending: this is not a pin\n".utf8)
+
     /// Removes the pin at `url` only if it is `shown`. The file is moved aside first, so what is
     /// compared is the very file taken away: a pin written since the preview is put back, not
-    /// deleted unread. `notPinned` for no file; `pinUnreadable` and `changedSinceShown` leave the
-    /// pin as it was, and `pinNotRestored` says it could not be put back. `whileAside` runs with
-    /// the pin aside, for a test that stands in for another process.
+    /// deleted unread. A marker takes its place at once, so no reader finds the workspace with no
+    /// pin (which reads as local, and lets values and a webhook another Mac wrote take effect)
+    /// while the pin is checked, and a stop that stops half way, or whose put-back fails, still
+    /// holds every value. States of the pin's name: the pin; the marker, with the pin aside; no
+    /// entry, after the aside is removed. `notPinned` for no file; `pinUnreadable` and
+    /// `changedSinceShown` put the pin back as it was, and `pinNotRestored` says it could not be
+    /// put back. `beforeMarker` and `whileAside` run with the pin aside, before and after the
+    /// marker is written, for a test that stands in for another process.
     static func removePin(
-        at url: URL, ifEqualTo shown: SharedConfigPin, whileAside: (URL) -> Void = { _ in }
+        at url: URL, ifEqualTo shown: SharedConfigPin, beforeMarker: () -> Void = {},
+        whileAside: (URL) -> Void = { _ in }
     ) throws {
         let aside = AtomicInstall.stagedURL(for: url)
         do {
@@ -687,6 +704,21 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         // A rename keeps the pin's old mtime and a sweep in another process reads that as a
         // crash leftover; touching the aside makes it as new as it is.
         lutimes(aside.path, nil)
+        beforeMarker()
+        do {
+            try AtomicInstall.write(removalMarker, to: url, mode: 0o600, exclusive: true)
+        } catch {
+            // A look wrote a pin in the gap (another process's pin stands until this one is put
+            // back over it), or no marker can be written: the removal does not start. The error
+            // is logged first, since a put-back that fails too throws `pinNotRestored` instead.
+            AppLogger.collect.error(
+                "SharedConfigPin: the removal marker was not written: \(error.englishDescription, privacy: .private)")
+            try putBack(aside, at: url)
+            if let cocoa = error as? CocoaError, cocoa.code == .fileWriteFileExists {
+                throw ConfirmError.changedSinceShown
+            }
+            throw error
+        }
         whileAside(aside)
         guard let taken = decoded(at: aside).pin else {
             try putBack(aside, at: url)
@@ -696,13 +728,34 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             try putBack(aside, at: url)
             throw ConfirmError.changedSinceShown
         }
+        // Only the marker is removed. Another process's pin at the name stands, and the aside is
+        // dropped; anything else (the name unreadable or gone, bytes that are no pin) is not a
+        // pin that replaced this one, so the pin this Mac held goes back.
+        let standing = bytes(at: url)
+        guard standing == removalMarker else {
+            if standing != nil, decoded(at: url).pin != nil {
+                try? FileManager.default.removeItem(at: aside)
+            } else {
+                try putBack(aside, at: url)
+            }
+            throw ConfirmError.changedSinceShown
+        }
+        // A marker that cannot be removed leaves the workspace held, and the pin goes back
+        // where it was, not left under a staging name a sweep deletes.
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch {
+            try putBack(aside, at: url)
+            throw error
+        }
         try? FileManager.default.removeItem(at: aside)
     }
 
-    /// Returns a pin taken aside to its place, over a pin a look wrote there in the meantime: the
-    /// aside is the one this Mac held, and the other was built from config.yaml as it is. A pin
-    /// that cannot go back is kept under a name no staging sweep matches (`recover` logs where)
-    /// and the caller is told, not left to report the pin as unchanged.
+    /// Returns a pin taken aside to its place, over the marker or a pin a look wrote there in the
+    /// meantime: the aside is the one this Mac held, and the other was built from config.yaml as
+    /// it is. A pin that cannot go back is kept under a name no staging sweep matches (`recover`
+    /// logs where) and the caller is told, not left to report the pin as unchanged. The marker
+    /// stays at the pin's name, so the workspace is held until a Confirm.
     private static func putBack(_ aside: URL, at url: URL) throws {
         do {
             try AtomicInstall.install(aside, at: url)
@@ -832,7 +885,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
 
     // MARK: - Check
 
-    /// What `check` found. `drifts` is empty for a local workspace, a first sight and a clean one.
+    /// What `check` found. `drifts` is empty for a local workspace, a first sight that was saved
+    /// and a clean one; a first sight that could not be saved holds every key (`pinNotSavedNote`).
     struct Check: Sendable {
         let workspace: URL?
         let pinned: SharedConfigPin?
@@ -860,7 +914,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     static let unreadableToken = "\u{0}unreadable"
 
     /// Compares config.yaml with this Mac's pin. A shared workspace with no pin yet pins what it
-    /// holds now (the values the operator set up with) and reports no drift. `persist: false`
+    /// holds now (the values the operator set up with) and reports no drift, unless it cannot
+    /// save that pin: then every key is held until it can. `persist: false`
     /// writes nothing: the pin a first sight or an upgrade would write is only compared against.
     static func check(
         profile: String, appSupport: URL = AppSupport.directory(), persist: Bool = true,
@@ -889,9 +944,16 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         }
         switch read(profile: profile, appSupport: appSupport) {
         case .absent:
-            var notes: [String] = []
             let first = firstPin(
                 current: current, workspace: workspace, profile: profile, origin: origin)
+            // A first sight that is not written is not one that happened: the next look would pin
+            // afresh, and a change in between would never read as drift. It is held as an
+            // unreadable pin is, and a Confirm tries the write again.
+            func notSaved(_ why: String) -> Check {
+                Check(workspace: workspace, pinned: nil,
+                      drifts: Key.allCases.map { held($0, pinNotSavedNote, current: current) },
+                      notes: [notPinnedNote(why)])
+            }
             do {
                 if persist { try saveFirst(first, profile: profile, appSupport: appSupport) }
             } catch ConfirmError.alreadyPinned {
@@ -899,27 +961,22 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 // it. A pin that was removed again since reads as none and is not looked at
                 // again, so this cannot loop.
                 if case .absent = read(profile: profile, appSupport: appSupport) {
-                    notes.append("[warn] shared config could not be pinned on this Mac: "
-                        + "a pin appeared and went again")
-                } else {
-                    return check(
-                        profile: profile, appSupport: appSupport, persist: persist,
-                        origin: origin, syncProbe: syncProbe, treatingAsShared: treatingAsShared)
+                    return notSaved("a pin appeared and went again")
                 }
+                return check(
+                    profile: profile, appSupport: appSupport, persist: persist,
+                    origin: origin, syncProbe: syncProbe, treatingAsShared: treatingAsShared)
             } catch {
-                notes.append("[warn] shared config could not be pinned on this Mac: "
-                    + error.englishDescription)
+                return notSaved(error.englishDescription)
             }
             return Check(workspace: workspace, pinned: first,
                          drifts: unconfirmedDrifts(pin: first, current: current, among: []),
-                         notes: notes, review: reviewEntries(pin: first, current: current))
+                         review: reviewEntries(pin: first, current: current))
         case .unreadable:
             // Fail closed: with no pin to compare against, every key reads as changed.
-            let drifts = Key.allCases.map {
-                Drift(key: $0, pinned: unreadableNote, current: $0.text(of: current),
-                      currentToken: $0.token(of: current), pinnedIsNote: true)
-            }
-            return Check(workspace: workspace, pinned: nil, drifts: drifts)
+            return Check(
+                workspace: workspace, pinned: nil,
+                drifts: Key.allCases.map { held($0, unreadableNote, current: current) })
         case .pin(let stored):
             var notes: [String] = []
             var pinned = stored
@@ -927,18 +984,49 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 stored, current: current, workspace: workspace, profile: profile)
             if let upgraded { pinned = upgraded }
             let optedOut = repinningBackupOptOuts(&pinned, current: current)
+            var unsaved: [Key] = []
             if upgraded != nil || optedOut {
                 do {
                     if persist { try save(pinned, profile: profile, appSupport: appSupport) }
                 } catch {
-                    notes.append("[warn] shared config could not be pinned on this Mac: "
-                        + error.englishDescription)
+                    notes.append(notPinnedNote(error.englishDescription))
+                    // The keys this look took at first sight are not pinned either; an opt-out
+                    // that could not be re-pinned is the safe value and needs no hold.
+                    if upgraded != nil { unsaved = adoptedKeys(stored: stored, upgraded: pinned) }
                 }
             }
             let changed = diff(pinned: pinned, current: current)
-            return Check(workspace: workspace, pinned: pinned,
-                         drifts: unconfirmedDrifts(pin: pinned, current: current, among: changed),
-                         notes: notes, review: reviewEntries(pin: pinned, current: current))
+            let drifts = unconfirmedDrifts(pin: pinned, current: current, among: changed)
+            // The values the consumers take as the safe ones for a held key are the pin's: a
+            // key whose adoption was not saved keeps the value the stored pin had for it.
+            var shown = pinned
+            for key in unsaved { key.copy(from: stored, into: &shown) }
+            return Check(workspace: workspace, pinned: shown,
+                         drifts: (drifts.filter { !unsaved.contains($0.key) }
+                            + unsaved.map { held($0, pinNotSavedNote, current: current) })
+                            .sorted { $0.key.position < $1.key.position },
+                         notes: notes,
+                         review: reviewEntries(pin: pinned, current: current)
+                            .filter { !unsaved.contains($0.key) })
+        }
+    }
+
+    /// A key held because this Mac has no pin to compare it with: `note` says why.
+    private static func held(_ key: Key, _ note: String, current: SharedConfigPin) -> Drift {
+        Drift(key: key, pinned: note, current: key.text(of: current),
+              currentToken: key.token(of: current), pinnedIsNote: true)
+    }
+
+    private static func notPinnedNote(_ why: String) -> String {
+        "[warn] shared config could not be pinned on this Mac: " + why
+    }
+
+    /// The keys an upgrade took from config.yaml at first sight: the ones the stored pin did not
+    /// list, and the product when the stored pin had none.
+    private static func adoptedKeys(stored: SharedConfigPin, upgraded: SharedConfigPin) -> [Key] {
+        Key.allCases.filter {
+            !stored.pinnedKeys.contains($0.rawValue)
+                || ($0 == .product && stored.product.isEmpty && !upgraded.product.isEmpty)
         }
     }
 
@@ -1072,32 +1160,30 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         /// release every value held since, with the change itself unconfirmed.
         case sharedSwitchChanged
 
+        /// English under `Localization.english` (`englishDescription`: the CLI and the log); the
+        /// app shows it in its language, as a toast does through `localizedDescription`.
         var errorDescription: String? {
             switch self {
             case .changedSinceShown:
-                "config.yaml changed since the row was shown; reload Config Doctor and check again."
+                L("config.yaml changed since the row was shown; reload Config Doctor and check again.")
             case .configUnreadable:
-                "config.yaml cannot be read, so nothing was confirmed; Config Doctor says why."
+                L("config.yaml cannot be read, so nothing was confirmed; Config Doctor says why.")
             case .reviewChanged(let key):
-                "\(key.rawValue) changed since the review was shown; reload Config Doctor and "
-                    + "check again."
+                L("\(key.rawValue) changed since the review was shown; reload Config Doctor and check again.")
             case .notShownWhole(let key):
-                "\(key.rawValue) has a value that cannot be shown whole; retype it in the app."
+                L("\(key.rawValue) has a value that cannot be shown whole; retype it in the app.")
             case .alreadyPinned:
-                "this Mac already pins this workspace; nothing was changed."
+                L("this Mac already pins this workspace; nothing was changed.")
             case .notPinned:
-                "this Mac holds no pin for this workspace; nothing was changed."
+                L("this Mac holds no pin for this workspace; nothing was changed.")
             case .pinUnreadable:
-                "this Mac's pin for this workspace cannot be read, so it was not stopped; "
-                    + "Config Doctor says why."
+                L("this Mac's pin for this workspace cannot be read, so it was not stopped; Config Doctor says why.")
             case .seenAsShared:
-                "the app sees this folder as shared, so its pin stays."
+                L("the app sees this folder as shared, so its pin stays.")
             case .pinNotRestored:
-                "this Mac's pin for this workspace could not be put back, so it was kept under "
-                    + "another name in the app's folder; the next look starts a new pin."
+                L("this Mac's pin for this workspace could not be put back, so it was kept under another name in the app's folder; every value in the workspace stays held until a Confirm in Config Doctor saves a new pin.")
             case .sharedSwitchChanged:
-                "shared_workspace.enabled in config.yaml changed since this Mac pinned the "
-                    + "workspace; Confirm that change or put it back first, so it is not stopped."
+                L("shared_workspace.enabled in config.yaml changed since this Mac pinned the workspace; Confirm that change or put it back first, so it is not stopped.")
             }
         }
     }
@@ -1131,16 +1217,24 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         if case .unreadable = shared, !drifts.isEmpty { throw ConfirmError.configUnreadable }
         guard let current = shared.readable else { return }
         var pin: SharedConfigPin
-        var unreadable = false
+        // The pin about to be written takes every key as the file holds it now, so a Confirm for
+        // a pin that is not there must find every key as the row showed it.
+        var needsEveryKey = false
         let stored = read(profile: profile, appSupport: appSupport)
         switch stored {
-        case .absent: pin = firstPin(current: current, workspace: workspace, profile: profile)
+        case .absent:
+            pin = firstPin(current: current, workspace: workspace, profile: profile)
+            // One row from a pin that could not be saved or read is enough: a list that mixes it
+            // with another is not the whole of what the person was shown.
+            needsEveryKey = drifts.contains {
+                $0.pinnedIsNote && ($0.pinned == pinNotSavedNote || $0.pinned == unreadableNote)
+            }
         case .pin(let held):
             pin = adoptingMissingKeys(
                 held, current: current, workspace: workspace, profile: profile) ?? held
         case .unreadable:
             pin = firstPin(current: current, workspace: workspace, profile: profile)
-            unreadable = true
+            needsEveryKey = true
         }
         var confirmed = 0
         for drift in drifts where drift.key.token(of: current) == drift.currentToken {
@@ -1148,7 +1242,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             pin.release(drift.key)
             confirmed += 1
         }
-        if unreadable, confirmed < Key.allCases.count { throw ConfirmError.changedSinceShown }
+        if needsEveryKey, confirmed < Key.allCases.count { throw ConfirmError.changedSinceShown }
         // Nothing still matched what the row showed: say so rather than report a confirmation.
         if confirmed == 0, !drifts.isEmpty { throw ConfirmError.changedSinceShown }
         try save(pin, after: stored, profile: profile, appSupport: appSupport)
@@ -1812,7 +1906,9 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             }
             return result
         }
-        let fresh = result.drifts.filter { drift in
+        // A pin that could not be saved is said once, in its note above, not once per key.
+        let fresh = result.drifts.filter { !($0.pinnedIsNote && $0.pinned == pinNotSavedNote) }
+            .filter { drift in
             announcements?.seen.withLock {
                 $0.insert("\(id)|\(drift.key.rawValue)|\(drift.currentToken)").inserted
             } ?? true

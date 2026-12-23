@@ -12,16 +12,18 @@ struct ProtectProductControl: View {
 
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var confirmDisconnect = false
-    @State private var note: String?
-    @State private var errorText: String?
+    /// What a disconnect did and what it did not, each shown while the workspace it was made
+    /// for is the card's.
+    @State private var note: ProfileSaveNote?
+    @State private var errorText: ProfileSaveNote?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             row
             caption(ProtectConnection.credentialsNote)
-            if let note { caption(note).textSelection(.enabled) }
-            if let errorText {
-                Text(errorText)
+            if let line = note?.line(for: workspace) { caption(line).textSelection(.enabled) }
+            if let line = errorText?.line(for: workspace) {
+                Text(line)
                     .font(.caption)
                     .foregroundStyle(Theme.Colors.danger)
                     .fixedSize(horizontal: false, vertical: true)
@@ -42,7 +44,7 @@ struct ProtectProductControl: View {
         switch state {
         case .notConnected:
             PNPButton(title: L("Add Jamf Protect"), icon: "shield.lefthalf.filled", size: .sm,
-                      action: onConnect)
+                      action: connect)
                 .disabled(demoMode)
                 .help(demoMode ? DemoData.liveOnlyHelp : "")
         case .connected(let profile):
@@ -63,7 +65,7 @@ struct ProtectProductControl: View {
     @ViewBuilder
     private var actions: some View {
         PNPButton(title: L("Reconnect"), icon: "arrow.triangle.2.circlepath", size: .sm,
-                  action: onConnect)
+                  action: connect)
             .disabled(demoMode)
             .help(demoMode ? DemoData.liveOnlyHelp : "")
         PNPButton(title: L("Disconnect"), icon: "xmark.circle", style: .ghost, size: .sm) {
@@ -89,6 +91,13 @@ struct ProtectProductControl: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// Reconnecting ends what the last disconnect said.
+    private func connect() {
+        note = nil
+        errorText = nil
+        onConnect()
+    }
+
     private func disconnect() {
         guard !demoMode else { return }
         let missing: Bool
@@ -98,15 +107,23 @@ struct ProtectProductControl: View {
         case .profileMissing(let name): (missing, profile) = (true, name)
         case .notConnected: return
         }
+        note = nil
+        errorText = nil
         do {
             let report = try ProtectConnection.disconnect(workspace: workspace)
             errorText = nil
             let disconnected = ProtectConnection.disconnectedNote(profile: profile, profileMissing: missing)
-            note = [report.backupName.map { L("\(disconnected) A copy of config.yaml is in \($0).") }
-                    ?? disconnected, report.backupOmissionNote].compactMap { $0 }.joined(separator: " ")
+            let kept = report.backupName.map {
+                L("\(disconnected) A copy of config.yaml is in \($0).")
+            } ?? disconnected
+            note = ProfileSaveNote(
+                profile: workspace,
+                line: [kept, report.backupOmissionNote].compactMap { $0 }.joined(separator: " "))
             onDisconnected()
         } catch {
-            errorText = L("Couldn't disconnect Jamf Protect: \(error.localizedDescription)")
+            errorText = ProfileSaveNote(
+                profile: workspace,
+                line: L("Couldn't disconnect Jamf Protect: \(error.localizedDescription)"))
         }
     }
 }
@@ -123,10 +140,10 @@ extension ProtectProductControl {
         report.backupOmitted = ["notify.url", "output.timestamp_authority"]
         let disconnected = ProtectConnection.disconnectedNote(
             profile: "acme-protect", profileMissing: false)
-        _note = State(initialValue: [
+        _note = State(initialValue: ProfileSaveNote(profile: workspace, line: [
             L("\(disconnected) A copy of config.yaml is in \(report.backupName ?? "")."),
             report.backupOmissionNote,
-        ].compactMap { $0 }.joined(separator: " "))
+        ].compactMap { $0 }.joined(separator: " ")))
     }
 }
 

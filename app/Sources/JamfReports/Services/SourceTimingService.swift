@@ -281,10 +281,13 @@ enum SourceTimingService {
                 }
             }
             profiles = names
+            // A workspace linked to another's folder shows that folder's results, and
+            // `redactedForSharing` asks for each of those names too.
+            let seeded = Set(names.flatMap { LogRedactor.workspacesSharingFolder(with: $0) })
             scopeIDs = Dictionary(
-                uniqueKeysWithValues: names.map { ($0, dependencies.scopeIDs($0)) })
+                uniqueKeysWithValues: seeded.map { ($0, dependencies.scopeIDs($0)) })
             serverHosts = Dictionary(
-                uniqueKeysWithValues: names.map { ($0, dependencies.serverHosts($0)) })
+                uniqueKeysWithValues: seeded.map { ($0, dependencies.serverHosts($0)) })
             localWorkspaces = dependencies.localWorkspaces()
         }
 

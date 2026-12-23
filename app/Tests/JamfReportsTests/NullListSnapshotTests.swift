@@ -16,9 +16,11 @@ class NullListSnapshotCase: XCTestCase {
     override func setUp() {
         super.setUp()
         root = GoldenFleetWorkspace.freshRoot()
+        BoundedFile.resetSizeRefusals()
     }
 
     override func tearDown() {
+        BoundedFile.resetSizeRefusals()
         try? FileManager.default.removeItem(at: root)
         super.tearDown()
     }
@@ -434,6 +436,134 @@ private final class CSVLines: @unchecked Sendable {
     private var storage: [String] = []
     func append(_ line: String) { lock.lock(); storage.append(line); lock.unlock() }
     var all: [String] { lock.lock(); defer { lock.unlock() }; return storage }
+}
+
+/// The run's own failure for a computers file that was read and gives no list (`null`, cut off,
+/// not JSON, not a list of records), which no tab has to carry: the Asset template reads the file
+/// through Fleet Drift (a skip) and the Executive template through no tab, and both ended clean on
+/// it. A file the reader refused (a link, past the size limit, a folder) is not a failure of the
+/// run: it keeps its own log line. The journey table rows B10 to B18 run both through the CLI.
+final class ComputersListFailureTests: NullListSnapshotCase {
+
+    private func dashboard() throws -> CoreDashboard {
+        CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook())
+    }
+
+    private let nullSentence =
+        "SnapshotHoldsNullError: The newest computers snapshot holds null instead of a list"
+    private let unreadSentence =
+        "SnapshotUnreadableError: The newest computers snapshot could not be read as a list"
+
+    func testANullComputersFileIsTheRunsOwnFailure() throws {
+        try save("computers", "null")
+        let failure = try XCTUnwrap(dashboard().damagedComputersFailure(alreadyNamed: []))
+        XCTAssertEqual(failure.sheet, "Computers snapshot")
+        XCTAssertEqual(failure.error, nullSentence)
+        XCTAssertEqual(failure.plain, "The newest computers snapshot holds null instead of a list")
+    }
+
+    /// Whatever the reason, the same failure in plain words: a file cut off mid-array, text that
+    /// is not JSON, an object with no `results`, a list whose entries are not records.
+    func testAFileThatDoesNotReadAsAListIsTheRunsOwnFailure() throws {
+        let damaged = [
+            #"[{"name":"Mac-1"},{"name":"Mac-2","serial"#, "not json", #"{"name":"Mac-1"}"#,
+            #""text""#, "[1,2]", "", "   ",
+        ]
+        for text in damaged {
+            try save("computers", text)
+            let failure = try XCTUnwrap(
+                dashboard().damagedComputersFailure(alreadyNamed: []), "\(text)")
+            XCTAssertEqual(failure.sheet, "Computers snapshot", text)
+            XCTAssertEqual(failure.error, unreadSentence, text)
+            XCTAssertEqual(
+                failure.plain, "The newest computers snapshot could not be read as a list", text)
+        }
+    }
+
+    func testAnAbsentEmptyOrListedComputersFileIsNoFailure() throws {
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "no file")
+        try save("computers", "[]")
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "[] is no Macs")
+        try save("computers", #"{"results":[]}"#, stamp: "20261202T060000")
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "an envelope")
+        try save("computers", #"[{"name":"a"}]"#, stamp: "20261203T060000")
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "a list")
+    }
+
+    /// The Device Security State tab fails on the same file with the same sentence, and the run
+    /// does not count the file twice, whether it holds `null` or is cut off.
+    func testATabThatAlreadyFailedOnTheFileIsNotCountedAgain() throws {
+        try save("computers", "null")
+        let tab = SheetFailure(sheet: "Device Security State", error: nullSentence)
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: [tab]))
+        let other = SheetFailure(sheet: "Patch Compliance", error: "Some other failure")
+        XCTAssertNotNil(try dashboard().damagedComputersFailure(alreadyNamed: [other]))
+        try save("computers", #"[{"name":"#, stamp: "20261202T060000")
+        let cutOff = SheetFailure(sheet: "Device Security State", error: unreadSentence)
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: [cutOff]))
+        XCTAssertNotNil(try dashboard().damagedComputersFailure(alreadyNamed: [other]))
+    }
+
+    /// A tab that loads a cut-off computers file fails with the sentence the run uses, not the
+    /// parser's own message; any other kind keeps the parser's.
+    func testTheLoaderNamesACutOffComputersFileInPlainWords() throws {
+        try save("computers", #"[{"name":"#)
+        XCTAssertThrowsError(
+            try dashboard().loadLatestJSON(names: CoreDashboard.computersKinds)
+        ) { XCTAssertTrue($0 is SnapshotUnreadableError, "\($0)") }
+        try save("security", #"[{"name":"#)
+        XCTAssertThrowsError(try dashboard().loadLatestJSON(names: ["security"])) {
+            XCTAssertFalse($0 is SnapshotUnreadableError, "\($0)")
+        }
+    }
+
+    /// A newest file the reader refuses (a link, a folder, a plain file where the kind folder
+    /// belongs) has its own record in the log and the report, so the run stays as it is: no failure
+    /// of its own, and the check does not open the file a second time.
+    func testARefusedFileIsNoFailureOfTheRunAndNotOpenedAgain() throws {
+        let dir = dataDir.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let target = dataDir.appendingPathComponent("elsewhere/target.json")
+        try FileManager.default.createDirectory(
+            at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("null".utf8).write(to: target)
+        let stamped = dir.appendingPathComponent("computers_20261203T060000.json")
+        try FileManager.default.createSymbolicLink(at: stamped, withDestinationURL: target)
+        let linked = try dashboard()
+        XCTAssertThrowsError(try linked.loadLatestJSON(names: CoreDashboard.computersKinds))
+        let reads = linked.snapshotLoadCounts.reads
+        XCTAssertNil(linked.damagedComputersFailure(alreadyNamed: []), "a link")
+        XCTAssertEqual(linked.snapshotLoadCounts.reads, reads, "the refusal is not read again")
+        XCTAssertTrue(linked.newestSnapshotUnreadable(names: CoreDashboard.computersKinds))
+
+        try FileManager.default.removeItem(at: stamped)
+        try FileManager.default.createDirectory(at: stamped, withIntermediateDirectories: true)
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "a folder")
+
+        try FileManager.default.removeItem(at: dir)
+        try Data("[]".utf8).write(to: dir)
+        XCTAssertNil(
+            try dashboard().damagedComputersFailure(alreadyNamed: []), "a file for the folder")
+    }
+
+    /// Only the newest file counts, as for every reader: an older damaged day is history.
+    func testAnOlderDamagedDayIsNotTheNewestFile() throws {
+        try save("computers", "null", stamp: "20261201T060000")
+        try save("computers", #"[{"name":"#, stamp: "20261201T070000")
+        try save("computers", "[]", stamp: "20261202T060000")
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []))
+    }
+
+    /// A tab that read the file leaves its bytes in the run's cache; the check judges those, so a
+    /// file replaced since cannot change what the run's tabs were told.
+    func testAFileATabAlreadyReadIsNotReadAgain() throws {
+        try save("computers", "null")
+        let core = try dashboard()
+        XCTAssertThrowsError(try core.loadLatestJSON(names: CoreDashboard.computersKinds))
+        try save("computers", "[]")
+        XCTAssertNotNil(core.damagedComputersFailure(alreadyNamed: []))
+    }
 }
 
 /// The text a jamf-cli list command prints, read before it is saved or acted on.

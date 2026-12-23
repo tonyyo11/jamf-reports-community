@@ -279,7 +279,8 @@ struct CommandCatalog: Sendable {
 
     /// `optionalPrivileges` when no catalog can be read; `CommandCatalogTests` keeps it equal.
     static let bundledOptionalPrivileges = Privilege.merged(
-        listed: ["Read Accounts", "Read API Integrations", "View Local Admin Password"],
+        listed: ["Read Accounts", "Read API Integrations", "View Event Logs",
+                 "View Local Admin Password"],
         supplemental: [])
 
     /// What a read of the installed jamf-cli runs.

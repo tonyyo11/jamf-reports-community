@@ -63,6 +63,18 @@ struct JamfReportsCLI: AsyncParsableCommand {
         return subcommandNames.contains(firstArgument) && firstArgument != "verify"
     }
 
+    /// The start-up both CLI paths share, `runIncludedCLI` and `schedules add` (which saves a
+    /// schedule after the first bootstrap ran): import the old schedule agents and register the
+    /// background item. A run a harness has isolated with its own root does neither, so no row
+    /// of the journey table unloads the developer's agents or reaches Login Items.
+    static func bootstrapTicker(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        bootstrap: () -> Void = { WorkspaceStore.bootstrapTickerHeadless() }
+    ) {
+        guard !WorkspaceRootStore.isIsolatedTestRun(environment: environment) else { return }
+        bootstrap()
+    }
+
     /// The root-guard message for euid 0, nil otherwise or when `argv[1]` is help or version.
     /// Stays English: it is CLI output, outside the catalog.
     static func rootRefusal(effectiveUID: uid_t, arguments: [String]) -> String? {
@@ -532,12 +544,13 @@ enum CLIRun {
         LogRedactor.redact(ConfigLoader.undecodableText(error))
     }
 
-    /// `undecodableConfigText` and where to look next, for a command that names a profile.
+    /// `undecodableConfigText` and where to look next, for a command that names a profile. The
+    /// pointer is a command to paste, so the name is quoted as `ProfileName.profileOption` does.
     /// `check` prints the plain text: it is the command the pointer names.
     static func undecodableConfigRefusal(_ error: Error, profile: String) -> String {
         let text = undecodableConfigText(error)
         return (text.hasSuffix(".") ? text : text + ".")
-            + " Run `jamf-reports check --profile \(profile)` for what to fix."
+            + " Run `jamf-reports check \(ProfileName.profileOption(profile))` for what to fix."
     }
 
     /// `routingConfig(profile:)`, or exit 1 with the decode error.

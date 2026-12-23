@@ -119,6 +119,111 @@ final class RefusedSectionOmissionTests: XCTestCase {
         XCTAssertFalse(html[pane].contains("None found"), "\(html[pane])")
     }
 
+    /// With a refused packages or scripts list and nothing else to clean up, the section says the
+    /// list was not read, not that there is nothing to clean up "or unused packages or scripts".
+    func testCleanupAnalysisWithNothingElseToListNamesARefusedPackagesOrScriptsList() throws {
+        let policies: [[String: Any]] = [
+            ["general": ["name": "Active", "enabled": true], "scope": ["all_computers": true]],
+        ]
+        for kind in ["packages", "scripts"] {
+            BoundedFile.resetSizeRefusals()
+            try refusedFolder(kind)
+            let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+            XCTAssertTrue(report.loadJSONList(kinds: [kind]).isEmpty)
+            let block = report.buildCleanupAnalysis(
+                classicPolicies: policies, classicProfiles: [], packages: [], scripts: [])
+            XCTAssertEqual(
+                block.omission, "the \(kind) snapshot was not read: not a regular file", kind)
+        }
+    }
+
+    /// Buildings and departments that no Mac names are "unassigned" only when the list that names
+    /// them was read: with it refused, rows that carry only ids say the list was not read.
+    func testABreakdownOfRowsThatCarryOnlyIdsNamesARefusedBuildingsOrDepartmentsList() throws {
+        let rows: [[String: Any]] = [["userAndLocation": ["buildingId": "5", "departmentId": "7"]]]
+        for kind in ["buildings", "departments"] {
+            BoundedFile.resetSizeRefusals()
+            try refusedFolder(kind)
+            let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+            XCTAssertTrue(report.loadJSONList(kinds: [kind]).isEmpty)
+            let block = kind == "buildings"
+                ? report.buildBuildingBreakdown(computersInventory: rows)
+                : report.buildDepartmentBreakdown(computersInventory: rows)
+            XCTAssertEqual(
+                block.omission, "the \(kind) snapshot was not read: not a regular file", kind)
+        }
+        BoundedFile.resetSizeRefusals()
+        let clean = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        XCTAssertEqual(
+            clean.buildBuildingBreakdown(computersInventory: rows).omission,
+            "every Mac is unassigned", "nothing refused: the old reading stands")
+    }
+
+    /// The Protect alerts section picks its file through the shared picker: `protect-alerts/` a
+    /// link and an older flat file beside it does not show that file's alerts as current.
+    func testProtectAlertsFromALinkedFolderDoNotFallBackToAnOlderFlatFile() throws {
+        let elsewhere = root.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: data.appendingPathComponent("protect-alerts"), withDestinationURL: elsewhere)
+        let alert = #"[{"status":"New","severity":"High","title":"older alert"}]"#
+        try Data(alert.utf8).write(
+            to: data.appendingPathComponent("protect-alerts_20261201T080000.json"))
+        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        let block = report.buildProtectAlerts(protectDataDir: data)
+        XCTAssertEqual(block.omission, "the newest protect-alerts file could not be read")
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["protect-alerts"])
+    }
+
+    // MARK: - A damaged newest file
+
+    /// The cleanup section reads packages, scripts and policies through `loadJSONList`: a newest
+    /// file there that is cut off is recorded as a refused one is; an empty list and `null` are not.
+    func testAListReadOfADamagedNewestFileIsRecordedAndAnEmptyOrNullOneIsNot() throws {
+        try damaged("packages")
+        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        XCTAssertTrue(report.loadJSONList(kinds: ["packages"]).isEmpty)
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["packages"])
+        for text in ["[]", "null"] {
+            BoundedFile.resetSizeRefusals()
+            try damaged("scripts", text)
+            XCTAssertTrue(report.loadJSONList(kinds: ["scripts"]).isEmpty)
+            XCTAssertEqual(BoundedFile.allOtherRefusals, [], text)
+        }
+    }
+
+    private func damaged(_ kind: String, _ text: String = #"{"cut off":"#) throws {
+        let file = data.appendingPathComponent("\(kind)/\(kind)_20261219T080000.json")
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: file)
+    }
+
+    /// A newest file that is cut off or is not a list reads as no rows and, before, as no
+    /// snapshot. It is recorded as a refused one is, so the section, the run log and Needs
+    /// attention all say the file was not read.
+    func testASectionLeftOutForADamagedNewestSnapshotSaysItWasNotRead() async throws {
+        try damaged("security")
+        let report = try await html(refusing: [])
+        let line = "\(SectionID.securityTiles.title) — the security snapshot was not read: "
+            + "not a list of rows"
+        XCTAssertTrue(report.contains(HtmlSectionFormatters.escapeHTML(line)), "no section line")
+        XCTAssertFalse(report.contains("Nothing needs attention right now"), "clear line")
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["security"])
+    }
+
+    /// An empty list is a measured nothing and `null` is no rows (the empty answer of a list some
+    /// kinds print that way): neither is damage.
+    func testAnEmptyOrNullNewestSnapshotIsNotDamage() throws {
+        for text in ["[]", "null"] {
+            BoundedFile.resetSizeRefusals()
+            try damaged("security", text)
+            _ = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+                .loadInputs(for: [])
+            XCTAssertEqual(BoundedFile.allOtherRefusals, [], text)
+        }
+    }
+
     /// The overview can give the total while the security report was refused: the tiles hold no
     /// shares, and the block says why instead of showing them blank.
     func testSecurityControlsShownForATotalAloneSayTheReportWasRefused() throws {
@@ -133,8 +238,8 @@ final class RefusedSectionOmissionTests: XCTestCase {
     }
 
     /// A file over the read limit that takes no disk.
-    private func oversized(_ kind: String) throws {
-        let file = data.appendingPathComponent("\(kind)/\(kind)_20261219T080000.json")
+    private func oversized(_ kind: String, stamp: String = "20261219T080000") throws {
+        let file = data.appendingPathComponent("\(kind)/\(kind)_\(stamp).json")
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: nil))
@@ -198,7 +303,7 @@ final class RefusedSectionOmissionTests: XCTestCase {
         if pdf {
             try await ReportEngine.generatePDF(
                 config: ReportConfig(), dataDir: folder, outputURL: out, workspace: workspace,
-                locateJamfCLI: { nil }, onLine: lines.add)
+                limits: .patient, locateJamfCLI: { nil }, onLine: lines.add)
             return ("", lines.all)
         }
         try await ReportEngine.generateHTML(
@@ -219,8 +324,8 @@ final class RefusedSectionOmissionTests: XCTestCase {
         try refusedFolder("patch-status")
         try await ReportEngine.generatePDF(
             config: ReportConfig(), dataDir: data, outputURL: root.appendingPathComponent("a.pdf"),
-            workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
-            onLine: { _ in })
+            workspace: try WorkspaceID(validating: "refused"), limits: .patient,
+            locateJamfCLI: { nil }, onLine: { _ in })
         let afterPDF = try await cleanRun(pdf: false)
         XCTAssertFalse(afterPDF.report.contains("was not read"), "a refusal of an earlier run")
         XCTAssertTrue(afterPDF.report.contains(
@@ -239,8 +344,8 @@ final class RefusedSectionOmissionTests: XCTestCase {
         try await ReportEngine.generatePDF(
             config: ReportConfig(), dataDir: data,
             outputURL: root.appendingPathComponent("refused.pdf"),
-            workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
-            onLine: lines.add)
+            workspace: try WorkspaceID(validating: "refused"), limits: .patient,
+            locateJamfCLI: { nil }, onLine: lines.add)
         XCTAssertTrue(
             lines.all.contains(
                 "[warn] the security snapshot was not read: not a regular file: its data is "
@@ -286,5 +391,28 @@ final class RefusedSectionOmissionTests: XCTestCase {
             withDestinationURL: target)
         XCTAssertEqual(PatchReleaseDateService.load(dataDir: data), [])
         XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["patch-release-dates"])
+    }
+
+    /// A size refusal is the newest file's too: an oversized older day, walked by the lookup and
+    /// the velocity history, is not the release dates the report read.
+    func testAnOversizedOlderReleaseDatesFileIsNotRecordedUnderTheKind() throws {
+        try oversized("patch-release-dates", stamp: "20261201T080000")
+        try Data("[]".utf8).write(to: data.appendingPathComponent(
+            "patch-release-dates/patch-release-dates_20261219T080000.json"))
+        XCTAssertEqual(PatchReleaseDateService.load(dataDir: data), [])
+        XCTAssertEqual(PatchReleaseDateService.load(from: data.appendingPathComponent(
+            "patch-release-dates/patch-release-dates_20261201T080000.json")), [])
+        XCTAssertEqual(BoundedFile.allSizeRefusals, [])
+    }
+
+    /// The Patch queue is left out for a clean newest scan, and the older oversized day behind it
+    /// is not what the section says: "no patch-status snapshot" is not a size refusal.
+    func testACleanNewestScanBesideAnOversizedOlderDayIsNotNamedOversized() async throws {
+        try oversized("patch-status", stamp: "20261201T080000")
+        try Data("[]".utf8).write(to: data.appendingPathComponent(
+            "patch-status/patch-status_20261219T080000.json"))
+        let report = try await html(refusing: [])
+        XCTAssertFalse(report.contains("the patch-status snapshot is "))
+        XCTAssertEqual(BoundedFile.allSizeRefusals, [])
     }
 }

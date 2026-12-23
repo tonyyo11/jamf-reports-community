@@ -231,6 +231,8 @@ extension HtmlReport {
     func loadInputs(for sections: Set<SectionID>) -> Inputs {
         var inputs = Inputs()
         var sources: [DataSource] = []
+        // The file each `rows` call picked, by kinds, so a reader of the same rows asks which.
+        var pickedFiles: [[String]: URL] = [:]
 
         func track(_ label: String, _ kind: String) -> URL? {
             guard let url = newestSnapshotURL(kind: kind) else { return nil }
@@ -240,12 +242,25 @@ extension HtmlReport {
         /// The newest snapshot of `kinds`, whichever spelling it is saved under, as rows; an empty
         /// or unreadable newest file is no rows, not a reason to read an older one.
         func rows(_ label: String, _ kinds: [String]) -> [[String: Any]] {
-            guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir),
-                  let data = BoundedFile.readNewestSnapshotLogged(
-                    url, kind: kinds, inside: dataDir),
-                  let parsed = (try? JSONSerialization.jsonObject(with: data))
-                    as? [[String: Any]], !parsed.isEmpty
+            guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir)
             else { return [] }
+            pickedFiles[kinds] = url
+            guard let data = BoundedFile.readNewestSnapshotLogged(
+                url, kind: kinds, inside: dataDir) else { return [] }
+            let object = try? JSONSerialization.jsonObject(
+                with: data, options: .fragmentsAllowed)
+            // `null` is the empty answer of a list some kinds print that way. A file that is cut
+            // off or is not a list is a read that failed: recorded as a refused one is, so the
+            // section, the run log and Needs attention say it was not read, not that it is clear.
+            guard let parsed = object as? [[String: Any]] else {
+                if !(object is NSNull) {
+                    BoundedFile.noteOtherRefusal(
+                        kind: CoreDashboard.spelling(of: url, in: kinds) ?? kinds[0],
+                        reason: "not a list of rows")
+                }
+                return []
+            }
+            guard !parsed.isEmpty else { return [] }
             sources.append(.init(
                 label: label, kind: CoreDashboard.spelling(of: url, in: kinds) ?? kinds[0],
                 date: FileManager.snapshotDate(of: url)))
@@ -448,22 +463,25 @@ extension HtmlReport {
         if sections.contains(.needsAttention) {
             // A computers snapshot that is there but does not read as a list is not an empty
             // inventory (`rows` returns [] for both), and a saved `null` is not one either: the
-            // list of computers is `[]` when empty (`emptyIsNeverNullKinds`).
+            // list of computers is `[]` when empty (`emptyIsNeverNullKinds`). With no pick at
+            // all, a kind folder the picker refused is unread, not uncollected.
+            let computersFile = pickedFiles[CoreDashboard.computersKinds]
             let computersRead = !inputs.computers.isEmpty
-                || CoreDashboard.newestSnapshot(
-                    names: CoreDashboard.computersKinds, dataDir: dataDir
-                ).map { url in
+                || computersFile.map { url in
                     BoundedFile.readNewestSnapshotLogged(
                         url, kind: CoreDashboard.computersKinds, inside: dataDir
                     ).flatMap {
                         try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed)
                     }.map { $0 is [Any] } ?? false
-                } ?? true
+                } ?? (BoundedFile.refusalSentence(forAnyOf: CoreDashboard.computersKinds) == nil)
             inputs.safetyNet = EnrollmentSafetyNet.load(
                 dataDir: dataDir,
-                records: computersRead ? inputs.computers.map {
-                    DeviceInventoryService.recordFromComputer($0, source: "computers", now: now)
-                } : nil,
+                inventory: computersRead ? .init(
+                    records: inputs.computers.map {
+                        DeviceInventoryService.recordFromComputer($0, source: "computers", now: now)
+                    },
+                    day: computersFile.flatMap { FileManager.snapshotDate(of: $0, now: now) }
+                ) : nil,
                 maxCacheAgeHours: ReportConfig.cacheAgeHours(config), now: now)
         }
         let optIn = workspace.map {
@@ -596,7 +614,10 @@ extension HtmlReport {
     /// Protect agents section and the attention sentences both read it.
     func loadProtectAgents() -> ProtectAgentsInput {
         guard let dir = protectDir else { return .notConfigured }
-        guard let file = newestSnapshotURL(kind: "protect-computers") else { return .notCollected }
+        guard let file = newestSnapshotURL(kind: "protect-computers") else {
+            return BoundedFile.refusalSentence(forAnyOf: ["protect-computers"]) == nil
+                ? .notCollected : .unreadable
+        }
         guard let data = BoundedFile.readNewestSnapshotLogged(
                 file, kind: ["protect-computers"], inside: dir),
               let rows = try? JSONDecoder().decode(

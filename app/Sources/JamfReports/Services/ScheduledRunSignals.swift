@@ -62,9 +62,15 @@ func failureFacts(
         .init(label: "Status", value: "Failed"),
     ]
     guard detail == .full else { return facts }
-    let scrubbed = LogRedactor.redactedForSharing(
-        errorDescription, profile: profile, scopeIDs: scopeIDs)
-    facts.append(.init(label: "Error", value: scrubbed))
+    let (scrubbed, listed) = LogRedactor.noticingGaps {
+        LogRedactor.redactedForSharing(errorDescription, profile: profile, scopeIDs: scopeIDs)
+    }
+    // Sent with no one to tell, so an error whose names could not all be listed stays here.
+    facts.append(.init(
+        label: "Error",
+        value: listed ? scrubbed
+            : "Not sent: a workspaces folder could not be read, so names in the error could "
+                + "not be hidden."))
     return facts
 }
 
@@ -586,19 +592,23 @@ enum ScheduledRunSignals {
         ledger.recordCredentials(newCredentialHits, now: now)
     }
 
-    /// Whether a scheduled run that collected and generated may evaluate metric alerts: not
+    /// Whether a run that collected may evaluate metric alerts: the scheduled full run, the
+    /// scheduled snapshot-only run and the included CLI's `collect` all ask this. Not
     /// jamf-cli-only (it generates from cache, so its summary is not just produced), not a
     /// stand-down, and not a run whose summary write failed with nothing written before, since
     /// the file left on disk is then an earlier run's. A write that fails after this run wrote
-    /// one (early, the collect's, an overlay rewrite, generate's rebuild) leaves this run's own
-    /// file, so its alerts run. A run that kept the day's earlier summary writes nothing and
+    /// one (early, the collect's, generate's rebuild) leaves this run's own file, so its alerts
+    /// run; so does an environment overlay that rewrote the file with this run's fields, which
+    /// prints no `[ok] wrote` line (`rewroteSummaryWithEnvironment`). A run that kept the day's earlier summary writes nothing and
     /// fails nothing, and evaluates as before: the ledger sends each rule once a day and retries
-    /// a send that failed.
-    static func evaluatesAlertsAfterFullRun(
+    /// a send that failed. The success card keeps the stricter `producedFreshSnapshot`, since
+    /// it names a file this run wrote cleanly.
+    static func evaluatesAlertsAfterRun(
         mode: Schedule.RunMode, honesty: CollectHonestyWatcher
     ) -> Bool {
         mode != .jamfCLIOnly && !honesty.stoodDown
-            && (honesty.wroteSummary || !honesty.summaryWriteFailed)
+            && (honesty.wroteSummary || honesty.rewroteSummaryWithEnvironment
+                || !honesty.summaryWriteFailed)
     }
 
     /// The run-log line for a run that held its alert rules because it did not write the day's
@@ -759,6 +769,9 @@ final class CollectHonestyWatcher: Sendable {
         var stoppedEarly = false
         /// This run wrote the day's summary (`summaryWrittenMarker`, or early).
         var summaryWritten = false
+        /// The environment overlay rewrote a summary already on disk, with this run's fields. Not
+        /// `summaryWritten`: that is the run writing the day's summary, which `advancedTrends` reads.
+        var overlayRewrote = false
         /// The summary was not written because no source at all landed (`noSourceLandedReason`).
         var noSourceLanded = false
         /// A Jamf Pro kind (or a Platform kind that runs as the Jamf Pro profile) was skipped as
@@ -797,6 +810,10 @@ final class CollectHonestyWatcher: Sendable {
         if line.hasPrefix(ReportEngine.summaryWrittenMarker)
             || line == ReportEngine.earlySummaryWrittenLine {
             flags.withLock { $0.summaryWritten = true }
+            return
+        }
+        if line.hasPrefix("[info] "), line.contains(ReportEngine.environmentFieldsAddedInfix) {
+            flags.withLock { $0.overlayRewrote = true }
             return
         }
         if line.hasPrefix(ReportEngine.stoppedEarlyMarker) {
@@ -886,6 +903,10 @@ final class CollectHonestyWatcher: Sendable {
     /// This run wrote the day's summary at some point (the early one, the collect's, or generate's
     /// rebuild), whatever a later write did: the file on disk is then this run's.
     var wroteSummary: Bool { flags.withLock { $0.summaryWritten } }
+
+    /// The overlay rewrote the day's summary with this run's fields after the collect's own write
+    /// failed or did not happen: the file on disk is then this run's work, not an earlier run's.
+    var rewroteSummaryWithEnvironment: Bool { flags.withLock { $0.overlayRewrote } }
 
     /// A source or the summary did not land, or the run stood down for a peer's live claim. A
     /// stand-down because a peer collected recently, a report's sheet failures and a device
@@ -996,8 +1017,12 @@ struct CLIRunSignals: Sendable {
     var startedAt: Date = Date()
 
     /// True only for `collect` — `generate` does not collect, so it never
-    /// evaluates alerts (mirrors the scheduled jamf-cli-only rule).
-    var evaluatesAlerts: Bool { Self.evaluatesAlerts(for: kind) }
+    /// evaluates alerts (mirrors the scheduled jamf-cli-only rule) — and for a collect only
+    /// when its summary is this run's own, the scheduled runs' question.
+    var evaluatesAlerts: Bool {
+        Self.evaluatesAlerts(for: kind)
+            && ScheduledRunSignals.evaluatesAlertsAfterRun(mode: mode, honesty: honesty)
+    }
 
     /// Whether this run may post the success digest and evaluate alerts.
     var announcesSuccess: Bool { Self.announcesSuccess(for: kind, honesty: honesty) }
@@ -1127,14 +1152,19 @@ struct CLIRunSignals: Sendable {
                 artifact: artifact?.lastPathComponent, sheetFailures: sheetFailures,
                 recorder: recorder, now: startedAt
             )
+        }
+        // The alert rules ask their own question, as the scheduled runs' do: a collect whose
+        // later write failed left its own summary on disk, so the rules are judged on it.
+        if Self.evaluatesAlerts(for: kind) {
             if evaluatesAlerts, let workspace {
                 await ScheduledRunSignals.notifyMetricAlerts(
                     config: config, profile: profile, workspace: workspace, recorder: recorder,
                     now: startedAt
                 )
+            } else if !evaluatesAlerts,
+                      let held = ScheduledRunSignals.alertsHeldLine(config: config) {
+                recorder?.record(held)
             }
-        } else if evaluatesAlerts, let held = ScheduledRunSignals.alertsHeldLine(config: config) {
-            recorder?.record(held)
         }
         recorder?.finish(
             outcome: outcome, sheetFailures: sheetFailures,

@@ -14,10 +14,14 @@
 # Exit: 0 every row passed, 1 a row failed or the build did, 2 usage.
 #
 # No jamf-cli and no network: every workspace holds cached snapshots only, staged from synthetic
-# fixtures (app/Tests/JourneyTable/README.md). The debug build reads JRC_TEST_WORKSPACES_ROOT,
-# which also moves its tick lock and schedules file under that root, so a row never touches the
-# Mac's own state. Neither `generate` nor `html` has a clock option; rows name their snapshots
-# relative to the day they run on and never assert on a date.
+# fixtures (app/Tests/JourneyTable/README.md). jt_run starts the binary in a clean environment
+# with the row's own home (HOME and CFFIXED_USER_HOME), temp folder and JRC_TEST_WORKSPACES_ROOT.
+# That variable makes a debug build keep its tick lock and schedules file under the row's root,
+# skip the old-agent import and the background item, and find no installed jamf-cli, so a row
+# reads and changes nothing of the Mac's own. A release build ignores it, so a probe runs before
+# the rows and stops the table when JT_BIN does not honour it: JT_BIN is the debug product (and,
+# for test-journey-table.zsh, a stub). Neither `generate` nor `html` has a clock
+# option; rows name their snapshots relative to the day they run on and never assert on a date.
 set -u
 set -o pipefail
 
@@ -35,7 +39,7 @@ for arg in "$@"; do
   --keep) keep=1 ;;
   --list) list_only=1 ;;
   -h | --help)
-    sed -n '2,19p' "$0"
+    sed -n '2,20p' "$0"
     exit 0
     ;;
   -*)
@@ -46,17 +50,41 @@ for arg in "$@"; do
   esac
 done
 
-typeset -gA JT_BASE JT_REMEMBERED JT_TITLE JT_KNOWN_RED
+typeset -gA JT_BASE JT_REMEMBERED JT_TITLE JT_KNOWN_RED JT_RED_FAILS
 typeset -ga JT_ROWS
 JT_PROFILE=j
 JT_RUN_SECONDS=120
 JT_FIXTURES="${app_dir}/Tests/JamfReportsTests/Fixtures/jamf-cli-data"
 JT_OWN_FIXTURES="${app_dir}/Tests/JourneyTable/fixtures"
-JT_BIN="${app_dir}/.build/debug/JamfReports"
-JT_ROOT="${app_dir}/.build/journey-table"
+JT_BIN="${JT_BIN:-${app_dir}/.build/debug/JamfReports}"
+JT_ROOT="${JT_ROOT:-${app_dir}/.build/journey-table}"
+JT_ROWS_FILE="${JT_ROWS_FILE:-${script_dir}/journey-table/rows.zsh}"
 
-source "${script_dir}/lib/journey-lib.zsh"
-source "${script_dir}/journey-table/rows.zsh"
+# A sourced file with a parse error returns non-zero and zsh goes on, so each load is checked.
+source "${script_dir}/lib/journey-lib.zsh" ||
+  { print -u2 "journey-table: could not load journey-lib.zsh"; exit 1 }
+source "${JT_ROWS_FILE}" ||
+  { print -u2 "journey-table: could not load ${JT_ROWS_FILE:t}"; exit 1 }
+
+# Zsh goes on after a command that does not exist, so a row without its function, a misspelt
+# helper and a known-red row without its stated failures would all end as passes.
+load_problems=0
+for id in "${JT_ROWS[@]}"; do
+  (($+functions[row_${id}])) || { print -u2 "journey-table: row ${id} has no function row_${id}"; load_problems=1 }
+done
+for id in "${(@k)JT_RED_FAILS}"; do
+  [[ -n "${JT_KNOWN_RED[${id}]:-}" ]] ||
+    { print -u2 "journey-table: JT_RED_FAILS states failures for ${id}, which is not known red"; load_problems=1 }
+done
+for id in "${(@k)JT_KNOWN_RED}"; do
+  (($JT_ROWS[(Ie)${id}])) || { print -u2 "journey-table: known-red ${id} is not a row"; load_problems=1 }
+  [[ -n "${JT_RED_FAILS[${id}]:-}" ]] ||
+    { print -u2 "journey-table: known-red ${id} states no failures in JT_RED_FAILS"; load_problems=1 }
+done
+for name in ${(u)${(f)"$(perl -ne 'next if /^\s*#/; print "$&\n" while /\b(?:expect|jt)_[a-z0-9_]+/g' "${JT_ROWS_FILE}")"}}; do
+  (($+functions[${name}])) || { print -u2 "journey-table: ${JT_ROWS_FILE:t} calls ${name}, which does not exist"; load_problems=1 }
+done
+((load_problems == 0)) || exit 1
 
 if ((list_only)); then
   for id in "${JT_ROWS[@]}"; do print -r -- "${id}  ${JT_TITLE[${id}]}"; done
@@ -82,8 +110,15 @@ fi
 
 # One folder per run under app/.build (git-ignored, removed by `swift package clean`); the CLI
 # refuses a workspaces root under the temp folder. A passing run moves its folder to the Trash.
-JT_ROOT="${JT_ROOT}/run-$$"
 mkdir -p "${JT_ROOT}"
+JT_ROOT="$(mktemp -d "${JT_ROOT}/run.XXXXXX")" || { print -u2 "journey-table: no run folder"; exit 1 }
+
+jt_probe_isolation || {
+  print -u2 "journey-table: ${JT_BIN} does not honour JRC_TEST_WORKSPACES_ROOT (a release build" \
+    "ignores it, so every row would run against this Mac's own paths). Build the debug product" \
+    "and run again. Probe log: ${ROW_LOG}"
+  exit 1
+}
 
 passed=0
 failed=0
@@ -96,25 +131,35 @@ for id in "${JT_ROWS[@]}"; do
   ROW_SKIP=""
   "row_${id}"
   # A known-red row states a contract the product does not meet yet (rows.zsh names the finding).
-  # It must still fail; one that passes is a row to take off the list.
+  # It must fail on exactly the assertions JT_RED_FAILS lists: another failure, such as a crash or
+  # a missing report, is a FAIL. One that passes is a row to take off the list.
   if [[ -n "${ROW_SKIP}" ]]; then
     skipped=$((skipped + 1))
     print "skip ${id}  ${ROW_SKIP}"
   elif [[ -n "${JT_KNOWN_RED[${id}]:-}" ]]; then
-    if ((${#ROW_FAILS})); then
+    if ((${#ROW_FAILS} == 0)); then
+      failed=$((failed + 1))
+      failed_ids+=("${id}")
+      print "FAIL ${id}  passes now; take it off JT_KNOWN_RED in rows.zsh"
+    elif [[ "${(F)${(o)ROW_FAILS}}" == "${(F)${(o)${(@f)JT_RED_FAILS[${id}]}}}" ]]; then
       xfailed=$((xfailed + 1))
       print "xfail ${id}  ${JT_TITLE[${id}]}"
       print "       known red: ${JT_KNOWN_RED[${id}]}"
     else
       failed=$((failed + 1))
       failed_ids+=("${id}")
-      print "FAIL ${id}  passes now; take it off JT_KNOWN_RED in rows.zsh"
+      print "FAIL ${id}  known red, but not for the stated reason: ${JT_TITLE[${id}]}"
+      print "       stated:"
+      for line in "${(@f)JT_RED_FAILS[${id}]}"; do print -r -- "         ${line}"; done
+      print "       got:"
+      for line in "${ROW_FAILS[@]}"; do print -r -- "         ${line}"; done
+      print "       logs: ${JT_ROOT}/${id}/out-*.log"
     fi
   elif ((${#ROW_FAILS})); then
     failed=$((failed + 1))
     failed_ids+=("${id}")
     print "FAIL ${id}  ${JT_TITLE[${id}]}"
-    for line in "${ROW_FAILS[@]}"; do print "       ${line}"; done
+    for line in "${ROW_FAILS[@]}"; do print -r -- "       ${line}"; done
     print "       logs: ${JT_ROOT}/${id}/out-*.log"
   else
     passed=$((passed + 1))

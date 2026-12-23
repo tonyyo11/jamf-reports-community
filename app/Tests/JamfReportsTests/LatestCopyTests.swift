@@ -781,6 +781,12 @@ final class LatestCopyTests: XCTestCase {
 
         XCTAssertEqual(latestWarnings(lines), [])
         XCTAssertEqual(
+            lines.all.filter { $0.hasPrefix(ReportEngine.latestLeftoverMarker) }, [])
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: latest.path)
+                .filter { $0.contains(".aside-") }, [],
+            "the old folder is gone, not kept aside")
+        XCTAssertEqual(
             try String(contentsOf: folder.appendingPathComponent("Devices.csv"), encoding: .utf8),
             "d-two\n")
     }

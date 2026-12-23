@@ -135,6 +135,15 @@ struct ReportEngine: Sendable {
         // template order rather than plan order. Unknown SheetID values are skipped
         // with a warning — they are engine-team follow-ups, not fatal errors.
         BoundedFile.resetSizeRefusals()
+        // Read-only: a report never writes the pin. Without the Mac's confirmation of
+        // `profiles.protect` the workspace keeps the full workbook.
+        let protectOnly = EnvironmentProfiles.resolve(config: config, workspace: workspaceName)
+            .isConfirmedProtectOnly(workspace: workspaceName, persist: false)
+        // A Protect-only workbook ignores the template, as the Jamf School one does: every tab a
+        // template could name besides these reads Jamf Pro data.
+        let sheetTemplate: any ReportTemplate = protectOnly
+            ? CustomTemplate(includedSheets: CoreDashboard.protectOnlySheetIDs) : template
+        let chartsOn = config.charts?.isEnabled == true && !protectOnly
         let core = CoreDashboard(config: config, dataDir: dataDir, workbook: workbook,
                                  provenance: prov, aiNarrative: aiNarrative, onLine: onLine,
                                  optInKinds: SharedConfigPin.collectOptIn(
@@ -142,22 +151,26 @@ struct ReportEngine: Sendable {
                                      profile: workspaceName),
                                  includesPlatformAudit: AuditRows.includesPlatform(
                                      config: config, workspace: workspaceName),
-                                 now: now)
+                                 protectOnly: protectOnly, now: now)
         let registry = SheetRegistry(plan: core.sheetPlan)
-        for sheetID in template.includedSheets {
+        for sheetID in sheetTemplate.includedSheets {
             AppLogger.report.debug("sheet \(sheetID.rawValue, privacy: .public)")
         }
         // The EA results are read first so `sheets.only` is judged against every tab this
         // workbook can have.
-        let eaSheets = EASheets.load(
+        let eaSheets = protectOnly ? nil : EASheets.load(
             config: config, workbook: workbook, dataDir: dataDir, now: now, onLine: onLine)
         let sheets = Self.sheetSettings(
-            config, tabs: template.includedSheets.map(\.rawValue)
+            config, tabs: sheetTemplate.includedSheets.map(\.rawValue)
                 + (eaSheets?.sheetPlan.map(\.name) ?? [])
-                + (config.charts?.isEnabled == true ? [Self.chartsSheetName] : []),
+                + (chartsOn ? [Self.chartsSheetName] : []),
             onLine: onLine)
-        let (writtenCore, coreFailures, unimplementedSheets) =
-            registry.writeSelected(template: template, sheets: sheets, onLine: onLine)
+        let (writtenCore, sheetFailures, unimplementedSheets) =
+            registry.writeSelected(template: sheetTemplate, sheets: sheets, onLine: onLine)
+        // Not a tab's verdict: a template with no tab that fails on the file still ends partial.
+        let fileFailure = core.damagedComputersFailure(alreadyNamed: sheetFailures)
+        if let fileFailure { SheetRegistry.emit(fileFailure, onLine: onLine) }
+        let coreFailures = sheetFailures + (fileFailure.map { [$0] } ?? [])
         for sheetID in unimplementedSheets {
             let msg = "[warn] template '\(template.identifier)': SheetID '\(sheetID.rawValue)' " +
                       "has no writer in CoreDashboard — skipped (engine follow-up required)"
@@ -180,7 +193,7 @@ struct ReportEngine: Sendable {
         // 2.7.0, so PNGs always appeared, and absent config must keep doing that.
         // A Charts tab the lists drop is still rendered when its PNGs are saved.
         let savePNGs = config.charts?.savePng ?? true
-        if config.charts?.isEnabled == true, savePNGs || sheets.keeps(Self.chartsSheetName),
+        if chartsOn, savePNGs || sheets.keeps(Self.chartsSheetName),
            let summariesDir = resolvedSummariesDir(profile: workspaceName, onLine: onLine) {
             // The PNGs are written before the workbook creates its folder.
             let pngDir = savePNGs ? outputURL.deletingLastPathComponent() : nil
@@ -799,6 +812,10 @@ struct ReportEngine: Sendable {
 
     /// Prefix of the line `writeSummaryFile` emits once the day's summary is on disk.
     static let summaryWrittenMarker = "[ok] wrote "
+
+    /// The middle of the `[info]` line the environment overlay logs when it rewrote a summary that
+    /// was already on disk; `CollectHonestyWatcher` reads it as a write of this run's fields.
+    static let environmentFieldsAddedInfix = " added environment fields: "
 
     /// The line a run logs when it wrote the day's summary early, before its slow sources.
     static let earlySummaryWrittenLine = "[info] summary written before the slow sources"
@@ -2293,6 +2310,8 @@ struct ReportEngine: Sendable {
         "laps-pending-rotations",
         "admin-accounts",
         "api-integrations",
+        // The mass-action log (jamf-cli 1.40.0+), opt-in; counts only.
+        actionLogsKind,
         // Deployment health (jamf-cli 1.35.0+): App Installers deployments and patch policies.
         "app-installers-deployments",
         "patch-policies",
@@ -2360,18 +2379,38 @@ struct ReportEngine: Sendable {
     /// The server-health sources that need a privilege reaching secrets or accounts: off until
     /// `jamf_cli.collect_opt_in` lists them (`SharedConfigPin.collectOptIn`).
     static let serverHealthOptInKinds: Set<String> = [
-        "laps-pending-rotations", "admin-accounts", "api-integrations",
+        "laps-pending-rotations", "admin-accounts", "api-integrations", actionLogsKind,
     ]
+    /// The Jamf Pro log of mass actions (jamf-cli 1.40.0+), read as counts. Opt-in, and it keeps the
+    /// run's kind limit: `--all` walks a log that only grows.
+    static let actionLogsKind = "action-logs"
+    /// The action log walk bounded server-side: rows created since the day before the reduction's
+    /// window opens, or not in a finished status, so a waiting action of any age is still read.
+    /// `out=` lists the finished statuses the server accepts on every release (a filter naming
+    /// PROCESSING or AWAITING_APPROVAL is a 400 on 11.34), so a status a later release adds reads
+    /// as unfinished. RSQL: a comma is or. The reduction still cuts the window itself. A finished row
+    /// the server holds with no `createdTime` is most likely not matched by `ge`, so it is not read.
+    static func actionLogsArguments(_ base: [String], now: Date) -> [String] {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd'T'00:00:00.000'Z'"
+        let since = formatter.string(
+            from: now.addingTimeInterval(-Double(ServerHealth.ActionLogs.windowDays + 1) * 86_400))
+        return base + ["--filter",
+                       "createdTime=ge=\(since),status=out=(COMPLETED,FAILED,MIXED,CANCELED)"]
+    }
     /// These calls are small; a hung one must not hold the run for the 60-minute kind limit.
     static let serverHealthTimeout: TimeInterval = 180
     /// The deployment-health lists (wave C), judged per row against the organization's levels.
     static let deploymentKinds: Set<String> = ["app-installers-deployments", "patch-policies"]
     /// The limit for one kind's call: the small server-health and deployment lists get
     /// `serverHealthTimeout`, everything else the run's kind limit.
-    /// The ADE device list is the size of the fleet, so it keeps the run's kind limit.
+    /// The ADE device list is the size of the fleet and the action log only grows, so both keep
+    /// the run's kind limit.
     static func callTimeout(for kind: String, kindTimeout: TimeInterval) -> TimeInterval {
         (serverHealthKinds.contains(kind) || deploymentKinds.contains(kind)
-            || kind == jamfProVersionKind) && kind != adeDevicesKind
+            || kind == jamfProVersionKind) && kind != adeDevicesKind && kind != actionLogsKind
             ? min(kindTimeout, serverHealthTimeout) : kindTimeout
     }
     /// The server's version: one small call the Platform API also serves, so it is not a
@@ -3108,7 +3147,8 @@ struct ReportEngine: Sendable {
                 guard let collected = try await Self.collectOneKind(
                     kind: kind,
                     profile: Self.platformOnlyKinds.contains(kind) ? platformProfile : profile,
-                    arguments: args,
+                    arguments: kind == Self.actionLogsKind
+                        ? Self.actionLogsArguments(args, now: collectStart) : args,
                     supportsQuietFlags: supportsQuietFlags, bin: bin, bridge: bridge,
                     dataDir: dataDir, recordManifest: recordManifest,
                     keepAccountNames: keepAccountNames,
@@ -3787,6 +3827,10 @@ struct ReportEngine: Sendable {
             (["-p", profile, "pro", "accounts", "list", "--output", "json"], "admin-accounts"),
             (["-p", profile, "pro", "api-integrations", "list", "--output", "json"],
              "api-integrations"),
+            // jamf-cli 1.40.0+; counts of action type by status, never a name. `--all` walks
+            // every page, since the newest rows are not the only open ones.
+            (["-p", profile, "pro", "action-logs", "list", "--all", "--output", "json"],
+             actionLogsKind),
             // jamf-cli 1.35.0+; `collect` skips both on an older or unknown binary.
             (["-p", profile, "pro", "app-installers-deployments", "list", "--output", "json"],
              "app-installers-deployments"),

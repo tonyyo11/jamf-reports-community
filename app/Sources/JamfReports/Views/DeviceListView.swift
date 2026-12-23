@@ -69,6 +69,7 @@ struct DeviceListView: View {
             query = DeviceQuery()
             linked = nil
             includesUnmanaged = false
+            exportError = nil
         }
         // A link's query, on appear or when a link arrives while the list is showing.
         .onChange(of: workspace.pendingDeviceQuery, initial: true) {

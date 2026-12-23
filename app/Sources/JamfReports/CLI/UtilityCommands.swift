@@ -343,8 +343,15 @@ struct DiagnosticBundleCommand: AsyncParsableCommand {
 
     func run() async throws {
         CLIRun.requireValidProfile(profile)
-        let url = try DiagnosticBundleService.generate(profile: profile)
+        let (url, listed) = try LogRedactor.noticingGaps {
+            try DiagnosticBundleService.generate(profile: profile)
+        }
         print(url.path)
+        if !listed {
+            let warning = "warning: a workspaces folder could not be read, so names from a "
+                + "linked or other workspace may not be hidden.\n"
+            FileHandle.standardError.write(Data(warning.utf8))
+        }
     }
 }
 
@@ -357,10 +364,11 @@ struct Device: AsyncParsableCommand {
 
     /// No onLine: `CLIRun.fail` is the one place the text is printed. A config.yaml that does not
     /// decode cannot say which product this is, as for `collect` and `backup` (D10): the Pro
-    /// gate's own read would take it for Jamf Pro on its own profile.
+    /// gate's own read would take it for Jamf Pro on its own profile. It ends with the same
+    /// pointer to `check` as theirs.
     static func refusal(profile: String) async -> String? {
         do { _ = try routingConfig(profile: profile) } catch {
-            return CLIRun.undecodableConfigText(error)
+            return CLIRun.undecodableConfigRefusal(error, profile: profile)
         }
         return await CLIBridge.refusesProCommand(
             profile: profile, operation: "Device lookup", onLine: nil)

@@ -240,6 +240,49 @@ final class RefusedNewestSnapshotTests: XCTestCase {
         XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["protect-alerts"])
     }
 
+    /// A plain file where the Protect computers folder should be is a read that did not happen,
+    /// not a Protect nobody collected.
+    func testAnUnusableProtectComputersFolderIsUnreadableNotUncollected() throws {
+        var config = ReportConfig().withDefaults()
+        config.protect = ProtectConfig(enabled: true, profile: nil)
+        try Data("not a folder".utf8).write(to: data.appendingPathComponent("protect-computers"))
+        guard case .unreadable = HtmlReport(config: config, dataDir: data).loadProtectAgents()
+        else { return XCTFail("an unusable kind folder is unreadable, not uncollected") }
+    }
+
+    /// The safety net over a computers inventory the report could not read says so: not judged
+    /// against no Macs, and not "not collected" either.
+    private func safetyNetNote(afterBreaking breakComputers: () throws -> Void) throws -> String? {
+        let ade = ReportEngine.adeDevicesKind
+        let list = data.appendingPathComponent("\(ade)/\(ade)_20261219T100000.json")
+        try FileManager.default.createDirectory(
+            at: list.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{"instances":1,"rows":[]}"#.utf8).write(to: list)
+        try SiteScopeRecord(scope: .notApplicable, collectedAt: Date(), profile: "p")
+            .save(stateDir: data.appendingPathComponent("state", isDirectory: true))
+        try breakComputers()
+        // The list is dated 19 December: a default clock past its 168-hour limit judges the net
+        // as a stale list before it looks at the inventory.
+        var judged = try report()
+        judged.now = try XCTUnwrap(Calendar.current.date(
+            from: DateComponents(year: 2026, month: 12, day: 19, hour: 18)))
+        return judged.loadInputs(for: [.needsAttention]).safetyNet?.sectionNote
+    }
+
+    func testTheSafetyNetSaysAnUnusableComputersFolderCouldNotBeRead() throws {
+        let note = try safetyNetNote {
+            try Data("not a folder".utf8).write(to: data.appendingPathComponent("computers"))
+        }
+        XCTAssertEqual(note, "Not judged: inventory could not be read")
+    }
+
+    func testTheSafetyNetSaysARefusedComputersFileCouldNotBeRead() throws {
+        let note = try safetyNetNote {
+            try sparse(data.appendingPathComponent("computers/computers_20261219T100000.json"))
+        }
+        XCTAssertEqual(note, "Not judged: inventory could not be read")
+    }
+
     /// The report says in its appendix what it was refused, as it does for a file over the limit.
     func testTheReportAppendixNamesARefusedSnapshot() async throws {
         try refusedFolder("security")

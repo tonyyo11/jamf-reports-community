@@ -326,15 +326,15 @@ final class EnrollmentSafetyNetTests: XCTestCase {
             .appendingPathComponent("JRC-Net-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dataDir) }
-        XCTAssertNil(Net.load(dataDir: dataDir, records: [], maxCacheAgeHours: nil))
+        XCTAssertNil(Net.load(
+            dataDir: dataDir, inventory: .init(records: [], day: nil), maxCacheAgeHours: nil))
     }
 
-    /// `Net.load`'s inventory day with an older `computers/` file and a newer one at `newer`
-    /// (below the data folder), the device list stamped on that newer day.
-    private func loadedInventoryDay(newer: String) throws -> (day: Date, now: Date) {
+    /// A data folder with the device list of 2026-12-19 and a `computers/` file of 2026-12-18, and
+    /// `extra` (below the data folder) as a file that arrived after the rows were read.
+    private func netFolder(extra: String? = nil) throws -> URL {
         let dataDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("JRC-Net-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: dataDir) }
         func put(_ relative: String, _ json: String) throws {
             let url = dataDir.appendingPathComponent(relative)
             try FileManager.default.createDirectory(
@@ -344,28 +344,94 @@ final class EnrollmentSafetyNetTests: XCTestCase {
         let ade = ReportEngine.adeDevicesKind
         try put("\(ade)/\(ade)_20261219T100000.json", #"{"instances":1,"rows":[]}"#)
         try put("computers/computers_20261218T100000.json", "[]")
-        try put(newer, "[]")
+        if let extra { try put(extra, "[]") }
+        try SiteScopeRecord(scope: .notApplicable, collectedAt: Date(), profile: "p")
+            .save(stateDir: dataDir.appendingPathComponent("state", isDirectory: true))
+        return dataDir
+    }
+
+    private func at(_ day: Int, hour: Int) throws -> Date {
         var parts = DateComponents()
-        (parts.year, parts.month, parts.day, parts.hour) = (2026, 12, 19, 18)
-        let now = try XCTUnwrap(Calendar.current.date(from: parts))
+        (parts.year, parts.month, parts.day, parts.hour) = (2026, 12, day, hour)
+        return try XCTUnwrap(Calendar.current.date(from: parts))
+    }
+
+    /// The net dates the inventory by the day it was handed with its rows, and picks no file of
+    /// its own: a `computers-list` file of the device list's day that arrived after the rows
+    /// were read does not make older rows look current.
+    func testTheNetDatesTheInventoryByItsRowsNotByAFileThatArrivedSince() throws {
+        let dataDir = try netFolder(extra: "computers-list/computers-list_20261219T100000.json")
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        let rowsDay = try at(18, hour: 10)
         let net = try XCTUnwrap(Net.load(
-            dataDir: dataDir, records: [], maxCacheAgeHours: nil, now: now))
-        return (try XCTUnwrap(net.stamps.computers), now)
+            dataDir: dataDir, inventory: .init(records: [], day: rowsDay),
+            maxCacheAgeHours: nil, now: try at(19, hour: 18)))
+        XCTAssertEqual(net.stamps.computers, rowsDay)
+        XCTAssertEqual(net.sectionNote?.hasPrefix("Not judged: inventory is from"), true,
+                       "rows of the 18th against a list of the 19th: not judged")
     }
 
-    /// The inventory's day is the day of the newest `computers` file across its spellings, the
-    /// pick the report took its rows from: a `computers-list` file of the device list's day makes
-    /// that day the inventory's, whatever the older file in the `computers` folder says.
-    func testTheInventoryDayIsTheNewestComputersFileAcrossSpellings() throws {
-        let loaded = try loadedInventoryDay(
-            newer: "computers-list/computers-list_20261219T100000.json")
-        XCTAssertTrue(Calendar.current.isDate(loaded.day, inSameDayAs: loaded.now),
-                      "the newer computers-list file dates the inventory, not computers/")
+    /// Rows with no day are dated by nothing, so the section never judges them.
+    func testRowsHandedOverWithNoDayAreDatedByNothing() throws {
+        let dataDir = try netFolder(extra: "computers-list/computers-list_20261219T100000.json")
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        let net = try XCTUnwrap(Net.load(
+            dataDir: dataDir, inventory: .init(records: [], day: nil),
+            maxCacheAgeHours: nil, now: try at(19, hour: 18)))
+        XCTAssertNil(net.stamps.computers)
     }
 
-    /// A flat file in the data folder dates the inventory too.
-    func testTheInventoryDayIsTheNewestFlatFileWhenItIsNewest() throws {
-        let loaded = try loadedInventoryDay(newer: "computers_list_20261219T100000.json")
-        XCTAssertTrue(Calendar.current.isDate(loaded.day, inSameDayAs: loaded.now))
+    /// A reader of the net's own would be a second pick of the folder.
+    func testTheNetSourceNamesNoSnapshotPicker() throws {
+        let file = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Models/EnrollmentSafetyNet.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertFalse(source.contains("newestSnapshot("))
+    }
+
+    /// The HTML report dates the inventory by the file its computers rows came from: the newest
+    /// across the spellings, here a `computers-list` file of the device list's day.
+    func testTheHtmlReportDatesTheInventoryByTheFileItReadAcrossSpellings() throws {
+        let dataDir = try netFolder(extra: "computers-list/computers-list_20261219T100000.json")
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        var report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: dataDir)
+        report.now = try at(19, hour: 18)
+        let inputs = report.loadInputs(for: [.needsAttention])
+        let day = try XCTUnwrap(inputs.safetyNet?.stamps.computers)
+        XCTAssertTrue(Calendar.current.isDate(day, inSameDayAs: try at(19, hour: 10)))
+        XCTAssertNil(inputs.safetyNet?.sectionNote, "the rows and the list are of one day: judged")
+    }
+
+    /// A computers file the inventory could not read leaves rows from another source, which no
+    /// computers file described: the card does not judge the net on them, whatever day the
+    /// unreadable file carries.
+    func testTheManagementCardDoesNotJudgeTheNetOnRowsAComputersFileDidNotGive() throws {
+        let dataDir = try netFolder(extra: "computers/computers_20261219T100000.json")
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        var inventory = DeviceInventorySnapshot.empty
+        inventory.devices = [mac("S01")]
+        inventory.computersDate = try at(19, hour: 10)
+        inventory.unreadable = ["computers": "the file is too large"]
+        let card = try XCTUnwrap(ManagementCard.load(
+            dataDir: dataDir, inventory: inventory, warningDays: 30, diskLevels: .defaults,
+            hasJamfPro: true, now: try at(19, hour: 18)))
+        XCTAssertEqual(card.safetyNet?.sectionNote, "Not judged: inventory could not be read")
+    }
+
+    /// The Management card dates the inventory by the `computers` file its inventory was built
+    /// from, not by a newer one that arrived since.
+    func testTheManagementCardDatesTheInventoryByTheFileItsInventoryCameFrom() throws {
+        let dataDir = try netFolder(extra: "computers/computers_20261219T100000.json")
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        var inventory = DeviceInventorySnapshot.empty
+        inventory.devices = [mac("S01")]
+        inventory.computersDate = try at(18, hour: 10)
+        let card = try XCTUnwrap(ManagementCard.load(
+            dataDir: dataDir, inventory: inventory, warningDays: 30, diskLevels: .defaults,
+            hasJamfPro: true, now: try at(19, hour: 18)))
+        XCTAssertEqual(card.safetyNet?.stamps.computers, inventory.computersDate)
+        XCTAssertEqual(card.safetyNet?.sectionNote?.hasPrefix("Not judged: inventory is from"),
+                       true, "rows of the 18th, a list of the 19th")
     }
 }

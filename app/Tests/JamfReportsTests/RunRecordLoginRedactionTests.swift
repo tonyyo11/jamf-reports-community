@@ -383,6 +383,7 @@ final class RunRecordLoginRedactionTests: XCTestCase {
             "[info] as other-school", profile: "ws-name",
             scopeIDs: { _ in [] }, serverHosts: { _ in [] })
         XCTAssertFalse(shared.contains("other-school"), shared)
+        XCTAssertTrue(shared.hasPrefix("[info] as workspace-"), shared)
     }
 
     /// An old-shape file can name another login in `jamf_cli.profile`; a backup says it ignores
@@ -404,6 +405,86 @@ final class RunRecordLoginRedactionTests: XCTestCase {
             XCTAssertEqual(
                 EnvironmentProfiles.read(workspace: "ws-name").seedLogins(workspace: "ws-name"),
                 [owner])
+        }
+    }
+
+    /// jamf-cli starts a line with the profile it is about: a short login there is hidden too,
+    /// on a wrapped line as well, and a longer word, another case or a mid-line word stays.
+    func testAShortLoginThatStartsALineIsHidden() throws {
+        try configure("profiles:\n  jamf_pro: ws-name\n  protect: ops\n")
+        let rules = RunRecordLogins(profile: "ws-name")
+        for line in [
+            "ops: refused", "ops : refused", "ops=refused", "ops\trefused", "    ops: refused",
+            "[error] ops: refused", "first line\n  ops: refused",
+        ] {
+            XCTAssertEqual(
+                rules.hiding(in: line),
+                line.replacingOccurrences(of: "ops", with: "REDACTED_PROTECT_LOGIN"), line)
+        }
+        for line in ["devops: refused", "ops team refused", "the ops: value", "Ops: refused"] {
+            XCTAssertEqual(rules.hiding(in: line), line)
+        }
+        // A login that is a log or product word of four letters or more starts lines of its own
+        // accord (`backup: …`, `[skip] protect: …`), so only a short one is read as a prefix.
+        let words = RunRecordLogins(
+            logins: [("backup", "PLATFORM"), ("protect", "PROTECT")], own: "ws-name")
+        for line in ["backup: refused", "[skip] protect: changed", "  protect: <string>"] {
+            XCTAssertEqual(words.hiding(in: line), line)
+        }
+        XCTAssertEqual(
+            LogRedactor.redactedForSharing(
+                "ops: refused", profile: "ws-name", scopeIDs: { _ in [] },
+                serverHosts: { _ in [] }),
+            "REDACTED_PROTECT_LOGIN: refused")
+    }
+
+    /// A config.yaml the full decode rejects still names its MDM and legacy logins in its text.
+    func testTheOwnerLoginsOfAConfigTheFullDecodeRejectsAreHidden() throws {
+        for (keys, login, marker) in [
+            ("profiles:\n  jamf_pro: acme-east\n", "acme-east", "REDACTED_PRO_LOGIN"),
+            ("profiles:\n  jamf_school: acme-south\n", "acme-south", "REDACTED_SCHOOL_LOGIN"),
+            ("jamf_cli:\n  profile: acme-old\n", "acme-old", "REDACTED_PRO_LOGIN"),
+            ("school_cli:\n  profile: acme-campus\n", "acme-campus", "REDACTED_SCHOOL_LOGIN"),
+        ] {
+            let config = keys + "notify: \"not a mapping\"\n"
+            try configure(config)
+            XCTAssertNotNil(EnvironmentProfiles.read(workspace: "ws-name").unreadable)
+
+            let text = try record(["[info] as \(login)"], config: config)
+
+            XCTAssertTrue(text.contains("[info] as \(marker)"), text)
+            XCTAssertFalse(text.contains("as \(login)"), text)
+        }
+    }
+
+    /// A pin that holds the workspace Protect-only takes the MDM login out of the slots; the one
+    /// config.yaml names is still hidden.
+    func testALoginAProtectOnlyPinDropsIsStillSeeded() throws {
+        let shared = "shared_workspace:\n  enabled: true\n"
+        try configure(shared + "jamf_cli:\n  profile: acme-old\n")
+        let appSupport = root.appendingPathComponent(".app-support", isDirectory: true)
+        try FileManager.default.createDirectory(at: appSupport, withIntermediateDirectories: true)
+        let pin = try XCTUnwrap(SharedConfigPin.current(
+            fromYAML: shared + "profiles:\n  protect: ws-name\n", profile: "ws-name"))
+        try SharedConfigPin.save(pin, profile: "ws-name", appSupport: appSupport)
+
+        let environment = EnvironmentProfiles.read(workspace: "ws-name")
+
+        XCTAssertNil(environment.jamfPro, "the pin holds the product")
+        let logins = environment.seedLogins(workspace: "ws-name")
+        XCTAssertTrue(logins.contains("acme-old"), "\(logins)")
+    }
+
+    /// A login from a peer's config.yaml is not compiled into a pattern past 256 bytes, however
+    /// few characters the bytes make.
+    func testAnOversizedLoginIsNotCompiled() {
+        for long in [
+            String(repeating: "q", count: 257),
+            "a" + String(repeating: "\u{301}", count: 400) + "bcde",
+        ] {
+            let rules = RunRecordLogins(logins: [(long, "PROTECT")], own: "ws-name")
+
+            XCTAssertEqual(rules.hiding(in: "as \(long) now"), "as \(long) now")
         }
     }
 

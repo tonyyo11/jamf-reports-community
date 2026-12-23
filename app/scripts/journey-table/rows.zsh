@@ -5,14 +5,19 @@
 # row states the contract and the built product does not meet it yet: it is a finding, and the
 # row is not to be loosened to pass.
 
-jt_row() { JT_ROWS+=("$1"); JT_TITLE[$1]="$2" }
-
 # Rows that state a contract the built product does not meet yet, each with the finding. The table
 # stays green while the row keeps failing; a row that starts to pass is reported until it comes off.
 JT_KNOWN_RED=(
   B8 "a refused newest snapshot that is not over the size limit (a link, a folder) is named in the log and the report but raises no Needs attention item, because ReportEngine.reportSizeRefusals raises snapshotTooLarge only; the rollup lane"
-  F5 "a Protect-only workbook also gets Compliance Posture, Patch Velocity and OS Currency, which are Jamf Pro tabs; Cover is left out of the check because it lists the tabs written; the jamf-cli lane"
   B9 "the HTML report reads a computers file that holds null as no rows (HtmlReport+Inputs.swift rows(_:_:); unreadSources has no computers entry), ends 0 and says no computers snapshot; the rollup lane, layer 58 entry 4"
+)
+
+# What each known-red row must fail on, one failure per line as the table prints it. A row that
+# fails on anything else (a crash, a missing report, another assertion) is a FAIL, not known red,
+# and a row that stops failing on one of these is reported until it comes off the list.
+JT_RED_FAILS=(
+  B8 'Needs attention has no item matching: "message" *: *"[^"]*computers'
+  B9 $'exit 0, expected 7\nlog has no line matching: \\[warn\\] HTML report: the computers snapshot could not be read\nlog has no line matching: \\[partial\\]\nHTML report holds: no computers snapshot'
 )
 
 # One stamped file per kind, from the fixtures the unit tests already use (synthetic).
@@ -44,6 +49,20 @@ row_Z0() {
   expect_exit 0
   expect_html_file
   expect_no_log '\[partial\]'
+}
+
+# The home the binary sees is the row's. A data_dir written as ~/snap is expanded under the home
+# folder and refused as an absolute path, naming the expanded path, so the run reads and writes
+# nothing. With only HOME set it named the Mac's own home (Foundation follows CFFIXED_USER_HOME),
+# which is how every row that reads under the home reached the developer's.
+jt_row Z1 "the home folder the binary sees is the row's, not the Mac's"
+row_Z1() {
+  jt_new Z1
+  jt_stage_base
+  print -- "jamf_cli:\n  profile: ${JT_PROFILE}\n  data_dir: \"~/snap\"" >"${WS}/config.yaml"
+  W
+  expect_exit 1
+  expect_log "Disallowed absolute path: ${ROW_ROOT}/home/snap"
 }
 
 # ---- Config -------------------------------------------------------------------------------
@@ -93,8 +112,9 @@ row_C3() {
   jt_stage_base
   print -- "jamf_cli: broken" >"${WS}/config.yaml"
   jt_run check --profile "${JT_PROFILE}"
-  expect_exit_not 0
+  expect_exit 1
   expect_log 'config\.yaml'
+  expect_log 'Config decode failed'
 }
 
 # ---- Report folder ------------------------------------------------------------------------
@@ -161,6 +181,7 @@ row_E1() {
   expect_exit 1
   expect_log 'schedules\.json'
   expect_no_log 'no hand-built schedules'
+  expect_no_log 'leaving the background item'
 }
 
 # ScheduleStore.readForUpdate: a store that cannot be read is never replaced, and one that reads
@@ -186,6 +207,7 @@ row_E3() {
   jt_run schedules add --name "Journey" --profile "${JT_PROFILE}" --mode snapshot-only \
     --cadence "Daily 06:20"
   expect_exit 0
+  expect_no_log 'leaving the background item'
   local -a aside
   aside=("${ROW_ROOT}"/.app-support/schedules.json.broken-*(N))
   ((${#aside})) || jt_fail "no schedules.json.broken-* beside the store"
@@ -225,7 +247,6 @@ row_G1() {
 # (CI); on a Mac that has one it would run the real binary against a profile that does not exist.
 jt_row G2 "backup on a Pro workspace with no jamf-cli: fails once, says so, creates nothing"
 row_G2() {
-  if jt_has_jamf_cli; then jt_skip "jamf-cli is installed here and the locator has no override"; return; fi
   jt_new G2
   jt_stage_base
   jt_run backup --profile "${JT_PROFILE}"
@@ -325,6 +346,8 @@ row_B4() {
   expect_workbook
   expect_no_sheet "Device Security State"
   expect_log '\[fail\] Device Security State: .*computers snapshot holds null instead of a list'
+  # The run's own check for the file stays quiet when this tab already failed on it: one failure.
+  expect_no_log '\[fail\] Computers snapshot'
   expect_log '\[partial\]'
   # The HTML report reads any damaged file as no rows (its sections say "no computers snapshot",
   # as they do for [], so this leg cannot tell null from [] and the fleet of 101 Macs comes from the
@@ -363,6 +386,138 @@ row_B9() {
   expect_log '\[warn\] HTML report: the computers snapshot could not be read'
   expect_log '\[partial\]'
   expect_html_lacks 'no computers snapshot'
+}
+
+# B4's contract for a template with no Device Security State tab. The run's verdict on a damaged
+# computers file must not depend on which tabs a template holds: the Asset template reads the file
+# through Fleet Drift only (a [skip] line, exit 0), the Executive template through no tab at all,
+# and the scope, dates and score figures read it behind every tab.
+jt_row B10 "generate --template asset on a computers snapshot that holds null: partial, names the file"
+row_B10() {
+  jt_new B10
+  jt_stage_base computers
+  jt_put inventory-summary 2 "${JT_FIXTURES}/inventory-summary/inventory-summary.json"
+  jt_put device-compliance 2 "${JT_FIXTURES}/device-compliance/device-compliance.json"
+  jt_put computers 3 "${JT_FIXTURES}/${JT_BASE[computers]}"
+  jt_put_text computers 1 null
+  jt_run generate --profile "${JT_PROFILE}" --template asset
+  expect_exit 7
+  expect_workbook
+  expect_sheet "Check-in Health"
+  expect_sheet "Hardware Models"
+  expect_log '\[fail\] Computers snapshot: .*computers snapshot holds null instead of a list'
+  expect_log '\[partial\]'
+}
+
+jt_row B11 "generate --template executive (no tab reads computers) on a null computers snapshot: partial"
+row_B11() {
+  jt_new B11
+  jt_stage_base computers
+  jt_put computers 3 "${JT_FIXTURES}/${JT_BASE[computers]}"
+  jt_put_text computers 1 null
+  jt_run generate --profile "${JT_PROFILE}" --template executive
+  expect_exit 7
+  expect_workbook
+  expect_log '\[fail\] Computers snapshot: .*computers snapshot holds null instead of a list'
+  expect_log '\[partial\]'
+}
+
+jt_row B12 "Device Security State and Fleet Drift skipped by config on a null computers snapshot: still partial"
+row_B12() {
+  jt_new B12
+  jt_config "output:\n  timestamp_outputs: false\nsheets:\n  skip:\n    - \"Device Security State\"\n    - \"Fleet Drift\""
+  jt_stage_base computers
+  jt_put computers 3 "${JT_FIXTURES}/${JT_BASE[computers]}"
+  jt_put_text computers 1 null
+  W
+  expect_exit 7
+  expect_workbook
+  expect_no_sheet "Device Security State"
+  expect_log '\[fail\] Computers snapshot: .*computers snapshot holds null instead of a list'
+  expect_log '\[partial\]'
+}
+
+# B10 to B12 for the other ways a computers file that was read fails to give a list (a refused one
+# keeps its own record: B1 to B3). One rule: whatever the content, the run is partial under every
+# template, and the line says so in plain words. Fleet Drift keeps its own skip line.
+jt_computers_unread_row() {
+  jt_new "$1"
+  jt_stage_base computers
+  jt_put inventory-summary 2 "${JT_FIXTURES}/inventory-summary/inventory-summary.json"
+  jt_put device-compliance 2 "${JT_FIXTURES}/device-compliance/device-compliance.json"
+  jt_put computers 3 "${JT_FIXTURES}/${JT_BASE[computers]}"
+}
+
+expect_computers_unread() {
+  expect_exit 7
+  expect_workbook
+  expect_log '\[fail\] Computers snapshot: The newest computers snapshot could not be read as a list'
+  expect_no_log '\[fail\] Computers snapshot: unexpected error'
+  expect_log '\[partial\]'
+}
+
+jt_row B13 "generate --template asset on a computers snapshot cut off mid-array: partial, in plain words"
+row_B13() {
+  jt_computers_unread_row B13
+  jt_put_text computers 1 '[{"name":"Mac-1","serialNumber":"C02A"},{"name":"Mac-2","serial'
+  jt_run generate --profile "${JT_PROFILE}" --template asset
+  expect_computers_unread
+  expect_log '\[skip\] Fleet Drift'
+}
+
+jt_row B14 "generate --template executive on a computers snapshot that is an object, not a list: partial"
+row_B14() {
+  jt_computers_unread_row B14
+  jt_put_text computers 1 '{"name":"Mac-1"}'
+  jt_run generate --profile "${JT_PROFILE}" --template executive
+  expect_computers_unread
+}
+
+jt_row B15 "generate on a computers snapshot cut off mid-array: the tab and the run name the file once"
+row_B15() {
+  jt_computers_unread_row B15
+  jt_put_text computers 1 '[{"name":"Mac-1","serialNumber":"C02A"},{"name":"Mac-2","serial'
+  W
+  expect_exit 7
+  expect_workbook
+  expect_log '\[fail\] Device Security State: unexpected error .*computers snapshot could not be read as a list'
+  expect_no_log '\[fail\] Computers snapshot'
+  expect_log '\[partial\]'
+}
+
+jt_row B16 "generate --template asset with no computers snapshot at all: not a failure of its own"
+row_B16() {
+  jt_new B16
+  jt_stage_base computers
+  jt_put inventory-summary 2 "${JT_FIXTURES}/inventory-summary/inventory-summary.json"
+  jt_run generate --profile "${JT_PROFILE}" --template asset
+  expect_no_log '\[fail\] Computers snapshot'
+}
+
+# B1 to B3 and B7 run the default template, where the Device Security State tab is the first reader
+# of the computers file. Asset and Executive have no such tab, so the run-level check is the first
+# reader there and must treat a refusal the same way: its own record, a clean run.
+jt_row B17 "generate --template executive on a computers snapshot over the read limit: refused, a clean run"
+row_B17() {
+  jt_computers_unread_row B17
+  jt_put_oversized computers 1
+  jt_run generate --profile "${JT_PROFILE}" --template executive
+  expect_exit 0
+  expect_workbook
+  expect_no_log '\[fail\] Computers snapshot'
+  expect_no_log '\[partial\]'
+  expect_log 'over the 256 MB'
+}
+
+jt_row B18 "generate --template asset on a computers snapshot that is a link: refused, a clean run"
+row_B18() {
+  jt_computers_unread_row B18
+  jt_put_link computers 1 "${JT_FIXTURES}/${JT_BASE[computers]}"
+  jt_run generate --profile "${JT_PROFILE}" --template asset
+  expect_exit 0
+  expect_workbook
+  expect_no_log '\[fail\] Computers snapshot'
+  expect_no_log '\[partial\]'
 }
 
 jt_row B5 "audit under two spellings, the newer one damaged: the report says the audit was not read"
@@ -431,6 +586,7 @@ row_A4() {
   expect_workbook_lacks "Journey fixture: FileVault off"
   expect_workbook_lacks "Journey fixture: finding behind a link"
   expect_log '\[partial\]'
+  expect_log 'The newest audit scan could not be read'
 }
 
 jt_row A5 "readable main audit, Platform audit never collected: clean, quiet"

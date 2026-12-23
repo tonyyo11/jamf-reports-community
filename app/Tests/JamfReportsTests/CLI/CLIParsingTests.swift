@@ -281,4 +281,18 @@ final class RootGuardTests: XCTestCase {
             XCTAssertFalse(JamfReportsCLI.registersBackgroundItem(arg), arg ?? "nil")
         }
     }
+
+    /// `runIncludedCLI` and `schedules add` both start the ticker through `bootstrapTicker`, so a
+    /// run a harness isolated with its own root imports no old agents and registers no item.
+    func testAnIsolatedDebugRunBootstrapsNothingAndEveryOtherRunBootstrapsOnce() {
+        var calls = 0
+        JamfReportsCLI.bootstrapTicker(environment: ["JRC_TEST_WORKSPACES_ROOT": "/row"]) {
+            calls += 1
+        }
+        XCTAssertEqual(calls, 0, "the journey table's rows never touch the Mac's own agents")
+        for environment in [[:], ["JRC_TEST_WORKSPACES_ROOT": ""], ["JRC_WORKSPACES_ROOT": "/x"]] {
+            JamfReportsCLI.bootstrapTicker(environment: environment) { calls += 1 }
+        }
+        XCTAssertEqual(calls, 3, "an empty or another variable does not isolate a run")
+    }
 }

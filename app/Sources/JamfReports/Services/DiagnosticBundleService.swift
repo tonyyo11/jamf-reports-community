@@ -355,7 +355,10 @@ final class DiagnosticRedactor {
         // word, or a plural's before the name goes on; a closing bracket when the name goes on.
         let pair = #"\([^()/"'\n]*\)|\[[^\[\]/"'\n]*\]|\{[^{}/"'\n]*\}"#
         let goesOn = #"(?=\s[A-Z0-9(&-])"#
-        let inside = #"['’](?=\p{L})|(?<=[sS])['’]"# + goesOn + #"|[)\]}]"# + goesOn
+        // A closing bracket with a letter, digit, `_`, `-`, `&` or `+` straight after it is
+        // part of the name too.
+        let inside = #"['’](?=\p{L})|(?<=[sS])['’]"# + goesOn
+            + #"|[)\]}](?=[\p{L}\p{N}_&+-])|[)\]}]"# + goesOn
         let part = "(?:" + pair + "|" + inside + #"|[^)\]}/"'’\s])"#
         let rest = #"(?:\([^()/"':\n]*\)|\[[^\[\]/"':\n]*\]|\{[^{}/"':\n]*\}|"# + inside
             + #"|[^)\]}/"'’:\n])*"#
@@ -430,7 +433,7 @@ final class DiagnosticRedactor {
             // Each file is parsed whole; release it before the next, or a workspace of large
             // snapshots holds them all until the loop ends.
             autoreleasepool {
-                guard let data = BoundedFile.readLogged(url),
+                guard let data = BoundedFile.readLogged(url, record: false),
                       let obj = try? JSONSerialization.jsonObject(with: data) else { return }
                 harvest(obj, into: &sets)
             }
@@ -693,13 +696,17 @@ enum DiagnosticBundleService {
     static func generate(
         profile: String, options: DiagnosticBundleOptions = .init(), now: Date = Date()
     ) throws -> URL {
-        let sources = try makeSources(profile: profile, options: options)
-        let outputDir = try WorkspacePaths.diagnosticsDir(for: profile)
-        // The per-profile folder is made 0700 by `buildBundle`; its parent holds every profile's.
-        try makePrivateFolder(outputDir.deletingLastPathComponent())
-        return try buildBundle(
-            sources: sources, outputDir: outputDir,
-            profileSlug: slug(profile), options: options, now: now)
+        // `makeSources` lists the workspaces too: its failures belong to this bundle.
+        try LogRedactor.noticingGaps {
+            let sources = try makeSources(profile: profile, options: options)
+            let outputDir = try WorkspacePaths.diagnosticsDir(for: profile)
+            // The per-profile folder is made 0700 by `buildBundle`; its parent holds every
+            // profile's.
+            try makePrivateFolder(outputDir.deletingLastPathComponent())
+            return try buildBundle(
+                sources: sources, outputDir: outputDir,
+                profileSlug: slug(profile), options: options, now: now)
+        }.value
     }
 
     /// The folders a bundle for `profile` reads. A fixed workspace folder that is a symlink is
@@ -950,6 +957,18 @@ enum DiagnosticBundleService {
     /// Core builder: stage files into a temp dir, write the manifest, archive to
     /// `<outputDir>/jamf-reports-diagnostic-<slug>-<ts>.zip`, return the zip URL.
     static func buildBundle(
+        sources: Sources, outputDir: URL, profileSlug: String,
+        options: DiagnosticBundleOptions, now: Date
+    ) throws -> URL {
+        // The manifest says when a workspaces folder could not be listed while redacting.
+        try LogRedactor.noticingGaps {
+            try writeBundle(
+                sources: sources, outputDir: outputDir, profileSlug: profileSlug,
+                options: options, now: now)
+        }.value
+    }
+
+    private static func writeBundle(
         sources: Sources, outputDir: URL, profileSlug: String,
         options: DiagnosticBundleOptions, now: Date
     ) throws -> URL {
@@ -1215,7 +1234,7 @@ enum DiagnosticBundleService {
                 continue
             }
             guard let data = BoundedFile.readLogged(
-                    url, limit: SummaryJSONParser.maxSummaryFileBytes),
+                    url, limit: SummaryJSONParser.maxSummaryFileBytes, record: false),
                   let obj = try? JSONSerialization.jsonObject(with: data) else {
                 entries.append(.skipped(path: arcname, reason: "could not parse summary"))
                 continue
@@ -1475,7 +1494,7 @@ enum DiagnosticBundleService {
         if let redactor {
             policy.merge(redactor.policy()) { _, new in new }
         }
-        return [
+        var manifest: [String: Any] = [
             "schema_version": schemaVersion,
             "generated_at": iso8601(now),
             "workspace": redactor?.redactWorkspaceNames(in: sources.workspaceName)
@@ -1485,6 +1504,13 @@ enum DiagnosticBundleService {
             "redaction_policy": policy,
             "files": entries.map { $0.asDict() },
         ]
+        if redactor != nil, LogRedactor.gapSoFar {
+            manifest["notes"] = [
+                "A workspaces folder could not be read, so names from a linked or other "
+                    + "workspace may not be hidden."
+            ]
+        }
+        return manifest
     }
 
     private static func archive(staging: URL, to zipURL: URL) throws {

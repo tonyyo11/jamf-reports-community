@@ -1182,9 +1182,12 @@ struct SettingsView: View {
         diagnosticBundleMessage = nil
         Task {
             do {
-                let url = try await Task.detached(priority: .userInitiated) {
-                    try DiagnosticBundleService.generate(profile: profile)
+                let (url, listed) = try await Task.detached(priority: .userInitiated) {
+                    try LogRedactor.noticingGaps {
+                        try DiagnosticBundleService.generate(profile: profile)
+                    }
                 }.value
+                SystemActions.warnOfSharingGap(isListed: listed)
                 let revealed = SystemActions.reveal(url)
                 diagnosticBundleMessage = revealed
                     ? L("Bundle written to \(url.lastPathComponent) and revealed in Finder.")

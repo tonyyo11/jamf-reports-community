@@ -155,6 +155,9 @@ final class CLIProductGuardTests: XCTestCase {
         try writeBroken(broken)
         let refusal = await Device.refusal(profile: broken)
         XCTAssertTrue(refusal?.contains("config.yaml does not decode") == true, refusal ?? "nil")
+        XCTAssertTrue(
+            refusal?.hasSuffix("Run `jamf-reports check --profile \(broken)` for what to fix.")
+                == true, refusal ?? "nil")
     }
 
     /// The GUI's Pro commands refuse an undecodable file with its decode error. `backup` alone
@@ -209,6 +212,20 @@ final class CLIProductGuardTests: XCTestCase {
         XCTAssertEqual(
             text, plain + ". Run `jamf-reports check --profile p` for what to fix.")
         XCTAssertEqual(text.components(separatedBy: "jamf-reports check").count, 2, text)
+    }
+
+    /// The pointer is pasted into a shell: a name with a space, a quote, a `$` or a leading dash
+    /// is quoted as `ProfileName.profileOption` quotes it, so the line runs the profile it names.
+    func testThePointerToCheckQuotesAProfileNameForTheShell() {
+        struct Plain: Error {}
+        let plain = CLIRun.undecodableConfigText(Plain())
+        for (name, option) in [
+            ("Acme Labs", "--profile 'Acme Labs'"), ("it's", #"--profile 'it'\''s'"#),
+            ("$HOME", "--profile '$HOME'"), ("-lead", "--profile=-lead"),
+        ] {
+            let text = CLIRun.undecodableConfigRefusal(Plain(), profile: name)
+            XCTAssertEqual(text, plain + ". Run `jamf-reports check \(option)` for what to fix.")
+        }
     }
 
     /// An error thrown out of `run()` (a collect's rethrow, for one) prints

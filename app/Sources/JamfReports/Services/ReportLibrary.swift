@@ -378,7 +378,7 @@ struct ReportLibrary {
 
         guard FileManager.default.fileExists(atPath: summaryURL.path),
               let data = BoundedFile.readLogged(
-                  summaryURL, limit: SummaryJSONParser.maxSummaryFileBytes),
+                  summaryURL, limit: SummaryJSONParser.maxSummaryFileBytes, record: false),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return nil
         }

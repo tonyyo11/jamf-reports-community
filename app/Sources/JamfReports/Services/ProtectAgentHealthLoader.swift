@@ -123,13 +123,14 @@ enum ProtectAgentHealthLoader {
     static func firstSeen(_ version: [Int], in dir: URL, now: Date) -> Date? {
         let stamped = FileManager.sortedBySnapshotAge(
             (FileManager.snapshotFolderEntries(in: dir) ?? [])
-                .filter { FileManager.isSelectableSnapshot($0) && $0.pathExtension == "json" }
+                .filter { FileManager.isSelectableSnapshot($0)
+                    && $0.pathExtension.lowercased() == "json" }
                 .compactMap { url in
                     CloudStorage.trustedSnapshotTimestamp(of: url, now: now).map { (url, $0) }
                 },
             now: now) { $0.0 }
         for (url, stamp) in stamped.suffix(ProtectAgentHealth.maxInstallerFiles) {
-            guard let data = BoundedFile.readSnapshotLogged(url),
+            guard let data = BoundedFile.readSnapshotLogged(url, record: url == stamped.last?.0),
                   let versions = installerVersions(data) else { continue }
             let matches = versions.contains {
                 ProtectAgentHealth.dottedVersion($0).map {

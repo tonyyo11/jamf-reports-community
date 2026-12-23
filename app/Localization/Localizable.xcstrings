@@ -3938,6 +3938,46 @@
         }
       }
     },
+    "%@ changed since the review was shown; reload Config Doctor and check again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat sich geändert, seit die Prüfung angezeigt wurde; laden Sie Config Doctor neu und prüfen Sie erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha cambiado desde que se mostró la revisión; vuelva a cargar Config Doctor y compruebe de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a changé depuis l’affichage de la revue ; rechargez Config Doctor et vérifiez à nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è cambiato dopo la visualizzazione della revisione; ricaricare Config Doctor e controllare di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レビューの表示後に %@ が変更されました。Config Doctor を再読み込みして、もう一度確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mudou desde que a revisão foi exibida; recarregue o Config Doctor e verifique novamente."
+          }
+        }
+      }
+    },
     "%@ changed while it was being copied" : {
       "localizations" : {
         "de" : {
@@ -5883,6 +5923,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ tem jailbreak detectado."
+          }
+        }
+      }
+    },
+    "%@ has a value that cannot be shown whole; retype it in the app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat einen Wert, der nicht vollständig angezeigt werden kann; geben Sie ihn in der App erneut ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tiene un valor que no se puede mostrar completo; vuelva a escribirlo en la app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a une valeur qui ne peut pas être affichée en entier ; saisissez-la à nouveau dans l’app."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha un valore che non può essere mostrato per intero; digitarlo di nuovo nell’app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の値は全体を表示できません。アプリで入力し直してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tem um valor que não pode ser exibido por inteiro; digite-o novamente no app."
           }
         }
       }
@@ -20267,6 +20347,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld iPhones"
+          }
+        }
+      }
+    },
+    "%lld in the last 30 days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld in den letzten 30 Tagen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld en los últimos 30 días"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld au cours des 30 derniers jours"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld negli ultimi 30 giorni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "過去30日間：%lld件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld nos últimos 30 dias"
           }
         }
       }
@@ -36246,6 +36366,46 @@
         }
       }
     },
+    "A workspaces folder could not be read, so names from a linked or other workspace may not be hidden." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Ordner der Arbeitsbereiche konnte nicht gelesen werden, daher sind Namen aus einem verknüpften oder anderen Arbeitsbereich möglicherweise nicht ausgeblendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer una carpeta de espacios de trabajo, por lo que puede que no se oculten nombres de un espacio de trabajo enlazado o de otro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un dossier d’espaces de travail n’a pas pu être lu : des noms d’un espace de travail lié ou d’un autre peuvent ne pas être masqués."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere una cartella degli spazi di lavoro: i nomi di uno spazio di lavoro collegato o di un altro potrebbero non essere nascosti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースのフォルダを読み取れなかったため、リンクされたワークスペースやほかのワークスペースの名前が隠されていない可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler uma pasta de espaços de trabalho; nomes de um espaço de trabalho vinculado ou de outro podem não ser ocultados."
+          }
+        }
+      }
+    },
     "ACTIVE" : {
       "localizations" : {
         "de" : {
@@ -37762,6 +37922,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Itens de Ação"
+          }
+        }
+      }
+    },
+    "Action logs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionsprotokolle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registros de acciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Journaux d’actions"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log delle azioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクションログ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logs de ações"
+          }
+        }
+      }
+    },
+    "Action logs (needs View Event Logs and jamf-cli 1.40.0; counts only)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionsprotokolle (benötigt „View Event Logs“ und jamf-cli 1.40.0; nur Anzahlen)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registros de acciones (requiere View Event Logs y jamf-cli 1.40.0; solo recuentos)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Journaux d’actions (nécessite View Event Logs et jamf-cli 1.40.0 ; nombres uniquement)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log delle azioni (richiede View Event Logs e jamf-cli 1.40.0; solo conteggi)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクションログ（View Event Logs と jamf-cli 1.40.0 が必要。件数のみ）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logs de ações (requer View Event Logs e jamf-cli 1.40.0; apenas contagens)"
           }
         }
       }
@@ -50304,6 +50544,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prévia da periodicidade: %@"
+          }
+        }
+      }
+    },
+    "Can't open \"%@\" — it is not a folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ kann nicht geöffnet werden – es ist kein Ordner."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede abrir «%@»: no es una carpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir « %@ » : ce n’est pas un dossier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile aprire “%@”: non è una cartella."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”を開けません。フォルダではありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível abrir “%@”: não é uma pasta."
+          }
+        }
+      }
+    },
+    "Can't open \"%@\" — it's outside the app's allowed folders (~/Jamf-Reports, LaunchAgents, Logs)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ kann nicht geöffnet werden – es liegt außerhalb der erlaubten Ordner der App (~/Jamf-Reports, LaunchAgents, Logs)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede abrir «%@»: está fuera de las carpetas permitidas de la app (~/Jamf-Reports, LaunchAgents, Logs)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir « %@ » : l’élément est hors des dossiers autorisés de l’app (~/Jamf-Reports, LaunchAgents, Logs)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile aprire “%@”: si trova fuori dalle cartelle consentite dell’app (~/Jamf-Reports, LaunchAgents, Logs)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”を開けません。Appが許可しているフォルダ（~/Jamf-Reports、LaunchAgents、Logs）の外にあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível abrir “%@”: está fora das pastas permitidas do app (~/Jamf-Reports, LaunchAgents, Logs)."
+          }
+        }
+      }
+    },
+    "Can't open \"%@\" — the folder does not exist yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ kann nicht geöffnet werden – der Ordner ist noch nicht vorhanden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede abrir «%@»: la carpeta todavía no existe."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir « %@ » : le dossier n’existe pas encore."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile aprire “%@”: la cartella non esiste ancora."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”を開けません。フォルダはまだ存在しません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível abrir “%@”: a pasta ainda não existe."
+          }
+        }
+      }
+    },
+    "Can't reveal \"%@\" — it's outside the app's allowed folders (~/Jamf-Reports, LaunchAgents, Logs)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ kann nicht angezeigt werden – es liegt außerhalb der erlaubten Ordner der App (~/Jamf-Reports, LaunchAgents, Logs)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede mostrar «%@»: está fuera de las carpetas permitidas de la app (~/Jamf-Reports, LaunchAgents, Logs)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’afficher « %@ » : l’élément est hors des dossiers autorisés de l’app (~/Jamf-Reports, LaunchAgents, Logs)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile mostrare “%@”: si trova fuori dalle cartelle consentite dell’app (~/Jamf-Reports, LaunchAgents, Logs)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”を表示できません。Appが許可しているフォルダ（~/Jamf-Reports、LaunchAgents、Logs）の外にあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível mostrar “%@”: está fora das pastas permitidas do app (~/Jamf-Reports, LaunchAgents, Logs)."
           }
         }
       }
@@ -110626,6 +111026,46 @@
         }
       }
     },
+    "No action logs in the last 30 days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Aktionsprotokolle in den letzten 30 Tagen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún registro de acciones en los últimos 30 días"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun journal d’actions au cours des 30 derniers jours"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun log delle azioni negli ultimi 30 giorni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "過去30日間のアクションログはありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum log de ações nos últimos 30 dias"
+          }
+        }
+      }
+    },
     "No answer within %lld s" : {
       "localizations" : {
         "de" : {
@@ -117217,6 +117657,46 @@
         }
       }
     },
+    "Not available: this login is limited to some sites, and action logs need a full administrator with View Event Logs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verfügbar: Diese Anmeldung ist auf einzelne Standorte beschränkt, und Aktionsprotokolle erfordern einen vollwertigen Administrator mit „View Event Logs“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No disponible: este inicio de sesión está limitado a algunos sitios y los registros de acciones requieren un administrador completo con View Event Logs."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indisponible : cette connexion est limitée à certains sites, et les journaux d’actions exigent un administrateur complet disposant de View Event Logs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non disponibile: questo accesso è limitato ad alcuni siti e i log delle azioni richiedono un amministratore completo con View Event Logs."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "利用できません：このログインは一部のサイトに限定されており、アクションログには View Event Logs を持つフル管理者が必要です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indisponível: este login é limitado a alguns sites, e os logs de ações exigem um administrador completo com View Event Logs."
+          }
+        }
+      }
+    },
     "Not checked" : {
       "localizations" : {
         "de" : {
@@ -117419,6 +117899,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ainda não coletado"
+          }
+        }
+      }
+    },
+    "Not collected yet. It needs jamf-cli 1.40.0 or later and a classic Jamf Pro login, not a Platform API profile." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht erfasst. Erforderlich sind jamf-cli 1.40.0 oder neuer und eine klassische Jamf Pro-Anmeldung, kein Platform-API-Profil."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no recopilado. Requiere jamf-cli 1.40.0 o posterior y un inicio de sesión clásico de Jamf Pro, no un perfil de Platform API."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore collecté. Il faut jamf-cli 1.40.0 ou une version ultérieure et une connexion Jamf Pro classique, pas un profil Platform API."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non ancora raccolto. Richiede jamf-cli 1.40.0 o successivo e un accesso Jamf Pro classico, non un profilo Platform API."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ収集されていません。jamf-cli 1.40.0 以降と、Platform API プロファイルではない従来の Jamf Pro ログインが必要です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não coletado. Requer jamf-cli 1.40.0 ou posterior e um login clássico do Jamf Pro, não um perfil de Platform API."
           }
         }
       }
@@ -119955,6 +120475,46 @@
         }
       }
     },
+    "Not permitted: %@, or this login is limited to some sites, which action logs refuse. jamf-cli does not say which." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht zulässig: %@, oder diese Anmeldung ist auf einzelne Standorte beschränkt, was Aktionsprotokolle ablehnen. jamf-cli gibt nicht an, welcher Fall vorliegt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No permitido: %@, o este inicio de sesión está limitado a algunos sitios, algo que los registros de acciones rechazan. jamf-cli no indica cuál es el caso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non autorisé : %@, ou cette connexion est limitée à certains sites, ce que les journaux d’actions refusent. jamf-cli n’indique pas lequel."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non consentito: %@, oppure questo accesso è limitato ad alcuni siti, cosa che i log delle azioni rifiutano. jamf-cli non indica quale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "許可されていません：%@。または、このログインが一部のサイトに限定されており、アクションログはこれを拒否します。jamf-cli はどちらかを示しません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não permitido: %@, ou este login é limitado a alguns sites, o que os logs de ações recusam. O jamf-cli não informa qual é o caso."
+          }
+        }
+      }
+    },
     "Not read by the app" : {
       "localizations" : {
         "de" : {
@@ -120575,6 +121135,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não selecionado"
+          }
+        }
+      }
+    },
+    "Not sent: another Mac changed the notification settings, so the card now shows what is saved. Check the URL and send again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet: Ein anderer Mac hat die Benachrichtigungseinstellungen geändert, daher zeigt die Karte jetzt den gespeicherten Stand. Prüfen Sie die URL und senden Sie erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No enviado: otro Mac cambió los ajustes de notificaciones, por lo que la tarjeta muestra ahora lo guardado. Compruebe la URL y envíe de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non envoyé : un autre Mac a modifié les réglages de notification ; la carte affiche maintenant ce qui est enregistré. Vérifiez l’URL et envoyez à nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non inviato: un altro Mac ha modificato le impostazioni di notifica, quindi la scheda mostra ora quanto è salvato. Controllare l’URL e inviare di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信されていません: 別のMacが通知設定を変更したため、カードには保存済みの内容が表示されています。URLを確認して、もう一度送信してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não enviado: outro Mac alterou as configurações de notificação, então o cartão agora mostra o que está salvo. Verifique a URL e envie novamente."
+          }
+        }
+      }
+    },
+    "Not sent: the notification settings could not be saved first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet: Die Benachrichtigungseinstellungen konnten vorher nicht gespeichert werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No enviado: los ajustes de notificaciones no se pudieron guardar antes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non envoyé : les réglages de notification n’ont pas pu être enregistrés au préalable."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non inviato: impossibile salvare prima le impostazioni di notifica."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信されていません: 先に通知設定を保存できませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não enviado: as configurações de notificação não puderam ser salvas antes."
           }
         }
       }
@@ -170104,6 +170744,86 @@
         }
       }
     },
+    "This Mac could not save its first look at the shared config" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac konnte seinen ersten Blick auf die geteilte Konfiguration nicht speichern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no pudo guardar su primera lectura de la configuración compartida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac n’a pas pu enregistrer sa première lecture de la config partagée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo Mac non ha potuto salvare la sua prima lettura della configurazione condivisa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac は共有設定の最初の確認を保存できませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac não conseguiu salvar a primeira leitura da configuração compartilhada"
+          }
+        }
+      }
+    },
+    "This Mac could not write the pin that records what config.yaml held when it first looked at this workspace, so the settings a shared file could redirect (where files go, which webhook is used, what is backed up or collected) stay at their safe values on this Mac until a pin can be saved. Fix the folder this Mac saves its settings in if it is read-only or full, then confirm: the values shown are what config.yaml holds now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac konnte die Fixierung nicht schreiben, die festhält, was config.yaml enthielt, als er diesen Arbeitsbereich zum ersten Mal ansah. Deshalb bleiben die Einstellungen, die eine geteilte Datei umleiten könnte (wohin Dateien gehen, welcher Webhook verwendet wird, was gesichert oder erfasst wird), auf diesem Mac auf ihrem sicheren Wert, bis eine Fixierung gespeichert werden kann. Behebe das Problem mit dem Ordner, in dem dieser Mac seine Einstellungen speichert (schreibgeschützt oder voll), und bestätige dann: Die angezeigten Werte sind das, was config.yaml jetzt enthält."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no pudo escribir la fijación que registra lo que contenía config.yaml la primera vez que miró este espacio de trabajo, así que los ajustes que un archivo compartido podría redirigir (adónde van los archivos, qué webhook se usa, qué se copia o se recopila) se mantienen en su valor seguro en este Mac hasta que se pueda guardar una fijación. Arregla la carpeta donde este Mac guarda sus ajustes si es de solo lectura o está llena y luego confirma: los valores mostrados son los que config.yaml contiene ahora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac n’a pas pu écrire l’épinglage qui consigne le contenu de config.yaml lors de sa première lecture de cet espace de travail ; les réglages qu’un fichier partagé pourrait rediriger (où vont les fichiers, quel webhook est utilisé, ce qui est sauvegardé ou collecté) restent donc à leur valeur sûre sur ce Mac tant qu’un épinglage ne peut pas être enregistré. Corrigez le dossier où ce Mac enregistre ses réglages s’il est en lecture seule ou plein, puis confirmez : les valeurs affichées sont celles que config.yaml contient maintenant."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo Mac non ha potuto scrivere i valori fissati con il contenuto di config.yaml alla prima lettura di questo spazio di lavoro, quindi le impostazioni che un file condiviso potrebbe reindirizzare (dove vanno i file, quale webhook viene usato, cosa viene salvato o raccolto) restano al loro valore sicuro su questo Mac finché non è possibile salvarli. Correggi la cartella in cui questo Mac salva le proprie impostazioni, se è in sola lettura o piena, poi conferma: i valori mostrati sono quelli che config.yaml contiene ora."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac は、このワークスペースを最初に確認したときの config.yaml の内容を記録する固定を書き込めませんでした。共有ファイルがリダイレクトし得る設定(ファイルの保存先、使用する Webhook、バックアップや収集の対象)は、固定を保存できるまで、この Mac では安全な値のままになります。この Mac が設定を保存するフォルダーが読み取り専用または満杯の場合は直してから、確認してください。表示されている値は、config.yaml の現在の内容です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac não conseguiu gravar a fixação que registra o que o config.yaml continha na primeira vez que ele olhou este espaço de trabalho, então os ajustes que um arquivo compartilhado poderia redirecionar (para onde vão os arquivos, qual webhook é usado, o que é copiado ou coletado) ficam no valor seguro neste Mac até que uma fixação possa ser salva. Corrija a pasta onde este Mac salva seus ajustes, se ela for somente leitura ou estiver cheia, e depois confirme: os valores mostrados são o que o config.yaml contém agora."
+          }
+        }
+      }
+    },
     "This Mac is the only one writing here" : {
       "localizations" : {
         "de" : {
@@ -175099,42 +175819,42 @@
         }
       }
     },
-    "Turn sources on with the switches on Data Sources, or list laps-pending-rotations, admin-accounts or api-integrations." : {
+    "Turn sources on with the switches on Data Sources, or list laps-pending-rotations, admin-accounts, api-integrations or action-logs." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktivieren Sie Quellen mit den Schaltern unter „Datenquellen“ oder tragen Sie laps-pending-rotations, admin-accounts oder api-integrations ein."
+            "value" : "Aktivieren Sie Quellen mit den Schaltern unter „Datenquellen“ oder tragen Sie laps-pending-rotations, admin-accounts, api-integrations oder action-logs ein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Active las fuentes con los interruptores de Fuentes de datos, o indique laps-pending-rotations, admin-accounts o api-integrations."
+            "value" : "Active las fuentes con los interruptores de Fuentes de datos, o indique laps-pending-rotations, admin-accounts, api-integrations o action-logs."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activez les sources avec les commutateurs de Sources de données, ou listez laps-pending-rotations, admin-accounts ou api-integrations."
+            "value" : "Activez les sources avec les commutateurs de Sources de données, ou listez laps-pending-rotations, admin-accounts, api-integrations ou action-logs."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Attiva le origini con gli interruttori in Origini dati oppure elenca laps-pending-rotations, admin-accounts o api-integrations."
+            "value" : "Attiva le origini con gli interruttori in Origini dati oppure elenca laps-pending-rotations, admin-accounts, api-integrations o action-logs."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "データソースのスイッチでソースをオンにするか、laps-pending-rotations、admin-accounts、api-integrations を記載してください。"
+            "value" : "データソースのスイッチでソースをオンにするか、laps-pending-rotations、admin-accounts、api-integrations、action-logs を記載してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ative as fontes com os interruptores em Fontes de dados ou liste laps-pending-rotations, admin-accounts ou api-integrations."
+            "value" : "Ative as fontes com os interruptores em Fontes de dados ou liste laps-pending-rotations, admin-accounts, api-integrations ou action-logs."
           }
         }
       }
@@ -187801,6 +188521,46 @@
         }
       }
     },
+    "config.yaml cannot be read, so nothing was confirmed; Config Doctor says why." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml kann nicht gelesen werden, daher wurde nichts bestätigt; Config Doctor nennt den Grund."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml no se puede leer, así que no se confirmó nada; Config Doctor indica el motivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml est illisible, donc rien n’a été confirmé ; Config Doctor en donne la raison."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml non è leggibile, quindi nulla è stato confermato; Config Doctor ne indica il motivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml を読み込めないため、何も確認されていません。理由は Config Doctor に表示されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o config.yaml não pode ser lido, então nada foi confirmado; o Config Doctor mostra o motivo."
+          }
+        }
+      }
+    },
     "config.yaml changed on disk since this screen loaded it." : {
       "localizations" : {
         "de" : {
@@ -187877,6 +188637,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O config.yaml mudou no disco desde que esta tela o carregou. Recarregar lê o arquivo novamente e descarta as alterações que você não salvou aqui."
+          }
+        }
+      }
+    },
+    "config.yaml changed since the row was shown; reload Config Doctor and check again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml hat sich geändert, seit die Zeile angezeigt wurde; laden Sie Config Doctor neu und prüfen Sie erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml ha cambiado desde que se mostró la fila; vuelva a cargar Config Doctor y compruebe de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml a changé depuis l’affichage de la ligne ; rechargez Config Doctor et vérifiez à nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml è cambiato dopo la visualizzazione della riga; ricaricare Config Doctor e controllare di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "行の表示後に config.yaml が変更されました。Config Doctor を再読み込みして、もう一度確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o config.yaml mudou desde que a linha foi exibida; recarregue o Config Doctor e verifique novamente."
           }
         }
       }
@@ -200764,6 +201564,46 @@
         }
       }
     },
+    "shared_workspace.enabled in config.yaml changed since this Mac pinned the workspace; Confirm that change or put it back first, so it is not stopped." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "shared_workspace.enabled in config.yaml hat sich geändert, seit dieser Mac den Arbeitsbereich fixiert hat; bestätigen Sie diese Änderung oder machen Sie sie zuerst rückgängig; es wird nichts beendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "shared_workspace.enabled en config.yaml ha cambiado desde que este Mac fijó el espacio de trabajo; confirme ese cambio o restáurelo primero; no se detiene nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "shared_workspace.enabled dans config.yaml a changé depuis que ce Mac a épinglé l’espace de travail ; confirmez cette modification ou rétablissez-la d’abord ; rien n’est arrêté."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "shared_workspace.enabled in config.yaml è cambiato da quando questo Mac ha fissato lo spazio di lavoro; confermare la modifica o ripristinarla prima; nulla viene interrotto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacがワークスペースを固定した後に config.yaml の shared_workspace.enabled が変更されました。先にその変更を確認するか元に戻してください。何も停止されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "shared_workspace.enabled no config.yaml mudou desde que este Mac fixou o espaço de trabalho; confirme essa mudança ou reverta-a primeiro; nada é interrompido."
+          }
+        }
+      }
+    },
     "shared_workspace.enabled is set to false, so coordination is switched off even though this folder syncs." : {
       "localizations" : {
         "de" : {
@@ -202062,6 +202902,46 @@
         }
       }
     },
+    "the app sees this folder as shared, so its pin stays." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die App erkennt diesen Ordner als geteilt, daher bleibt seine Fixierung bestehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app considera esta carpeta como compartida, así que su fijación se mantiene."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app considère ce dossier comme partagé ; son épinglage est donc conservé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app considera questa cartella condivisa, quindi il relativo fissaggio resta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリはこのフォルダを共有として認識しているため、固定は維持されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o app considera esta pasta compartilhada, então a fixação dela permanece."
+          }
+        }
+      }
+    },
     "the app skips it" : {
       "localizations" : {
         "de" : {
@@ -202988,6 +203868,206 @@
         }
       }
     },
+    "the workspaces folder is a link into shared storage, so nothing was moved; choose a real folder in Settings, under Workspace location" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "der Ordner der Arbeitsbereiche ist ein Link auf geteilten Speicher, daher wurde nichts verschoben; wählen Sie in den Einstellungen unter „Speicherort des Arbeitsbereichs“ einen echten Ordner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la carpeta de espacios de trabajo es un enlace a un almacenamiento compartido, así que no se movió nada; elija una carpeta real en Ajustes, en Ubicación del espacio de trabajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le dossier des espaces de travail est un lien vers un stockage partagé, donc rien n’a été déplacé ; choisissez un vrai dossier dans Réglages, sous Emplacement de l’espace de travail"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la cartella degli spazi di lavoro è un collegamento a un archivio condiviso, quindi nulla è stato spostato; scegliere una cartella reale in Impostazioni, sotto Posizione dello spazio di lavoro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースのフォルダは共有ストレージへのリンクのため、何も移動されませんでした。設定の「ワークスペースの場所」で実際のフォルダを選んでください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a pasta dos espaços de trabalho é um link para um armazenamento compartilhado, então nada foi movido; escolha uma pasta real em Ajustes, em Local do espaço de trabalho"
+          }
+        }
+      }
+    },
+    "this Mac already pins this workspace; nothing was changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dieser Mac fixiert diesen Arbeitsbereich bereits; es wurde nichts geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "este Mac ya fija este espacio de trabajo; no se cambió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ce Mac épingle déjà cet espace de travail ; rien n’a été modifié."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "questo Mac ha già fissato questo spazio di lavoro; nulla è stato modificato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacはすでにこのワークスペースを固定しています。何も変更されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "este Mac já fixa este espaço de trabalho; nada foi alterado."
+          }
+        }
+      }
+    },
+    "this Mac holds no pin for this workspace; nothing was changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dieser Mac hat für diesen Arbeitsbereich keine Fixierung; es wurde nichts geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "este Mac no tiene ninguna fijación para este espacio de trabajo; no se cambió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ce Mac n’épingle pas cet espace de travail ; rien n’a été modifié."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "questo Mac non ha fissato questo spazio di lavoro; nulla è stato modificato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacにはこのワークスペースの固定がありません。何も変更されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "este Mac não tem fixação para este espaço de trabalho; nada foi alterado."
+          }
+        }
+      }
+    },
+    "this Mac's pin for this workspace cannot be read, so it was not stopped; Config Doctor says why." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die Fixierung dieses Arbeitsbereichs auf diesem Mac kann nicht gelesen werden und wurde daher nicht beendet; Config Doctor nennt den Grund."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la fijación de este espacio de trabajo en este Mac no se puede leer, así que no se detuvo; Config Doctor indica el motivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’épinglage de cet espace de travail sur ce Mac est illisible ; il n’a donc pas été arrêté ; Config Doctor en donne la raison."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il fissaggio di questo spazio di lavoro su questo Mac non è leggibile, quindi non è stato interrotto; Config Doctor ne indica il motivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacのこのワークスペースの固定を読み込めないため、停止されませんでした。理由は Config Doctor に表示されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a fixação deste espaço de trabalho neste Mac não pode ser lida, então não foi interrompida; o Config Doctor mostra o motivo."
+          }
+        }
+      }
+    },
+    "this Mac's pin for this workspace could not be put back, so it was kept under another name in the app's folder; every value in the workspace stays held until a Confirm in Config Doctor saves a new pin." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die Fixierung dieses Arbeitsbereichs auf diesem Mac konnte nicht zurückgelegt werden und wurde unter einem anderen Namen im Ordner der App aufbewahrt; alle Werte des Arbeitsbereichs bleiben zurückgehalten, bis eine Bestätigung in Config Doctor eine neue Fixierung speichert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la fijación de este espacio de trabajo en este Mac no se pudo restaurar, así que se conservó con otro nombre en la carpeta de la app; todos los valores del espacio de trabajo siguen retenidos hasta que una confirmación en Config Doctor guarde una nueva fijación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’épinglage de cet espace de travail sur ce Mac n’a pas pu être remis en place ; il a été conservé sous un autre nom dans le dossier de l’app ; toutes les valeurs de l’espace de travail restent retenues jusqu’à ce qu’une confirmation dans Config Doctor enregistre un nouvel épinglage."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il fissaggio di questo spazio di lavoro su questo Mac non è stato ripristinato ed è stato conservato con un altro nome nella cartella dell’app; tutti i valori dello spazio di lavoro restano trattenuti finché una conferma in Config Doctor non salva un nuovo fissaggio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacのこのワークスペースの固定を元に戻せなかったため、アプリのフォルダ内に別の名前で保管しました。Config Doctor で確認して新しい固定を保存するまで、ワークスペースのすべての値は保留されたままです。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a fixação deste espaço de trabalho neste Mac não pôde ser restaurada, então foi mantida com outro nome na pasta do app; todos os valores do espaço de trabalho permanecem retidos até que uma confirmação no Config Doctor salve uma nova fixação."
+          }
+        }
+      }
+    },
     "this login cannot read %@; check the API role's privileges for it" : {
       "localizations" : {
         "de" : {
@@ -203104,6 +204184,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "a pasta de dados deste espaço de trabalho"
+          }
+        }
+      }
+    },
+    "this workspace's folder is a link inside a shared folder, so nothing was moved; replace the link with a real folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "der Ordner dieses Arbeitsbereichs ist ein Link in einem geteilten Ordner, daher wurde nichts verschoben; ersetzen Sie den Link durch einen echten Ordner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la carpeta de este espacio de trabajo es un enlace dentro de una carpeta compartida, así que no se movió nada; sustituya el enlace por una carpeta real"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le dossier de cet espace de travail est un lien situé dans un dossier partagé, donc rien n’a été déplacé ; remplacez le lien par un vrai dossier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la cartella di questo spazio di lavoro è un collegamento all’interno di una cartella condivisa, quindi nulla è stato spostato; sostituire il collegamento con una cartella reale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースのフォルダは共有フォルダ内のリンクのため、何も移動されませんでした。リンクを実際のフォルダに置き換えてください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a pasta deste espaço de trabalho é um link dentro de uma pasta compartilhada, então nada foi movido; substitua o link por uma pasta real"
           }
         }
       }

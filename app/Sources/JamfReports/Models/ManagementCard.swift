@@ -226,7 +226,9 @@ struct ManagementCard: Sendable, Equatable {
         let safetyNet = hasJamfPro ? dataDir.flatMap {
             EnrollmentSafetyNet.load(
                 dataDir: $0,
-                records: unreadableInventory(inventory) ? nil : inventory.devices,
+                inventory: (unreadableInventory(inventory)
+                    || inventory.unreadable["computers"] != nil)
+                    ? nil : .init(records: inventory.devices, day: inventory.computersDate),
                 maxCacheAgeHours: maxCacheAgeHours,
                 now: now)
         } : nil

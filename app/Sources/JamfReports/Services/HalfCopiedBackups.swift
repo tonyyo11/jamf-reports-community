@@ -87,7 +87,10 @@ enum HalfCopiedBackups {
                 // so the newest one the size walk meets counts too.
                 let walk = size(of: url, budget: &budget)
                 let changed = max(AtomicInstall.stagingAgeStamp(info), walk.newest ?? .distantPast)
-                guard now.timeIntervalSince(changed) >= minimumAge else { return nil }
+                // A walk that did not finish saw only part of the folder, so a file written in
+                // the rest may be newer than `changed`: wait as long as the sweep does.
+                let quiet = walk.bytes == nil ? AtomicInstall.staleStagingAge : minimumAge
+                guard now.timeIntervalSince(changed) >= quiet else { return nil }
                 return Folder(name: url.lastPathComponent, bytes: walk.bytes, changed: changed)
             }
         return folders.isEmpty ? nil : Found(folders: folders)
@@ -104,6 +107,7 @@ enum HalfCopiedBackups {
         beforeEachMove: (URL) -> Void = { _ in }
     ) throws -> Moved {
         guard let id = WorkspaceID(profile),
+              let workspace = ProfileService.workspaceURL(for: profile),
               let backups = BackupMaintenance.backupsRoot(for: profile) else {
             throw MoveError.unavailable(L("this workspace has no backups folder"))
         }
@@ -112,6 +116,14 @@ enum HalfCopiedBackups {
             throw MoveError.unavailable(L("the backups folder could not be listed"))
         }
         guard find(profile: profile, now: now) == shown else { throw MoveError.changedSinceShown }
+        // After the walk `find` makes, which a peer's folder can lengthen, and right before
+        // `mergedFolder`, which makes and re-modes a folder through the workspaces folder: a peer
+        // can point that folder, or the workspace's own, into shared storage.
+        do {
+            try WorkspacePaths.rejectLinkedWorkspace(
+                workspace, root: ProfileService.workspacesRoot(),
+                operation: "moving half-copied backups")
+        } catch { throw MoveError.unavailable(reason(of: error)) }
         let destination = try mergedFolder(for: id, now: now)
         var moved: [String] = []
         var stayed: [Stayed] = []
@@ -200,6 +212,15 @@ enum HalfCopiedBackups {
     }
 
     private static func reason(of error: Error) -> String {
+        if let config = error as? ConfigService.ConfigError {
+            switch config {
+            case .linkedWorkspacesFolder:
+                return L("the workspaces folder is a link into shared storage, so nothing was moved; choose a real folder in Settings, under Workspace location")
+            case .symlinkDestination:
+                return L("this workspace's folder is a link inside a shared folder, so nothing was moved; replace the link with a real folder")
+            default: break
+            }
+        }
         if let posix = error as? POSIXError {
             switch posix.code {
             case .EEXIST: return L("a folder with that name is already in the merged folder")

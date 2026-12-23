@@ -190,7 +190,7 @@ struct RunsView: View {
         Divider()
         Button {
             guard !workspace.demoMode else { return }
-            SystemActions.reveal(run.logURL)
+            SystemActions.reveal(run.logURL, runLogsOf: workspace.profile)
         } label: {
             Label("Reveal in Finder", systemImage: "folder")
         }
@@ -465,10 +465,13 @@ struct RunsView: View {
         let text = logLines.map(\.text).joined(separator: "\n")
         let profile = sharingProfile
         Task {
-            let redacted = await Task.detached(priority: .userInitiated) {
-                LogRedactor.redactedForSharing(text, profile: profile)
+            let (redacted, listed) = await Task.detached(priority: .userInitiated) {
+                LogRedactor.noticingGaps {
+                    LogRedactor.redactedForSharing(text, profile: profile)
+                }
             }.value
             SystemActions.copyToClipboard(redacted)
+            SystemActions.warnOfSharingGap(isListed: listed)
         }
     }
 
@@ -478,12 +481,15 @@ struct RunsView: View {
         let url = run.logURL
         let profile = sharingProfile
         Task {
-            let redacted = await Task.detached(priority: .userInitiated) {
+            let (redacted, listed) = await Task.detached(priority: .userInitiated) {
                 let lines = demoLines ?? RunHistoryService.loadLog(url)
                 let text = lines.map(\.text).joined(separator: "\n")
-                return LogRedactor.redactedForSharing(text, profile: profile)
+                return LogRedactor.noticingGaps {
+                    LogRedactor.redactedForSharing(text, profile: profile)
+                }
             }.value
             SystemActions.copyToClipboard(redacted)
+            SystemActions.warnOfSharingGap(isListed: listed)
         }
     }
 
@@ -498,9 +504,9 @@ struct RunsView: View {
     private func revealLog() {
         guard !workspace.demoMode else { return }
         if let run = selectedRun {
-            SystemActions.reveal(run.logURL)
+            SystemActions.reveal(run.logURL, runLogsOf: workspace.profile)
         } else if let logsDir = try? WorkspacePaths.runHistoryDir(for: workspace.profile) {
-            SystemActions.openFolder(logsDir)
+            SystemActions.openFolder(logsDir, runLogsOf: workspace.profile)
         }
     }
 
@@ -527,10 +533,13 @@ struct RunsView: View {
             let profile = sharingProfile
             Task {
                 do {
-                    try await Task.detached(priority: .userInitiated) {
-                        let text = RunsView.renderExport(from: url, profile: profile)
-                        try text.write(to: dest, atomically: true, encoding: .utf8)
+                    let listed = try await Task.detached(priority: .userInitiated) {
+                        try LogRedactor.noticingGaps {
+                            let text = RunsView.renderExport(from: url, profile: profile)
+                            try text.write(to: dest, atomically: true, encoding: .utf8)
+                        }.listed
                     }.value
+                    SystemActions.warnOfSharingGap(isListed: listed)
                 } catch {
                     exportError = L("Could not export \(url.lastPathComponent): \(error.localizedDescription)")
                     showExportError = true

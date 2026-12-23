@@ -8,6 +8,14 @@ import XCTest
 /// workspace.
 final class WorkspaceRootStoreTests: XCTestCase {
 
+    func testOnlyANonEmptyTestRootMakesADebugRunIsolated() {
+        XCTAssertTrue(
+            WorkspaceRootStore.isIsolatedTestRun(environment: ["JRC_TEST_WORKSPACES_ROOT": "/row"]))
+        for environment in [[:], ["JRC_TEST_WORKSPACES_ROOT": ""], ["JRC_WORKSPACES_ROOT": "/x"]] {
+            XCTAssertFalse(WorkspaceRootStore.isIsolatedTestRun(environment: environment))
+        }
+    }
+
     private var defaults: UserDefaults!
     private var suiteName: String!
     private var scratch: URL!

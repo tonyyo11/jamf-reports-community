@@ -586,6 +586,10 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
     var carriesDates = false
     /// `NeverInventoried` held for the `computers` item: no inventory date and no OS version.
     var neverInventoried = false
+    /// A source merged into this Mac called it unmanaged, whichever text `managedState` kept.
+    /// Only the binary-missing judgement reads it (`isBinaryMissing`); the text stays the first
+    /// row's, which the Managed column and the scope's keys read.
+    var unmanagedInAnySource = false
     /// The management fields of the `computers` row (`ManagementHealth`); nil from any other source.
     var management: ManagementFacts? = nil
     /// Two rows of this Mac disagreed about `management` (`merge`), so it stays nil.
@@ -646,6 +650,8 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
         site = firstNonEmpty(site, other.site)
         ipAddress = firstNonEmpty(ipAddress, other.ipAddress)
         assetTag = firstNonEmpty(assetTag, other.assetTag)
+        unmanagedInAnySource = unmanagedInAnySource || other.unmanagedInAnySource
+            || BinaryMissing.anyUnmanaged(managedState, other.managedState)
         managedState = firstNonEmpty(managedState, other.managedState)
         lastContact = newestDateLabel(lastContact, other.lastContact)
         lastInventory = newestDateLabel(lastInventory, other.lastInventory)
@@ -787,6 +793,9 @@ struct DeviceInventorySnapshot: Sendable {
     var warnings: [String]
     var generatedAt: String
     var generatedDate: Date?
+    /// The date of the `computers` snapshot the rows came from, which the safety net judges the
+    /// inventory's day by; `generatedDate` is the newest of every source and may be another's.
+    var computersDate: Date?
     var isDemo: Bool
     /// The workspace's `security_policy`, which every gap and risk on the screen follows.
     var securityPolicy: SecurityControlPolicy = .default
@@ -1906,6 +1915,7 @@ struct CustomSheetGroup: Sendable {
                 .serverAdminHealth,
                 .deploymentHealth,
                 .managementSettings,
+                .actionLogs,
             ]),
         ]
     }

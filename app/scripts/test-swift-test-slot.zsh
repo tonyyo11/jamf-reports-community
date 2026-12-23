@@ -20,7 +20,7 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 export JRC_SWIFT_SLOT_DIR="${tmp}/slots"
-unset JRC_SWIFT_SLOTS
+unset JRC_SWIFT_SLOTS JRC_SWIFT_SLOT_HELD
 
 # Two scratch checkouts: each is a git repo with an app/ folder.
 for r in a b c; do
@@ -89,17 +89,64 @@ expect "two checkouts, --slots 1 serialize" serialized "$(verdict "$(elapsed a b
 expect "same checkout queues with free slots" serialized "$(verdict "$(elapsed a a 2)")"
 
 # --- --status shows one pid per held lock and names the checkout -------------------
-(cd "${tmp}/a" && zsh "${SCRIPT}" --slots 1 -- sleep 3) &
+(cd "${tmp}/a" && zsh "${SCRIPT}" --slots 1 -- sleep 30) &
 holder=$!
-sleep 1
-out="$(cd "${tmp}/a" && zsh "${SCRIPT}" --slots 1 --status 2>&1)"
+# A loaded machine starts the holder late and lsof can take seconds: the holder lives until it is
+# stopped below, and the check waits for its lock instead of a fixed second.
+for _ in {1..20}; do
+  out="$(cd "${tmp}/a" && zsh "${SCRIPT}" --slots 1 --status 2>&1)"
+  print -r -- "${out}" | grep -q '^slot-1.lock: held' && break
+  sleep 0.5
+done
 slot_line="$(print -r -- "${out}" | grep '^slot-1.lock:')"
 checkout_line="$(print -r -- "${out}" | grep '^checkout a')"
 expect "status slot line has one pid" 1 "$(print -r -- "${slot_line}" | grep -cE '^slot-1\.lock: held by pid [0-9]+$')"
 expect "status checkout line names this checkout" 1 "$(print -r -- "${checkout_line}" | grep -cE '^checkout a \(this checkout\): held by pid [0-9]+$')"
-wait "${holder}"
+kill "${holder}"
+wait "${holder}" 2>/dev/null
 out="$(cd "${tmp}/a" && zsh "${SCRIPT}" --slots 1 --status 2>&1)"
 expect "status after the run shows every lock free" 3 "$(print -r -- "${out}" | grep -c ': free$')"
+
+# --- A run nested in a held slot of the same checkout takes no lock ----------------
+# The parent shell stays alive (a command follows the nested run, so it forks instead of exec-ing),
+# which is what keeps its copy of the locks open: before the guard the inner run waited on locks
+# its own parent held and never returned. A timer kills the whole process group (142 is the alarm),
+# so a failure is reported instead of leaving an orphan that holds the output pipe open.
+bounded() {
+  (cd "${tmp}/$1" && shift && /usr/bin/perl -e '
+    my $pid = fork;
+    if (!$pid) { setpgrp(0, 0); exec @ARGV; exit 127 }
+    $SIG{ALRM} = sub { kill "KILL", -$pid; exit 142 };
+    alarm 20; waitpid($pid, 0); exit($? >> 8)' "$@" 2>&1)
+}
+nested() { bounded a zsh "${SCRIPT}" --slots 1 -- /bin/sh -c "$1" "${SCRIPT}"; }
+out="$(nested 'zsh "$0" --slots 1 -- /bin/sh -c "exit 7"; r=$?; echo nested-done; exit $r')"
+expect "a nested run in the same checkout returns" 7 "$?"
+expect "the parent carries on after it" 1 "$(print -r -- "${out}" | grep -c '^nested-done$')"
+expect "a nested run says it takes no lock of its own" 1 \
+  "$(print -r -- "${out}" | grep -c 'running inside the slot its parent holds')"
+nested 'zsh "$0" --slots 1 -- /bin/sh -c "zsh \"$0\" --slots 1 -- true; exit \$?"; r=$?; exit $r' "${SCRIPT}" >/dev/null
+expect "two levels of nesting return" 0 "$?"
+
+# A run in another checkout is not let through on the parent's marker: with that checkout's lock
+# held by someone else it queues behind it (two slots here, so it finishes) and says nothing.
+(cd "${tmp}/b" && zsh "${SCRIPT}" --slots 2 -- sleep 3) &
+other_holder=$!
+sleep 1
+other="$(bounded a zsh "${SCRIPT}" --slots 2 -- /bin/sh -c "cd '${tmp}/b' && zsh '${SCRIPT}' --slots 2 -- true")"
+expect "a run in another checkout takes its own locks" 0 \
+  "$(print -r -- "${other}" | grep -c 'running inside the slot its parent holds')"
+wait "${other_holder}"
+
+# A marker with no lock held (a process that outlived its slot) queues and locks as usual. The
+# path is the resolved one, as the script compares it with git's.
+stale="$(JRC_SWIFT_SLOT_HELD="${tmp:A}/a" bounded a zsh "${SCRIPT}" --slots 1 -- true)"
+expect "a marker without a held lock takes the locks again" 0 \
+  "$(print -r -- "${stale}" | grep -c 'running inside the slot its parent holds')"
+
+# --status ignores the marker.
+status_out="$(cd "${tmp}/a" && JRC_SWIFT_SLOT_HELD="${tmp:A}/a" zsh "${SCRIPT}" --slots 1 --status 2>&1)"
+expect "status ignores the marker" 1 "$(print -r -- "${status_out}" | grep -c '^slot dir:')"
 
 printf '%d passed, %d failed\n' "${passed}" "${failed}"
 ((failed == 0))

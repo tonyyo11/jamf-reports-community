@@ -27,6 +27,9 @@ struct CoreDashboard: Sendable {
     let optInKinds: Set<String>
     /// The Audit Summary adds the `audit-platform` rows (`AuditRows.includesPlatform`).
     let includesPlatformAudit: Bool
+    /// A confirmed Protect-only workspace: the plan is the Cover and the Protect tabs
+    /// (`protectOnlySheetIDs`), since every other tab reads Jamf Pro data the workspace has none of.
+    let protectOnly: Bool
     /// The generate run's one time, so the tabs of a workbook agree on days left.
     let now: Date
     /// Shared by the copies of this struct that `sheetPlan`'s closures hold.
@@ -64,12 +67,14 @@ struct CoreDashboard: Sendable {
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil,
         optInKinds: Set<String> = [],
         includesPlatformAudit: Bool = false,
+        protectOnly: Bool = false,
         now: Date = Date()
     ) {
         self.now = now
         self.onLine = onLine
         self.optInKinds = optInKinds
         self.includesPlatformAudit = includesPlatformAudit
+        self.protectOnly = protectOnly
         self.config = config
         self.dataDir = dataDir
         self.workbook = workbook
@@ -100,6 +105,7 @@ struct CoreDashboard: Sendable {
     /// range comment (e.g., "sheets 28–32"), and add a corresponding test in
     /// `SheetOrderTests.swift`.
     var sheetPlan: [(name: String, write: () throws -> Void)] {
+        if protectOnly { return [("Cover", writeCoverSheet)] + protectSheetPlan }
         let leading: [(name: String, write: () throws -> Void)] = [
             // --- Framing / exec-priority (sheets 1–8) ---
             ("Executive Summary", writeExecutiveSummary),
@@ -162,6 +168,8 @@ struct CoreDashboard: Sendable {
             (SheetID.deploymentHealth.rawValue, writeDeploymentHealth),
             // --- Management settings (last core tab; EA and Charts tabs follow) ---
             (SheetID.managementSettings.rawValue, writeManagementSettings),
+            // --- Action logs (opt-in; written only when switched on in Data Sources) ---
+            (SheetID.actionLogs.rawValue, writeActionLogs),
         ]
         // --- Protect (sheets 35–40, optional) ---
         return leading + protectSheetPlan + trailing
@@ -172,6 +180,13 @@ struct CoreDashboard: Sendable {
         "Protect Overview", "Protect Alerts", "Protect Computers",
         "Protect Plans", "Protect Settings", "Protect Threat Overview",
     ]
+
+    /// What a confirmed Protect-only workbook holds, in tab order.
+    static let protectOnlySheetIDs: [SheetID] = [
+        .cover, .protectOverview, .protectAlerts, .protectComputers, .protectPlans,
+        .protectSettings, .protectThreatOverview,
+    ]
+    static var protectOnlySheetNames: [String] { protectOnlySheetIDs.map(\.rawValue) }
 
     var protectSheetPlan: [(name: String, write: () throws -> Void)] {
         [
@@ -3768,8 +3783,8 @@ struct CoreDashboard: Sendable {
             ("Run ID", provenance?.runID ?? "—"),
             ("Tenant URL", provenance?.jamfTenantURL ?? "—"),
             ("Operator", provenance?.operatorUserHost ?? "—"),
-            ("Enrolled Devices", "see Fleet Overview sheet"),
         ]
+        if !protectOnly { metadataRows.append(("Enrolled Devices", "see Fleet Overview sheet")) }
         if let note = scopeNoteText { metadataRows.append(("Unmanaged Devices", note)) }
         ws.write("Field", row: row, col: 0, format: .header)
         ws.write("Value", row: row, col: 1, format: .header)
@@ -3888,6 +3903,9 @@ struct CoreDashboard: Sendable {
             "Management Settings": "The server's SSO, check-in, re-enrollment and log "
                 + "retention settings as Jamf Pro reports them, with when each group last "
                 + "changed, and its restricted-software record count; not judged.",
+            "Action Logs": "How many mass actions (delete, wipe, lock, unmanage) Jamf Pro "
+                + "logged in the last 30 days, by type and status, with waiting actions of "
+                + "any age; counts only, no names. Off until switched on in Data Sources.",
             "Compliance Trend": "Historical band counts per snapshot date for the "
                 + "primary configured baseline.",
             "Fleet Drift": "Macs that joined or left, changed macOS, or became or stopped being "
@@ -4233,46 +4251,132 @@ struct CoreDashboard: Sendable {
         return FileManager.snapshotDate(of: url, now: now)
     }
 
-    /// The newest file of `names` is there but a read refused it. A sheet fed by a scan says so
-    /// rather than leaving the tab out, which reads as a scan nobody collected.
+    /// The newest file of `names` is there but a read refused it, or a kind folder of `names` is
+    /// a link, a plain file or cannot be listed (the picker then picks nothing). A sheet fed by a
+    /// scan says so rather than leaving the tab out, which reads as a scan nobody collected.
     func newestSnapshotUnreadable(names: [String]) -> Bool {
         // The file this run picked, not a fresh listing: a newer file landing since would hide
         // the one that failed.
-        guard let url = snapshotData.urls.withLock({ $0[names] }) else { return false }
+        guard let url = snapshotData.urls.withLock({ $0[names] }) else {
+            return names.contains {
+                FileManager.isUnreadableSnapshotFolder(
+                    dataDir.appendingPathComponent($0, isDirectory: true))
+            }
+        }
         return snapshotData.failed.withLock { $0.contains(url) }
+    }
+
+    /// The day of the file this run read for `names` (its memoized pick); nil when it read none,
+    /// or its read failed, so a caller that hands the rows on never dates them by a file it did
+    /// not read.
+    func newestSnapshotDay(names: [String]) -> Date? {
+        guard let url = snapshotData.urls.withLock({ $0[names] }),
+              !snapshotData.failed.withLock({ $0.contains(url) }) else { return nil }
+        return FileManager.snapshotDate(of: url, now: now)
+    }
+
+    /// The newest computers snapshot was read and does not give a list of Macs: it holds `null`,
+    /// is cut off, is not JSON, is an object with no `results`, or has entries that are not
+    /// records. A damaged file whichever tabs the template holds: the scope, the dates, the score
+    /// and the change counts read it as well, and each goes unknown without a line of its own.
+    /// The failure the run reports for it, so the run is partial and the log says so. Nil when
+    /// the list reads (`[]` is no Macs), when there is no file, when a read refused the file
+    /// (past the size limit, a link, a folder: a refusal has its own record and the run stays
+    /// as it is), and when `failures` already carries the same failure, as the Device Security
+    /// State tab's does.
+    ///
+    /// The file is read whole through the logged reader, once per run: a tab that read it shares
+    /// its bytes and its parse, and only a parse tells a cut-off file from a list.
+    func damagedComputersFailure(alreadyNamed failures: [SheetFailure]) -> SheetFailure? {
+        // A Protect-only workbook has no tab that reads the computers list; a leftover one is not
+        // this run's data.
+        guard !protectOnly else { return nil }
+        guard let error = computersListError() else { return nil }
+        guard !failures.contains(where: { $0.error == SheetRegistry.failureText(error) })
+        else { return nil }
+        var failure = SheetRegistry.failure(sheet: "Computers snapshot", error: error)
+        failure.plain = error.englishDescription
+        return failure
+    }
+
+    private func computersListError() -> (any Error)? {
+        let names = Self.computersKinds
+        let unread = SnapshotUnreadableError(names: names)
+        do {
+            let object = try loadLatestJSON(names: names)
+            return ReportEngine.snapshotRows(object: object, kinds: names) == nil ? unread : nil
+        } catch let error as SnapshotHoldsNullError {
+            return error
+        } catch CoreDashboardError.noCachedData {
+            // No file is not damage, and a refusal (past the size limit, a link, a folder) has its
+            // own record in the log and the report: the run stays as it is for those.
+            return nil
+        } catch {
+            return unread
+        }
     }
 
     /// Every JSON file under `dataDir` that could be the snapshot of one of `names`: the
     /// kind's own directory, and flat `<name>_*.json` files beside it. The one listing the
     /// workbook, the HTML report and the daily summary choose a snapshot from.
     static func snapshotCandidates(names: [String], dataDir: URL) -> [URL] {
+        snapshotListing(names: names, dataDir: dataDir).candidates
+    }
+
+    /// `snapshotCandidates`, and the spellings whose folder is there and cannot be used: a link,
+    /// a plain file, or one that cannot be listed. A folder that is not there is not one.
+    private static func snapshotListing(
+        names: [String], dataDir: URL
+    ) -> (candidates: [URL], unusable: [String]) {
         var candidates: [URL] = []
+        var unusable: [String] = []
         let fm = FileManager.default
         // The data folder is listed once, not once per spelling.
         let flat = fm.fileExists(atPath: dataDir.path)
             ? (try? fm.contentsOfDirectory(
                 at: dataDir,
                 includingPropertiesForKeys: [.contentModificationDateKey],
-                options: [.skipsHiddenFiles]))?.filter { $0.pathExtension == "json" } ?? []
+                options: [.skipsHiddenFiles]))?
+            .filter { $0.pathExtension.lowercased() == "json" } ?? []
             : []
         for name in names {
             let subdir = dataDir.appendingPathComponent(name, isDirectory: true)
             if let files = FileManager.snapshotFolderEntries(in: subdir) {
-                candidates.append(contentsOf: files.filter { $0.pathExtension == "json" })
+                candidates.append(
+                    contentsOf: files.filter { $0.pathExtension.lowercased() == "json" })
+            } else if FileManager.kindFolderProblem(subdir) != nil {
+                unusable.append(name)
             }
             candidates.append(contentsOf: flat.filter { $0.lastPathComponent.hasPrefix(name + "_") })
         }
         // `computers_list_<stamp>.json` carries the prefix of `computers_` and of `computers_list_`.
         var seen = Set<URL>()
-        return candidates.filter { seen.insert($0).inserted }
+        return (candidates.filter { seen.insert($0).inserted }, unusable)
     }
 
     /// The newest snapshot of `names` by the one ordering rule (filename stamp first, manifest
     /// and sync-conflict copies excluded), across every spelling and both layouts. An empty
     /// newest file is the answer: no reader skips it for an older one, so the workbook, the HTML
     /// report and the daily summary never read two different days of one report.
+    ///
+    /// A kind folder that is a link, a plain file or cannot be listed hides its files: nothing
+    /// else stands in for it, neither an older flat file nor another spelling's file. The pick is
+    /// nil and the kind is refused by name, so a section says it was not read, not that nothing
+    /// was collected.
     static func newestSnapshot(names: [String], dataDir: URL) -> URL? {
-        FileManager.newestSnapshot(among: snapshotCandidates(names: names, dataDir: dataDir))
+        let listing = snapshotListing(names: names, dataDir: dataDir)
+        for name in listing.unusable {
+            let isNew = BoundedFile.noteOtherRefusal(
+                kind: name, reason: "its folder is a link, a plain file or cannot be listed")
+            if isNew {
+                AppLogger.event(
+                    .collect, .error,
+                    "\(name): the snapshot folder is a link, a plain file or cannot be listed, "
+                        + "so no snapshot of it is read")
+            }
+        }
+        guard listing.unusable.isEmpty else { return nil }
+        return FileManager.newestSnapshot(among: listing.candidates)
     }
 
     /// The newest `device-compliance` snapshot, whichever spelling it is saved under.
@@ -4312,7 +4416,15 @@ struct CoreDashboard: Sendable {
     /// a sheet that does not catch it fails the sheet and the run is partial, as for any file that
     /// does not parse.
     private static func parseSnapshot(_ data: Data, kinds: [String]) throws -> Any {
-        let object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
+        let object: Any
+        do {
+            object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
+        } catch {
+            // The parser's own message tells an admin nothing; the run reports the Mac list in the
+            // same words (`damagedComputersFailure`), so a tab and the run name one file once.
+            guard kinds.contains(where: Self.computersKinds.contains) else { throw error }
+            throw SnapshotUnreadableError(names: kinds)
+        }
         guard object is NSNull else { return object }
         guard !kinds.contains(where: ReportEngine.emptyIsNeverNullKinds.contains) else {
             throw SnapshotHoldsNullError(names: kinds)
@@ -4615,6 +4727,15 @@ struct SnapshotHoldsNullError: Error, LocalizedError {
     let names: [String]
     var errorDescription: String? {
         "The newest \(names.first ?? "?") snapshot holds null instead of a list"
+    }
+}
+
+/// The newest snapshot of the Mac list was read and does not give a list: cut off, not JSON, or
+/// not a list of records. A failure to say, as `SnapshotHoldsNullError` is, not `SheetSkippable`.
+struct SnapshotUnreadableError: Error, LocalizedError {
+    let names: [String]
+    var errorDescription: String? {
+        "The newest \(names.first ?? "?") snapshot could not be read as a list"
     }
 }
 

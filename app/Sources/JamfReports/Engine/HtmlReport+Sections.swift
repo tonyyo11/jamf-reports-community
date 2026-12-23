@@ -655,7 +655,7 @@ extension HtmlReport {
     func buildBuildingBreakdown(computersInventory: [[String: Any]]) -> HtmlBlock {
         buildGroupBreakdown(
             computersInventory: computersInventory, sectionID: "building-breakdown",
-            title: "Buildings", value: inventoryBuilding)
+            title: "Buildings", kind: "buildings", value: inventoryBuilding)
     }
 
     // MARK: - departmentBreakdown
@@ -664,15 +664,17 @@ extension HtmlReport {
     func buildDepartmentBreakdown(computersInventory: [[String: Any]]) -> HtmlBlock {
         buildGroupBreakdown(
             computersInventory: computersInventory, sectionID: "department-breakdown",
-            title: "Departments", value: inventoryDepartment)
+            title: "Departments", kind: "departments", value: inventoryDepartment)
     }
 
     /// Shared bars for building / department, largest first. Omitted when no Mac is assigned
-    /// to any: a single "(unassigned)" bar says nothing.
+    /// to any: a single "(unassigned)" bar says nothing. Rows that name none because the `kind`
+    /// list that names them was refused say it was not read, not that every Mac is unassigned.
     private func buildGroupBreakdown(
         computersInventory: [[String: Any]],
         sectionID: String,
         title: String,
+        kind: String,
         value: ([String: Any]) -> String
     ) -> HtmlBlock {
         guard !computersInventory.isEmpty else {
@@ -685,7 +687,7 @@ extension HtmlReport {
             counts[name == "—" || name.isEmpty ? "(unassigned)" : name, default: 0] += 1
         }
         guard counts.keys.contains(where: { $0 != "(unassigned)" }) else {
-            return .omitted("every Mac is unassigned")
+            return .omitted(Self.omission("every Mac is unassigned", refused: [kind]))
         }
         let sorted = counts
             .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
@@ -890,26 +892,13 @@ extension HtmlReport {
     // MARK: - Protect helpers
 
     /// Load JSON for a Protect kind (e.g. `protect-alerts`) from `dataDir`.
-    /// Same algorithm as `loadJSON(kind:)`, parameterized for test callers. Empty when there is no
-    /// snapshot; nil when the newest file is there but cannot be read or parsed.
+    /// The shared picker's pick, parameterized for test callers. Empty when there is no
+    /// snapshot; nil when the newest file is there but cannot be read or parsed, and when its
+    /// kind folder is a link, a plain file or cannot be listed (the picker records that).
     private func loadProtectJSON(kind: String, dataDir: URL) -> [[String: Any]]? {
-        let fm = FileManager.default
-        let subdir = dataDir.appendingPathComponent(kind, isDirectory: true)
-        var candidates: [URL] = []
-        if let files = FileManager.snapshotFolderEntries(in: subdir) {
-            candidates = files.filter { $0.pathExtension == "json" }
+        guard let newest = CoreDashboard.newestSnapshot(names: [kind], dataDir: dataDir) else {
+            return BoundedFile.refusalSentence(forAnyOf: [kind]) == nil ? [] : nil
         }
-        if let files = try? fm.contentsOfDirectory(
-            at: dataDir,
-            includingPropertiesForKeys: [.contentModificationDateKey],
-            options: [.skipsHiddenFiles]
-        ) {
-            candidates += files.filter {
-                $0.pathExtension == "json" && $0.lastPathComponent.hasPrefix(kind + "_")
-            }
-        }
-        // Shared rule (filename stamp, manifest + conflict copies excluded).
-        guard let newest = FileManager.newestSnapshot(among: candidates) else { return [] }
         guard let data = BoundedFile.readNewestSnapshotLogged(
             newest, kind: [kind], inside: dataDir) else { return nil }
         guard let result = (try? JSONSerialization.jsonObject(
@@ -986,9 +975,12 @@ extension HtmlReport {
             ("Unused Packages",    "unused-packages",     unusedPackages,   hasPackageDetail),
             ("Unused Scripts",     "unused-scripts",      unusedScripts,    hasScriptDetail),
         ]
+        // "Nothing to clean up" counts the packages and scripts lists; a refused one was not counted.
         guard categories.contains(where: { $0.3 && !$0.2.isEmpty }) else {
-            return .omitted("nothing to clean up: no disabled or unscoped policies, unscoped "
-                + "profiles, or unused packages or scripts")
+            return .omitted(Self.omission(
+                "nothing to clean up: no disabled or unscoped policies, unscoped "
+                    + "profiles, or unused packages or scripts",
+                refused: ["packages", "scripts"]))
         }
 
         let tabs = categories.enumerated().map { idx, tuple -> String in
@@ -1273,8 +1265,10 @@ extension HtmlReport {
         var skipped = 0
         var undecoded = 0
         var snapshots: [SummarySnapshot] = []
+        let newest = FileManager.newestSnapshot(among: candidates)
         for url in candidates {
-            guard let data = BoundedFile.readLogged(url, inside: summariesRoot),
+            guard let data = BoundedFile.readLogged(
+                    url, inside: summariesRoot, record: url == newest),
                   let obj = try? JSONSerialization.jsonObject(with: data),
                   let dict = obj as? [String: Any],
                   let date = dict["date"] as? String

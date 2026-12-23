@@ -1189,11 +1189,14 @@ enum LaunchAgentService {
     }
 
     /// `launchctl <verb> <domain>/<uid>/<label>`, bounded at 30 s and drained like every other
-    /// child; nil when the bound fired, it could not launch, or in a test process (which never
-    /// runs launchctl unless it injects a call).
+    /// child; nil when the bound fired, it could not launch, or in a test process or an isolated
+    /// harness run (which never run launchctl unless a test injects a call): the call is
+    /// addressed by label, so a row's own home does not keep it off the Mac's launchd.
     static func launchctl(_ verb: String, _ label: String, domain: String = "gui") -> Int32? {
         #if DEBUG
-        if NSClassFromString("XCTestCase") != nil { return nil }
+        if NSClassFromString("XCTestCase") != nil || WorkspaceRootStore.isIsolatedTestRun() {
+            return nil
+        }
         #endif
         guard LaunchAgentWriter.isValidLabel(label) else { return nil }
         let result = JamfCLIInstaller.runProcessSync(

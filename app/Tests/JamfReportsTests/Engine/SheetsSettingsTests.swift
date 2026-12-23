@@ -116,6 +116,129 @@ final class SheetsSettingsTests: XCTestCase {
         }
     }
 
+    // MARK: - A Protect-only workspace
+
+    private static let protectOnly = "profiles:\n  protect: po\n"
+
+    /// A Protect-only workspace's snapshots: its Protect Overview, and a Jamf Pro overview left
+    /// from before it dropped Jamf Pro, which no tab may show.
+    private func protectOnlyData(in scratch: URL) throws -> URL {
+        let dataDir = try fixtureData(["overview"], in: scratch)
+        let folder = dataDir.appendingPathComponent("protect-overview", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(#"[{"resource":"Computers","section":"Endpoints","value":"1"}]"#.utf8)
+            .write(to: folder.appendingPathComponent("protect-overview.json"))
+        return dataDir
+    }
+
+    func testAConfirmedProtectOnlyWorkbookHoldsTheCoverAndTheProtectTabsOnly() async throws {
+        try await withScratch { scratch in
+            let lines = Lines()
+            let out = scratch.appendingPathComponent("out-\(UUID().uuidString)/report.xlsx")
+            try await ReportEngine(
+                config: try ConfigLoader.loadFromString(Self.protectOnly),
+                dataDir: try protectOnlyData(in: scratch), workspace: WorkspaceID("po"))
+                .generate(outputURL: out, locateJamfCLI: { nil }, onLine: { lines.add($0.text) })
+            let tabs = try XLSXReader.tabs(of: out)
+            XCTAssertEqual(tabs.map(\.name), ["Cover", "Protect Overview"])
+            let cover = try XCTUnwrap(tabs.first).rows.flatMap { $0 }.map(\.description)
+                .joined(separator: " ")
+            XCTAssertFalse(cover.contains("Enrolled Devices"), "no Fleet Overview to point to")
+            XCTAssertFalse(cover.contains("Fleet Overview"), "the manifest lists only real tabs")
+            XCTAssertTrue(cover.contains("Protect Overview"))
+            XCTAssertEqual(lines.all.filter { $0.contains("no writer") }, [])
+        }
+    }
+
+    /// A computers file that holds `null`, left in a workspace's data folder.
+    private func writeDamagedComputers(in dataDir: URL) throws {
+        let folder = dataDir.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("null".utf8).write(to: folder.appendingPathComponent("computers_20261201T060000.json"))
+    }
+
+    /// No tab of a Protect-only workbook reads the computers list, so a damaged one left from the
+    /// Jamf Pro days is not this run's failure and the run does not end partial.
+    func testADamagedLeftoverComputersFileDoesNotFailAProtectOnlyRun() async throws {
+        try await withScratch { scratch in
+            let dataDir = try protectOnlyData(in: scratch)
+            try writeDamagedComputers(in: dataDir)
+            let out = scratch.appendingPathComponent("out-\(UUID().uuidString)/report.xlsx")
+            let failures = try await ReportEngine(
+                config: try ConfigLoader.loadFromString(Self.protectOnly),
+                dataDir: dataDir, workspace: WorkspaceID("po"))
+                .generate(outputURL: out, locateJamfCLI: { nil })
+            XCTAssertEqual(failures.map(\.sheet), [])
+        }
+    }
+
+    /// The twin: the same file in a Jamf Pro workspace still ends the run partial, so the guard
+    /// cannot be widened past a confirmed Protect-only workspace. No Executive tab reads the
+    /// computers list, so only the run's own check can name the file.
+    func testTheSameDamagedComputersFileStillFailsAJamfProRun() async throws {
+        try await withScratch { scratch in
+            let dataDir = try fixtureData(["overview"], in: scratch)
+            try writeDamagedComputers(in: dataDir)
+            let out = scratch.appendingPathComponent("out-\(UUID().uuidString)/report.xlsx")
+            let failures = try await ReportEngine(
+                config: try ConfigLoader.loadFromString(""),
+                dataDir: dataDir, workspace: WorkspaceID("jp"))
+                .generate(outputURL: out, template: ExecutiveTemplate(), locateJamfCLI: { nil })
+            XCTAssertEqual(failures.map(\.sheet), ["Computers snapshot"])
+        }
+    }
+
+    /// The Mac pinned `profiles.protect: a` for this shared workspace; the file now says `po`, which
+    /// this Mac has not confirmed, so the workspace keeps the full workbook.
+    func testAnUnconfirmedProtectOnlyWorkspaceKeepsTheFullWorkbook() async throws {
+        try await withScratch { scratch in
+            let root = scratch.appendingPathComponent("ws-root", isDirectory: true)
+            let workspace = root.appendingPathComponent("po", isDirectory: true)
+            try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+            try "shared_workspace:\n  enabled: true\nprofiles:\n  protect: a\n".write(
+                to: workspace.appendingPathComponent("config.yaml"), atomically: true,
+                encoding: .utf8)
+            setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+            defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+            _ = SharedConfigPin.check(profile: "po", appSupport: AppSupport.directory())
+            let out = scratch.appendingPathComponent("out-\(UUID().uuidString)/report.xlsx")
+            try await ReportEngine(
+                config: try ConfigLoader.loadFromString(Self.protectOnly),
+                dataDir: try protectOnlyData(in: scratch), workspace: WorkspaceID("po"))
+                .generate(outputURL: out, locateJamfCLI: { nil })
+            XCTAssertTrue(try Self.tabs(of: out).contains("Fleet Overview"))
+        }
+    }
+
+    func testAProtectOnlyWorkbookHasNoChartsTab() async throws {
+        try await withScratch { scratch in
+            let dataDir = try chartData(in: scratch)
+            let config = try ConfigLoader.loadFromString(
+                Self.protectOnly + "charts: {enabled: true, save_png: false}\n")
+            let out = scratch.appendingPathComponent("out-\(UUID().uuidString)/report.xlsx")
+            try await ReportEngine(config: config, dataDir: dataDir, workspace: WorkspaceID("charts"))
+                .generate(outputURL: out, locateJamfCLI: { nil })
+            XCTAssertEqual(try Self.tabs(of: out), ["Cover"], "the summaries are Jamf Pro figures")
+        }
+    }
+
+    func testAnOnlyListNamingAJamfProTabIsIgnoredOnAProtectOnlyWorkbook() async throws {
+        try await withScratch { scratch in
+            let lines = Lines()
+            let out = scratch.appendingPathComponent("out-\(UUID().uuidString)/report.xlsx")
+            try await ReportEngine(
+                config: try ConfigLoader.loadFromString(
+                    Self.protectOnly + "sheets:\n  only: [Fleet Overview]\n"),
+                dataDir: try protectOnlyData(in: scratch), workspace: WorkspaceID("po"))
+                .generate(outputURL: out, locateJamfCLI: { nil }, onLine: { lines.add($0.text) })
+            XCTAssertEqual(try Self.tabs(of: out), ["Cover", "Protect Overview"])
+            XCTAssertEqual(lines.warnings, [
+                "[warn] sheets.only names no tab of this workbook (\"Fleet Overview\"), so the "
+                    + "app ignores it.",
+            ])
+        }
+    }
+
     // MARK: - The Charts tab
 
     func testAChartsTabTheListsDropIsNotRenderedUnlessItsPNGsAreSaved() async throws {
@@ -256,6 +379,7 @@ final class SheetsSettingsTests: XCTestCase {
         private let lock = NSLock()
         private var stored: [String] = []
         func add(_ line: String) { lock.lock(); stored.append(line); lock.unlock() }
+        var all: [String] { lock.lock(); defer { lock.unlock() }; return stored }
         var warnings: [String] {
             lock.lock(); defer { lock.unlock() }
             return stored.filter { $0.hasPrefix("[warn] sheets.") }
