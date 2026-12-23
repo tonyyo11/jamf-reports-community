@@ -438,7 +438,8 @@ struct ServerHealth: Sendable, Equatable {
         // A stamp planted far ahead dates nothing; an unstamped file takes its mtime. A zone-skewed
         // stamp is capped at now, as Protect does.
         let asOf = newest.flatMap { FileManager.snapshotDate(of: $0, now: now) }.map { min($0, now) }
-        if cause?.kind == .notConfiguredOnServer { return (.notConfigured, asOf) }
+        // Only a value that was read has a date: a file's name dates nothing else.
+        if cause?.kind == .notConfiguredOnServer { return (.notConfigured, nil) }
         if let url = newest {
             // No trusted date, so no way to say how old the value is: not read as current.
             guard asOf != nil else {
@@ -447,7 +448,7 @@ struct ServerHealth: Sendable, Equatable {
             }
             guard let data = BoundedFile.readNewestSnapshotLogged(
                 url, kind: [kind], inside: dataDir)
-            else { return (.unreadable, asOf) }
+            else { return (.unreadable, nil) }
             guard let object = try? JSONSerialization.jsonObject(
                       with: data, options: [.fragmentsAllowed]),
                   let state = decode(object, staleDate(
@@ -456,7 +457,7 @@ struct ServerHealth: Sendable, Equatable {
             else {
                 BoundedFile.noteOtherRefusal(
                     kind: kind, reason: BoundedFile.unexpectedShapeReason)
-                return (.unreadable, asOf)
+                return (.unreadable, nil)
             }
             AttentionLog.noteReadable([kind])
             return (state, asOf)

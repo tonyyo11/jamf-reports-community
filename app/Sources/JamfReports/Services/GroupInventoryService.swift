@@ -99,7 +99,9 @@ struct GroupInventoryService: Sendable {
 
         /// Freshness signal for `StaleDataBanner` consumers.
         var cacheSource: CacheSource {
-            CacheSource.from(snapshotDate: snapshotDate, kind: "classic-computer-groups")
+            CacheSource.from(
+                snapshotDate: snapshotDate, kind: "classic-computer-groups",
+                unread: !unreadableKinds.isEmpty)
         }
 
         /// True when at least one source decoded successfully (even to an empty array).
@@ -207,9 +209,16 @@ struct GroupInventoryService: Sendable {
         }
 
         // The filename stamp, not mtime, which a sync provider restamps on download.
-        let dated = [searchesURL, computerGroupsURL, mobileGroupsURL]
-            .compactMap { $0 }
-            .compactMap { url in savedDate(of: url).map { (url: url, date: $0) } }
+        // A file that did not read is in `damage` and dates nothing.
+        let dated: [(url: URL, date: Date)] = [
+            (searchesURL, "advanced-mobile-device-searches"),
+            (computerGroupsURL, "classic-computer-groups"),
+            (mobileGroupsURL, "classic-mobile-device-groups"),
+        ].compactMap { url, kind in
+            guard let url, let date = FileManager.dateOfData(
+                in: url, read: !damage.kinds.contains(kind)) else { return nil }
+            return (url, date)
+        }
         let newest = dated.max { $0.date < $1.date }
 
         let analysis = loadAnalysis(from: analysisURL)
@@ -225,7 +234,7 @@ struct GroupInventoryService: Sendable {
             computerDetails: details(
                 for: computerGroups, membership.computer, unusedIDs: analysis),
             mobileDetails: details(for: mobileGroups, membership.mobile, unusedIDs: nil),
-            analysisDate: analysis == nil ? nil : analysisURL.flatMap(savedDate(of:)),
+            analysisDate: FileManager.dateOfData(in: analysisURL, read: analysis != nil),
             unscopedPolicyCount: unscoped,
             loadError: damage.first.map { .damaged($0) },
             unreadableKinds: damage.kinds
@@ -250,10 +259,6 @@ struct GroupInventoryService: Sendable {
                 unused: unusedIDs.map { $0.contains(String(id)) })
         }
         return result
-    }
-
-    private static func savedDate(of url: URL) -> Date? {
-        FileManager.snapshotDate(of: url)
     }
 
     // MARK: - Private loaders

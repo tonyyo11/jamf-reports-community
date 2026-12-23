@@ -52,6 +52,12 @@ extension CacheSource {
         return from(snapshotDate: snapshotDate, withinHours: tier.staleAfter / 3600, now: now)
     }
 
+    /// Files that are there and none read give no date, and "never fetched" would be untrue of
+    /// them: the screen says what it could not read, so there is no banner.
+    static func from(snapshotDate: Date?, kind: String, unread: Bool) -> CacheSource {
+        snapshotDate == nil && unread ? .fresh : from(snapshotDate: snapshotDate, kind: kind)
+    }
+
     /// A screen fed by several sources: fresh when any is, else stale at the newest date,
     /// else never fetched.
     static func freshest(_ sources: [CacheSource]) -> CacheSource {

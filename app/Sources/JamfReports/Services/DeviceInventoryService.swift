@@ -68,12 +68,9 @@ enum DeviceInventoryService {
             }
             computersSource = computers.lastPathComponent
             sourceFiles.append(displayPath(computers, root: root))
-            let fileDate = FileManager.snapshotDate(of: computers)
             // A file that did not read dates neither its rows nor the inventory.
-            if computerRows != nil {
-                computersDate = fileDate
-                newestSourceDate = maxDate(newestSourceDate, fileDate)
-            }
+            computersDate = FileManager.dateOfData(in: computers, read: computerRows != nil)
+            newestSourceDate = maxDate(newestSourceDate, computersDate)
         } else if let why = unusableFolderReason(
             dataDir: config.jamfCLIDataDir, names: ["computers-list", "computers_list", "computers"]
         ) {
@@ -88,7 +85,7 @@ enum DeviceInventoryService {
             let before = warnings.count
             if let rows = jsonRows(from: compliance, root: root, warnings: &warnings) {
                 complianceRows = rows
-                complianceDate = FileManager.snapshotDate(of: compliance)
+                complianceDate = FileManager.dateOfData(in: compliance, read: true)
                 newestSourceDate = maxDate(newestSourceDate, complianceDate)
             } else {
                 unreadable["device-compliance"] = refusal(warnings, since: before)
@@ -115,7 +112,7 @@ enum DeviceInventoryService {
             let before = warnings.count
             if loadPatchFailures(patchFailures, root: root, into: &merger, warnings: &warnings) {
                 newestSourceDate = maxDate(
-                    newestSourceDate, FileManager.snapshotDate(of: patchFailures))
+                    newestSourceDate, FileManager.dateOfData(in: patchFailures, read: true))
             } else {
                 unreadable["patch-device-failures"] = refusal(warnings, since: before)
             }
@@ -754,7 +751,8 @@ private extension DeviceInventoryService {
         // An unreadable file has already added its warning; `patchTitles` has no reader that
         // could tell it from an empty one. It dates nothing.
         guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return [] }
-        newestSourceDate = maxDate(newestSourceDate, FileManager.snapshotDate(of: url))
+        newestSourceDate = maxDate(
+            newestSourceDate, FileManager.dateOfData(in: url, read: true))
         return rows.map { item in
             let total = intValue(item["total"]) ?? 0
             let latestCount = intValue(item["on_latest"]) ?? intValue(item["installed"]) ?? 0

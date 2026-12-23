@@ -8,7 +8,8 @@ enum SnapshotReadScanBaselines {
         "Engine/DeviceScanPasses.swift": 5,
         "Engine/EASheets.swift": 1,
         "Engine/HtmlReport+FleetScope.swift": 3,
-        "Engine/HtmlReport+Inputs.swift": 11,
+        // A deployment source is dated by the folder file its loader read; picks, reads nothing.
+        "Engine/HtmlReport+Inputs.swift": 12,
         "Engine/HtmlReport+Sections.swift": 1,
         "Engine/HtmlReport.swift": 4,
         "Engine/JamfCLIDecoder.swift": 5,

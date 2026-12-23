@@ -125,13 +125,16 @@ struct StaleDeviceService: Sendable {
         /// Why the computers snapshot could not be read, so a screen with no Macs says that and
         /// not that none were collected (`DeviceInventorySnapshot.computersUnreadable`).
         var notRead: String?
+        /// Some file of the inventory was there and did not read.
+        var filesUnread = false
 
         var undatedCount: Int { undatedDevices.count }
 
         /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind
         /// it reads (`CacheSource.from(snapshotDate:kind:)`).
         var cacheSource: CacheSource {
-            CacheSource.from(snapshotDate: dataCollectedDate, kind: "computers")
+            CacheSource.from(
+                snapshotDate: dataCollectedDate, kind: "computers", unread: filesUnread)
         }
 
         static let empty: Snapshot = {
@@ -174,6 +177,7 @@ struct StaleDeviceService: Sendable {
             keys: deviceSnapshot.keys
         )
         built.notRead = deviceSnapshot.computersUnreadable
+        built.filesUnread = !deviceSnapshot.unreadable.isEmpty
         return built
     }
 

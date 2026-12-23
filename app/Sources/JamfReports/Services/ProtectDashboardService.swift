@@ -60,7 +60,9 @@ struct ProtectDashboardService: Sendable {
         /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind
         /// it reads (`CacheSource.from(snapshotDate:kind:)`).
         var cacheSource: CacheSource {
-            CacheSource.from(snapshotDate: snapshotDate, kind: "protect-computers")
+            CacheSource.from(
+                snapshotDate: snapshotDate, kind: "protect-computers",
+                unread: !unreadableKinds.isEmpty)
         }
 
         /// Empty state for when no protect data exists.
@@ -183,8 +185,8 @@ struct ProtectDashboardService: Sendable {
     /// The four reads folded into one `Snapshot`: the one place a case becomes `isDetected`,
     /// `unreadableKinds` and rows. A readable empty file is "detected" so the view renders its
     /// sections instead of the empty state; a kind that did not read has no rows and is named in
-    /// `unreadableKinds`, in the kinds' order. The dates come from the files picked, read or not,
-    /// so a damaged file still dates its kind.
+    /// `unreadableKinds`, in the kinds' order. `sourceDates` come from the files picked, read or
+    /// not, so a damaged file still dates its kind; the page's date comes from one that read.
     private static func assemble(
         overview: (file: URL?, read: SnapshotRead<[ProtectOverviewItem]>),
         alerts: (file: URL?, read: SnapshotRead<[ProtectAlertRow]>),
@@ -218,9 +220,10 @@ struct ProtectDashboardService: Sendable {
 
         // Find the newest source file across all loaded data, by the date its name carries: a
         // sync re-stamp moves a file's modified time, not the collect it holds.
-        let files = picked.compactMap(\.file)
+        // Only a file that was read dates the page; `sourceDates` below describes every file.
+        let files = picked.filter { !unreadable.contains($0.kind.name) }.compactMap(\.file)
         let sourceFile = files.max { FileManager.isOlderSnapshot($0, than: $1) }
-        let snapshotDate = sourceFile.flatMap { FileManager.snapshotDate(of: $0) }
+        let snapshotDate = FileManager.dateOfData(in: sourceFile, read: true)
 
         // Compute aggregates
         let (high, medium, low, informational) = alertSeverityCounts(alertRows)
