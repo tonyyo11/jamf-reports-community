@@ -635,6 +635,13 @@ final class OnboardingFlow {
 
     // MARK: - Registration (Protect on the Pro path, School on the School path)
 
+    /// The login name the connect sheet starts with: a Protect-only workspace's own name, the
+    /// only one it runs on.
+    nonisolated static func suggestedProtectLogin(for workspace: String) -> String {
+        ProfilesConfigWriter.protectLoginRefusal("protect", workspace: workspace) == nil
+            ? "protect" : workspace
+    }
+
     func registerProtectProfile() async {
         protectConnected = false
         protectConnectionError = nil
@@ -643,6 +650,12 @@ final class OnboardingFlow {
         let name = protectProfileName.trimmed
         guard ProfileService.isValid(name) else {
             protectConnectionError = FlowError.invalidProfile.localizedDescription
+            return
+        }
+        // Before jamf-cli saves a login this workspace could not run on.
+        if let refused = ProfilesConfigWriter.protectLoginRefusal(
+            name, workspace: profileName.trimmed) {
+            protectConnectionError = refused.localizedDescription
             return
         }
         guard let binary = binaryLocator() else {

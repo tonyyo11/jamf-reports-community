@@ -69,6 +69,75 @@ final class ProfilesConfigWriterTests: XCTestCase {
         XCTAssertTrue(text.contains("# team note"), "comment outside the block kept")
     }
 
+    // MARK: The only login
+
+    private var protectOnly: String { "profiles:\n  protect: \(ws)\n" }
+
+    /// Remove and Disconnect on a Protect-only workspace would leave a block nothing runs on.
+    func testTheOnlyLoginIsNotCleared() throws {
+        try write(protectOnly)
+        for clear in [
+            { try self.save(.protect, nil) },
+            { _ = try ProtectConnection.disconnect(workspace: self.ws, appSupport: self.support) },
+        ] {
+            XCTAssertThrowsError(try clear()) {
+                XCTAssertEqual(
+                    $0 as? ProfilesConfigWriter.WriteError, .onlyLogin(offersTrash: true))
+            }
+            XCTAssertEqual(try readBack(), protectOnly, "the file is as it was")
+        }
+    }
+
+    /// In a shared folder the Trash takes the workspace from every Mac, so it is not suggested.
+    func testTheRefusalSuggestsTheTrashOnlyForAFolderOnThisMacAlone() throws {
+        try write(protectOnly + "shared_workspace:\n  enabled: true\n")
+        XCTAssertThrowsError(try save(.protect, nil)) {
+            XCTAssertEqual($0 as? ProfilesConfigWriter.WriteError, .onlyLogin(offersTrash: false))
+        }
+        let local = ProfilesConfigWriter.WriteError.onlyLogin(offersTrash: true)
+        let shared = ProfilesConfigWriter.WriteError.onlyLogin(offersTrash: false)
+        XCTAssertTrue(local.localizedDescription.contains("Trash"))
+        XCTAssertFalse(shared.localizedDescription.contains("Trash"))
+        for text in [local, shared].map(\.localizedDescription) {
+            XCTAssertTrue(text.contains("exclude the workspace in Automation"), text)
+        }
+    }
+
+    /// Reconnecting under another name makes a block that names another login, which nothing runs.
+    func testAProtectOnlyWorkspaceTakesNoOtherLogin() throws {
+        try write(protectOnly)
+        XCTAssertThrowsError(try OnboardingFlow.writeProtectConfig(
+            profileSlug: ws, protectProfileName: "protect", appSupport: support)) {
+            XCTAssertEqual(
+                $0 as? ProfilesConfigWriter.WriteError,
+                .otherLoginCannotRun(name: "protect", workspace: ws))
+        }
+        XCTAssertEqual(try readBack(), protectOnly)
+        try save(.protect, ws)
+        XCTAssertNil(try environment().refusal(workspace: ws), "its own name is taken")
+        try save(.platform, "\(ws)-API")
+        XCTAssertEqual(try environment().platform, "\(ws)-API", "another slot is not its login")
+    }
+
+    /// A block that already runs nothing is not refused: the change may be the one that fixes it.
+    func testABlockThatRunsNothingCanBeRepaired() throws {
+        for broken in ["profiles: {}\n", "profiles:\n  protect: other\n"] {
+            try write(broken)
+            XCTAssertNotNil(try environment().refusal(workspace: ws), broken)
+            try save(.protect, ws)
+            XCTAssertNil(try environment().refusal(workspace: ws), broken)
+        }
+    }
+
+    /// The connect sheet starts with a name the workspace can run on.
+    func testTheConnectSheetSuggestsTheWorkspacesOwnNameWhenOnlyThatRuns() throws {
+        XCTAssertEqual(OnboardingFlow.suggestedProtectLogin(for: ws), "protect", "no config.yaml")
+        try write("jamf_cli:\n  data_dir: jamf-cli-data\n")
+        XCTAssertEqual(OnboardingFlow.suggestedProtectLogin(for: ws), "protect")
+        try write(protectOnly)
+        XCTAssertEqual(OnboardingFlow.suggestedProtectLogin(for: ws), ws)
+    }
+
     func testClearingASlotRemovesOnlyThatSlot() throws {
         try write("profiles:\n  jamf_pro: \(ws)\n  protect: \(ws)-Protect\n"
             + "  platform: \(ws)-API\n")

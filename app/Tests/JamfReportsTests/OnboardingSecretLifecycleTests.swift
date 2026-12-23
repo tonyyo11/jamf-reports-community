@@ -92,6 +92,26 @@ final class OnboardingSecretLifecycleTests: XCTestCase {
         XCTAssertEqual(calls(), 0, "no secret reached a binary")
     }
 
+    /// Refused before jamf-cli saves the login, not after, when the config write would refuse it.
+    func test_aLoginAProtectOnlyWorkspaceCannotRunOnNeverReachesTheBinary() async throws {
+        setenv("JRC_TEST_WORKSPACES_ROOT", scratch.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        let folder = scratch.appendingPathComponent("only-protect", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "profiles:\n  protect: only-protect\n".write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let flow = makeFlow(binary: try stub())
+        fillProtect(flow)
+        flow.profileName = "only-protect"
+        await flow.registerProtectProfile()
+        XCTAssertEqual(
+            flow.protectConnectionError,
+            ProfilesConfigWriter.WriteError.otherLoginCannotRun(
+                name: "prot-lifecycle", workspace: "only-protect").localizedDescription)
+        XCTAssertEqual(flow.protectClientSecret, Data("protect-secret".utf8))
+        XCTAssertEqual(calls(), 0)
+    }
+
     func test_aMissingBinaryKeepsTheTypedSecret() async {
         let flow = makeFlow(binary: nil)
         fillProtect(flow)

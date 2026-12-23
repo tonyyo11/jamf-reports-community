@@ -172878,6 +172878,46 @@
         }
       }
     },
+    "This is the only login this workspace has, so nothing could run without it. To stop collecting, exclude the workspace in Automation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dies ist das einzige Login dieses Arbeitsbereichs, ohne das nichts laufen könnte. Um das Erfassen zu beenden, schließen Sie den Arbeitsbereich in der Automatisierung aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es el único inicio de sesión de este espacio de trabajo, así que sin él no se podría ejecutar nada. Para dejar de recopilar, excluya el espacio de trabajo en Automatización."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est la seule connexion de cet espace de travail : sans elle, rien ne pourrait s’exécuter. Pour arrêter la collecte, excluez l’espace de travail dans Automatisation."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È l’unico login di questo spazio di lavoro: senza, non potrebbe essere eseguito nulla. Per interrompere la raccolta, escludere lo spazio di lavoro in Automazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これはこのワークスペースの唯一のログインのため、これがないと何も実行できません。収集を止めるには、“自動化”でこのワークスペースを除外してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este é o único login deste espaço de trabalho; sem ele, nada poderia ser executado. Para parar a coleta, exclua o espaço de trabalho da automação em Automação."
+          }
+        }
+      }
+    },
     "This list shows %lld from the device inventory." : {
       "localizations" : {
         "de" : {
@@ -174210,6 +174250,46 @@
         }
       }
     },
+    "This workspace has only Jamf Protect, so it runs only on the login with its own name, %@. Connect it under that name, or add %@ as a workspace of its own." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Arbeitsbereich hat nur Jamf Protect und läuft daher nur mit dem Login, das seinen eigenen Namen trägt: %1$@. Verbinden Sie es unter diesem Namen, oder fügen Sie %2$@ als eigenen Arbeitsbereich hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espacio de trabajo solo tiene Jamf Protect, así que solo funciona con el inicio de sesión que lleva su propio nombre: %1$@. Conéctelo con ese nombre o añada %2$@ como espacio de trabajo propio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet espace de travail n’a que Jamf Protect ; il ne fonctionne donc qu’avec la connexion qui porte son propre nom, %1$@. Connectez-la sous ce nom, ou ajoutez %2$@ comme espace de travail à part entière."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo spazio di lavoro ha solo Jamf Protect, quindi funziona solo con il login che porta il suo stesso nome, %1$@. Collegarlo con quel nome oppure aggiungere %2$@ come spazio di lavoro a sé."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースにはJamf Protectしかないため、ワークスペースと同じ名前のログイン（%1$@）でのみ実行できます。その名前で接続するか、%2$@を専用のワークスペースとして追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espaço de trabalho tem só o Jamf Protect e, por isso, funciona apenas com o login que tem o próprio nome dele, %1$@. Conecte-o com esse nome ou adicione %2$@ como um espaço de trabalho próprio."
+          }
+        }
+      }
+    },
     "This workspace is %@. %@ %@" : {
       "localizations" : {
         "de" : {
@@ -175060,6 +175140,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Até"
+          }
+        }
+      }
+    },
+    "To remove the workspace, move its folder to the Trash in Finder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um den Arbeitsbereich zu entfernen, legen Sie seinen Ordner im Finder in den Papierkorb."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para eliminar el espacio de trabajo, mueva su carpeta a la Papelera en el Finder."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour supprimer l’espace de travail, placez son dossier dans la Corbeille depuis le Finder."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per rimuovere lo spazio di lavoro, spostare la sua cartella nel Cestino dal Finder."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースを削除するには、Finderでそのフォルダをゴミ箱に入れてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para remover o espaço de trabalho, mova a pasta dele para o Lixo no Finder."
           }
         }
       }

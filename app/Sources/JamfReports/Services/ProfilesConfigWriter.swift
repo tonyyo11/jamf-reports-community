@@ -18,6 +18,12 @@ enum ProfilesConfigWriter {
         /// jamf-cli could not say what the workspace's own login is, so a first write would have
         /// to guess the block's Platform slot.
         case workspaceAuthUnknown(String)
+        /// Clearing the slot would leave the workspace with no login to run on. `offersTrash` is
+        /// true only for a folder known to be on this Mac alone: in a shared one the Trash takes
+        /// it from every Mac.
+        case onlyLogin(offersTrash: Bool)
+        /// A Protect-only workspace runs only on the login that has its own name.
+        case otherLoginCannotRun(name: String, workspace: String)
 
         var errorDescription: String? {
             switch self {
@@ -33,6 +39,20 @@ enum ProfilesConfigWriter {
                 L("""
                     jamf-cli could not read the profile \(name), so the profiles block was not \
                     written. Check the profile in jamf-cli, then try again.
+                    """)
+            case .onlyLogin(let offersTrash):
+                [L("""
+                    This is the only login this workspace has, so nothing could run without it. \
+                    To stop collecting, exclude the workspace in Automation.
+                    """),
+                 offersTrash
+                    ? L("To remove the workspace, move its folder to the Trash in Finder.") : nil,
+                ].compactMap { $0 }.joined(separator: " ")
+            case .otherLoginCannotRun(let name, let workspace):
+                L("""
+                    This workspace has only Jamf Protect, so it runs only on the login with its \
+                    own name, \(workspace). Connect it under that name, or add \(name) as a \
+                    workspace of its own.
                     """)
             }
         }
@@ -162,6 +182,41 @@ enum ProfilesConfigWriter {
         return root["profiles"] is [String: Any]
     }
 
+    /// Why setting (`name`) or clearing (nil) `slot` is refused: the block could run before the
+    /// change and could not after it (`EnvironmentProfiles.refusal`). A block that already runs
+    /// nothing is never refused, so the change that repairs one goes through.
+    static func refusal(
+        of slot: Slot, to name: String?, in environment: EnvironmentProfiles,
+        workspace: String, offersTrash: () -> Bool
+    ) -> WriteError? {
+        guard slot == .protect, environment.refusal(workspace: workspace) == nil else { return nil }
+        var after = environment
+        after.source = .profilesBlock
+        after.protect = name
+        guard after.refusal(workspace: workspace) != nil else { return nil }
+        guard let name else { return .onlyLogin(offersTrash: offersTrash()) }
+        return .otherLoginCannotRun(name: name, workspace: workspace)
+    }
+
+    /// `refusal` for a login not saved yet, asked before its credentials go to jamf-cli. A
+    /// config.yaml that does not load is left to `save`, which says so.
+    static func protectLoginRefusal(_ name: String, workspace: String) -> WriteError? {
+        guard let url = ProfileService.workspaceURL(for: workspace)?
+            .appendingPathComponent("config.yaml"),
+            let config = try? ConfigLoader.loadIfPresent(from: url) else { return nil }
+        return refusal(
+            of: .protect, to: name,
+            in: EnvironmentProfiles.resolve(config: config, workspace: workspace, pinned: false),
+            workspace: workspace, offersTrash: { false })
+    }
+
+    /// Whether `workspace`'s folder is on this Mac alone. False when that cannot be told.
+    private static func isLocalOnly(_ workspace: String, config: ReportConfig?) -> Bool {
+        guard let folder = ProfileService.workspaceURL(for: workspace),
+              CloudStorage.isOnLocalVolume(folder) == true else { return false }
+        return config?.sharedWorkspace?.enabled != true && !CloudStorage.isSharedStorage(folder)
+    }
+
     @discardableResult
     static func save(
         _ slot: Slot, to name: String?, workspace profile: String,
@@ -184,6 +239,9 @@ enum ProfilesConfigWriter {
         // The file's own shape: the block it seeds says what config.yaml says, not what this
         // Mac's pin holds in its place.
         var derived = EnvironmentProfiles.resolve(config: config, workspace: profile, pinned: false)
+        if let refused = refusal(
+            of: slot, to: name, in: derived, workspace: profile,
+            offersTrash: { isLocalOnly(profile, config: config) }) { throw refused }
         let seeding = config?.profiles == nil
         if seeding, derived.protectWithoutProfile { throw WriteError.protectHasNoProfile }
         // A Platform write sets the slot itself, so what the workspace's own login is cannot change it.
