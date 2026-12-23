@@ -342,11 +342,9 @@ extension HtmlReport {
             // is picked or another spelling's older file stands in for it: unread, as the
             // workbook's `loadScan` says. A folder that is not there is no scan. A refused file
             // inside a real folder is picked below, so the read records its refusal.
-            if kinds.contains(where: { kind in
-                let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
-                return FileManager.snapshotFolderEntries(in: folder) == nil
-                    && FileManager.isUnreadableSnapshotFolder(folder)
-            }) { return refuse("its folder is a link, a plain file or cannot be listed") }
+            if CoreDashboard.hasUnusableSnapshotFolder(names: kinds, dataDir: dataDir) {
+                return refuse("its folder is a link, a plain file or cannot be listed")
+            }
             // The newest file of any spelling is the scan, the workbook's pick: an older
             // spelling's failure list is not today's when today's scan is a clean `[]`.
             guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir)

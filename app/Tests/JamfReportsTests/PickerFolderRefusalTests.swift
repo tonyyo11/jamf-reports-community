@@ -81,6 +81,34 @@ final class PickerFolderRefusalTests: XCTestCase {
         XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["update-failures"])
     }
 
+    /// A plain file named like another spelling of the kind hides no snapshot, so the spelling
+    /// that has a usable folder is still picked and nothing is left out. (A link or a folder
+    /// that cannot be listed could hide files: those still refuse the pick, above.)
+    func testAPlainFileUnderAnotherSpellingDoesNotRefuseTheUsableOne() throws {
+        try Data("x".utf8).write(to: data.appendingPathComponent("computers_list"))
+        let good = data.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: good, withIntermediateDirectories: true)
+        try Data("[]".utf8).write(to: good.appendingPathComponent("computers_20261219T080000.json"))
+        XCTAssertEqual(
+            CoreDashboard.newestSnapshot(names: CoreDashboard.computersKinds, dataDir: data)?
+                .lastPathComponent,
+            "computers_20261219T080000.json")
+        XCTAssertEqual(BoundedFile.allOtherRefusals, [], "data was read: nothing is left out")
+    }
+
+    /// The plain file stands for its own spelling only: an older flat file of that spelling is no
+    /// more current than the folder it cannot be written into, and with no other spelling in use
+    /// the kind is not read, never "never collected".
+    func testAPlainFileSpellingKeepsItsOwnOlderFlatFileOutAndAloneIsNotRead() throws {
+        try Data("x".utf8).write(to: data.appendingPathComponent("computers_list"))
+        try flat("computers_list", "20261201T080000")
+        XCTAssertNil(CoreDashboard.newestSnapshot(
+            names: CoreDashboard.computersKinds, dataDir: data))
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["computers-list"])
+        XCTAssertTrue(CoreDashboard.hasUnusableSnapshotFolder(
+            names: CoreDashboard.computersKinds, dataDir: data))
+    }
+
     /// A kind never collected into (no folder at all) is not a refusal, and the flat layout the
     /// picker has always offered still works.
     func testAMissingKindFolderIsNotARefusalAndTheFlatLayoutStillPicks() throws {

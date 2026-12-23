@@ -309,6 +309,15 @@ enum BoundedFile {
 
     private static let otherRefusals = Mutex<[String: OtherRefusal]>([:])
 
+    /// Spellings of a kind whose folder is a plain file that the picker skipped because another
+    /// spelling had a snapshot to read; named once per report, not once per pick.
+    private static let skippedFolders = Mutex<Set<String>>([])
+
+    /// True the first time `name` is skipped since `resetSizeRefusals`.
+    static func noteSkippedFolder(_ name: String) -> Bool {
+        skippedFolders.withLock { $0.insert(name).inserted }
+    }
+
     /// The fixed reasons for a file that read but is no list of rows, so a report, the workbook
     /// and the run log word one damaged file alike. `null` is damage only for a kind whose empty
     /// answer is `[]` (`ReportEngine.emptyIsNeverNullKinds`).
@@ -364,6 +373,7 @@ enum BoundedFile {
     static func resetSizeRefusals() {
         sizeRefusals.withLock { $0.removeAll() }
         otherRefusals.withLock { $0.removeAll() }
+        skippedFolders.withLock { $0.removeAll() }
     }
 
     /// `readLogged` for the newest snapshot of the kind `names` that a loader picked (a tab, or

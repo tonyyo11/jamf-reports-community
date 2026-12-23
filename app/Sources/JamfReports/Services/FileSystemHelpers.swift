@@ -74,10 +74,14 @@ extension FileManager {
     /// `isUnreadableSnapshotFolder` for the folder of each spelling of one kind under `dataDir`:
     /// the question a report asks before it says a kind was never collected. The freshness sweep
     /// does not ask it: a fresh collect does not repair a link where the folder should be.
+    /// A plain file beside a spelling that has a snapshot is skipped by the pick, as it is here.
     static func hasUnreadableSnapshotFolder(kinds: [String], in dataDir: URL) -> Bool {
-        kinds.contains {
+        let refused = kinds.filter {
             isUnreadableSnapshotFolder(dataDir.appendingPathComponent($0, isDirectory: true))
         }
+        guard !refused.isEmpty else { return false }
+        return !(refused.allSatisfy { isRegularFile(dataDir.appendingPathComponent($0)) }
+            && CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) != nil)
     }
 
     private static func unreadableSnapshotFolderReason(

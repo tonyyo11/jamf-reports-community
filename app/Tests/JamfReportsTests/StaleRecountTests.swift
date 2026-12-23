@@ -794,6 +794,17 @@ final class StaleRecountTests: XCTestCase {
         }
     }
 
+    /// A plain file named like another spelling of the computers kind beside a healthy `computers`
+    /// folder takes nothing from the day: its figures are measured, as before the file was there
+    /// (it had stopped every pick of the kind, and the alert rules on those figures with them).
+    func testAStrayPlainFileUnderAnotherComputersSpellingKeepsTheDaysFigures() throws {
+        let dir = try dataDir(computers: true)
+        try Data("x".utf8).write(to: dir.appendingPathComponent("computers_list"))
+        let written = try writtenWithLog(contactBasis, dataDir: dir)
+        XCTAssertNotNil(written.summary.staleCount)
+        XCTAssertTrue(written.lines.filter { $0.hasPrefix("[warn]") }.isEmpty, "\(written.lines)")
+    }
+
     /// `[]` is a computers snapshot of no Macs, so the day is measured and nothing is warned; a
     /// JSON object with no list in it is a file that holds no list, as `null` is.
     func testAnEmptyComputersListIsMeasuredAndAnObjectWithNoListIsNot() throws {
