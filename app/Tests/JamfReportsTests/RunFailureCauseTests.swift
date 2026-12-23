@@ -93,6 +93,57 @@ final class RunFailureCauseTests: XCTestCase {
             .folderRefused)
     }
 
+    /// A full disk is one cause wherever a run meets it: before a backup starts, or in a folder
+    /// or file it could not write.
+    func testAFullDiskIsTheSameCauseHoweverTheRunMetIt() {
+        let wrapped = CocoaError(
+            .fileWriteUnknown, userInfo: [NSUnderlyingErrorKey: POSIXError(.ENOSPC)])
+        let written: [any Error] = [
+            CocoaError(.fileWriteOutOfSpace), POSIXError(.ENOSPC), POSIXError(.EDQUOT), wrapped,
+        ]
+        for error in written {
+            XCTAssertEqual(CLIBridgeError.folderFailure(path: "/x", error), .diskFull, "\(error)")
+            XCTAssertEqual(RunFailureCause(error: error), .diskFull, "\(error)")
+        }
+        XCTAssertEqual(RunFailureCause(error: CLIBridgeError.diskFull), .diskFull)
+        XCTAssertEqual(
+            RunFailureCause(error: CLIBridgeError.notEnoughSpace(free: 1, need: 2)), .diskFull)
+    }
+
+    /// Permissions, a share that is gone, a read-only volume: the folder's own cause.
+    func testAFolderThatFailsForAnotherReasonIsNotAFullDisk() {
+        let others: [any Error] = [
+            CocoaError(.fileWriteNoPermission), CocoaError(.fileNoSuchFile),
+            CocoaError(.fileWriteVolumeReadOnly), POSIXError(.EACCES), POSIXError(.ENOENT),
+            POSIXError(.EROFS), POSIXError(.ENOTCONN),
+        ]
+        for error in others {
+            let failure = CLIBridgeError.folderFailure(path: "/x", error)
+            XCTAssertEqual(failure, .directoryOperationFailed(path: "/x"), "\(error)")
+            XCTAssertEqual(RunFailureCause(error: failure), .folderRefused, "\(error)")
+        }
+    }
+
+    /// Run History shows a run's log line and the cause's sentence together, and two failed runs
+    /// one above the other: neither kind of sentence names the other's reason.
+    func testTheFolderAndTheFullDiskSentencesDoNotNameEachOthersReason() {
+        for text in [
+            RunFailureCause.folderRefused.text(operation: "Last run"),
+            CLIBridgeError.directoryOperationFailed(path: "/x").englishDescription,
+        ] {
+            XCTAssertTrue(text.contains("permissions"), text)
+            XCTAssertFalse(text.contains("disk") || text.contains("space on"), text)
+        }
+        for text in [
+            RunFailureCause.diskFull.text(operation: "Last run"),
+            CLIBridgeError.diskFull.englishDescription,
+            CLIBridgeError.notEnoughSpace(free: 1, need: 2).englishDescription,
+        ] {
+            XCTAssertTrue(text.contains("Free up space"), text)
+            XCTAssertFalse(text.contains("folder") || text.contains("permission"), text)
+        }
+    }
+
     /// The folder sentence says a folder the run writes to was refused, so it fits only the
     /// path errors about a folder: a bad profile name has no word, and an unreadable config
     /// is the config's.
@@ -166,9 +217,8 @@ final class RunFailureCauseTests: XCTestCase {
         XCTAssertEqual(
             RunFailureCause.folderRefused.text(operation: "Last run"),
             "Last run failed: a folder or file the run uses was refused or could not be "
-                + "created or moved, for example because the disk is full. Check the "
-                + "workspace folder, the "
-                + "folders set in config.yaml and the free space on the disk.")
+                + "created or moved. Check the workspace folder and the folders set in "
+                + "config.yaml, and their permissions.")
     }
 
     /// The sentence is shared by a run a person started, which nothing runs again, and a

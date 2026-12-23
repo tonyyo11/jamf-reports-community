@@ -50,7 +50,7 @@ enum RunFailureCause: String, Sendable, CaseIterable {
         case ReportEngineError.reportFolderUnavailable, CLIBridgeError.workspaceMissing,
              CLIBridgeError.directoryOperationFailed:
             self = .folderRefused
-        case CLIBridgeError.notEnoughSpace:
+        case CLIBridgeError.notEnoughSpace, CLIBridgeError.diskFull:
             self = .diskFull
         case let error as WorkspacePaths.PathError:
             switch error {
@@ -60,6 +60,10 @@ enum RunFailureCause: String, Sendable, CaseIterable {
                  .symlinkedSubfolder: self = .folderRefused
             }
         default:
+            if CLIBridgeError.isDiskFull(error) {
+                self = .diskFull
+                return
+            }
             // An error that quotes jamf-cli's own text about a locked keychain.
             guard FailureCause.mentionsLockedKeychain(error.englishDescription) else { return nil }
             self = .keychainLocked
@@ -85,9 +89,9 @@ enum RunFailureCause: String, Sendable, CaseIterable {
         case .configUnreadable:
             L("\(operation) failed: config.yaml could not be loaded, so the run stopped. Config Doctor says why.")
         case .folderRefused:
-            L("\(operation) failed: a folder or file the run uses was refused or could not be created or moved, for example because the disk is full. Check the workspace folder, the folders set in config.yaml and the free space on the disk.")
+            L("\(operation) failed: a folder or file the run uses was refused or could not be created or moved. Check the workspace folder and the folders set in config.yaml, and their permissions.")
         case .diskFull:
-            L("\(operation) failed: there was not enough free space for a backup. Free up space, or remove older backups in Backups.")
+            L("\(operation) failed: there was not enough free space on the disk. Free up space, or remove older backups in Backups.")
         }
     }
 }

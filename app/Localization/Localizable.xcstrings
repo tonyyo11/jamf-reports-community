@@ -5469,42 +5469,42 @@
         }
       }
     },
-    "%@ failed: a folder or file the run uses was refused or could not be created or moved, for example because the disk is full. Check the workspace folder, the folders set in config.yaml and the free space on the disk." : {
+    "%@ failed: a folder or file the run uses was refused or could not be created or moved. Check the workspace folder and the folders set in config.yaml, and their permissions." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fehlgeschlagen: Ein Ordner oder eine Datei, die der Lauf verwendet, wurde abgelehnt oder konnte nicht angelegt oder verschoben werden, zum Beispiel weil der Datenträger voll ist. Prüfen Sie den Ordner des Arbeitsbereichs, die in config.yaml festgelegten Ordner und den freien Speicherplatz."
+            "value" : "%@ fehlgeschlagen: Ein Ordner oder eine Datei, die der Lauf verwendet, wurde abgelehnt oder konnte nicht angelegt oder verschoben werden. Prüfen Sie den Ordner des Arbeitsbereichs und die in config.yaml festgelegten Ordner sowie deren Berechtigungen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ha fallado: una carpeta o un archivo que usa la ejecución fue rechazado o no se pudo crear ni mover, por ejemplo porque el disco está lleno. Revise la carpeta del espacio de trabajo, las carpetas definidas en config.yaml y el espacio disponible en disco."
+            "value" : "%@ ha fallado: una carpeta o un archivo que usa la ejecución fue rechazado o no se pudo crear ni mover. Revise la carpeta del espacio de trabajo y las carpetas definidas en config.yaml, y sus permisos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec de %@ : un dossier ou un fichier utilisé par l’exécution a été refusé ou n’a pas pu être créé ou déplacé, par exemple parce que le disque est plein. Vérifiez le dossier de l’espace de travail, les dossiers définis dans config.yaml et l’espace disque disponible."
+            "value" : "Échec de %@ : un dossier ou un fichier utilisé par l’exécution a été refusé ou n’a pas pu être créé ou déplacé. Vérifiez le dossier de l’espace de travail et les dossiers définis dans config.yaml, ainsi que leurs autorisations."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non riuscito: una cartella o un file usato dall’esecuzione è stato rifiutato oppure non è stato possibile crearlo o spostarlo, ad esempio perché il disco è pieno. Controllare la cartella dello spazio di lavoro, le cartelle impostate in config.yaml e lo spazio disponibile su disco."
+            "value" : "%@ non riuscito: una cartella o un file usato dall’esecuzione è stato rifiutato oppure non è stato possibile crearlo o spostarlo. Controllare la cartella dello spazio di lavoro e le cartelle impostate in config.yaml, e le relative autorizzazioni."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は失敗: 実行が使用するフォルダまたはファイルが拒否されたか、たとえばディスクがいっぱいで作成または移動できませんでした。ワークスペースのフォルダ、config.yamlで設定したフォルダ、ディスクの空き容量を確認してください。"
+            "value" : "%@は失敗: 実行が使用するフォルダまたはファイルが拒否されたか、作成または移動できませんでした。ワークスペースのフォルダとconfig.yamlで設定したフォルダ、およびそれらの権限を確認してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ falhou: uma pasta ou um arquivo que a execução usa foi recusado ou não pôde ser criado ou movido, por exemplo porque o disco está cheio. Verifique a pasta do espaço de trabalho, as pastas definidas no config.yaml e o espaço livre em disco."
+            "value" : "%@ falhou: uma pasta ou um arquivo que a execução usa foi recusado ou não pôde ser criado ou movido. Verifique a pasta do espaço de trabalho e as pastas definidas no config.yaml, e as permissões delas."
           }
         }
       }
@@ -5709,42 +5709,42 @@
         }
       }
     },
-    "%@ failed: there was not enough free space for a backup. Free up space, or remove older backups in Backups." : {
+    "%@ failed: there was not enough free space on the disk. Free up space, or remove older backups in Backups." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fehlgeschlagen: Es war nicht genug freier Speicherplatz für ein Backup vorhanden. Geben Sie Speicherplatz frei oder entfernen Sie ältere Backups unter „Backups“."
+            "value" : "%@ fehlgeschlagen: Auf dem Datenträger war nicht genug freier Speicherplatz vorhanden. Geben Sie Speicherplatz frei oder entfernen Sie ältere Backups unter „Backups“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ha fallado: no había suficiente espacio libre para una copia de seguridad. Libere espacio o elimine copias antiguas en Copias de seguridad."
+            "value" : "%@ ha fallado: no había suficiente espacio libre en el disco. Libere espacio o elimine copias antiguas en Copias de seguridad."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec de %@ : l’espace libre était insuffisant pour une sauvegarde. Libérez de l’espace ou supprimez d’anciennes sauvegardes dans Sauvegardes."
+            "value" : "Échec de %@ : l’espace libre sur le disque était insuffisant. Libérez de l’espace ou supprimez d’anciennes sauvegardes dans Sauvegardes."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non riuscito: lo spazio libero non era sufficiente per un backup. Liberare spazio o rimuovere i backup meno recenti in Backup."
+            "value" : "%@ non riuscito: lo spazio libero su disco non era sufficiente. Liberare spazio o rimuovere i backup meno recenti in Backup."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は失敗: バックアップに必要な空き容量が足りませんでした。空き容量を増やすか、「バックアップ」で古いバックアップを削除してください。"
+            "value" : "%@は失敗: ディスクの空き容量が足りませんでした。空き容量を増やすか、「バックアップ」で古いバックアップを削除してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ falhou: não havia espaço livre suficiente para um backup. Libere espaço ou remova backups antigos em Backups."
+            "value" : "%@ falhou: não havia espaço livre suficiente no disco. Libere espaço ou remova backups antigos em Backups."
           }
         }
       }
@@ -35760,42 +35760,42 @@
         }
       }
     },
-    "A required directory could not be created or moved — check available disk space and folder permissions." : {
+    "A required directory could not be created or moved — check the folder permissions." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein erforderliches Verzeichnis konnte nicht erstellt oder verschoben werden — prüfen Sie den freien Speicherplatz und die Ordnerberechtigungen."
+            "value" : "Ein erforderliches Verzeichnis konnte nicht erstellt oder verschoben werden — prüfen Sie die Ordnerberechtigungen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido crear o mover un directorio necesario — compruebe el espacio disponible en disco y los permisos de la carpeta."
+            "value" : "No se ha podido crear o mover un directorio necesario — compruebe los permisos de la carpeta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un répertoire requis n’a pas pu être créé ou déplacé — vérifiez l’espace disque disponible et les autorisations du dossier."
+            "value" : "Un répertoire requis n’a pas pu être créé ou déplacé — vérifiez les autorisations du dossier."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è stato possibile creare o spostare una cartella necessaria — controllare lo spazio disponibile su disco e le autorizzazioni della cartella."
+            "value" : "Non è stato possibile creare o spostare una cartella necessaria — controllare le autorizzazioni della cartella."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "必要なディレクトリを作成または移動できませんでした — ディスクの空き容量とフォルダの権限を確認してください。"
+            "value" : "必要なディレクトリを作成または移動できませんでした — フォルダの権限を確認してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível criar ou mover um diretório necessário — verifique o espaço livre em disco e as permissões da pasta."
+            "value" : "Não foi possível criar ou mover um diretório necessário — verifique as permissões da pasta."
           }
         }
       }
@@ -119372,7 +119372,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spazio libero insufficiente per un backup: %1$@ liberi, circa %2$@ necessari. Libera spazio o rimuovi i backup meno recenti in Backup."
+            "value" : "Spazio libero insufficiente per un backup: %1$@ liberi, circa %2$@ necessari. Liberare spazio o rimuovere i backup meno recenti in Backup."
           }
         },
         "ja" : {
@@ -166812,6 +166812,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O gráfico de tendência de estado dos dispositivos e o de tendência de conformidade são definidos em charts no config.yaml."
+          }
+        }
+      }
+    },
+    "The disk is full. Free up space, or remove older backups in Backups, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Datenträger ist voll. Geben Sie Speicherplatz frei oder entfernen Sie ältere Backups unter „Backups“ und versuchen Sie es dann erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El disco está lleno. Libere espacio o elimine copias antiguas en Copias de seguridad y vuelva a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le disque est plein. Libérez de l’espace ou supprimez d’anciennes sauvegardes dans Sauvegardes, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il disco è pieno. Liberare spazio o rimuovere i backup meno recenti in Backup, quindi riprovare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディスクがいっぱいです。空き容量を増やすか、「バックアップ」で古いバックアップを削除してから、もう一度お試しください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O disco está cheio. Libere espaço ou remova backups antigos em Backups e tente novamente."
           }
         }
       }

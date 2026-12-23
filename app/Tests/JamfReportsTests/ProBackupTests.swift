@@ -597,6 +597,31 @@ final class ProBackupTests: XCTestCase {
         XCTAssertNotNil(held.nothingKeptReason)
     }
 
+    /// There is room, and the backups folder cannot be written: the run ends on the folder, and
+    /// nothing it says blames the disk.
+    func test_backupRun_aFolderItCannotWriteIsNotAFullDisk() async throws {
+        let ctx = try makeContext(config: nil)
+        let backups = ctx.workspace.appendingPathComponent("backups", isDirectory: true)
+        try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true)
+        chmod(backups.path, 0o500)
+        addTeardownBlock { chmod(backups.path, 0o700) }
+        try XCTSkipIf(
+            FileManager.default.isWritableFile(atPath: backups.path), "the folder stayed writable")
+        let lines = OSAllocatedUnfairLock(initialState: [String]())
+        do {
+            _ = try await CLIBridge().backupRun(
+                profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub,
+                freeSpace: { _ in .max }) { line in lines.withLock { $0.append(line.text) } }
+            XCTFail("the backup ran")
+        } catch {
+            XCTAssertEqual(RunFailureCause(error: error), .folderRefused, "\(error)")
+        }
+        let said = lines.withLock { $0 }.joined(separator: "\n")
+        XCTAssertTrue(said.contains("could not create backup temp dir"), said)
+        XCTAssertFalse(said.contains("free") || said.contains("full"), said)
+        XCTAssertEqual(try ctx.calls().count, 0)
+    }
+
     func test_nothingKeptReason_countsOnlyPartsThatWaitForAnAnswer() {
         func reason(_ pro: CLIBridge.ProSkip?, _ protect: BackupProductResult?) -> String? {
             CLIBridge.nothingKeptReason(pro: pro, protect: protect)

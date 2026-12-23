@@ -529,7 +529,7 @@ final class CLIBridge {
                 )
                 onLine(.init(timestamp: Date(), level: .fail,
                     text: "[error] could not create output directory: \(error.englishDescription)"))
-                throw CLIBridgeError.directoryOperationFailed(path: dirPath)
+                throw CLIBridgeError.folderFailure(path: dirPath, error)
             }
         }
         do {
@@ -680,7 +680,7 @@ await engine.writeHTMLWithWorkbook(
                 )
                 onLine(.init(timestamp: Date(), level: .fail,
                     text: "[error] could not create output directory: \(error.englishDescription)"))
-                throw CLIBridgeError.directoryOperationFailed(path: dirPath)
+                throw CLIBridgeError.folderFailure(path: dirPath, error)
             }
         }
         do {
@@ -1741,7 +1741,7 @@ try await ReportEngine.schoolGenerateReport(
                 )
                 onLine(.init(timestamp: Date(), level: .fail,
                     text: "[error] could not create output directory: \(error.englishDescription)"))
-                throw CLIBridgeError.directoryOperationFailed(path: dirPath)
+                throw CLIBridgeError.folderFailure(path: dirPath, error)
             }
         }
         do {
@@ -1818,7 +1818,7 @@ try await ReportEngine.generateHTML(
                 )
                 onLine(.init(timestamp: Date(), level: .fail,
                     text: "[error] could not create output directory: \(error.englishDescription)"))
-                throw CLIBridgeError.directoryOperationFailed(path: dirPath)
+                throw CLIBridgeError.folderFailure(path: dirPath, error)
             }
         }
         do {
@@ -2308,7 +2308,7 @@ try await ReportEngine.inventoryCSV(
             )
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] could not create backups directory: \(error.englishDescription)"))
-            throw CLIBridgeError.directoryOperationFailed(path: backupsRoot.path)
+            throw CLIBridgeError.folderFailure(path: backupsRoot.path, error)
         }
 
         // Create a temp dir inside the backups root so the atomic rename stays on-volume.
@@ -2326,7 +2326,7 @@ try await ReportEngine.inventoryCSV(
             )
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] could not create backup temp dir: \(error.englishDescription)"))
-            throw CLIBridgeError.directoryOperationFailed(path: validatedTemp.path)
+            throw CLIBridgeError.folderFailure(path: validatedTemp.path, error)
         }
 
         // On storage other Macs reach, the operator decides whether Jamf Pro is backed up here.
@@ -2495,7 +2495,7 @@ try await ReportEngine.inventoryCSV(
             )
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] could not finalize backup directory: \(error.englishDescription)"))
-            throw CLIBridgeError.directoryOperationFailed(path: validatedFinal.path)
+            throw CLIBridgeError.folderFailure(path: validatedFinal.path, error)
         }
 
         // Write manifest.json so BackupLibrary can read label, date, and counts.
@@ -3047,10 +3047,10 @@ try await ReportEngine.inventoryCSV(
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] workspace init failed for \(profile): "
                                 + Self.runLogReason(error)))
-                // The linked folder's own refusal says where to choose another; a directory
-                // error would blame disk space.
+                // The linked folder's own refusal says where to choose another; a folder
+                // error would blame its permissions.
                 if case ConfigService.ConfigError.linkedWorkspacesFolder = error { throw error }
-                throw CLIBridgeError.directoryOperationFailed(path: workspace.path)
+                throw CLIBridgeError.folderFailure(path: workspace.path, error)
             }
             guard ConfigLoader.isPresent(config) else {
                 onLine(.init(timestamp: Date(), level: .fail,
@@ -3130,7 +3130,7 @@ try await ReportEngine.inventoryCSV(
             if let refused = error as? ConfigService.ConfigError {
                 throw Self.refusedWrite(refused, key: "jamf_cli.profile")
             }
-            throw CLIBridgeError.directoryOperationFailed(path: config.path)
+            throw CLIBridgeError.folderFailure(path: config.path, error)
         }
     }
 
