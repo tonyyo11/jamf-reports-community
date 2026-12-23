@@ -90,20 +90,20 @@ final class AuditSnapshotPickTests: AuditRunTestCase {
         }
     }
 
-    /// The same for the Platform checks.
+    /// The same for the Platform checks. The report half passes on the plain question too (a
+    /// picked file is never asked about); the workbook half is what pins the pick, with a main
+    /// audit beside it so the tab is written and carries the Platform finding.
     func testANewerFlatPlatformAuditBesideAnOlderRefusedEntryIsTheSnapshot() async throws {
         try await withWorkspace(config: Self.platformConfig) { fixture in
             let kind = ReportEngine.platformAuditKind
+            try fixture.save("audit", #"[{"name": "Main check", "severity": "WARNING"}]"#)
             try directoryEntry(fixture, kind, stamp: "20261201T080000")
             try flat(fixture, kind, stamp: "20261202T080000", Self.finding)
             let inputs = try htmlInputs(fixture, config: Self.platformConfig)
             XCTAssertFalse(inputs.platformAuditNotRead, "the report")
-            // No main audit was collected, so the tab is skipped quietly (`SheetSkippable`); it is
-            // not failed for a Platform snapshot that was there and good.
             let tab = auditTab(fixture, platform: true)
-            XCTAssertNil(
-                (tab.error as? UnreadableScanError)?.names,
-                "the workbook: \(String(describing: tab.error))")
+            XCTAssertNil(tab.error, "the workbook: \(String(describing: tab.error))")
+            XCTAssertTrue(tab.cells.contains { $0.contains("No FileVault") }, "\(tab.cells)")
         }
     }
 
@@ -116,6 +116,51 @@ final class AuditSnapshotPickTests: AuditRunTestCase {
             XCTAssertTrue(try htmlInputs(fixture).auditNotRead, "the report")
             XCTAssertEqual(
                 (auditTab(fixture).error as? UnreadableScanError)?.names, ["audit"], "the workbook")
+        }
+    }
+
+    // MARK: - The folder the app collects into
+
+    /// A link or a plain file where `audit` should be is a collect that cannot land there, so an
+    /// older legacy-spelling or flat audit is not today's: the audit stays unread, in the report
+    /// and in the workbook, as before the pick rule. (A refused folder of a legacy spelling is not
+    /// asked about once something is picked.)
+    func testALinkOrFileWhereTheAuditFolderShouldBeIsUnreadBesideAnOlderAudit() async throws {
+        for stray in ["link", "file"] {
+            for older in ["a legacy folder", "a flat file"] {
+                try await withWorkspace { fixture in
+                    if older == "a legacy folder" {
+                        try fixture.save("audit-findings", Self.finding)
+                    } else {
+                        try flat(fixture, "audit", stamp: "20261201T080000", Self.finding)
+                    }
+                    if stray == "link" {
+                        try fixture.saveLinked("audit")
+                    } else {
+                        try Data("x".utf8).write(to: fixture.data.appendingPathComponent("audit"))
+                    }
+                    let why = "a \(stray) at audit beside \(older)"
+                    XCTAssertTrue(try htmlInputs(fixture).auditNotRead, "the report: \(why)")
+                    XCTAssertEqual(
+                        (auditTab(fixture).error as? UnreadableScanError)?.names, ["audit"],
+                        "the workbook: \(why)")
+                }
+            }
+        }
+    }
+
+    /// The same for the Platform checks.
+    func testALinkWhereThePlatformFolderShouldBeIsUnreadBesideAnOlderFlatFile() async throws {
+        try await withWorkspace(config: Self.platformConfig) { fixture in
+            let kind = ReportEngine.platformAuditKind
+            try flat(fixture, kind, stamp: "20261201T080000", Self.finding)
+            try fixture.saveLinked(kind)
+            let inputs = try htmlInputs(fixture, config: Self.platformConfig)
+            XCTAssertTrue(inputs.platformAuditNotRead, "the report")
+            XCTAssertTrue(inputs.platformAuditUnreadable, "the report counts it as not read")
+            XCTAssertEqual(
+                (auditTab(fixture, platform: true).error as? UnreadableScanError)?.names, [kind],
+                "the workbook")
         }
     }
 

@@ -189,6 +189,40 @@ final class UnreadableAuditExitTests: AuditRunTestCase {
         }
     }
 
+    /// The success card an `html` run posts says Partial, names the source under "Sources not
+    /// read" and takes the warning tone; a run that read everything posts the good tone and no
+    /// such fact.
+    func testTheHtmlCommandsCardNamesTheUnreadSourceWithAWarningTone() async throws {
+        WebhookCapture.start()
+        addTeardownBlock { WebhookCapture.stop() }
+        let notify = "notify:\n  enabled: true\n  provider: teams\n"
+            + "  url: \"\(WebhookCapture.webhookURL)\"\n"
+        let config = try ConfigLoader.loadFromString(Self.proConfig + notify)
+        try await withWorkspace { fixture in
+            try fixture.save("audit", "null")
+            _ = try await Html.write(
+                config: config, dataDir: fixture.data, outputURL: fixture.html,
+                profile: Self.profile)
+        }
+        let unread = try XCTUnwrap(WebhookCapture.posted.last, "\(WebhookCapture.posted)")
+        XCTAssertTrue(unread.contains("Sources not read"), unread)
+        XCTAssertTrue(unread.contains("the audit snapshot"), unread)
+        XCTAssertTrue(unread.contains("Partial"), unread)
+        XCTAssertTrue(unread.contains("warning"), unread)
+        XCTAssertFalse(unread.contains("Sheets failed"), unread)
+
+        WebhookCapture.start()
+        try await withWorkspace { fixture in
+            try fixture.save("audit", "[]")
+            _ = try await Html.write(
+                config: config, dataDir: fixture.data, outputURL: fixture.html,
+                profile: Self.profile)
+        }
+        let clean = try XCTUnwrap(WebhookCapture.posted.last, "\(WebhookCapture.posted)")
+        XCTAssertFalse(clean.contains("Sources not read"), clean)
+        XCTAssertFalse(clean.contains("warning"), clean)
+    }
+
     /// Generate All reads an HTML exit of 7 as a report written without part of what it names:
     /// listed as written and as partial, never as failed.
     func testGenerateAllListsAPartialHTMLAsWrittenAndPartial() async {

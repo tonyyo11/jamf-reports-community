@@ -281,7 +281,8 @@ enum ScheduledRunSignals {
     /// is enabled with a usable https URL. Best-effort — never affects the run.
     ///
     /// `sheetFailures` > 0 sets Status to "Partial" and appends a "Sheets failed"
-    /// fact so degraded runs are not misreported as successes. `recorder`
+    /// fact so degraded runs are not misreported as successes; `unreadSources` (a report
+    /// written without them) does the same with a "Sources not read" fact. `recorder`
     /// receives a `[warn]` line when the post fails, making the failure visible
     /// in Run History rather than only in `~/Library/Logs`.
     static func notifyScheduledRun(

@@ -403,8 +403,9 @@ final class GenerateSheetState {
 
 // MARK: - Partial-report note
 
-/// The note after a run whose workbook was written without some sheets (exit 7): amber, since
-/// the report is on disk, and with no Retry, since running it again builds the same sheets.
+/// The note after a run whose workbook was written without some sheets, or a report without a
+/// source it could not read (exit 7): amber, since the report is on disk, and with no Retry,
+/// since running it again builds the same sheets.
 struct PartialReportBanner: View {
     let message: String
 

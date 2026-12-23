@@ -58,9 +58,15 @@ extension FileManager {
     /// folder: a link or a plain file where the folder should be, a folder that cannot be
     /// listed, or a newest `fileExtension` entry that is not a regular file. A reader that
     /// would otherwise say "none collected" for such a folder asks this first. Nothing there at
-    /// all is not unreadable: that is a folder never collected into.
-    static func isUnreadableSnapshotFolder(_ dir: URL, fileExtension: String = "json") -> Bool {
-        guard let why = unreadableSnapshotFolderReason(dir, fileExtension: fileExtension) else {
+    /// all is not unreadable: that is a folder never collected into. `entries: false` asks only
+    /// about the folder itself (a link, a plain file, a folder that cannot be listed), not about
+    /// its newest entry.
+    static func isUnreadableSnapshotFolder(
+        _ dir: URL, fileExtension: String = "json", entries: Bool = true
+    ) -> Bool {
+        guard let why = unreadableSnapshotFolderReason(
+            dir, fileExtension: fileExtension, entries: entries)
+        else {
             return false
         }
         // The screen says only that the folder is not used; this names which check failed.
@@ -88,20 +94,27 @@ extension FileManager {
     /// the audit does: a snapshot that can be picked, from either layout and any spelling, is the
     /// file the reader opens and says it refused, so a link or plain file at another spelling's
     /// folder, or an older entry that is not a file, does not make a good audit unread. The
-    /// folders are asked about only when nothing can be picked. A failure scan keeps the plain
-    /// question: a link at its folder hides files an older spelling's must not stand in for.
+    /// folders are asked about only when nothing can be picked, except `current`, the spelling the
+    /// app collects into: a link, a plain file or an unlistable folder there means a collect
+    /// cannot land, so an older file elsewhere is not today's audit, and it is asked first so
+    /// the log names the folder. A failure scan keeps the plain question: a link at its folder
+    /// hides files an older spelling's must not stand in for.
     static func hasUnreadableSnapshotFolderWithNothingPicked(
-        kinds: [String], in dataDir: URL
+        kinds: [String], current: String, in dataDir: URL
     ) -> Bool {
-        CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) == nil
+        if isUnreadableSnapshotFolder(
+            dataDir.appendingPathComponent(current, isDirectory: true), entries: false) {
+            return true
+        }
+        return CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) == nil
             && hasUnreadableSnapshotFolder(kinds: kinds, in: dataDir)
     }
 
     private static func unreadableSnapshotFolderReason(
-        _ dir: URL, fileExtension: String
+        _ dir: URL, fileExtension: String, entries: Bool
     ) -> String? {
         kindFolderProblem(dir)
-            ?? plantedNewestSnapshot(in: dir, fileExtension: fileExtension)
+            ?? (entries ? plantedNewestSnapshot(in: dir, fileExtension: fileExtension) : nil)
     }
 
     /// Why `dir`, a kind folder, cannot be listed as one: it is a link or a plain file, or it

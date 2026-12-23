@@ -279,6 +279,24 @@ final class GenerateSheetStateTests: XCTestCase {
         let result = GenerateAllResult(succeeded: [.html], partial: [.html])
         let (_, message, _) = GenerateSheetState.summarize(result)
         XCTAssertEqual(message, "Generated HTML. \(CLIBridge.reportUnreadNote)")
+        XCTAssertFalse((message ?? "").contains("sheets"), "a report has no sheets")
+    }
+
+    /// Each source has its own sentence and its own name in the log and the card: the four read
+    /// alike, so a swap between two of them would pass a test that compares a source to itself.
+    func testEachUnreadSourceNamesItselfInItsSentenceAndLogName() {
+        let expected: [(UnreadSource, name: String, words: String)] = [
+            (.auditSnapshot, "the audit snapshot", "audit snapshot"),
+            (.platformAudit, "the Platform audit checks", "Platform API checks"),
+            (.patchFailureScan, "the patch failure scan", "patch failure scan"),
+            (.updateFailureScan, "the update failure scan", "update failure scan"),
+        ]
+        for (source, name, words) in expected {
+            XCTAssertEqual(source.logName, name)
+            XCTAssertTrue(source.sentence.contains(words), "\(source.sentence)")
+            XCTAssertFalse(source.sentence.contains("sheets"), "\(source.sentence)")
+        }
+        XCTAssertEqual(Set(expected.map { $0.0.sentence }).count, 4)
     }
 
     /// The result's own verdicts, which the sheet, the Overview and `runCollectThenGenerate`

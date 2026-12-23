@@ -200,7 +200,7 @@ struct GenerateAllResult: Sendable {
     var onlyPartial: Bool { failed.isEmpty && !partial.isEmpty }
 
     /// The run's exit as `runCollectThenGenerate` carries it: 1 when a type failed, 7 when
-    /// every type was written but some without all their sheets, else 0.
+    /// every type was written but some without all their sheets or sources, else 0.
     var exitCode: Int32 {
         if allSucceeded { return 0 }
         return onlyPartial ? CLIBridge.exitCodePartialFailure : 1

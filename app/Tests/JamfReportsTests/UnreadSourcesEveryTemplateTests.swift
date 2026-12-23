@@ -75,8 +75,6 @@ final class UnreadSourcesEveryTemplateTests: AuditRunTestCase {
     /// the run counts nothing.
     func testASectionSetWithNeitherNeedsAttentionNorTheSectionStaysClean() async throws {
         let sections: [SectionID] = [.securityTiles, .patchBar]
-        XCTAssertFalse(sections.contains(.needsAttention) || sections.contains(.auditEvidence)
-            || sections.contains(.recentFailures))
         try await withWorkspace { fixture in
             try fixture.save("audit", "null")
             try fixture.save("patch-device-failures", "null")
@@ -101,6 +99,48 @@ final class UnreadSourcesEveryTemplateTests: AuditRunTestCase {
                 inputs.unreadSources(for: [.needsAttention]), [], "no Platform line in the list")
             XCTAssertEqual(
                 inputs.unreadSources(for: [.auditEvidence]), [.platformAudit])
+        }
+    }
+
+    /// Each section asks for its own sources, in the report's order: the audit section the audit
+    /// and the Platform checks, the failures section both scans, Needs attention the audit and
+    /// the scans, and a template with all three lists each source once.
+    func testEachSectionAsksForItsOwnSourcesInTheReportsOrder() async throws {
+        try await withWorkspace(config: Self.platformConfig) { fixture in
+            for kind in ["audit", ReportEngine.platformAuditKind, "patch-device-failures",
+                         "update-device-failures"] {
+                try fixture.save(kind, "null")
+            }
+            var report = HtmlReport(
+                config: try ConfigLoader.loadFromString(Self.platformConfig),
+                dataDir: fixture.data)
+            report.workspace = try WorkspaceID(validating: Self.profile)
+            let inputs = report.loadInputs(for: Set(SectionID.allCases))
+            XCTAssertEqual(
+                inputs.unreadSources(for: [.auditEvidence]), [.auditSnapshot, .platformAudit])
+            XCTAssertEqual(
+                inputs.unreadSources(for: [.recentFailures]),
+                [.patchFailureScan, .updateFailureScan])
+            XCTAssertEqual(
+                inputs.unreadSources(for: [.needsAttention]),
+                [.auditSnapshot, .patchFailureScan, .updateFailureScan])
+            XCTAssertEqual(
+                inputs.unreadSources(for: [.needsAttention, .auditEvidence, .recentFailures]),
+                [.auditSnapshot, .platformAudit, .patchFailureScan, .updateFailureScan])
+        }
+    }
+
+    /// Every scan the HTML inputs read is named by a case: a label with none would be dropped
+    /// from the run's unread list while the report still says the scan was not read.
+    func testEveryFailureScanLabelTheReportReadsNamesAnUnreadSource() throws {
+        let inputs = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Engine/HtmlReport+Inputs.swift")
+        let text = try String(contentsOf: inputs, encoding: .utf8)
+        let labels = text.matches(of: #/scan: "(\w+)"/#).map { String($0.output.1) }
+        XCTAssertEqual(Set(labels), ["patch", "update"], "a new scan label needs a case")
+        for label in labels {
+            XCTAssertNotNil(UnreadSource(failureScan: label), label)
         }
     }
 }
