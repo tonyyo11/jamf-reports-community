@@ -30,10 +30,14 @@ final class CheckMaskingClassTests: XCTestCase {
     func testAFindingIdIsMaskedWithTheTextBesideIt() throws {
         let rows = [DoctorRow(
             id: "custom_ea.Avas-Studio./Users/jdoe.ea_results", idParts: ["Avas-Studio./Users/jdoe"],
-            severity: .warn, title: "t", detail: "d", hint: nil, names: ["Avas-Studio"])]
+            severity: .warn, title: "t", detail: "no rows for Avas-Studio", hint: nil,
+            names: ["Avas-Studio"])]
         let text = try CheckJSON.document(
             profile: "acme", report: DoctorReport(rows: rows), masker: CheckMasker())
         XCTAssertFalse(text.localizedCaseInsensitiveContains("Avas-Studio"), text)
+        // A mask that answered nothing would pass every line above.
+        XCTAssertTrue(text.contains("no rows for "), text)
+        XCTAssertFalse(text.contains("custom_ea..ea_results"), text)
         XCTAssertFalse(text.contains("jdoe"), text)
         XCTAssertTrue(text.contains("custom_ea."), text)
         XCTAssertTrue(text.contains(".ea_results"), text)
