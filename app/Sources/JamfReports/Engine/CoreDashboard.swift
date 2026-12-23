@@ -4260,9 +4260,10 @@ struct CoreDashboard: Sendable {
     /// The newest computers snapshot holds `null`, a damaged file whichever tabs the template
     /// holds: the scope, the dates, the score and the change counts read it as well, and each
     /// goes unknown without a line of its own. The failure the run reports for it, so the run is
-    /// partial and the log names the file. Nil when the file is readable, absent or refused (a
-    /// refusal has its own record), and when `failures` already carries the same failure, as the
-    /// Device Security State tab's does.
+    /// partial and the log names the file. Nil when the file is readable, absent or one the peek
+    /// cannot read (a link, a folder, a read error; none of them is recorded here, only a read of
+    /// the whole file through the logged reader leaves a refusal record), and when `failures`
+    /// already carries the same failure, as the Device Security State tab's does.
     func damagedComputersFailure(alreadyNamed failures: [SheetFailure]) -> SheetFailure? {
         guard let head = computersFileHead(),
               ReportEngine.holdsNullForList(head, kinds: Self.computersKinds)
@@ -4276,14 +4277,17 @@ struct CoreDashboard: Sendable {
     /// The newest computers file's bytes when a tab already read it this run, else its first 64,
     /// read without the logged reader: a template that never reads the file does not load it whole
     /// (up to the inventory limit) or get a size-refusal record and warning for it. A link or a
-    /// longer file reads as nothing. shortcut: a `null` padded past 64 bytes of whitespace is
-    /// missed here, where the tab that reads the whole file still fails on it.
+    /// longer file reads as nothing, and so does a file a tab already refused: its refusal is the
+    /// run's record, and a second open would log it twice or judge a file that took its name.
+    /// shortcut: a `null` padded past 64 bytes of whitespace is missed here, where the tab that
+    /// reads the whole file still fails on it.
     private func computersFileHead() -> Data? {
         let names = Self.computersKinds
         guard let url = snapshotData.urls.withLock({ $0[names] })
                 ?? Self.newestSnapshot(names: names, dataDir: dataDir)
         else { return nil }
         if let read = snapshotData.data.withLock({ $0[url] }) { return read }
+        if snapshotData.failed.withLock({ $0.contains(url) }) { return nil }
         return try? BoundedFile.read(url, limit: 64, followSymlinks: false, inside: dataDir)
     }
 

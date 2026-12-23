@@ -486,9 +486,13 @@ final class NullListComputersFailureTests: NullListSnapshotCase {
     /// The check peeks at the file instead of loading it: a link or a longer file is no `null`, and
     /// no read goes through the logged reader, so none leaves a refusal or a failed mark.
     func testThePeekReadsNoLinkAndNoLongFileAndLeavesNoMark() throws {
+        BoundedFile.resetSizeRefusals()
         let dir = dataDir.appendingPathComponent("computers", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let target = root.appendingPathComponent("elsewhere.json")
+        // The target is inside the data folder, so only the peek's own refusal of a link stops it.
+        let target = dataDir.appendingPathComponent("elsewhere/target.json")
+        try FileManager.default.createDirectory(
+            at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("null".utf8).write(to: target)
         try FileManager.default.createSymbolicLink(
             at: dir.appendingPathComponent("computers_20261203T060000.json"),
@@ -496,6 +500,8 @@ final class NullListComputersFailureTests: NullListSnapshotCase {
         let linked = try dashboard()
         XCTAssertNil(linked.damagedComputersFailure(alreadyNamed: []), "a link is not read")
         XCTAssertFalse(linked.newestSnapshotUnreadable(names: CoreDashboard.computersKinds))
+        XCTAssertTrue(BoundedFile.allOtherRefusals.isEmpty, "the peek records no refusal")
+        XCTAssertTrue(BoundedFile.allSizeRefusals.isEmpty, "the peek records no size refusal")
 
         try FileManager.default.removeItem(
             at: dir.appendingPathComponent("computers_20261203T060000.json"))
@@ -503,6 +509,26 @@ final class NullListComputersFailureTests: NullListSnapshotCase {
         let long = try dashboard()
         XCTAssertNil(long.damagedComputersFailure(alreadyNamed: []), "a list is no null")
         XCTAssertFalse(long.newestSnapshotUnreadable(names: CoreDashboard.computersKinds))
+        // The bound is 64 bytes: a `null` padded past it is not read, whatever its content.
+        try save("computers", "null" + String(repeating: " ", count: 100))
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "past the bound")
+        XCTAssertTrue(BoundedFile.allOtherRefusals.isEmpty, "the peek records no refusal")
+        XCTAssertTrue(BoundedFile.allSizeRefusals.isEmpty, "the peek records no size refusal")
+    }
+
+    /// A file a tab already refused is not opened again by the check. The twin link makes the
+    /// tab's read refuse the file; once it is gone the file would read as `null`, so a check that
+    /// opened it again would report a failure the tab's refusal already stands for.
+    func testAFileATabRefusedIsNotPeekedAt() throws {
+        try save("computers", "null")
+        let file = dataDir.appendingPathComponent("computers/computers_20261201T060000.json")
+        let twin = root.appendingPathComponent("twin.json")
+        try FileManager.default.linkItem(at: file, to: twin)
+        let core = try dashboard()
+        XCTAssertThrowsError(try core.loadLatestJSON(names: CoreDashboard.computersKinds))
+        XCTAssertTrue(core.newestSnapshotUnreadable(names: CoreDashboard.computersKinds))
+        try FileManager.default.removeItem(at: twin)
+        XCTAssertNil(core.damagedComputersFailure(alreadyNamed: []))
     }
 
     /// A tab that already read the file leaves its bytes in the run's cache; the check uses them.
@@ -510,6 +536,8 @@ final class NullListComputersFailureTests: NullListSnapshotCase {
         try save("computers", "null")
         let core = try dashboard()
         XCTAssertThrowsError(try core.loadLatestJSON(names: CoreDashboard.computersKinds))
+        // The file is a list now: the bytes the tab judged are what the check judges.
+        try save("computers", "[]")
         XCTAssertNotNil(core.damagedComputersFailure(alreadyNamed: []))
     }
 
