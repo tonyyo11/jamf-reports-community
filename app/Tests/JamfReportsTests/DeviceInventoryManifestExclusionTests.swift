@@ -130,6 +130,16 @@ final class DeviceInventoryManifestExclusionTests: XCTestCase {
             "\(snapshot.warnings)")
     }
 
+    /// The compliance and failure-scan folders say the same as the computers folder does.
+    func testAPlainFileWhereAComplianceOrScanFolderBelongsIsUnreadable() throws {
+        for kind in ["device-compliance", "patch-device-failures"] {
+            try write("x", to: dataFolder.appendingPathComponent(kind), modified: Date())
+        }
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertNotNil(snapshot.unreadable["device-compliance"])
+        XCTAssertNotNil(snapshot.unreadable["patch-device-failures"])
+    }
+
     /// The same plain file beside a usable computers folder hides nothing: the rows read, and
     /// the file is still named.
     func testAStrayPlainFileBesideAUsableComputersFolderStillReadsTheRows() throws {

@@ -94,6 +94,10 @@ final class PickerFolderRefusalTests: XCTestCase {
                 .lastPathComponent,
             "computers_20261219T080000.json")
         XCTAssertEqual(BoundedFile.allOtherRefusals, [], "data was read: nothing is left out")
+        XCTAssertFalse(CoreDashboard.hasUnusableSnapshotFolder(
+            names: CoreDashboard.computersKinds, dataDir: data))
+        XCTAssertFalse(FileManager.hasUnreadableSnapshotFolder(
+            kinds: CoreDashboard.computersKinds, in: data))
     }
 
     /// The plain file stands for its own spelling only: an older flat file of that spelling is no
@@ -151,6 +155,8 @@ final class PickerFolderRefusalTests: XCTestCase {
         try FileManager.default.createDirectory(at: newest, withIntermediateDirectories: true)
         try flat("patch-release-dates", "20261101T080000", releaseDate)
         XCTAssertEqual(PatchReleaseDateService.load(dataDir: data), [])
+        XCTAssertNil(SnapshotKindRow.patchReleaseDates
+            .readNewest(PatchReleaseDateService.Row.self, in: data).file)
         XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["patch-release-dates"])
     }
 

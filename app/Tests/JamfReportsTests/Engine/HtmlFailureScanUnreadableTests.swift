@@ -39,6 +39,18 @@ final class HtmlFailureScanUnreadableTests: XCTestCase {
         }
     }
 
+    /// A plain file named like the other spelling of a scan hides nothing: the rows are listed.
+    func testAStrayPlainFileBesideAScanFolderDoesNotMakeTheScanUnreadable() throws {
+        let report = try report([
+            "patch-device-failures": #"[{"device": "Mac-9", "serial": "S9", "policy": "Edge"}]"#,
+        ])
+        try Data("x".utf8).write(
+            to: report.dataDir.appendingPathComponent("patch_device_failures"))
+        let inputs = report.loadInputs(for: [.recentFailures])
+        XCTAssertTrue(inputs.unreadableFailureScans.isEmpty)
+        XCTAssertEqual(inputs.patchFailures.count, 1)
+    }
+
     func testAScanThatCannotBeParsedOrIsNotAListIsSaidNotListedAsNone() throws {
         for text in ["not json", #"{"a": 1}"#, "[1, 2]", "null"] {
             let report = try report(["patch-device-failures": text])

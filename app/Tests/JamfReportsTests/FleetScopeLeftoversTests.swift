@@ -52,7 +52,7 @@ final class FleetScopeLeftoversTests: XCTestCase {
             ],
             compliance: [
                 ["serial": "A", "managed": false, "days_since_contact": "2"],
-                ["serial": "B", "managed": false, "last_contact": "2026-12-20T09:00:00Z"],
+                ["serial": "B", "managed": false, "last_contact": "yesterday"],
                 ["serial": "C", "managed": false],
             ]))
         XCTAssertEqual(keys.unmanagedCount, 3)
