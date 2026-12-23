@@ -181,7 +181,7 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Compliance Posture | A security row reads "Not counted" when most Macs did not report the control. |
 | Offline Outreach CSV | The Stale Tier can be "Not counted". |
 | Fleet Drift | Up to three new sections: FileVault changes, patch policy failures and benchmark rules newly failing. |
-| Period report | A "Measured differently" column marks figures whose rule changed. "Managed Macs" is now "Macs". |
+| Period report | A "Measured differently" column marks figures whose rule changed. "Managed Macs" is now "Macs". An extension attribute's start and end values now come from that day's collect. 2.12 almost always left them empty. |
 | Chart images | The footnote starts with "As of" and a date. |
 | Custom date fields | A value with a two-digit year keeps its text. "Days Until" is blank and "Status" is blank, or "Unknown" when the value names the month. The run log counts the numeric ones per field. |
 | HTML report exceptions | An expiry date the app cannot read is marked "Not valid". Config Doctor names the exception and the date. |
@@ -360,6 +360,8 @@ it or make sense of it. It is not the same as "not collected yet".
 - **Devices** says which inventory could not be read, and why. It does not show an older file in its
   place. A collected date comes only from files that were read, so it can be older than before, or
   missing.
+- The Jamf School overview says so too when its saved files cannot be used, instead of showing
+  nothing collected.
 - In a report, what comes from that file is left out. The report and the run log usually say so,
   but not for every file. Whether the run ends Partial (exit 7) depends on the file. A file is
   **refused** when it is a link, is larger than 256 MB or has a folder in its place. It is
@@ -377,7 +379,13 @@ it or make sense of it. It is not the same as "not collected yet".
   missing source, and so does the webhook card of `jamf-reports html` with `notify.detail: full`.
   The HTML that `html.with_workbook` writes beside a workbook does not change the run's result or
   add its sources to either.
-- Most data files a report could not read also raise a **Needs attention** item.
+- **A cut-off extension attribute results file** is not left out whole: the rows before the cut
+  are still shown. The HTML report and the workbook's custom extension attribute, **EA Coverage**,
+  **mSCP Compliance**, **Charts** and **Compliance Trend** tabs say that the file was cut off. The
+  daily summary and the period report take no figure from it.
+- Most data files a report could not read, or could read only in part, also raise a **Needs
+  attention** item. It goes away when a later report reads that data and finds it readable, or
+  finds no file. Data that only one kind of report reads is cleared by that kind of report.
 
 To fix it, collect again. If it still happens, check that the data folder holds an ordinary folder
 for that data, with a file this Mac can open. A leftover link or file under an old folder name
