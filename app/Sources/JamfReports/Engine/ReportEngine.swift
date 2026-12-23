@@ -5640,8 +5640,13 @@ struct ReportEngine: Sendable {
                     configured: config.jamfCli?.collectSkip, profile: $0.name)
             } ?? [])
         let sheets = sheetSettings(config, tabs: core.sheetPlan.map(\.name), onLine: onLine)
-        let (_, schoolFailures) = core.writeAll(sheets: sheets, onLine: onLine)
+        let (written, schoolFailures) = core.writeAll(sheets: sheets, onLine: onLine)
         reportSizeRefusals(artifact: "tabs", onLine: onLine)
+        // Nothing to write, as in the Jamf Pro engine: a workbook with no tab would count as the
+        // newest report.
+        if written.isEmpty, schoolFailures.isEmpty {
+            throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
+        }
 
         try workbook.arrange(by: sheets, leavingOut: schoolFailures)
         workbook.noteLeftOut(schoolFailures)

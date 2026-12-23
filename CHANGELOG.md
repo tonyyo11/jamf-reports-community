@@ -978,6 +978,7 @@ versions in this repository map to git tags.
   workbook and HTML report, not the PDF.
 - When every sheet of a report fails, the run now names the sheets ("No sheet of this report could be written: Inventory Summary. The run log says why.") in the run log, on the failure card and in the Generate sheet, where it could tell you to collect first or give only the exit code. No workbook is saved and the run ends with exit 1, so the last report stays the newest. The Jamf School report follows the same rule.
 - When every sheet of a report fails, the run now names the sheets ("No sheet of this report could be written: Inventory Summary. The run log says why.") in the run log, on the failure card and on every screen that builds a report, where it could tell you to collect first or give only the exit code. No workbook is saved and the run ends with exit 1, so the last report stays the newest. The Jamf School report follows the same rule.
+- When every sheet of a report fails, the run now names the sheets ("No sheet of this report could be written: Inventory Summary. The run log says why.") in the run log, on the failure card and on every screen that builds a report, where it could tell you to collect first or give only the exit code. No workbook is saved and the run ends with exit 1, so the last report stays the newest. The Jamf School report follows the same rule, and one with nothing collected is refused like the Jamf Pro report, where it saved a workbook with no tabs and ended as a success.
 
 ## [2.12.0] - 2026-11-23
 

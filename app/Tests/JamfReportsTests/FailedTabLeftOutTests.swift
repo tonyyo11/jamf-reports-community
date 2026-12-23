@@ -441,6 +441,33 @@ final class FailedTabRunTests: AuditRunTestCase {
         }
     }
 
+    /// With nothing collected a Jamf School run is refused as a Jamf Pro one is, and is told to
+    /// collect: no workbook with no tabs, no `Latest` copy, and the last report as it was.
+    @MainActor
+    func testASchoolRunWithNothingCollectedIsRefusedAndSavesNothing() async throws {
+        let config = "output:\n  latest_copy: true\nschool_cli:\n  enabled: true\n"
+        try await withWorkspace(config: config) { fixture in
+            try fixture.save(SchoolFleetService.userGroupsKind, "[]")
+            let bridge = CLIBridge()
+            let first = Lines()
+            let clean = try await bridge.schoolGenerate(profile: Self.profile, onLine: first.add)
+            XCTAssertEqual(clean, 0, "\(first.all)")
+            let before = try reports(fixture)
+            XCTAssertEqual(before.keys.filter { $0.hasSuffix(".xlsx") }.count, 2, "and its copy")
+
+            try FileManager.default.removeItem(at: fixture.data)
+            let lines = Lines()
+            let exit = try await bridge.schoolGenerate(profile: Self.profile, onLine: lines.add)
+            XCTAssertEqual(exit, 1, "\(lines.all)")
+            XCTAssertTrue(lines.all.contains {
+                $0.hasPrefix("[error] school-generate failed: No cached jamf-cli data found")
+                    && $0.hasSuffix("Run 'collect' first.")
+            }, "\(lines.all)")
+            XCTAssertNil(bridge.workbookFailure, "nothing collected is not a sheet that failed")
+            XCTAssertEqual(try reports(fixture), before)
+        }
+    }
+
     /// The Jamf School workbook ends the same way.
     @MainActor
     func testASchoolRunWhoseEverySheetFailedSavesNothingAndNamesThem() async throws {
