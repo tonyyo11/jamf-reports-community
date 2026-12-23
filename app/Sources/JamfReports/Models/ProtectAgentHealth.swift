@@ -39,8 +39,8 @@ struct ProtectAgentHealth: Sendable, Equatable {
         /// The data was not there to judge with, as against nothing yet to judge against.
         var isMissingData: Bool {
             switch self {
-            case .notCollected, .unreadable, .noCollectionTime: return true
-            default: return false
+            case .noVersionOldEnough, .installerTooNew: return false
+            default: return true
             }
         }
 

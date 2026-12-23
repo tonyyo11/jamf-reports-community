@@ -185,6 +185,7 @@ extension HtmlReport {
         var protectOnly = false
         /// Why the alerts file answered nothing, or nil when it did (or was not asked).
         var protectAlertsGap: ProtectAlertsGap?
+        var openProtectAlerts = 0
 
         /// The sources the report prints a "not read" sentence for, in the report's order, for the
         /// sections it shows: the flags the sentences come from, so the run says what the report
@@ -251,6 +252,13 @@ extension HtmlReport {
                         break
                     }
                 }
+                switch health.disconnectedTimeUnknown {
+                case 0: break
+                case 1: sentences.append(
+                    "1 Mac is not connected to Protect, time of disconnection unknown.")
+                case let n: sentences.append(
+                    "\(n) Macs are not connected to Protect, time of disconnection unknown.")
+                }
                 return sentences
             }
         }
@@ -301,7 +309,6 @@ extension HtmlReport {
         .map(\.0)
     }
 
-    /// Loads what the sections in `sections` and the figures at the top need.
     /// The newest file of `kind`, added to `sources` for the appendix and the header's dates.
     @discardableResult
     private func recordSource(
@@ -312,6 +319,7 @@ extension HtmlReport {
         return url
     }
 
+    /// Loads what the sections in `sections` and the figures at the top need.
     func loadInputs(for sections: Set<SectionID>) -> Inputs {
         if let workspace, EnvironmentProfiles.isConfirmedProtectOnlyReport(
             config: config, workspace: workspace.name) {
@@ -735,8 +743,15 @@ extension HtmlReport {
         guard let dir = protectDir else { return inputs }
         let alerts = sections.contains(.protectAlerts) || sections.contains(.needsAttention)
         if alerts {
-            inputs.protectAlertsGap = protectAlertsNeverCollected(dataDir: dir) ? .notCollected
-                : loadProtectJSON(kind: "protect-alerts", dataDir: dir) == nil ? .unreadable : nil
+            if protectAlertsNeverCollected(dataDir: dir) {
+                inputs.protectAlertsGap = .notCollected
+            } else if let rows = loadProtectJSON(kind: "protect-alerts", dataDir: dir) {
+                inputs.openProtectAlerts = rows.filter {
+                    ProtectAlertRow.isOpen(status: $0["status"] as? String)
+                }.count
+            } else {
+                inputs.protectAlertsGap = .unreadable
+            }
         }
         // The appendix's rows and the header's dates come from the files this report reads.
         for (label, kind, read) in [

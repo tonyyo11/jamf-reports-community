@@ -883,16 +883,16 @@ extension HtmlReport {
 
     // MARK: - Protect helpers
 
-    /// Load JSON for a Protect kind (e.g. `protect-alerts`) from `dataDir`.
-    /// The shared picker's pick, parameterized for test callers. Empty when there is no
-    /// snapshot; nil when the newest file is there but cannot be read or parsed, and when its
-    /// kind folder is a link, a plain file or cannot be listed (the picker records that).
     /// No alerts file at all, as against one that is there and was refused or cannot be parsed.
     func protectAlertsNeverCollected(dataDir: URL) -> Bool {
         CoreDashboard.newestSnapshot(names: ["protect-alerts"], dataDir: dataDir) == nil
             && BoundedFile.refusalSentence(forAnyOf: ["protect-alerts"]) == nil
     }
 
+    /// Load JSON for a Protect kind (e.g. `protect-alerts`) from `dataDir`.
+    /// The shared picker's pick, parameterized for test callers. Empty when there is no
+    /// snapshot; nil when the newest file is there but cannot be read or parsed, and when its
+    /// kind folder is a link, a plain file or cannot be listed (the picker records that).
     func loadProtectJSON(kind: String, dataDir: URL) -> [[String: Any]]? {
         guard let newest = CoreDashboard.newestSnapshot(names: [kind], dataDir: dataDir) else {
             return BoundedFile.refusalSentence(forAnyOf: [kind]) == nil ? [] : nil

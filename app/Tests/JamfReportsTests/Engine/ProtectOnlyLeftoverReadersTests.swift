@@ -130,6 +130,27 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
     }
 
     /// Readable agents do not stand for the other Protect files.
+    func testAProtectOnlyReportDoesNotCallOpenOrUncheckedFindingsClear() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        let stamp = "20260101T000000"
+        try put(#"[{"connectionStatus":"Disconnected"}]"#, "protect-computers_\(stamp).json",
+                kind: "protect-computers", in: dataDir)
+        try put("[]", "protect-signature-versions_\(stamp).json",
+                kind: "protect-signature-versions", in: dataDir)
+        try put("[]", "protect-installer_\(stamp).json", kind: "protect-installer", in: dataDir)
+        try put(#"[{"status":"New","severity":"High"},{"status":"Resolved"}]"#,
+                "protect-alerts.json", kind: "protect-alerts", in: dataDir)
+        let report = try await protectReport(dataDir)
+        XCTAssertTrue(report.html.contains("1 Protect alert is open."))
+        XCTAssertTrue(report.html.contains(
+            "1 Mac is not connected to Protect, time of disconnection unknown."))
+        XCTAssertTrue(report.html.contains("Protect agents were not fully checked: "
+            + "Protect published no signature versions."))
+        XCTAssertTrue(report.html.contains(
+            "Protect agents were not fully checked: Protect gave no installer version."))
+        XCTAssertFalse(report.html.contains("Nothing needs attention"))
+        XCTAssertEqual(report.unread, [])
+    }
     func testAProtectOnlyReportSaysWhichProtectFileItCouldNotCheck() async throws {
         let (_, _, dataDir) = try makeWorkspace()
         let stamp = "20260101T000000"

@@ -298,6 +298,11 @@ extension HtmlReport {
             if let gap = inputs.protectAlertsGap {
                 add(.protectAlerts, .security, gap.sentence)
             }
+            let open = inputs.openProtectAlerts
+            if open > 0 {
+                add(.protectAlerts, .security, open == 1
+                    ? "1 Protect alert is open." : "\(open) Protect alerts are open.")
+            }
         }
         let p0 = inputs.p0 ?? 0
         if p0 > 0 {
