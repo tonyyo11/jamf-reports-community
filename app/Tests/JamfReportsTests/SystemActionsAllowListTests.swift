@@ -167,6 +167,8 @@ final class SystemActionsAllowListTests: XCTestCase {
         XCTAssertTrue(allowed(log))
         XCTAssertTrue(allowed(logs))
         XCTAssertTrue(allowed(root.appendingPathComponent("linked/automation/logs/a.log")))
+        // Workspace names that differ only in case are one workspace.
+        XCTAssertTrue(allowed(log, of: "Linked"))
         for refused in [elsewhere, config, command, secret, outward] {
             XCTAssertFalse(allowed(refused), refused.lastPathComponent)
         }
