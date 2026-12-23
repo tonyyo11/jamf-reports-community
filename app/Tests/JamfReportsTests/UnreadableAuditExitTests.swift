@@ -1,0 +1,119 @@
+import XCTest
+@testable import JamfReports
+
+/// An audit the app could not read ends a run that writes the HTML report partial (exit 7), as it
+/// does a workbook run. Never collected stays clean, and so does a template that has no audit
+/// section.
+final class UnreadableAuditExitTests: AuditRunTestCase {
+
+    private func htmlExit(
+        _ fixture: Workspace, template: any ReportTemplate = FullInstanceTemplate()
+    ) async throws -> (exit: Int32, lines: [String]) {
+        let lines = Lines()
+        let exit = try await CLIBridge().generateHTML(
+            profile: Self.profile, outFile: fixture.html.path, template: template,
+            onLine: lines.add)
+        return (exit, lines.all)
+    }
+
+    // MARK: - An HTML-only run
+
+    /// The audit is not a list of findings: the report says so, and the run says so too, with the
+    /// file written. A clean `[]` and an audit never collected end clean.
+    func testAnHTMLOnlyRunEndsPartialForAnAuditItCouldNotRead() async throws {
+        for text in Self.unreadableAudits {
+            try await withWorkspace { fixture in
+                try fixture.save("audit", text)
+                let (exit, lines) = try await htmlExit(fixture)
+                XCTAssertEqual(exit, CLIBridge.exitCodePartialFailure, "\(text): \(lines)")
+                XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.html.path), text)
+                XCTAssertTrue(
+                    lines.contains { $0.hasPrefix("[partial] HTML report written") },
+                    "\(text): \(lines)")
+            }
+        }
+        for text in ["[]", nil] {
+            try await withWorkspace { fixture in
+                if let text { try fixture.save("audit", text) }
+                let (exit, lines) = try await htmlExit(fixture)
+                XCTAssertEqual(exit, 0, "\(text ?? "none collected"): \(lines)")
+                XCTAssertFalse(lines.contains { $0.contains("[partial]") }, "\(lines)")
+            }
+        }
+    }
+
+    /// The Platform checks' snapshot, when the workspace has a Platform profile: damaged ends the
+    /// run partial; never collected, or a clean `[]`, does not.
+    func testAnHTMLOnlyRunEndsPartialForAPlatformAuditItCouldNotRead() async throws {
+        for text in Self.unreadableAudits {
+            try await withWorkspace(config: Self.platformConfig) { fixture in
+                try fixture.save(ReportEngine.platformAuditKind, text)
+                let (exit, lines) = try await htmlExit(fixture)
+                XCTAssertEqual(exit, CLIBridge.exitCodePartialFailure, "\(text): \(lines)")
+            }
+        }
+        for text in ["[]", nil] {
+            try await withWorkspace(config: Self.platformConfig) { fixture in
+                if let text { try fixture.save(ReportEngine.platformAuditKind, text) }
+                let (exit, lines) = try await htmlExit(fixture)
+                XCTAssertEqual(exit, 0, "\(text ?? "none collected"): \(lines)")
+            }
+        }
+    }
+
+    /// A kind folder that is a link holds no snapshot the app may read: not an audit never
+    /// collected, for the main audit and for the Platform checks.
+    func testAnHTMLOnlyRunEndsPartialForALinkedAuditFolder() async throws {
+        try await withWorkspace { fixture in
+            try fixture.saveLinked("audit")
+            let (exit, lines) = try await htmlExit(fixture)
+            XCTAssertEqual(exit, CLIBridge.exitCodePartialFailure, "audit: \(lines)")
+            let inputs = HtmlReport(
+                config: try ConfigLoader.loadFromString(Self.proConfig), dataDir: fixture.data
+            ).loadInputs(for: Set(SectionID.allCases))
+            XCTAssertTrue(inputs.auditNotRead, "the report says the audit was not read")
+        }
+        try await withWorkspace(config: Self.platformConfig) { fixture in
+            try fixture.saveLinked(ReportEngine.platformAuditKind)
+            let (exit, lines) = try await htmlExit(fixture)
+            XCTAssertEqual(exit, CLIBridge.exitCodePartialFailure, "platform: \(lines)")
+        }
+    }
+
+    /// A template with no audit section does not say anything about the audit, so a damaged
+    /// audit file does not make its run partial.
+    func testATemplateWithoutTheAuditSectionEndsCleanWithAnUnreadableAudit() async throws {
+        XCTAssertFalse(ExecutiveTemplate().htmlSections.contains(.auditEvidence))
+        try await withWorkspace { fixture in
+            try fixture.save("audit", "null")
+            let (exit, lines) = try await htmlExit(fixture, template: ExecutiveTemplate())
+            XCTAssertEqual(exit, 0, "\(lines)")
+        }
+    }
+
+    /// The included CLI's `html` command ends the run record partial, which is exit 7.
+    func testTheHtmlCommandRecordsAPartialRunForAnUnreadableAudit() async throws {
+        for (text, expected) in [("null", RunOutcome.partial), ("[]", .ok)] {
+            try await withWorkspace { fixture in
+                try fixture.save("audit", text)
+                let config = try ConfigLoader.loadFromString(Self.proConfig)
+                let outcome = try await Html.write(
+                    config: config, dataDir: fixture.data, outputURL: fixture.html,
+                    profile: Self.profile)
+                XCTAssertEqual(outcome, expected, text)
+            }
+        }
+    }
+
+    /// Generate All reads an HTML exit of 7 as a report written without part of what it names:
+    /// listed as written and as partial, never as failed.
+    func testGenerateAllListsAPartialHTMLAsWrittenAndPartial() async {
+        let result = await CLIBridge.runGenerateAll(
+            types: [.html], onLine: { _ in },
+            generateXLSX: { 0 }, generateHTML: { CLIBridge.exitCodePartialFailure },
+            generatePDF: { 0 }, generateCSV: { 0 }, tighten: {})
+        XCTAssertEqual(result.succeeded, [.html])
+        XCTAssertEqual(result.partial, [.html])
+        XCTAssertTrue(result.failed.isEmpty, "\(result.failed)")
+    }
+}

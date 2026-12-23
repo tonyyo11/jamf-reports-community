@@ -801,6 +801,7 @@ final class FleetDeviceStore {
         guard record.checkInDate != nil else { return record }
         var record = record
         record.daysSinceContact = nil
+        record.checkInDaysAsOf = nil
         return record
     }
 

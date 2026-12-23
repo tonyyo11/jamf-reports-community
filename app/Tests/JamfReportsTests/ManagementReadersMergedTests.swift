@@ -340,8 +340,8 @@ final class ManagementReadersMergedTests: XCTestCase {
     func testARowThatFitsTwoMacsIsLeftOutAndCounted() {
         let run = RunLog()
         let records = ManagementReport.merged(
-            computers: rowsWithOneThatFitsTwoMacs, compliance: [], now: Date(),
-            onLine: { run.add($0) }).records
+            computers: rowsWithOneThatFitsTwoMacs, compliance: [], complianceDate: nil,
+            now: Date(), onLine: { run.add($0) }).records
         XCTAssertEqual(records.count, 2)
         let line = LogBuffer.shared.snapshot(minLevel: .notice, limit: 50).first {
             $0.message.hasPrefix("management health: ")

@@ -620,8 +620,12 @@ struct ReportsView: View {
                 }
                 isGeneratingPDF = false
                 workspace.globalStatus = nil
-                if code == 0 {
-                    workspace.toast = Toast(message: L("PDF report generated"), style: .success)
+                // Exit 7 is a PDF written without a source it could not read: the file is on disk,
+                // so it opens like any other and only its toast says what is missing.
+                if CLIBridge.reportWasWritten(exit: code) {
+                    workspace.toast = Toast.reportWritten(
+                        exit: code, success: L("PDF report generated"),
+                        withoutSomeSheets: L("PDF report generated without some data"))
                     SystemActions.open(dest, profile: profile)
                     reloads += 1
                 } else {

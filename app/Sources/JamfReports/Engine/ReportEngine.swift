@@ -188,7 +188,10 @@ struct ReportEngine: Sendable {
                              pngOutputDir: pngDir, profile: workspaceName)
         }
         // Nothing to write: no jamf-cli sheet had data, no EA tab, and no Charts tab that stays.
-        if writtenCore.isEmpty, eaWritten.isEmpty,
+        // A sheet that failed after its tab was written (a scan it could not read) left a tab
+        // that says so: the workbook is saved, and the run ends partial.
+        let keptFailedTab = coreFailures.contains { workbook.sheet(named: $0.sheet) != nil }
+        if writtenCore.isEmpty, !keptFailedTab, eaWritten.isEmpty,
            workbook.sheet(named: Self.chartsSheetName) == nil
             || !sheets.keeps(Self.chartsSheetName) {
             throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
@@ -4816,7 +4819,7 @@ struct ReportEngine: Sendable {
         locateJamfCLI: @Sendable () -> URL? = { ExecutableLocator.locate("jamf-cli") },
         now: Date = Date(),
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
-    ) async throws -> String {
+    ) async throws -> HtmlReport.Written {
         // PR-10 / threat-model T-11: strict-mode pre-flight applies to HTML
         // generation too — otherwise the GUI's "Require snapshot manifest"
         // toggle would be a false promise for users who generate HTML reports.
@@ -4827,17 +4830,23 @@ struct ReportEngine: Sendable {
             aiNarrative: aiNarrative, expandAll: false, locateJamfCLI: locateJamfCLI,
             now: now, onLine: onLine)
         let configProfile = workspace?.name ?? ""
-        let digest = try await report.generate(
+        let written = try await report.generate(
             outputURL: outputURL, profileName: configProfile, sections: template.htmlSections
         )
         // Never clears: the workbook of the same run may have raised it for another source.
         reportSizeRefusals(artifact: "sections", clearsWhenNone: false, onLine: onLine)
+        // The report says each of these in its own sections; the run says it too, so a log that
+        // is read without the file does. The caller decides what that does to the run.
+        if !written.unreadSources.isEmpty {
+            onLine?(.init(timestamp: Date(), level: .warn, text: "[warn] HTML report: "
+                + written.unreadSources.joined(separator: ", ") + " could not be read"))
+        }
         // Write SHA-256 manifest alongside the HTML artifact.
         writeManifestStatic(for: outputURL, profile: configProfile, template: template.identifier)
         // T-13 integrity envelope: surface the embedded fingerprint via the log
         // stream so the GUI can show it in the "Report ready" toast.
-        onLine?(sha256LogLine(hash: digest, artifact: outputURL))
-        return digest
+        onLine?(sha256LogLine(hash: written.digest, artifact: outputURL))
+        return written
     }
 
     /// The HTML report for `template`: its display name for the header, the groups it opens,
@@ -4888,7 +4897,9 @@ struct ReportEngine: Sendable {
     ///   - workspace: The workspace the report is for (its name heads the report).
     ///   - template: The `ReportTemplate` controlling sections and pagination strategy.
     ///   - limits: How long WebKit may take to load the HTML and to print it.
+    /// - Returns: The sources the PDF says it could not read, as `generateHTML` reports them.
     @MainActor
+    @discardableResult
     static func generatePDF(
         config: ReportConfig,
         dataDir: URL,
@@ -4898,7 +4909,7 @@ struct ReportEngine: Sendable {
         limits: PDFExporter.PrintLimits = .standard,
         locateJamfCLI: @Sendable () -> URL? = { ExecutableLocator.locate("jamf-cli") },
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
-    ) async throws {
+    ) async throws -> [String] {
         // PR-10 / threat-model T-11: strict-mode pre-flight applies to PDF
         // generation too. PDF is built on top of HTML; the underlying snapshot
         // data must be verified before either artifact is produced.
@@ -4916,7 +4927,7 @@ struct ReportEngine: Sendable {
             config: config, dataDir: dataDir, workspace: workspace,
             template: template, expandAll: true, locateJamfCLI: locateJamfCLI)
         report.pdfFileName = outputURL.lastPathComponent
-        try await report.generate(
+        let written = try await report.generate(
             outputURL: tmpHTML,
             profileName: workspace?.name ?? "",
             sections: template.htmlSections
@@ -4937,6 +4948,7 @@ struct ReportEngine: Sendable {
         let digest = writeManifestStatic(
             for: outputURL, profile: workspace?.name ?? "", template: template.identifier)
         if let digest { onLine?(sha256LogLine(hash: digest, artifact: outputURL)) }
+        return written.unreadSources
     }
 
     // MARK: - Pagination helper

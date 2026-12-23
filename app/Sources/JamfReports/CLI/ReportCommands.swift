@@ -273,12 +273,19 @@ struct Html: AsyncParsableCommand {
         signals.bindAttention()
         let onLine = signals.teeing(CLIRun.printLogLine)
         do {
-            _ = try await ReportEngine.generateHTML(
+            let unread = try await ReportEngine.generateHTML(
                 config: config, dataDir: dataDir, outputURL: outputURL,
-                workspace: try WorkspaceID(validating: profile), onLine: onLine)
+                workspace: try WorkspaceID(validating: profile), onLine: onLine).unreadSources
             await ReportEngine.sealRun(
                 artifacts: [outputURL], config: config, profile: profile, onLine: onLine)
-            return await signals.finishSuccess(artifact: outputURL)
+            if !unread.isEmpty {
+                // Run History reads a `[partial]` line as a partial run; the engine's `[warn]`
+                // line above names the sources. Recorder-only, as the generate marker is.
+                signals.recorder?.record(
+                    "[partial] HTML report written without \(unread.count) unread source(s)"
+                    + " — see lines above")
+            }
+            return await signals.finishSuccess(artifact: outputURL, sheetFailures: unread.count)
         } catch {
             await signals.finishFailure(error)
             throw error

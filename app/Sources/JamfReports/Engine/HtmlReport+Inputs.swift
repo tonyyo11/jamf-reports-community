@@ -49,8 +49,19 @@ extension HtmlReport {
         /// failures.
         var unreadableFailureScans: [String] = []
         var auditFindings: [[String: Any]] = []
+        /// The Platform checks `auditFindings` holds beyond the audit's own rows. The Jamf fleet
+        /// dashboard is built from the audit and never shows these.
+        var platformOnlyFindings: [[String: Any]] = []
+        /// What the audit section lists when that is not all of `auditFindings`: with the
+        /// dashboard embedded, the Platform checks alone, since the dashboard shows the audit's
+        /// own rows. The glance and Needs attention count `auditFindings`, not this.
+        var auditSectionFindings: [[String: Any]]?
+        var auditShown: [[String: Any]] { auditSectionFindings ?? auditFindings }
         /// The Platform checks belong in `auditFindings` but their snapshot was not read.
         var platformAuditNotRead = false
+        /// The Platform checks' snapshot is there (or a link stands where its folder should be)
+        /// and cannot be read: `platformAuditNotRead` without the case of nothing collected.
+        var platformAuditUnreadable = false
         /// The newest `audit` snapshot is not a list of rows (`null`, truncated, an object): not the
         /// `[]` an empty audit saves.
         var auditNotRead = false
@@ -167,6 +178,22 @@ extension HtmlReport {
         var deploymentLevels = DeploymentHealth.Levels.defaults
         /// Protect agent currency over the newest `protect-computers` file, or why there is none.
         var protectAgents: ProtectAgentsInput = .notConfigured
+
+        /// The sources the report prints a "not read" sentence for, in the report's order, for the
+        /// sections it shows: the flags the sentences come from, so the run says what the report
+        /// says. A source never collected is not among them, and neither is one whose section a
+        /// template leaves out.
+        func unreadSources(for sections: Set<SectionID>) -> [String] {
+            var names: [String] = []
+            if sections.contains(.auditEvidence) {
+                if auditNotRead { names.append("the audit snapshot") }
+                if platformAuditUnreadable { names.append("the Platform audit checks") }
+            }
+            if sections.contains(.recentFailures) {
+                names += unreadableFailureScans.map { "the \($0) failure scan" }
+            }
+            return names
+        }
     }
 
     enum ProtectAgentsInput {
@@ -228,6 +255,7 @@ extension HtmlReport {
         /// `device-compliance` as the workbook and the summary read it: the newest snapshot of
         /// either spelling (`CoreDashboard.newestComplianceSnapshot`), a list or a `results`
         /// envelope. A file there that is neither is said in the run's log, not read as no rows.
+        var complianceDate: Date?
         func complianceRows() -> [[String: Any]] {
             guard let url = CoreDashboard.newestComplianceSnapshot(dataDir: dataDir) else {
                 return []
@@ -240,11 +268,12 @@ extension HtmlReport {
                 return []
             }
             guard !found.isEmpty else { return [] }
+            complianceDate = FileManager.snapshotDate(of: url)
             sources.append(.init(
                 label: "Device compliance",
                 kind: CoreDashboard.spelling(of: url, in: CoreDashboard.complianceKinds)
                     ?? CoreDashboard.complianceKinds[0],
-                date: FileManager.snapshotDate(of: url)))
+                date: complianceDate))
             return found
         }
 
@@ -304,11 +333,13 @@ extension HtmlReport {
         inputs.auditNotRead = (inputs.auditFindings.isEmpty
                 && newestSnapshotIsNotAList(kinds: auditKinds))
             || BoundedFile.refusalSentence(forAnyOf: auditKinds) != nil
+            || FileManager.hasUnreadableSnapshotFolder(kinds: auditKinds, in: dataDir)
         if let workspace, AuditRows.includesPlatform(config: config, workspace: workspace.name) {
             // Not `rows`: an empty list is the checks all passing, not a missing snapshot. A `null`
             // file is neither: the empty answer is `[]`, so `null` is not read.
             let kind = ReportEngine.platformAuditKind
-            if let url = newestSnapshotURL(kind: kind),
+            let platformFile = newestSnapshotURL(kind: kind)
+            if let url = platformFile,
                let data = BoundedFile.readNewestSnapshotLogged(
                    url, kind: [kind], inside: dataDir),
                let platform = (try? JSONSerialization.jsonObject(
@@ -317,11 +348,15 @@ extension HtmlReport {
                 sources.append(.init(
                     label: "Platform audit checks", kind: kind,
                     date: FileManager.snapshotDate(of: url)))
-                inputs.auditFindings = AuditRows.merged(inputs.auditFindings, platform: platform)
+                let own = inputs.auditFindings
+                inputs.auditFindings = AuditRows.merged(own, platform: platform)
+                inputs.platformOnlyFindings = Array(inputs.auditFindings.dropFirst(own.count))
                 inputs.platformAuditStamp = AuditRows.platformStamp(
                     dataDir: dataDir, snapshot: FileManager.snapshotDate(of: url))
             } else {
                 inputs.platformAuditNotRead = true
+                inputs.platformAuditUnreadable = platformFile != nil
+                    || FileManager.hasUnreadableSnapshotFolder(kinds: [kind], in: dataDir)
             }
         }
 
@@ -356,8 +391,8 @@ extension HtmlReport {
         let warningDays = config.thresholds?.resolvedCertWarningDays
             ?? ManagementHealth.defaultWarningDays
         let merged = ManagementReport.merged(
-            computers: inputs.computers, compliance: inputs.deviceCompliance, now: now,
-            onLine: onLine)
+            computers: inputs.computers, compliance: inputs.deviceCompliance,
+            complianceDate: complianceDate, now: now, onLine: onLine)
         inputs.management = ManagementReport.health(
             merged: merged, rule: config.staleRule, warningDays: warningDays,
             now: now, serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),

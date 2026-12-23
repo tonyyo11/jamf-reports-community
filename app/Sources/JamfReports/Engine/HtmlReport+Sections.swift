@@ -214,7 +214,8 @@ extension HtmlReport {
         guard !facts.binaryMissing else { return nil }
         let dates = facts.dates
         return ContactGap.of(
-            checkIn: dates.checkIn, checkInDays: facts.checkInDays, inventory: dates.inventory,
+            checkIn: dates.checkIn, checkInDays: facts.checkInDays,
+            checkInDaysAsOf: facts.checkInDaysAsOf, inventory: dates.inventory,
             contact: dates.contact, staleDays: config.staleRule.days,
             gapDays: config.contactGapDays, now: now)
     }
@@ -479,7 +480,8 @@ extension HtmlReport {
     /// still read.
     func buildAuditEvidence(
         auditFindings: [[String: Any]], platformNotRead: Bool = false,
-        platformStamp: AuditRows.PlatformStamp? = nil, auditNotRead: Bool = false
+        platformStamp: AuditRows.PlatformStamp? = nil, auditNotRead: Bool = false,
+        platformOnly: Bool = false
     ) -> HtmlBlock {
         let f = HtmlSectionFormatters.self
         guard !auditFindings.isEmpty else {
@@ -548,12 +550,15 @@ extension HtmlReport {
         if auditNotRead {
             parts.insert("<p class=\"note\">\(f.escapeHTML(AuditRows.auditNotReadNote))</p>", at: 0)
         }
+        if platformOnly {
+            parts.insert("<p class=\"note\">\(f.escapeHTML(AuditRows.auditInDashboardNote))</p>", at: 0)
+        }
         if let platformStamp {
             parts.insert("<p class=\"note\">\(f.escapeHTML(platformStamp.note))</p>", at: 0)
         }
         return .shown(f.block(
             id: "audit-evidence",
-            title: "Audit findings (\(auditFindings.count))",
+            title: "\(platformOnly ? "Platform API checks" : "Audit findings") (\(auditFindings.count))",
             body: parts.joined(separator: "\n")))
     }
 

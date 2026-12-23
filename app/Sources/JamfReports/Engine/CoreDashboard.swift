@@ -826,8 +826,7 @@ struct CoreDashboard: Sendable {
     private func loadScan(names: [String]) throws -> Any? {
         // A link or a plain file where the scan folder should be leaves no snapshot to cache, so
         // the load below would say "no data" and leave the tab out.
-        let folders = names.map { dataDir.appendingPathComponent($0, isDirectory: true) }
-        if folders.contains(where: { FileManager.isUnreadableSnapshotFolder($0) }) { return nil }
+        if FileManager.hasUnreadableSnapshotFolder(kinds: names, in: dataDir) { return nil }
         do { return try loadLatestJSON(names: names) } catch CoreDashboardError.noCachedData
             where newestSnapshotUnreadable(names: names) {
             return nil
@@ -1502,6 +1501,11 @@ struct CoreDashboard: Sendable {
     private func platformAuditRead() -> (rows: [[String: Any]]?, unreadable: Error?) {
         guard includesPlatformAudit else { return (nil, nil) }
         let names = [ReportEngine.platformAuditKind]
+        // A link or a plain file where the folder should be is a read that failed, not a kind
+        // never collected.
+        if FileManager.hasUnreadableSnapshotFolder(kinds: names, in: dataDir) {
+            return (nil, UnreadableScanError(names: names))
+        }
         do {
             guard let rows = ReportEngine.recordRows(of: try loadLatestJSON(names: names)) else {
                 return (nil, UnreadableScanError(names: names))
@@ -1517,19 +1521,37 @@ struct CoreDashboard: Sendable {
         }
     }
 
-    func writeAuditSummary() throws {
-        let auditNames = ["audit"]
-        let raw: Any
-        // A newest audit the loader refused is there, not absent: failed, never the quiet skip.
-        do { raw = try loadLatestJSON(names: auditNames) } catch is SheetSkippable
-            where newestSnapshotUnreadable(names: auditNames) {
-            throw UnreadableScanError(names: auditNames)
+    /// The main audit's rows for the Audit Summary tab. `rows == nil` with an error is a newest
+    /// audit that is there and cannot be used (refused, `null`, truncated, not a list of records,
+    /// or a link where its folder should be): the tab says so and then throws it. `absent` is an
+    /// audit never collected, which is not a failure.
+    private func mainAuditRead()
+        -> (rows: [[String: Any]]?, unreadable: Error?, absent: SheetSkippable?) {
+        let names = ["audit"]
+        if FileManager.hasUnreadableSnapshotFolder(kinds: names, in: dataDir) {
+            return (nil, UnreadableScanError(names: names), nil)
         }
+        do {
+            guard let rows = try loadLatestJSON(names: names) as? [[String: Any]] else {
+                return (nil, UnreadableScanError(names: names), nil)
+            }
+            return (rows, nil, nil)
+        } catch let skip as SheetSkippable {
+            // A newest audit the loader refused is there, not absent.
+            return newestSnapshotUnreadable(names: names)
+                ? (nil, UnreadableScanError(names: names), nil) : (nil, nil, skip)
+        } catch {
+            return (nil, error, nil)
+        }
+    }
+
+    func writeAuditSummary() throws {
+        let main = mainAuditRead()
         let (platform, platformUnreadable) = platformAuditRead()
-        // `null` and a truncated file already threw above; an object or a list that is not rows
-        // is a file nobody can read, said on the tab and failed once the tab is written, not an
-        // audit that found nothing.
-        let auditRows = raw as? [[String: Any]]
+        // Nothing collected and nothing the Platform checks say is the quiet skip; a damaged
+        // Platform file is said even with no main audit beside it.
+        if let absent = main.absent, platformUnreadable == nil { throw absent }
+        let auditRows = main.rows
         let items = AuditRows.merged(auditRows ?? [], platform: platform ?? [])
 
         let ws = workbook.addSheet("Audit Summary")
@@ -1558,7 +1580,7 @@ struct CoreDashboard: Sendable {
             ws.writeCount(asInt(item["affected"]), row: row, col: 4, format: fmt)
             row += 1
         }
-        if auditRows == nil {
+        if main.unreadable != nil {
             ws.write(AuditRows.auditNotReadNote, row: row + 1, col: 0, format: .cell)
             row += 2
         }
@@ -1571,7 +1593,7 @@ struct CoreDashboard: Sendable {
                 ws.write(stamp.note, row: row + 1, col: 0, format: .cell)
             }
         }
-        if auditRows == nil { throw UnreadableScanError(names: auditNames) }
+        if let unreadable = main.unreadable { throw unreadable }
         if let platformUnreadable { throw platformUnreadable }
     }
 
@@ -1699,7 +1721,8 @@ struct CoreDashboard: Sendable {
         // Mac off "Jamf binary missing". The Management Health tab has said any left-out rows.
         let found = ManagementReport.Interventions(
             merged: ManagementReport.merged(
-                computers: computers, compliance: managementCompliance(), now: now, onLine: nil),
+                computers: computers, compliance: managementCompliance(),
+                complianceDate: managementComplianceDate(), now: now, onLine: nil),
             health: nil)
         struct Entry {
             let name: String
@@ -1739,8 +1762,9 @@ struct CoreDashboard: Sendable {
             }
             let gap = binaryMissing ? nil : ContactGap.of(
                 checkIn: dates.checkIn, checkInDays: facts.checkInDays,
-                inventory: dates.inventory, contact: dates.contact,
-                staleDays: config.staleRule.days, gapDays: gapDays, now: now)
+                checkInDaysAsOf: facts.checkInDaysAsOf, inventory: dates.inventory,
+                contact: dates.contact, staleDays: config.staleRule.days, gapDays: gapDays,
+                now: now)
             let overdue = age.map { $0 > .days(overdueRule.days) } ?? false
             guard gap != nil || overdue || binaryMissing else { return nil }
             let general = item["general"] as? [String: Any]
@@ -4199,6 +4223,14 @@ struct CoreDashboard: Sendable {
         SnapshotManifest.verify(snapshot: url, data: data)
         snapshotData.data.withLock { $0[url] = data }
         return (url, data)
+    }
+
+    /// The day of the `device-compliance` file this run picked (`managementCompliance()` reads it),
+    /// which its day counts are true on; nil with none or no date. The pick is the run's own, not
+    /// a fresh listing, so the date is the one of the rows read.
+    func managementComplianceDate() -> Date? {
+        guard let url = (try? latestSnapshot(names: Self.complianceKinds))?.url else { return nil }
+        return FileManager.snapshotDate(of: url, now: now)
     }
 
     /// The newest file of `names` is there but a read refused it. A sheet fed by a scan says so

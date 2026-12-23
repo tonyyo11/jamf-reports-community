@@ -43,6 +43,7 @@ enum DeviceInventoryService {
         // the keys tell a missing source from an empty one (`UnmanagedKeys.make`).
         var computerRows: [[String: Any]]?
         var complianceRows: [[String: Any]]?
+        var complianceDate: Date?
         var computersSource = "computers"
         var complianceSource = "device-compliance"
         var locations = LocationNames.Maps.empty
@@ -78,12 +79,13 @@ enum DeviceInventoryService {
             }
             complianceSource = compliance.lastPathComponent
             sourceFiles.append(displayPath(compliance, root: root))
-            newestSourceDate = maxDate(newestSourceDate, FileManager.snapshotDate(of: compliance))
+            complianceDate = FileManager.snapshotDate(of: compliance)
+            newestSourceDate = maxDate(newestSourceDate, complianceDate)
         }
 
         var merger = records(
             computerRows: computerRows ?? [], complianceRows: complianceRows ?? [],
-            snapshotDate: now,
+            snapshotDate: now, complianceDate: complianceDate,
             locations: locations, staleThresholdDays: config.staleDeviceDays,
             computersSource: computersSource, complianceSource: complianceSource)
 
@@ -154,10 +156,13 @@ enum DeviceInventoryService {
     /// The one body of the newest-file load, of a per-day read and of the management readers
     /// (`ManagementReport.merged`): `snapshotDate` is the instant the rows age against, and
     /// `computersSource` and `complianceSource` are the file names the records and the left-out
-    /// warning carry. The merger comes back open so a caller can add more sources before taking
-    /// `records` and `leftOutRows`.
+    /// warning carry. `complianceDate` is the day of the `device-compliance` file, which its
+    /// day counts are true on (`recordFromCompliance`); nil when the file's date is unknown or a
+    /// caller reads no count's age. The merger comes back open so a caller can add more sources
+    /// before taking `records` and `leftOutRows`.
     static func records(
         computerRows: [[String: Any]], complianceRows: [[String: Any]], snapshotDate: Date,
+        complianceDate: Date? = nil,
         locations: LocationNames.Maps = .empty, staleThresholdDays: Int = 30,
         computersSource: String = "computers", complianceSource: String = "device-compliance"
     ) -> DeviceRecordMerger {
@@ -179,7 +184,7 @@ enum DeviceInventoryService {
         for item in complianceRows {
             merger.upsert(recordFromCompliance(
                 item, source: complianceSource, staleThresholdDays: staleThresholdDays,
-                now: snapshotDate))
+                now: snapshotDate, complianceDate: complianceDate))
         }
         return merger
     }
@@ -631,6 +636,8 @@ extension DeviceInventoryService {
         record.carriesDates = true
         record.neverInventoried = NeverInventoried.isNeverInventoried(computer: item)
         record.daysSinceContact = daysSince(label: record.lastContact, now: now)
+        // Counted against `now`, so `now` is when it was true.
+        record.checkInDaysAsOf = record.daysSinceContact == nil ? nil : now
         record.stale = (record.daysSinceContact ?? 0) > staleThresholdDays
         record.fileVault = FileVaultValue.raw(computer: item) ?? ""
         record.sip = first(flat, ["security.sipStatus", "security.systemIntegrityProtection"])
@@ -653,11 +660,16 @@ extension DeviceInventoryService {
         return record
     }
 
+    /// `complianceDate` is the day of the snapshot the row came from, which a row's own
+    /// `days_since_contact` is true on; nil when the file's date is unreadable, which leaves the
+    /// count with no time (`ContactGap.of` then rules nothing out). A count worked out from the
+    /// row's `last_contact` was true at `now`.
     static func recordFromCompliance(
         _ item: [String: Any],
         source: String,
         staleThresholdDays: Int = 30,
-        now: Date = Date()
+        now: Date = Date(),
+        complianceDate: Date? = nil
     ) -> DeviceInventoryRecord {
         let name = clean(item["name"]) ?? clean(item["device"]) ?? ""
         let serial = clean(item["serial"]) ?? clean(item["serial_number"]) ?? ""
@@ -669,7 +681,10 @@ extension DeviceInventoryService {
         record.osVersion = clean(item["os_version"]) ?? clean(item["operating_system"]) ?? ""
         record.lastContact = clean(item["last_contact"]) ?? clean(item["last_checkin"]) ?? ""
         record.checkInDate = parseDate(record.lastContact)
-        record.daysSinceContact = intValue(item["days_since_contact"]) ?? daysSince(label: record.lastContact, now: now)
+        let reported = intValue(item["days_since_contact"])
+        record.daysSinceContact = reported ?? daysSince(label: record.lastContact, now: now)
+        record.checkInDaysAsOf = record.daysSinceContact == nil ? nil
+            : reported == nil ? now : complianceDate
         record.managedState = managedLabel(managedFlag(ofCompliance: item))
         // jamf-cli's own `stale` flag is a 14-day cut: it decides only a row with no day count.
         if let days = record.daysSinceContact {

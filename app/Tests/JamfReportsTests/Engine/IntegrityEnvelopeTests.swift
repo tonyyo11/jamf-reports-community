@@ -28,7 +28,7 @@ final class IntegrityEnvelopeTests: XCTestCase {
 
         let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: dir)
         let outURL = dir.appendingPathComponent("report.html")
-        let digest = try await report.generate(outputURL: outURL)
+        let digest = try await report.generate(outputURL: outURL).digest
 
         let text = try String(contentsOf: outURL, encoding: .utf8)
         XCTAssertTrue(
@@ -66,7 +66,7 @@ final class IntegrityEnvelopeTests: XCTestCase {
 
         let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: dir)
         let outURL = dir.appendingPathComponent("report.html")
-        let digest = try await report.generate(outputURL: outURL)
+        let digest = try await report.generate(outputURL: outURL).digest
 
         let text = try String(contentsOf: outURL, encoding: .utf8)
         // External verifier procedure: substitute the embedded hash back to the
