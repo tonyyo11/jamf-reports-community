@@ -127,8 +127,13 @@ final class CheckMasker: @unchecked Sendable {
             serverHosts?($0)
                 ?? CheckMasker.knownHosts(profile: $0, showingConfigValues: showingConfigValues)
         }
+        // The values config.yaml holds are shown, but a linked workspace is another workspace
+        // whose name stays hidden, short as it is.
         let fromConfig = showingConfigValues
-            ? [] : linked.flatMap { configNames?($0) ?? CheckMasker.configNames(profile: $0) }
+            ? linked.dropFirst().flatMap {
+                [$0, ProfileName.pathComponent($0), ProfileName.labelComponent($0)]
+            }
+            : linked.flatMap { configNames?($0) ?? CheckMasker.configNames(profile: $0) }
         // A name that is a whole word of the run's own name stays readable: `contoso` as a file
         // prefix would cut `contoso_prod` in two. A product word is no name either: a login called
         // `protect` is hidden where a line names it as a login (the rules below), not in every
@@ -244,25 +249,35 @@ final class CheckMasker: @unchecked Sendable {
         // Each declared part is one place of the id, taken in the order the id holds them, so a
         // name spelled like a fixed word of its own id masks the place the row put it, not both.
         var remaining = parts.filter { !$0.isEmpty }
-        var kept = ""
+        let declared = remaining
+        var kept: [String] = []
         var out = ""
         var from = rest.startIndex
         while let hit = remaining.enumerated().compactMap({ index, part in
             Self.segment(of: part, in: rest, from: from).map { (index: index, part: part, at: $0) }
-        }).min(by: { $0.at.lowerBound < $1.at.lowerBound }) {
+        }).min(by: {
+            // The longer part wins a tie, so a part inside another leaves none of it readable.
+            ($0.at.lowerBound, $1.part.unicodeScalars.count)
+                < ($1.at.lowerBound, $0.part.unicodeScalars.count)
+        }) {
             let before = String(rest[from..<hit.at.lowerBound])
-            kept += before
+            kept.append(before)
             out += CLIRun.readableBackEscape(before)
                 + CLIRun.readableBackEscape(maskedPart(hit.part, names: names))
             from = hit.at.upperBound
             remaining.remove(at: hit.index)
         }
         let tail = String(rest[from...])
-        kept += tail
+        kept.append(tail)
         // `config.value.<key>` ids interpolate a key this app names, some with capitals.
         let onlyFixedWords = id.hasPrefix("config.value.")
-            || kept.unicodeScalars.allSatisfy(Self.fixedIDScalars.contains)
-        guard remaining.isEmpty, onlyFixedWords else {
+            || kept.allSatisfy { $0.unicodeScalars.allSatisfy(Self.fixedIDScalars.contains) }
+        // A declared name that is also a whole segment of what is left may be a fixed word or the
+        // name again: the text cannot say which, so none of it is kept.
+        let ambiguous = declared.contains { part in
+            kept.contains { Self.segment(of: part, in: Substring($0), from: $0.startIndex) != nil }
+        }
+        guard remaining.isEmpty, onlyFixedWords, !ambiguous else {
             let all = String(rest)
             return family + CLIRun.readableBackEscape(redacted(all, names: names + [all]))
         }
