@@ -858,16 +858,17 @@ private func scheduledRunSingleBody(
             let partialMsg = partialRunMarker(sheetFailures: failures.count)
             recorder?.record(partialMsg)
         }
-        // html.with_workbook: a failure is one [warn] line and leaves this run's result alone.
+        // html.with_workbook: a failure is one [warn] line and leaves this run's result alone; an
+        // HTML written without a source it could not read makes the run partial.
         // There is no School HTML report.
-        var htmlURL: URL?
+        var html: (url: URL?, unreadSources: [UnreadSource]) = (nil, [])
         if !isSchool {
-            htmlURL = await engine.writeHTMLWithWorkbook(
+            html = await engine.writeHTMLWithWorkbook(
                 besideWorkbook: outputURL, template: template, now: runStart, onLine: onLine)
         }
         // The run manifest (and its timestamp when configured); a failure is one [warn] line.
         await ReportEngine.sealRun(
-            artifacts: [outputURL, htmlURL, generated.csvFolder].compactMap { $0 },
+            artifacts: [outputURL, html.url, generated.csvFolder].compactMap { $0 },
             config: config, profile: profile, onLine: onLine)
         let message = "[ok] scheduled run complete for '\(profile)': \(outputURL.lastPathComponent)"
         print(message)
@@ -877,12 +878,13 @@ private func scheduledRunSingleBody(
         // Decided before the cards: a collect that landed nothing posts the failure card, not
         // the success card for a report rendered from the cache. A stand-down keeps today's row
         // unless a sheet failed to write.
-        let outcome = honesty.reportOutcome(sheetFailures: failures.count)
+        let outcome = honesty.reportOutcome(
+            sheetFailures: failures.count, reportIncomplete: !html.unreadSources.isEmpty)
         if postsCard, outcome != .failed {
             await ScheduledRunSignals.notifyScheduledRun(
                 config: config, profile: profile, mode: mode,
                 artifact: outputURL.lastPathComponent,
-                sheetFailures: failures.count,
+                sheetFailures: failures.count, unreadSources: html.unreadSources,
                 recorder: recorder, now: runStart
             )
         }
@@ -903,7 +905,7 @@ private func scheduledRunSingleBody(
         ScheduledRunSignals.recordConfigHealth(profile: profile, recorder: recorder)
         finish(
             outcome, sheetFailures: failures.count,
-            artifacts: [outputURL] + (htmlURL.map { [$0] } ?? [])
+            artifacts: [outputURL] + (html.url.map { [$0] } ?? [])
                 + (generated.csvFolder.map { [$0] } ?? []))
         if outcome == .failed { await notifyNothingLanded(config) }
         progress.ranToEnd = true

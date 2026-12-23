@@ -89,7 +89,7 @@ final class HTMLWithWorkbookTests: XCTestCase {
             let workbook = try engine.inWorkspace(fixture.profile).resolveOutputURL(stem: "report")
             try await engine.generate(outputURL: workbook, locateJamfCLI: { nil })
             let page = await engine.writeHTMLWithWorkbook(
-                besideWorkbook: workbook, template: FullInstanceTemplate(), onLine: lines.add)
+                besideWorkbook: workbook, template: FullInstanceTemplate(), onLine: lines.add).url
 
             XCTAssertEqual(page, workbook.deletingPathExtension().appendingPathExtension("html"))
             let stems = fixture.stems()
@@ -115,7 +115,7 @@ final class HTMLWithWorkbookTests: XCTestCase {
                     .resolveOutputURL(stem: "report")
                 try await engine.generate(outputURL: workbook, locateJamfCLI: { nil })
                 let page = await engine.writeHTMLWithWorkbook(
-                    besideWorkbook: workbook, template: FullInstanceTemplate())
+                    besideWorkbook: workbook, template: FullInstanceTemplate()).url
 
                 XCTAssertNil(page, yaml)
                 XCTAssertEqual(fixture.files(ending: ".html"), [], yaml)
@@ -138,7 +138,7 @@ final class HTMLWithWorkbookTests: XCTestCase {
             try await engine.generate(outputURL: workbook, locateJamfCLI: { nil })
 
             let page = await engine.writeHTMLWithWorkbook(
-                besideWorkbook: workbook, template: FullInstanceTemplate(), onLine: lines.add)
+                besideWorkbook: workbook, template: FullInstanceTemplate(), onLine: lines.add).url
 
             XCTAssertNil(page)
             XCTAssertTrue(FileManager.default.fileExists(atPath: workbook.path))
@@ -162,7 +162,7 @@ final class HTMLWithWorkbookTests: XCTestCase {
                 let workbook = fixture.reports.appendingPathComponent(
                     "\(template.identifier).xlsx")
                 let page = await engine.writeHTMLWithWorkbook(
-                    besideWorkbook: workbook, template: template)
+                    besideWorkbook: workbook, template: template).url
                 pages[template.identifier] = try String(
                     contentsOf: try XCTUnwrap(page), encoding: .utf8)
             }
@@ -185,7 +185,7 @@ final class HTMLWithWorkbookTests: XCTestCase {
             let engine = try fixture.engine(config: withWorkbookOn)
             let page = await engine.writeHTMLWithWorkbook(
                 besideWorkbook: fixture.reports.appendingPathComponent("n.xlsx"),
-                template: ExecutiveTemplate(), aiNarrative: "Narrative marker 7731.")
+                template: ExecutiveTemplate(), aiNarrative: "Narrative marker 7731.").url
             let html = try String(contentsOf: try XCTUnwrap(page), encoding: .utf8)
             XCTAssertTrue(html.contains("Narrative marker 7731."))
         }

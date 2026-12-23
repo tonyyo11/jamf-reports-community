@@ -16,8 +16,9 @@ extension ReportEngine {
     }
 
     /// Writes the HTML report beside `workbookURL`, with `template`'s HTML sections, when
-    /// `html.with_workbook` is on. Returns the file written, nil when the option is off or the
-    /// HTML could not be written.
+    /// `html.with_workbook` is on. Returns the file written and the sources it says it could not
+    /// read, which make the run partial as they do for an HTML report on its own; no file when the
+    /// option is off or the HTML could not be written.
     ///
     /// The workbook is already on disk when this runs, so a failure here is one `[warn]` line
     /// and never an error: not `[partial]`, which Run History reads as Partial and the tick
@@ -29,11 +30,12 @@ extension ReportEngine {
         aiNarrative: String? = nil,
         now: Date = Date(),
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
-    ) async -> URL? {
-        guard config.html?.writesWithWorkbook == true else { return nil }
+    ) async -> (url: URL?, unreadSources: [UnreadSource]) {
+        guard config.html?.writesWithWorkbook == true else { return (nil, []) }
         let htmlURL = Self.htmlURL(besideWorkbook: workbookURL)
+        let written: HtmlReport.Written
         do {
-            try await PatchVelocityBuilder.$runShare.withValue(
+            written = try await PatchVelocityBuilder.$runShare.withValue(
                 PatchVelocityBuilder.runShare ?? patchHistoryShare) {
                 try await Self.generateHTML(
                     config: config, dataDir: dataDir, outputURL: htmlURL, workspace: workspace,
@@ -48,10 +50,10 @@ extension ReportEngine {
             } else {
                 print(message)
             }
-            return nil
+            return (nil, [])
         }
         onLine?(.init(timestamp: Date(), level: .ok,
                       text: "[ok] HTML report written: \(htmlURL.lastPathComponent)"))
-        return htmlURL
+        return (htmlURL, written.unreadSources)
     }
 }

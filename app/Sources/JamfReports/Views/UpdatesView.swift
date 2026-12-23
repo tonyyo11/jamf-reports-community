@@ -597,6 +597,8 @@ struct UpdatesView: View {
     /// and no statuses showed "No update status data yet" over a collect five hours old. A file
     /// that does not report plan_total is not "no plans" (`planTotalReported`).
     nonisolated static func screenState(_ snapshot: UpdateStatusService.Snapshot) -> ScreenState {
+        // Failing devices and plans a scan listed are shown whatever its totals say.
+        if !snapshot.errorDevices.isEmpty || !snapshot.failedPlans.isEmpty { return .data }
         let nothingReported = snapshot.total == 0 && snapshot.planTotal == 0
         // A summary that could not be read is neither of the empty states: a scan that stands in
         // with zero totals is not "Jamf Pro reports no managed software updates".

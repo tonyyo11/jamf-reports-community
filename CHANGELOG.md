@@ -985,6 +985,9 @@ versions in this repository map to git tags.
 - When every sheet of a report fails, the run now names the sheets ("No sheet of this report could be written: Inventory Summary. The run log says why.") in the run log, on the failure card and on every screen that builds a report, where it could tell you to collect first or give only the exit code. No workbook is saved and the run ends with exit 1, so the last report stays the newest. The Jamf School report follows the same rule.
 - Config Doctor no longer says "0 left" for a removal of account names that was stopped before it reached a file. The message for a timeout says what to check before you try again, and a refresh that gives up waiting for another run points you to Run History.
 - The copy kept of a `schedules.json` or `connections.json` that is not valid data is now named `<file>.broken-<date>-<time>-<id>`. The id gives each copy a name of its own, so two saves in the same second on a network volume cannot take each other's copy.
+- A saved device compliance or other list in the `{"results": [...]}` form no longer raises "Not read, so left out of reports" in Needs attention: the workbook's tabs read it, as the HTML report already did.
+- OS Updates shows the failing plans and devices of a scan whose totals are zero. When the status summary could not be read, they were hidden behind the card that says so.
+- With `html.with_workbook` on, a run whose HTML report was written without a source it could not read now ends partial and names the source, as `jamf-reports html` does: exit 7, on the Generate sheet, in Run History and on the success card. It ended as a success when the workbook itself was whole.
 
 ## [2.12.0] - 2026-11-23
 

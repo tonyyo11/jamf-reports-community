@@ -260,7 +260,8 @@ branding:
 #   period workbooks and Jamf School workbooks are not included. A run that
 #   already writes the HTML report as a format of its own writes that one only.
 #   If the HTML report cannot be written the workbook stays, and the log gets one
-#   [warn] line. track_history applies to it as to any HTML report. Default: false.
+#   [warn] line. If it was written without a source it could not read, the run is
+#   partial (exit 7). track_history applies to it as to any HTML report. Default: false.
 #
 # When track_history is true, every `html` run appends an OS-version snapshot
 # to the history file.  Once two or more snapshots exist for an instance URL, an

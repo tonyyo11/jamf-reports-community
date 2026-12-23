@@ -572,18 +572,21 @@ try await engine.generateReport(
                                  text: "  failed sheet: \(f.sheet): \(f.error)"))
                 }
             }
-            var htmlURL: URL?
+            var html: (url: URL?, unreadSources: [UnreadSource]) = (nil, [])
             if htmlWithWorkbook {
-                htmlURL = await Localization.english {
+                html = await Localization.english {
 await engine.writeHTMLWithWorkbook(
                     besideWorkbook: outputURL, template: template,
                     aiNarrative: aiNarrative, now: now, onLine: onLine)
 }
             }
+            written?.noteUnread(html.unreadSources)
             await RunArtifacts.record(
-                [outputURL, htmlURL, generated.csvFolder].compactMap { $0 }, in: written,
+                [outputURL, html.url, generated.csvFolder].compactMap { $0 }, in: written,
                 config: config, profile: profile, onLine: onLine)
-            let exit = Self.reportExit(sheetFailures: failures.count)
+            let exit = max(
+                Self.reportExit(sheetFailures: failures.count),
+                Self.reportExit(unreadSources: html.unreadSources))
             await tightenOnSuccess(exit, profile: profile)
             return exit
         } catch {
