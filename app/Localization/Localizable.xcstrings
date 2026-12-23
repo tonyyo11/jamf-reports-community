@@ -1946,6 +1946,52 @@
         }
       }
     },
+    "%@ A config.yaml is there now, so your old one stays as %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Dort liegt jetzt eine config.yaml, daher bleibt Ihre alte als %2$@ erhalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ A config.yaml is there now, so your old one stays as %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Ahora hay un config.yaml ahí, así que el anterior se queda como %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Un config.yaml s’y trouve maintenant, votre ancien fichier reste donc sous le nom %2$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Ora lì c’è un config.yaml, quindi il vecchio resta come %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@現在その場所にはconfig.yamlがあるため、以前のファイルは%2$@として残されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Agora há um config.yaml ali, então o antigo fica como %2$@."
+          }
+        }
+      }
+    },
     "%@ A copy of config.yaml is in %@." : {
       "localizations" : {
         "de" : {
@@ -2712,48 +2758,88 @@
         }
       }
     },
-    "%@ Your old config.yaml was moved aside as %@; no replacement was written." : {
+    "%@ Your old config.yaml was moved aside as %@ and could not be put back." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Ihre alte config.yaml wurde als %@ beiseitegelegt; es wurde kein Ersatz geschrieben."
+            "value" : "%1$@ Ihre alte config.yaml wurde als %2$@ beiseitegelegt und konnte nicht zurückgelegt werden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ Your old config.yaml was moved aside as %2$@; no replacement was written."
+            "value" : "%1$@ Your old config.yaml was moved aside as %2$@ and could not be put back."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Su config.yaml anterior se ha movido aparte como %@; no se ha escrito ningún reemplazo."
+            "value" : "%1$@ Su config.yaml anterior se ha movido aparte como %2$@ y no se ha podido devolver a su sitio."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Votre ancien config.yaml a été déplacé sous le nom %@ ; aucun remplacement n’a été écrit."
+            "value" : "%1$@ Votre ancien config.yaml a été déplacé sous le nom %2$@ et n’a pas pu être remis en place."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Il vecchio config.yaml è stato spostato come %@; non è stato scritto alcun sostituto."
+            "value" : "%1$@ Il vecchio config.yaml è stato spostato come %2$@ e non è stato possibile rimetterlo al suo posto."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@以前のconfig.yamlは%@として別の場所に移動されました。置き換えは書き込まれていません。"
+            "value" : "%1$@以前のconfig.yamlは%2$@として別の場所に移動され、元に戻せませんでした。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Seu config.yaml antigo foi movido para %@; nenhum substituto foi gravado."
+            "value" : "%1$@ Seu config.yaml antigo foi movido para %2$@ e não foi possível colocá-lo de volta."
+          }
+        }
+      }
+    },
+    "%@ Your old config.yaml was put back." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Ihre alte config.yaml wurde zurückgelegt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Su config.yaml anterior se ha devuelto a su sitio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Votre ancien config.yaml a été remis en place."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Il vecchio config.yaml è stato rimesso al suo posto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@以前のconfig.yamlは元の場所に戻されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Seu config.yaml antigo foi colocado de volta."
           }
         }
       }
@@ -63507,46 +63593,6 @@
         }
       }
     },
-    "Could not reseed the default config — your old file is preserved as %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Standardkonfiguration konnte nicht neu angelegt werden — Ihre alte Datei bleibt als %@ erhalten."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido restablecer la configuración predeterminada: el archivo anterior se ha conservado como %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de réinitialiser la configuration par défaut — votre ancien fichier est conservé sous %@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile ripristinare la configurazione predefinita: il vecchio file è stato conservato come %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デフォルト設定を再作成できませんでした。元のファイルは%@として保持されています。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível restaurar a configuração padrão — o arquivo antigo foi preservado como %@."
-          }
-        }
-      }
-    },
     "Could not resolve output directory for profile %@." : {
       "localizations" : {
         "de" : {
@@ -63909,6 +63955,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível gravar %@: %@"
+          }
+        }
+      }
+    },
+    "Could not write the default config." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Standardkonfiguration konnte nicht geschrieben werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido escribir la configuración predeterminada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’écrire la configuration par défaut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile scrivere la configurazione predefinita."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デフォルト設定を書き込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível gravar a configuração padrão."
           }
         }
       }

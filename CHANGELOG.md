@@ -940,6 +940,7 @@ versions in this repository map to git tags.
 - The workbook's Management Health tab and the daily summary now count a Mac's last check-in as the HTML report does when the Mac's check-in comes from the compliance report: a Mac last seen 40 days ago in the computer list and 3 days ago in the compliance report, with a profile expiring in 60 days, is under "still checking in" in both, not "also stale" in the workbook.
 - A report written without a source it could not read now says so in its own words. The Generate sheet names the source ("The audit snapshot could not be read, so the report was written without it.") where it said that some sheets could not be built, and the success card a `jamf-reports html` run posts lists "Sources not read" where it said "Sheets failed" with a count of sources. An HTML report has no sheets. That run's record also stores no failed sheets for it.
 - Leaving demo mode now says when the demo's schedules could not be removed from the schedule list, where it said they were removed. It tries again the next time you leave demo mode.
+- When Config's reset to the default file cannot write the default, your old `config.yaml` goes back to its place, and the message says so. Before, the workspace was left with no `config.yaml` and the old file under another name.
 
 ## [2.12.0] - 2026-11-23
 

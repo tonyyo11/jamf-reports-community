@@ -979,8 +979,14 @@ final class WorkspaceStore {
     /// bundled example — the "start from scratch" recovery for a config the
     /// engine cannot read (#181). The broken file is never deleted: it is kept
     /// beside the new one as `config.yaml.broken-<timestamp>` for diffing.
-    /// Returns a user-facing error message, or nil on success.
-    func restoreDefaultConfig() async -> String? {
+    /// When no default could be written the broken file goes back to `config.yaml`, unless
+    /// something is at that name by then. `reseed` is the exit of writing the default; a test
+    /// passes one that fails. Returns a user-facing error message, or nil on success.
+    func restoreDefaultConfig(
+        reseed: @MainActor (_ profile: String) async throws -> Int32 = {
+            try await CLIBridge().initializeWorkspace(profile: $0, onLine: CLIBridge.noOpOnLine)
+        }
+    ) async -> String? {
         guard !demoMode else { return nil }
         guard let workspaceURL = ProfileService.workspaceURL(for: profile) else {
             return L("Invalid profile name.")
@@ -1003,19 +1009,16 @@ final class WorkspaceStore {
                 )
                 movedAside = true
             }
-            let exit = try await CLIBridge().initializeWorkspace(
-                profile: profile, onLine: CLIBridge.noOpOnLine
-            )
+            let exit = try await reseed(profile)
             guard exit == 0, FileManager.default.fileExists(atPath: config.path) else {
-                return L("Could not reseed the default config — your old file is preserved as \(backupName).")
+                return Self.resetFailed(
+                    L("Could not write the default config."), putBack: movedAside,
+                    config: config, backupName: backupName)
             }
         } catch {
-            // The rename may have already happened — never let the error hide
-            // that the user's config.yaml now lives under the backup name.
-            if movedAside {
-                return L("\(error.localizedDescription) Your old config.yaml was moved aside as \(backupName); no replacement was written.")
-            }
-            return error.localizedDescription
+            return Self.resetFailed(
+                error.localizedDescription, putBack: movedAside, config: config,
+                backupName: backupName)
         }
         configError = nil
         reloadFromDisk()
@@ -1026,6 +1029,29 @@ final class WorkspaceStore {
             style: .success
         )
         return nil
+    }
+
+    /// What a failed reset says. The user's file is put back under its own name only while that
+    /// name is free, in one step that never replaces what is there; the message always says where
+    /// the file is.
+    private static func resetFailed(
+        _ reason: String, putBack: Bool, config: URL, backupName: String
+    ) -> String {
+        guard putBack else { return reason }
+        let backup = config.deletingLastPathComponent().appendingPathComponent(backupName)
+        do {
+            try AtomicInstall.installExclusive(backup, at: config)
+            return L("\(reason) Your old config.yaml was put back.")
+        } catch let error as POSIXError where error.code == .EEXIST {
+            return L("\(reason) A config.yaml is there now, so your old one stays as \(backupName).")
+        } catch {
+            AppLogger.ui.error(
+                """
+                config reset: the old file could not be put back: \
+                \(error.englishDescription, privacy: .private)
+                """)
+            return L("\(reason) Your old config.yaml was moved aside as \(backupName) and could not be put back.")
+        }
     }
 
     /// Human-readable summary of the customizations the current config carries,
