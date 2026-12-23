@@ -684,6 +684,20 @@ final class DeviceScanCollectTests: XCTestCase {
         }
     }
 
+    /// A folder where the file should be is refused, not never collected.
+    func testARefusedComputersFileIsNotReportedAsNeverCollected() async throws {
+        let dir = try WorkspacePaths.dataDir(for: profile)
+            .appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: dir.appendingPathComponent("computers_20260904T120000.json"),
+            withIntermediateDirectories: true)
+        let lines = try await runScan()
+        XCTAssertTrue(
+            lines.contains("[warn] device scan: the computers snapshot could not be read"),
+            "\(lines)")
+        XCTAssertFalse(lines.contains { $0.contains("no computers snapshot") }, "\(lines)")
+    }
+
     func testSkipExpensiveSkipsTheWholePhase() async throws {
         try writeComputers([("1", "A", "m1", true)])
         try answer("hist-1", failedHistory); try answer("ddm-m1", ddmPayload)
