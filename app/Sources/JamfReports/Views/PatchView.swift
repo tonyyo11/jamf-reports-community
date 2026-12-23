@@ -215,7 +215,8 @@ struct PatchView: View {
     ) -> some View {
         Card(padding: 24) {
             EmptyStateView(
-                systemImage: "shippingbox",
+                systemImage: snapshot.summaryUnreadable
+                    ? "exclamationmark.triangle" : "shippingbox",
                 title: Self.emptyTitle(snapshot),
                 message: Self.emptyMessage(snapshot),
                 commands: [EmptyStateView.collectCommand(
