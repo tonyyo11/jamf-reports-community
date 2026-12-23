@@ -28,9 +28,10 @@ extension CoreDashboard {
             // A file a read refused, or a folder that cannot be used, is no empty fleet: the net
             // is not judged on it.
             let unread = unreadable || newestSnapshotUnreadable(names: names)
-            guard let net = enrollmentSafetyNet(
+            let net = enrollmentSafetyNet(
                 computers: unread ? nil : computers, day: newestSnapshotDay(names: names))
-            else { throw error }
+            if unreadable { warnManagementUnreadable(names, writtenFromSafetyNet: net != nil) }
+            guard let net else { throw error }
             let ws = workbook.addSheet("Management Health")
             let row = writeManagementHeader(ws, warningDays: warningDays, now: now)
             writeSafetyNet(ws, net, row: row)
@@ -82,12 +83,12 @@ extension CoreDashboard {
             throw error
         } catch {
             unreadable = true
-            throw warnManagementUnreadable(names)
+            throw CoreDashboardError.noCachedData(names: names)
         }
         // A snapshot that is not a list of computers is unreadable, not an empty fleet.
         guard let rows = loaded as? [[String: Any]] else {
             unreadable = true
-            throw warnManagementUnreadable(names)
+            throw CoreDashboardError.noCachedData(names: names)
         }
         guard !rows.isEmpty else { throw CoreDashboardError.noCachedData(names: names) }
         return rows
@@ -183,16 +184,19 @@ extension CoreDashboard {
         return row
     }
 
-    /// Logs one `[warn]` naming the kind and returns the error that skips the sheet.
-    private func warnManagementUnreadable(_ names: [String]) -> CoreDashboardError {
+    /// Logs one `[warn]` naming the kind and what the sheet is now: written from the enrollment
+    /// safety net alone (no Mac figures), or skipped.
+    private func warnManagementUnreadable(_ names: [String], writtenFromSafetyNet: Bool) {
+        let outcome = writtenFromSafetyNet
+            ? "the sheet holds the enrollment safety net only, with no Mac figures."
+            : "the sheet was skipped."
         let line = "[warn] Management Health: the \(names[0]) snapshot could not be read; "
-            + "the sheet was skipped."
+            + outcome
         if let onLine {
             onLine(.init(timestamp: Date(), level: .warn, text: line))
         } else {
             print("  " + line)
         }
-        return .noCachedData(names: names)
     }
 
     private func writeManagementSummary(
