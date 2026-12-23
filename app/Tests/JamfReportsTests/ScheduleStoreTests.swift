@@ -286,6 +286,38 @@ final class ScheduleStoreTests: XCTestCase {
         }
     }
 
+    /// The copy is removed after a failed write only while the file still holds what was copied.
+    /// A write that replaced the file and then failed leaves the copy as the only record of it.
+    func testAWriteThatFailsAfterReplacingTheFileKeepsTheCopy() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        try Data("not json".utf8).write(to: url)
+        let store = ScheduleStore(url: url, writeData: { _, url in
+            try Data("replaced".utf8).write(to: url)
+            throw DiskFull()
+        })
+
+        XCTAssertThrowsError(try store.upsert(try XCTUnwrap(ScheduleRecord(schedule: sample()))))
+
+        let copies = try brokenCopies(in: dir)
+        XCTAssertEqual(copies.count, 1, "\(copies)")
+        XCTAssertEqual(
+            try Data(contentsOf: dir.appendingPathComponent(try XCTUnwrap(copies.first))),
+            Data("not json".utf8))
+    }
+
+    /// What is copied aside is what the read judged invalid, held from that read: not whatever
+    /// the path holds a moment later.
+    func testTheReadThatJudgesAFileInvalidHoldsItsBytes() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        try Data("not json".utf8).write(to: url)
+
+        let start = try ScheduleStore(url: url).readForUpdate()
+
+        XCTAssertEqual(start.invalid?.bytes, Data("not json".utf8))
+    }
+
     /// A copy that cannot be made (here a folder that takes no new file) refuses the save: the
     /// file stays, nothing is written, and the failure names the copy, not an unreadable list.
     func testACopyThatCannotBeMadeRefusesTheSaveAndNamesIt() throws {

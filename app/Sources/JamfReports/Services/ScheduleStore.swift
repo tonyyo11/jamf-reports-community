@@ -97,6 +97,9 @@ struct ScheduleStore: Sendable {
         enum Cause: Equatable { case unreadable, undecodable }
         /// Why the bytes could not be had; nil when they were, and are not schedule data.
         let failure: BoundedFile.Failure?
+        /// The bytes that were judged not to be schedule data, held from the read so a save copies
+        /// what was judged, not whatever the path holds later. nil when they were not had.
+        var bytes: Data? = nil
 
         var cause: Cause { failure == nil ? .undecodable : .unreadable }
 
@@ -177,7 +180,7 @@ struct ScheduleStore: Sendable {
         do {
             return try JSONDecoder().decode([ScheduleRecord].self, from: data)
         } catch {
-            throw ReadFailure(failure: nil)
+            throw ReadFailure(failure: nil, bytes: data)
         }
     }
 
@@ -225,11 +228,11 @@ struct ScheduleStore: Sendable {
     /// `readLimit`) runs before anything is touched. A file that is not valid schedule data is
     /// then COPIED to `schedules.json.broken-<stamp>`, never moved: a save that fails leaves the
     /// old file where it was, and the list still reads as unknown, which keeps the background
-    /// item. A failed write removes the copy, so a failure leaves nothing behind; a copy that
-    /// cannot be made refuses the write. Once the list is written the save has happened: a
-    /// permissions step that fails after it is logged, since "could not save" would be untrue
-    /// and the copy is then the only record of the old file. Returns the copy, for the caller to
-    /// tell the user.
+    /// item. A failed write removes the copy while the file still holds what it copied, so a
+    /// failure leaves nothing behind; a copy that cannot be made refuses the write. Once the list
+    /// is written the save has happened: a permissions step that fails after it is logged, since
+    /// "could not save" would be untrue and the copy is then the only record of the old file.
+    /// Returns the copy, for the caller to tell the user.
     private func commit(
         _ records: [ScheduleRecord], replacing invalid: ReadFailure?
     ) throws -> URL? {
@@ -237,11 +240,17 @@ struct ScheduleStore: Sendable {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(records)
         guard data.count <= Self.readLimit else { throw WriteFailure.tooLarge }
-        let copy = try invalid == nil ? nil : copyAside()
+        let copy = try invalid.map { try copyAside($0) }
         do {
             try writeData(data, url)
         } catch {
-            if let copy { try? FileManager.default.removeItem(at: copy) }
+            // The copy goes only while the file still holds what it copied: a write that
+            // replaced the file before it failed leaves the copy as the only record of it.
+            if let copy, FileManager.default.contentsEqual(atPath: url.path, andPath: copy.path) {
+                try? FileManager.default.removeItem(at: copy)
+            }
+            AppLogger.schedule.error(
+                "schedule write failed: \(error.englishDescription, privacy: .private)")
             throw error
         }
         if let copy {
@@ -266,26 +275,40 @@ struct ScheduleStore: Sendable {
     }
 
     /// A copy that cannot be made refuses the write: the file is the operator's only copy of the
-    /// list. The name is unique (a second copy in the same second takes a number), so what is
-    /// removed after a failed copy is only what this call began.
-    private func copyAside() throws -> URL {
+    /// list. The copy holds the bytes the read judged and goes in through
+    /// `AtomicInstall.write(exclusive:)`, which never replaces an entry at the name: one that is
+    /// taken, by a second copy in the same second or by another writer, makes the next number
+    /// try. Nothing already at a copy name is ever removed, and a failed write of the copy
+    /// leaves no partial file.
+    private func copyAside(_ invalid: ReadFailure) throws -> URL {
         let stamp = ScheduledRunRecorder.timestamp(from: Date())
-        var copy = url.appendingPathExtension("broken-\(stamp)")
-        var number = 2
-        while FileManager.default.fileExists(atPath: copy.path) {
-            copy = url.appendingPathExtension("broken-\(stamp)-\(number)")
-            number += 1
-        }
-        do {
-            try FileManager.default.copyItem(at: url, to: copy)
-        } catch {
-            try? FileManager.default.removeItem(at: copy)
-            AppLogger.schedule.error(
-                "schedule write refused: the invalid schedules.json could not be copied aside")
+        guard let bytes = invalid.bytes else {
+            AppLogger.schedule.error("schedule write refused: the invalid bytes were not held")
             throw WriteFailure.copyFailed
         }
-        return copy
+        for number in 1...Self.copyNameLimit {
+            let copy = url.appendingPathExtension(
+                number == 1 ? "broken-\(stamp)" : "broken-\(stamp)-\(number)")
+            do {
+                try AtomicInstall.write(bytes, to: copy, mode: 0o600, exclusive: true)
+                return copy
+            } catch let error as CocoaError where error.code == .fileWriteFileExists {
+                continue
+            } catch {
+                AppLogger.schedule.error(
+                    """
+                    schedule write refused: the invalid schedules.json could not be copied \
+                    aside: \(error.englishDescription, privacy: .private)
+                    """)
+                throw WriteFailure.copyFailed
+            }
+        }
+        AppLogger.schedule.error("schedule write refused: no free name for the copy aside")
+        throw WriteFailure.copyFailed
     }
+
+    /// Names tried for one copy, `broken-<stamp>` then `-2`, `-3` and so on.
+    private static let copyNameLimit = 100
 
     /// Writes `record`. The result is the copy of an invalid file the write made (see
     /// `commit`): a caller that talks to the user says so with `setAsideNotice`. The compiler
