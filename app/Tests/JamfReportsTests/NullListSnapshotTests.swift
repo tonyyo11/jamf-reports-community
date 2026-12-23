@@ -438,6 +438,96 @@ private final class CSVLines: @unchecked Sendable {
     var all: [String] { lock.lock(); defer { lock.unlock() }; return storage }
 }
 
+/// The run's own failure for a computers file that holds `null`, which no tab has to carry: the
+/// Asset template reads the file through Fleet Drift (a skip) and the Executive template through
+/// no tab, and both ended clean on it. The journey table rows B10 to B12 run it through the CLI.
+final class NullListComputersFailureTests: NullListSnapshotCase {
+
+    private func dashboard() throws -> CoreDashboard {
+        CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook())
+    }
+
+    private let sentence =
+        "SnapshotHoldsNullError: The newest computers snapshot holds null instead of a list"
+
+    func testANullComputersFileIsTheRunsOwnFailure() throws {
+        try save("computers", "null")
+        let failure = try XCTUnwrap(dashboard().damagedComputersFailure(alreadyNamed: []))
+        XCTAssertEqual(failure.sheet, "Computers snapshot")
+        XCTAssertEqual(failure.error, sentence)
+    }
+
+    func testAnAbsentEmptyOrListedComputersFileIsNoFailure() throws {
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "no file")
+        try save("computers", "[]")
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "[] is no Macs")
+        try save("computers", "[{\"name\":\"a\"}]", stamp: "20261202T060000")
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []), "a list")
+    }
+
+    /// The Device Security State tab fails on the same file with the same sentence, and the run
+    /// does not count the file twice.
+    func testATabThatAlreadyFailedOnTheFileIsNotCountedAgain() throws {
+        try save("computers", "null")
+        let tab = SheetFailure(sheet: "Device Security State", error: sentence)
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: [tab]))
+        let other = SheetFailure(sheet: "Patch Compliance", error: "Some other failure")
+        XCTAssertNotNil(try dashboard().damagedComputersFailure(alreadyNamed: [other]))
+    }
+
+    /// Only the newest file counts, as for every reader: an older `null` day is history.
+    func testAnOlderNullDayIsNotTheNewestFile() throws {
+        try save("computers", "null", stamp: "20261201T060000")
+        try save("computers", "[]", stamp: "20261202T060000")
+        XCTAssertNil(try dashboard().damagedComputersFailure(alreadyNamed: []))
+    }
+
+    /// The check peeks at the file instead of loading it: a link or a longer file is no `null`, and
+    /// no read goes through the logged reader, so none leaves a refusal or a failed mark.
+    func testThePeekReadsNoLinkAndNoLongFileAndLeavesNoMark() throws {
+        let dir = dataDir.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let target = root.appendingPathComponent("elsewhere.json")
+        try Data("null".utf8).write(to: target)
+        try FileManager.default.createSymbolicLink(
+            at: dir.appendingPathComponent("computers_20261203T060000.json"),
+            withDestinationURL: target)
+        let linked = try dashboard()
+        XCTAssertNil(linked.damagedComputersFailure(alreadyNamed: []), "a link is not read")
+        XCTAssertFalse(linked.newestSnapshotUnreadable(names: CoreDashboard.computersKinds))
+
+        try FileManager.default.removeItem(
+            at: dir.appendingPathComponent("computers_20261203T060000.json"))
+        try save("computers", "[" + String(repeating: "{\"name\":\"a\"},", count: 20) + "{}]")
+        let long = try dashboard()
+        XCTAssertNil(long.damagedComputersFailure(alreadyNamed: []), "a list is no null")
+        XCTAssertFalse(long.newestSnapshotUnreadable(names: CoreDashboard.computersKinds))
+    }
+
+    /// A tab that already read the file leaves its bytes in the run's cache; the check uses them.
+    func testAFileATabAlreadyReadIsNotReadAgain() throws {
+        try save("computers", "null")
+        let core = try dashboard()
+        XCTAssertThrowsError(try core.loadLatestJSON(names: CoreDashboard.computersKinds))
+        XCTAssertNotNil(core.damagedComputersFailure(alreadyNamed: []))
+    }
+
+    func testTheByteCheckAgreesWithTheListReader() {
+        for text in ["null", " null\n", "\r\nnull "] {
+            XCTAssertTrue(
+                ReportEngine.holdsNullForList(Data(text.utf8), kinds: ["computers"]), text)
+        }
+        for text in ["[]", "nullx", "{}", "[null]", "nul"] {
+            XCTAssertFalse(
+                ReportEngine.holdsNullForList(Data(text.utf8), kinds: ["computers"]), text)
+        }
+        XCTAssertFalse(
+            ReportEngine.holdsNullForList(Data("null".utf8), kinds: ["school-devices"]),
+            "a kind with no capture of its empty form keeps null as no rows")
+    }
+}
+
 /// The text a jamf-cli list command prints, read before it is saved or acted on.
 final class NullListCollectOutputTests: XCTestCase {
 

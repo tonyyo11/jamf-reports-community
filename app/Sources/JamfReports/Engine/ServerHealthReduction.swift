@@ -237,12 +237,14 @@ extension Data {
     /// prints `[]`), so a typed list decode takes its input through this at each jamf-cli list
     /// file. A byte check, not a parse: a truncated file, an object, text and a
     /// string that merely starts with `null` stay as they are and fail the decode as before.
-    var nullAsEmptyList: Data {
+    var nullAsEmptyList: Data { isJSONNull ? Data("[]".utf8) : self }
+
+    /// The bytes are `null` alone, in JSON whitespace. The detector behind `nullAsEmptyList`, for
+    /// a caller that tells a damaged file from an empty list instead of reading it as one.
+    var isJSONNull: Bool {
         let space: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]
         let body = drop { space.contains($0) }
-        guard body.starts(with: "null".utf8), body.dropFirst(4).allSatisfy({ space.contains($0) })
-        else { return self }
-        return Data("[]".utf8)
+        return body.starts(with: "null".utf8) && body.dropFirst(4).allSatisfy { space.contains($0) }
     }
 }
 

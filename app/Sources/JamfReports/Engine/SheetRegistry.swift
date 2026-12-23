@@ -60,8 +60,23 @@ struct SheetRegistry: @unchecked Sendable {
     static func failure(sheet: String, error: any Error) -> SheetFailure {
         AppLogger.report.error(
             "sheet \(sheet, privacy: .public) failed: \(String(reflecting: error), privacy: .private)")
-        return SheetFailure(
-            sheet: sheet, error: "\(type(of: error)): \(error.englishDescription)")
+        return SheetFailure(sheet: sheet, error: failureText(error))
+    }
+
+    /// The text `failure(sheet:error:)` carries, for a caller that compares before it logs one.
+    static func failureText(_ error: any Error) -> String {
+        "\(type(of: error)): \(error.englishDescription)"
+    }
+
+    /// The `[fail]` line of a failure, to the run log when there is one, else to stdout. One
+    /// formatter for a sheet that threw and for a failure the run itself reports.
+    static func emit(_ failure: SheetFailure, onLine: (@Sendable (CLIBridge.LogLine) -> Void)?) {
+        let text = "  [fail] \(failure.sheet): unexpected error — \(failure.error)"
+        if let onLine {
+            onLine(.init(timestamp: Date(), level: .fail, text: text))
+        } else {
+            print(text)
+        }
     }
 
     /// `[skip] <sheet>: <reason>`, shared by the Jamf Pro and Jamf School sheet loops.
@@ -154,12 +169,7 @@ struct SheetRegistry: @unchecked Sendable {
             } catch {
                 let failure = SheetRegistry.failure(sheet: name, error: error)
                 failures.append(failure)
-                let text = "  [fail] \(name): unexpected error — \(failure.error)"
-                if let onLine {
-                    onLine(.init(timestamp: Date(), level: .fail, text: text))
-                } else {
-                    print(text)
-                }
+                SheetRegistry.emit(failure, onLine: onLine)
             }
         }
         return (written, failures, unimplemented)

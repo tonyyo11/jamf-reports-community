@@ -877,6 +877,7 @@ versions in this repository map to git tags.
 - A file the app keeps aside after a failed install now stops looking for a free name at the first error that is not a taken name, so a folder that cannot be written no longer costs a thousand attempts. When no name is free, the log says the file stays under its staging name, which the daily clean-up removes.
 - Stop treating a workspace as shared no longer deletes this Mac's pin when the stop cannot finish: a marker that cannot be removed, or a pin that was changed or made unreadable meanwhile, puts the pin back (or keeps it under another name and says so), instead of leaving it for the daily clean-up.
 - Send test notification also stops when an earlier save of the notification settings was refused and the form still holds the unsaved value, instead of posting to it and reporting Delivered.
+- A workbook built from a Jamf Pro computers snapshot that holds `null` now ends partial and names the file under every template, not only the ones with a Device Security State tab. The Asset and Executive reports used to finish clean while the figures that read that file went unknown without a line of their own.
 
 ## [2.12.0] - 2026-11-23
 

@@ -156,8 +156,12 @@ struct ReportEngine: Sendable {
                 + (eaSheets?.sheetPlan.map(\.name) ?? [])
                 + (config.charts?.isEnabled == true ? [Self.chartsSheetName] : []),
             onLine: onLine)
-        let (writtenCore, coreFailures, unimplementedSheets) =
+        let (writtenCore, sheetFailures, unimplementedSheets) =
             registry.writeSelected(template: template, sheets: sheets, onLine: onLine)
+        // Not a tab's verdict: a template with no tab that fails on the file still ends partial.
+        let fileFailure = core.damagedComputersFailure(alreadyNamed: sheetFailures)
+        if let fileFailure { SheetRegistry.emit(fileFailure, onLine: onLine) }
+        let coreFailures = sheetFailures + (fileFailure.map { [$0] } ?? [])
         for sheetID in unimplementedSheets {
             let msg = "[warn] template '\(template.identifier)': SheetID '\(sheetID.rawValue)' " +
                       "has no writer in CoreDashboard — skipped (engine follow-up required)"
@@ -2188,6 +2192,13 @@ struct ReportEngine: Sendable {
     /// except for a kind in `emptyIsNeverNullKinds`, which keeps its bytes and fails the decode.
     static func listBytes(_ data: Data, kinds: [String]) -> Data {
         kinds.contains(where: emptyIsNeverNullKinds.contains) ? data : data.nullAsEmptyList
+    }
+
+    /// Whether `data` is the `null` that `listBytes` refuses to read as no rows: a kind in
+    /// `emptyIsNeverNullKinds` saved as `null` is a damaged file. A byte check, so a large file
+    /// costs nothing.
+    static func holdsNullForList(_ data: Data, kinds: [String]) -> Bool {
+        kinds.contains(where: emptyIsNeverNullKinds.contains) && data.isJSONNull
     }
 
     /// Kinds Jamf Account cannot grant a tenant-level Platform API integration: it offers neither
