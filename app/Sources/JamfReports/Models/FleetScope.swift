@@ -266,21 +266,31 @@ struct UnmanagedKeys: Sendable {
     ) {
         self.unreadable = unreadable
         var byComplianceSerial: [String: String] = [:]
+        var complianceIDs: [String: String] = [:]
+        // A Mac whose own row has no check-in has still checked in when its compliance row dates
+        // a contact: the merged record Outreach judges carries it (`isBinaryMissing`).
+        var contactedByCompliance: Set<String> = []
         var sharedSerials: Set<String> = []
         for row in compliance {
             guard let serial = Self.key(row["serial"] as? String) else { continue }
             if byComplianceSerial[serial] != nil { sharedSerials.insert(serial) }
             byComplianceSerial[serial] = DeviceInventoryService.managedFlag(ofCompliance: row)
-        }
-        for serial in sharedSerials { byComplianceSerial[serial] = nil }
-        // A Mac whose own row has no check-in has still checked in when its compliance row dates
-        // a contact: the merged record Outreach judges carries it (`isBinaryMissing`).
-        let contactedByCompliance = Set(compliance.compactMap { row -> String? in
-            guard let serial = Self.key(row["serial"] as? String),
-                  !sharedSerials.contains(serial) else { return nil }
             let record = DeviceInventoryService.recordFromCompliance(row, source: "")
-            return record.daysSinceContact != nil || !record.lastContact.isEmpty ? serial : nil
-        })
+            complianceIDs[serial] = record.jamfID
+            if record.daysSinceContact != nil || !record.lastContact.isEmpty {
+                contactedByCompliance.insert(serial)
+            }
+        }
+        for serial in sharedSerials {
+            byComplianceSerial[serial] = nil
+            contactedByCompliance.remove(serial)
+        }
+        // The merged record never joins two Jamf IDs, so a row for another one gives this Mac
+        // neither its flag nor its contact. A row with no ID joins by serial.
+        func joins(_ mac: ComputerDates, _ serial: String) -> Bool {
+            guard let theirs = complianceIDs[serial], let mine = mac.jamfID else { return true }
+            return mine == theirs
+        }
         var macs: [ComputerDates] = []
         var seenSerials: Set<String> = []
         // The rows decoded already (the loader's), else the identifiers and flag of each row.
@@ -290,7 +300,7 @@ struct UnmanagedKeys: Sendable {
             var text = mac.managedFlag.text
             if let serial = Self.key(mac.serial) {
                 seenSerials.insert(serial)
-                if text.isEmpty { text = byComplianceSerial[serial] ?? "" }
+                if text.isEmpty, joins(mac, serial) { text = byComplianceSerial[serial] ?? "" }
             }
             mac.managedFlag.text = text
             macs.append(mac)
@@ -329,7 +339,9 @@ struct UnmanagedKeys: Sendable {
                 guard pair.1, BinaryMissing.managed(pair.0.managedFlag.text) == false else {
                     return false
                 }
-                let contacted = Self.key(pair.0.serial).map(contactedByCompliance.contains) ?? false
+                let contacted = Self.key(pair.0.serial).map {
+                    contactedByCompliance.contains($0) && joins(pair.0, $0)
+                } ?? false
                 return BinaryMissing.isMissing(
                     managedState: pair.0.managedFlag.text,
                     neverCheckedIn: ComputerDates(item: row).checkIn == nil && !contacted)
