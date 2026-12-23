@@ -194,6 +194,23 @@ final class SharedConfigPinUnsavedHoldReadersTests: XCTestCase {
         XCTAssertTrue(list.drifted, "still held: nothing is pinned")
     }
 
+    /// The same for a pin from before the key: the list the upgrade adopted stands while it
+    /// cannot be saved, with config.yaml readable or not.
+    func testASourceStaysOffWhileAnOlderPinCannotTakeTheList() throws {
+        try write(redirected: false, skipping: "sofa")
+        var older = try XCTUnwrap(check(persist: false).pinned)
+        older.pinnedKeys.removeAll { $0 == SharedConfigPin.Key.collectSkip.rawValue }
+        older.collectSkip = ""
+        try SharedConfigPin.save(older, profile: profile, appSupport: appSupport)
+        try lock()
+        for broken in [false, true] {
+            if broken { try "output: [".write(to: configURL, atomically: true, encoding: .utf8) }
+            let list = SharedConfigPin.collectSkipList(
+                configured: ["sofa"], profile: profile, appSupport: appSupport)
+            XCTAssertEqual(list.effective, ["sofa"], "config.yaml broken: \(broken)")
+        }
+    }
+
     /// The same while config.yaml itself cannot be read (half synced, or broken by a peer).
     func testASourceTurnedOffStaysOffWhenTheFileBreaksToo() throws {
         try write(redirected: false, skipping: "sofa")
@@ -280,6 +297,20 @@ final class SharedConfigPinUnsavedHoldReadersTests: XCTestCase {
         try SharedConfigPin.confirm(profile: profile, drifts: shown, appSupport: appSupport)
         XCTAssertTrue(check(persist: false).drifts.isEmpty)
         XCTAssertTrue(SharedConfigPin.pathOverrides(workspace: workspace).isEmpty)
+    }
+
+    /// Another process (the scheduled run) saves the pin: the look kept here has nothing left to
+    /// hold, so when that pin is removed later nothing brings the first look back.
+    func testAPinAnotherProcessSavedEndsTheRememberedLook() throws {
+        let seen = try XCTUnwrap(check(persist: false).pinned)
+        try failTheFirstSave()
+        try unlock()
+        let store = try XCTUnwrap(
+            SharedConfigPin.storeURL(workspace: profile, appSupport: appSupport))
+        try JSONEncoder().encode(seen).write(to: store)
+        XCTAssertTrue(check(persist: false).drifts.isEmpty)
+        try fileManager.removeItem(at: store)
+        XCTAssertFalse(SharedConfigPin.hasPin(profile: profile, appSupport: appSupport))
     }
 
     /// A save made in the app confirms the key it wrote. When it is what creates the pin, the

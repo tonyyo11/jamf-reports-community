@@ -654,11 +654,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         try AtomicInstall.write(
             try encoder.encode(pin), to: url, mode: 0o600, exclusive: exclusive)
         productCache.withLock { _ = $0.removeValue(forKey: url.path) }
-        unsavedLooks.withLock { looks in
-            if let look = looks[url.path], adoptedKeys(stored: pin, upgraded: look.pin).isEmpty {
-                looks.removeValue(forKey: url.path)
-            }
-        }
+        dropUnsavedLook(ifHeldBy: pin, at: url)
     }
 
     /// The write after a read that found no pin: the first pin of a workspace. A pin another
@@ -932,7 +928,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// The first look of this process that could not save what it had to pin, by pin file path:
     /// why, and the pin it would have written. It stands in for that pin, so every reader holds
     /// the same keys and a change made since reads as a change once a pin is saved, not as a
-    /// first sight. `save` drops it once the pin lists every key it holds, and a stop does.
+    /// first sight. Dropped once a pin on disk, whoever saved it, lists every key it holds, and
+    /// by a stop.
     private struct UnsavedLook: Sendable {
         var why: String
         let pin: SharedConfigPin
@@ -944,6 +941,14 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     private static func unsavedLook(profile: String, appSupport: URL) -> UnsavedLook? {
         storeURL(workspace: profile, appSupport: appSupport).flatMap { url in
             unsavedLooks.withLock { $0[url.path] }
+        }
+    }
+
+    private static func dropUnsavedLook(ifHeldBy pin: SharedConfigPin, at url: URL) {
+        unsavedLooks.withLock { looks in
+            if let look = looks[url.path], adoptedKeys(stored: pin, upgraded: look.pin).isEmpty {
+                looks.removeValue(forKey: url.path)
+            }
         }
     }
 
@@ -1004,6 +1009,9 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         case .pin(let stored):
             var notes: [String] = []
             var pinned = stored
+            if let url = storeURL(workspace: profile, appSupport: appSupport) {
+                dropUnsavedLook(ifHeldBy: stored, at: url)
+            }
             // A key an earlier look adopted and could not save is adopted as that look saw it.
             let earlier = unsavedLook(profile: profile, appSupport: appSupport)
             let upgraded = adoptingMissingKeys(
@@ -1837,13 +1845,14 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     ) -> (effective: [String], drifted: Bool, pinnedText: String?) {
         let result = check(profile: profile, appSupport: appSupport)
         if result.isLocal { return (configured ?? [], false, nil) }
-        guard let pin = result.pinned ?? read(profile: profile, appSupport: appSupport).pin else {
-            // No pin because the first look could not save one: the file's list at that look
-            // stands, as it did before pins (skipping only narrows what is collected).
-            // Also when config.yaml itself cannot be read now.
-            let seen = unsavedLook(profile: profile, appSupport: appSupport)?.pin.collectSkip
-            return (collectSkipNames(seen ?? ""), true, "")
+        let stored = read(profile: profile, appSupport: appSupport).pin
+        // No pinned list because a look could not save one: the list that look saw stands, also
+        // while config.yaml cannot be read (skipping only narrows what is collected).
+        if stored?.pinnedKeys.contains(Key.collectSkip.rawValue) != true,
+           let look = unsavedLook(profile: profile, appSupport: appSupport) {
+            return (collectSkipNames(look.pin.collectSkip), true, "")
         }
+        guard let pin = result.pinned ?? stored else { return ([], true, "") }
         return (collectSkipNames(pin.collectSkip), result.isDrifted(.collectSkip),
                 pin.collectSkip)
     }
