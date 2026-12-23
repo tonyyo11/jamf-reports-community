@@ -155,13 +155,23 @@ final class SystemActionsAllowListTests: XCTestCase {
         let outward = logs.appendingPathComponent("out.log")
         try fm.createSymbolicLink(at: outward, withDestinationURL: secret)
 
-        XCTAssertTrue(SystemActions.isURLAllowed(log))
-        XCTAssertTrue(SystemActions.isURLAllowed(logs))
-        XCTAssertTrue(SystemActions.isURLAllowed(
-            root.appendingPathComponent("linked/automation/logs/a.log")))
-        for refused in [elsewhere, config, command, secret, outward] {
-            XCTAssertFalse(SystemActions.isURLAllowed(refused), refused.lastPathComponent)
+        // The general opener gets none of it, by the log's own path or through a link to it.
+        let shortcut = root.appendingPathComponent("shortcut.log")
+        try fm.createSymbolicLink(at: shortcut, withDestinationURL: log)
+        for general in [log, logs, shortcut] {
+            XCTAssertFalse(SystemActions.isURLAllowed(general), general.lastPathComponent)
         }
+        func allowed(_ url: URL, of workspace: String = "linked") -> Bool {
+            SystemActions.isURLAllowed(url, runLogsOf: workspace)
+        }
+        XCTAssertTrue(allowed(log))
+        XCTAssertTrue(allowed(logs))
+        XCTAssertTrue(allowed(root.appendingPathComponent("linked/automation/logs/a.log")))
+        for refused in [elsewhere, config, command, secret, outward] {
+            XCTAssertFalse(allowed(refused), refused.lastPathComponent)
+        }
+        // Another workspace's name opens none of it.
+        XCTAssertFalse(allowed(log, of: "someone"))
 
         // A link whose name is no workspace's opens nothing.
         let other = base.appendingPathComponent("other", isDirectory: true)
@@ -171,8 +181,8 @@ final class SystemActionsAllowListTests: XCTestCase {
             at: root.appendingPathComponent(".linked"), withDestinationURL: other)
         let otherLog = otherLogs.appendingPathComponent("a.log")
         try Data("x\n".utf8).write(to: otherLog)
-        XCTAssertFalse(SystemActions.isURLAllowed(otherLogs))
-        XCTAssertFalse(SystemActions.isURLAllowed(otherLog))
+        XCTAssertFalse(allowed(otherLogs, of: ".linked"))
+        XCTAssertFalse(allowed(otherLog, of: ".linked"))
     }
 
     // MARK: - Symlink traversal: symlink inside allowed root pointing outside

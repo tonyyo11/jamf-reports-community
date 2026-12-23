@@ -205,7 +205,10 @@ enum ProfileService {
     /// Where a workspace folder can be: the current root, and the default one a moved root
     /// leaves behind.
     static func workspaceSearchRoots() -> [URL] {
-        [workspacesRoot(), defaultSearchRoot]
+        let current = workspacesRoot()
+        let same = current.resolvingSymlinksInPath().path
+            == defaultSearchRoot.resolvingSymlinksInPath().path
+        return same ? [current] : [current, defaultSearchRoot]
     }
 
     /// The default root; a folder of its own in a test process, which lists no real home.

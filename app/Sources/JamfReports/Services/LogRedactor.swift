@@ -278,21 +278,8 @@ enum LogRedactor {
         else { return [profile] }
         var seen: Set<String> = [profile]
         var sharing = [profile]
-        // Only the other root may be absent: a current root that cannot be listed is logged.
-        for root in ProfileService.workspaceSearchRoots()
-        where root == ProfileService.workspacesRoot() || ConfigLoader.isPresent(root) {
-            let entries: [URL]
-            do {
-                entries = try ProfileService.rootEntries(of: root)
-            } catch {
-                AppLogger.collect.warning(
-                    """
-                    redaction: workspaces folder not listed; linked workspaces not added: \
-                    \(error.englishDescription, privacy: .private)
-                    """)
-                continue
-            }
-            sharing += entries.compactMap { entry -> String? in
+        for root in searchedRoots() {
+            sharing += (listedEntries(of: root) ?? []).compactMap { entry -> String? in
                 guard let name = ProfileName.name(fromPathComponent: entry.lastPathComponent),
                       ProfileService.isValid(name), entry.resolvingSymlinksInPath().path == own,
                       seen.insert(name).inserted else { return nil }
@@ -300,6 +287,37 @@ enum LogRedactor {
             }
         }
         return sharing
+    }
+
+    /// False while a workspaces folder cannot be listed: linked and other workspaces' names are
+    /// found in those listings, so what is shared then may keep one. Every publisher says so
+    /// (`SystemActions.warnOfSharingGap`, the bundle's manifest notes).
+    static var workspacesAreListed: Bool {
+        searchedRoots().allSatisfy { listedEntries(of: $0) != nil }
+    }
+
+    /// The workspaces roots to list. Only the other root may be absent: a current root that
+    /// cannot be listed counts as a gap.
+    private static func searchedRoots() -> [URL] {
+        ProfileService.workspaceSearchRoots().filter {
+            $0 == ProfileService.workspacesRoot() || ConfigLoader.isPresent($0)
+        }
+    }
+
+    /// `root`'s entries, nil when it cannot be listed.
+    private static func listedEntries(
+        of root: URL, options: FileManager.DirectoryEnumerationOptions = []
+    ) -> [URL]? {
+        do {
+            return try ProfileService.rootEntries(of: root, options: options)
+        } catch {
+            AppLogger.collect.warning(
+                """
+                redaction: workspaces folder not listed; other workspaces' names not added: \
+                \(error.englishDescription, privacy: .private)
+                """)
+            return nil
+        }
     }
 
     /// Every name a run log can carry for `profiles`, for `DiagnosticRedactor.seedWorkspaceNames`:
@@ -331,8 +349,8 @@ enum LogRedactor {
 
     /// Every workspace folder under the workspaces root, as typed and in its path and label forms.
     static func localWorkspaceNameForms() -> [String] {
-        let folders = (try? ProfileService.rootEntries(
-            of: ProfileService.workspacesRoot(), options: [.skipsHiddenFiles])) ?? []
+        let folders = listedEntries(
+            of: ProfileService.workspacesRoot(), options: [.skipsHiddenFiles]) ?? []
         // Only a folder with a config.yaml is a workspace; a data folder is not a name to hide.
         // Other workspaces' names are hidden only from 4 characters, and never a word the logs
         // use themselves (`test`, `partial`, `warn`, ...), so such a workspace name does not mask

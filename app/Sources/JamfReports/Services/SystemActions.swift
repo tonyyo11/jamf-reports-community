@@ -14,9 +14,11 @@ enum SystemActions {
     /// outside the allow-list or fails canonicalization; the rejection is also
     /// logged via `AppLogger.ui` so operators tailing console logs can spot it.
     /// Pass `profile` for a report: the folder its `output.output_dir` resolves to is allowed too.
+    /// Pass `runLogsOf` when showing a run log: a linked workspace's logs folder, outside the
+    /// allow-list, is added for that workspace and this call only. `open` takes neither.
     @discardableResult
-    static func reveal(_ url: URL, profile: String? = nil) -> Bool {
-        guard let resolved = canonicalize(url, profile: profile) else {
+    static func reveal(_ url: URL, profile: String? = nil, runLogsOf: String? = nil) -> Bool {
+        guard let resolved = canonicalize(url, profile: profile, runLogsOf: runLogsOf) else {
             AppLogger.ui.warning(
                 "SystemActions.reveal: path not in allow-list: \(url.path, privacy: .private)"
             )
@@ -50,14 +52,17 @@ enum SystemActions {
 
     /// The toast for a refused action. Pure, so tests can pin the wording.
     static func refusalMessage(_ refusal: Refusal, url: URL, verb: String) -> String {
+        let name = url.lastPathComponent
         switch refusal {
         case .outsideAllowedFolders:
-            return "Can't \(verb) \"\(url.lastPathComponent)\" — it's outside the app's "
-                + "allowed folders (~/Jamf-Reports, LaunchAgents, Logs)."
+            // Two whole sentences: a verb put into one cannot be translated.
+            return verb == "reveal"
+                ? L("Can't reveal \"\(name)\" — it's outside the app's allowed folders (~/Jamf-Reports, LaunchAgents, Logs).")
+                : L("Can't open \"\(name)\" — it's outside the app's allowed folders (~/Jamf-Reports, LaunchAgents, Logs).")
         case .missingFolder:
-            return "Can't \(verb) \"\(url.lastPathComponent)\" — the folder does not exist yet."
+            return L("Can't open \"\(name)\" — the folder does not exist yet.")
         case .notAFolder:
-            return "Can't \(verb) \"\(url.lastPathComponent)\" — it is not a folder."
+            return L("Can't open \"\(name)\" — it is not a folder.")
         }
     }
 
@@ -84,7 +89,8 @@ enum SystemActions {
             NSWorkspace.shared.open(url)
             return
         }
-        guard let resolved = canonicalize(url, profile: profile) else {
+        // Never a linked workspace's logs: this opens whatever a path resolves to.
+        guard let resolved = canonicalize(url, profile: profile, runLogsOf: nil) else {
             notifyDenied(url, verb: "open")
             return
         }
@@ -93,9 +99,9 @@ enum SystemActions {
 
     /// Open a directory in Finder. A missing folder inside the allow-list gets
     /// its own message: it used to read as "outside the allowed folders".
-    /// `profile` as for `reveal`.
-    static func openFolder(_ url: URL, profile: String? = nil) {
-        guard let resolved = canonicalize(url, profile: profile) else {
+    /// `profile` and `runLogsOf` as for `reveal`.
+    static func openFolder(_ url: URL, profile: String? = nil, runLogsOf: String? = nil) {
+        guard let resolved = canonicalize(url, profile: profile, runLogsOf: runLogsOf) else {
             notifyDenied(url, verb: "open")
             return
         }
@@ -115,9 +121,18 @@ enum SystemActions {
 
     /// Returns true when `url` is within the allow-list used by `reveal` and
     /// `open`. Delegates to `canonicalize` so QuickLook preview and the
-    /// reveal/open paths enforce an identical boundary. `profile` as for `reveal`.
-    static func isURLAllowed(_ url: URL, profile: String? = nil) -> Bool {
-        canonicalize(url, profile: profile) != nil
+    /// reveal/open paths enforce an identical boundary. `profile` and `runLogsOf` as for `reveal`.
+    static func isURLAllowed(
+        _ url: URL, profile: String? = nil, runLogsOf: String? = nil
+    ) -> Bool {
+        canonicalize(url, profile: profile, runLogsOf: runLogsOf) != nil
+    }
+
+    /// Beside a Copy or Export made while a workspaces folder cannot be listed
+    /// (`LogRedactor.workspacesAreListed`, read where the text was redacted).
+    static func warnOfSharingGap(isListed: Bool) {
+        guard !isListed else { return }
+        notify(L("A workspaces folder could not be read, so names from a linked or other workspace may not be hidden."))
     }
 
     /// Copy a string to the general pasteboard.
@@ -136,11 +151,11 @@ enum SystemActions {
     ///
     /// The profile's reports folder is read last, only for a path no fixed parent covers: it
     /// costs a config.yaml read, and `isURLAllowed` runs on every Quick Look refresh.
-    private static func canonicalize(_ url: URL, profile: String?) -> URL? {
+    private static func canonicalize(_ url: URL, profile: String?, runLogsOf: String?) -> URL? {
         let resolved = url.resolvingSymlinksInPath().standardizedFileURL
         let resolvedPath = resolved.path
         if allowedParents().contains(where: { contains($0, resolvedPath) }) { return resolved }
-        if isLinkedRunLog(resolved) { return resolved }
+        if let runLogsOf, isLinkedRunLog(resolved, of: runLogsOf) { return resolved }
         if let profile, let reports = WorkspacePaths.readableReportsDir(for: profile),
            contains(reports, resolvedPath) {
             return resolved
@@ -150,11 +165,11 @@ enum SystemActions {
 
     /// A workspace folder that is a link writes its run logs where the link leads: that logs
     /// folder and the `.log` files in it are Run History's to show, and nothing else there is.
-    private static func isLinkedRunLog(_ resolved: URL) -> Bool {
+    private static func isLinkedRunLog(_ resolved: URL, of workspace: String) -> Bool {
         let folder = resolved.pathExtension == "log" ? resolved.deletingLastPathComponent() : resolved
-        // The name check comes first: the listing costs, and Quick Look asks on every refresh.
+        // The name check comes first: the listing costs.
         return folder.path.hasSuffix("/automation/logs")
-            && RunHistoryService.isLinkedWorkspaceLogsFolder(folder)
+            && RunHistoryService.isLinkedWorkspaceLogsFolder(folder, of: workspace)
     }
 
     private static func contains(_ parent: URL, _ resolvedPath: String) -> Bool {

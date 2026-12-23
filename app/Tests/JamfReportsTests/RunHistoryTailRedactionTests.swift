@@ -69,6 +69,9 @@ final class RunHistoryTailRedactionTests: XCTestCase {
                 localWorkspaces: { [] }, savedLogins: { _ in [] })
 
             XCTAssertFalse(shared.contains("env-\(other)-0001"), "\(shown): \(shared)")
+            XCTAssertTrue(
+                shared.hasPrefix("[error] Environment 'org-") && shared.hasSuffix("' not found"),
+                "\(shown): \(shared)")
         }
     }
 

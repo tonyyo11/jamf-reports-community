@@ -355,7 +355,9 @@ final class DiagnosticRedactor {
         // word, or a plural's before the name goes on; a closing bracket when the name goes on.
         let pair = #"\([^()/"'\n]*\)|\[[^\[\]/"'\n]*\]|\{[^{}/"'\n]*\}"#
         let goesOn = #"(?=\s[A-Z0-9(&-])"#
-        let inside = #"['’](?=\p{L})|(?<=[sS])['’]"# + goesOn + #"|[)\]}]"# + goesOn
+        // A closing bracket with a letter or digit straight after it is part of the name too.
+        let inside = #"['’](?=\p{L})|(?<=[sS])['’]"# + goesOn + #"|[)\]}](?=[\p{L}\p{N}])|[)\]}]"#
+            + goesOn
         let part = "(?:" + pair + "|" + inside + #"|[^)\]}/"'’\s])"#
         let rest = #"(?:\([^()/"':\n]*\)|\[[^\[\]/"':\n]*\]|\{[^{}/"':\n]*\}|"# + inside
             + #"|[^)\]}/"'’:\n])*"#
@@ -1474,7 +1476,7 @@ enum DiagnosticBundleService {
         if let redactor {
             policy.merge(redactor.policy()) { _, new in new }
         }
-        return [
+        var manifest: [String: Any] = [
             "schema_version": schemaVersion,
             "generated_at": iso8601(now),
             "workspace": redactor?.redactWorkspaceNames(in: sources.workspaceName)
@@ -1484,6 +1486,13 @@ enum DiagnosticBundleService {
             "redaction_policy": policy,
             "files": entries.map { $0.asDict() },
         ]
+        if redactor != nil, !LogRedactor.workspacesAreListed {
+            manifest["notes"] = [
+                "A workspaces folder could not be read, so names from a linked or other "
+                    + "workspace may not be hidden."
+            ]
+        }
+        return manifest
     }
 
     private static func archive(staging: URL, to zipURL: URL) throws {

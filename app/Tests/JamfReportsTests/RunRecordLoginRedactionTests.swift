@@ -383,6 +383,7 @@ final class RunRecordLoginRedactionTests: XCTestCase {
             "[info] as other-school", profile: "ws-name",
             scopeIDs: { _ in [] }, serverHosts: { _ in [] })
         XCTAssertFalse(shared.contains("other-school"), shared)
+        XCTAssertTrue(shared.hasPrefix("[info] as workspace-"), shared)
     }
 
     /// An old-shape file can name another login in `jamf_cli.profile`; a backup says it ignores
@@ -422,6 +423,13 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         }
         for line in ["devops: refused", "ops team refused", "the ops: value", "Ops: refused"] {
             XCTAssertEqual(rules.hiding(in: line), line)
+        }
+        // A login that is a log or product word of four letters or more starts lines of its own
+        // accord (`backup: …`, `[skip] protect: …`), so only a short one is read as a prefix.
+        let words = RunRecordLogins(
+            logins: [("backup", "PLATFORM"), ("protect", "PROTECT")], own: "ws-name")
+        for line in ["backup: refused", "[skip] protect: changed", "  protect: <string>"] {
+            XCTAssertEqual(words.hiding(in: line), line)
         }
         XCTAssertEqual(
             LogRedactor.redactedForSharing(

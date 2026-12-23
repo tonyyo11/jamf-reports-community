@@ -71,6 +71,9 @@ final class SourceTimingRedactionTests: XCTestCase {
             })
 
         XCTAssertFalse(text.contains("peerorgword"), "\(paths)")
+        let stored = try XCTUnwrap(paths.first ?? nil)
+        XCTAssertTrue(
+            stored.hasPrefix("/api/v1/") && stored.hasSuffix("/computers"), stored)
     }
 
     func testDefaultDenyKeepsOnlyPlainWordsVersionsAndTheClassicRoot() async throws {
