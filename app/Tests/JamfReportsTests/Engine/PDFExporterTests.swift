@@ -242,17 +242,22 @@ final class PDFExporterTests: XCTestCase {
         XCTAssertTrue(settled)
     }
 
-    /// An operation that reports failure fails the export as a render failure.
+    /// An operation that reports failure fails the export as a render failure, even when it left a
+    /// file: the file is a part of a PDF, so it is not read and not kept.
     func testAPrintThatReportsFailureFailsTheExport() async throws {
-        let probe = LatePrintProbe(endsOnRelease: false, success: false, writesFile: false)
+        let probe = LatePrintProbe(endsOnRelease: false, success: false, writesFile: true)
         do {
             _ = try await PDFExporter.printToPDF(
                 "<p>x</p>", paper, limits: .init(load: .seconds(300), print: .seconds(20)),
                 printStep: probe.step)
             XCTFail("a print that reported failure returned a PDF")
         } catch let error as PDFExporter.PDFExportError {
-            guard case .renderFailed = error else { return XCTFail("\(error)") }
+            guard case .renderFailed(let detail) = error else { return XCTFail("\(error)") }
+            XCTAssertEqual(detail, "the print operation did not complete")
         }
+        let url = try XCTUnwrap(probe.printURL)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path),
+                       "the part of a PDF a failed print left was kept")
     }
 
     private func printFileRemovalLines() -> Int {
