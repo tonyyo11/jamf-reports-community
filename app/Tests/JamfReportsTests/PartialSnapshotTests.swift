@@ -222,15 +222,16 @@ final class PartialSnapshotTests: XCTestCase {
             "\(texts("Compliance Trend", in: book))")
     }
 
-    /// The day's summary was recorded from a whole file; a later cut-off one does not replace it.
-    func testACutOffFileDoesNotReplaceAWholeDaysSummaryPoint() throws {
+    /// The day was read whole first; a later cut-off collect does not replace that figure.
+    func testACutOffFileDoesNotReplaceAWholeFilesPoint() throws {
         let baseline = try XCTUnwrap(config().compliance?.resolvedBaselines.first)
-        let bands = #""pass":3,"low":0,"medLow":0,"medium":0,"high":0,"noData":0"#
-        let summary = try SummaryJSONParser.decode(Data(
-            (#"{"date":"2026-12-20","totalDevices":3,"source":"jamf-cli","mscpBands":{""#
-                + baseline.name + #"":{"# + bands + "}}}").utf8))
+        let rows = (1...3).map {
+            #"{"device":"mac-\#($0)","ea_name":"Failed Count","value":"0"}"#
+        }.joined(separator: ",")
+        try Data("[\(rows)]".utf8).write(to: dataDir
+            .appendingPathComponent("ea-results/ea-results_20261220T070000.json"))
         let point = try XCTUnwrap(MSCPChartDataBuilder.buildSeries(
-            baseline: baseline, dataDir: dataDir, summaries: [summary]).first)
+            baseline: baseline, dataDir: dataDir, summaries: []).first)
         XCTAssertEqual(point.counts.pass, 3)
         XCTAssertFalse(point.isSalvaged)
     }
