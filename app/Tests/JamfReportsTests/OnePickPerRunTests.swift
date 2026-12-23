@@ -181,6 +181,45 @@ final class OnePickPerRunTests: XCTestCase {
         XCTAssertEqual(refused.unreadableFailureScans, ["update"])
     }
 
+    /// What an update scan is, pinned both ways. Every release saved jamf-cli's envelope under
+    /// `update-device-failures` (the collect command is `update-status --scan-failures`), and the
+    /// app's own "no update data" report is that envelope with two empty lists: both read clean.
+    /// A bare `[]` and flat rows are not an update scan, as the Updates screen already says.
+    func testOnlyAnEnvelopeIsAnUpdateScan() throws {
+        let appsEmpty = try XCTUnwrap(
+            ReportEngine.emptyUpdateReport(kind: "update-device-failures"))
+        try save("update-device-failures", String(decoding: appsEmpty, as: UTF8.self),
+                 stamp: "20261201T060000")
+        let empty = try report().loadInputs(for: Set(SectionID.allCases))
+        XCTAssertTrue(empty.updateFailures.isEmpty)
+        XCTAssertTrue(empty.unreadableFailureScans.isEmpty, "the app's own empty scan is clean")
+        XCTAssertTrue(CoreDashboard.isUpdateScan(try JSONSerialization.jsonObject(with: appsEmpty)))
+
+        try save("update-device-failures", "[]", stamp: "20261202T060000")
+        let bare = try report().loadInputs(for: Set(SectionID.allCases))
+        XCTAssertEqual(bare.unreadableFailureScans, ["update"], "a bare [] is not an update scan")
+        XCTAssertFalse(CoreDashboard.isUpdateScan([Any]()))
+
+        try save("update-device-failures", "[{\"name\":\"Mac-1\",\"failed\":3}]",
+                 stamp: "20261203T060000")
+        let flat = try report().loadInputs(for: Set(SectionID.allCases))
+        XCTAssertTrue(flat.updateFailures.isEmpty)
+        XCTAssertEqual(flat.unreadableFailureScans, ["update"], "flat rows are not an update scan")
+    }
+
+    /// The patch scan differs: the app stores only jamf-cli's `device_failures` rows
+    /// (`patchDeviceFailurePayload`), so its snapshot is a flat list and `[]` means no failures.
+    func testThePatchScanIsTheAppsRowListAndAnEmptyOneIsClean() throws {
+        try save("patch-device-failures", "[{\"name\":\"Old title\",\"failed\":3}]",
+                 stamp: "20261201T060000")
+        let rows = try report().loadInputs(for: Set(SectionID.allCases))
+        XCTAssertEqual(rows.patchFailures.count, 1)
+        try save("patch-device-failures", "[]", stamp: "20261202T060000")
+        let clean = try report().loadInputs(for: Set(SectionID.allCases))
+        XCTAssertTrue(clean.patchFailures.isEmpty)
+        XCTAssertTrue(clean.unreadableFailureScans.isEmpty, "a bare [] is a clean patch scan")
+    }
+
     /// A newest scan that cannot be read is said so, and the older spelling's rows stay out.
     func testAnUnreadableNewestFailureScanDoesNotFallBackToAnOlderSpelling() throws {
         try save("patch-device-failures", "[{\"name\":\"Old title\",\"failed\":3}]",
