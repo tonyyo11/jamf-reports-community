@@ -13,6 +13,7 @@ enum RunFailureCause: String, Sendable, CaseIterable {
     case jamfCLITooOld
     case configUnreadable
     case folderRefused
+    case diskFull
 
     /// The cause an error that ended a run names, or nil when it names none (an outage, an
     /// unknown error): the row then keeps the exit code's wording. This names the causes a
@@ -49,6 +50,8 @@ enum RunFailureCause: String, Sendable, CaseIterable {
         case ReportEngineError.reportFolderUnavailable, CLIBridgeError.workspaceMissing,
              CLIBridgeError.directoryOperationFailed:
             self = .folderRefused
+        case CLIBridgeError.notEnoughSpace:
+            self = .diskFull
         case let error as WorkspacePaths.PathError:
             switch error {
             case .configReadError: self = .configUnreadable
@@ -83,6 +86,8 @@ enum RunFailureCause: String, Sendable, CaseIterable {
             L("\(operation) failed: config.yaml could not be loaded, so the run stopped. Config Doctor says why.")
         case .folderRefused:
             L("\(operation) failed: a folder or file the run uses was refused or could not be created or moved, for example because the disk is full. Check the workspace folder, the folders set in config.yaml and the free space on the disk.")
+        case .diskFull:
+            L("\(operation) failed: there was not enough free space for a backup. Free up space, or remove older backups in Backups.")
         }
     }
 }

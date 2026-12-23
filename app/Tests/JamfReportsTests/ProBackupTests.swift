@@ -562,6 +562,30 @@ final class ProBackupTests: XCTestCase {
         XCTAssertNil(kept.nothingKeptReason)
     }
 
+    /// Too little room: refused before jamf-cli runs and before anything is written.
+    func test_backupRun_doesNotStartWithoutRoomForIt() async throws {
+        let ctx = try makeContext(config: nil)
+        do {
+            _ = try await CLIBridge().backupRun(
+                profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub,
+                freeSpace: { _ in 1_000 }) { _ in }
+            XCTFail("the backup ran")
+        } catch {
+            XCTAssertEqual(
+                error as? CLIBridgeError,
+                .notEnoughSpace(free: 1_000, need: BackupSpace.margin))
+        }
+        XCTAssertEqual(try ctx.calls().count, 0)
+        XCTAssertEqual(try backupFolders(ctx), [])
+
+        // With the Jamf Pro part left out there is nothing to size: its own line says why.
+        let asking = try makeContext(config: shared)
+        let held = try await CLIBridge().backupRun(
+            profile: asking.profile, label: "scheduled-t", _testExecutable: asking.stub,
+            freeSpace: { _ in 1_000 }) { _ in }
+        XCTAssertNotNil(held.nothingKeptReason)
+    }
+
     func test_nothingKeptReason_countsOnlyPartsThatWaitForAnAnswer() {
         func reason(_ pro: CLIBridge.ProSkip?, _ protect: BackupProductResult?) -> String? {
             CLIBridge.nothingKeptReason(pro: pro, protect: protect)

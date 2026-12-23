@@ -2209,6 +2209,7 @@ try await ReportEngine.inventoryCSV(
         resolved: @escaping @Sendable (String) -> ProfileAuthMethod.Resolved? = {
             ProfileAuthMethod.resolve(profile: $0)
         },
+        freeSpace: @escaping @Sendable (URL) -> Int64? = { BackupSpace.free($0) },
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> BackupRun {
         // Back up now takes no tick lock, so it asks on its own; inside a scheduled run it joins
@@ -2219,7 +2220,7 @@ try await ReportEngine.inventoryCSV(
             try await backupRecording(
                 profile: profile, label: label, timeout: timeout,
                 protectTimeout: protectTimeout, _testExecutable: _testExecutable,
-                resolved: resolved, onLine: onLine)
+                resolved: resolved, freeSpace: freeSpace, onLine: onLine)
         }
     }
 
@@ -2230,6 +2231,7 @@ try await ReportEngine.inventoryCSV(
         protectTimeout: TimeInterval,
         _testExecutable: URL?,
         resolved: @escaping @Sendable (String) -> ProfileAuthMethod.Resolved?,
+        freeSpace: @escaping @Sendable (URL) -> Int64?,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> BackupRun {
         guard ProfileService.isValid(profile) else {
@@ -2331,6 +2333,17 @@ try await ReportEngine.inventoryCSV(
                 profile: profile, workspace: workspace, backupsRoot: backupsRoot,
                 isScheduled: trimmedLabel?.hasPrefix("scheduled-") == true, onLine: onLine)
         let proSkipped = proSkip != nil
+        // Only the Jamf Pro part is sized: a run that leaves it out writes little or nothing.
+        let shortfall = proSkipped ? nil : await Task.detached {
+            BackupSpace.shortfall(in: backupsRoot, free: freeSpace)
+        }.value
+        if let shortfall {
+            discardStaging(validatedTemp, onLine: onLine)
+            let error = CLIBridgeError.notEnoughSpace(free: shortfall.free, need: shortfall.need)
+            onLine(.init(timestamp: Date(), level: .fail,
+                         text: "[error] backup not started: \(error.englishDescription)"))
+            throw error
+        }
         var exit: Int32
         var keychainLocked = false
         if proSkip == nil, let jamfProProfile {
@@ -2802,7 +2815,7 @@ try await ReportEngine.inventoryCSV(
         return candidate
     }
 
-    private nonisolated static func directoryStats(_ url: URL) -> (fileCount: Int, sizeBytes: Int64) {
+    nonisolated static func directoryStats(_ url: URL) -> (fileCount: Int, sizeBytes: Int64) {
         guard let enumerator = FileManager.default.enumerator(
             at: url,
             includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
