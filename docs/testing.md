@@ -43,6 +43,11 @@ existing ones can only shrink.
 New services and business-logic functions should have a corresponding
 `<ServiceName>Tests.swift`.
 
+`app/scripts/swift-test-slot.zsh` queues a swift build or test on the checkout's lock and one of the
+machine's slots. A run of it inside a command it already started, in the same checkout (the journey
+table builds through it, so running the table through it nests), takes no lock and says so on
+stderr; one in another checkout still queues, so give a nested cross-checkout run a slot to spare.
+
 ## The damaged-workspace journey table
 
 `app/scripts/journey-table.zsh` runs the built `jamf-reports` CLI on workspaces staged in a stated

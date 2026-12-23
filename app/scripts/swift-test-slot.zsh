@@ -8,6 +8,14 @@
 # the command: no helper process survives a kill, and the kernel drops both locks when the
 # command and its children exit. (`lockf file cmd` forks and does not forward signals, so a
 # killed lockf left the command running with the lock.)
+#
+# The command runs with JRC_SWIFT_SLOT_HELD set to this checkout's path. A run of this script in
+# the same checkout under that command (the journey table builds through it and is itself run
+# through it) takes no lock and runs its command: it would wait on the locks its own parent
+# holds. A run in another checkout still queues, so it can wait on a slot its parent holds when
+# every slot is taken; nest across checkouts only with a slot to spare. The variable counts only
+# while the checkout's lock is held, so a process that outlives its slot queues again. Only this
+# script sets the variable; `--status` ignores it.
 set -euo pipefail
 
 slot_dir="${JRC_SWIFT_SLOT_DIR:-/tmp/jrc-swift-slots-${UID}}"
@@ -89,6 +97,12 @@ if ((${missing:-0})); then
   exit 127
 fi
 
+# The marker alone is not enough: a process that outlives its slot keeps it, and must queue again.
+if [[ "${JRC_SWIFT_SLOT_HELD:-}" == "${app:h}" && -n "$(holders "$(checkout_lock "${app:h}")")" ]]; then
+  print -u2 -- "swift-test-slot: running inside the slot its parent holds; taking no lock"
+  exec "$@"
+fi
+
 # Outside app/.build so `swift package clean` or `rm -rf .build` cannot delete a held lock.
 checkout_file="$(checkout_lock "${app:h}")"
 exec 8>>"${checkout_file}" || die "cannot open checkout lock ${checkout_file}"
@@ -101,7 +115,10 @@ while true; do
     exec 9>>"${slot_dir}/slot-${i}.lock" || die "cannot open ${slot_dir}/slot-${i}.lock"
     rc=0
     lockf -s -t 0 9 || rc=$?
-    if ((rc == 0)); then exec "$@"; fi
+    if ((rc == 0)); then
+      export JRC_SWIFT_SLOT_HELD="${app:h}"
+      exec "$@"
+    fi
     exec 9>&-
     ((rc == 75)) || die "lockf failed (exit ${rc}) on ${slot_dir}/slot-${i}.lock"
   done
