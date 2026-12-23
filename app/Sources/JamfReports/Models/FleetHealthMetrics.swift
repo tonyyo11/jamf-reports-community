@@ -16,6 +16,12 @@ struct SecurityScore: Sendable, Equatable {
     /// Listed factors with no data this run; their weight is left out.
     let missing: [SecurityScoreFactor]
 
+    /// The text for the names of every factor this score lists, scored or not, numbered together:
+    /// a screen that lists both kinds must not give one name two labels.
+    var targetLabels: [String: String] {
+        SecurityScoreFactor.targetLabels(parts.map(\.factor) + missing)
+    }
+
     struct Part: Sendable, Equatable {
         let factor: SecurityScoreFactor
         let measure: SecurityScoreMeasure

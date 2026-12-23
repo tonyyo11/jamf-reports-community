@@ -219,7 +219,7 @@ struct ConnectionCard: View {
         Task {
             // Off the main actor: the file is jamf-cli's, on a path the environment can move.
             let text = await Task.detached {
-                ProfileService.readConfigFileText(at: ProfileService.jamfCLIConfigFileURL())
+                ProfileService.readConfigFileText(at: ProfileService.defaultConfigFileURL)
             }.value
             do {
                 try ConnectionStarter.start(

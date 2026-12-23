@@ -9,7 +9,7 @@ import Foundation
 /// product or log word, is hidden only where a line names it as a login, and only as written, so
 /// that word stays everywhere else.
 struct RunRecordLogins: Sendable {
-    private static let productWords = Set(
+    static let productWords = Set(
         "jamf pro protect school platform security cloud".split(separator: " ").map(String.init))
     private static let productOrder = ["PRO", "PLATFORM", "PROTECT", "SECURITY_CLOUD", "SCHOOL"]
 

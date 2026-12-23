@@ -803,10 +803,11 @@ enum ProfileService {
     }
 
     /// Reads profiles straight from jamf-cli's config file when `config list` can't run; nil
-    /// when the file can't be read. `configURL` is a test seam; production callers omit it.
+    /// when the file can't be read. `configURL` is a test seam; the app's callers omit it, and a
+    /// test that omits it reads no file.
     static func fallbackConfigProfiles(
         scheduleCounts: [String: Int],
-        configURL: URL = ProfileService.jamfCLIConfigFileURL()
+        configURL: URL? = ProfileService.defaultConfigFileURL
     ) -> [JamfCLIProfile]? {
         guard let configured = readConfigFile(at: configURL) else { return nil }
         return rows(for: configured, scheduleCounts: scheduleCounts, configFileRead: true)

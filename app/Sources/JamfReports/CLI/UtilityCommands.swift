@@ -250,11 +250,16 @@ struct CheckJSON: Encodable {
     let passed: Bool
     let counts: Counts
     let findings: [Finding]
+    /// Only when a workspaces folder was not listed (`CheckMasker.gap`), so a redirected
+    /// document says it too.
+    let notes: [String]?
 
     /// `document` and a line feed on `stream`, through the writer the text path uses.
     static func write(
         profile: String, report: DoctorReport, masker: CheckMasker, to stream: FileHandle
     ) throws {
+        // On stderr too: a person piping the document into another program sees it.
+        if let note = masker.gapNote { CLIRun.write(note + "\n", to: .standardError) }
         CLIRun.write(
             try document(profile: profile, report: report, masker: masker) + "\n", to: stream)
     }
@@ -293,7 +298,8 @@ struct CheckJSON: Encodable {
                         title: shared(row.title), detail: shared(row.detail),
                         fix: row.hint.map(shared)
                     )
-                }
+                },
+            notes: masker.gap.map { [$0] }
         )
         return String(decoding: try encoder.encode(payload), as: UTF8.self)
     }

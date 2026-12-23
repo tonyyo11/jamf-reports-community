@@ -163,6 +163,10 @@ struct ScoreFactorsCard: View {
 
     var body: some View {
         let factors = listed
+        let options = addOptions(factors)
+        // One numbering for the rows and the menu: an agent is not "X" in one and "X (2)" in the
+        // other.
+        let targets = SecurityScoreFactor.targetLabels(factors + options)
         return Card(padding: 18) {
             VStack(alignment: .leading, spacing: 12) {
                 ScoreFactorsHeader(
@@ -174,9 +178,9 @@ struct ScoreFactorsCard: View {
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .fixedSize(horizontal: false, vertical: true)
                 statusLines
-                rows(factors)
+                rows(factors, targets: targets)
                 ScoreFactorAddMenu(
-                    options: addOptions(factors), onAdd: { save(factors + [$0]) })
+                    options: options, targets: targets, onAdd: { save(factors + [$0]) })
                 EDRAgentPickerRow(
                     names: agentNames,
                     onFailure: { Self.failed($0, in: workspace, failure: $saveFailure) },
@@ -194,13 +198,15 @@ struct ScoreFactorsCard: View {
         .task(id: reloadKey(factors)) { await reload() }
     }
 
-    private func rows(_ factors: [SecurityScoreFactor]) -> some View {
+    private func rows(
+        _ factors: [SecurityScoreFactor], targets: [String: String]
+    ) -> some View {
         let scoring = Self.scoringWeight(
             factors, snapshot: snapshot, policy: workspace.securityPolicy)
         return VStack(spacing: 6) {
             ForEach(factors, id: \.key) { factor in
                 ScoreFactorRow(
-                    label: Self.label(of: factor, snapshot: snapshot),
+                    label: Self.label(of: factor, snapshot: snapshot, targetLabels: targets),
                     status: Self.status(of: factor, snapshot: snapshot,
                                         policy: workspace.securityPolicy,
                                         format: percentFormat),
@@ -369,10 +375,13 @@ struct ScoreFactorsCard: View {
     /// The factor's name. With config.yaml or the data folder unread no stale rule was applied,
     /// so the checked-in row names none ("Checked in recently") rather than the default's. An
     /// unread `security` snapshot leaves the rule applied: the check-in share does not read it.
-    static func label(of factor: SecurityScoreFactor, snapshot: ScoreFactorsSnapshot) -> String {
+    static func label(
+        of factor: SecurityScoreFactor, snapshot: ScoreFactorsSnapshot,
+        targetLabels: [String: String] = [:]
+    ) -> String {
         factor.label(
             staleDays: snapshot.staleRuleApplied ? snapshot.staleDays : nil,
-            staleBasis: snapshot.staleBasis)
+            staleBasis: snapshot.staleBasis, targetLabels: targetLabels)
     }
 
     /// Today's share, or why the factor does not score.
@@ -522,12 +531,13 @@ private struct ScoreFactorRow: View {
 
 private struct ScoreFactorAddMenu: View {
     let options: [SecurityScoreFactor]
+    let targets: [String: String]
     let onAdd: (SecurityScoreFactor) -> Void
 
     var body: some View {
         Menu {
             ForEach(options, id: \.key) { option in
-                Button(option.label()) { onAdd(option) }
+                Button(option.label(targetLabels: targets)) { onAdd(option) }
             }
         } label: {
             Label("Add factor", systemImage: "plus.circle")
@@ -549,8 +559,12 @@ private struct EDRAgentPickerRow: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
 
+    /// Each agent once, as the Overview and Trends count them: an entry that is another spelling
+    /// of an agent listed before it (a space around it, another case) is not a second agent.
+    private var agents: [String] { MetricLabelInputs.distinctAgents(names) }
+
     var body: some View {
-        if names.count > 1 {
+        if agents.count > 1 {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Agent the EDR card shows")
@@ -564,7 +578,7 @@ private struct EDRAgentPickerRow: View {
                 let labels = MetricLabelInputs.agentLabels(
                     edrAgentName: workspace.edrAgentName, agentNames: names)
                 Picker("Agent the EDR card shows", selection: binding) {
-                    ForEach(names, id: \.self) {
+                    ForEach(agents, id: \.self) {
                         Text(labels[$0] ?? ConfigSchema.displayText($0)).tag(Optional($0))
                     }
                 }

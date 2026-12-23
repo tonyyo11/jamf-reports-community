@@ -133,10 +133,11 @@ final class CheckCommandTerminalTests: XCTestCase {
 
     /// The JSON encoder escapes ESC and the other C0 controls and nothing more, so a
     /// right-to-left override in a peer's name would reach a file raw; each is written out as
-    /// text, as `check` lines do. The `id` is built from the same names, so it is cleaned too.
+    /// text, as `check` lines do. The `id` is built from the same names, which its row declares
+    /// (`DoctorRow.idParts`), so it is cleaned too.
     func testAHostileNameInACheckJSONFindingIsWrittenOutAsText() throws {
         let report = DoctorReport(rows: [DoctorRow(
-            id: "custom_ea.\(Self.hostile).true_value", severity: .warn,
+            id: "custom_ea.\(Self.hostile).true_value", idParts: [Self.hostile], severity: .warn,
             title: "EA \(Self.hostile)", detail: "no values for \(Self.hostile)",
             hint: "check \(Self.hostile)")])
         let text = try CheckJSON.document(

@@ -793,14 +793,15 @@ enum DiagnosticBundleService {
     /// is never bundled.
     static func scopeIDs(
         profile: String,
-        configURL: URL = ProfileService.jamfCLIConfigFileURL(),
+        configURL: URL? = ProfileService.defaultConfigFileURL,
         connections: ConnectionStore = ConnectionStore(),
         connectedProfiles: [String]? = nil
     ) -> [String] {
         let names = [profile] + (connectedProfiles
             ?? EnvironmentProfiles.read(workspace: profile).seedLogins(workspace: profile))
         let siblings = names.flatMap { connections.scopeIDs(sharingConnectionWith: $0) }
-        guard FileManager.default.fileExists(atPath: configURL.path) else { return siblings }
+        guard let configURL, FileManager.default.fileExists(atPath: configURL.path)
+        else { return siblings }
         guard let text = ProfileService.readConfigFileText(at: configURL) else {
             AppLogger.collect.warning(
                 "DiagnosticBundle: could not read the jamf-cli config; scope IDs not redacted")
@@ -817,7 +818,7 @@ enum DiagnosticBundleService {
     /// gives none.
     static func serverHosts(
         profile: String,
-        configURL: URL = ProfileService.jamfCLIConfigFileURL(),
+        configURL: URL? = ProfileService.defaultConfigFileURL,
         proxy: SystemProxy.Reading = SystemProxy.current(),
         connections: ConnectionStore = ConnectionStore(),
         includingTimestampAuthority: Bool = true
@@ -837,7 +838,7 @@ enum DiagnosticBundleService {
     /// puts `acmecorp` in front of every request jamf-cli logs.
     static func serverBasePaths(
         profile: String,
-        configURL: URL = ProfileService.jamfCLIConfigFileURL(),
+        configURL: URL? = ProfileService.defaultConfigFileURL,
         connections: ConnectionStore = ConnectionStore()
     ) -> [[String]] {
         let configured = (ProfileService.readConfigFile(at: configURL) ?? [])

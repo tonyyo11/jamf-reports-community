@@ -300,9 +300,10 @@ struct SecurityPostureView: View {
         // "no data", as for any other factor.
         let fileVaultNotCounted = score.missing.contains { $0.kind == .fileVault }
             && fleet.fileVaultNotCountedByHardware > 0
+        let targets = score.targetLabels
         let names = score.missing
             .filter { !(fileVaultNotCounted && $0.kind == .fileVault) }
-            .map { $0.label(staleDays: staleDays, staleBasis: staleBasis) }
+            .map { $0.label(staleDays: staleDays, staleBasis: staleBasis, targetLabels: targets) }
             .joined(separator: ", ")
         var sentences: [String] = []
         // A factor has no data when its snapshot was not collected, or when it judged no Mac
@@ -853,9 +854,11 @@ struct ScoreBreakdownList: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
+        let targets = score.targetLabels
+        return Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
             ForEach(score.parts, id: \.factor.key) { part in
-                let label = part.factor.label(staleDays: staleDays, staleBasis: staleBasis)
+                let label = part.factor.label(
+                    staleDays: staleDays, staleBasis: staleBasis, targetLabels: targets)
                 GridRow {
                     Text(label)
                         .lineLimit(1)

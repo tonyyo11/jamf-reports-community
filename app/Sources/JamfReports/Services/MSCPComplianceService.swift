@@ -31,7 +31,9 @@ struct MSCPComplianceService: Sendable {
         /// The configured baseline name.
         let name: String
         /// `name` for a screen or an accessibility label: a peer on a shared workspace writes it.
-        var displayName: String { ConfigSchema.displayText(name) }
+        /// `shownName` is the name numbered against the other baselines' (`evaluate`).
+        var displayName: String { shownName ?? ConfigSchema.displayText(name) }
+        var shownName: String? = nil
         /// The EA column used to source failure counts.
         let failuresCountColumn: String
         /// Per-band device counts in donut-legend order (Pass → No Data).
@@ -65,8 +67,11 @@ struct MSCPComplianceService: Sendable {
         // baseline's rows appear in the total (consistent denominator).
         let allDeviceIds = allDistinctDeviceIds(in: rows)
 
+        let labels = ConfigSchema.distinctDisplayTexts(baselines.map(\.name))
         return baselines.map { baseline in
-            evaluateBaseline(baseline, rows: rows, universe: allDeviceIds)
+            var result = evaluateBaseline(baseline, rows: rows, universe: allDeviceIds)
+            result.shownName = labels[baseline.name]
+            return result
         }
     }
 

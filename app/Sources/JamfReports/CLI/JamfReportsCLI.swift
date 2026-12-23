@@ -99,6 +99,23 @@ final class CheckMasker: @unchecked Sendable {
     private let lock = NSLock()
     private var hosts: [String] = []
     private var otherNames: [String] = []
+    private var scopeIDs: [String] = []
+    private var loginRules: [RunRecordLogins] = []
+    private var unlisted = false
+
+    /// What a `check` command says when a workspaces folder could not be listed while
+    /// `prepare` gathered the names, as Copy, Export and the bundle say it; nil when all were.
+    var gap: String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return unlisted
+            ? "A workspaces folder could not be read, so names from a linked or other "
+                + "workspace may not be hidden."
+            : nil
+    }
+
+    /// `gap` as a line of a command's output.
+    var gapNote: String? { gap.map { "[warn] \($0)" } }
 
     /// A masker for `profile`'s run, for a caller that is not the shared one (the JSON document).
     static func prepared(for profile: String) -> CheckMasker {
@@ -119,7 +136,8 @@ final class CheckMasker: @unchecked Sendable {
         showingConfigValues: Bool = false,
         serverHosts: ((String) -> [String])? = nil,
         localWorkspaces: () -> [String] = { LogRedactor.localWorkspaceNameForms() },
-        configNames: ((String) -> [String])? = nil
+        configNames: ((String) -> [String])? = nil,
+        scopeIDs foundScopeIDs: ((String) -> [String])? = nil
     ) {
         // The refusal for a typed name prints it cleaned, so the cleaned forms are the profile's
         // own too: they would otherwise match the folder of a workspace the name is a stray
@@ -129,15 +147,59 @@ final class CheckMasker: @unchecked Sendable {
             (typed + typed.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 + [ProfileName.pathComponent(profile), ProfileName.labelComponent(profile)])
                 .map { $0.lowercased() })
-        let foundHosts = serverHosts?(profile)
-            ?? CheckMasker.knownHosts(profile: profile, showingConfigValues: showingConfigValues)
+        // A workspace linked to another's folder reads that folder's logs, which hold what the
+        // other workspace saved: its server, its environments and its logins.
+        let (names, listed) = LogRedactor.noticingGaps {
+            (LogRedactor.workspacesSharingFolder(with: profile), localWorkspaces())
+        }
+        let (linked, localNames) = names
+        let foundHosts = linked.flatMap {
+            serverHosts?($0)
+                ?? CheckMasker.knownHosts(profile: $0, showingConfigValues: showingConfigValues)
+        }
+        // The values config.yaml holds are shown, but a linked workspace is another workspace
+        // whose name stays hidden, short as it is.
         let fromConfig = showingConfigValues
-            ? [] : (configNames?(profile) ?? CheckMasker.configNames(profile: profile))
-        let foundNames = (localWorkspaces() + fromConfig).filter { !own.contains($0.lowercased()) }
+            ? linked.dropFirst().flatMap {
+                [$0, ProfileName.pathComponent($0), ProfileName.labelComponent($0)]
+            }
+            : linked.flatMap { configNames?($0) ?? CheckMasker.configNames(profile: $0) }
+        // A name that is a whole word of the run's own name stays readable: `contoso` as a file
+        // prefix would cut `contoso_prod` in two. A product word is no name either: a login called
+        // `protect` is hidden where a line names it as a login (the rules below), not in every
+        // "Protect".
+        // A login spelled like a word of the run's name stays readable as well (the filter on
+        // `rules` below). A name typed as a path or with escapes is no name of a workspace, so its
+        // pieces are not words of one.
+        let isPlainName = ProfileName.pathComponent(profile) == profile
+        let ownWords = Set(isPlainName ? own.flatMap { name in
+            name.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        } : [])
+        let foundNames = (localNames + fromConfig).filter {
+            let name = $0.lowercased()
+            return !own.contains(name) && !ownWords.contains(name)
+                && !RunRecordLogins.productWords.contains(name)
+        }
+        let ids = linked.flatMap {
+            foundScopeIDs?($0) ?? DiagnosticBundleService.scopeIDs(profile: $0)
+        }
+        // The login rules hide the short logins and the ones spelled like a log word, where a
+        // line names them. `treat-as-shared` lists the logins for a person to review, a linked
+        // workspace's too: it shares the typed one's config.yaml, so they are the same values.
+        let rules = showingConfigValues ? [] : linked.map { workspace in
+            RunRecordLogins(
+                logins: EnvironmentProfiles.read(workspace: workspace)
+                    .seedLoginProducts(workspace: workspace)
+                    .filter { !ownWords.contains($0.login.lowercased()) },
+                own: profile)
+        }
         lock.lock()
         defer { lock.unlock() }
         hosts = foundHosts
         otherNames = foundNames
+        scopeIDs = ids
+        loginRules = rules
+        unlisted = !listed
     }
 
     /// The Jamf hosts jamf-cli and the connections hold, the timestamp authority and proxy, and
@@ -186,44 +248,92 @@ final class CheckMasker: @unchecked Sendable {
     private func redacted(_ text: String, names: [String]) -> String {
         lock.lock()
         defer { lock.unlock() }
+        // A plist label (`<prefix>.<profile>.<slug>`) embeds a profile name no seed may cover.
         return LogRedactor.redactedForSharing(
-            text, profiles: [], redactor: redactor, otherNames: names + otherNames,
-            otherHosts: hosts, namesFirst: names)
+            DiagnosticBundleService.hidingLegacyLabelProfiles(in: text),
+            profiles: [], redactor: redactor, otherNames: names + otherNames,
+            otherHosts: hosts, namesFirst: names, extraScopeIDs: scopeIDs,
+            loginRules: loginRules)
     }
 
     /// A finding's `id`, which a script reads. Only the parts a row built from a name that came
     /// from a file (`parts`: an EA, agent or baseline name, a config key) go through the mask;
     /// every other character of the id is one of this app's fixed words (`shared_config.drift`),
     /// which another workspace, a login or a host spelled the same way must not turn into a
-    /// placeholder. The escape is the one a reader can undo (`CLIRun.readableBackEscape`), so a
-    /// name that holds the text `\u001b` and one that holds the control character stay two ids.
+    /// placeholder. A part is a whole dot-separated segment of the id, and a row declares it once
+    /// for each place its id holds it: the same letters inside a fixed word (`ea_results` for an
+    /// EA named `results`) or in a second segment the row did not declare are not the name. The
+    /// escape is the
+    /// one a reader can undo (`CLIRun.readableBackEscape`), so a name that holds the text
+    /// `\u001b` and one that holds the control character stay two ids.
     /// The mask is not injective: names that differ only in case share a placeholder, a name that
     /// is itself a placeholder equals the one it stands for, and two placeholders can share their
     /// 32 bits. The id's first word names the family of finding and is never a part. A part the
     /// search cannot find (a combining mark, joiner or variation selector at its start: the search
-    /// matches by canonical equivalence) hides everything after the family word instead.
+    /// matches by canonical equivalence), or an id that holds more than this app's fixed alphabet
+    /// outside its parts, hides everything after the family word instead.
     func maskID(_ id: String, parts: [String] = [], names: [String] = []) -> String {
         // Split on scalars: a name that starts with a combining mark would join the dot into one
         // character and move the split past the name.
         let scalars = id.unicodeScalars
         let dot = scalars.firstIndex(of: ".")
-        let family = dot.map { String(scalars[...$0]) } ?? ""
-        var rest = dot.map { Substring(scalars[scalars.index(after: $0)...]) } ?? Substring(id)
-        // Longest first, so a part inside another loses the tie at the same position.
-        let wanted = parts.filter { !$0.isEmpty }.sorted { $0.count > $1.count }
-        if wanted.contains(where: { rest.range(of: $0) == nil }) {
+        let family = CLIRun.readableBackEscape(dot.map { String(scalars[...$0]) } ?? "")
+        let rest = dot.map { Substring(scalars[scalars.index(after: $0)...]) } ?? Substring(id)
+        // Each declared part is one place of the id, taken in the order the id holds them, so a
+        // name spelled like a fixed word of its own id masks the place the row put it, not both.
+        var remaining = parts.filter { !$0.isEmpty }
+        let declared = remaining
+        var kept: [String] = []
+        var out = ""
+        var from = rest.startIndex
+        while let hit = remaining.enumerated().compactMap({ index, part in
+            Self.segment(of: part, in: rest, from: from).map { (index: index, part: part, at: $0) }
+        }).min(by: {
+            // The longer part wins a tie, so a part inside another leaves none of it readable.
+            ($0.at.lowerBound, $1.part.unicodeScalars.count)
+                < ($1.at.lowerBound, $0.part.unicodeScalars.count)
+        }) {
+            let before = String(rest[from..<hit.at.lowerBound])
+            kept.append(before)
+            out += CLIRun.readableBackEscape(before)
+                + CLIRun.readableBackEscape(maskedPart(hit.part, names: names))
+            from = hit.at.upperBound
+            remaining.remove(at: hit.index)
+        }
+        let tail = String(rest[from...])
+        kept.append(tail)
+        // `config.value.<key>` ids interpolate a key this app names, some with capitals.
+        let onlyFixedWords = id.hasPrefix("config.value.")
+            || kept.allSatisfy { $0.unicodeScalars.allSatisfy(Self.fixedIDScalars.contains) }
+        // A declared name that is also a whole segment of what is left may be a fixed word or the
+        // name again: the text cannot say which, so none of it is kept.
+        let ambiguous = declared.contains { part in
+            kept.contains { Self.segment(of: part, in: Substring($0), from: $0.startIndex) != nil }
+        }
+        guard remaining.isEmpty, onlyFixedWords, !ambiguous else {
             let all = String(rest)
-            return CLIRun.readableBackEscape(family)
-                + CLIRun.readableBackEscape(redacted(all, names: names + [all]))
+            return family + CLIRun.readableBackEscape(redacted(all, names: names + [all]))
         }
-        var out = CLIRun.readableBackEscape(family)
-        while let hit = wanted.compactMap({ part in rest.range(of: part).map { (part, $0) } })
-            .min(by: { $0.1.lowerBound < $1.1.lowerBound }) {
-            out += CLIRun.readableBackEscape(String(rest[..<hit.1.lowerBound]))
-                + CLIRun.readableBackEscape(maskedPart(hit.0, names: names))
-            rest = rest[hit.1.upperBound...]
+        return family + out + CLIRun.readableBackEscape(tail)
+    }
+
+    /// What the fixed words, numbers and list marks of this app's ids are made of.
+    private static let fixedIDScalars: CharacterSet =
+        CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789_.[]-")
+
+    /// The first place at or after `from` where `part` stands between two dots (or an end) of `id`.
+    private static func segment(
+        of part: String, in id: Substring, from: Substring.Index
+    ) -> Range<Substring.Index>? {
+        var search = from
+        while search < id.endIndex,
+              let hit = id.range(of: part, options: [], range: search..<id.endIndex) {
+            let before = id[..<hit.lowerBound].unicodeScalars.last
+            let after = id[hit.upperBound...].unicodeScalars.first
+            if (before == nil || before == ".") && (after == nil || after == ".") { return hit }
+            search = id.index(after: hit.lowerBound)
         }
-        return out + CLIRun.readableBackEscape(String(rest))
+        return nil
     }
 
     /// A part as the id prints it. The title shows the name cleaned of control and format
@@ -248,7 +358,8 @@ final class CheckMasker: @unchecked Sendable {
     static func maskedRefusal(for profile: String) -> String? {
         guard let refusal = CLIRun.profileRefusal(profile) else { return nil }
         shared.prepare(profile: profile)
-        return shared.mask(refusal)
+        let shown = shared.mask(refusal)
+        return shared.gapNote.map { "\(shown)\n\($0)" } ?? shown
     }
 }
 

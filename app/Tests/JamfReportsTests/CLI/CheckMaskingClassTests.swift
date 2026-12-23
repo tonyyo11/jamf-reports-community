@@ -45,12 +45,15 @@ final class CheckMaskingClassTests: XCTestCase {
                          "func runTreatAsShared("] {
             let text = try body(headless, from: function)
             let prepare = try XCTUnwrap(
-                text.range(of: "CheckMasker.shared.prepare(profile: profile"),
+                text.range(of: "prepareCheckLines(for: profile"),
                 "\(function) never prepares the mask")
             let first = try XCTUnwrap(text.range(of: "checkLine("))
             XCTAssertLessThan(prepare.lowerBound, first.lowerBound,
                               "\(function) prints before it prepares the mask")
         }
+        let helper = try body(headless, from: "private func prepareCheckLines(")
+        XCTAssertTrue(helper.contains("CheckMasker.shared.prepare(profile: profile"),
+                      "the check commands' helper never prepares the mask")
         let utility = try source("CLI/UtilityCommands.swift")
         let run = try body(utility, from: "struct Check: AsyncParsableCommand")
         XCTAssertTrue(run.contains("masker: CheckMasker.prepared(for: profile)"),

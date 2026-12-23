@@ -38,7 +38,7 @@ enum PlatformHostCheck {
             jamfPro: jamfPro, platform: platform,
             jamfProIsPlatform: ProfileAuthMethod.resolve(profile: jamfPro, binary: bin)?.method
                 == .platform,
-            configured: ProfileService.readConfigFile(at: ProfileService.jamfCLIConfigFileURL())?
+            configured: ProfileService.readConfigFile(at: ProfileService.defaultConfigFileURL)?
                 .first { $0.name == jamfPro }?.url,
             learned: { PlatformTwin.learnJamfProURL(profile: $0, binary: bin) },
             stored: { ConnectionStore().jamfProURL(profile: $0) })

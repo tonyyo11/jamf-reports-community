@@ -33,8 +33,7 @@ final class TrendsChartExportTests: XCTestCase {
         let plain = try render(changes: [], levels: [])
         let marked = try render(changes: [points[6].date],
                                 levels: [AlertLevel(metric: .stale, threshold: 2, isBelow: false)])
-        XCTAssertNotEqual(plain.representation(using: .png, properties: [:]),
-                          marked.representation(using: .png, properties: [:]))
+        XCTAssertGreaterThan(try bytesDiffering(plain, marked), 0)
         if let dir = ProcessInfo.processInfo.environment["JRC_CHART_PREVIEW_DIR"], !dir.isEmpty {
             let url = URL(fileURLWithPath: dir).appendingPathComponent("trends-export-marked.png")
             try marked.representation(using: .png, properties: [:])?.write(to: url)
@@ -65,14 +64,34 @@ final class TrendsChartExportTests: XCTestCase {
         }
     }
 
+    /// How many bytes of two renders differ by more than `step` (of 255). One view does not
+    /// render to the same bytes every time: the first renders in a process differ from the later
+    /// ones by one level in a few thousand bytes, so a PNG compared byte for byte passed or failed
+    /// by how many renders the suite had made before it. The end label is ink, far above a step.
+    private func bytesDiffering(
+        _ left: NSBitmapImageRep, _ right: NSBitmapImageRep, by step: Int = 8
+    ) throws -> Int {
+        let count = left.bytesPerRow * left.pixelsHigh
+        guard left.bitsPerSample == 8, right.bitsPerSample == 8,
+              left.pixelsWide == right.pixelsWide,
+              count == right.bytesPerRow * right.pixelsHigh else {
+            XCTFail("the two renders are not the same size at 8 bits a channel")
+            return Int.max
+        }
+        let leftBytes = UnsafeBufferPointer(start: try XCTUnwrap(left.bitmapData), count: count)
+        let rightBytes = UnsafeBufferPointer(start: try XCTUnwrap(right.bitmapData), count: count)
+        return zip(leftBytes, rightBytes).reduce(0) {
+            $0 + (abs(Int($1.0) - Int($1.1)) > step ? 1 : 0)
+        }
+    }
+
     /// Guided and above name the line at its end; Plain draws the export as it always did.
     func testTheEndLabelChangesTheExportOnlyWhenOn() throws {
-        func png(_ rep: NSBitmapImageRep) -> Data? {
-            rep.representation(using: .png, properties: [:])
-        }
-        let plain = try png(render(changes: [], levels: []))
-        XCTAssertEqual(plain, try png(render(changes: [], levels: [], labelsLineEnd: false)))
-        XCTAssertNotEqual(plain, try png(render(changes: [], levels: [], labelsLineEnd: true)))
+        let plain = try render(changes: [], levels: [])
+        let off = try render(changes: [], levels: [], labelsLineEnd: false)
+        let on = try render(changes: [], levels: [], labelsLineEnd: true)
+        XCTAssertEqual(try bytesDiffering(plain, off), 0)
+        XCTAssertGreaterThan(try bytesDiffering(plain, on), 0)
     }
 
     /// The room the plot gives the name grows with it and stops at the cap, so a long

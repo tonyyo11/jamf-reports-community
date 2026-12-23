@@ -230,8 +230,9 @@ enum LogRedactor {
     /// the same `redactor`, so a name reads as one placeholder throughout (each redactor draws
     /// its own); `otherNames` and `otherHosts` are further names and hosts to hide, such as the
     /// other Macs of a shared workspace that a Config Doctor row prints, or the Jamf hosts of a
-    /// run that seeds no profile. `loginRules` are further login rules to apply, for a caller
-    /// that seeds no profile and holds that workspace's logins itself.
+    /// run that seeds no profile. `extraScopeIDs` and `loginRules` are what such a run holds of
+    /// the profile it prints, which it cannot pass as a profile without hiding the profile's own
+    /// name: further scope IDs to hide, and further login rules to apply.
     static func redactedForSharing(
         _ text: String,
         profiles: [String],
@@ -239,6 +240,7 @@ enum LogRedactor {
         otherNames: [String] = [],
         otherHosts: [String] = [],
         namesFirst: [String] = [],
+        extraScopeIDs: [String] = [],
         scopeIDs: (String) -> [String] = { DiagnosticBundleService.scopeIDs(profile: $0) },
         serverHosts: (String) -> [String] = { DiagnosticBundleService.serverHosts(profile: $0) },
         localWorkspaces: () -> [String] = { localWorkspaceNameForms() },
@@ -250,7 +252,7 @@ enum LogRedactor {
         let profiles = profiles.flatMap(workspacesSharingFolder(with:))
             .filter { seen.insert($0).inserted }
         // Each seed call replaces the last, so hand over every profile's values at once.
-        redactor.seedScopeIDs(profiles.flatMap(scopeIDs))
+        redactor.seedScopeIDs(profiles.flatMap(scopeIDs) + extraScopeIDs)
         redactor.seedServerHosts(profiles.flatMap(serverHosts) + otherHosts)
         redactor.seedWorkspaceNames(
             workspaceNameSeeds(

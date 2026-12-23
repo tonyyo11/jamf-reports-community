@@ -52,6 +52,12 @@ struct ExtensionAttributeService: Sendable {
         /// reported a value, or that `ea-results` leaves out.
         var reportingEAs: Int { coverage.count }
 
+        /// The name the coverage list shows for an attribute, so a row in another list (a
+        /// drift row) reads the same; nil for one the coverage list does not hold.
+        func shownName(of eaName: String) -> String? {
+            coverage.first { $0.eaName == eaName }?.displayName
+        }
+
         struct Coverage: Sendable, Equatable, Identifiable {
             let eaName: String
             let definitionId: String?
@@ -59,8 +65,10 @@ struct ExtensionAttributeService: Sendable {
             let totalDevices: Int
             var id: String { eaName }
             /// `eaName` for a screen or an accessibility label: the name is from Jamf Pro or a
-            /// peer's config.yaml, and may hold control characters or run long.
-            var displayName: String { ConfigSchema.displayText(eaName) }
+            /// peer's config.yaml, and may hold control characters or run long. `shownName` is
+            /// the name numbered against the other attributes' (`buildSnapshot`).
+            var displayName: String { shownName ?? ConfigSchema.displayText(eaName) }
+            var shownName: String? = nil
         }
 
         /// Bounded per-EA value frequency table. `top` holds the most common
@@ -72,8 +80,9 @@ struct ExtensionAttributeService: Sendable {
             let otherCount: Int
             let distinctValueCount: Int
             var id: String { eaName }
-            /// `eaName` for a screen or an accessibility label.
-            var displayName: String { ConfigSchema.displayText(eaName) }
+            /// `eaName` for a screen or an accessibility label, numbered as its coverage row is.
+            var displayName: String { shownName ?? ConfigSchema.displayText(eaName) }
+            var shownName: String? = nil
 
             struct ValueCount: Sendable, Equatable {
                 let value: String
@@ -357,14 +366,18 @@ struct ExtensionAttributeService: Sendable {
         var distributions: [Snapshot.ValueDistribution] = []
         distributions.reserveCapacity(accumulators.count)
 
+        // Sorted, so the numbering of names that read alike does not follow dictionary order.
+        let labels = ConfigSchema.distinctDisplayTexts(accumulators.keys.sorted())
         for (eaName, acc) in accumulators {
             coverage.append(Snapshot.Coverage(
                 eaName: eaName,
                 definitionId: definitionIdByName[eaName] ?? nil,
                 populatedDevices: acc.populatedDeviceIds.count,
-                totalDevices: totalDevices
+                totalDevices: totalDevices,
+                shownName: labels[eaName]
             ))
-            if let dist = makeDistribution(eaName: eaName, counts: acc.valueCounts) {
+            if var dist = makeDistribution(eaName: eaName, counts: acc.valueCounts) {
+                dist.shownName = labels[eaName]
                 distributions.append(dist)
             }
         }
