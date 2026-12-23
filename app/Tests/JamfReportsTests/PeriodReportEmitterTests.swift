@@ -116,6 +116,41 @@ final class PeriodReportEmitterTests: XCTestCase {
             .sheet(named: "Value distributions"))
     }
 
+    /// The cap on distinct values keeps a day's most common ones, so a value only the other
+    /// day kept is unknown here, not 0. A day under the cap does give 0.
+    func testAValueTheCapMayHaveDroppedFromADayIsBlank() throws {
+        let start = d("2026-04-01"), end = d("2026-06-30")
+        let period = try XCTUnwrap(ReportPeriod.resolve(
+            kind: .explicit(start: start, end: end), availableDates: [start, end],
+            now: d("2026-07-15"), calendar: cal))
+        let many = Dictionary(uniqueKeysWithValues: (0...25).map {
+            ("mac-\($0)", String(format: "v%02d", $0))
+        })
+        let model = PeriodReportModel.build(
+            period: period,
+            metrics: [PeriodMetric(
+                id: "ea:W", label: "W", unit: .distribution,
+                source: .extensionAttribute(name: "W", match: nil))],
+            summaries: [],
+            eaSnapshots: [
+                PeriodEASnapshot(date: start, valuesByEA: ["W": many]),
+                PeriodEASnapshot(date: end, valuesByEA: ["W": ["mac-0": "v00"]]),
+            ],
+            profile: "acme-prod")
+        let cells = try XCTUnwrap(PeriodReportEmitter.workbook(for: model)
+            .sheet(named: "Value distributions")).dedupedCells
+        func isBlank(_ row: Int, _ col: Int) -> Bool {
+            if case .blank? = cells.first(where: { $0.row == row && $0.col == col })?.value {
+                return true
+            }
+            return false
+        }
+        // Rows 2 and 3 are v00, dropped from the start day, and v01, absent from the end day.
+        XCTAssertTrue(isBlank(2, 1))
+        XCTAssertFalse(isBlank(2, 2))
+        XCTAssertFalse(isBlank(3, 2))
+    }
+
     /// The filename carries the period so successive reports are
     /// self-identifying rather than distinguishable only by timestamp.
     func testReportKindCarriesThePeriod() {
