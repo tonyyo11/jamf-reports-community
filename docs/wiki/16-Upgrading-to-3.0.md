@@ -175,6 +175,12 @@ A workspace is shared when another Mac or a sync provider can reach it.
 - A setting that a teammate changes in the shared `config.yaml` is held at a safe value on your
   Mac until you confirm it in Config Doctor. The command line cannot confirm. A logo outside
   the workspace now waits for a Confirm too.
+- A shared workspace with only Jamf Protect does not run on a Mac until someone confirms its
+  Protect login there, in Config Doctor. Every Mac asks for itself. Run History says that it is
+  waiting. Leave the schedule as it is. A Mac that had accepted the workspace as Protect only
+  still writes a workbook with only the Cover and Protect tabs while it waits.
+- If a Mac cannot read its record of the settings it accepted, **Needs attention** lists it.
+  Confirming in Config Doctor replaces the record.
 - If the app cannot tell that a folder is shared, use **Treat as shared** in Config Doctor or
   `jamf-reports treat-as-shared --profile <name>`. The command only lists what would change
   until you add `--apply`.
@@ -201,11 +207,34 @@ display may sleep, and closing a laptop's lid still sleeps it. A Mac that was as
 types run only if the Mac wakes within 15 minutes of their time. To start on a sleeping Mac,
 set a wake time with `pmset`.
 
-**Backups.** A backup that fails posts the failure card and exits with jamf-cli's code. A
-backup that saves only part is Partial. A backup that keeps nothing by your own choice is
-recorded as skipped. The app keeps the newest 10 scheduled backups; on shared storage it deletes
-only the ones this Mac made. Backups can contain secrets, so protect the folder. Check the date
-of the newest backup on the Backups screen.
+**Backups.** A backup that fails posts the failure card and exits with jamf-cli's code, or 1
+when the app stopped it itself. A backup that saves only part is Partial. A backup that keeps
+nothing by your own choice is recorded as skipped. A scheduled backup that keeps nothing because
+a choice is still waiting in the app is Partial and posts the failure card. The app keeps the
+newest 10 scheduled backups; on shared storage it deletes only the ones this Mac made. Backups
+can contain secrets, so protect the folder. A workspace with only Jamf Protect has no backup in
+this version.
+
+**Backups that stop.** **Needs attention** lists a scheduled Jamf Pro backup when the newest one
+kept is older than two of the schedule's intervals (14 days for weekly, 2 for daily), or when
+none is kept four hours after the schedule last started. Monthly schedules are not checked. With
+a `notify` webhook, the background item also posts one "No recent backup" card each time backups
+stop, not one a day. To clear it, get a backup kept: check the Backups screen and the last backup
+run in Run History. A workspace where you chose not to back up Jamf Pro on shared storage is not
+listed.
+
+**One more try.** A scheduled backup that fails because jamf-cli timed out, the login keychain
+was locked or the server could not be reached is tried once more the same day, at least an hour
+later, by the Mac where it failed, if that Mac is on. With a `notify` webhook, the failure card
+is posted at once and says that a second try follows. When the card does not say so, no second
+try is coming and someone has to act. A rejected sign-in or a full disk is not tried again. A second try that fails the same
+way posts no second card, so check Run History before you count on that day's backup. Run History
+shows both runs.
+
+**Disk space.** A Jamf Pro backup does not start when the disk has less free space than the
+newest backup kept takes, plus 100 MB. It ends as Failed and says how much is free and how much
+is needed. If the free space cannot be read, the backup runs and its log says it was not
+checked.
 
 **Command line only.** `collect` creates a workspace that does not exist yet. `schedules add`
 registers the background item, so your schedules get the missed-run checks. A `cron` job or
@@ -230,8 +259,39 @@ output, logs and webhook cards stay in English.
 **Partial runs.** A run ends as OK, Partial, Failed or Skipped. Partial means something did
 not arrive, and what did arrive is written. A collect where nothing arrives is Failed.
 
+**"Could not be read".** This means the file or its folder is there, but the app could not open
+it or make sense of it. It is not the same as "not collected yet".
+
+- **Patch Compliance** and **OS Updates** show a card, "Patch status could not be read" or
+  "Update status could not be read", with the command that collects it again.
+- **Devices** says which inventory could not be read, and why. It does not show an older file in its place.
+- In a report, what comes from that file is left out or marked as not read, and the run log says
+  so. An HTML or PDF report written without a source it could not read ends with exit 7. The
+  Generate sheet and the webhook card name each missing source.
+- A data file a report could not read also raises a **Needs attention** item.
+
+To fix it, collect again. If it still happens, check that the data folder holds an ordinary folder
+for that data, with a file this Mac can open. A leftover link or file under an old folder name
+(such as `computers-list`, `patch_status` or `audit-findings`) is ignored when the current folder
+has data, and you can delete it. A link or a file in place of the current folder (`computers`,
+`patch-status`, `audit`) is never ignored.
+
 **Failed scheduled runs.** Run History records the failure. If the profile has a `notify`
-webhook, a failure card is posted to it. The app also reports schedules that are overdue.
+webhook, a failure card is posted to it. The app also reports schedules that are overdue. When
+the app finds the disk full, the message says so: free up space. When a folder or file is refused
+for another reason, check the workspace folder, the folders set in `config.yaml` and their
+permissions.
+
+**Names that could not be hidden.** The app hides names, such as those of your other
+workspaces, in text that is made to be shared. It now tells you when a workspaces folder or a
+config file that lists such names cannot be read:
+
+- With `notify.detail: full`, the failure card and the "No recent backup" card say "Not sent" in
+  place of the error. Read the error in the app on that Mac.
+- `check`, `school-check`, `treat-as-shared` and `diagnostic-bundle` warn that some names may
+  not be hidden.
+- **Copy** and **Export** say the same, and the diagnostic bundle carries a note. Read what you
+  share before you send it.
 
 **Stand-downs.** A scheduled collect that stands down for another Mac is recorded as skipped and
 exits 0. It is not a failure, but its Run History row reads Partial, because nothing was
