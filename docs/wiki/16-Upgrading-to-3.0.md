@@ -282,6 +282,16 @@ the app finds the disk full, the message says so: free up space. When a folder o
 for another reason, check the workspace folder, the folders set in `config.yaml` and their
 permissions.
 
+**Names that could not be hidden.** The app hides names, such as those of your other
+workspaces, in text that is made to be shared. It now tells you when a workspaces folder or a
+config file that lists such names cannot be read:
+
+- With `notify.detail: full`, the failure card and the "No recent backup" card say "Not sent" in
+  place of the error. Read the error in the app on that Mac.
+- `check`, `school-check`, `treat-as-shared` and `diagnostic-bundle` warn that some names may
+  not be hidden.
+- **Copy**, **Export** and the diagnostic bundle say the same. Read the text before you share it.
+
 **Stand-downs.** A scheduled collect that stands down for another Mac is recorded as skipped and
 exits 0. It is not a failure, but its Run History row reads Partial, because nothing was
 collected on this Mac.
