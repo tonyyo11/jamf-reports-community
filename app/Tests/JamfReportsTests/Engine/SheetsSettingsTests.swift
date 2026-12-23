@@ -150,6 +150,44 @@ final class SheetsSettingsTests: XCTestCase {
         }
     }
 
+    /// A computers file that holds `null`, left in a workspace's data folder.
+    private func writeDamagedComputers(in dataDir: URL) throws {
+        let folder = dataDir.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("null".utf8).write(to: folder.appendingPathComponent("computers_20261201T060000.json"))
+    }
+
+    /// No tab of a Protect-only workbook reads the computers list, so a damaged one left from the
+    /// Jamf Pro days is not this run's failure and the run does not end partial.
+    func testADamagedLeftoverComputersFileDoesNotFailAProtectOnlyRun() async throws {
+        try await withScratch { scratch in
+            let dataDir = try protectOnlyData(in: scratch)
+            try writeDamagedComputers(in: dataDir)
+            let out = scratch.appendingPathComponent("out-\(UUID().uuidString)/report.xlsx")
+            let failures = try await ReportEngine(
+                config: try ConfigLoader.loadFromString(Self.protectOnly),
+                dataDir: dataDir, workspace: WorkspaceID("po"))
+                .generate(outputURL: out, locateJamfCLI: { nil })
+            XCTAssertEqual(failures.map(\.sheet), [])
+        }
+    }
+
+    /// The twin: the same file in a Jamf Pro workspace still ends the run partial, so the guard
+    /// cannot be widened past a confirmed Protect-only workspace. No Executive tab reads the
+    /// computers list, so only the run's own check can name the file.
+    func testTheSameDamagedComputersFileStillFailsAJamfProRun() async throws {
+        try await withScratch { scratch in
+            let dataDir = try fixtureData(["overview"], in: scratch)
+            try writeDamagedComputers(in: dataDir)
+            let out = scratch.appendingPathComponent("out-\(UUID().uuidString)/report.xlsx")
+            let failures = try await ReportEngine(
+                config: try ConfigLoader.loadFromString(""),
+                dataDir: dataDir, workspace: WorkspaceID("jp"))
+                .generate(outputURL: out, template: ExecutiveTemplate(), locateJamfCLI: { nil })
+            XCTAssertEqual(failures.map(\.sheet), ["Computers snapshot"])
+        }
+    }
+
     /// The Mac pinned `profiles.protect: a` for this shared workspace; the file now says `po`, which
     /// this Mac has not confirmed, so the workspace keeps the full workbook.
     func testAnUnconfirmedProtectOnlyWorkspaceKeepsTheFullWorkbook() async throws {
