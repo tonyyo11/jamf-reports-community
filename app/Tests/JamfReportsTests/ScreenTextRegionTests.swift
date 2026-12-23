@@ -3,6 +3,7 @@ import XCTest
 
 /// Case, order and matching on text the GUI shows follow the language's rules, and a value from
 /// jamf-cli is matched the same way on every Mac.
+@MainActor
 final class ScreenTextRegionTests: XCTestCase {
 
     // MARK: - Category label
