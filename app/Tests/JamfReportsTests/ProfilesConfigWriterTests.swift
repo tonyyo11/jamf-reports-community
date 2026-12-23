@@ -124,6 +124,9 @@ final class ProfilesConfigWriterTests: XCTestCase {
         for broken in ["profiles: {}\n", "profiles:\n  protect: other\n"] {
             try write(broken)
             XCTAssertNotNil(try environment().refusal(workspace: ws), broken)
+            XCTAssertEqual(
+                OnboardingFlow.suggestedProtectLogin(for: ws), ws, "the name that repairs it")
+            XCTAssertThrowsError(try save(.protect, "protect"), "one broken block for another")
             try save(.protect, ws)
             XCTAssertNil(try environment().refusal(workspace: ws), broken)
         }

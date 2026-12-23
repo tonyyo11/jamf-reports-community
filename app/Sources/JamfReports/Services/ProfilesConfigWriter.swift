@@ -182,20 +182,25 @@ enum ProfilesConfigWriter {
         return root["profiles"] is [String: Any]
     }
 
-    /// Why setting (`name`) or clearing (nil) `slot` is refused: the block could run before the
-    /// change and could not after it (`EnvironmentProfiles.refusal`). A block that already runs
-    /// nothing is never refused, so the change that repairs one goes through.
+    /// Why setting (`name`) or clearing (nil) `slot` is refused: a Protect login no run would use,
+    /// or the last login of a block that could run (`EnvironmentProfiles.refusalReason`). A block
+    /// that already runs nothing can be put right.
     static func refusal(
         of slot: Slot, to name: String?, in environment: EnvironmentProfiles,
         workspace: String, offersTrash: () -> Bool
     ) -> WriteError? {
-        guard slot == .protect, environment.refusal(workspace: workspace) == nil else { return nil }
+        guard slot == .protect else { return nil }
         var after = environment
         after.source = .profilesBlock
         after.protect = name
-        guard after.refusal(workspace: workspace) != nil else { return nil }
-        guard let name else { return .onlyLogin(offersTrash: offersTrash()) }
-        return .otherLoginCannotRun(name: name, workspace: workspace)
+        switch after.refusalReason(workspace: workspace) {
+        case .otherLogin(_, let other) where after.mdm == nil:
+            return .otherLoginCannotRun(name: other, workspace: workspace)
+        case .noLogin where environment.refusalReason(workspace: workspace) == nil:
+            return .onlyLogin(offersTrash: offersTrash())
+        default:
+            return nil
+        }
     }
 
     /// `refusal` for a login not saved yet, asked before its credentials go to jamf-cli. A

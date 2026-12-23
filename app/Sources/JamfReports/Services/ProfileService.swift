@@ -367,6 +367,10 @@ enum ProfileService {
         _ profile: JamfCLIProfile, under root: URL? = nil, appSupport: URL = AppSupport.directory()
     ) -> String {
         if profile.status == .error { return profile.unusableReason ?? "not usable" }
+        // A workspace whose `profiles:` block names no login of its own reads as a plain login.
+        if let refusal = EnvironmentProfiles.read(
+            workspace: profile.name, under: root ?? workspacesRoot(), appSupport: appSupport,
+            pinned: false).refusal(workspace: profile.name) { return refusal }
         guard neverAWorkspace(profile, under: root, appSupport: appSupport) else {
             return "no workspace (add it from Data Sources)"
         }

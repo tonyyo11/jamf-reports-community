@@ -7033,6 +7033,46 @@
         }
       }
     },
+    "%@ is '%@' but this workspace is '%@', so nothing runs for it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ist „%2$@“, dieser Arbeitsbereich heißt aber „%3$@“, daher läuft für ihn nichts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ es “%2$@”, pero este espacio de trabajo es “%3$@”, así que no se ejecuta nada para él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est « %2$@ », mais cet espace de travail est « %3$@ » ; rien ne s’exécute donc pour lui."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ è “%2$@”, ma questo spazio di lavoro è “%3$@”, quindi non viene eseguito nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@は「%2$@」ですが、このワークスペースは「%3$@」のため、何も実行されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ é “%2$@”, mas este espaço de trabalho é “%3$@”; por isso, nada é executado para ele."
+          }
+        }
+      }
+    },
     "%@ is a file, so no workspace can live there." : {
       "localizations" : {
         "de" : {
@@ -9405,6 +9445,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ indica um perfil diferente do deste espaço de trabalho"
+          }
+        }
+      }
+    },
+    "%@ names another login" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ nennt ein anderes Login"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ indica otro inicio de sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ indique une autre connexion"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ indica un altro login"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に別のログインが指定されています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ indica outro login"
           }
         }
       }
@@ -59520,6 +59600,46 @@
         }
       }
     },
+    "Connect Jamf Protect in Data Sources under the name %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinden Sie Jamf Protect unter „Datenquellen“ mit dem Namen %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecte Jamf Protect en Fuentes de datos con el nombre %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez Jamf Protect dans Sources de données sous le nom %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collegare Jamf Protect in Origini dati con il nome %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データソースで、%@という名前でJamf Protectに接続してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecte o Jamf Protect em Fontes de dados com o nome %@."
+          }
+        }
+      }
+    },
     "Connect Jamf Protect to extend report coverage for the active workspace." : {
       "localizations" : {
         "de" : {
@@ -91269,6 +91389,46 @@
         }
       }
     },
+    "If it has only Jamf Protect, connect it in Data Sources under the name %@. Otherwise set `profiles.jamf_pro` or `profiles.jamf_school` to %@ in config.yaml." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn er nur Jamf Protect hat, verbinden Sie es unter „Datenquellen“ mit dem Namen %1$@. Setzen Sie andernfalls `profiles.jamf_pro` oder `profiles.jamf_school` in der config.yaml auf %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si solo tiene Jamf Protect, conéctelo en Fuentes de datos con el nombre %1$@. De lo contrario, establezca `profiles.jamf_pro` o `profiles.jamf_school` en %2$@ en config.yaml."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S’il n’a que Jamf Protect, connectez-le dans Sources de données sous le nom %1$@. Sinon, définissez `profiles.jamf_pro` ou `profiles.jamf_school` sur %2$@ dans config.yaml."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha solo Jamf Protect, collegarlo in Origini dati con il nome %1$@. Altrimenti impostare `profiles.jamf_pro` o `profiles.jamf_school` su %2$@ in config.yaml."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Protectのみの場合は、データソースで%1$@という名前で接続してください。それ以外の場合は、config.yamlの`profiles.jamf_pro`または`profiles.jamf_school`を%2$@に設定してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ele tem só o Jamf Protect, conecte-o em Fontes de dados com o nome %1$@. Caso contrário, defina `profiles.jamf_pro` ou `profiles.jamf_school` como %2$@ no config.yaml."
+          }
+        }
+      }
+    },
     "If something in Jamf School support looks off, please open an issue or pull request." : {
       "localizations" : {
         "de" : {
@@ -122695,6 +122855,126 @@
         }
       }
     },
+    "Nothing runs for %@: %@ in its config.yaml names another login." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für %1$@ läuft nichts: %2$@ in der config.yaml nennt ein anderes Login."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ejecuta nada para %1$@: %2$@ en su config.yaml indica otro inicio de sesión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ne s’exécute pour %1$@ : %2$@ dans son config.yaml indique une autre connexion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non viene eseguito nulla per %1$@: %2$@ nel suo config.yaml indica un altro login."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@では何も実行されません: config.yamlの%2$@に別のログインが指定されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada é executado para %1$@: %2$@ no config.yaml dele indica outro login."
+          }
+        }
+      }
+    },
+    "Nothing runs for %@: its config.yaml names both a Jamf Pro and a Jamf School login." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für %@ läuft nichts: Die config.yaml nennt sowohl ein Jamf-Pro- als auch ein Jamf-School-Login."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ejecuta nada para %@: su config.yaml indica un inicio de sesión de Jamf Pro y otro de Jamf School."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ne s’exécute pour %@ : son config.yaml indique à la fois une connexion Jamf Pro et une connexion Jamf School."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non viene eseguito nulla per %@: il suo config.yaml indica sia un login Jamf Pro sia uno Jamf School."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@では何も実行されません: config.yamlにJamf ProとJamf Schoolの両方のログインが指定されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada é executado para %@: o config.yaml dele indica um login do Jamf Pro e outro do Jamf School."
+          }
+        }
+      }
+    },
+    "Nothing runs for %@: the profiles block in its config.yaml names no login." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für %@ läuft nichts: Der Block „profiles“ in der config.yaml nennt kein Login."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ejecuta nada para %@: el bloque profiles de su config.yaml no indica ningún inicio de sesión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ne s’exécute pour %@ : le bloc profiles de son config.yaml n’indique aucune connexion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non viene eseguito nulla per %@: il blocco profiles del suo config.yaml non indica alcun login."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@では何も実行されません: config.yamlのprofilesブロックにログインが指定されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada é executado para %@: o bloco profiles do config.yaml dele não indica nenhum login."
+          }
+        }
+      }
+    },
     "Nothing to do: no risk factor or management gap." : {
       "localizations" : {
         "de" : {
@@ -153044,6 +153324,46 @@
         }
       }
     },
+    "Set `%@` to %@ in config.yaml." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzen Sie `%1$@` in der config.yaml auf %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Establezca `%1$@` en %2$@ en config.yaml."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Définissez `%1$@` sur %2$@ dans config.yaml."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impostare `%1$@` su %2$@ in config.yaml."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlの`%1$@`を%2$@に設定してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defina `%1$@` como %2$@ no config.yaml."
+          }
+        }
+      }
+    },
     "Set a number above 0, or remove the key for the default." : {
       "localizations" : {
         "de" : {
@@ -169792,6 +170112,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o snapshot de perfis, então não há números de perfis para mostrar."
+          }
+        }
+      }
+    },
+    "The profiles block names no Jamf Pro, Jamf School or Jamf Protect login, so nothing runs for this workspace." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Block „profiles“ nennt kein Login für Jamf Pro, Jamf School oder Jamf Protect, daher läuft für diesen Arbeitsbereich nichts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El bloque profiles no indica ningún inicio de sesión de Jamf Pro, Jamf School ni Jamf Protect, así que no se ejecuta nada para este espacio de trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le bloc profiles n’indique aucune connexion Jamf Pro, Jamf School ou Jamf Protect ; rien ne s’exécute donc pour cet espace de travail."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il blocco profiles non indica alcun login Jamf Pro, Jamf School o Jamf Protect, quindi per questo spazio di lavoro non viene eseguito nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "profilesブロックにJamf Pro、Jamf School、Jamf Protectのいずれのログインも指定されていないため、このワークスペースでは何も実行されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O bloco profiles não indica nenhum login do Jamf Pro, Jamf School ou Jamf Protect; por isso, nada é executado para este espaço de trabalho."
           }
         }
       }
@@ -201424,6 +201784,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "profiles nomeia jamf_pro e jamf_school ao mesmo tempo, então a coleta se recusa a executar. Mantenha um e adicione o outro como um espaço de trabalho próprio."
+          }
+        }
+      }
+    },
+    "profiles names no login" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "profiles nennt kein Login"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "profiles no indica ningún inicio de sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "profiles n’indique aucune connexion"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "profiles non indica alcun login"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "profilesにログインが指定されていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "profiles não indica nenhum login"
           }
         }
       }

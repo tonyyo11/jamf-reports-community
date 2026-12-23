@@ -871,7 +871,9 @@ extension WorkspaceStore {
         let attention = await Task.detached(priority: .utility) {
             // Read from the backups kept, at each refresh: no run raises this item.
             let stale = BackupFreshness.items(open: profile, profiles: listed)
-            return AttentionLog.openItems(profile: profile) + stale + others.flatMap { other in
+            let cannotRun = EnvironmentAttention.items(profiles: [profile] + others)
+            return AttentionLog.openItems(profile: profile) + stale + cannotRun
+                + others.flatMap { other in
                 AttentionLog.openItems(profile: other)
                     .filter { $0.code == .jamfCLIProfileMissing }
                     .map { item in

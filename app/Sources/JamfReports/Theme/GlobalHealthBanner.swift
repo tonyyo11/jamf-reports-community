@@ -205,6 +205,7 @@ struct GlobalHealthBanner: View {
             switch top.code.destination {
             case .automation: return .openAutomation
             case .backups: return .openBackups
+            case .configDoctor: return .openConfigDoctor
             case .runHistory: return .openRunHistory
             }
         }

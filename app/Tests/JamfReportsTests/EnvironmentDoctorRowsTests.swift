@@ -11,10 +11,31 @@ final class EnvironmentDoctorRowsTests: XCTestCase {
 
     func testTwoMDMsFail() throws {
         let (e, _) = try env("profiles:\n  jamf_pro: ws\n  jamf_school: ws\n")
-        XCTAssertEqual(ConfigDoctorService.twoMDMRows(environment: e).map(\.id),
-                       ["environment.two_mdms"])
+        XCTAssertEqual(
+            ConfigDoctorService.cannotRunRows(environment: e, workspace: "ws").map(\.id),
+            ["environment.two_mdms"])
         let (one, _) = try env("profiles:\n  jamf_pro: ws\n")
-        XCTAssertTrue(ConfigDoctorService.twoMDMRows(environment: one).isEmpty)
+        XCTAssertTrue(ConfigDoctorService.cannotRunRows(environment: one, workspace: "ws").isEmpty)
+    }
+
+    /// The other two blocks nothing runs under. What to do depends on whose login the slot is.
+    func testABlockWithNoLoginOrAnotherWorkspacesFails() throws {
+        func row(_ yaml: String) throws -> DoctorRow {
+            let (e, _) = try env(yaml)
+            let rows = ConfigDoctorService.cannotRunRows(environment: e, workspace: "ws")
+            XCTAssertEqual(rows.map(\.severity), [.fail], yaml)
+            return try XCTUnwrap(rows.first)
+        }
+        for yaml in ["profiles: {}\n", "profiles:\n  platform: ws-API\n"] {
+            XCTAssertEqual(try row(yaml).id, "environment.no_login", yaml)
+        }
+        let protect = try row("profiles:\n  protect: protect\n")
+        XCTAssertEqual(protect.id, "environment.other_login")
+        XCTAssertTrue(protect.title.contains("profiles.protect"))
+        XCTAssertTrue(protect.hint?.contains("Data Sources") == true, "\(protect)")
+        let pro = try row("profiles:\n  jamf_pro: other\n  protect: p\n")
+        XCTAssertTrue(pro.hint?.contains("Set `profiles.jamf_pro` to ws") == true, "\(pro)")
+        XCTAssertTrue(pro.detail.contains("'other'"))
     }
 
     func testOldKeysUnderABlockAreNamed() throws {

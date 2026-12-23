@@ -2,18 +2,35 @@ import Foundation
 
 extension ConfigDoctorService {
 
-    /// `.fail` when the `profiles:` block names two MDMs; collect refuses it
-    /// (`EnvironmentProfiles.refusal`), so the row says why before a run does.
-    static func twoMDMRows(environment: EnvironmentProfiles) -> [DoctorRow] {
-        guard environment.source == .profilesBlock,
-              environment.jamfPro != nil, environment.jamfSchool != nil else { return [] }
+    /// `.fail` for a `profiles:` block nothing can run under (`EnvironmentProfiles.Refusal`), so the
+    /// row says why before a run does.
+    static func cannotRunRows(
+        environment: EnvironmentProfiles, workspace: String
+    ) -> [DoctorRow] {
+        let shown = ConfigSchema.displayText(workspace)
+        let row: (id: String, title: String, detail: String, hint: String)
+        switch environment.refusalReason(workspace: workspace) {
+        case nil: return []
+        case .twoMDMs:
+            row = (
+                "environment.two_mdms", L("One environment has one MDM"),
+                L("profiles names both jamf_pro and jamf_school, so collect refuses to run. Keep one and add the other as a workspace of its own."),
+                L("Delete `profiles.jamf_pro` or `profiles.jamf_school` in config.yaml."))
+        case .noLogin:
+            row = (
+                "environment.no_login", L("profiles names no login"),
+                L("The profiles block names no Jamf Pro, Jamf School or Jamf Protect login, so nothing runs for this workspace."),
+                L("If it has only Jamf Protect, connect it in Data Sources under the name \(shown). Otherwise set `profiles.jamf_pro` or `profiles.jamf_school` to \(shown) in config.yaml."))
+        case .otherLogin(let key, let name):
+            row = (
+                "environment.other_login", L("\(key) names another login"),
+                L("\(key) is '\(ConfigSchema.displayText(name))' but this workspace is '\(shown)', so nothing runs for it."),
+                environment.mdm == nil
+                    ? L("Connect Jamf Protect in Data Sources under the name \(shown).")
+                    : L("Set `\(key)` to \(shown) in config.yaml."))
+        }
         return [DoctorRow(
-            id: "environment.two_mdms",
-            severity: .fail,
-            title: L("One environment has one MDM"),
-            detail: L("profiles names both jamf_pro and jamf_school, so collect refuses to run. Keep one and add the other as a workspace of its own."),
-            hint: L("Delete `profiles.jamf_pro` or `profiles.jamf_school` in config.yaml.")
-        )]
+            id: row.id, severity: .fail, title: row.title, detail: row.detail, hint: row.hint)]
     }
 
     /// `.suggest` for old profile keys left beside a `profiles:` block, where nothing reads them.
@@ -175,8 +192,10 @@ extension ConfigDoctorService {
         return protectMatchRows(environment: environment, matched: summary.protectMatched)
     }
 
-    static func twoMDMRows(profile: String, config: ReportConfig) -> [DoctorRow] {
-        blockEnvironment(profile, config).map { twoMDMRows(environment: $0) } ?? []
+    static func cannotRunRows(profile: String, config: ReportConfig) -> [DoctorRow] {
+        blockEnvironment(profile, config).map {
+            cannotRunRows(environment: $0, workspace: profile)
+        } ?? []
     }
 
     static func oldKeyRows(profile: String, config: ReportConfig) -> [DoctorRow] {

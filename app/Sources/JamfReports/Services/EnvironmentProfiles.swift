@@ -262,30 +262,46 @@ struct EnvironmentProfiles: Equatable, Sendable {
         resolve(config: config, workspace: "", pinned: false).runsProtect
     }
 
+    /// The `profiles:` blocks nothing may run under.
+    enum Refusal: Equatable, Sendable {
+        case twoMDMs
+        case noLogin
+        /// `key` names `name`, which is not the workspace.
+        case otherLogin(key: String, name: String)
+    }
+
     /// Why nothing may run for `workspace` under a `profiles:` block, or nil. Until the slots are
     /// pinned on a shared workspace, the MDM slot must name the workspace's own profile, so a
     /// peer's edit cannot point this Mac's collect at another tenant; the old keys never refuse.
-    func refusal(workspace: String) -> String? {
+    func refusalReason(workspace: String) -> Refusal? {
         guard source == .profilesBlock else { return nil }
+        if jamfPro != nil, jamfSchool != nil { return .twoMDMs }
+        guard let first = mdm ?? protect else { return .noLogin }
+        guard first != workspace else { return nil }
+        return .otherLogin(
+            key: jamfPro != nil ? "profiles.jamf_pro"
+                : jamfSchool != nil ? "profiles.jamf_school" : "profiles.protect",
+            name: first)
+    }
+
+    /// `refusalReason` as the English sentence of a log line.
+    func refusal(workspace: String) -> String? {
         let shown = ConfigSchema.displayText
-        if jamfPro != nil, jamfSchool != nil {
+        switch refusalReason(workspace: workspace) {
+        case nil: return nil
+        case .twoMDMs:
             return "config.yaml names both profiles.jamf_pro and profiles.jamf_school; one "
                 + "environment has one MDM, so nothing runs. Keep one and add the other as a "
                 + "workspace of its own."
-        }
-        guard let first = mdm ?? protect else {
+        case .noLogin:
             return "config.yaml's profiles block names neither profiles.jamf_pro, "
                 + "profiles.jamf_school nor profiles.protect, so nothing runs for "
                 + "'\(shown(workspace))'."
-        }
-        guard first == workspace else {
-            let key = jamfPro != nil ? "profiles.jamf_pro"
-                : jamfSchool != nil ? "profiles.jamf_school" : "profiles.protect"
-            return "\(key) names '\(shown(first))' but this workspace is "
+        case .otherLogin(let key, let name):
+            return "\(key) names '\(shown(name))' but this workspace is "
                 + "'\(shown(workspace))', so nothing runs. Set \(key) to "
                 + "'\(shown(workspace))'."
         }
-        return nil
     }
 
     /// A `profiles:` block with a `protect` slot and neither MDM slot.
