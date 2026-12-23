@@ -17,6 +17,15 @@ final class ListRegionTests: XCTestCase {
         XCTAssertEqual(StaleRule.orList([], locale: en), "")
     }
 
+    /// A scheduled or command-line run never switches to the app's language, so its lists follow
+    /// the English table it reads, whatever language the bundle would pick.
+    func testTheLanguageLocaleFollowsTheTableInUse() {
+        let english = Localization.languageLocale(table: Localization.englishTable, preferred: "fr")
+        XCTAssertEqual(english.identifier, "en")
+        let app = Localization.languageLocale(table: "Localizable", preferred: "fr")
+        XCTAssertEqual(app.identifier, "fr")
+    }
+
     func testOtherLanguagesUseTheirOwnSeparatorAndLastWord() {
         XCTAssertEqual(StaleRule.orList(items, locale: Locale(identifier: "de")),
                        "check-in, inventory update oder contact")

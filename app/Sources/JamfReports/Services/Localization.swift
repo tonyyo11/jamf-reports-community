@@ -137,7 +137,13 @@ enum Localization {
     /// The locale of the language `L` text is in: the app's language, English while building text
     /// that leaves the app. `Locale.current` is the system's, which can differ.
     static var languageLocale: Locale {
-        Locale(identifier: isEnglishOnly ? "en" : (Bundle.main.preferredLocalizations.first ?? "en"))
+        languageLocale(table: activeTable, preferred: Bundle.main.preferredLocalizations.first)
+    }
+
+    /// English whenever the English table is read (reports, command-line and scheduled runs), so a
+    /// list there never takes the joining word of the bundle's language.
+    static func languageLocale(table: String, preferred: String?) -> Locale {
+        Locale(identifier: table == englishTable ? "en" : (preferred ?? "en"))
     }
 
     /// A list joined with the app's own "and", inside an `L` sentence. `ListFormatter`'s default
