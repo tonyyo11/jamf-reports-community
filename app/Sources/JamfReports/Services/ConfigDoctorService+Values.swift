@@ -239,7 +239,7 @@ extension ConfigDoctorService {
         let lists = [("only", sheets.only), ("skip", sheets.skip), ("order", sheets.order)]
         let tabs = ProfileProductType.detect(from: config, profile: profile).type == .jamfSchool
             ? schoolSheetNames
-            : EnvironmentProfiles.isConfirmedProtectOnlyReport(config: config, workspace: profile)
+            : EnvironmentProfiles.showsProtectOnlyReport(config: config, workspace: profile)
             ? CoreDashboard.protectOnlySheetNames
             : SheetID.allCases.map(\.rawValue) + eaWarningsSheetNames + [ReportEngine.chartsSheetName]
                 + (config.customEas ?? []).map(\.name)

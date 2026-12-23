@@ -25,7 +25,7 @@ enum FleetWorkbookEmitter {
     ) throws -> URL? {
         let byProfile = group.workspaces.map { (profile: $0, summaries: summariesFor($0)) }
         let protectOnly = Set(group.workspaces.filter {
-            EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: $0)
+            EnvironmentProfiles.showsProtectOnlyReport(workspace: $0)
         })
         guard let model = FleetWorkbookModel.build(
             groupName: group.name, summariesByProfile: byProfile,

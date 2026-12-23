@@ -346,6 +346,7 @@ versions in this repository map to git tags.
 - An exception whose `expires_date` cannot be read, for example "26-12-31" or "12/31/2026", is now marked "Not valid" in the HTML report instead of looking in force, and Config Doctor names the exception and the date. Write it as yyyy-MM-dd.
 - A `profiles:` block the app refuses no longer counts as a Protect-only workspace: its reports keep every section and the run log says why, and its scheduled backup now fails and names the reason, where it was skipped.
 - A `profiles:` block the app refuses no longer counts as a Protect-only workspace: its reports keep every section and the run log says why. Its scheduled runs are skipped with that reason, as before.
+- A `profiles:` block the app refuses no longer counts as a Protect-only workspace unless this Mac had already accepted it as one: its reports keep every section, and the run log says why in either case. Its scheduled runs are skipped with that reason, as before.
 - The backup warnings and the example config now say that a Jamf Pro backup made with jamf-cli 1.40.0 or later also holds the action log, with names.
 
 ### Removed

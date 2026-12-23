@@ -572,7 +572,7 @@ struct ReportsView: View {
         let profile = workspace.profile
         let (freshness, protectOnly) = await Task.detached(priority: .userInitiated) {
             (SnapshotFreshness.evaluate(profile: profile),
-             EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: profile))
+             EnvironmentProfiles.showsProtectOnlyReport(workspace: profile))
         }.value
         guard profile == workspace.profile, !Task.isCancelled else { return }
         generateFreshness = freshness

@@ -76,7 +76,7 @@ final class GenerateSheetState {
     }
 
     /// The engine will write the Cover and Protect workbook only: a Protect-only workspace whose
-    /// `profiles.protect` this Mac has confirmed (`EnvironmentProfiles.isConfirmedProtectOnlyReport`,
+    /// `profiles.protect` this Mac has confirmed (`EnvironmentProfiles.showsProtectOnlyReport`,
     /// the engine's own test). Not `noJamfPro`: that is also true of an unconfirmed peer edit and
     /// of a Platform-only workspace, whose workbook is the full one.
     var protectOnlyWorkbook = false

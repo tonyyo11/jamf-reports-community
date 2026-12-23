@@ -113,7 +113,7 @@ struct ReportEngine: Sendable {
         let workspaceName = workspace?.name ?? ""
         // Read-only: a report never writes the pin. A workspace this Mac has not accepted as
         // Protect-only keeps the full workbook.
-        let protectOnly = EnvironmentProfiles.isConfirmedProtectOnlyReport(
+        let protectOnly = EnvironmentProfiles.showsProtectOnlyReport(
             config: config, workspace: workspaceName)
         if let note = EnvironmentProfiles.reportRefusalNote(
             config: config, workspace: workspaceName) {
@@ -535,7 +535,7 @@ struct ReportEngine: Sendable {
         changes: ScopedChanges? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> SummaryEmitOutcome {
-        if let workspace, EnvironmentProfiles.isConfirmedProtectOnlyReport(
+        if let workspace, EnvironmentProfiles.showsProtectOnlyReport(
             config: config, workspace: workspace.name) {
             return .protectOnlyWorkspace
         }
@@ -4830,7 +4830,7 @@ struct ReportEngine: Sendable {
         }
         // The computers and EA snapshots a confirmed Protect-only workspace keeps are from before
         // it dropped Jamf Pro: no export is built from them.
-        if EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: profile) {
+        if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) {
             throw ReportEngineError.noJamfPro(profile: profile, operation: "The inventory CSV")
         }
         let dataDir = try workspacePaths.dataDir(for: profile)
@@ -4987,7 +4987,7 @@ struct ReportEngine: Sendable {
     static func htmlSections(
         of template: any ReportTemplate, config: ReportConfig, workspace: WorkspaceID?
     ) -> [SectionID] {
-        guard let workspace, EnvironmentProfiles.isConfirmedProtectOnlyReport(
+        guard let workspace, EnvironmentProfiles.showsProtectOnlyReport(
             config: config, workspace: workspace.name) else { return template.htmlSections }
         let kept: Set<SectionID> = [.needsAttention, .protectAlerts, .protectAgents, .auditAppendix]
         let shown = template.htmlSections.filter(kept.contains)

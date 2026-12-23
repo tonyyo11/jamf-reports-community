@@ -22,7 +22,7 @@ enum PeriodReportService {
 
     /// Everything this profile could report on, fleet metrics first.
     static func catalog(profile: String) -> [PeriodMetric] {
-        if EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: profile) { return [] }
+        if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) { return [] }
         let summaries = loadSummaries(profile: profile)
         let config = loadConfig(profile: profile)
         return PeriodMetricCatalog.fleetMetrics(in: summaries)
@@ -131,7 +131,7 @@ enum PeriodReportService {
     static func resolvedPeriod(
         profile: String, kind: ReportPeriod.Kind, now: Date = Date()
     ) -> ReportPeriod? {
-        if EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: profile) { return nil }
+        if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) { return nil }
         let dates = loadSummaries(profile: profile).compactMap { dayDate($0.date) }
         return ReportPeriod.resolve(kind: kind, availableDates: dates, now: now)
     }
@@ -140,7 +140,7 @@ enum PeriodReportService {
     static func generate(
         profile: String, kind: ReportPeriod.Kind, metricIDs: [String], now: Date = Date()
     ) throws -> URL {
-        if EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: profile) {
+        if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) {
             throw ServiceError.noJamfPro
         }
         let summaries = loadSummaries(profile: profile)

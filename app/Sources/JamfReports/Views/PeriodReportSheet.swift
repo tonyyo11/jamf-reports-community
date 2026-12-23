@@ -203,7 +203,7 @@ struct PeriodReportSheet: View {
         let found = PeriodReportService.catalog(profile: profile)
         catalog = found
         // The list is then empty and Generate disabled; say why.
-        if EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: profile) {
+        if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) {
             errorText = PeriodReportService.ServiceError.noJamfPro.errorDescription
         }
         if selected.isEmpty {

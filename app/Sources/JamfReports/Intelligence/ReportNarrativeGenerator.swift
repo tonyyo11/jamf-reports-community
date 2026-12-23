@@ -175,7 +175,7 @@ enum ReportNarrative {
                 ?? ReportConfig()
             // A Protect-only workspace may still hold Jamf Pro snapshots; none of their figures go
             // to a model. The profile name, not the folder's: a folder name is encoded.
-            guard !EnvironmentProfiles.isConfirmedProtectOnlyReport(
+            guard !EnvironmentProfiles.showsProtectOnlyReport(
                 config: config, workspace: workspace)
             else { return nil }
             let metrics = CoreDashboard.executiveMetrics(config: config, dataDir: dataDir)

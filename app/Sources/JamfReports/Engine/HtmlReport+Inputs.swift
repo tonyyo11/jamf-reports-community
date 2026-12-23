@@ -321,7 +321,7 @@ extension HtmlReport {
 
     /// Loads what the sections in `sections` and the figures at the top need.
     func loadInputs(for sections: Set<SectionID>) -> Inputs {
-        if let workspace, EnvironmentProfiles.isConfirmedProtectOnlyReport(
+        if let workspace, EnvironmentProfiles.showsProtectOnlyReport(
             config: config, workspace: workspace.name) {
             return loadProtectOnlyInputs(for: sections)
         }

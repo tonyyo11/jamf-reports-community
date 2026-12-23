@@ -54,6 +54,11 @@ final class HeldProtectOnlyTests: XCTestCase {
         try Data("not a pin".utf8).write(to: try pinURL())
     }
 
+    /// A report reads no Jamf Pro snapshot for it, as its workbook does not.
+    func testItsReportsAreProtectOnlyWhileItsLoginWaits() {
+        XCTAssertTrue(EnvironmentProfiles.showsProtectOnlyReport(workspace: profile))
+    }
+
     private func environment() -> EnvironmentProfiles {
         EnvironmentProfiles.read(workspace: profile)
     }

@@ -328,13 +328,13 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
     /// The Generate sheet and the engine ask one question, so they cannot disagree.
     func testTheSheetAndTheEngineAgreeOnWhichWorkspaceIsProtectOnly() throws {
         _ = try makeWorkspace()
-        XCTAssertTrue(EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: ws))
+        XCTAssertTrue(EnvironmentProfiles.showsProtectOnlyReport(workspace: ws))
         let (config, _, _) = try makeUnconfirmedWorkspace()
-        XCTAssertFalse(EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: ws))
-        XCTAssertFalse(EnvironmentProfiles.isConfirmedProtectOnlyReport(config: config, workspace: ws))
+        XCTAssertFalse(EnvironmentProfiles.showsProtectOnlyReport(workspace: ws))
+        XCTAssertFalse(EnvironmentProfiles.showsProtectOnlyReport(config: config, workspace: ws))
         let state = GenerateSheetState()
         state.noJamfPro = true
-        state.protectOnlyWorkbook = EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: ws)
+        state.protectOnlyWorkbook = EnvironmentProfiles.showsProtectOnlyReport(workspace: ws)
         XCTAssertTrue(state.offeredTypes.contains(.csv), "the full workbook, so the full choices")
         XCTAssertEqual(state.offeredSheetGroups.flatMap(\.sheets).count,
                        CustomSheetGroup.allGroups.flatMap(\.sheets).count)
@@ -380,7 +380,7 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         try "profiles:\n  protect: \"po:1\"\n".write(
             to: configURL, atomically: true, encoding: .utf8)
         XCTAssertNotEqual(configURL.deletingLastPathComponent().lastPathComponent, name)
-        XCTAssertTrue(EnvironmentProfiles.isConfirmedProtectOnlyReport(workspace: name))
+        XCTAssertTrue(EnvironmentProfiles.showsProtectOnlyReport(workspace: name))
         XCTAssertNil(
             ReportNarrative.input(configURL: configURL, dataDir: dataDir, workspace: name))
     }
