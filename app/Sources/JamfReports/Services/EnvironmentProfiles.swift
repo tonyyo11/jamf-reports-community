@@ -313,7 +313,7 @@ struct EnvironmentProfiles: Equatable, Sendable {
             // Accepted as Protect-only before the edit, or the record of that cannot be read.
             environment.showsProtectOnly(workspace: workspace)
                 ? "[warn] config.yaml's profiles block is refused; this report holds the "
-                    + "Protect sections only, as before the edit: \($0)"
+                    + "Protect sections only: \($0)"
                 : "[warn] config.yaml's profiles block is refused, so this report keeps every "
                     + "section: \($0)"
         }
