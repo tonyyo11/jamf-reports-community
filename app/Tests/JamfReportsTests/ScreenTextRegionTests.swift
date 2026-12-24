@@ -103,6 +103,8 @@ final class ScreenTextRegionTests: XCTestCase {
         XCTAssertEqual(connected("Disconnected", "Connected"), false)
         XCTAssertEqual(connected("UN\u{130}NSTALLED", "Installed"), false)
         XCTAssertEqual(connected("\u{130}NACT\u{130}VE", "Active"), false)
+        // An expected value that is itself the negative one, typed with the dotted capital.
+        XCTAssertEqual(connected("Uninstalled", "UN\u{130}NSTALLED"), true)
     }
 
     func testFormFactorDoesNotDependOnTheRegion() {
