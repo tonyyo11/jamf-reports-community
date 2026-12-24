@@ -19,7 +19,7 @@ Build target: macOS Sequoia 15 or later, Swift 6 strict concurrency.
 
 ### Run paths
 
-- **GUI** (`JamfReports.app`): the SwiftUI app: dashboards, config editing, report
+- **GUI** (`Junco.app`): the SwiftUI app: dashboards, config editing, report
   generation, scheduling, run history, Historical Trends.
 - **Bundled background item** (`--tick`, `App/Tick.swift`): one `SMAppService` agent inside the
   signed app bundle wakes the app every 300 s; `TickScheduler` decides which schedules

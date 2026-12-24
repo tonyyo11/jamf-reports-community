@@ -36,7 +36,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 - **The old name.** After the package upgrade, `/Applications/JamfReports.app` is a link to
   the new file, so scheduled runs go on with nobody at the Mac. The first time an administrator
   opens the app, it registers the background item again and removes the link. If a run is
-  under way at that moment, this waits for a later launch.
+  under way at that moment, this waits for a later launch. On a Mac with several accounts,
+  open the app once in each account after the upgrade, or that account's scheduled runs stop
+  when the link goes.
 - **Permissions.** Workspace folders become readable only by you. So does the default
   `Jamf-Reports` folder. A folder you chose yourself keeps its permissions. A workspace that
   links into shared storage is left alone. Another account, or a job that reads a workspace
