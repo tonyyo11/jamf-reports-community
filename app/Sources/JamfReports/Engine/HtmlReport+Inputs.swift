@@ -827,7 +827,7 @@ extension HtmlReport {
         var inputs = Inputs()
         inputs.protectOnly = true
         let agents = sections.contains(.protectAgents) || sections.contains(.needsAttention)
-        if agents {
+        if agents, protectDir != nil {
             inputs.protectAgentsFile = newestSnapshotURL(kind: "protect-computers")
             inputs.protectAgents = loadProtectAgents(reading: inputs.protectAgentsFile)
         }

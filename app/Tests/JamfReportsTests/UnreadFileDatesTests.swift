@@ -102,6 +102,42 @@ final class UnreadFileDatesTests: XCTestCase {
         XCTAssertTrue(subtitle.hasSuffix("Data as of: \(try day(read))"), subtitle)
     }
 
+    /// Of two kinds, one read and since replaced, one not read: the replacement dates neither.
+    func testANewerFileOfAKindReadDoesNotDateOneNotReadYet() throws {
+        let security = try file(
+            "security", old, #"[{"section":"summary","data":{"total_devices":2}}]"#)
+        let dash = try dashboard()
+        try dash.writeSecurity()
+        let patch = try file("patch-status", "20260205T060000", "[]")
+        try publishNewer([security])
+        XCTAssertEqual(
+            dash.latestSnapshotDate(names: ["security", "patch-status"]), try date(patch))
+    }
+
+    /// A tab is dated by its own pick, not by one another tab made later of one of its spellings.
+    func testATabIsDatedByItsOwnPickOfAKindWithTwoSpellings() throws {
+        let row = #"[{"title":"T","id":"1","on_latest":1,"on_other":0,"total":1,"latest":"1.0"}]"#
+        let read = try file("patch-status", old, row)
+        let dash = try dashboard()
+        let names = ["patch-status", "patch_status"]
+        _ = dash.loadLatestTyped(names: names, as: [PatchStatusRow].self)
+        try publishNewer([read])
+        _ = dash.loadLatestTyped(names: ["patch-status"], as: [PatchStatusRow].self)
+        XCTAssertEqual(dash.latestSnapshotDate(names: names), try date(read))
+    }
+
+    /// A file that could not be read gave no rows, so it dates none.
+    func testAFileWhoseReadFailedDatesNothing() throws {
+        let target = try file("elsewhere", old, "[]")
+        let folder = dir.appendingPathComponent("security", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: folder.appendingPathComponent("security_\(new).json"), withDestinationURL: target)
+        let dash = try dashboard()
+        XCTAssertNil(dash.loadLatestTyped(names: ["security"], as: [SecurityReportItem].self))
+        XCTAssertNil(dash.latestSnapshotDate(names: ["security"]))
+    }
+
     /// Only a kind this run read is dated by its pick; any other by the newest file, as before.
     func testAKindNoTabHasReadYetIsDatedByItsNewestFile() throws {
         try file("security", old, #"[{"section":"summary","data":{"total_devices":2}}]"#)

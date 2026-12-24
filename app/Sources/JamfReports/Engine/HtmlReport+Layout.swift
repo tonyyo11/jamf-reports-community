@@ -251,8 +251,8 @@ extension HtmlReport {
         return RenderedGroup(html: html, shown: shown)
     }
 
-    /// The block for one detail section.
-    private func detailBlock(_ id: SectionID, inputs: Inputs) -> HtmlBlock {
+    /// The block for one detail section. Internal for tests.
+    func detailBlock(_ id: SectionID, inputs: Inputs) -> HtmlBlock {
         switch id {
         case .securityTiles: return buildSecurityControls(inputs)
         case .complianceBands:

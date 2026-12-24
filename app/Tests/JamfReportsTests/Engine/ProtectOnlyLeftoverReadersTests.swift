@@ -145,14 +145,20 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
 
         try put(openAlert.replacingOccurrences(of: "mac-1", with: "mac-2"),
                 "protect-alerts_\(later).json", kind: "protect-alerts", in: dataDir)
-        try put(agent, "protect-computers_\(later).json", kind: "protect-computers", in: dataDir)
+        try put(#"[{"hostName":"mac-2","serial":"S2"},{"hostName":"mac-3","serial":"S3"}]"#,
+                "protect-computers_\(later).json", kind: "protect-computers", in: dataDir)
         let sources = report.protectSources(inputs)
         XCTAssertEqual(sources.map(\.kind), ["protect-computers", "protect-alerts"])
         XCTAssertEqual(sources.map(\.date), [read, read])
-        let table = report.buildProtectAlerts(
-            protectDataDir: dataDir, reading: inputs.protectAlertsFile).html
+        // The section as the report builds it, and both readers handed the file already picked.
+        let table = report.detailBlock(.protectAlerts, inputs: inputs).html
         XCTAssertTrue(table.contains("mac-1"), table)
         XCTAssertFalse(table.contains("mac-2"), "the table is of the file the date names")
+        let alerts = report.loadProtectJSON(
+            kind: "protect-alerts", dataDir: dataDir, reading: inputs.protectAlertsFile)
+        XCTAssertEqual(alerts?.compactMap { $0["computer"] as? String }, ["mac-1"])
+        let agents = report.loadProtectAgents(reading: inputs.protectAgentsFile)
+        XCTAssertEqual(agents.health?.macs.count, 1, "the older file has one Mac, the newer two")
     }
 
     /// Readable agents do not stand for the other Protect files.
