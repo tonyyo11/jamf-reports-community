@@ -122,11 +122,17 @@ struct StaleDeviceService: Sendable {
         /// The date the tiers judged each Mac's age at, which the cells and the CSV count from
         /// too: the computers snapshot's own date, as on the Devices list.
         var judgedAt: Date?
+        /// The inventory's files that were there and did not read, by kind, with why
+        /// (`DeviceInventorySnapshot.unreadable`).
+        var unreadable: [String: String] = [:]
         /// Why the computers snapshot could not be read, so a screen with no Macs says that and
-        /// not that none were collected (`DeviceInventorySnapshot.computersUnreadable`).
-        var notRead: String?
-        /// Some file of the inventory was there and did not read.
-        var filesUnread = false
+        /// not that none were collected.
+        var notRead: String? { unreadable["computers"] }
+        /// The other unread lists, one line each.
+        var otherUnreadLines: [String] {
+            unreadable.filter { $0.key != "computers" }.sorted { $0.key < $1.key }
+                .map { L("\($0.key) could not be read: \($0.value)") }
+        }
 
         var undatedCount: Int { undatedDevices.count }
 
@@ -134,7 +140,7 @@ struct StaleDeviceService: Sendable {
         /// it reads (`CacheSource.from(snapshotDate:kind:)`).
         var cacheSource: CacheSource {
             CacheSource.from(
-                snapshotDate: dataCollectedDate, kind: "computers", unread: filesUnread)
+                snapshotDate: dataCollectedDate, kind: "computers", unread: !unreadable.isEmpty)
         }
 
         static let empty: Snapshot = {
@@ -176,8 +182,7 @@ struct StaleDeviceService: Sendable {
             scope: scope,
             keys: deviceSnapshot.keys
         )
-        built.notRead = deviceSnapshot.computersUnreadable
-        built.filesUnread = !deviceSnapshot.unreadable.isEmpty
+        built.unreadable = deviceSnapshot.unreadable
         return built
     }
 
