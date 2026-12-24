@@ -139,7 +139,11 @@ final class CheckMaskingClassTests: XCTestCase {
         let masker = prepared()
         let first = masker.mask("[warn] other-site is behind")
         let second = masker.mask("[warn] other-site again")
-        func word(_ text: String) -> Substring { text.split(separator: " ")[1] }
+        // Not [1]: a mask that returns nothing then fails here and does not stop the run.
+        func word(_ text: String) -> Substring {
+            text.split(separator: " ").dropFirst().first ?? ""
+        }
+        XCTAssertTrue(first.hasSuffix(" is behind"), "the rest of the line stays: \(first)")
         XCTAssertEqual(word(first), word(second), "\(first) / \(second)")
         XCTAssertNotEqual(word(first), "other-site", "the name is masked at all: \(first)")
         let third = masker.mask("[warn] Other-Site-Protect is behind")
