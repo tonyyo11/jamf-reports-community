@@ -55,6 +55,18 @@ final class DiagnosticRedactorPathTests: XCTestCase {
         XCTAssertTrue(redactor.redactText(sentences[0]).contains("disk full"))
     }
 
+    /// The failed report write's sentence, from the type that writes it, so a change of its
+    /// wording reaches the mask here.
+    func testTheFailedReportWriteSentenceLosesItsFolder() {
+        let failure = ReportWriteFailure(
+            file: "r.xlsx", folder: "AcmeReports", underlying: CocoaError(.fileWriteNoPermission))
+
+        let text = DiagnosticRedactor().redactText(failure.englishDescription)
+
+        XCTAssertFalse(text.contains("AcmeReports"), text)
+        XCTAssertTrue(text.contains("in the folder “REDACTED_FOLDER”: "), text)
+    }
+
     /// A folder's name may hold the mark its sentence closes it with, and macOS words the folder
     /// it could not make or list in its own sentences.
     func testAFolderNameCannotEndItsOwnSentence() {
