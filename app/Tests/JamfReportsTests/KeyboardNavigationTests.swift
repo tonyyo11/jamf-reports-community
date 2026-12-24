@@ -265,6 +265,20 @@ final class KeyboardNavigationTests: XCTestCase {
         XCTAssertEqual(settled(.devices, .audit), .overview, "only the tab asked for stays")
     }
 
+    func testTheConfigDoctorHoldEndsOnLeavingAuditOrSettlingAnotherWorkspace() {
+        var hold = Tab.ConfigDoctorHold()
+        XCTAssertNil(hold.requested(settling: "po"), "nothing was asked")
+        hold.ask(for: "po")
+        hold.landed(on: .audit)
+        XCTAssertEqual(hold.requested(settling: "po"), .audit)
+        XCTAssertEqual(hold.requested(settling: "po"), .audit, "settling twice keeps it")
+        hold.landed(on: .overview)
+        XCTAssertNil(hold.requested(settling: "po"), "leaving Audit ends it")
+        hold.ask(for: "po")
+        XCTAssertNil(hold.requested(settling: "other"))
+        XCTAssertNil(hold.requested(settling: "po"), "a later visit is not held")
+    }
+
     func testAfterVisibilityChangeSendsAHiddenPartWithNoSiblingToOverview() {
         let (visibility, composition) = products(.jamfSchool)
         XCTAssertEqual(Tab.afterVisibilityChange(
