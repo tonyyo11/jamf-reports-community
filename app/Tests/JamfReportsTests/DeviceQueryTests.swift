@@ -39,6 +39,16 @@ final class DeviceQueryTests: XCTestCase {
             overDays: -1, upToDays: 30)])], search: "C")), ["c"])
     }
 
+    func testSearchIgnoresAccentsOnBothSides() {
+        let devices = [device("a", name: "René's Mac"), device("b", name: "Zoe")]
+        func keys(_ search: String) -> [String] {
+            DeviceQuery(search: search).apply(to: devices, resolved: .none).rows.map(\.key)
+        }
+        XCTAssertEqual(keys("rene"), ["a"])
+        XCTAssertEqual(keys("Zoë"), ["b"])
+        XCTAssertEqual(DeviceQuery(search: "RENE").count(in: devices, resolved: .none), 1)
+    }
+
     /// Fleet's last-seen bands: never seen apart, the oldest band without it, and under a day
     /// taking in the negative days a future date gives. An open band without the flag still
     /// matches never seen, as the Overview's links expect.

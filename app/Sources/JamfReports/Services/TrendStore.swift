@@ -672,9 +672,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         let numberedFrom = SecurityScoreFactor.configuredNames(
             configured, adding: [basis, earlier].compactMap { $0 }, edrAgentName: edrAgentName)
         let named = { (basis: String) in
-            SecurityScoreFactor.labels(
-                inBasis: basis, edrAgentName: edrAgentName, configured: numberedFrom
-            ).joined(separator: ", ")
+            Localization.joinedNarrow(SecurityScoreFactor.labels(
+                inBasis: basis, edrAgentName: edrAgentName, configured: numberedFrom))
         }
         let counted = named(basis)
         // A score from before the basis was recorded weighed these three alone.

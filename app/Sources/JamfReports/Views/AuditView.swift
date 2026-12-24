@@ -798,7 +798,7 @@ struct AuditView: View {
         let released = plan.released.isEmpty
             ? L("No value is waiting for a Confirm.")
             : L("Waiting for your Confirm now; each takes effect from config.yaml, in the app, in scheduled runs and in the command line:")
-                + " " + plan.released.map(\.key.rawValue).joined(separator: ", ")
+                + " " + Localization.joinedNarrow(plan.released.map(\.key.rawValue))
         return ([L("Stopping releases this Mac's pin. config.yaml and other Macs are not changed."),
                  released] + ConfigDoctorService.stopTreatingAsSharedEffects())
             .joined(separator: "\n\n")

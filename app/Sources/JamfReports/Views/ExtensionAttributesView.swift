@@ -199,6 +199,7 @@ struct ExtensionAttributesView: View {
     /// `DemoData.securityControls`, the EDR agent reports on the Macs
     /// `DemoData.securityAgents` counts it on, and the rest scale the original
     /// 655-device demo to the fleet.
+    // Demo data stands in for tenant data and stays English: no `L` here.
     static var demoSnapshot: ExtensionAttributeService.Snapshot {
         let fleet = DemoData.totalDevices
         let controls = DemoData.securityControls
@@ -221,16 +222,16 @@ struct ExtensionAttributesView: View {
             totalRowCount: fleet * definitions.count,
             valueDistributions: [
                 .init(
-                    eaName: L("FileVault Status"),
+                    eaName: "FileVault Status",
                     top: [
                         .init(value: "encrypted", count: controls.fileVault),
-                        .init(value: L("not encrypted"), count: controls.total - controls.fileVault),
+                        .init(value: "not encrypted", count: controls.total - controls.fileVault),
                     ],
                     otherCount: 0,
                     distinctValueCount: 2
                 ),
                 .init(
-                    eaName: L("mSCP Version"),
+                    eaName: "mSCP Version",
                     top: [
                         .init(value: "v1.0.3", count: 304),
                         .init(value: "v1.0.2", count: 144),
@@ -248,44 +249,44 @@ struct ExtensionAttributesView: View {
     private static var demoDefinitions: [ExtensionAttribute] {
         [
             ExtensionAttribute(
-                id: "1", name: L("FileVault Status"), dataType: L("STRING"),
-                description: L("Reports FileVault encryption status"),
-                inputType: L("SCRIPT"), enabled: true
+                id: "1", name: "FileVault Status", dataType: "STRING",
+                description: "Reports FileVault encryption status",
+                inputType: "SCRIPT", enabled: true
             ),
             ExtensionAttribute(
-                id: "2", name: L("mSCP Version"), dataType: L("STRING"),
-                description: L("Installed mSCP compliance baseline version"),
-                inputType: L("SCRIPT"), enabled: true
+                id: "2", name: "mSCP Version", dataType: "STRING",
+                description: "Installed mSCP compliance baseline version",
+                inputType: "SCRIPT", enabled: true
             ),
             ExtensionAttribute(
-                id: "3", name: L("Last Patched"), dataType: "DATE",
-                description: L("Date of last software update"),
-                inputType: L("SCRIPT"), enabled: true
+                id: "3", name: "Last Patched", dataType: "DATE",
+                description: "Date of last software update",
+                inputType: "SCRIPT", enabled: true
             ),
             ExtensionAttribute(
-                id: "4", name: L("Disk Usage"), dataType: "INTEGER",
-                description: L("Disk usage percentage"),
-                inputType: L("SCRIPT"), enabled: true
+                id: "4", name: "Disk Usage", dataType: "INTEGER",
+                description: "Disk usage percentage",
+                inputType: "SCRIPT", enabled: true
             ),
             ExtensionAttribute(
-                id: "5", name: L("CrowdStrike Status"), dataType: L("STRING"),
-                description: L("CrowdStrike Falcon sensor status"),
-                inputType: L("SCRIPT"), enabled: true
+                id: "5", name: "CrowdStrike Status", dataType: "STRING",
+                description: "CrowdStrike Falcon sensor status",
+                inputType: "SCRIPT", enabled: true
             ),
             ExtensionAttribute(
-                id: "6", name: L("Legacy Test EA"), dataType: L("BOOLEAN"),
-                description: L("Deprecated test attribute"),
-                inputType: L("TEXT"), enabled: false
+                id: "6", name: "Legacy Test EA", dataType: "BOOLEAN",
+                description: "Deprecated test attribute",
+                inputType: "TEXT", enabled: false
             ),
             ExtensionAttribute(
-                id: "7", name: L("Office Version"), dataType: L("STRING"),
-                description: L("Microsoft Office version"),
-                inputType: L("SCRIPT"), enabled: true
+                id: "7", name: "Office Version", dataType: "STRING",
+                description: "Microsoft Office version",
+                inputType: "SCRIPT", enabled: true
             ),
             ExtensionAttribute(
-                id: "8", name: L("VPN Connection"), dataType: L("BOOLEAN"),
-                description: L("VPN connectivity status"),
-                inputType: L("SCRIPT"), enabled: true
+                id: "8", name: "VPN Connection", dataType: "BOOLEAN",
+                description: "VPN connectivity status",
+                inputType: "SCRIPT", enabled: true
             ),
         ]
     }

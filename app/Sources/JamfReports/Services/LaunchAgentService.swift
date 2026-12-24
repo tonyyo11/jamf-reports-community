@@ -434,6 +434,10 @@ enum LaunchAgentService {
         /// Whether the schedule will run: enabled and not refused by the product guard. The
         /// next-run readers share it, so a row and the Overview's next date cannot disagree.
         var runs: Bool { enabled && refusal == nil }
+        /// The refusal is the unreadable time alone, so Run now still works.
+        let unreadableTime: Bool
+        /// A status file is there, so Run History has a log for this schedule.
+        let hasRunRecord: Bool
 
         init(
             label: String,
@@ -450,7 +454,9 @@ enum LaunchAgentService {
             refusal: String? = nil,
             warning: String? = nil,
             answeredFrom: Date? = nil,
-            nextFire: Date? = nil
+            nextFire: Date? = nil,
+            unreadableTime: Bool = false,
+            hasRunRecord: Bool = false
         ) {
             self.label = label
             self.displayName = displayName
@@ -467,6 +473,8 @@ enum LaunchAgentService {
             self.warning = warning
             self.answeredFrom = answeredFrom
             self.nextFire = nextFire
+            self.unreadableTime = unreadableTime
+            self.hasRunRecord = hasRunRecord
         }
     }
 
@@ -487,10 +495,7 @@ enum LaunchAgentService {
             let parsed = try? LaunchAgentWriter.calendarIntervals(for: schedule.schedule)
             let entries = parsed ?? []
             let expected = entries.isEmpty ? nil : lastScheduledFireDate(from: entries, before: now)
-            // A stored time nothing can parse never comes due: a fault to say, not to skip.
-            let shown = ConfigSchema.displayText(schedule.schedule)
-            let unreadable = parsed != nil ? nil
-                : L("The app cannot read this schedule's time, “\(shown)”, so it will not run it on schedule. Delete it and add it again.")
+            let unreadable = unreadableTimeReason(schedule.schedule)
             let status: ParsedRunStatus?
             if schedule.isMulti {
                 status = multiRunStatus(label: label, args: [], statusProfile: statusProfile)
@@ -503,13 +508,14 @@ enum LaunchAgentService {
             // A refused run accounts for no fire: were the refusal to clear, the schedule must
             // read overdue, not covered by the record of a run that never began.
             let ran = status.flatMap { $0.refused ? nil : $0 }
+            let refused = refusal(schedule)
             return ScheduleHealthInput(
                 label: label, displayName: schedule.name, enabled: schedule.enabled,
                 profile: schedule.profile, isMulti: schedule.isMulti, expectedFire: expected,
                 lastRunFinishedAt: ran?.finishedAt, lastRunSuccess: ran?.success,
                 lastRunExitCode: ran?.exitCode, lastRunCause: ran?.failureCause,
                 activeSince: owner.flatMap(workspaceCreationDate(profile:)),
-                refusal: refusal(schedule) ?? unreadable,
+                refusal: refused ?? unreadable,
                 warning: warning(schedule),
                 answeredFrom: expected.map {
                     // Read in addition to the status file, so it can only clear an overdue.
@@ -518,8 +524,18 @@ enum LaunchAgentService {
                         lastStarted: tickState.lastStarted[label],
                         dayFirstStarted: tickState.dayFirstStarted[label], now: now)
                 },
-                nextFire: nextRunDate(from: entries, now: now))
+                nextFire: nextRunDate(from: entries, now: now),
+                unreadableTime: refused == nil && unreadable != nil,
+                hasRunRecord: status != nil)
         }
+    }
+
+    /// A stored time nothing can parse never comes due: a fault to say, not to skip. The words
+    /// the health strip and the Schedules screen show; nil for a time that reads.
+    static func unreadableTimeReason(_ cadence: String) -> String? {
+        if (try? LaunchAgentWriter.calendarIntervals(for: cadence)) != nil { return nil }
+        let shown = ConfigSchema.displayText(cadence)
+        return L("The app cannot read this schedule's time, “\(shown)”, so it cannot run on its schedule until the time is fixed; Run now still works. Delete it and add it again.")
     }
 
     /// Creation date of a profile's workspace directory; nil when it does not
@@ -1156,13 +1172,12 @@ enum LaunchAgentService {
         // footer can read exactly like one.
         let parsedExitCode = RunHistoryService.footer(in: text)?.exitCode
         for line in text.components(separatedBy: "\n").reversed() {
-            let lower = line.lowercased()
+            // Only at the start of a line, where a marker is written: a warning that quotes a
+            // configured name holding "error:" is not a failed run.
+            let lower = line.drop(while: \.isWhitespace).lowercased()
             hasFailureMarker = hasFailureMarker
-                || lower.contains("[fatal]")
-                || lower.contains("[error]")
-                || lower.contains("[fail]")
-                || lower.contains("error:")
-                || lower.contains("traceback")
+                || ["[fatal]", "[error]", "[fail]", "error:", "traceback"]
+                    .contains(where: lower.hasPrefix)
             hasPartialMarker = hasPartialMarker || RunHistoryService.isPartialRun(logTailText: line)
         }
         return (parsedExitCode, hasFailureMarker, hasPartialMarker)

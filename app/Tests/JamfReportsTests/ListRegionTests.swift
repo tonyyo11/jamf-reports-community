@@ -17,6 +17,47 @@ final class ListRegionTests: XCTestCase {
         XCTAssertEqual(StaleRule.orList([], locale: en), "")
     }
 
+    /// A scheduled or command-line run never switches to the app's language, so its lists follow
+    /// the English table it reads, whatever language the bundle would pick.
+    func testTheLanguageLocaleFollowsTheTableInUse() {
+        let english = Localization.languageLocale(table: Localization.englishTable, preferred: "fr")
+        XCTAssertEqual(english.identifier, "en")
+        let app = Localization.languageLocale(table: "Localizable", preferred: "fr")
+        XCTAssertEqual(app.identifier, "fr")
+    }
+
+    /// A list that "+2 more" or a dash follows: the language's separator, no "and" in English.
+    func testANarrowListTakesTheLanguagesSeparator() {
+        func joined(_ id: String) -> String {
+            Localization.joinedNarrow(["a", "b"], locale: Locale(identifier: id))
+        }
+        XCTAssertEqual(joined("en"), "a, b")
+        XCTAssertEqual(
+            Localization.joinedNarrow(["a", "b", "c"], locale: Locale(identifier: "en")),
+            "a, b, c")
+        XCTAssertEqual(joined("ja"), "a、b")
+    }
+
+    func testTheReviewedScreenListsUseTheLanguagesSeparator() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        for file in ["Views/GenerateSheet.swift", "Views/ConfigScoringTab.swift",
+                     "Theme/GlobalHealthBanner.swift", "Services/TrendStore.swift"] {
+            let text = try String(
+                contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
+            XCTAssertFalse(text.contains(#"joined(separator: ", ")"#), file)
+        }
+        // These two English outputs read the same either way, so the source says it.
+        let audit = try String(
+            contentsOf: sources.appendingPathComponent("Views/AuditView.swift"), encoding: .utf8)
+        XCTAssertTrue(audit.contains("joinedNarrow(plan.released"))
+        let localization = try String(
+            contentsOf: sources.appendingPathComponent("Services/Localization.swift"),
+            encoding: .utf8)
+        XCTAssertTrue(localization.contains("languageLocale(table: activeTable,"))
+    }
+
     func testOtherLanguagesUseTheirOwnSeparatorAndLastWord() {
         XCTAssertEqual(StaleRule.orList(items, locale: Locale(identifier: "de")),
                        "check-in, inventory update oder contact")

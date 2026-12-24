@@ -118,6 +118,7 @@ final class ReportLibrarySourceTests: XCTestCase {
 
         XCTAssertEqual(report.bytes, 2_048)
         XCTAssertEqual(report.modified, stamp)
+        XCTAssertEqual(report.date, FileDisplay.shortDate(stamp))
         XCTAssertEqual(ReportsView.sortValue(report, "size"), .number(2_048))
         XCTAssertEqual(ReportsView.sortValue(report, "generated"), .date(stamp))
     }

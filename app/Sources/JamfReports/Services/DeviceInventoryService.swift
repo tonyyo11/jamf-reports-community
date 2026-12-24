@@ -872,7 +872,9 @@ extension DeviceInventoryService {
     /// A `yyyy` formatter reads "13/01/26" or "13-Jan-26" literally, as the year 13 or 26. No
     /// century is guessed, so every reader of typed text refuses a date with no four-digit year.
     static func lacksFullYear(_ text: String) -> Bool {
-        hasShortYear(text) || !text.contains(#/\d{4}/#)
+        // The year is looked for before the time only: a zone's "+0000" or a fraction is not one.
+        let date = text[..<(text.firstRange(of: #/\d:\d\d/#)?.lowerBound ?? text.endIndex)]
+        return hasShortYear(text) || !date.contains(#/\d{4}/#)
     }
 
     /// The numeric short-year forms ("13/01/26", "01.02.26"), which a sheet leaves blank and the

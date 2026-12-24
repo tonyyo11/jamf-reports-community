@@ -137,7 +137,13 @@ enum Localization {
     /// The locale of the language `L` text is in: the app's language, English while building text
     /// that leaves the app. `Locale.current` is the system's, which can differ.
     static var languageLocale: Locale {
-        Locale(identifier: isEnglishOnly ? "en" : (Bundle.main.preferredLocalizations.first ?? "en"))
+        languageLocale(table: activeTable, preferred: Bundle.main.preferredLocalizations.first)
+    }
+
+    /// English whenever the English table is read (reports, command-line and scheduled runs), so a
+    /// list there never takes the joining word of the bundle's language.
+    static func languageLocale(table: String, preferred: String?) -> Locale {
+        Locale(identifier: table == englishTable ? "en" : (preferred ?? "en"))
     }
 
     /// A list joined with the app's own "and", inside an `L` sentence. `ListFormatter`'s default
@@ -155,6 +161,12 @@ enum Localization {
     /// `joined` with the language's "or", for a list of alternatives.
     static func joinedOr(_ items: [String], locale: Locale? = nil) -> String {
         items.formatted(.list(type: .or, width: .standard).locale(locale ?? languageLocale))
+    }
+
+    /// Items side by side with the language's own separator, for a list that "+2 more" or a
+    /// dash follows. English reads "a, b", with no "and"; Japanese "a、b".
+    static func joinedNarrow(_ items: [String], locale: Locale? = nil) -> String {
+        items.formatted(.list(type: .and, width: .narrow).locale(locale ?? languageLocale))
     }
 
     /// True while the sentence's language is English: the language whose hand-built lists

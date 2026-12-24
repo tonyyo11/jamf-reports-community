@@ -74,11 +74,13 @@ struct RiskScoringService: Sendable {
             let trimmedExpected = connectedValue.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmedValue.isEmpty else { return nil }
             guard !trimmedExpected.isEmpty else { return true }
-            guard trimmedValue.containsValue(trimmedExpected) else {
+            guard trimmedValue.containsConfiguredValue(trimmedExpected) else {
                 return false
             }
-            let negated = SecurityControlPolicy.reading(trimmedValue) == false
-            return !negated || SecurityControlPolicy.reading(trimmedExpected) == false
+            // Folded like the match: "UNİNSTALLED" lowercases to a text no negation is found in.
+            let negated = SecurityControlPolicy.reading(trimmedValue.foldingDotlessI) == false
+            return !negated
+                || SecurityControlPolicy.reading(trimmedExpected.foldingDotlessI) == false
         }
     }
 

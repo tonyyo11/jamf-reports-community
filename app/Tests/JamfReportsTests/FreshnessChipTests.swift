@@ -177,4 +177,15 @@ final class FreshnessChipTests: XCTestCase {
             FreshnessChipRow.ChipModel(kind: "update-status", state: .present(date)),
         ])
     }
+
+    /// "Stale" is a device that has not checked in ("long not connected" in Japanese); a chip's
+    /// old data needs its own words.
+    func testTheChipDoesNotCallOldDataWhatItCallsAStaleDevice() throws {
+        let source = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Theme/FreshnessChipRow.swift")
+        let code = try String(contentsOf: source, encoding: .utf8)
+        XCTAssertTrue(code.contains(#"L("Old data, \(relative)")"#))
+        XCTAssertFalse(code.contains(#"L("Stale"#))
+    }
 }

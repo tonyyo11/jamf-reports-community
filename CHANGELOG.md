@@ -385,11 +385,30 @@ versions in this repository map to git tags.
 - When this Mac cannot read its record of the shared settings it accepted, the skip lines, the refused run, the note after an export and the Config Doctor row now say so. They said that a setting had changed. A setting that only waits for your Confirm is now called not confirmed, not changed.
 - On shared or synced storage where nobody has chosen whether Jamf Pro may be backed up, a scheduled backup that wrote nothing (no room for it, or the server was not reached) no longer uses up one of the three that still run. One that wrote a file there still counts, kept or not.
 - The Config screen's "saved" and "save failed" marks, and the result of Run now on the Schedules screen, are shown only for the workspace they belong to. Before, they stayed on screen after a switch to another workspace.
+- With Manage automation off, the Schedules screen now says why a schedule with a time the app
+  cannot read will not run on its schedule, and that Run now still runs it. The Overview no longer
+  says such a schedule cannot run at all, and its failing row offers Run History only when there is a
+  run to show.
 - A schedule with a time the app cannot read (one imported from before 2.8, or edited by hand) is
   now reported as failing: the app's banner names it, and Automation and the Overview say it will
   not run on schedule. Before, it was skipped without a word.
 - The getting-started card on the Jamf Pro and Jamf School Overviews no longer ticks “Set up a
   schedule” for a workspace whose only schedule is switched off or has a time the app cannot read.
+- A schedule that cannot run at all no longer ticks “Set up a schedule” either, and when it is the
+  only failing schedule the app's banner says why.
+- A patch failure's status date on the Patch screen is now the day in the Mac's time zone, written
+  for its region; it was cut from the UTC time, so it could be a day off. VoiceOver reads the trend
+  charts' days the same way.
+- Searching Devices now ignores accents, as the other searches do ("Rene" finds "René"), and more
+  lists on screen use the app language's own separator.
+- In demo mode the Extension Attributes screen keeps its sample names and values in English in
+  every language, so its list, value breakdown and definitions table agree.
+- A time-zone offset such as +0000 no longer passes for the year, which read a date with a
+  two-digit year and a one-digit day as a wrong year in the first century.
+- In German, Italian and Spanish the Weekdays schedule now reads as Monday to Friday; the earlier
+  words can include Saturday.
+- A security agent's connected value now treats i, I, ı and İ as one letter on every Mac, so
+  "bağlı" matches "BAĞLI".
 - The Schedules list no longer shows an OK status for a schedule that has not run yet.
 - The free-space check before a backup and the "Latest" tile in Backups no longer count folders that are not finished backups. They and the clean-up of old scheduled backups no longer count one whose date is still to come.
 - A server whose certificate cannot be verified is now reported as one that could not be reached, not as a rejected sign-in, so it does not send you to change credentials that are fine.

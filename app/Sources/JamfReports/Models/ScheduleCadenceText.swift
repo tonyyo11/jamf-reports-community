@@ -9,7 +9,8 @@ enum ScheduleCadenceText {
     /// cannot read it ("manual", "5× weekly · Mon 08:00"): the scheduler cannot run that either,
     /// so it is shown as it was written, not as a sentence that reads like a working schedule.
     nonisolated static func shown(
-        _ stored: String, locale: Locale = .autoupdatingCurrent
+        _ stored: String, locale: Locale = .autoupdatingCurrent,
+        language: Locale = Localization.languageLocale
     ) -> String {
         guard let intervals = try? LaunchAgentWriter.calendarIntervals(for: stored),
               let first = intervals.first,
@@ -18,7 +19,7 @@ enum ScheduleCadenceText {
         if intervals.count > 1 { return L("Every weekday at \(clock)") }
         if let weekday = first["Weekday"], (0...6).contains(weekday) {
             var calendar = Calendar(identifier: .gregorian)
-            calendar.locale = Localization.languageLocale
+            calendar.locale = language
             return L("Every \(calendar.weekdaySymbols[weekday]) at \(clock)")
         }
         if let day = first["Day"] { return L("Day \(day) of each month at \(clock)") }

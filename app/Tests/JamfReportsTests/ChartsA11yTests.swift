@@ -155,6 +155,26 @@ final class ChartsA11yTests: XCTestCase {
                        "Each series must have one point per date label")
     }
 
+    /// VoiceOver reads a chart's days in the Mac's region, in date order.
+    func testLineDescriptorsReadTheirDaysInTheRegionsFormAndInDateOrder() throws {
+        let days = try ["2026-09-02", "2026-10-01"].map {
+            try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: $0))
+        }
+        let expected = days.map { FileDisplay.day($0) }
+        let line = TrendLineChartDescriptor(
+            title: "t", seriesName: "s", dates: days, values: [1, 2], unit: "%"
+        ).makeChartDescriptor()
+        XCTAssertEqual(
+            (line.xAxis as? AXCategoricalDataAxisDescriptor)?.categoryOrder, expected)
+        let multi = MultiLineChartDescriptor(
+            title: "t",
+            seriesList: [.init(name: "a", dates: days.reversed(), values: [2, 1])],
+            percentFormat: .standard
+        ).makeChartDescriptor()
+        XCTAssertEqual(
+            (multi.xAxis as? AXCategoricalDataAxisDescriptor)?.categoryOrder, expected)
+    }
+
     /// MultiLineChartDescriptor must produce one series per supplied metric series.
     func testMultiLineChartDescriptorWiring() {
         let dates: [Date] = [
@@ -197,7 +217,8 @@ final class ChartsA11yTests: XCTestCase {
                        [.init(date: d2, stackTop: 2)])
         XCTAssertTrue(TrendsHeroModel.salvageMarkers(series, salvaged: []).isEmpty)
         let ax = TrendsHeroDescriptor.bands(title: "Bands", series: series, salvaged: [d2])
-        XCTAssertEqual(ax.dateLabels, ["2026-12-01", "2026-12-02 (partial data)"])
+        XCTAssertEqual(
+            ax.dateLabels, [FileDisplay.day(d1), "\(FileDisplay.day(d2)) (partial data)"])
         XCTAssertEqual(ax.bands.map(\.name), ["Pass", "Low"])
     }
 }

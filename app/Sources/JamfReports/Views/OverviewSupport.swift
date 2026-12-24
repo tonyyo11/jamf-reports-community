@@ -215,11 +215,15 @@ func failingRulesSubtitle(baseline: String, macsWithResults: Int) -> String {
 }
 
 /// Whether the stored list holds a schedule of `profile` that will run: switched on, with a
-/// time that can be read.
-func hasRunnableSchedule(_ records: [ScheduleRecord]?, profile: String) -> Bool {
+/// time that can be read, and not refused by the product guard.
+func hasRunnableSchedule(
+    _ records: [ScheduleRecord]?, profile: String,
+    refusal: (Schedule) -> String? = CollectRouter.scheduleRunRefusal
+) -> Bool {
     (records ?? []).map { $0.toSchedule() }.contains {
         $0.profile == profile && $0.enabled
             && (try? LaunchAgentWriter.calendarIntervals(for: $0.schedule)) != nil
+            && refusal($0) == nil
     }
 }
 

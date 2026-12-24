@@ -203,7 +203,7 @@ final class UnreadableAuditExitTests: AuditRunTestCase {
                 if partial {
                     XCTAssertEqual(
                         GenerateSheetState.summarize(result).message,
-                        "Generated CSV folder, XLSX. \(UnreadSource.auditSnapshot.sentence)")
+                        "Generated CSV folder and XLSX. \(UnreadSource.auditSnapshot.sentence)")
                     let bridge = CLIBridge()
                     _ = try await bridge.generate(
                         profile: Self.profile, htmlWithWorkbook: true, onLine: Lines().add)
@@ -253,7 +253,7 @@ final class UnreadableAuditExitTests: AuditRunTestCase {
             try fixture.save("audit", "null")
             // Each format alone too: beside the other, one that lost its note would not show.
             for (types, names) in [
-                ([GenerateOutputType.html, .pdf], "HTML, PDF"), ([.html], "HTML"), ([.pdf], "PDF"),
+                ([GenerateOutputType.html, .pdf], "HTML and PDF"), ([.html], "HTML"), ([.pdf], "PDF"),
             ] {
                 let lines = Lines()
                 let result = await CLIBridge().generateAll(

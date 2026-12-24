@@ -525,6 +525,23 @@ final class ExtensionAttributeServiceTests: XCTestCase {
             XCTAssertFalse(text.unicodeScalars.contains { hidden.contains($0) }, text)
         }
     }
+
+    /// The demo stands in for tenant data, so a translated app shows it in English too: an
+    /// attribute's name keys its values, and its types are values. Tests always read English,
+    /// so the source is what can say it.
+    func testTheDemoAttributesAreNotTranslated() throws {
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent(
+                    "Sources/JamfReports/Views/ExtensionAttributesView.swift"),
+            encoding: .utf8)
+        let start = try XCTUnwrap(source.range(of: "static var demoSnapshot:"))
+        let end = try XCTUnwrap(source.range(of: "// MARK: - Computed values"))
+        let demo = source[start.lowerBound..<end.lowerBound]
+        XCTAssertFalse(demo.contains("L(\""))
+    }
 }
 
 // MARK: - Snapshot test helpers

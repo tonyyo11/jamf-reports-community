@@ -52,6 +52,16 @@ final class GlobalHealthBannerTests: XCTestCase {
             "Nightly — " + RunFailureCause.signInRejected.text(operation: "Last run"))
     }
 
+    /// A schedule the app will never run has no run to take a cause from: it says why instead.
+    func testALoneRefusedScheduleNamesItsReason() throws {
+        let refused = AutomationHealthIssue(
+            label: "a", displayName: "Nightly", kind: .failing, expectedFire: nil,
+            lastRunFinishedAt: nil, reason: "Its time cannot be read.")
+        let headline = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [refused]))
+        XCTAssertEqual(headline.detail, "Nightly — Its time cannot be read.")
+    }
+
     func testSeveralFailingSchedulesKeepTheirNamesOnly() throws {
         let headline = try XCTUnwrap(GlobalHealthBanner.headline(
             freshness: [],

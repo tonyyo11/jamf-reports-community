@@ -39,7 +39,7 @@ struct DeviceQuery: Codable, Sendable, Equatable {
     }
 
     private var normalizedSearch: String {
-        search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        Self.folded(search.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     private func matches(
@@ -59,8 +59,13 @@ struct DeviceQuery: Codable, Sendable, Equatable {
     }
 
     private static func searchable(_ device: FleetDevice) -> String {
-        [device.name, device.serial, device.user, device.assetTag, device.sourceID]
-            .compactMap { $0 }.joined(separator: "\n").lowercased()
+        folded([device.name, device.serial, device.user, device.assetTag, device.sourceID]
+            .compactMap { $0 }.joined(separator: "\n"))
+    }
+
+    /// Case and accents dropped, so "rene" finds "René" as the other searches do.
+    private static func folded(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
     /// Groups in the field's order (reasons by severity, names alphabetically), "Not set" last.

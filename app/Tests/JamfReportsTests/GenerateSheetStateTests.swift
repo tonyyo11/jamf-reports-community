@@ -231,7 +231,7 @@ final class GenerateSheetStateTests: XCTestCase {
         let (count, message, isNote) = GenerateSheetState.summarize(result)
         XCTAssertEqual(count, 2)
         XCTAssertEqual(
-            message, "Generated HTML, XLSX. \(CLIBridge.reportPartialNote)")
+            message, "Generated HTML and XLSX. \(CLIBridge.reportPartialNote)")
         XCTAssertTrue(isNote, "a partial-only run is a note: a warning banner with no Retry")
         result.failed = [(.pdf, 1)]
         let (_, both, bothArePartialNote) = GenerateSheetState.summarize(result)
@@ -249,7 +249,7 @@ final class GenerateSheetStateTests: XCTestCase {
         XCTAssertEqual(count, 2)
         XCTAssertEqual(
             message,
-            "Generated HTML, PDF. \(UnreadSource.auditSnapshot.sentence) "
+            "Generated HTML and PDF. \(UnreadSource.auditSnapshot.sentence) "
                 + UnreadSource.patchFailureScan.sentence)
         XCTAssertEqual(
             UnreadSource.auditSnapshot.sentence,
@@ -267,7 +267,7 @@ final class GenerateSheetStateTests: XCTestCase {
         XCTAssertEqual(count, 2)
         XCTAssertEqual(
             message,
-            "Generated HTML, XLSX. \(CLIBridge.reportPartialNote) "
+            "Generated HTML and XLSX. \(CLIBridge.reportPartialNote) "
                 + UnreadSource.platformAudit.sentence)
         XCTAssertTrue(isNote)
     }

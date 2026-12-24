@@ -795,11 +795,14 @@ struct PatchView: View {
             .map { $0 }
     }
 
-    /// An ISO timestamp cut to its date and minute; anything else as it came.
-    static func shortStatusDate(_ raw: String) -> String {
-        let chars = Array(raw)
-        guard chars.count >= 16, chars[10] == "T" else { return raw }
-        return String(chars[0..<10]) + " " + String(chars[11..<16])
+    /// A timestamp as its local day in the Mac's region (the tooltip keeps it whole); anything
+    /// else as it came.
+    static func shortStatusDate(
+        _ raw: String, locale: Locale = .autoupdatingCurrent,
+        timeZone: TimeZone = .autoupdatingCurrent
+    ) -> String {
+        guard let date = ISO8601Time.parse(raw) else { return raw }
+        return FileDisplay.day(date, locale: locale, timeZone: timeZone)
     }
 
     private func actionColor(for action: String) -> Color {

@@ -401,8 +401,7 @@ final class GenerateSheetState {
     ) -> (count: Int, message: String?, isPartialNote: Bool) {
         guard !result.failed.isEmpty else {
             guard !result.partial.isEmpty else { return (result.succeeded.count, nil, false) }
-            let written = result.succeeded.map(\.rawValue).sorted().map(LShown)
-                .joined(separator: ", ")
+            let written = Localization.joined(result.succeeded.map(\.rawValue).sorted().map(LShown))
             return (result.succeeded.count,
                     L("Generated \(written). \(partialNote(result))"), true)
         }
@@ -676,7 +675,7 @@ struct GenerateSheet: View {
             ? SchoolDashboard.sheetNames : template.includedSheets.map(\.rawValue)
         let sheetPreview: String = {
             let names = sheets.prefix(3)
-            let listed = names.joined(separator: ", ")
+            let listed = Localization.joinedNarrow(Array(names))
             return sheets.count > 3 ? L("\(listed) + \(sheets.count - 3) more") : listed
         }()
 

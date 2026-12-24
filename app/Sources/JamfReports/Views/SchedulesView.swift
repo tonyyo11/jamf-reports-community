@@ -134,6 +134,17 @@ struct SchedulesView: View {
                 managedModeCard
             }
             profileFilterStrip
+            // This is the Automation screen while Manage automation is off, so it says why.
+            ForEach(workspace.schedules.filter(\.enabled)) { schedule in
+                if let reason = LaunchAgentService.unreadableTimeReason(schedule.schedule) {
+                    InlineBanner(
+                        icon: "exclamationmark.triangle", tone: .warn,
+                        announcement: "\(schedule.name): \(reason)"
+                    ) {
+                        Text(verbatim: "\(schedule.name): \(reason)").font(.callout)
+                    }
+                }
+            }
             nextUpCallout
             SplitCollectCard()
             schedulesTable
@@ -1308,6 +1319,21 @@ private func neverRunPreviewWorkspace() -> WorkspaceStore {
     return workspace
 }
 
+@MainActor
+private func unreadableTimePreviewWorkspace() -> WorkspaceStore {
+    let workspace = WorkspaceStore(demoMode: true)
+    if !workspace.schedules.isEmpty {
+        workspace.schedules[0].schedule = "Fortnightly 06:00"
+        // A stored row with such a time has no next run.
+        workspace.schedules[0].next = "—"
+        workspace.schedules[0].nextDate = nil
+    }
+    return workspace
+}
+
+#Preview("Automation schedules, one time unreadable") {
+    sortedPagePreview(SchedulesView(), sorts: [:], workspace: unreadableTimePreviewWorkspace())
+}
 #Preview("Automation schedules") { sortedPagePreview(SchedulesView(), sorts: [:]) }
 #Preview("New schedule sheet, longest preview line") {
     NewScheduleSheet(

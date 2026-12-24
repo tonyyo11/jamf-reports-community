@@ -559,7 +559,7 @@ struct TrendsHeroDescriptor: AXChartDescriptorRepresentable {
         title: String, series: [ChartSeries], salvaged: Set<Date>
     ) -> StackedBarChartDescriptor {
         func dayLabel(_ date: Date) -> String {
-            let day = SummaryJSONParser.dateFormatter.string(from: date)
+            let day = FileDisplay.day(date)
             return salvaged.contains(date) ? L("\(day) (partial data)") : day
         }
         return StackedBarChartDescriptor(

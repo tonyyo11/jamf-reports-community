@@ -4012,6 +4012,52 @@
         }
       }
     },
+    "%@ can't run on schedule%@. %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kann%@ nicht nach Zeitplan ausgeführt werden. %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ can't run on schedule%2$@. %3$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no se puede ejecutar según lo programado%@. %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne peut pas s’exécuter à l’heure prévue%@. %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non può essere eseguito come previsto%@. %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はスケジュールどおりに実行できません%@。%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não pode ser executado no horário programado%@. %@"
+          }
+        }
+      }
+    },
     "%@ can't run%@. %@" : {
       "localizations" : {
         "de" : {
@@ -47398,46 +47444,6 @@
         }
       }
     },
-    "BOOLEAN" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BOOLEAN"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BOOLEANO"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BOOLÉEN"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BOOLEANO"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ブール値"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "BOOLEANO"
-          }
-        }
-      }
-    },
     "Back" : {
       "localizations" : {
         "de" : {
@@ -68530,86 +68536,6 @@
         }
       }
     },
-    "CrowdStrike Falcon sensor status" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Status des CrowdStrike Falcon-Sensors"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estado del sensor de CrowdStrike Falcon"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "État du capteur CrowdStrike Falcon"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stato del sensore CrowdStrike Falcon"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CrowdStrike Falconセンサーの状態"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Status do sensor CrowdStrike Falcon"
-          }
-        }
-      }
-    },
-    "CrowdStrike Status" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CrowdStrike Status"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estado de CrowdStrike"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CrowdStrike Status"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stato CrowdStrike"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CrowdStrikeの状態"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Status do CrowdStrike"
-          }
-        }
-      }
-    },
     "Current" : {
       "comment" : "Stat tile label. Adjective, used as a noun: the latest value of the metric.",
       "localizations" : {
@@ -70288,46 +70214,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Data"
-          }
-        }
-      }
-    },
-    "Date of last software update" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datum des letzten Softwareupdates"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fecha de la última actualización de software"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Date de la dernière mise à jour logicielle"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Data dell’ultimo aggiornamento software"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最終ソフトウェアアップデート日"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Data da última atualização de software"
           }
         }
       }
@@ -72548,46 +72434,6 @@
         }
       }
     },
-    "Deprecated test attribute" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Veraltetes Testattribut"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atributo de prueba obsoleto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attribut de test obsolète"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attributo di test obsoleto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "非推奨のテスト用属性"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atributo de teste obsoleto"
-          }
-        }
-      }
-    },
     "Description" : {
       "localizations" : {
         "de" : {
@@ -74227,46 +74073,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uso de disco crítico"
-          }
-        }
-      }
-    },
-    "Disk usage percentage" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Festplattennutzung in Prozent"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Porcentaje de uso de disco"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pourcentage d’utilisation du disque"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Percentuale di utilizzo del disco"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ディスク使用率"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Porcentagem de uso de disco"
           }
         }
       }
@@ -78380,13 +78186,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jeden Werktag um %@"
+            "value" : "Montag bis Freitag um %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada día laborable a las %@"
+            "value" : "De lunes a viernes a las %@"
           }
         },
         "fr" : {
@@ -78398,7 +78204,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ogni giorno feriale alle %@"
+            "value" : "Dal lunedì al venerdì alle %@"
           }
         },
         "ja" : {
@@ -82736,46 +82542,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Criptografia do FileVault"
-          }
-        }
-      }
-    },
-    "FileVault Status" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault-Status"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estado de FileVault"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "État de FileVault"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stato FileVault"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVault Status"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Status do FileVault"
           }
         }
       }
@@ -93588,46 +93354,6 @@
         }
       }
     },
-    "Installed mSCP compliance baseline version" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installierte Version der mSCP-Compliance-Baseline"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versión instalada de la línea base de cumplimiento mSCP"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Version installée du référentiel de conformité mSCP"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versione installata della baseline di conformità mSCP"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "インストール済みのmSCPコンプライアンスベースラインのバージョン"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versão instalada da linha de base de conformidade do mSCP"
-          }
-        }
-      }
-    },
     "Installed version" : {
       "localizations" : {
         "de" : {
@@ -100071,46 +99797,6 @@
         }
       }
     },
-    "Last Patched" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zuletzt gepatcht"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Último parche aplicado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dernier correctif"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ultima applicazione patch"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最終パッチ適用"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last Patched"
-          }
-        }
-      }
-    },
     "Last Run" : {
       "localizations" : {
         "de" : {
@@ -101994,46 +101680,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os Macs excluídos em %@ foram atribuídos apenas pela lista de computadores: nenhum arquivo device-compliance legível para esse dia"
-          }
-        }
-      }
-    },
-    "Legacy Test EA" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Legacy-Test-EA"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EA de prueba heredado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Legacy Test EA"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EA legacy di test"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Legacy Test EA"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Legacy Test EA"
           }
         }
       }
@@ -106422,46 +106068,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Métrica"
-          }
-        }
-      }
-    },
-    "Microsoft Office version" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Microsoft Office-Version"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versión de Microsoft Office"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Version de Microsoft Office"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versione di Microsoft Office"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Microsoft Officeのバージョン"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versão do Microsoft Office"
           }
         }
       }
@@ -125613,46 +125219,6 @@
         }
       }
     },
-    "Office Version" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Office-Version"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versión de Office"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Version d’Office"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versione Office"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Officeバージョン"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versão do Office"
-          }
-        }
-      }
-    },
     "Offline" : {
       "comment" : "Device tier or connection status. Adjective.",
       "localizations" : {
@@ -125810,6 +125376,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plist de LaunchAgent antigo"
+          }
+        }
+      }
+    },
+    "Old data, %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veraltete Daten, %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos desactualizados, %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données anciennes, %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dati non aggiornati, %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "古いデータ、%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados desatualizados, %@"
           }
         }
       }
@@ -144569,46 +144175,6 @@
         }
       }
     },
-    "Reports FileVault encryption status" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Meldet den FileVault-Verschlüsselungsstatus"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Informa del estado de cifrado de FileVault"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Signale l’état du chiffrement FileVault"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Segnala lo stato di crittografia FileVault"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FileVaultの暗号化ステータスを報告します"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Informa o status de criptografia do FileVault"
-          }
-        }
-      }
-    },
     "Reports are generated from the Overview screen using jamf-cli snapshots." : {
       "localizations" : {
         "de" : {
@@ -148707,46 +148273,6 @@
         }
       }
     },
-    "SCRIPT" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SKRIPT"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SCRIPT"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SCRIPT"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SCRIPT"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スクリプト"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SCRIPT"
-          }
-        }
-      }
-    },
     "SECURITY" : {
       "localizations" : {
         "de" : {
@@ -149343,46 +148869,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "STDOUT"
-          }
-        }
-      }
-    },
-    "STRING" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "STRING"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CADENA"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CHAÎNE"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "STRINGA"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文字列"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "STRING"
           }
         }
       }
@@ -164845,46 +164331,6 @@
         }
       }
     },
-    "TEXT" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TEXT"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TEXTO"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TEXTE"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TEXT"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TEXT"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TEXT"
-          }
-        }
-      }
-    },
     "THIRD_PARTY_NOTICES" : {
       "localizations" : {
         "de" : {
@@ -167658,42 +167104,42 @@
         }
       }
     },
-    "The app cannot read this schedule's time, “%@”, so it will not run it on schedule. Delete it and add it again." : {
+    "The app cannot read this schedule's time, “%@”, so it cannot run on its schedule until the time is fixed; Run now still works. Delete it and add it again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen und führt ihn deshalb nicht nach Zeitplan aus. Löschen Sie ihn und fügen Sie ihn erneut hinzu."
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen; er kann deshalb erst nach Zeitplan ausgeführt werden, wenn die Uhrzeit korrigiert ist. „Jetzt ausführen“ funktioniert weiterhin. Löschen Sie ihn und fügen Sie ihn erneut hinzu."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no la ejecutará según lo programado. Elimínela y vuelva a añadirla."
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no puede ejecutarse según lo programado hasta que se corrija la hora; Ejecutar ahora sigue funcionando. Elimínela y vuelva a añadirla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », et ne l’exécutera donc pas à l’heure prévue. Supprimez-la et ajoutez-la de nouveau."
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », qui ne peut donc pas s’exécuter à l’heure prévue tant que l’heure n’est pas corrigée ; Exécuter maintenant fonctionne toujours. Supprimez-la et ajoutez-la de nouveau."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non la eseguirà come previsto. Eliminarla e aggiungerla di nuovo."
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non può essere eseguita come previsto finché l’orario non viene corretto; Esegui ora funziona ancora. Eliminarla e aggiungerla di nuovo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このスケジュールの時刻「%@」を読み取れないため、スケジュールどおりには実行されません。削除して、もう一度追加してください。"
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、時刻を直すまでスケジュールどおりには実行できません。「今すぐ実行」は引き続き使えます。削除して、もう一度追加してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O app não consegue ler o horário deste agendamento, “%@”, portanto não o executará no horário programado. Exclua-o e adicione-o novamente."
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, portanto ele não pode ser executado no horário programado até que o horário seja corrigido; Executar agora continua funcionando. Exclua-o e adicione-o novamente."
           }
         }
       }
@@ -183925,86 +183371,6 @@
         }
       }
     },
-    "VPN Connection" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VPN-Verbindung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conexión VPN"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connexion VPN"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connessione VPN"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VPN接続"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VPN Connection"
-          }
-        }
-      }
-    },
-    "VPN connectivity status" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VPN-Verbindungsstatus"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estado de la conectividad VPN"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "État de la connectivité VPN"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stato della connettività VPN"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VPN接続ステータス"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Status da conectividade VPN"
-          }
-        }
-      }
-    },
     "Validate" : {
       "comment" : "Button in setup. Verb: check that the connection works.",
       "localizations" : {
@@ -186493,13 +185859,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Werktage"
+            "value" : "Montag–Freitag"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Días laborables"
+            "value" : "Lunes a viernes"
           }
         },
         "fr" : {
@@ -186511,7 +185877,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Giorni feriali"
+            "value" : "Lunedì–venerdì"
           }
         },
         "ja" : {
@@ -199510,46 +198876,6 @@
         }
       }
     },
-    "mSCP Version" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "mSCP-Version"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versión de mSCP"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Version mSCP"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versione mSCP"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "mSCPバージョン"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versão do mSCP"
-          }
-        }
-      }
-    },
     "mSCP baseline" : {
       "localizations" : {
         "de" : {
@@ -202106,46 +201432,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "não coletado"
-          }
-        }
-      }
-    },
-    "not encrypted" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "nicht verschlüsselt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sin cifrar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "non chiffré"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "non cifrati"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暗号化されていません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "não criptografado"
           }
         }
       }
