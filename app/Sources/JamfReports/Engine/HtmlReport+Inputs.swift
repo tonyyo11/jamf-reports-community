@@ -748,14 +748,7 @@ extension HtmlReport {
             AttentionLog.noteNone([kind], in: root)
             return false
         }
-        // The names sort by day. One dated past tomorrow is left out of the report on purpose.
-        let limit = SummaryJSONParser.dateFormatter.string(
-            from: now.addingTimeInterval(CloudStorage.futureStampLimit))
-        let newest = files.filter {
-            CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent)
-                && $0.lastPathComponent <= "summary_\(limit).json"
-        }.max { $0.lastPathComponent < $1.lastPathComponent }
-        guard let newest else {
+        guard let newest = SummaryJSONParser.newestSummaryFile(in: files, now: now) else {
             AttentionLog.noteReadable([kind])
             return false
         }

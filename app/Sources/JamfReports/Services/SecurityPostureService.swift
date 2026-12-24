@@ -150,7 +150,7 @@ struct SecurityPostureService: Sendable {
                 ?? policy.resolvedScoreFactors(agents: [], baselines: [])
             snapshot.scoreFactors = factors
             snapshot.configured = ConfiguredNames(config: config)
-            snapshot.exposure = SOFAScoreFeed.load(dataDir: dir).map { feed in
+            snapshot.exposure = SOFAScoreFeed.load(dataDir: dir, recording: false).map { feed in
                 ExploitedExposure.compute(snapshot.osVersions.map { ($0.osVersion, $0.count) },
                                           feed: feed, now: Date())
             }
@@ -225,7 +225,8 @@ struct SecurityPostureService: Sendable {
             wholeFleetMacs: snapshot.wholeFleetMacs, sources: SecurityScoreInputs.load(
                 dataDir: dataDir, factors: factors, computerDates: computerDates,
                 scope: recounted ? scope : .whole,
-                keys: recounted ? SummaryScopeRun.keys(scope: scope, dataDir: dataDir) : nil),
+                keys: recounted ? SummaryScopeRun.keys(scope: scope, dataDir: dataDir) : nil,
+                recording: false),
             config: config, now: Date())
     }
 

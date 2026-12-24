@@ -76,10 +76,10 @@ enum SecurityScoreInputs {
     /// (`ReportEngine.loadLatestSnapshotData`). `computerDates` is the caller's one read of
     /// the `computers` dates (`computerDates(for:dataDir:)`), also the source of the label
     /// beside the share (`StaleRule.applied`), so the two cannot judge different files. Off the
-    /// main actor.
+    /// main actor. A screen passes `recording: false` for the SOFA feed.
     nonisolated static func load(
         dataDir: URL, factors: [SecurityScoreFactor], computerDates: ComputerDateIndex?,
-        scope: FleetScope = .whole, keys: UnmanagedKeys? = nil
+        scope: FleetScope = .whole, keys: UnmanagedKeys? = nil, recording: Bool = true
     ) -> Sources {
         let kinds = Set(factors.map(\.kind))
         func newest(_ kind: String) -> Data? {
@@ -98,7 +98,7 @@ enum SecurityScoreInputs {
             sources.computers = computers.flatMap(ComputerScoreFacts.decodeSnapshot)
         }
         if !kinds.isDisjoint(with: [.osCurrent, .xprotectCurrent]) {
-            sources.sofa = SOFAScoreFeed.load(dataDir: dataDir)
+            sources.sofa = SOFAScoreFeed.load(dataDir: dataDir, recording: recording)
         }
         if kinds.contains(.patchCompliance) {
             sources.patchRows = newest("patch-status").flatMap {

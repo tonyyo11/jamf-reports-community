@@ -35,8 +35,11 @@ enum FleetWorkbookEmitter {
         let dir = try outputDir ?? FleetReportEmitter.consolidatedDir()
         let url = dir.appendingPathComponent(
             "fleet-\(ExportNaming.sanitize(group.name))-\(timestamp).xlsx")
+        let notes = FleetReportEmitter.memberNotes(byProfile, protectOnly: protectOnly)
         try workbook(
-            for: model, notes: FleetReportEmitter.siteScopeNotes(profiles: group.workspaces)
+            for: model,
+            notes: FleetReportEmitter.siteScopeNotes(profiles: group.workspaces)
+                + notes.map { "Note: " + $0 }
         ).write(to: url)
         return url
     }
@@ -176,14 +179,17 @@ enum FleetWorkbookEmitter {
                      row: 0, col: 0, format: .subtitle)
             return
         }
+        // Names that read alike once cut get a number, as on the screens.
+        let titles = ConfigSchema.distinctDisplayTexts(model.bandGroups.map(\.baseline))
         var row = 0
         for group in model.bandGroups {
-            row = complianceGroupBlock(ws, group, startRow: row) + 2
+            let title = titles[group.baseline] ?? group.baseline
+            row = complianceGroupBlock(ws, group, title: title, startRow: row) + 2
         }
     }
 
     private static func complianceGroupBlock(
-        _ ws: Worksheet, _ group: FleetWorkbookModel.BandGroup, startRow: Int
+        _ ws: Worksheet, _ group: FleetWorkbookModel.BandGroup, title: String, startRow: Int
     ) -> Int {
         var row = startRow
         ws.write("Baseline: \(group.baseline)", row: row, col: 0, format: .title); row += 1
@@ -207,13 +213,13 @@ enum FleetWorkbookEmitter {
                 color: ChartPalette.complianceBandColorsWithNoData[idx]) : nil
         }
         if let png = ChartRenderer.donutChart(
-            slices: slices, title: ConfigSchema.displayText(group.baseline),
+            slices: slices, title: title,
             footer: ExportText.fleetBandsFooter(total: b.total)) {
             ws.insertImage(row: startRow, col: 3, data: png,
                            filename: "fleet-bands-\(ExportNaming.sanitize(group.baseline)).png",
                            description: "Donut chart of \(group.baseline) compliance bands.")
         }
-        if group.series.count >= 2, let png = bandStackplot(group) {
+        if group.series.count >= 2, let png = bandStackplot(group, title: title) {
             ws.insertImage(row: row + 1, col: 0, data: png,
                            filename: "fleet-bandtrend-\(ExportNaming.sanitize(group.baseline)).png",
                            description: "Area chart of \(group.baseline) bands over time.")
@@ -223,8 +229,9 @@ enum FleetWorkbookEmitter {
         return row
     }
 
-    private static func bandStackplot(_ group: FleetWorkbookModel.BandGroup) -> Data? {
-        let shown = ConfigSchema.displayText(group.baseline)
+    private static func bandStackplot(
+        _ group: FleetWorkbookModel.BandGroup, title: String
+    ) -> Data? {
         // 5 bands only — "No Data" has no area in a stacked trend (the donut includes it; this doesn't).
         let bandKeys: [(label: String, value: (MSCPBandCounts) -> Int)] = [
             ("Pass", { $0.pass }), ("Low", { $0.low }), ("Med-Low", { $0.medLow }),
@@ -238,7 +245,7 @@ enum FleetWorkbookEmitter {
                 label: bk.label, color: ChartPalette.complianceBandColors[idx], points: points)
         }
         return ChartRenderer.stackedAreaChart(
-            series: series, title: "\(shown) — Bands Over Time", yLabel: "Macs")
+            series: series, title: "\(title) — Bands Over Time", yLabel: "Macs")
     }
 
     // MARK: - Fleet Trend

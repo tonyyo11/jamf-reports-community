@@ -49,16 +49,9 @@ private func emitConsolidatedReports(record: @Sendable (String) -> Void = { _ in
     }
     for group in policy.reportGroups {
         do {
-            if let url = try FleetReportEmitter.emit(
+            try emitFleetFiles(
                 group: group, lookbackDays: lookback, timestamp: stamp, outputDir: outputDir
-            ) {
-                print("[ok] consolidated fleet report: \(url.lastPathComponent)")
-            }
-            if let xlsxURL = try FleetWorkbookEmitter.emit(
-                group: group, lookbackDays: lookback, timestamp: stamp, outputDir: outputDir
-            ) {
-                print("[ok] consolidated fleet workbook: \(xlsxURL.lastPathComponent)")
-            }
+            , say: { print($0) }, log: appendFleetLog)
         } catch {
             let message = consolidatedFailureLine(group: group, error: error)
             // This Mac's own output keeps the group and the reason.
@@ -71,17 +64,49 @@ private func emitConsolidatedReports(record: @Sendable (String) -> Void = { _ in
     }
 }
 
-/// The line for a group whose report failed, where it is stored: fleet-reports.log sits on the
-/// workspaces root other Macs read, so it names nothing it cannot hide.
-func consolidatedFailureLine(group: ReportGroup, error: Error) -> String {
-    let (line, listed) = LogRedactor.noticingGaps {
-        LogRedactor.redactedForSharing(
-            "[warn] consolidated report for '\(group.name)' failed: " + error.englishDescription,
-            profiles: group.workspaces)
+/// Writes `group`'s two fleet files and says what was written. A group with no fleet figures
+/// writes no CSV: that is said with each workspace's reason, and kept in fleet-reports.log,
+/// since the background item's output goes nowhere.
+func emitFleetFiles(
+    group: ReportGroup, lookbackDays: Int, timestamp: String, outputDir: URL,
+    say: (String) -> Void, log: (String) -> Void
+) throws {
+    if let url = try FleetReportEmitter.emit(
+        group: group, lookbackDays: lookbackDays, timestamp: timestamp, outputDir: outputDir
+    ) {
+        say("[ok] consolidated fleet report: \(url.lastPathComponent)")
+    } else {
+        let (members, protectOnly) = FleetReportEmitter.members(of: group)
+        let reasons = ["no workspace in it has fleet figures"]
+            + FleetReportEmitter.memberNotes(members, protectOnly: protectOnly)
+        let line = "[warn] no consolidated fleet CSV for '\(group.name)': "
+            + reasons.joined(separator: "; ")
+        say(LogRedactor.redact(line))
+        log(sharedFleetLine(line, group: group, withheld: "[warn] no consolidated fleet CSV."))
     }
+    if let url = try FleetWorkbookEmitter.emit(
+        group: group, lookbackDays: lookbackDays, timestamp: timestamp, outputDir: outputDir
+    ) {
+        say("[ok] consolidated fleet workbook: \(url.lastPathComponent)")
+    }
+}
+
+/// `line` as fleet-reports.log may hold it: the log sits on the workspaces root other Macs read,
+/// so it names nothing it cannot hide, and is `withheld` when a list of names could not be read.
+private func sharedFleetLine(_ line: String, group: ReportGroup, withheld: String) -> String {
+    let (shared, listed) = LogRedactor.noticingGaps {
+        LogRedactor.redactedForSharing(line, profiles: group.workspaces)
+    }
+    return listed ? shared : "\(withheld) \(AttentionItem.withheldText)"
+}
+
+/// The line for a group whose report failed, where it is stored.
+func consolidatedFailureLine(group: ReportGroup, error: Error) -> String {
     let cause = error as NSError
-    return listed ? line : "[warn] consolidated report failed (\(cause.domain) \(cause.code)). "
-        + AttentionItem.withheldText
+    return sharedFleetLine(
+        "[warn] consolidated report for '\(group.name)' failed: " + error.englishDescription,
+        group: group,
+        withheld: "[warn] consolidated report failed (\(cause.domain) \(cause.code)).")
 }
 
 /// Append one line to `_fleet-reports/fleet-reports.log` under the workspaces
