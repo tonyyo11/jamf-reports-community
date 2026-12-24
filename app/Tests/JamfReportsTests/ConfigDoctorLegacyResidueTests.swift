@@ -179,7 +179,11 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
             format: .xml, options: 0)
             .write(to: agents.appendingPathComponent("\(label).plist"))
 
-        let row = try XCTUnwrap(ConfigDoctorService.legacyPlistRows(agentsDir: agents).first)
+        let records = [try sampleRecord(label, "Daily 06:00")]
+        func rows() -> [DoctorRow] {
+            ConfigDoctorService.legacyPlistRows(agentsDir: agents, records: records)
+        }
+        let row = try XCTUnwrap(rows().first)
 
         XCTAssertTrue(row.detail.contains("twice"), row.detail)
         XCTAssertTrue(row.hint?.contains("Note the times") == true, row.hint ?? "no hint")
@@ -189,7 +193,7 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
                                "StartCalendarInterval": ["Hour": 6, "Minute": 0]],
             format: .xml, options: 0)
             .write(to: agents.appendingPathComponent("\(label).plist"))
-        let same = try XCTUnwrap(ConfigDoctorService.legacyPlistRows(agentsDir: agents).first)
+        let same = try XCTUnwrap(rows().first)
         XCTAssertTrue(same.hint?.contains("To stop it for good") == true, same.hint ?? "no hint")
     }
 
@@ -202,17 +206,12 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
                                "StartCalendarInterval": ["Hour": 6, "Minute": 0]],
             format: .xml, options: 0)
             .write(to: agents.appendingPathComponent("\(label).plist"))
-        func record(_ name: String, _ time: String, enabled: Bool) throws -> ScheduleRecord {
-            try XCTUnwrap(ScheduleRecord(schedule: Schedule(
-                name: name, profile: "prod", schedule: time, cadence: "custom",
-                mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
-                enabled: enabled,
-                launchAgentLabel: "\(LaunchAgentWriter.labelPrefix).prod.\(name)")))
-        }
         func row(_ time: String, enabled: Bool = true, listRead: Bool = true) throws -> String {
             // Another schedule first: the row follows its own record, not the first one.
-            let records = [try record("other", "Daily 23:00", enabled: true),
-                           try record("daily", time, enabled: enabled)]
+            let records = [
+                try sampleRecord("\(LaunchAgentWriter.labelPrefix).prod.other", "Daily 23:00"),
+                try sampleRecord(label, time, enabled: enabled),
+            ]
             let rows = ConfigDoctorService.legacyPlistRows(
                 agentsDir: agents, records: listRead ? records : nil)
             let row = try XCTUnwrap(rows.first)
@@ -231,6 +230,49 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
         XCTAssertTrue(
             unlisted.contains("cannot read its schedule list")
                 && unlisted.contains("Note the times"), unlisted)
+    }
+
+    /// A schedule deleted in the app, or a file that arrived after the import ran: nothing in
+    /// the app runs it, so it is no second copy and may be all that runs.
+    func testAPlistWithNoScheduleInTheAppIsNotCalledACopy() throws {
+        let agents = try folder("LaunchAgents")
+        try plist("\(LaunchAgentWriter.labelPrefix).prod.daily", args: sampleArgs, in: agents)
+
+        let row = try XCTUnwrap(ConfigDoctorService.legacyPlistRows(agentsDir: agents).first)
+
+        XCTAssertTrue(row.detail.contains("no schedule for this file"), row.detail)
+        XCTAssertFalse(row.detail.contains("twice"), row.detail)
+        XCTAssertTrue(row.hint?.contains("Rebuild the schedule") == true, row.hint ?? "no hint")
+    }
+
+    /// With the background item off the app runs nothing, so no command removes the file.
+    func testWithTheBackgroundItemOffNoRowRemovesAnImportedPlist() throws {
+        let agents = try folder("LaunchAgents")
+        let label = "\(LaunchAgentWriter.labelPrefix).prod.daily"
+        try plist(label, args: sampleArgs, in: agents)
+
+        let row = try XCTUnwrap(ConfigDoctorService.legacyPlistRows(
+            agentsDir: agents, records: [try sampleRecord(label, "Daily 06:00")], itemOn: false
+        ).first)
+
+        XCTAssertTrue(row.detail.contains("background item is off"), row.detail)
+        XCTAssertTrue(row.hint?.contains("Login Items") == true, row.hint ?? "no hint")
+        XCTAssertFalse(row.hint?.contains("launchctl") == true, row.hint ?? "")
+        let source = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent(
+                "Sources/JamfReports/Services/ConfigDoctorService+LegacyResidue.swift")
+        XCTAssertTrue(try String(contentsOf: source, encoding: .utf8)
+            .contains("itemOn: LoginItemsCall.run"))
+    }
+
+    private func sampleRecord(
+        _ label: String, _ time: String, enabled: Bool = true
+    ) throws -> ScheduleRecord {
+        try XCTUnwrap(ScheduleRecord(schedule: Schedule(
+            name: label, profile: "prod", schedule: time, cadence: "custom",
+            mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: enabled, launchAgentLabel: label)))
     }
 
     func testThePlistCommandNamesTheFileFoundNotTheLabel() throws {

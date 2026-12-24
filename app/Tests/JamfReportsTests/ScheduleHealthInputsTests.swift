@@ -309,7 +309,9 @@ final class ScheduleHealthInputsTests: XCTestCase {
         XCTAssertTrue(reason().contains("may still run it"), reason())
         XCTAssertTrue(reason().contains("Config Doctor"), reason())
         // The row those words point to is there, with its command.
-        let rows = ConfigDoctorService.legacyPlistRows(agentsDir: agents)
+        let rows = ConfigDoctorService.legacyPlistRows(
+            agentsDir: agents,
+            records: [try XCTUnwrap(ScheduleRecord(schedule: imported))])
         XCTAssertEqual(rows.count, 1)
         XCTAssertTrue(rows.first?.hint?.contains("launchctl bootout") == true)
         // It is not a second copy: the app never runs this time.

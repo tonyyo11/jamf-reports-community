@@ -411,7 +411,9 @@ versions in this repository map to git tags.
   schedule does; Config Doctor names it and says to note its times first. Config Doctor also says
   when that schedule is off in the app, or when the app cannot read its schedule list. Retire is
   also not offered while the app's background item is off in Login Items, and Run now no longer
-  removes an old file.
+  removes an old file. Config Doctor gives no removal command for an imported or automation file
+  while that item is off, and no longer calls a file a second copy when the app has no schedule
+  for it.
 - A schedule with a time the app cannot read (one imported from before 2.8, or edited by hand) is
   now reported as failing: the app's banner names it, and Automation and the Overview say it will
   not run on schedule. Before, it was skipped without a word.

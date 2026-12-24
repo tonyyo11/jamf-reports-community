@@ -26,7 +26,8 @@ extension ConfigDoctorService {
                 shared: historical.map { CloudStorage.isSharedStorage($0) } ?? false)
             + oldDiagnosticsRows(workspace: workspace, shared: shared)
             + legacyPlistRows(
-                agentsDir: LaunchAgentService.agentsDir, records: ScheduleStore().readLogged())
+                agentsDir: LaunchAgentService.agentsDir, records: ScheduleStore().readLogged(),
+                itemOn: LoginItemsCall.run { SMAppServiceRegistrar().status }?.isRunning == true)
     }
 
     /// R2: backups that hold a Jamf Pro part, in a workspace on shared storage, while the
@@ -118,7 +119,7 @@ extension ConfigDoctorService {
     /// tick's own label. The retire in a later release handles the ones it can prove safe;
     /// this lists the rest, with a command sequence that still holds after the next login.
     static func legacyPlistRows(
-        agentsDir: URL, records: [ScheduleRecord]? = []
+        agentsDir: URL, records: [ScheduleRecord]? = [], itemOn: Bool = true
     ) -> [DoctorRow] {
         // One listing, one parse per file from its own URL. A link or non-regular file is listed
         // but never parsed and gets no command.
@@ -132,6 +133,11 @@ extension ConfigDoctorService {
         var entries: [(file: String, reason: String, refused: Bool, plain: Bool)] = []
         // Files the app does not run at the same times: removing one loses those times.
         var timedOtherwise: Set<String> = []
+        // Files that may be all that runs while the background item is off: no command then.
+        var heldByItem: Set<String> = []
+        let itemOff = L("""
+            the app's background item is off, so this file may be the only thing that runs it
+            """)
         for url in listed.prefix(legacyListingCap) where url.lastPathComponent != tick {
             let file = url.lastPathComponent
             guard isRealFile(url) else {
@@ -148,8 +154,11 @@ extension ConfigDoctorService {
             if let why = plan.refused.first?.reason {
                 entries.append((file, L("it was not imported because \(why)"), true, true))
             } else if !plan.managedLabels.isEmpty {
+                if !itemOn { heldByItem.insert(file) }
                 entries.append((
-                    file, L("it is a reserved automation label that the app now runs itself"),
+                    file, itemOn
+                        ? L("it is a reserved automation label that the app now runs itself")
+                        : itemOff,
                     false, true))
             } else {
                 let bytes = try? BoundedFile.read(
@@ -162,25 +171,37 @@ extension ConfigDoctorService {
                 }
                 let unread = (try? LaunchAgentWriter.calendarIntervals(for: time)) == nil
                 let reason: String
+                var rebuild = false
                 if records == nil {
                     // Nothing is known about what the app runs, so the file's times may be all.
                     timedOtherwise.insert(file)
                     reason = L("the app cannot read its schedule list, so this file may be the only thing that runs it")
+                } else if record == nil {
+                    // Deleted in the app, or a file that arrived after the import.
+                    rebuild = true
+                    reason = L("""
+                        the app has no schedule for this file, so it may be the only thing that runs it
+                        """)
                 } else if record?.enabled == false {
                     reason = L("this schedule is off in the app, but launchd may still load this file and run it")
+                } else if !itemOn {
+                    heldByItem.insert(file)
+                    reason = itemOff
                 } else if unread {
                     reason = L("the app cannot read this schedule's time, so this file may be the only thing that runs it on schedule")
                 } else {
                     reason = L("its schedule was imported, and launchd may still load this file, so the schedule could run twice")
                 }
-                entries.append((file, reason, false, true))
+                entries.append((file, reason, rebuild, true))
             }
         }
         var rows = entries.prefix(legacyPlistRowCap).enumerated().map { index, entry in
             // A name with control characters could hide text in a copied line: no command then.
             let copyable = entry.plain && !ConfigSchema.hasHiddenCharacters(entry.file)
-            let hint: String
-            if copyable {
+            let hint: String?
+            if heldByItem.contains(entry.file) {
+                hint = ScheduleConsolidation.retireBlockedReason(.notRegistered)
+            } else if copyable {
                 let path = ProfileName.shellWord(agentsDir.appendingPathComponent(entry.file).path)
                 let command = "launchctl bootout gui/$UID \(path); mv \(path) ~/.Trash/"
                 if entry.refused {

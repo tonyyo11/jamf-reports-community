@@ -207897,6 +207897,46 @@
         }
       }
     },
+    "the app has no schedule for this file, so it may be the only thing that runs it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die App hat keinen Zeitplan für diese Datei, sodass möglicherweise nur noch diese Datei ihn ausführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app no tiene ninguna programación para este archivo, por lo que puede ser lo único que la ejecuta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app n’a aucune planification pour ce fichier, il est donc peut-être le seul à l’exécuter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app non ha alcuna pianificazione per questo file, quindi potrebbe essere l’unico a eseguirla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリにはこのファイルのスケジュールがないため、実行しているのはこのファイルだけである可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o app não tem um agendamento para este arquivo, então ele pode ser a única coisa que o executa"
+          }
+        }
+      }
+    },
     "the app sees this folder as shared, so its pin stays." : {
       "localizations" : {
         "de" : {
@@ -208013,6 +208053,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "o app os ignora"
+          }
+        }
+      }
+    },
+    "the app's background item is off, so this file may be the only thing that runs it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "das Hintergrundobjekt der App ist aus, sodass möglicherweise nur noch diese Datei ihn ausführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el elemento en segundo plano de la app está desactivado, por lo que este archivo puede ser lo único que la ejecuta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’élément en arrière-plan de l’app est désactivé, donc ce fichier est peut-être le seul à l’exécuter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’elemento in background dell’app è disattivato, quindi questo file potrebbe essere l’unico a eseguirla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリのバックグラウンド項目がオフのため、このスケジュールを実行しているのはこのファイルだけである可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o item em segundo plano do app está desativado, então este arquivo pode ser a única coisa que o executa"
           }
         }
       }
