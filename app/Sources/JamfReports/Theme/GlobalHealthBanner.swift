@@ -531,7 +531,9 @@ struct GlobalHealthBanner: View {
 /// Five items name three and count two; after one Dismiss the two are named.
 #Preview("Needs attention, five items, and the two after one Dismiss") {
     let five: [AttentionItem] = [
-        .preview(.backupTimeUnread, BackupFreshness.timeUnreadMessage(profile: "meridian-prod")),
+        .preview(
+            .backupTimeUnread,
+            BackupFreshness.timeUnreadMessage(profile: "meridian-prod", oldFile: false)),
         .preview(.webhookRejected, "webhook rejected (HTTP 404)"),
         .preview(.runLogNotWritten, "This run could not write its run log."),
         .preview(.schoolZeroDevices, "Jamf School returned 0 devices"),

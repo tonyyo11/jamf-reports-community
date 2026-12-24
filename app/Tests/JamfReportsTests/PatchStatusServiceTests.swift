@@ -719,6 +719,9 @@ final class PatchStatusServiceTests: XCTestCase {
         }
         // Late on the 25th in UTC is the 26th in Tokyo.
         XCTAssertEqual(shown("2026-11-25T22:56:47.123Z"), "26.11.2026")
+        // The captured scan names no zone: the day as written, never shifted.
+        XCTAssertEqual(shown("2026-11-25T22:56:47.671"), "25.11.2026")
+        XCTAssertEqual(shown("2026-11-25T00:30:00.000"), "25.11.2026")
         XCTAssertEqual(shown("2026-04-25"), "2026-04-25")
         XCTAssertEqual(shown(""), "")
     }

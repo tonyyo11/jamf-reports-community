@@ -151,7 +151,8 @@ final class UpgradeChainFixtureTests: XCTestCase {
         let logFolder = logs.appendingPathComponent(Self.daily)
         XCTAssertTrue(exists(logFolder))
 
-        LegacyResidueCleanup.retireAfterSuccess(label: Self.daily, enabled: true, deps: deps())
+        LegacyResidueCleanup.retireAfterSuccess(label: Self.daily, enabled: true,
+            cadence: "Daily 06:00", deps: deps())
 
         XCTAssertFalse(exists(plist))
         XCTAssertTrue(names(archive).contains { $0.hasPrefix(Self.daily) })

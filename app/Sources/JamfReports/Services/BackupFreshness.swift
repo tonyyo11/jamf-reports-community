@@ -71,6 +71,9 @@ enum BackupFreshness {
     enum Look: Sendable {
         /// Nothing to say: none is promised or expected, or it cannot be told.
         case nothing
+        /// The schedule's time reads, and no backup is judged by it: a monthly one, or one that
+        /// has kept none and not run.
+        case readable
         /// The backups arrive.
         case healthy(newestKept: Date)
         /// None is kept and a run started less than `noneKeptGrace` ago: too early to say.
@@ -117,18 +120,20 @@ enum BackupFreshness {
     /// not read.
     static func item(
         profile: String, logins: Logins, now: Date = Date(),
-        schedules: [Schedule]? = nil, tickState: TickState = TickState.load()
+        schedules: [Schedule]? = nil, tickState: TickState = TickState.load(),
+        agentsDir: URL = LaunchAgentService.agentsDir
     ) -> AttentionItem? {
         check(
             profile: profile, logins: logins, now: now, schedules: schedules,
-            tickState: tickState).item
+            tickState: tickState, agentsDir: agentsDir).item
     }
 
     /// Reads this Mac's own files and the workspace's, and starts no process. A schedule for this
     /// one workspace is judged whether or not `logins` names it.
     static func check(
         profile: String, logins: Logins, now: Date = Date(),
-        schedules: [Schedule]? = nil, tickState: TickState = TickState.load()
+        schedules: [Schedule]? = nil, tickState: TickState = TickState.load(),
+        agentsDir: URL = LaunchAgentService.agentsDir
     ) -> Look {
         // Hand-built schedules that cannot be read are said on the Schedules screen; the managed
         // ones are still judged here.
@@ -146,28 +151,35 @@ enum BackupFreshness {
         let covering = named.filter { !$0.isMulti || inMultiRuns }
         let times = covering.map { try? LaunchAgentWriter.calendarIntervals(for: $0.schedule) }
         let everyDays = times.compactMap { $0.flatMap(longestGapDays) }.min()
+        guard !covering.isEmpty else { return .nothing }
         // The scheduler skips a time it cannot read. A monthly one is read, and not judged.
-        let noneReadable = !times.isEmpty && times.allSatisfy { $0 == nil }
-        guard everyDays != nil || noneReadable, expectsJamfProBackup(profile: profile) else {
-            return .nothing
-        }
+        let noneReadable = times.allSatisfy { $0 == nil }
+        guard everyDays != nil || noneReadable else { return .readable }
+        guard expectsJamfProBackup(profile: profile) else { return .nothing }
         let newest = kept.max()
         let lastStarted = covering.compactMap { $0.launchAgentLabel }
             .compactMap { tickState.lastStarted[$0] }.max()
             .flatMap { wasThere(profile, at: $0, now: now) ? $0 : nil }
         guard let everyDays else {
             guard ProBackup.currentSkipKind(profile: profile) != .declined else { return .nothing }
+            // A file from before 2.8 under the schedule's label still fires.
+            let oldFile = covering.compactMap(\.launchAgentLabel).contains {
+                LaunchAgentWriter.isValidLabel($0) && FileManager.default.fileExists(
+                    atPath: agentsDir.appendingPathComponent("\($0).plist").path)
+            }
             let item = AttentionItem(
-                code: .backupTimeUnread, message: timeUnreadMessage(profile: profile),
+                code: .backupTimeUnread,
+                message: timeUnreadMessage(profile: profile, oldFile: oldFile),
                 firstSeen: now, lastSeen: now, count: 1, profile: profile, runLog: nil,
                 dismissKey: AttentionDismissals.key(
-                    of: covering.map { "\($0.launchAgentLabel ?? "") \($0.schedule)" }.sorted()))
+                    of: covering.map { "\($0.launchAgentLabel ?? "") \($0.schedule)" }.sorted()
+                        + (oldFile ? ["old file"] : [])))
             return .stale(item: item, newestKept: nil)
         }
         guard let stale = evaluate(
             newestKept: newest, lastStarted: lastStarted, everyDays: everyDays, now: now)
         else { return newest.map { .healthy(newestKept: $0) }
-            ?? (lastStarted == nil ? .nothing : .tooEarly) }
+            ?? (lastStarted == nil ? .readable : .tooEarly) }
         // The operator's no on shared storage is an answer: the old backups are meant to age.
         guard ProBackup.currentSkipKind(profile: profile) != .declined else { return .nothing }
         let item = AttentionItem(
@@ -191,38 +203,43 @@ enum BackupFreshness {
         return environment.jamfPro != nil && environment.refusal(workspace: profile) == nil
     }
 
-    static func timeUnreadMessage(profile: String) -> String {
-        let name = ConfigSchema.displayText(profile)
-        return String(L("""
-            No scheduled Jamf Pro backup of \(name) runs: the app cannot read the schedule's time. \
-            Delete the schedule and add it again.
-            """).prefix(AttentionItem.maxMessageLength))
+    static func timeUnreadMessage(profile: String, oldFile: Bool) -> String {
+        AttentionItem.message(naming: ConfigSchema.displayText(profile)) { name in
+            oldFile
+                ? L("""
+                    Only an old schedule file may still back up \(name): the app cannot read the \
+                    schedule's time. See Config Doctor.
+                    """)
+                : L("""
+                    No Jamf Pro backup of \(name) runs: its schedule's time cannot be read. \
+                    Delete the schedule and add it again.
+                    """)
+        }
     }
 
     /// One sentence naming the age, whose schedule it is and its gap, never a grade. The item is
     /// this Mac's own: another Mac on a shared workspace judges its own schedules.
     static func message(profile: String, stale: Stale) -> String {
-        let name = ConfigSchema.displayText(profile)
-        let text: String
-        switch (stale.ageDays, stale.everyDays) {
-        case (let age?, 1):
-            text = L("""
-                The newest Jamf Pro backup of \(name) is \(age) days old; \
-                this Mac is scheduled to make one every day.
-                """)
-        case (let age?, let every):
-            text = L("""
-                The newest Jamf Pro backup of \(name) is \(age) days old; \
-                this Mac is scheduled to make one every \(every) days.
-                """)
-        case (nil, 1):
-            text = L("No Jamf Pro backup of \(name) is kept; this Mac is scheduled to make one every day.")
-        case (nil, let every):
-            text = L("""
-                No Jamf Pro backup of \(name) is kept; \
-                this Mac is scheduled to make one every \(every) days.
-                """)
+        AttentionItem.message(naming: ConfigSchema.displayText(profile)) { name in
+            switch (stale.ageDays, stale.everyDays) {
+            case (let age?, 1):
+                L("""
+                    The newest Jamf Pro backup of \(name) is \(age) days old; \
+                    this Mac is scheduled to make one every day.
+                    """)
+            case (let age?, let every):
+                L("""
+                    The newest Jamf Pro backup of \(name) is \(age) days old; \
+                    this Mac is scheduled to make one every \(every) days.
+                    """)
+            case (nil, 1):
+                L("No Jamf Pro backup of \(name) is kept; this Mac is scheduled to make one every day.")
+            case (nil, let every):
+                L("""
+                    No Jamf Pro backup of \(name) is kept; \
+                    this Mac is scheduled to make one every \(every) days.
+                    """)
+            }
         }
-        return String(text.prefix(AttentionItem.maxMessageLength))
     }
 }

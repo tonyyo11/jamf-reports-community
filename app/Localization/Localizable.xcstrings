@@ -4012,52 +4012,6 @@
         }
       }
     },
-    "%@ can't run on schedule%@. %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kann%@ nicht nach Zeitplan ausgeführt werden. %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ can't run on schedule%2$@. %3$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ no se puede ejecutar según lo programado%@. %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ne peut pas s’exécuter à l’heure prévue%@. %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ non può essere eseguito come previsto%@. %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@はスケジュールどおりに実行できません%@。%@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ não pode ser executado no horário programado%@. %@"
-          }
-        }
-      }
-    },
     "%@ can't run%@. %@" : {
       "localizations" : {
         "de" : {
@@ -111887,6 +111841,46 @@
         }
       }
     },
+    "No Jamf Pro backup of %@ runs: its schedule's time cannot be read. Delete the schedule and add it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für %@ läuft kein Jamf Pro-Backup: Die Zeit des Zeitplans ist nicht lesbar. Löschen Sie den Zeitplan und fügen Sie ihn erneut hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ejecuta la copia de seguridad de Jamf Pro de %@: hora de programación ilegible. Elimine la programación y vuelva a añadirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune sauvegarde Jamf Pro de %@ ne s’exécute : heure de planification illisible. Supprimez la planification et recréez-la."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non viene eseguito alcun backup Jamf Pro di %@: orario della pianificazione illeggibile. Eliminare la pianificazione e ricrearla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の Jamf Pro バックアップは実行されません。スケジュールの時刻を読み取れません。スケジュールを削除して、もう一度追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum backup do Jamf Pro de %@ é executado: o horário do agendamento é ilegível. Exclua o agendamento e adicione-o novamente."
+          }
+        }
+      }
+    },
     "No Jamf Protect data yet" : {
       "localizations" : {
         "de" : {
@@ -117587,46 +117581,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum agendamento definido"
-          }
-        }
-      }
-    },
-    "No scheduled Jamf Pro backup of %@ runs: the app cannot read the schedule's time. Delete the schedule and add it again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kein geplantes Jamf Pro-Backup von %@ läuft: Die App kann die Uhrzeit nicht lesen. Zeitplan löschen und neu hinzufügen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se hace ninguna copia programada de Jamf Pro de %@: la app no puede leer la hora. Elimine la programación y vuelva a añadirla."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune sauvegarde Jamf Pro planifiée de %@ : l’app ne peut pas lire l’heure. Supprimez la planification et ajoutez-la de nouveau."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun backup pianificato di Jamf Pro di %@: l’app non può leggere l’orario. Eliminare la pianificazione e aggiungerla di nuovo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ の Jamf Pro バックアップは予定どおり実行されません。スケジュールの時刻を読み取れないためです。スケジュールを削除して、もう一度追加してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum backup agendado do Jamf Pro de %@ é feito: o app não consegue ler o horário. Exclua o agendamento e adicione-o novamente."
           }
         }
       }
@@ -124064,6 +124018,46 @@
         }
       }
     },
+    "Note the times in it before you remove it, and check that the schedule in the app has them. Then run: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notieren Sie die Uhrzeiten aus der Datei, bevor Sie sie entfernen, und prüfen Sie, ob der Zeitplan in der App diese Uhrzeiten enthält. Führen Sie dann aus: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anote las horas que contiene antes de eliminarlo y compruebe que la programación de la app las incluya. Después, ejecute: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notez les heures qu’il contient avant de le supprimer et vérifiez que la planification dans l’app les reprend. Exécutez ensuite : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annotare gli orari che contiene prima di rimuoverlo e verificare che la pianificazione nell’app li includa. Poi eseguire: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除する前にファイル内の時刻を控え、アプリのスケジュールに同じ時刻があることを確認してください。その後、次を実行します: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anote os horários contidos nele antes de removê-lo e verifique se o agendamento no app os inclui. Depois, execute: %@"
+          }
+        }
+      }
+    },
     "Nothing exists at %@. On a synced folder this usually means the provider has not finished mounting, you are signed out of it, or the share was renamed. Until it returns, no profile can be read or written." : {
       "localizations" : {
         "de" : {
@@ -126347,6 +126341,46 @@
         }
       }
     },
+    "Old schedule files are still loaded" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alte Zeitplandateien sind noch geladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún hay archivos de programación antiguos cargados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’anciens fichiers de planification sont encore chargés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I vecchi file di pianificazione sono ancora caricati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "古いスケジュールファイルがまだ読み込まれています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivos de agendamento antigos ainda estão carregados"
+          }
+        }
+      }
+    },
     "On" : {
       "comment" : "Toggle value. Adjective: turned on.",
       "localizations" : {
@@ -127363,6 +127397,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Só Jamf Protect ou Jamf Security Cloud? O Jamf Protect pode ser um ambiente próprio ou ser adicionado a um ambiente Jamf Pro ou Jamf School. O Jamf Security Cloud pode ser adicionado a um ambiente Jamf Pro ou Jamf School para suas contagens de risco; ele não é um espaço de trabalho próprio."
+          }
+        }
+      }
+    },
+    "Only an old schedule file may still back up %@: the app cannot read the schedule's time. See Config Doctor." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur eine alte Zeitplandatei sichert %@ eventuell noch: Die App kann die Uhrzeit des Zeitplans nicht lesen. Siehe Config Doctor."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo un archivo de programación antiguo puede seguir copiando %@: hora de programación ilegible. Consulte Config Doctor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul un ancien fichier de planification sauvegarde peut-être encore %@ : heure de la planification illisible. Voir Config Doctor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo un vecchio file di pianificazione può ancora eseguire il backup di %@: l’app non può leggere l’orario. Vedere Config Doctor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ のバックアップは古いスケジュールファイルだけが実行している可能性があります。スケジュールの時刻を読み取れません。Config Doctor を確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Talvez só um arquivo de agendamento antigo ainda faça backup de %@: o app não consegue ler o horário. Veja o Config Doctor."
           }
         }
       }
@@ -155058,7 +155132,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gib eine ganze Zahl von 1 bis 100 an oder entferne den Schlüssel für den Standardwert."
+            "value" : "Geben Sie eine ganze Zahl von 1 bis 100 an oder entfernen Sie den Schlüssel für den Standardwert."
           }
         },
         "es" : {
@@ -155458,7 +155532,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setze ihn auf false, um sie aus neuen Snapshots zu entfernen."
+            "value" : "Setzen Sie ihn auf false, um sie aus neuen Snapshots zu entfernen."
           }
         },
         "es" : {
@@ -156098,7 +156172,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setze die Warnung auf oder unter den kritischen Wert."
+            "value" : "Setzen Sie die Warnung auf oder unter den kritischen Wert."
           }
         },
         "es" : {
@@ -168031,42 +168105,162 @@
         }
       }
     },
-    "The app cannot read this schedule's time, “%@”, so it cannot run on its schedule until the time is fixed; Run now still works. Delete it and add it again." : {
+    "The app cannot read this schedule's time, “%@”, so it cannot run on its schedule. Delete the schedule and add it again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen; er kann deshalb erst nach Zeitplan ausgeführt werden, wenn die Uhrzeit korrigiert ist. „Jetzt ausführen“ funktioniert weiterhin. Löschen Sie ihn und fügen Sie ihn erneut hinzu."
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen; er kann deshalb nicht nach Zeitplan ausgeführt werden. Löschen Sie den Zeitplan und fügen Sie ihn erneut hinzu."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no puede ejecutarse según lo programado hasta que se corrija la hora; Ejecutar ahora sigue funcionando. Elimínela y vuelva a añadirla."
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no puede ejecutarse según lo programado. Elimine la programación y vuelva a añadirla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », qui ne peut donc pas s’exécuter à l’heure prévue tant que l’heure n’est pas corrigée ; Exécuter maintenant fonctionne toujours. Supprimez-la et ajoutez-la de nouveau."
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », qui ne peut donc pas s’exécuter à l’heure prévue. Supprimez la planification et ajoutez-la de nouveau."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non può essere eseguita come previsto finché l’orario non viene corretto; Esegui ora funziona ancora. Eliminarla e aggiungerla di nuovo."
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non può essere eseguita come previsto. Eliminare la pianificazione e aggiungerla di nuovo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このスケジュールの時刻「%@」を読み取れないため、時刻を直すまでスケジュールどおりには実行できません。「今すぐ実行」は引き続き使えます。削除して、もう一度追加してください。"
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、スケジュールどおりには実行できません。スケジュールを削除して、もう一度追加してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O app não consegue ler o horário deste agendamento, “%@”, portanto ele não pode ser executado no horário programado até que o horário seja corrigido; Executar agora continua funcionando. Exclua-o e adicione-o novamente."
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, portanto ele não pode ser executado no horário programado. Exclua o agendamento e adicione-o novamente."
+          }
+        }
+      }
+    },
+    "The app cannot read this schedule's time, “%@”, so it cannot run on its schedule; Run now still works. Delete the schedule and add it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen; er kann deshalb nicht nach Zeitplan ausgeführt werden. „Jetzt ausführen“ funktioniert weiterhin. Löschen Sie den Zeitplan und fügen Sie ihn erneut hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no puede ejecutarse según lo programado; Ejecutar ahora sigue funcionando. Elimine la programación y vuelva a añadirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », qui ne peut donc pas s’exécuter à l’heure prévue ; Exécuter maintenant fonctionne toujours. Supprimez la planification et ajoutez-la de nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non può essere eseguita come previsto; Esegui ora funziona ancora. Eliminare la pianificazione e aggiungerla di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、スケジュールどおりには実行できません。「今すぐ実行」は引き続き使えます。スケジュールを削除して、もう一度追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, portanto ele não pode ser executado no horário programado; Executar agora continua funcionando. Exclua o agendamento e adicione-o novamente."
+          }
+        }
+      }
+    },
+    "The app cannot read this schedule's time, “%@”, so it will not run it on schedule, but an older schedule file on this Mac may still run it. Config Doctor shows how to remove that file; note its times first, then delete this schedule and add one for each time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen und führt ihn deshalb nicht nach Zeitplan aus, aber eine ältere Zeitplandatei auf diesem Mac führt ihn möglicherweise noch aus. Config Doctor zeigt, wie Sie diese Datei entfernen; notieren Sie zuerst ihre Uhrzeiten, löschen Sie dann diesen Zeitplan und fügen Sie für jede Uhrzeit einen neuen hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no la ejecuta según lo programado, pero un archivo de programación más antiguo en este Mac puede seguir ejecutándola. Config Doctor indica cómo eliminar ese archivo; anote antes sus horas y, después, elimine esta programación y añada una para cada hora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », et ne l’exécute donc pas à l’heure prévue, mais un ancien fichier de planification sur ce Mac peut encore l’exécuter. Config Doctor indique comment supprimer ce fichier ; notez d’abord ses heures, puis supprimez cette planification et ajoutez-en une pour chaque heure."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non la esegue come previsto, ma un file di pianificazione precedente su questo Mac potrebbe ancora eseguirla. Config Doctor mostra come rimuovere quel file; annotare prima i suoi orari, poi eliminare questa pianificazione e aggiungerne una per ogni orario."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、アプリはスケジュールどおりには実行しませんが、この Mac にある以前のスケジュールファイルがまだ実行する可能性があります。Config Doctor でそのファイルの削除方法を確認してください。先にファイル内の時刻を控えてから、このスケジュールを削除し、時刻ごとに 1 つずつ追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, por isso não o executa no horário programado, mas um arquivo de agendamento antigo neste Mac ainda pode executá-lo. O Config Doctor mostra como remover esse arquivo; antes, anote os horários dele, depois exclua este agendamento e adicione um para cada horário."
+          }
+        }
+      }
+    },
+    "The app cannot read this schedule's time, “%@”, so it will not run it on schedule, but an older schedule file on this Mac may still run it. Run now still works. Config Doctor shows how to remove that file; note its times first, then delete this schedule and add one for each time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen und führt ihn deshalb nicht nach Zeitplan aus, aber eine ältere Zeitplandatei auf diesem Mac führt ihn möglicherweise noch aus. „Jetzt ausführen“ funktioniert weiterhin. Config Doctor zeigt, wie Sie diese Datei entfernen; notieren Sie zuerst ihre Uhrzeiten, löschen Sie dann diesen Zeitplan und fügen Sie für jede Uhrzeit einen neuen hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no la ejecuta según lo programado, pero un archivo de programación más antiguo en este Mac puede seguir ejecutándola. Ejecutar ahora sigue funcionando. Config Doctor indica cómo eliminar ese archivo; anote antes sus horas y, después, elimine esta programación y añada una para cada hora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », et ne l’exécute donc pas à l’heure prévue, mais un ancien fichier de planification sur ce Mac peut encore l’exécuter. Exécuter maintenant fonctionne toujours. Config Doctor indique comment supprimer ce fichier ; notez d’abord ses heures, puis supprimez cette planification et ajoutez-en une pour chaque heure."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non la esegue come previsto, ma un file di pianificazione precedente su questo Mac potrebbe ancora eseguirla. Esegui ora funziona ancora. Config Doctor mostra come rimuovere quel file; annotare prima i suoi orari, poi eliminare questa pianificazione e aggiungerne una per ogni orario."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、アプリはスケジュールどおりには実行しませんが、この Mac にある以前のスケジュールファイルがまだ実行する可能性があります。「今すぐ実行」は引き続き使えます。Config Doctor でそのファイルの削除方法を確認してください。先にファイル内の時刻を控えてから、このスケジュールを削除し、時刻ごとに 1 つずつ追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, por isso não o executa no horário programado, mas um arquivo de agendamento antigo neste Mac ainda pode executá-lo. Executar agora continua funcionando. O Config Doctor mostra como remover esse arquivo; antes, anote os horários dele, depois exclua este agendamento e adicione um para cada horário."
           }
         }
       }
@@ -174772,7 +174966,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Mac konnte die Fixierung nicht schreiben, die festhält, was config.yaml enthielt, als er diesen Arbeitsbereich zum ersten Mal ansah. Deshalb bleiben die Einstellungen, die eine geteilte Datei umleiten könnte (wohin Dateien gehen, welcher Webhook verwendet wird, was gesichert oder erfasst wird), auf diesem Mac auf ihrem sicheren Wert, bis eine Fixierung gespeichert werden kann. Behebe das Problem mit dem Ordner, in dem dieser Mac seine Einstellungen speichert (schreibgeschützt oder voll), und bestätige dann: Die angezeigten Werte sind das, was config.yaml jetzt enthält."
+            "value" : "Dieser Mac konnte die Fixierung nicht schreiben, die festhält, was config.yaml enthielt, als er diesen Arbeitsbereich zum ersten Mal ansah. Deshalb bleiben die Einstellungen, die eine geteilte Datei umleiten könnte (wohin Dateien gehen, welcher Webhook verwendet wird, was gesichert oder erfasst wird), auf diesem Mac auf ihrem sicheren Wert, bis eine Fixierung gespeichert werden kann. Beheben Sie das Problem mit dem Ordner, in dem dieser Mac seine Einstellungen speichert (schreibgeschützt oder voll), und bestätigen Sie dann: Die angezeigten Werte sind das, was config.yaml jetzt enthält."
           }
         },
         "es" : {
@@ -177955,6 +178149,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para removê-los, desative Mostrar cartões de pontuação em Seções."
+          }
+        }
+      }
+    },
+    "To retire these old schedule files, first turn the app's background item on under Login Items › Allow in the Background." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um diese alten Zeitplandateien stillzulegen, aktivieren Sie zuerst das Hintergrundobjekt der App unter Anmeldeobjekte › Im Hintergrund erlauben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para retirar estos archivos de programación antiguos, active primero el elemento en segundo plano de la app en Ítems de inicio › Permitir en segundo plano."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour retirer ces anciens fichiers de planification, activez d’abord l’élément en arrière-plan de l’app dans Ouverture › Autoriser en arrière-plan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per ritirare questi vecchi file di pianificazione, attivare prima l’elemento in background dell’app in Elementi login › Consenti in background."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらの古いスケジュールファイルを廃止するには、まずログイン項目 › バックグラウンドで許可 でアプリのバックグラウンド項目をオンにしてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para aposentar esses arquivos de agendamento antigos, ative primeiro o item em segundo plano do app em Itens de Início › Permitir em segundo plano."
           }
         }
       }
@@ -207623,6 +207857,86 @@
         }
       }
     },
+    "the app cannot read its schedule list, so this file may be the only thing that runs it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die App kann ihre Zeitplanliste nicht lesen, sodass möglicherweise nur noch diese Datei ihn ausführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app no puede leer su lista de programaciones, por lo que este archivo puede ser lo único que la ejecuta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app ne peut pas lire sa liste de planifications, donc ce fichier est peut-être le seul à l’exécuter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app non riesce a leggere il suo elenco di pianificazioni, quindi questo file potrebbe essere l’unico a eseguirla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリがスケジュール一覧を読み取れないため、このスケジュールを実行しているのはこのファイルだけである可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o app não consegue ler a lista de agendamentos dele, então este arquivo pode ser a única coisa que o executa"
+          }
+        }
+      }
+    },
+    "the app cannot read this schedule's time, so this file may be the only thing that runs it on schedule" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die App kann die Uhrzeit seines Zeitplans nicht lesen, sodass möglicherweise nur noch diese Datei ihn nach Zeitplan ausführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app no puede leer la hora de su programación, por lo que este archivo puede ser lo único que la ejecuta según lo programado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app ne peut pas lire l’heure de sa planification, donc ce fichier est peut-être le seul à l’exécuter à l’heure prévue"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app non riesce a leggere l’orario della sua pianificazione, quindi questo file potrebbe essere l’unico a eseguirla come previsto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリがこのスケジュールの時刻を読み取れないため、スケジュールどおりに実行しているのはこのファイルだけである可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o app não consegue ler o horário do agendamento dele, então este arquivo pode ser a única coisa que o executa no horário programado"
+          }
+        }
+      }
+    },
     "the app counts check_in" : {
       "localizations" : {
         "de" : {
@@ -207659,6 +207973,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "o app conta check_in"
+          }
+        }
+      }
+    },
+    "the app has no schedule for this file, so it may be the only thing that runs it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die App hat keinen Zeitplan für diese Datei, sodass möglicherweise nur noch diese Datei ihn ausführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app no tiene ninguna programación para este archivo, por lo que puede ser lo único que la ejecuta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app n’a aucune planification pour ce fichier, il est donc peut-être le seul à l’exécuter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app non ha alcuna pianificazione per questo file, quindi potrebbe essere l’unico a eseguirla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリにはこのファイルのスケジュールがないため、実行しているのはこのファイルだけである可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o app não tem um agendamento para este arquivo, então ele pode ser a única coisa que o executa"
           }
         }
       }
@@ -207779,6 +208133,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "o app os ignora"
+          }
+        }
+      }
+    },
+    "the app's background item is off, so this file may be the only thing that runs it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "das Hintergrundobjekt der App ist aus, sodass möglicherweise nur noch diese Datei ihn ausführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el elemento en segundo plano de la app está desactivado, por lo que este archivo puede ser lo único que la ejecuta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’élément en arrière-plan de l’app est désactivé, donc ce fichier est peut-être le seul à l’exécuter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’elemento in background dell’app è disattivato, quindi questo file potrebbe essere l’unico a eseguirla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリのバックグラウンド項目がオフのため、このスケジュールを実行しているのはこのファイルだけである可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o item em segundo plano do app está desativado, então este arquivo pode ser a única coisa que o executa"
           }
         }
       }
@@ -208905,6 +209299,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "este login não consegue ler %@; verifique os privilégios da função de API para isso"
+          }
+        }
+      }
+    },
+    "this schedule is off in the app, but launchd may still load this file and run it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dieser Zeitplan ist in der App ausgeschaltet, aber launchd kann diese Datei weiterhin laden und ihn ausführen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "esta programación está desactivada en la app, pero launchd aún puede cargar este archivo y ejecutarla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cette planification est désactivée dans l’app, mais launchd peut encore charger ce fichier et l’exécuter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "questa pianificazione è disattivata nell’app, ma launchd può ancora caricare questo file ed eseguirla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスケジュールはアプリではオフですが、launchd がこのファイルを読み込んで実行する可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "este agendamento está desativado no app, mas o launchd ainda pode carregar este arquivo e executá-lo"
           }
         }
       }

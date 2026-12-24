@@ -50,7 +50,7 @@ final class RunTickTests: XCTestCase {
         try store.save([try XCTUnwrap(ScheduleRecord(schedule: schedule))])
         let alpha = JamfCLIProfile(name: "alpha", url: "", schedules: 0, status: .ok)
         let beta = JamfCLIProfile(name: "beta", url: "", schedules: 0, status: .ok)
-        return TickEnvironment(
+        var made = TickEnvironment(
             lock: TickLock(url: root.appendingPathComponent(".tick.lock")),
             blockedURL: root.appendingPathComponent(".tick.blocked"),
             stateURL: root.appendingPathComponent("tick-state.json"),
@@ -59,6 +59,8 @@ final class RunTickTests: XCTestCase {
             clock: { [now] in clock() ?? now },
             summaryIsMissing: { _, _, _ in false }, perform: perform,
             heartbeatEvery: .milliseconds(10), heartbeatLimit: heartbeatLimit, exit: exit)
+        made.itemIsRunning = { true }
+        return made
     }
 
     func testADueScheduleRunsAndItsStartIsStamped() async throws {
@@ -96,6 +98,20 @@ final class RunTickTests: XCTestCase {
         _ = await runTick(arguments: ["--tick"], environment: env)
         XCTAssertEqual(ran.values, ["run"], "the second wake had nothing due")
         XCTAssertEqual(log.values.count, 2, "and asked for nothing")
+    }
+
+    /// A run hands back the card that says how it went: the background item is what posts it.
+    func testARunsCardIsPostedByTheWake() async throws {
+        let posted = Counter()
+        let env = try environment(perform: { _ in
+            var outcome = ScheduleRunOutcome(exitCode: 0, incomplete: false)
+            outcome.retryCard = { _ in posted.add("card") }
+            return outcome
+        })
+
+        _ = await runTick(arguments: ["--tick"], environment: env)
+
+        XCTAssertEqual(posted.values, ["card"])
     }
 
     /// The background item's own wake looks for backups that stopped arriving; a Run now does not.
@@ -260,6 +276,44 @@ final class RunTickTests: XCTestCase {
         _ = await runTick(arguments: ["--tick"], environment: env)
 
         XCTAssertEqual(order.values, ["run", "retire \(label)", "cleanup"])
+    }
+
+    /// A Run now works with the background item off, when the old file is all that would run
+    /// the schedule again: only the item's own wake retires it.
+    func testARunNowNeverAsksToRetireAPlist() async throws {
+        let order = Counter()
+        var env = try environment(perform: { _ in
+            order.add("run")
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false, ranToEnd: true)
+        })
+        env.retireLegacyPlist = { _, _ in order.add("retire") }
+
+        _ = await runTick(arguments: ["--tick", "--now", label], environment: env)
+
+        XCTAssertEqual(order.values, ["run"])
+    }
+
+    /// A `--tick` run by hand with the item off: nothing would run the schedule again.
+    func testTheTickAsksWhetherTheBackgroundItemRuns() throws {
+        let source = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/App/Tick.swift")
+        XCTAssertTrue(try String(contentsOf: source, encoding: .utf8).contains(
+            "LoginItemsCall.run { SMAppServiceRegistrar().status }?.isRunning == true"))
+    }
+
+    func testAnOldPlistIsKeptWhileTheBackgroundItemIsOff() async throws {
+        let order = Counter()
+        var env = try environment(perform: { _ in
+            order.add("run")
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false, ranToEnd: true)
+        })
+        env.itemIsRunning = { false }
+        env.retireLegacyPlist = { _, _ in order.add("retire") }
+
+        _ = await runTick(arguments: ["--tick"], environment: env)
+
+        XCTAssertEqual(order.values, ["run"])
     }
 
     /// A Run now (the GUI, `schedules run`) does not wait on the cleanup; the next wake runs it.

@@ -54,6 +54,30 @@ final class HtmlReportDashboardTests: XCTestCase {
         }
     }
 
+    /// The mobile devices are dated by the file their rows came from: a newer list that was not
+    /// read dates nothing.
+    func testTheMobileDevicesAreDatedByTheFileTheirRowsCameFrom() throws {
+        func file(_ kind: String, _ stamp: String, _ text: String) throws -> URL {
+            let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appendingPathComponent("\(kind)_\(stamp).json")
+            try Data(text.utf8).write(to: url)
+            return url
+        }
+        let rows = try file(
+            "mobile-device-inventory-details", "20260105T060000",
+            #"[{"mobileDeviceId":"1","deviceType":"iOS"}]"#)
+        _ = try file("mobile-devices-list", "20260305T060000", "{")
+        // Read, and newer: it dates the snapshot, not the rows.
+        _ = try file("classic-ios-profiles", "20260405T060000", #"[{"id":"1","name":"Wi-Fi"}]"#)
+
+        let listed = report().loadInputs(for: [.mobileFleet]).sources
+            .first { $0.label == "Mobile devices" }
+
+        XCTAssertNotNil(listed, "the rows are a source")
+        XCTAssertEqual(listed?.date, FileManager.snapshotDate(of: rows))
+    }
+
     /// No page, no section: the appendix carries the reason instead of an empty box.
     func testWithoutASnapshotTheSectionIsLeftOutWithItsReason() {
         let block = section()

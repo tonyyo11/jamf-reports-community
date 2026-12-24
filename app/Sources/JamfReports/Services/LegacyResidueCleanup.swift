@@ -288,24 +288,39 @@ enum LegacyResidueCleanup {
     /// plist launchd still fires for it is a second copy. `<label>.plist` is retired through
     /// `LaunchAgentService.archiveAndRemove` (reserved labels too) only when the schedule is
     /// enabled and the plist runs this app: its `ProgramArguments[0]`, links resolved, is
-    /// `ownExecutable`, links resolved. A Python-era plist, one at another path and a disabled
-    /// schedule's are left for the Doctor row. Nothing is stored, so a plist laid down again is
+    /// `ownExecutable`, links resolved, and the schedule's time (`cadence`) is the time the plist
+    /// fires at (`runsAt`). A Python-era plist, one at another path, one timed otherwise and a
+    /// disabled schedule's are left for the Doctor row. Nothing is stored, so a plist laid down again is
     /// retired at the next success; a kept one is logged once a local day and tried again then.
     static func retireAfterSuccess(
-        label: String, enabled: Bool, keptBecause: String? = nil, deps: Dependencies
+        label: String, enabled: Bool, cadence: String, keptBecause: String? = nil,
+        deps: Dependencies
     ) {
-        guard enabled, label != AutomationHealth.tickerLabel, let own = deps.ownExecutable
+        guard enabled, label != AutomationHealth.tickerLabel,
+              LaunchAgentWriter.isValidLabel(label), let own = deps.ownExecutable
         else { return }
         let url = deps.agentsDir.appendingPathComponent("\(label).plist")
         var info = stat()
         // The common case on every run: no plist, one file check.
         guard lstat(url.path, &info) == 0 else { return }
+        func held() -> Data? {
+            try? BoundedFile.read(
+                url, limit: BoundedFile.documentLimit, followSymlinks: false,
+                inside: deps.agentsDir)
+        }
+        // Retiring a file whose times the schedule does not give would change when it runs. A
+        // managed plist is the policy's to replace, whatever its times.
+        func sameTimes(_ bytes: Data) -> Bool {
+            ManagedAutomation.owns(label) || runsAt(cadence, bytes)
+        }
+        if let bytes = held(), runs(own, bytes), !sameTimes(bytes) {
+            deps.logOncePerDay("r5-kept-\(label)", "kept the pre-2.8 plist \(label): the app's "
+                + "schedule does not run at the times that file does")
+            return
+        }
         if let keptBecause {
             // Said only for a plist the retire would take; another is left to the Doctor row.
-            guard let bytes = try? BoundedFile.read(
-                      url, limit: BoundedFile.documentLimit, followSymlinks: false,
-                      inside: deps.agentsDir),
-                  runs(own, bytes) else { return }
+            guard let bytes = held(), runs(own, bytes) else { return }
             deps.logOncePerDay("r5-kept-\(label)", "kept the pre-2.8 plist \(label): "
                 + "\(keptBecause); the next run that finishes all its work tries again")
             return
@@ -313,7 +328,7 @@ enum LegacyResidueCleanup {
         let result = LaunchAgentService.archiveAndRemove(
             labels: [label], includingManaged: true, in: deps.agentsDir,
             archiveDir: deps.archiveDir, bootout: deps.bootout, loadedState: deps.loadedState,
-            accept: { runs(own, $0) })
+            accept: { runs(own, $0) && sameTimes($0) })
         if result.removed == [label] {
             let notify = result.notifyLabels.isEmpty ? ""
                 : "; its --notify webhook was not carried over (redacted in the archive copy)"
@@ -324,6 +339,24 @@ enum LegacyResidueCleanup {
                 + "\(result.causes[label] ?? "it was not removed"); the next run that finishes "
                 + "all its work tries again")
         }
+    }
+
+    /// The schedule time `cadence` fires at every time `plist` does and at no other. A plist with
+    /// no trigger of its own has none to lose; a time that cannot be read reproduces none.
+    /// `RunAtLoad` beside a time is the catch-up releases before 2.8 wrote, which the tick does.
+    static func runsAt(_ cadence: String, _ plist: Data) -> Bool {
+        guard let dict = try? PropertyListSerialization.propertyList(from: plist, format: nil)
+                as? [String: Any],
+              ["StartInterval", "WatchPaths", "QueueDirectories", "KeepAlive", "StartOnMount",
+               "LaunchEvents", "Sockets", "MachServices"].allSatisfy({ dict[$0] == nil })
+        else { return false }
+        guard let timed = dict["StartCalendarInterval"] else {
+            return dict["RunAtLoad"] as? Bool != true
+        }
+        guard let entries = (timed as? [[String: Int]]) ?? (timed as? [String: Int]).map({ [$0] }),
+              let wanted = try? LaunchAgentWriter.calendarIntervals(for: cadence)
+        else { return false }
+        return Set(entries) == Set(wanted)
     }
 
     /// The plist's program, links resolved, is `own`.

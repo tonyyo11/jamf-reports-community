@@ -823,8 +823,13 @@ struct PatchView: View {
         _ raw: String, locale: Locale = .autoupdatingCurrent,
         timeZone: TimeZone = .autoupdatingCurrent
     ) -> String {
-        guard let date = ISO8601Time.parse(raw) else { return raw }
-        return FileDisplay.day(date, locale: locale, timeZone: timeZone)
+        if let date = ISO8601Time.parse(raw) {
+            return FileDisplay.day(date, locale: locale, timeZone: timeZone)
+        }
+        // jamf-cli's patch scan names no zone: the day as written, never shifted.
+        guard let stamp = ISO8601Time.strictText(raw), let date = ISO8601Time.parse(stamp + "Z")
+        else { return raw }
+        return FileDisplay.day(date, locale: locale, timeZone: .gmt)
     }
 
     private func actionColor(for action: String) -> Color {
