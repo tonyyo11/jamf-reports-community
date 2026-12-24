@@ -12,6 +12,9 @@ jr_codesign() { /usr/bin/codesign "$@"; }
 jr_lsof() { exec $jr_lsof_path "$@"; }
 jr_lsof_path=/usr/sbin/lsof
 jr_lsof_limit=30  # seconds without a line before the answer is given up on
+# Every process by its program file's name, whatever it calls itself. No time limit: it reads
+# the kernel's process list and waits on no other process.
+jr_ps() { /bin/ps -axo ucomm=; }
 jr_stage() { /usr/bin/mktemp -d "$1/junco.XXXXXX"; }
 
 # jr_verify_old <bundle> <team id>: intact, signed by Apple's chain for our team, and ours.
@@ -69,19 +72,21 @@ jr_rename_old() {
 }
 
 # jr_remove_old <held app> <old app> <new app> <command link>: an old copy beside the installed
-# app, looked at again for a run that started before it moved. The link goes in before the
-# delete, so an interrupted delete still leaves the scheduled runs a way to the new app.
+# app, looked at again for a run that started before it moved. The link goes in first: without
+# it nothing is deleted, and an interrupted delete still leaves the scheduled runs a way to the
+# new app.
 jr_remove_old() {
   local held=$1 old=$2 new=$3 link=$4
   if ! jr_unused "$held/Contents/MacOS/JamfReports"; then
     jr_put_back "$held" "$old" "$jr_why"
     return 0
   fi
-  # Marked before the links: a run cut short from here on is finished by the next one.
+  jr_repoint "$link" "$old" "$new"
+  # With the old name taken, the runs that still name it have nothing to start: the copy stays.
+  jr_leave_link "$old" "$new" || { jr_log "the old app is kept in ${held}"; return 0; }
+  # Marked for deletion: a delete cut short from here on is finished by the next run.
   local gone=${held:h}/gone
   /bin/mv -h "$held" "$gone" || gone=$held
-  jr_repoint "$link" "$old" "$new"
-  jr_leave_link "$old" "$new"
   if /bin/rm -rfx "$gone"; then
     jr_log "removed the old app at ${old}"
   else
@@ -89,10 +94,12 @@ jr_remove_old() {
   fi
 }
 
-# jr_unused <executable>: true only when lsof says no process has it, else jr_why says why. By
-# the open file, not by name: the scheduled job's arguments do not carry its path. lsof exits 1
-# both for none and for an error, so its output decides. No -b: with it lsof cannot look up a
-# path at all. A call that stops answering is killed and not waited for.
+# jr_unused <executable>: true only when lsof says no process has it and no process runs a
+# program of its name, else jr_why says why. lsof goes by the open file, since the scheduled
+# job's arguments do not carry its path. It exits 1 both for none and for an error, and says
+# nothing of a process it cannot look into, so its output decides and the process table is asked
+# too. No -b: with it lsof cannot look up a path at all. A call that stops answering is killed
+# and not waited for.
 jr_unused() {
   local line text="" code="" pid=""
   local -i fd
@@ -111,13 +118,20 @@ jr_unused() {
   exec {fd}<&-
   # Digits only: `kill -9 -1` would reach every process.
   [[ -n $code || -z $pid || -n ${pid//[0-9]/} ]] || kill -9 $pid 2>/dev/null
-  [[ -z $text && $code == 1 ]] && return 0
+  local names
   if [[ -n $text && -z ${text//[0-9$'\n']/} ]]; then
     jr_why="the old app is running"
   elif [[ -z $code ]]; then
     jr_why="cannot tell whether the old app is running, lsof did not answer"
-  else
+  elif [[ -n $text || $code != 1 ]]; then
     jr_why="cannot tell whether the old app is running, lsof exit ${code}: ${text%%$'\n'*}"
+  elif ! names=$(jr_ps) || [[ -z $names ]]; then
+    jr_why="cannot tell whether the old app is running, ps did not answer"
+  # Matched here, with no child and no temporary file: either could fail and read as "none".
+  elif [[ $'\n'$names$'\n' == *$'\n'"${1:t}"[[:space:]]* ]]; then
+    jr_why="cannot tell whether the old app is running, a program named ${1:t} is running"
+  else
+    return 0
   fi
   return 1
 }
@@ -171,12 +185,13 @@ jr_finish_earlier() {
 }
 
 # jr_leave_link <old app> <new app>: scheduled runs keep the old path until the app is opened
-# once, so leave a link there.
+# once, so leave a link there. False when there is none.
 jr_leave_link() {
   if [[ ! -e $1 && ! -L $1 ]] && /bin/ln -sh "${2:t}" "$1"; then
     jr_log "left a link at $1"
   else
     jr_log "no link left at $1"
+    return 1
   fi
 }
 

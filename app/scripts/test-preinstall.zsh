@@ -9,6 +9,10 @@ source "${HERE}/pkg-scripts/rename-lib.zsh" || exit 1
 # Kept under another name, so the stand-ins below still run the real one.
 functions -c jr_stage jr_stage_real
 functions -c jr_lsof jr_lsof_real 2>/dev/null
+functions -c jr_ps jr_ps_real 2>/dev/null
+# This Mac's own processes must not decide a case: a copy of the app may be running on it.
+jr_ps_stub() { print -rl -- launchd JamfReportsHelper Junco; }
+functions -c jr_ps_stub jr_ps
 
 readonly TEAM=TEAMABCDEF
 failures=0
@@ -213,25 +217,45 @@ beside
 print -r -- '#include <unistd.h>
 int main(void) { sleep(20); return 0; }' \
   | /usr/bin/clang -x c - -o "$old/Contents/MacOS/JamfReports" || exit 1
-(exec -a JamfReports "$old/Contents/MacOS/JamfReports" --tick) &
+(exec -a other-name "$old/Contents/MacOS/JamfReports" --tick) &
 running=$!
 sleep 1
 run
-kill $running
-wait $running 2>/dev/null
 check "a running old app stays" is_app "$old"
 check "a running old app is logged" logged "is running, ${old} left"
+# `lsof` says nothing, with the same status, for a process it cannot look into: the real process
+# table is the second sign, by the program file's name and not the one the process gives itself.
+jr_lsof() { return 1; }
+functions -c jr_ps_real jr_ps 2>/dev/null
+run
+functions -c jr_ps_stub jr_ps
+kill $running
+wait $running 2>/dev/null
+check "a running old app that lsof does not see stays" is_app "$old"
+check "a running old app that lsof does not see is logged" \
+  logged "a program named JamfReports is running, ${old} left"
+functions -c jr_lsof_real jr_lsof
 
 # The link goes in while the copy is still there, so a delete cut short leaves the runs a way in.
 beside
 functions -c jr_leave_link jr_leave_link_real
 jr_leave_link() {
-  find "$root/holding" -path '*/junco.*/gone' > "$root/held-at-link"
+  find "$root/holding" -path '*/junco.*/app' > "$root/held-at-link"
   jr_leave_link_real "$@"
 }
 run
 functions -c jr_leave_link_real jr_leave_link
 check "the link is made before the delete" test -s "$root/held-at-link"
+
+# No link, no delete: the old name is taken once the app has left it.
+beside
+jr_leave_link() { mkdir "$old"; jr_leave_link_real "$@"; }
+run
+functions -c jr_leave_link_real jr_leave_link
+check "no link: the old app is kept" held_app
+check "no link is logged" logged "the old app is kept in ${root}/holding/"
+run
+check "no link: a later run does not delete it" held_app
 
 # A run that starts between the two looks: the second one, at the held app, puts it back.
 beside
@@ -253,6 +277,25 @@ jr_lsof() { print -u2 "lsof: status error"; return 1; }
 cannot_tell "lsof failing" "cannot tell .* lsof exit 1: lsof: status error"
 jr_lsof() { return 127; }
 cannot_tell "lsof missing" "cannot tell .* lsof exit 127"
+jr_lsof() { return 1; }
+jr_ps() { print -r -- launchd; return 1; }
+cannot_tell "ps failing" "cannot tell .* ps did not answer"
+# The match needs no file: a temporary folder it cannot write to must not read as "none".
+jr_ps() { print -rl -- launchd JamfReports; }
+tmp_prefix=$TMPPREFIX
+TMPPREFIX=/nonexistent/x
+cannot_tell "no temporary file for the match" "a program named JamfReports is running"
+TMPPREFIX=$tmp_prefix
+jr_ps() { :; }
+cannot_tell "ps saying nothing" "cannot tell .* ps did not answer"
+# A run `lsof` does not see that starts during the move: the second look puts the app back.
+beside
+jr_ps() { [[ -e "$root/asked" ]] && print JamfReports || print launchd; : > "$root/asked"; }
+run
+check "an unseen run that starts during the move: the app is back" is_app "$old"
+check "an unseen run that starts during the move is logged" \
+  logged "a program named JamfReports is running, moved back"
+functions -c jr_ps_stub jr_ps
 jr_lsof_limit=1
 jr_lsof() { exec /bin/sleep 4; }
 began=$SECONDS
