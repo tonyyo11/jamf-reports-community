@@ -371,9 +371,11 @@ needs confirming on this Mac" and its Review button opens Config Doctor, so repo
 and data folders), and nothing else. If the app gains a pinned key in an update, a Mac that
 pinned before the update pins the new key the first time it sees it (the product included, as it is then).
 
-To accept a change, open Audit, then the Config tab (Config Doctor), read the "Shared config
-changed since this Mac pinned it" row, which lists each key with its pinned and current value,
-and click Confirm. Confirm re-pins only the values shown, and only while the file still holds
+To accept a change, open Audit, then the Config tab (Config Doctor), read the row of held
+settings. It is titled "Shared config changed since this Mac pinned it" where a key did change,
+and "Shared settings that this Mac has not confirmed" where keys wait only because this Mac has
+no confirmed value for them. It lists each key with its current value and the pinned one, or why
+there is none. Click Confirm. Confirm re-pins only the values shown, and only while the file still holds
 them. Saving the output folders in the Config screen, or the notification settings, on that Mac
 also confirms a key, but only one that save actually changed. A local workspace is never pinned.
 

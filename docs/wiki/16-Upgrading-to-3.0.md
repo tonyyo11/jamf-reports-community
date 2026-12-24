@@ -21,18 +21,26 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   `Junco.app` is already there, or when the old copy fails the signature check, as a damaged
   copy or one you built yourself does; the installer log says why, on a line beginning
   `junco-rename:`. After installing by dragging from the disk
-  image, the old copy stays: the **Automation** screen names it and can move it to the Trash.
-  If you use `jamf-reports` in Terminal, install the command-line tool again in **Settings**
-  after that. While an old copy is still there, scheduled runs go on starting it, not the new
-  app. If you remove it in Finder, open `Junco.app` once afterwards.
-- **What was tested.** The package upgrade from 2.12.0 was run on macOS 26 with a development
+  image, the old copy stays, and scheduled runs can still come from it until it is removed. The
+  **Automation** screen names it and says so, with **Manage automation** on or off.
+  **Move to Trash** there removes a copy you dragged in and makes the background item again from
+  the new app. The app cannot move a copy that a package installed, such as 2.12.0's (refused in
+  a test run on macOS 26, for an administrator account too): an administrator removes
+  `/Applications/JamfReports.app`, for example with the management tool that installed it, and
+  then you open `Junco.app` once. If you use `jamf-reports` in Terminal, install the
+  command-line tool again in **Settings** after the old copy is gone.
+- **Remove an older copy soon.** Runs from a 2.12 copy use the same workspace and can change
+  what 3.0 shows. 2.12 does not know the settings 3.0 added, so its figures can include
+  unmanaged Macs that you leave out. The daily summaries it writes lack what 3.0 added, and it
+  can drop what 3.0 recorded about a split device scan or a backup's second try.
+- **What was tested.** The package upgrade from 2.12.0 was run on macOS 26 and 15 with a debug
   build of the 3.0 package, not the signed release. The new app was complete and passed the
   signature check, the package receipt listed only it, the old name was a link to it and the
   Terminal command pointed at it.
 - **Stop installing 2.12.0.** Installing the 2.12.0 package on a Mac that has 3.0 is not
-  refused. In a test on macOS 26, installing it over a fresh 3.0 install left both apps, and
-  the package receipt then said 2.12.0. Before or with the 3.0 deployment, retire or re-scope
-  whatever still installs 2.12.0, such as a Jamf Pro policy or patch title.
+  refused. It brings the old app back beside `Junco.app`, the package receipt then says 2.12.0,
+  and installing 3.0 again does not remove the old app. Before or with the 3.0 deployment,
+  retire or re-scope whatever still installs 2.12.0, such as a Jamf Pro policy or patch title.
 - **Check that `config.yaml` is a real file.** A `config.yaml` that is a symbolic link, or a
   file with a second hard link, is no longer read. Replace the link with a copy of the file.
 - **Check that `config.yaml` loads.** A file that cannot be read now stops the run with the
@@ -355,6 +363,13 @@ unfinished folder takes none of those places. On shared storage it deletes only 
 Mac made. Backups
 can contain secrets, so protect the folder. With jamf-cli 1.40.0 or later, a Jamf Pro backup also
 holds the action log, with names. A workspace with only Jamf Protect has no backup in this version.
+
+**Backup labels and rows.** **New Backup** now refuses a label that begins with `scheduled-`
+(in lower case): the clean-up of old scheduled backups goes by that start. A backup already
+saved with such a label, in 2.12 for example, still counts as a scheduled one, so the clean-up
+can delete it once it is past the newest 10; move it out of `backups/` if you want to keep it. A
+backup that is dated more than a day ahead, was not finished or has a record file that does not
+read says so under its name, is listed after the others and is never the latest one.
 
 **Backups that stop.** **Needs attention** lists a scheduled Jamf Pro backup when the newest one
 kept is older than two of the schedule's intervals (14 days for weekly, 2 for daily), or when
