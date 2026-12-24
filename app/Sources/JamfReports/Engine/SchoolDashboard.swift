@@ -133,8 +133,8 @@ struct SchoolDashboard: Sendable {
         let off = collectSkip.contains(ReportEngine.schoolDeviceDetailKind)
         guard let health = SchoolDeviceHealth(
             SchoolFleetService.load(dataDir: dataDir), scanTurnedOff: off),
-              // An unread figure or scan is written as such: the skip says nothing was cached.
-              !health.items.isEmpty || health.detail.state == .unreadable else {
+              // A scan, or an unread figure or scan, is written: the skip says nothing was cached.
+              !health.items.isEmpty || [.unreadable, .scanned].contains(health.detail.state) else {
             throw SchoolDashboardError.noCachedData(names: [SchoolFleetService.depDevicesKind])
         }
         let ws = workbook.addSheet("Device Health")

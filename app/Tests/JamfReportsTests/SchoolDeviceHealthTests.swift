@@ -316,6 +316,22 @@ final class SchoolDeviceHealthWorkbookTests: XCTestCase {
         func listsTheSerial(_ text: String) throws -> Bool {
             let dir = try tempDir()
             let folder = dir.appendingPathComponent("school-devices", isDirectory: true)
+    /// A collected scan with no figure beside it is cached data: the skip line would say none is.
+    func test_tabIsWrittenForAScanWithNoFigure() throws {
+        let dir = try tempDir()
+        try SchoolRows.write(
+            [SchoolRows.row("school-devices", 1, ["udid": "SCHOOL-UDID-001"])],
+            kind: "school-devices", into: dir)
+        try SchoolRows.write(
+            [["udid": "SCHOOL-UDID-001"]], kind: SchoolFleetService.deviceDetailKind, into: dir)
+        let book = Workbook()
+        try dash(dir, book).writeSchoolDeviceHealth()
+        let cells = try XCTUnwrap(book.sheet(named: "Device Health")).dedupedCells.compactMap {
+            if case let .string(text) = $0.value { return text } else { return nil }
+        }
+        XCTAssertTrue(cells.contains { $0.hasPrefix("Devices scanned") }, "\(cells)")
+    }
+
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try Data(text.utf8)
                 .write(to: folder.appendingPathComponent("school-devices_20261019T080000.json"))
