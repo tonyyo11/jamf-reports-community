@@ -68,7 +68,7 @@ the excluded-profiles list), the Automation screen carries three operational sec
 
 - **Automation Health** — a dead-man switch. It lists any managed or hand-built schedule
   that is **overdue** (should have fired and produced nothing) or **failing** (its last
-  run reported failure, or it cannot run at all, as one whose time the app cannot read), or reports
+  run reported failure, or it cannot run, at all or on its schedule, as one whose time the app cannot read), or reports
   "All scheduled runs on time." If the background item
   itself is turned off, this collapses to one **Background item disabled** issue instead —
   see [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust) for the exact rules.

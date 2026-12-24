@@ -352,7 +352,7 @@ up. A workspace added after that schedule last started, with no backup yet, wait
 run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed. A
 schedule that picks its workspaces with a group filter is not checked.
 
-**A schedule time the app cannot read.** Such a schedule never runs. When backup schedules cover a
+**A schedule time the app cannot read.** Such a schedule never runs on its schedule. When backup schedules cover a
 workspace and none of them has a time the app can read, **Needs attention** says so, and with a
 `notify` webhook one "Backup schedule not running" card is posted. Delete the schedule and add
 it again.
@@ -379,8 +379,9 @@ Mac's date and move the folder yourself.
 
 **Schedules the app cannot read.** A schedule whose time the app cannot read, such as one imported
 from before 2.8 or edited by hand, is now reported as failing. The strip at the top of every
-screen names it. The Overview's collecting line, and the Automation screen with **Manage
-automation** on, say that it will not run on schedule. Delete it and add it again. Such a
+screen names it. The Overview's collecting line, and the **Automation** screen with
+**Manage automation** on or off, say that it will not run on schedule. **Run now** still runs it.
+Delete it and add it again. Such a
 schedule, or one that is switched off, no longer ticks **Set up a schedule** on the Overview. A
 schedule that has not run yet shows no status.
 
