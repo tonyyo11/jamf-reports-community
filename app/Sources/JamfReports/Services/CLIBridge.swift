@@ -1045,9 +1045,10 @@ try await ReportEngine.schoolGenerateReport(
     /// run, when the workbook lacks sheets, and a sentence for each source the HTML beside it
     /// could not read.
     func workbookPartialMessage(sheets: String) -> String {
-        let unread = unreadBesideWorkbook.map(\.sentence)
-        guard !unread.isEmpty else { return sheets }
-        return ((workbookLacksSheets ? [sheets + "."] : []) + unread).joined(separator: " ")
+        guard !unreadBesideWorkbook.isEmpty else { return sheets }
+        let sources = unreadBesideWorkbook.map(\.sentence).joined(separator: " ")
+        // One format, so each language ends the first sentence its own way.
+        return workbookLacksSheets ? L("\(sheets). \(sources)") : sources
     }
 
     /// The failure line of a workbook run a screen started: the collect's own reason when the
