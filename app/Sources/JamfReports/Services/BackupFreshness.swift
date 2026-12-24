@@ -78,7 +78,8 @@ enum BackupFreshness {
         case healthy(newestKept: Date)
         /// None is kept and a run started less than `noneKeptGrace` ago: too early to say.
         case tooEarly
-        /// `newestKept` is nil when none is kept, or when the schedule's time cannot be read.
+        /// `newestKept` is nil when none is kept, or when the schedule's time or the backups
+        /// folder cannot be read.
         case stale(item: AttentionItem, newestKept: Date?)
 
         var item: AttentionItem? {
@@ -140,15 +141,32 @@ enum BackupFreshness {
         let named = BackupMaintenance.backupSchedules(
             covering: profile,
             in: schedules ?? WorkspaceStore.loadScheduleList(baseProfile: profile).schedules)
-        guard !named.isEmpty, !logins.notJamfPro.contains(profile),
-              let kept = BackupMaintenance.keptJamfProBackupDates(
-                profile: profile, now: now)
-        else { return .nothing }
+        guard !named.isEmpty, !logins.notJamfPro.contains(profile) else { return .nothing }
+        let folder = BackupMaintenance.backupsFolder(for: profile)
+        var kept: [Date] = []
+        switch folder {
+        case .away: return .nothing
+        case .notMade, .unusable: break
+        case .usable(let root):
+            // Gone since that look: not "none kept". The next look says what it is.
+            guard let listed = BackupMaintenance.keptJamfProBackups(in: root, now: now)
+            else { return .nothing }
+            kept = listed.map(\.made)
+        }
         // A workspace whose config.yaml is gone is left out of that run too, but the backups kept
         // show that it was in it.
         let inMultiRuns = logins.inMultiRuns.contains(profile)
             || (!kept.isEmpty && !ProfileService.hasWorkspace(profile))
         let covering = named.filter { !$0.isMulti || inMultiRuns }
+        if folder == .unusable {
+            guard !covering.isEmpty, expectsJamfProBackup(profile: profile),
+                  ProBackup.currentSkipKind(profile: profile) != .declined else { return .nothing }
+            let item = AttentionItem(
+                code: .backupsFolderUnread, message: folderUnreadMessage(profile: profile),
+                firstSeen: now, lastSeen: now, count: 1, profile: profile, runLog: nil,
+                dismissKey: AttentionDismissals.key(of: ["backups"]))
+            return .stale(item: item, newestKept: nil)
+        }
         let times = covering.map { try? LaunchAgentWriter.calendarIntervals(for: $0.schedule) }
         let everyDays = times.compactMap { $0.flatMap(longestGapDays) }.min()
         guard !covering.isEmpty else { return .nothing }
@@ -201,6 +219,15 @@ enum BackupFreshness {
         do { config = try routingConfig(profile: profile) } catch { return false }
         let environment = EnvironmentProfiles.resolve(config: config, workspace: profile)
         return environment.jamfPro != nil && environment.refusal(workspace: profile) == nil
+    }
+
+    static func folderUnreadMessage(profile: String) -> String {
+        AttentionItem.message(naming: ConfigSchema.displayText(profile)) { name in
+            L("""
+                Backups of \(name) cannot be kept or checked: the backups folder is a link or \
+                cannot be read. Make it a folder this Mac can open.
+                """)
+        }
     }
 
     static func timeUnreadMessage(profile: String, oldFile: Bool) -> String {

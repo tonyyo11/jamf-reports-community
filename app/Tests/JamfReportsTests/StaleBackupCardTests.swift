@@ -150,9 +150,8 @@ final class StaleBackupCardTests: XCTestCase {
     /// ends nothing, so a folder that comes and goes sends no new card.
     func testATimeThatReadsAgainEndsTheUnreadableSpellAndAFailedCheckDoesNot() async throws {
         let login = JamfCLIProfile(name: workspaceName, url: "", schedules: 1, status: .ok)
-        let backups = root.appendingPathComponent("Jamf-Reports/\(workspaceName)/backups")
-        try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true)
-        addTeardownBlock { chmod(backups.path, 0o700) }
+        let folder = root.appendingPathComponent("Jamf-Reports/\(workspaceName)")
+        let parked = root.appendingPathComponent("parked")
         func look(_ time: String, _ days: Double) -> BackupFreshness.Look {
             BackupFreshness.check(
                 profile: workspaceName, logins: .init([login]),
@@ -167,9 +166,11 @@ final class StaleBackupCardTests: XCTestCase {
 
         await wake(0, sees: look(unread, 0))
         XCTAssertEqual(WebhookCapture.posted.count, 1)
-        chmod(backups.path, 0o000)
-        await wake(1, sees: look(unread, 1))
-        chmod(backups.path, 0o700)
+        try FileManager.default.moveItem(at: folder, to: parked)
+        let unseen = look(unread, 1)
+        try FileManager.default.moveItem(at: parked, to: folder)
+        if case .nothing = unseen {} else { XCTFail("\(unseen)") }
+        await wake(1, sees: unseen)
         await wake(2, sees: look(unread, 2))
         XCTAssertEqual(WebhookCapture.posted.count, 1, "a day it could not look sends no new card")
 
@@ -202,6 +203,45 @@ final class StaleBackupCardTests: XCTestCase {
         let sent = WebhookCapture.posted.count
         await wake(2, sees: .stale(item: item, newestKept: nil))
         XCTAssertEqual(WebhookCapture.posted.count, sent + 1)
+    }
+
+    /// A backups folder that cannot be used has a card of its own too, one until it is put right.
+    /// Another thing that keeps backups from being made is another card.
+    func testABackupsFolderThatCannotBeUsedSendsOneCardOfItsOwn() async throws {
+        func look(_ code: AttentionCode) -> BackupFreshness.Look {
+            .stale(
+                item: AttentionItem(
+                    code: code, message: "said", firstSeen: start, lastSeen: start, count: 1,
+                    profile: workspaceName), newestKept: nil)
+        }
+        WebhookCapture.respond(with: 500)
+        await wake(-1, sees: look(.backupsFolderUnread))
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        WebhookCapture.start()
+        for days in [0.0, 1, 2] { await wake(days, sees: look(.backupsFolderUnread)) }
+        XCTAssertEqual(WebhookCapture.posted.count, 1, "one that did not go is tried again")
+        let card = try XCTUnwrap(WebhookCapture.posted.first)
+        XCTAssertTrue(card.contains("Backups folder cannot be read"), card)
+        XCTAssertTrue(card.contains("Backups folder unreadable"), card)
+        XCTAssertFalse(card.contains("No recent backup"), card)
+        await wake(3, sees: look(.backupTimeUnread))
+        await wake(4, sees: look(.backupTimeUnread))
+        XCTAssertEqual(WebhookCapture.posted.count, 2)
+        await wake(5, sees: look(.backupStale))
+        XCTAssertEqual(WebhookCapture.posted.count, 3, "put right, and nothing is kept")
+        await wake(6, sees: look(.backupsFolderUnread))
+        await wake(7, sees: look(.backupStale))
+        XCTAssertEqual(WebhookCapture.posted.count, 4, "the same missing backup, said already")
+        for (days, sees) in [(8.0, look(.backupsFolderUnread)), (9, .healthy(newestKept: start)),
+                             (10, look(.backupsFolderUnread)), (11, .readable),
+                             (12, look(.backupsFolderUnread))] { await wake(days, sees: sees) }
+        XCTAssertEqual(WebhookCapture.posted.count, 7, "put right in between, so said again")
+        await wake(13, sees: .nothing)
+        await wake(14, sees: look(.backupsFolderUnread))
+        XCTAssertEqual(WebhookCapture.posted.count, 7, "a day it could not tell ends nothing")
+        for (days, code) in [(15.0, AttentionCode.backupTimeUnread), (16, .backupsFolderUnread),
+                             (17, .backupTimeUnread)] { await wake(days, sees: look(code)) }
+        XCTAssertEqual(WebhookCapture.posted.count, 9, "the time was unread all along")
     }
 
     private func wake(_ days: Double, sees look: BackupFreshness.Look) async {
@@ -366,9 +406,21 @@ final class StaleBackupCardTests: XCTestCase {
     }
 
     func testTheMarkReadsBackAsWritten() {
-        for sent in [nil, StaleBackupMark.timeUnread, 0, 1_800_000_000] {
-            let mark = StaleBackupMark(lookedOn: "2026-12-23", sentFor: sent)
-            XCTAssertEqual(StaleBackupMark(text: mark.text), mark)
+        for sent in [nil, 0, 1_800_000_000] {
+            for standing: Set<StaleBackupMark.Standing> in [
+                [], [.timeUnread], [.folderUnread], [.timeUnread, .folderUnread],
+            ] {
+                let mark = StaleBackupMark(
+                    lookedOn: "2026-12-23", sentFor: sent, standing: standing)
+                XCTAssertEqual(StaleBackupMark(text: mark.text), mark)
+            }
+        }
+        XCTAssertEqual(
+            StaleBackupMark(text: "2026-12-23 5"),
+            StaleBackupMark(lookedOn: "2026-12-23", sentFor: 5), "as an earlier build wrote it")
+        for bad in ["", "2026-12-23", "today 5", "2026-12-23 soon", "2026-12-23 5 other",
+                    "2026-12-23 5 ", "2026-12-23 - time other"] {
+            XCTAssertNil(StaleBackupMark(text: bad), bad)
         }
     }
 

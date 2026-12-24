@@ -21,6 +21,7 @@ enum AttentionCode: String, Codable, Sendable, CaseIterable {
     case sharedConfigPinUnreadable
     case backupStale
     case backupTimeUnread
+    case backupsFolderUnread
     case environmentCannotRun
 
     /// The screen where the fix, or the run that saw it, is.
@@ -31,7 +32,8 @@ enum AttentionCode: String, Codable, Sendable, CaseIterable {
     var destination: Destination {
         switch self {
         case .webhookRejected, .jamfCLIProfileMissing, .backupTimeUnread: .automation
-        case .protectBackupSkipped, .protectBackupPartial, .proBackupChoiceNeeded, .backupStale:
+        case .protectBackupSkipped, .protectBackupPartial, .proBackupChoiceNeeded, .backupStale,
+             .backupsFolderUnread:
             .backups
         case .schoolZeroDevices, .eaSnapshotUnreadable, .fleetDriftLargeChange,
              .lostModeStripFailed, .siteLimitedLogin, .snapshotTooLarge, .snapshotNotRead,
@@ -193,7 +195,9 @@ enum AttentionDismissals {
     }
 
     /// The items worked out at each refresh, which no run logs and no status file holds.
-    static let workedOut: [AttentionCode] = [.environmentCannotRun, .backupTimeUnread, .backupStale]
+    static let workedOut: [AttentionCode] = [
+        .environmentCannotRun, .backupTimeUnread, .backupsFolderUnread, .backupStale,
+    ]
 
     /// Forgets the dismissal of every such item that `open`, all there are for `profiles`, no
     /// longer holds: when it comes back, it is a new one.
