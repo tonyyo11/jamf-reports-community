@@ -287,7 +287,7 @@ struct SchedulesView: View {
         return HStack(spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    Kicker(text: L("JAMF-CLI PROFILE")).padding(.trailing, 4)
+                    Kicker(text: L("JAMF-CLI PROFILE"), isHeading: false).padding(.trailing, 4)
                     Button {
                         profileFilter = "All"
                     } label: {
@@ -377,7 +377,7 @@ struct SchedulesView: View {
                 .frame(width: 56, height: 56)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Kicker(text: L("Next up"), tone: .gold)
+                    Kicker(text: L("Next up"), tone: .gold, isHeading: false)
                     Text(next?.name ?? Self.noNextUpText(
                         handBuiltUnreadable: workspace.handBuiltUnreadable != nil))
                         .font(.title3.weight(.semibold))
@@ -390,7 +390,9 @@ struct SchedulesView: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 4) {
-                    Kicker(text: nextDate == nil ? L("Awaiting schedule") : L("Runs in"), tone: .gold)
+                    Kicker(
+                        text: nextDate == nil ? L("Awaiting schedule") : L("Runs in"),
+                        tone: .gold, isHeading: false)
                     Text(Self.countdownString(now: now, next: nextDate))
                         .font(Theme.Fonts.mono(28, weight: .bold))
                         .foregroundStyle(Theme.Colors.goldBright)
@@ -1103,7 +1105,9 @@ private struct NewScheduleSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     formRow(label: L("Name")) {
                         VStack(alignment: .leading, spacing: 4) {
-                            PNPTextField(value: $form.name, placeholder: L("e.g. Daily Snapshot Collection"))
+                            PNPTextField(
+                                value: $form.name, label: L("Name"),
+                                placeholder: L("e.g. Daily Snapshot Collection"))
                                 .focused($nameFieldFocused)
                                 .onChange(of: nameFieldFocused) { _, focused in
                                     if !focused { nameWasTouched = true }

@@ -956,7 +956,7 @@ struct GenerateSheet: View {
 
     private var profileRow: some View {
         HStack(spacing: 6) {
-            Kicker(text: L("Profile"))
+            Kicker(text: L("Profile"), isHeading: false)
             Text(profile)
                 .font(Theme.Fonts.mono(12))
                 .foregroundStyle(Theme.Colors.goldBright)
@@ -1078,10 +1078,7 @@ struct GenerateSheet: View {
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .help("Full hash: \(hash)")
             Button {
-                #if canImport(AppKit)
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(hash, forType: .string)
-                #endif
+                SystemActions.copyToClipboard(hash)
             } label: {
                 Image(systemName: "doc.on.doc")
                     .font(.caption)

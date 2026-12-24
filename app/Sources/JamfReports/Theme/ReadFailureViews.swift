@@ -10,7 +10,8 @@ struct PartialReadBanner: View {
     var body: some View {
         InlineBanner(
             icon: "exclamationmark.triangle.fill", tone: .warn,
-            action: InlineBannerAction(label: L("Retry"), icon: "arrow.clockwise") { retry() }
+            action: InlineBannerAction(label: L("Retry"), icon: "arrow.clockwise") { retry() },
+            announcement: text
         ) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(text)

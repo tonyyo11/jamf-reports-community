@@ -19,11 +19,11 @@ struct ProvenanceBadge: View {
             Text(label)
                 .font(.caption)
         }
-        .foregroundStyle(degradedNote == nil ? Theme.Colors.fgMuted : Theme.Colors.warn)
+        .foregroundStyle(degradedNote == nil ? Theme.Colors.fg2 : Theme.Colors.warn)
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .background(Capsule().fill(Color.white.opacity(0.06)))
-        .help(helpText)
+        .detailPopover(helpText)
         .accessibilityLabel(label)
     }
 
@@ -62,6 +62,37 @@ struct ProvenanceBadge: View {
             text += L("\nDigest inputs — \(detail).")
         }
         return text
+    }
+}
+
+extension View {
+    /// `detail` as a tooltip that a keyboard and VoiceOver can also open (WCAG 2.1.1). Nil or
+    /// empty leaves the view as it was.
+    func detailPopover(_ detail: String?) -> some View {
+        modifier(DetailPopover(detail: detail))
+    }
+}
+
+private struct DetailPopover: ViewModifier {
+    let detail: String?
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        if let detail, !detail.isEmpty {
+            Button { shown.toggle() } label: { content.multilineTextAlignment(.leading) }
+                .buttonStyle(.plain)
+                .help(detail)
+                .popover(isPresented: $shown, arrowEdge: .bottom) {
+                    Text(verbatim: detail)
+                        .font(.callout)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: 280, alignment: .leading)
+                        .padding(10)
+                }
+        } else {
+            content
+        }
     }
 }
 

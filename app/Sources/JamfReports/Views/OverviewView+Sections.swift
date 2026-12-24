@@ -175,6 +175,8 @@ extension OverviewView {
     ) -> some View {
         let total = computers + (mobile ?? 0)
         let caption = ScoreCardFigures.devicesCaption(computers: computers, mobile: mobile)
+        let platforms = DevicePlatformBreakdown
+            .build(computers: computers, mobile: mobile, formFactors: formFactors)
 
         return StatTile(
             label: L("Devices"),
@@ -185,9 +187,8 @@ extension OverviewView {
             action: Self.devicesTileQuery(opensDeviceList: workspace.opensDeviceList)
                 .map { query in { query.open() } },
             actionHint: L("Opens Devices, every device in the latest inventory"),
-            footer: DevicePlatformBreakdown
-                .build(computers: computers, mobile: mobile, formFactors: formFactors)
-                .map { AnyView(DevicePlatformBar(breakdown: $0)) }
+            footer: platforms.map { AnyView(DevicePlatformBar(breakdown: $0)) },
+            footerLabel: platforms.map { L("Devices by platform: \($0.spokenText)") }
         )
         .lineLimit(1)
         .truncationMode(.tail)

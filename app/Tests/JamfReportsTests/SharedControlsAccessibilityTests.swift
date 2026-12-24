@@ -1,0 +1,94 @@
+import SwiftUI
+import XCTest
+@testable import JamfReports
+
+/// The shared controls as VoiceOver meets them (WCAG 2.2 AA): names, roles and states.
+@MainActor
+final class SharedControlsAccessibilityTests: XCTestCase {
+
+    private func nodes(
+        of view: some View, showing expected: String
+    ) async throws -> [AccessibilityTree.Node] {
+        try await AccessibilityTree.nodes(of: view) {
+            $0.contains { $0.texts.contains { $0.contains(expected) } }
+        }
+    }
+
+    func testASwitchIsSpokenAsASwitch() async throws {
+        let found = try await nodes(
+            of: PNPToggle(isOn: .constant(true), label: "Trend lines"), showing: "Trend lines")
+        let node = try XCTUnwrap(found.first { $0.label == "Trend lines" }, "\(found)")
+        XCTAssertTrue(
+            node.role == "AXCheckBox" || node.subrole == "AXSwitch", "\(found)")
+    }
+
+    func testATileSpeaksItsFooterAndAMissingValue() async throws {
+        let tile = StatTile(
+            label: "Devices", value: TableCellText.dash,
+            footer: AnyView(Text("bar")), footerLabel: "Devices by platform: Macs 3")
+        let wanted = "Devices: Not available, Devices by platform: Macs 3"
+        let found = try await nodes(of: tile, showing: wanted)
+        XCTAssertTrue(found.contains { $0.label == wanted }, "\(found)")
+    }
+
+    func testEachCopyButtonOfAnEmptyStateNamesItsCommand() async throws {
+        let view = EmptyStateView(
+            title: "Nothing yet", message: "Collect first.",
+            commands: ["jamf-reports collect --profile a", "jamf-reports collect --profile b"])
+        let found = try await nodes(of: view, showing: "Nothing yet")
+        let buttons = found.filter { $0.label == "Copy the command" }
+        XCTAssertEqual(
+            buttons.map(\.value),
+            ["jamf-reports collect --profile a", "jamf-reports collect --profile b"], "\(found)")
+        // The title is its own element, so the heading rotor can reach it.
+        XCTAssertTrue(found.contains { $0.texts == ["Nothing yet"] }, "\(found)")
+    }
+
+    func testAFieldIsNamedByItsVisibleLabel() async throws {
+        let field = PNPTextField(
+            value: .constant(""), label: "Jamf Pro URL", placeholder: "https://example.test")
+        let found = try await nodes(of: field, showing: "Jamf Pro URL")
+        XCTAssertTrue(found.contains { $0.label == "Jamf Pro URL" }, "\(found)")
+    }
+
+    func testASecretFieldIsNamedByItsLabelAndSaysItHoldsASecret() async throws {
+        let field = SecureSecretField(
+            label: "API Key", placeholder: "School API key", holdsSecret: true,
+            onFinalize: { _ in })
+        let found = try await nodes(of: field, showing: "API Key")
+        let node = try XCTUnwrap(found.first { $0.label == "API Key" }, "\(found)")
+        XCTAssertEqual(node.placeholder, "Secret entered", "\(found)")
+    }
+
+    func testAStaleChipSaysSoAndOpensItsDetail() async throws {
+        let row = FreshnessChipRow(
+            sourceDates: ["computers": Date(timeIntervalSinceNow: -40 * 86_400)])
+        let found = try await nodes(of: row, showing: "computers")
+        let chip = try XCTUnwrap(found.first { $0.label.hasPrefix("computers,") }, "\(found)")
+        XCTAssertTrue(chip.label.contains("Stale"), chip.label)
+        XCTAssertEqual(chip.role, "AXButton", "\(found)")
+    }
+
+    func testTheProvenanceBadgeOpensItsDetail() async throws {
+        let badge = ProvenanceBadge(asOf: nil)
+        let found = try await nodes(of: badge, showing: badge.label)
+        XCTAssertTrue(
+            found.contains { $0.label == badge.label && $0.role == "AXButton" }, "\(found)")
+    }
+
+    func testTheJamfCLIChipIsAButton() async throws {
+        let chip = CLIStatusChip().environment(WorkspaceStore(demoMode: true))
+        let found = try await nodes(of: chip, showing: "jamf-cli")
+        XCTAssertTrue(
+            found.contains { $0.label.contains("jamf-cli") && $0.role == "AXButton" }, "\(found)")
+    }
+
+    func testASectionTagIsNotAHeading() async throws {
+        let header = SectionHeader(title: "Devices", trailingTag: "newest first")
+        let found = try await nodes(of: header, showing: "newest first")
+        let headings = found.filter { $0.role == "AXHeading" }.flatMap(\.texts)
+        XCTAssertTrue(headings.contains("Devices"), "\(found)")
+        XCTAssertFalse(headings.contains { $0.localizedCaseInsensitiveContains("newest") },
+                       "\(found)")
+    }
+}

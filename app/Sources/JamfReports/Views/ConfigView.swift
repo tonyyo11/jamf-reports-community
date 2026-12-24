@@ -606,11 +606,11 @@ private struct AgentsTab: View {
             $ws.configState.securityAgents, index,
             default: ConfigSecurityAgent(name: "", column: "", connectedValue: ""))
         return HStack(spacing: 8) {
-            PNPTextField(value: agent.name)
+            PNPTextField(value: agent.name, label: L("Agent Name"))
                 .frame(maxWidth: .infinity, alignment: .leading)
-            PNPTextField(value: agent.column, mono: true)
+            PNPTextField(value: agent.column, label: L("EA Column"), mono: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            PNPTextField(value: agent.connectedValue, mono: true)
+            PNPTextField(value: agent.connectedValue, label: L("Connected Value"), mono: true)
                 .frame(width: 140, alignment: .leading)
             Menu {
                 Button(role: .destructive) { workspace.removeSecurityAgent(at: index) } label: {
@@ -707,11 +707,11 @@ private struct EACardEdit: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 8) {
                     FieldLabel(label: L("Sheet name"))
-                    PNPTextField(value: ea.name)
+                    PNPTextField(value: ea.name, label: L("Sheet name"))
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     FieldLabel(label: L("EA Column"))
-                    PNPTextField(value: ea.column, mono: true)
+                    PNPTextField(value: ea.column, label: L("EA Column"), mono: true)
                         .help(ea.column.wrappedValue)
                 }
                 .layoutPriority(1)
@@ -753,7 +753,7 @@ private struct EACardEdit: View {
                         PNPTextField(value: Binding(
                             get: { ea.wrappedValue.currentVersions.joined(separator: ", ") },
                             set: { ea.wrappedValue.currentVersions = $0.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
-                        ), mono: true)
+                        ), label: L("Current versions"), mono: true)
                     }
                 }
             }
@@ -770,7 +770,7 @@ private struct EACardEdit: View {
         VStack(alignment: .leading, spacing: 4) {
             FieldLabel(label: label)
             HStack(spacing: 8) {
-                PNPTextField(value: value, mono: true).frame(width: 80)
+                PNPTextField(value: value, label: label, mono: true).frame(width: 80)
                 if let unit {
                     Text(unit).font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
                 }
@@ -867,11 +867,16 @@ private struct ThresholdsTab: View {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: L("Compliance Baseline")).padding(.bottom, 2)
                         FieldLabel(label: L("Baseline label"))
-                        PNPTextField(value: $ws.configState.baselineLabel)
+                        PNPTextField(
+                            value: $ws.configState.baselineLabel, label: L("Baseline label"))
                         FieldLabel(label: L("Failures count column"))
-                        PNPTextField(value: $ws.configState.failuresCountColumn, mono: true)
+                        PNPTextField(
+                            value: $ws.configState.failuresCountColumn,
+                            label: L("Failures count column"), mono: true)
                         FieldLabel(label: L("Failed-list column"))
-                        PNPTextField(value: $ws.configState.failuresListColumn, mono: true)
+                        PNPTextField(
+                            value: $ws.configState.failuresListColumn,
+                            label: L("Failed-list column"), mono: true)
                         Divider().background(Theme.Hairline.standard).padding(.top, 6)
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
@@ -908,7 +913,7 @@ private struct ThresholdsTab: View {
         VStack(alignment: .leading, spacing: 4) {
             FieldLabel(label: label, trailing: key)
             HStack(spacing: 8) {
-                PNPTextField(value: value, mono: true).frame(width: 100)
+                PNPTextField(value: value, label: label, mono: true).frame(width: 100)
                 Text(unit).font(.footnote).foregroundStyle(Theme.Text.tertiary(contrast))
             }
             FieldHelp(text: help)
@@ -955,7 +960,7 @@ private struct PlatformTab: View {
                         let benchmark = safeElementBinding(
                             $ws.configState.complianceBenchmarks, i, default: "")
                         HStack(spacing: 8) {
-                            PNPTextField(value: benchmark)
+                            PNPTextField(value: benchmark, label: L("Compliance benchmarks"))
                             Button(role: .destructive) { ws.removeComplianceBenchmark(at: i) } label: {
                                 Image(systemName: "minus.circle.fill")
                                     .foregroundStyle(Theme.Colors.danger)
@@ -1071,7 +1076,7 @@ private struct OutputTab: View {
         return VStack(alignment: .leading, spacing: 4) {
             FieldLabel(label: L("File name prefix"), trailing: "file_prefix")
             PNPTextField(
-                value: $ws.configState.filePrefix,
+                value: $ws.configState.filePrefix, label: L("File name prefix"),
                 placeholder: ExportNaming.defaultFilePrefix, mono: true)
                 .frame(maxWidth: 240)
             FieldHelp(text: L("Starts every report's file name: \(example)_<date>.xlsx. Letters, digits and hyphens, up to 24. Blank uses jamf."))
@@ -1091,7 +1096,8 @@ private struct OutputTab: View {
                     SectionHeader(title: L("Output")).padding(.bottom, 14)
                     FieldLabel(label: L("Output folder"), trailing: "output_dir")
                     HStack(spacing: 6) {
-                        PNPTextField(value: $ws.configState.outputDir, mono: true)
+                        PNPTextField(
+                            value: $ws.configState.outputDir, label: L("Output folder"), mono: true)
                         PNPButton(title: L("Choose output folder"), icon: "folder", size: .md, iconOnly: true) {
                             pickFolder { ws.configState.outputDir = $0 }
                         }
@@ -1101,7 +1107,9 @@ private struct OutputTab: View {
                     VStack(alignment: .leading, spacing: 4) {
                         FieldLabel(label: L("Archive folder"), trailing: "archive_dir")
                         HStack(spacing: 6) {
-                            PNPTextField(value: $ws.configState.archiveDir, mono: true)
+                            PNPTextField(
+                                value: $ws.configState.archiveDir,
+                                label: L("Archive folder"), mono: true)
                             PNPButton(title: L("Choose archive folder"), icon: "folder", size: .md, iconOnly: true) {
                                 pickFolder { ws.configState.archiveDir = $0 }
                             }
@@ -1133,7 +1141,9 @@ private struct OutputTab: View {
                     Divider().background(Theme.Hairline.standard).padding(.vertical, 10)
                     VStack(alignment: .leading, spacing: 4) {
                         FieldLabel(label: L("Runs to keep"), trailing: "keep_latest_runs")
-                        PNPTextField(value: $ws.configState.keepLatestRuns, mono: true)
+                        PNPTextField(
+                            value: $ws.configState.keepLatestRuns,
+                            label: L("Runs to keep"), mono: true)
                             .frame(width: 80)
                     }
                 }
@@ -1177,11 +1187,14 @@ private struct OutputTab: View {
                         SectionHeader(title: L("Branding"))
                         VStack(alignment: .leading, spacing: 4) {
                             FieldLabel(label: L("Organization name"))
-                            PNPTextField(value: $ws.configState.orgName, placeholder: ws.org.name)
+                            PNPTextField(
+                                value: $ws.configState.orgName,
+                                label: L("Organization name"), placeholder: ws.org.name)
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             FieldLabel(label: L("Logo path"))
-                            PNPTextField(value: $ws.configState.logoPath, mono: true)
+                            PNPTextField(
+                                value: $ws.configState.logoPath, label: L("Logo path"), mono: true)
                         }
                         // The swatch is the colour the reports will use: a value that is not
                         // #RGB or #RRGGBB reads as the default, as it does in the reports.
@@ -1234,7 +1247,7 @@ private struct OutputTab: View {
                             .strokeBorder(Theme.Hairline.strong, lineWidth: 0.5)
                     )
                     .frame(width: 28, height: 28)
-                PNPTextField(value: value, mono: true)
+                PNPTextField(value: value, label: label, mono: true)
             }
         }
     }

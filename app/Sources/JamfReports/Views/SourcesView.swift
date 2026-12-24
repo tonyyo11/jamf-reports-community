@@ -154,7 +154,7 @@ struct SourcesView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Kicker(text: L("Inputs to the workbook"), tone: .gold)
+            Kicker(text: L("Inputs to the workbook"), tone: .gold, isHeading: false)
             Text("Data Sources")
                 .font(Theme.Fonts.serifTitle())
                 .foregroundStyle(Theme.Text.primary)

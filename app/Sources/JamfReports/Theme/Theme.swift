@@ -32,6 +32,8 @@ enum Theme {
         // Hairlines
         static let hairline       = Color.white.opacity(0.07)
         static let hairlineStrong = Color.white.opacity(0.12)
+        /// The edge of a field or an off switch, the only mark of where it is (3:1, WCAG 1.4.11).
+        static let fieldBorder = Color.white.opacity(0.35)
 
         // Status
         static let danger      = Color(hex: 0xFF453A)

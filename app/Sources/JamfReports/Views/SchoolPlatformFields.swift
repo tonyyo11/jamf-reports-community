@@ -41,7 +41,9 @@ struct SchoolPlatformFields: View {
             }
             VStack(alignment: .leading, spacing: 5) {
                 FieldLabel(label: L("Tenant ID"))
-                PNPTextField(value: text(\.schoolPlatformTenantID), placeholder: "your-tenant-id",
+                PNPTextField(
+                    value: text(\.schoolPlatformTenantID),
+                    label: L("Tenant ID"), placeholder: "your-tenant-id",
                              mono: true)
                 if tenantIDProblem {
                     Text(OnboardingFlow.scopeIDProblemText)
@@ -52,14 +54,16 @@ struct SchoolPlatformFields: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) {
                     FieldLabel(label: L("Client ID"))
-                    PNPTextField(value: text(\.schoolPlatformClientID),
+                    PNPTextField(value: text(\.schoolPlatformClientID), label: L("Client ID"),
                                  placeholder: L("Platform client ID"), mono: true)
                 }
                 .frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 5) {
                     FieldLabel(label: L("Client Secret"))
                     SecureSecretField(
+                        label: L("Client Secret"),
                         placeholder: L("Platform client secret"),
+                        holdsSecret: flow.schoolPlatformSecretFieldHasText,
                         onTextChange: { flow.schoolPlatformSecretFieldHasText = $0 }
                     ) { data in
                         flow.setSchoolPlatformClientSecret(data)

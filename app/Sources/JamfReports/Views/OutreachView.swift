@@ -513,9 +513,7 @@ struct OutreachView: View {
     }
 
     private func copy(text: String, then confirmation: String) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+        SystemActions.copyToClipboard(text)
 
         copyConfirmation = confirmation
         Task { @MainActor in

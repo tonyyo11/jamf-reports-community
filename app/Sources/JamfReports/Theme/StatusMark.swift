@@ -51,7 +51,7 @@ struct StatusMark: View {
         switch tone {
         case .muted: Theme.Colors.fgMuted
         case .gold: Theme.Colors.gold
-        case .teal: Theme.Colors.teal
+        case .teal: Theme.Colors.tealBright
         case .warn: Theme.Colors.warn
         case .danger: Theme.Colors.danger
         }

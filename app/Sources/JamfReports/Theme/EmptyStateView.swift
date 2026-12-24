@@ -13,12 +13,6 @@ struct EmptyStateView: View {
 
     @Environment(\.colorSchemeContrast) private var contrast
 
-    /// The combined label of the title and message. Commands are their own elements, so
-    /// each can be read, selected and copied.
-    internal var accessibilityLabelText: String {
-        [title, message].filter { !$0.isEmpty }.joined(separator: ". ")
-    }
-
     /// `jamf-reports collect` for the tiers that collect `kinds` (no `--tiers` when none
     /// maps). `collect` has no default profile, so the profile is always named.
     nonisolated static func collectCommand(profile: String, kinds: [String]) -> String {
@@ -79,13 +73,12 @@ struct EmptyStateView: View {
                 Text(title)
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(Theme.Colors.fg)
+                    .accessibilityAddTraits(.isHeader)
 
                 Text(message)
                     .font(.footnote)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(accessibilityLabelText)
 
             if !commands.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -96,15 +89,8 @@ struct EmptyStateView: View {
                                 .foregroundStyle(Theme.Colors.fgMuted)
                                 .textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
-                            Button {
-                                SystemActions.copyToClipboard(command)
-                            } label: {
-                                Image(systemName: "doc.on.doc").font(.system(size: 11))
-                                    .foregroundStyle(Theme.Colors.fgMuted)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Copy command")
-                            .help("Copy to clipboard")
+                            CopyButton(text: command, what: L("command"))
+                                .accessibilityValue(command)
                         }
                     }
                 }

@@ -159,6 +159,7 @@ struct SlideImageActions: View {
             }
         }
         .disabled(chart == nil)
+        .announces(saveError)
     }
 
     /// The panel opens on the Present window (the shared screen), in the Desktop folder, named
@@ -184,6 +185,7 @@ struct SlideImageActions: View {
         guard response == .OK, let url = panel.url else { return }
         do {
             try data.write(to: url, options: .atomic)
+            AccessibilityNotification.Announcement(L("Saved")).post()
         } catch {
             AppLogger.ui.error(
                 "SlideImageActions: write failed — \(error.englishDescription, privacy: .private)")

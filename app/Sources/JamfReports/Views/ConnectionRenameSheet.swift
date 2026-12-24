@@ -35,12 +35,14 @@ struct ConnectionRenameSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 5) {
                 FieldLabel(label: L("Connection name"))
-                PNPTextField(value: $name)
+                PNPTextField(value: $name, label: L("Connection name"))
             }
             ForEach(connection.members, id: \.profile) { member in
                 VStack(alignment: .leading, spacing: 5) {
                     FieldLabel(label: L("Label for \(member.profile)"))
-                    PNPTextField(value: labelBinding(member.profile))
+                    PNPTextField(
+                        value: labelBinding(member.profile),
+                        label: L("Label for \(member.profile)"))
                 }
             }
             if let saveError {

@@ -270,6 +270,7 @@ struct Pill: View {
         HStack(spacing: 4) {
             if let icon {
                 Image(systemName: icon).font(.system(size: 9, weight: .semibold))
+                    .accessibilityHidden(true)
             } else if let glyph = StatusMark.glyph(for: tone, differentiateWithoutColor: differentiate) {
                 // The text names the pill; the shape only stands in for its colour.
                 Image(systemName: glyph).font(.system(size: 9, weight: .semibold))
@@ -414,11 +415,12 @@ struct PNPToggle: View {
         } label: {
             ZStack(alignment: isOn ? .trailing : .leading) {
                 Capsule()
-                    .fill(isOn ? Theme.Colors.gold : Color.white.opacity(0.12))
+                    // The white knob needs 3:1 against the track, which gold does not give.
+                    .fill(isOn ? Theme.Colors.goldDim : Color.white.opacity(0.12))
                     .frame(width: 36, height: 22)
                     .overlay(
                         Capsule().strokeBorder(
-                            isOn ? Theme.Colors.goldDim : Theme.Colors.hairlineStrong,
+                            isOn ? Theme.Colors.goldDim : Theme.Colors.fieldBorder,
                             lineWidth: 0.5
                         )
                     )
@@ -436,7 +438,7 @@ struct PNPToggle: View {
         .contentShape(Rectangle())
         .accessibilityLabel(label)
         .accessibilityValue(isOn ? L("On") : L("Off"))
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(.isToggle)
     }
 }
 
@@ -467,7 +469,7 @@ struct SegmentedControl<Value: Hashable>: View {
         if scrollsWhenNarrow {
             ViewThatFits(in: .horizontal) {
                 segments
-                ScrollView(.horizontal, showsIndicators: false) { segments }
+                ScrollView(.horizontal, showsIndicators: true) { segments }
             }
         } else {
             segments
@@ -496,6 +498,9 @@ struct SegmentedControl<Value: Hashable>: View {
                                 RoundedRectangle(cornerRadius: 5, style: .continuous)
                                     .fill(Color.white.opacity(0.12))
                                     .shadow(color: .black.opacity(0.3), radius: 1, y: 1)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                            .strokeBorder(Theme.Colors.gold, lineWidth: 1))
                             }
                         }
                     )
@@ -541,6 +546,8 @@ struct StatTile: View {
     var actionHint: String? = nil
     /// Drawn under the caption and trend line, inside the tile (the Devices tile's platform bar).
     var footer: AnyView? = nil
+    /// What VoiceOver says for `footer`, which the tile's one element would otherwise drop.
+    var footerLabel: String? = nil
     /// The tile whose list is showing, when tiles choose between lists on one screen.
     var selected: Bool = false
 
@@ -637,9 +644,10 @@ struct StatTile: View {
     }
 
     private var fullAccessibilityLabel: String {
-        Self.accessibilityLabel(
+        let tile = Self.accessibilityLabel(
             label: label, value: value, delta: delta, deltaTrend: deltaTrend, sub: sub
         )
+        return [tile, footerLabel].compactMap(\.self).joined(separator: ", ")
     }
 
     /// Pure helper, exposed for unit tests. Builds the combined VoiceOver
@@ -653,7 +661,9 @@ struct StatTile: View {
         deltaTrend: Trend,
         sub: String?
     ) -> String {
-        var parts = ["\(label): \(value)"]
+        // A screen reader reads a dash as punctuation, or not at all.
+        let missing = value == TableCellText.dash || value == "--"
+        var parts = ["\(label): \(missing ? L("Not available") : value)"]
         // The direction word follows the number; "better"/"worse" is the tile's verdict, so a
         // stale count that fell reads "down, better" and one that rose reads "up, worse".
         if let delta {
@@ -819,6 +829,8 @@ struct FieldHelp: View {
 
 struct PNPTextField: View {
     @Binding var value: String
+    /// The field's visible caption, which names it to VoiceOver.
+    var label: String
     var placeholder: String = ""
     var mono: Bool = false
     var secure: Bool = false
@@ -831,6 +843,7 @@ struct PNPTextField: View {
                 TextField(placeholder, text: $value)
             }
         }
+        .accessibilityLabel(label)
         .textFieldStyle(.plain)
         .font(mono ? Theme.Fonts.mono(12) : .body)
         .foregroundStyle(Theme.Colors.fg)
@@ -839,7 +852,7 @@ struct PNPTextField: View {
         .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius, style: .continuous)
-                .strokeBorder(Theme.Colors.hairlineStrong, lineWidth: 0.5)
+                .strokeBorder(Theme.Colors.fieldBorder, lineWidth: 0.5)
         )
     }
 }
@@ -862,12 +875,12 @@ struct SectionHeader: View {
 
             // Handle legacy trailing parameter
             if let trailing {
-                Kicker(text: trailing)
+                Kicker(text: trailing, isHeading: false)
             }
 
             // Handle new specific trailing types
             if let trailingTag {
-                Kicker(text: trailingTag)
+                Kicker(text: trailingTag, isHeading: false)
             }
 
             if let trailingValue {
@@ -896,6 +909,7 @@ struct StatusBar: View {
                 } else {
                     Image(systemName: "info.circle")
                         .font(.system(size: 10))
+                        .accessibilityHidden(true)
                 }
                 Text(status)
                     .font(Theme.Fonts.mono(10.5))
@@ -994,7 +1008,7 @@ struct EditableNumberStepper: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius, style: .continuous)
-                .strokeBorder(Theme.Colors.hairlineStrong, lineWidth: 0.5)
+                .strokeBorder(Theme.Colors.fieldBorder, lineWidth: 0.5)
         )
         .help(help ?? "")
     }

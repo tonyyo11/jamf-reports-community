@@ -37,7 +37,6 @@ final class IconAccessibilityTests: XCTestCase {
         // Sidebar
         .init(file: "Sidebar.swift", argument: "item.sfSymbol",
               treatment: .parentLabel("navAccessibilityLabel", within: 60)),
-        .init(file: "Sidebar.swift", argument: "\"checkmark\"", treatment: .hidden),
         .init(file: "Sidebar.swift", argument: "\"chevron.up.chevron.down\"", treatment: .hidden),
 
         // SchedulesView

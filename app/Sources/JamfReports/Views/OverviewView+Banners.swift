@@ -225,7 +225,7 @@ extension OverviewView {
         label: String, value: String, sub: String, ok: Bool, help: String?
     ) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Kicker(text: label, tone: ok ? .teal : .muted)
+            Kicker(text: label, tone: ok ? .teal : .muted, isHeading: false)
             Text(value)
                 .font(Theme.Fonts.serif(summaryKPISize, weight: .bold))
                 .foregroundStyle(Theme.Colors.fg)
