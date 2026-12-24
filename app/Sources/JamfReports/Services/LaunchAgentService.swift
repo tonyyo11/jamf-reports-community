@@ -546,7 +546,10 @@ enum LaunchAgentService {
                atPath: agentsDir.appendingPathComponent("\(label).plist").path) {
             return L("The app cannot read this schedule's time, “\(shown)”, so it will not run it on schedule, but an older schedule file on this Mac may still run it. Run now still works. Config Doctor shows how to remove that file; note its times first, then delete this schedule and add one for each time.")
         }
-        return L("The app cannot read this schedule's time, “\(shown)”, so it cannot run on its schedule until the time is fixed; Run now still works. Delete it and add it again.")
+        return L("""
+            The app cannot read this schedule's time, “\(shown)”, so it cannot run on its schedule; \
+            Run now still works. Delete the schedule and add it again.
+            """)
     }
 
     /// Creation date of a profile's workspace directory; nil when it does not
