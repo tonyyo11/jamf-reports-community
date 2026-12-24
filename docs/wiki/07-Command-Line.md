@@ -15,6 +15,11 @@ or wire report generation into other automation.
 Open **Settings → Command-line tool → Install command-line tool**. The app links
 itself into `/usr/local/bin/jamf-reports` (on the default `PATH`).
 
+The app must be in `/Applications`, because every account on the Mac runs what that name points at.
+From anywhere else the button makes no link and shows no command, and says to move `Junco.app`
+there first. On a Mac that several people use, or one under management, install the app with the
+package before installing the command.
+
 The app never uses administrator rights. If `/usr/local/bin` isn't writable by
 your account, the button shows the exact command to run yourself, for example:
 

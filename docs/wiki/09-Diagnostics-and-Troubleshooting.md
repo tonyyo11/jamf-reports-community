@@ -213,10 +213,10 @@ months; an expired one needs a replacement in Jamf Account first.
 line in **Settings** show this when the server did not answer: a DNS, connection or certificate
 failure, or a sign-in request with no reply. The setup check for Jamf School and Jamf Protect
 shows it for a DNS, connection or certificate failure. **Add connection** and a connection's ID
-check name this cause too, or say instead that the login keychain is locked. Your credentials were
-not checked, so do
-not replace them first. Check the network, VPN, proxy, server URL and certificates, then try
-again. A setup check that gets no answer in 60 seconds says instead that the credentials were
+check name this cause too, or say instead that the login keychain is locked: then unlock it (open Keychain Access, or run
+`security unlock-keychain`) and try again. In both cases your credentials were not checked, so do
+not replace them first. For a server that did not answer, check the network, VPN, proxy, server URL
+and certificates, then try again. A setup check that gets no answer in 60 seconds says instead that the credentials were
 not checked, and carries on.
 
 **Profile name rejected.** The app uses any name jamf-cli accepts (spaces, dots, accented
@@ -324,13 +324,17 @@ a different `data_dir`, or the profile was switched without a refresh. Confirm t
 sidebar profile chip, check `jamf_cli.data_dir` in `config.yaml`, and regenerate.
 
 **"jamf_cli.data_dir is not used on this Mac".** The folder that setting names breaks a path
-rule, or `config.yaml` could not be read. Health Audit, Offline Outreach, OS Updates and Patch
+rule. Health Audit, Offline Outreach, OS Updates and Patch
 Compliance say their data was not read, and Config Doctor's `jamf_cli.data_dir` row gives the
 reason. A usable folder is a path inside the workspace, or an absolute path with
 `output.allow_absolute_paths: true`; folders reserved by macOS or holding credentials are always
 refused. The app has no field for this setting yet, so whoever set it in `config.yaml`, or in a
 shared workspace's file, corrects it there. On a shared workspace where the absolute-path setting
 has not been confirmed on this Mac, **Confirm** on Config Doctor settles it.
+
+**"config.yaml could not be read, so the data folder is not known".** The same screens say this when
+the file itself cannot be read. Config Doctor then reports the file instead and has no
+`jamf_cli.data_dir` row; repair what it names.
 
 **"this login sees N of M managed computers".** The jamf-cli login belongs to a Jamf Pro user
 account limited to some sites, so lists and reports cover only those sites. Use an API client

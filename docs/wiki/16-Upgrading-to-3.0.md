@@ -365,7 +365,7 @@ nothing by your own choice is recorded as skipped. A scheduled backup that keeps
 Jamf Pro still waits for your choice is Partial and posts the failure card. With Jamf Pro
 backups turned off on that Mac and only the Protect part waiting, no card is posted: **Needs
 attention** lists it. The app keeps the
-newest 10 scheduled backups that hold files and are not dated in the future; an empty or
+newest 10 scheduled Jamf Pro backups that hold files and are not dated in the future; an empty or
 unfinished folder takes none of those places. On shared storage it deletes only the ones this
 Mac made. Backups
 can contain secrets, so protect the folder. With jamf-cli 1.40.0 or later, a Jamf Pro backup also
@@ -373,10 +373,10 @@ holds the action log, with names. A workspace with only Jamf Protect has no back
 
 **Backup labels and rows.** **New Backup** now refuses a label that begins with `scheduled-`
 (in lower case): the clean-up of old scheduled backups goes by that start. A backup already
-saved with such a label, in 2.12 for example, still counts as a scheduled one, so the clean-up
-can delete it once it is past the newest 10; move it out of `backups/` if you want to keep it. A
+saved with such a label, in 2.12 for example, still counts as a scheduled one, so the clean-up rule applies to it and can delete it; move it out of `backups/` if you want to keep it. A
 backup that is dated more than a day ahead, was not finished or has a record file that does not
-read says so under its name, is listed after the others and is never the latest one.
+read says so under its name, is listed after the others (a sort by Backup, Files or Size can place it higher) and is
+never the latest one.
 
 **Backups that stop.** **Needs attention** lists a scheduled Jamf Pro backup when the newest one
 kept is older than two of the schedule's intervals (14 days for weekly, 2 for daily), or when
@@ -386,7 +386,11 @@ stop, not one a day. A card that this Mac cannot record as sent, or that the web
 does not answer in time, can come again on later days. To clear it, get a backup kept: check the Backups screen and the last backup
 run in Run History. It covers the Jamf Pro workspaces that a backup schedule on this Mac backs
 up. A workspace added after that schedule last started, with no backup yet, waits for its next
-run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed.
+run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed. An old
+schedule file that 3.0 did not import, for example one limited to a list of workspaces or picked by
+a group filter, is not watched either. Config Doctor lists it as **Old LaunchAgent plist**: build
+the schedule again in the app if you still need it, then remove the file with the command on that
+row.
 
 **A schedule time the app cannot read.** Such a schedule never runs on its schedule. When backup schedules cover a
 workspace and none of them has a time the app can read, **Needs attention** says so, and with a
