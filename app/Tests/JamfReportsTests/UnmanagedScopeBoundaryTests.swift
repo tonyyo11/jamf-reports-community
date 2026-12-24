@@ -657,6 +657,37 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
 
     /// The same file damaged after the run that built the day: that run holds the keys, so it never
     /// derives them, and the match still has to see that there is no inventory to count.
+    /// A later run that cannot read `security` recounts no share: the day's scoped score and
+    /// shares stand, with the marker that describes them.
+    func testACutOffSecurityFileKeepsTheDaysScopedScoreAndShares() throws {
+        try fixture.install()
+        // The later run's device total comes from here, as in a collected workspace.
+        try fixture.write("inventory-summary", rows: [["os_version": "15.7", "count": 30]])
+        let first = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        XCTAssertNotNil(first.sipPct, "set up: the day has shares")
+        XCTAssertEqual(first.fleetScope?.securityWholeFleet, false, "set up: scoped")
+        try damage("security")
+        BoundedFile.resetSizeRefusals()
+        let summaries = fixture.workspace.appendingPathComponent(
+            "snapshots/summaries", isDirectory: true)
+        let engine = ReportEngine(
+            config: try ConfigLoader.loadFromString(FleetScopeWorkspace.configText),
+            dataDir: fixture.dataDir)
+        let outcome = engine.emitSummaryJSON(
+            summariesDir: summaries,
+            liveKinds: ["computers", "device-compliance", "security", "mobile-devices-list"],
+            day: FleetScopeWorkspace.day)
+        XCTAssertEqual(outcome, .wrote, "set up: the later run rewrites the day")
+        let file = summaries.appendingPathComponent(
+            "summary_\(SummaryJSONParser.dateFormatter.string(from: FleetScopeWorkspace.day)).json")
+        let later = try SummaryJSONParser.decode(Data(contentsOf: file))
+        XCTAssertEqual(later.securityScore, first.securityScore)
+        XCTAssertEqual(later.securityScoreBasis, first.securityScoreBasis)
+        XCTAssertEqual(later.sipPct, first.sipPct)
+        XCTAssertEqual(later.fileVaultPct, first.fileVaultPct)
+        XCTAssertEqual(later.fleetScope?.securityWholeFleet, false)
+    }
+
     func testAnUnreadableComputersFileLeavesTheDaysSharesWhenTheRunHoldsTheKeys() throws {
         try fixture.install()
         try writeRiskRows()

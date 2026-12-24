@@ -218,8 +218,29 @@ final class PartialSnapshotTests: XCTestCase {
         let added = try wide.run(liveKinds: ["security"])
         XCTAssertEqual(added.securityScoreBasis, "filevault=15,sip=10", "a factor added")
 
-        let removed = try narrow.run(liveKinds: ["security"])
+        let lines = Lines()
+        let removed = try narrow.run(liveKinds: ["security"], onLine: { lines.add($0) })
+        XCTAssertFalse(lines.all.contains { $0.contains("earlier score") }, "\(lines.all)")
         XCTAssertEqual(removed.securityScoreBasis, "filevault=15", "a factor removed")
+    }
+
+    /// A weight edited between the day's runs does not hide that a factor went unmeasured.
+    func testAnEditedWeightStillKeepsTheDaysScoreWhenAFactorIsLost() throws {
+        func yaml(_ weight: Int) -> String {
+            "security_policy:\n  score_factors:\n    - factor: filevault\n      weight: 15\n"
+                + "    - factor: secure_boot\n      weight: \(weight)\n"
+        }
+        let before = try scoreRuns(yaml: yaml(5))
+        let after = try scoreRuns(yaml: yaml(7))
+        try save("security", before.security(encrypted: 3))
+        try save("computers", #"[{"id":"1","security":{"secureBootLevel":"MEDIUM_SECURITY"}}]"#)
+        let morning = try before.run()
+
+        try save("computers", #"[{"id":"1","security":{"secureBoot"#)
+        BoundedFile.resetSizeRefusals()
+        let later = try after.run(liveKinds: ["security"])
+        XCTAssertEqual(later.securityScore, morning.securityScore)
+        XCTAssertEqual(later.securityScoreBasis, "filevault=15,secure_boot=5")
     }
 
     /// Runs of one day's summary under `yaml`, each returning the day as then stored.
