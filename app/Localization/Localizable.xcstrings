@@ -181809,6 +181809,46 @@
         }
       }
     },
+    "Until then, %@ still runs a copy that is not in /Applications." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis dahin führt %@ weiterhin eine Kopie aus, die nicht in /Applications liegt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta entonces, %@ sigue ejecutando una copia que no está en /Applications."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attendant, %@ exécute toujours une copie qui n’est pas dans /Applications."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nel frattempo, %@ continua a eseguire una copia che non è in /Applications."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "それまでの間、%@は/Applicationsにないコピーを実行し続けます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Até lá, %@ continua executando uma cópia que não está em /Applications."
+          }
+        }
+      }
+    },
     "Untitled Device" : {
       "localizations" : {
         "de" : {

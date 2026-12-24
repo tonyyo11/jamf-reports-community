@@ -91,7 +91,18 @@ enum CLIInstaller {
         // Asked first, so that an earlier link to such a copy is not reported as installed.
         if targetDir.resolvingSymlinksInPath().path == sharedDir.resolvingSymlinksInPath().path,
            let why = sharedLinkRefusal(source: source) {
-            return .failed(reason: why)
+            // An earlier version could make that link, and it goes on running.
+            let dest = targetDir.appendingPathComponent(name)
+            let runs = dest.resolvingSymlinksInPath()
+            guard sharedLinkRefusal(source: runs) != nil, fm.fileExists(atPath: runs.path),
+                  runs.path == source.path || isOurs(
+                      target: runs, executableName: source.lastPathComponent,
+                      bundleIdentifier: ownBundleIdentifier)
+            else { return .failed(reason: why) }
+            let still = L("""
+                Until then, \(dest.path) still runs a copy that is not in /Applications.
+                """)
+            return .failed(reason: "\(why) \(still)")
         }
         let dest = targetDir.appendingPathComponent(name)
 

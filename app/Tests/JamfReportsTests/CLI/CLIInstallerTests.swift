@@ -101,7 +101,7 @@ final class CLIInstallerTests: XCTestCase {
     func testTheCommandToReplaceRunsOnlyWhileTheLinkReadsTheSame() throws {
         let tools = try binFolder("tools")
         let sudo = tools.appendingPathComponent("sudo")
-        try Data("#!/bin/sh\nexec \"$@\"\n".utf8).write(to: sudo)
+        try Data("#!/bin/sh\necho \"$1\" >> \"$0.log\"\nexec \"$@\"\n".utf8).write(to: sudo)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: sudo.path)
         let bin = try binFolder("o'b $(id) bin")
         let dest = bin.appendingPathComponent(CLIInstaller.linkName)
@@ -109,28 +109,38 @@ final class CLIInstallerTests: XCTestCase {
         let command = CLIInstaller.manualCommand(
             source: source, targetDir: bin, replacing: judged)
 
-        func runCommand() throws -> Int32 {
+        func asked() throws -> [String] {
+            try String(contentsOfFile: sudo.path + ".log", encoding: .utf8)
+                .split(separator: "\n").map(String.init)
+        }
+        func runCommand() throws -> (status: Int32, said: String) {
             let shell = Process()
             shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
             shell.arguments = ["-f", "-c", command]
             // No /usr/bin: the real sudo is then never found, stub or not.
             shell.environment = ["PATH": "\(tools.path):/bin"]
-            shell.standardError = FileHandle.nullDevice
+            let errors = Pipe()
+            shell.standardError = errors
             try shell.run()
             shell.waitUntilExit()
-            return shell.terminationStatus
+            let said = errors.fileHandleForReading.readDataToEndOfFile()
+            return (shell.terminationStatus, String(decoding: said, as: UTF8.self))
         }
 
         try FileManager.default.createSymbolicLink(
             atPath: dest.path, withDestinationPath: "/usr/bin/true")
-        XCTAssertNotEqual(try runCommand(), 0)
+        let refused = try runCommand()
+        XCTAssertNotEqual(refused.status, 0)
+        XCTAssertTrue(refused.said.contains("Not replaced"), refused.said)
         XCTAssertEqual(try target(of: dest), "/usr/bin/true")
+        XCTAssertEqual(try asked(), ["mkdir"])
 
         try FileManager.default.removeItem(at: dest)
         try FileManager.default.createSymbolicLink(
             atPath: dest.path, withDestinationPath: judged)
-        XCTAssertEqual(try runCommand(), 0)
+        XCTAssertEqual(try runCommand().status, 0)
         XCTAssertEqual(try target(of: dest), source.path)
+        XCTAssertEqual(try asked(), ["mkdir", "mkdir", "ln"])
     }
 
     /// The card's install reads folders on disk, so it is off the main actor, one at a time.
@@ -341,6 +351,23 @@ final class CLIInstallerTests: XCTestCase {
         XCTAssertEqual(command, CLIInstaller.manualCommand(
             source: appSource, targetDir: bin, replacing: link))
         XCTAssertTrue(command.contains("ln -sfn "), command)
+
+        // A relative link is compared as `readlink` prints it, not resolved.
+        let other = try binFolder("relative")
+        let relative = "../Gone-\(UUID().uuidString).app/Contents/MacOS/JamfReports"
+        try FileManager.default.createSymbolicLink(
+            atPath: other.appendingPathComponent(CLIInstaller.linkName).path,
+            withDestinationPath: relative)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: other.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: other.path)
+        }
+        guard case let .manual(again) = install(
+            CLIInstaller.linkName, into: other, source: appSource)
+        else { return XCTFail("our own relative link gets the command") }
+        XCTAssertEqual(again, CLIInstaller.manualCommand(
+            source: appSource, targetDir: other, replacing: relative))
     }
 
     /// What is pasted must read as it runs, so such a link gets no command.
@@ -372,7 +399,7 @@ final class CLIInstallerTests: XCTestCase {
 
     /// A folder the app can write is not one to `sudo` into: the card says what went wrong.
     func testAFailedCreateIsReportedWithTheReason() throws {
-        final class NoLinks: FileManager, @unchecked Sendable {
+        final class NoLinks: FileManager {
             override func createSymbolicLink(at url: URL, withDestinationURL dest: URL) throws {
                 throw CocoaError(.fileWriteFileExists)
             }
@@ -476,7 +503,7 @@ final class CLIInstallerTests: XCTestCase {
 
     /// The link judged ours is looked at again before it is removed.
     func testALinkThatChangedAfterItWasJudgedIsNotRemoved() throws {
-        final class Swapped: FileManager, @unchecked Sendable {
+        final class Swapped: FileManager {
             var reads = 0
             override func destinationOfSymbolicLink(atPath path: String) throws -> String {
                 reads += 1
@@ -511,8 +538,8 @@ final class CLIInstallerTests: XCTestCase {
             "/Applications/JamfReportsL1-\(UUID().uuidString).app/Contents/MacOS/JamfReports")
     }
 
-    /// A copy this account can change is not linked into the folder every account shares, and
-    /// an earlier link to it is not reported as installed.
+    /// A copy outside /Applications is not linked into the folder every account shares, and an
+    /// earlier link to it is not reported as installed.
     func testACopyOutsideApplicationsIsNotLinkedIntoTheSharedFolder() throws {
         let shared = try binFolder("shared")
         let dest = shared.appendingPathComponent(CLIInstaller.linkName)
@@ -520,6 +547,7 @@ final class CLIInstallerTests: XCTestCase {
         guard case let .failed(reason) = installShared(shared, source: source)
         else { return XCTFail("a link was made to a copy outside /Applications") }
         XCTAssertTrue(reason.contains("/Applications"), reason)
+        XCTAssertFalse(reason.contains(dest.path), reason)
         XCTAssertNil(try? target(of: dest))
 
         // Another spelling of the folder is the same folder.
@@ -539,8 +567,9 @@ final class CLIInstallerTests: XCTestCase {
         XCTAssertNil(try? target(of: dest))
 
         try plant(dest, pointingAt: source)
-        guard case .failed = installShared(shared, source: source)
+        guard case let .failed(stillThere) = installShared(shared, source: source)
         else { return XCTFail("a copy outside /Applications was reported as installed") }
+        XCTAssertTrue(stillThere.contains(dest.path), stillThere)
         XCTAssertEqual(try target(of: dest), source.path)
     }
 
@@ -553,6 +582,8 @@ final class CLIInstallerTests: XCTestCase {
         let outcome = installShared(shared, source: source)
         guard case let .failed(reason) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertTrue(reason.contains("/Applications"), reason)
+        // Another tool's link is not said to run a copy of this app.
+        XCTAssertFalse(reason.contains(dest.path), reason)
         XCTAssertEqual(try target(of: dest), another.path)
     }
 
