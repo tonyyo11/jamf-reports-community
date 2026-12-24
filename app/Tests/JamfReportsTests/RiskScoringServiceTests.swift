@@ -189,15 +189,16 @@ final class RiskScoringServiceTests: XCTestCase {
         XCTAssertFalse(factor.displayLabel.localizedCaseInsensitiveContains("nessus"))
         XCTAssertFalse(factor.remediation.localizedCaseInsensitiveContains("nessus"))
         XCTAssertEqual(
-            factor.displayLabel(agentName: "Nessus Agent"), "Nessus Agent Disconnected"
+            factor.displayLabel(agentName: "Nessus Agent", agentNames: []),
+            "Nessus Agent Disconnected"
         )
         XCTAssertEqual(
-            factor.remediation(agentName: "CrowdStrike Falcon"),
+            factor.remediation(agentName: "CrowdStrike Falcon", agentNames: []),
             "Re-link CrowdStrike Falcon via its deployment policy."
         )
         // Other factors ignore the agent name.
         XCTAssertEqual(
-            DeviceRisk.Factor.noFileVault.displayLabel(agentName: "Anything"),
+            DeviceRisk.Factor.noFileVault.displayLabel(agentName: "Anything", agentNames: []),
             "No FileVault Encryption"
         )
     }
