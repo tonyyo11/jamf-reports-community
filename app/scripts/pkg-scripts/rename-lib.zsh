@@ -70,7 +70,8 @@ jr_finish_earlier() {
   for stage in "$holding"/junco.*(N/); do
     left=("$stage"/*(DN))
     if [[ ! -e $new && ! -L $new && -d $stage/app && ! -L $stage/app ]]; then
-      jr_verify_old "$stage/app" "$team" || continue
+      jr_verify_old "$stage/app" "$team" \
+        || { jr_log "an earlier run's holding folder is left: ${stage}"; continue; }
       jr_put_back "$stage/app" "$old" "found the app of an interrupted rename"
     elif (( ! ${#left} )) && [[ -d $new && ! -L $new ]] && jr_verify_old "$new" "$team"; then
       jr_log "finishing an interrupted rename"

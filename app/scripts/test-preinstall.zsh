@@ -258,6 +258,7 @@ held_by_a_restart com.example.other
 run
 check "a held app that is not ours stays held" held_app
 check "a held app that is not ours: nothing at the old name" absent "$old"
+check "a held app that is not ours: it is logged" logged "holding folder is left"
 
 held_by_a_restart
 make_app "$new"
