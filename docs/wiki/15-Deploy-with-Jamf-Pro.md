@@ -209,6 +209,11 @@ In the app:
 
 Each person's workspaces, history and credentials are kept across updates.
 
+**Stop installing 2.12.0 when you deploy 3.0.** Installing `JamfReports-2.12.0.pkg` on a Mac
+that has 3.0 is not refused. In a test on macOS 26, installing it over a fresh 3.0 install left
+both apps, and the package receipt then said 2.12.0. Retire or re-scope the policy, patch title
+or anything else that still installs 2.12.0, before or together with the 3.0 deployment.
+
 ## Removing it
 
 1. In the app, turn managed automation off and delete any schedules (**Automation**), so the

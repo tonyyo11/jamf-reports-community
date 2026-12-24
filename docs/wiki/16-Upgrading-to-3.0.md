@@ -25,6 +25,14 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   If you use `jamf-reports` in Terminal, install the command-line tool again in **Settings**
   after that. While an old copy is still there, scheduled runs go on starting it, not the new
   app. If you remove it in Finder, open `Junco.app` once afterwards.
+- **What was tested.** The package upgrade from 2.12.0 was run on macOS 26 with a development
+  build of the 3.0 package, not the signed release. The new app was complete and passed the
+  signature check, the package receipt listed only it, the old name was a link to it and the
+  Terminal command pointed at it.
+- **Stop installing 2.12.0.** Installing the 2.12.0 package on a Mac that has 3.0 is not
+  refused. In a test on macOS 26, installing it over a fresh 3.0 install left both apps, and
+  the package receipt then said 2.12.0. Before or with the 3.0 deployment, retire or re-scope
+  whatever still installs 2.12.0, such as a Jamf Pro policy or patch title.
 - **Check that `config.yaml` is a real file.** A `config.yaml` that is a symbolic link, or a
   file with a second hard link, is no longer read. Replace the link with a copy of the file.
 - **Check that `config.yaml` loads.** A file that cannot be read now stops the run with the
@@ -200,7 +208,8 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Jamf School **Device Health** tab | Also written when a per-device scan is all there is to show. 2.12 reported nothing cached. |
 | A tab that cannot be built | It is left out, and one new row below the Cover's list of tabs names it: "Not in this workbook: ...". The Jamf School workbook has the row below the School Overview table. No other row moves. If your sheet settings leave the Cover or School Overview out, only the exit code and the run log say so. It also names a failed tab that has no tab of its own to say so, such as one whose saved data holds only `null`. Read this row first when a tab you expect is missing. |
 | Every tab fails | No workbook, companion HTML or Latest copy is written. The run names the tabs and exits 1. The Cover counts as a tab: a workbook that still has its Cover is saved, and the run is Partial. |
-| Hardware Models | **Count** holds a dash, which is text, where a model's count could not be read. It held 0 or a sum that was too small. |
+| Hardware Models | **Count** holds a dash, which is text, where a model's count could not be read. It held 0 or a sum that was too small. A computer model with a dash stands first in its list, so the limit of 20 models does not drop it. |
+| HTML report, **Mac count history** | A day with a macOS version count that could not be read gets no point, so its date is missing from the chart. The run log says which day, or how many saved points are left out. |
 | Jamf Protect only workspace | The workbook is now the Cover and Protect tabs. The HTML report and PDF hold the Protect sections only, whatever template you choose. Old Jamf Pro files in the data folder are no longer reported, so there is no inventory CSV, Period report or AI summary. |
 | Protect only, **Needs attention** in the HTML report | Counts open Protect alerts. Says which files were not collected or could not be read, which checks could not run, and how many Macs a check could not judge. |
 | Protect Computers | Three new columns at the end: Signatures Behind, Agent Behind, Disconnected Over 24 h. |
