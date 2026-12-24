@@ -42,8 +42,9 @@ struct GlobalHealthBanner: View {
     var onOpenBackups: ((String?) -> Void)?
     /// Opens Run History on the named log, or on the newest run for nil.
     var onOpenRunHistory: ((String?) -> Void)?
-    /// Hides the open attention items on this Mac until each is seen again.
-    var onDismissAttention: (() -> Void)?
+    /// Hides the attention items the banner names, which it is given, on this Mac until each is
+    /// seen again.
+    var onDismissAttention: (([AttentionItem]) -> Void)?
 
     var body: some View {
         if isRemediating {
@@ -72,9 +73,13 @@ struct GlobalHealthBanner: View {
                     automationFolderRefused: automationFolderRefused,
                     scheduleStoreUnreadable: scheduleStoreUnreadable != nil,
                     attention: attentionItems)
-                    ? onDismissAttention : nil
+                    ? onDismissAttention.map { _ in dismissNamed } : nil
             )
         }
+    }
+
+    func dismissNamed() {
+        onDismissAttention?(Array(attentionItems.prefix(Self.maxNamedKinds)))
     }
 
     /// `InlineBanner` renders one button, so the strip offers the action that
@@ -111,7 +116,7 @@ struct GlobalHealthBanner: View {
             return InlineBannerAction(
                 label: PrimaryAction.openConfigDoctor.label,
                 icon: "stethoscope",
-                help: L("Review what Config Doctor reports about this workspace"),
+                help: L("Review what Config Doctor reports"),
                 handler: {
                     guard let onOpenConfigDoctor else { return onOpenAutomation() }
                     onOpenConfigDoctor(Self.doctorWorkspace(

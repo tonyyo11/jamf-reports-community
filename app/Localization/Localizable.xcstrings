@@ -116926,6 +116926,46 @@
         }
       }
     },
+    "No scheduled Jamf Pro backup of %@ runs: the app cannot read the schedule's time. Delete the schedule and add it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein geplantes Jamf Pro-Backup von %@ läuft: Die App kann die Uhrzeit nicht lesen. Zeitplan löschen und neu hinzufügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se hace ninguna copia programada de Jamf Pro de %@: la app no puede leer la hora. Elimine la programación y vuelva a añadirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune sauvegarde Jamf Pro planifiée de %@ : l’app ne peut pas lire l’heure. Supprimez la planification et ajoutez-la de nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun backup pianificato di Jamf Pro di %@: l’app non può leggere l’orario. Eliminare la pianificazione e aggiungerla di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の Jamf Pro バックアップは予定どおり実行されません。スケジュールの時刻を読み取れないためです。スケジュールを削除して、もう一度追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum backup agendado do Jamf Pro de %@ é feito: o app não consegue ler o horário. Exclua o agendamento e adicione-o novamente."
+          }
+        }
+      }
+    },
     "No schedules enabled" : {
       "localizations" : {
         "de" : {
@@ -126073,6 +126113,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Um ambiente tem um único MDM"
+          }
+        }
+      }
+    },
+    "One other workspace was not compared, because there are more than %lld." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein anderer Arbeitsbereich wurde nicht verglichen, da es mehr als %lld gibt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha comparado otro espacio de trabajo porque hay más de %lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre espace de travail n’a pas été comparé, car il y en a plus de %lld."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un altro spazio di lavoro non è stato confrontato, perché sono più di %lld."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースが%lld個を超えているため、ほかの1個は比較していません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outro espaço de trabalho não foi comparado, porque há mais de %lld."
           }
         }
       }
@@ -145876,42 +145956,42 @@
         }
       }
     },
-    "Review what Config Doctor reports about this workspace" : {
+    "Review what Config Doctor reports" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prüfen, was Config Doctor zu diesem Arbeitsbereich meldet"
+            "value" : "Prüfen, was Config Doctor meldet"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revise lo que Config Doctor indica sobre este espacio de trabajo"
+            "value" : "Revise lo que indica Config Doctor"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Examiner ce que Config Doctor signale pour cet espace de travail"
+            "value" : "Examiner ce que Config Doctor signale"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verifica cosa segnala Config Doctor per questo spazio di lavoro"
+            "value" : "Verifica cosa segnala Config Doctor"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このワークスペースについてConfig Doctorが報告している内容を確認"
+            "value" : "Config Doctorが報告している内容を確認"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revise o que o Config Doctor informa sobre este espaço de trabalho"
+            "value" : "Revise o que o Config Doctor informa"
           }
         }
       }

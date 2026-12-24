@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// An actionable warning a run logged that an admin has to fix (2.11). Informational warnings
@@ -19,6 +20,7 @@ enum AttentionCode: String, Codable, Sendable, CaseIterable {
     case runLogNotWritten
     case sharedConfigPinUnreadable
     case backupStale
+    case backupTimeUnread
     case environmentCannotRun
 
     /// The screen where the fix, or the run that saw it, is.
@@ -28,7 +30,7 @@ enum AttentionCode: String, Codable, Sendable, CaseIterable {
 
     var destination: Destination {
         switch self {
-        case .webhookRejected, .jamfCLIProfileMissing: .automation
+        case .webhookRejected, .jamfCLIProfileMissing, .backupTimeUnread: .automation
         case .protectBackupSkipped, .protectBackupPartial, .proBackupChoiceNeeded, .backupStale:
             .backups
         case .schoolZeroDevices, .eaSnapshotUnreadable, .fleetDriftLargeChange,
@@ -59,6 +61,9 @@ struct AttentionItem: Codable, Sendable, Equatable {
     /// Every name a message that lists several holds, since the message is cut at
     /// `maxMessageLength`. Absent on an item that lists none, or that an earlier build wrote.
     var kinds: [String]?
+    /// What an item worked out at each refresh is about (`AttentionDismissals.key`): a dismissal
+    /// holds for that alone. Nil on a logged item, which has a first sighting. Never stored.
+    var dismissKey: String?
 
     enum CodingKeys: String, CodingKey {
         case code, message, count, profile, kinds
@@ -88,11 +93,14 @@ struct AttentionItem: Codable, Sendable, Equatable {
     /// Redacted as Run History's shared text is, any URL removed and the length capped. Other
     /// Macs read what is stored, so none of `text` is kept when a name to hide went unread.
     static func sanitized(_ text: String, profile: String) -> String {
-        let (shared, listed) = LogRedactor.noticingGaps {
-            LogRedactor.redactedForSharing(text, profile: profile)
-        }
-        guard listed else { return withheldText }
-        let flat = shared
+        let (clean, listed) = LogRedactor.noticingGaps { cleaned(text, profile: profile) }
+        return listed ? clean : withheldText
+    }
+
+    /// `sanitized` for a message read back. What had to be held back was when it was written; done
+    /// again here, a name that cannot be read now would hide the app's own fixed messages.
+    static func cleaned(_ text: String, profile: String) -> String {
+        let flat = LogRedactor.redactedForSharing(text, profile: profile)
             .replacingOccurrences(
                 of: #"[A-Za-z][A-Za-z0-9+.-]*://\S+"#, with: "<url>", options: .regularExpression)
             .replacingOccurrences(of: #"\p{Cc}"#, with: " ", options: .regularExpression)
@@ -128,32 +136,74 @@ struct AttentionItem: Codable, Sendable, Equatable {
         return items
     }
 
-    /// Newest sighting first: the banner's button follows the first.
+    /// Newest sighting first: the banner's button follows the first. One worked out at this
+    /// refresh was seen now, so it stands before any logged date, one still to come too.
     static func ordered(_ items: [AttentionItem]) -> [AttentionItem] {
-        items.sorted { ($0.lastSeen, $1.code.rawValue) > ($1.lastSeen, $0.code.rawValue) }
+        let logged = items.filter { !AttentionDismissals.workedOut.contains($0.code) }
+        let now = items.filter { AttentionDismissals.workedOut.contains($0.code) }
+        return [now, logged].flatMap { part in
+            part.sorted { ($0.lastSeen, $1.code.rawValue) > ($1.lastSeen, $0.code.rawValue) }
+        }
     }
 }
 
 /// Items the admin dismissed on this Mac, each until it clears and opens again (a new
-/// `firstSeen`); a repeat of the same open item stays hidden. Per Mac in UserDefaults, never in
-/// the workspace.
+/// `firstSeen`, or another `dismissKey`); a repeat of the same open item stays hidden. Per Mac in
+/// UserDefaults, never in the workspace.
 enum AttentionDismissals {
     static let key = "dismissedAttentionItems"
 
     static func isDismissed(
         _ item: AttentionItem, in defaults: UserDefaults = AppSupport.defaults
     ) -> Bool {
-        (defaults.dictionary(forKey: key)?[id(item)] as? Double)
-            == item.firstSeen.timeIntervalSince1970
+        let stored = defaults.dictionary(forKey: key)?[id(item)]
+        if let about = item.dismissKey { return stored as? String == about }
+        return stored as? Double == item.firstSeen.timeIntervalSince1970
     }
 
     static func dismiss(_ items: [AttentionItem], in defaults: UserDefaults = AppSupport.defaults) {
         var stored = defaults.dictionary(forKey: key) ?? [:]
-        for item in items { stored[id(item)] = item.firstSeen.timeIntervalSince1970 }
+        for item in items {
+            stored[id(item)] = item.dismissKey ?? item.firstSeen.timeIntervalSince1970
+        }
         defaults.set(stored, forKey: key)
     }
 
-    private static func id(_ item: AttentionItem) -> String {
-        "\(item.profile)|\(item.code.rawValue)"
+    /// The items worked out at each refresh, which no run logs and no status file holds.
+    static let workedOut: [AttentionCode] = [.environmentCannotRun, .backupTimeUnread, .backupStale]
+
+    /// Forgets the dismissal of every such item that `open`, all there are for `profiles`, no
+    /// longer holds: when it comes back, it is a new one.
+    static func forgetCleared(
+        _ open: [AttentionItem], profiles: [String], in defaults: UserDefaults = AppSupport.defaults
+    ) {
+        guard var stored = defaults.dictionary(forKey: key) else { return }
+        let still = Set(open.map(id))
+        let cleared = profiles.flatMap { profile in
+            workedOut.map { id(profile, $0) }
+        }.filter { stored[$0] != nil && !still.contains($0) }
+        guard !cleared.isEmpty else { return }
+        for id in cleared { stored[id] = nil }
+        defaults.set(stored, forKey: key)
+    }
+
+    static func forget(
+        _ code: AttentionCode, profile: String, in defaults: UserDefaults = AppSupport.defaults
+    ) {
+        guard var stored = defaults.dictionary(forKey: key),
+              stored.removeValue(forKey: id(profile, code)) != nil else { return }
+        defaults.set(stored, forKey: key)
+    }
+
+    /// One fixed-size text for `parts`, which can be another Mac's.
+    static func key(of parts: [String?]) -> String {
+        SHA256.hash(data: Data(String(describing: parts).utf8))
+            .map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func id(_ item: AttentionItem) -> String { id(item.profile, item.code) }
+
+    private static func id(_ profile: String, _ code: AttentionCode) -> String {
+        "\(profile)|\(code.rawValue)"
     }
 }

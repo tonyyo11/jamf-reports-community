@@ -7,9 +7,12 @@ import Foundation
 struct StaleBackupMark: Equatable, Sendable {
     /// Empty before the first look.
     var lookedOn = ""
-    /// Seconds since 1970 of the newest backup kept at the last card, 0 for none kept; nil when no
-    /// card was sent.
+    /// Seconds since 1970 of the newest backup kept at the last card, 0 for none kept and
+    /// `timeUnread` for a schedule whose time cannot be read; nil when no card was sent.
     var sentFor: Int?
+
+    /// Below every date: a schedule that works again and keeps nothing is news after it.
+    static let timeUnread = -1
 
     /// Whether a workspace whose newest backup is `newest` (nil for none kept) has not had its card.
     func isNews(_ newest: Date?, now: Date) -> Bool {
@@ -26,6 +29,10 @@ struct StaleBackupMark: Equatable, Sendable {
     }
 
     mutating func noteSent(_ newest: Date?) { sentFor = Self.seconds(newest) }
+
+    /// The same two for a schedule whose time cannot be read, whatever backups are kept.
+    var timeUnreadIsNews: Bool { sentFor != Self.timeUnread }
+    mutating func noteTimeUnreadSent() { sentFor = Self.timeUnread }
 
     private static func seconds(_ newest: Date?) -> Int {
         newest.map { Int($0.timeIntervalSince1970) } ?? 0

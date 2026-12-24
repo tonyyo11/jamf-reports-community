@@ -142,6 +142,82 @@ final class StaleHealthReadTests: XCTestCase {
             AutomationHealthModel.shared.attentionItems.filter { $0.code == .backupStale }.count, 1)
     }
 
+    /// Dismiss hides what the banner named; what it only counted is named next.
+    func testDismissLeavesTheItemsTheBannerDidNotName() throws {
+        addTeardownBlock { @MainActor in
+            AutomationHealthModel.shared.clearWorkspaceState()
+            AppSupport.defaults.removeObject(forKey: AttentionDismissals.key)
+        }
+        let codes: [AttentionCode] = [
+            .webhookRejected, .protectBackupSkipped, .siteLimitedLogin, .snapshotNotRead,
+            .runLogNotWritten,
+        ]
+        let open = codes.map {
+            AttentionItem(
+                code: $0, message: $0.rawValue, firstSeen: .testNoon, lastSeen: .testNoon,
+                count: 1, profile: "alpha")
+        }
+        AutomationHealthModel.shared.attentionItems = open
+        let store = makeStore()
+        /// What the banner's button hands over.
+        func dismiss() {
+            let banner = GlobalHealthBanner(
+                freshnessIssues: [], automationIssues: [], isRemediating: false,
+                onOpenAutomation: {},
+                attentionItems: AutomationHealthModel.shared.attentionItems,
+                onDismissAttention: { store.dismissAttention($0) })
+            banner.dismissNamed()
+        }
+        dismiss()
+        let left = AutomationHealthModel.shared.attentionItems
+        XCTAssertEqual(left, Array(open.suffix(2)))
+        XCTAssertEqual(
+            open.map { AttentionDismissals.isDismissed($0) }, [true, true, true, false, false])
+        XCTAssertEqual(
+            GlobalHealthBanner.headline(freshness: [], automation: [], attention: left)?.detail,
+            "snapshotNotRead; runLogNotWritten")
+        dismiss()
+        XCTAssertTrue(AutomationHealthModel.shared.attentionItems.isEmpty)
+    }
+
+    /// What a refresh no longer finds is no longer dismissed: the same thing back is listed again.
+    func testARefreshEndsTheDismissalOfWhatWasPutRight() async throws {
+        try useTemporaryRoot(creating: ["alpha"])
+        addTeardownBlock { @MainActor in
+            AutomationHealthModel.shared.clearWorkspaceState()
+            AppSupport.defaults.removeObject(forKey: AttentionDismissals.key)
+        }
+        AppSupport.defaults.removeObject(forKey: AttentionDismissals.key)
+        try scheduleABackupThatKeepsNothing(for: "alpha")
+        let store = makeStore()
+        store.profile = "alpha"
+        let logins = [JamfCLIProfile(name: "alpha", url: "", schedules: 0, status: .idle)]
+        func listed(_ block: String) async throws -> Bool {
+            try block.write(
+                to: try XCTUnwrap(ProfileService.workspaceURL(for: "alpha"))
+                    .appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+            await store.refreshDataFreshness()
+            return AutomationHealthModel.shared.attentionItems
+                .contains { $0.code == .environmentCannotRun }
+        }
+        let first = try await listed("profiles: {}\n")
+        store.dismissAttention(AutomationHealthModel.shared.attentionItems)
+        store.profiles = []
+        _ = try await listed("profiles:\n  jamf_pro: alpha\n")
+        store.profiles = logins
+        // No login was listed at the refresh between, so nothing was known to be put right. Nor
+        // is it while the folder is away.
+        let folder = try XCTUnwrap(ProfileService.workspaceURL(for: "alpha"))
+        let away = folder.deletingLastPathComponent().appendingPathComponent("away")
+        try FileManager.default.moveItem(at: folder, to: away)
+        await store.refreshDataFreshness()
+        try FileManager.default.moveItem(at: away, to: folder)
+        let dismissed = try await listed("profiles: {}\n")
+        let right = try await listed("profiles:\n  jamf_pro: alpha\n")
+        let again = try await listed("profiles: {}\n")
+        XCTAssertEqual([first, dismissed, right, again], [true, false, false, true])
+    }
+
     /// One schedule can cover every workspace, so the list names the others too, whichever is open.
     func testARefreshListsAnotherWorkspacesMissingBackup() async throws {
         try useTemporaryRoot(creating: ["alpha", "beta"])

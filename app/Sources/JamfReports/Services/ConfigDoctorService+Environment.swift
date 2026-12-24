@@ -237,6 +237,8 @@ extension ConfigDoctorService {
         let unchecked = notCompared == 0 ? [] : [sharedUncheckedRow(
             notCompared == 1 && unreadable.count == 1
             ? L("'\(unreadable[0])' was not compared, because its config.yaml could not be read.")
+            : notCompared == 1
+            ? L("One other workspace was not compared, because there are more than \(sharedLoginFolderCap).")
             : L("\(notCompared) other workspaces were not compared, because their config.yaml could not be read or there are more than \(sharedLoginFolderCap)."),
             names: unreadable)]
         return profileSharedRows(

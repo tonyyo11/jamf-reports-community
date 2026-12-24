@@ -83,7 +83,7 @@ final class AttentionLogTests: XCTestCase {
         try Data(#"{"label":"peer","attention_at":1e15,"attention":[\#(planted),\#(negative)]}"#
             .utf8).write(to: try automation().appendingPathComponent("peer_status.json"))
         XCTAssertTrue(AttentionLog.openItems(profile: profile).isEmpty,
-                      "a record stamped past the year 3000 is not read")
+                      "a record stamped far ahead is not read")
 
         try Data((#"{"label":"peer","attention_at":1790000000,"#
             + #""attention":[\#(planted),\#(negative)]}"#).utf8).write(to: try automation().appendingPathComponent("peer_status.json"))
@@ -171,6 +171,15 @@ final class AttentionLogTests: XCTestCase {
         XCTAssertTrue(AttentionLog.openItems(profile: profile).isEmpty)
     }
 
+    /// The items worked out at each refresh are never logged, so one in a status file is not shown.
+    func testAStatusFileHoldsNoItemThatIsWorkedOut() throws {
+        try run(into: "a", now: at(0)) {
+            for code in AttentionDismissals.workedOut { AttentionLog.raise(code, "planted") }
+            AttentionLog.raise(.schoolZeroDevices, "0 devices")
+        }
+        XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.code), [.schoolZeroDevices])
+    }
+
     func testAPeerWithAClockAheadCannotHideThisMacsLaterCommits() throws {
         // A peer stamped its set an hour ahead of this Mac's clock.
         let peer = #"{"code":"schoolZeroDevices","message":"0","count":1,"profile":"attn","#
@@ -185,6 +194,69 @@ final class AttentionLogTests: XCTestCase {
         try run(into: "b", now: at(60)) { AttentionLog.clear(.webhookRejected) }
         XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.code), [.schoolZeroDevices],
                        "nor is the clear")
+    }
+
+    /// A stamp no clock could have made must not outlast every later run; two Macs a few minutes
+    /// apart, or one with a wrong time zone, still read each other.
+    func testAStampMoreThanADayAheadIsNotTheNewest() throws {
+        let peer = #"{"code":"schoolZeroDevices","message":"0","count":1,"profile":"attn","#
+            + #""first_seen":"2026-10-20T08:00:00Z","last_seen":"2026-10-20T08:00:00Z"}"#
+        for (ahead, read) in [(300.0, true), (82_800, true), (90_000, false), (3e10, false)] {
+            let stamp = Date().timeIntervalSince1970 + ahead
+            try Data(
+                #"{"label":"peer","attention_at":\#(stamp),"attention":[\#(peer)]}"#.utf8)
+                .write(to: try automation().appendingPathComponent("peer_status.json"))
+            XCTAssertEqual(
+                AttentionLog.openItems(profile: profile).map(\.code),
+                read ? [.schoolZeroDevices] : [], "\(ahead) s ahead")
+            try run(into: "a", now: Date()) { AttentionLog.raise(.webhookRejected, "HTTP 404") }
+            XCTAssertTrue(
+                AttentionLog.openItems(profile: profile).contains { $0.code == .webhookRejected },
+                "this Mac's own item, with a stamp \(ahead) s ahead beside it")
+            try FileManager.default.removeItem(
+                at: try automation().appendingPathComponent("a_status.json"))
+        }
+    }
+
+    /// A commit writes one item for each code, so a file with more is read as one with one of each,
+    /// and one with items of many workspaces only as far as a workspace can have.
+    func testAStatusFileCountsOnceForEachCode() throws {
+        func planted(_ profile: String, _ n: Int) -> String {
+            #"{"code":"webhookRejected","message":"m\#(n)","count":1,"profile":"\#(profile)","#
+                + #""first_seen":"2026-10-20T08:00:0\#(n % 10)Z","last_seen":"2030-10-20T08:00:00Z"}"#
+        }
+        let many = (0..<4).map { planted(profile, $0) } + (0..<300).map { planted("other-\($0)", $0) }
+        try Data((#"{"label":"p","attention_at":1790000000,"attention":["#
+            + many.joined(separator: ",") + "]}").utf8)
+            .write(to: try automation().appendingPathComponent("peer_status.json"))
+        XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.message), ["m0"])
+        XCTAssertEqual(
+            AttentionLog.openItems(inFolder: try automation()).count, AttentionLog.maxItems)
+    }
+
+    /// A status file is the workspace's, which another Mac may write: what it says is cleaned and
+    /// cut as it is when this Mac writes it, and a message of this Mac's own reads back unchanged.
+    func testAStoredMessageIsCleanedWhenItIsRead() throws {
+        let long = String(repeating: "word ", count: 80)
+        let planted = #"{"code":"webhookRejected","message":"see https://files.example.test/x \#(long)","#
+            + #""count":1,"profile":"attn","#
+            + #""first_seen":"2026-10-20T08:00:00Z","last_seen":"2026-10-20T08:00:00Z"}"#
+        let file = try automation().appendingPathComponent("peer_status.json")
+        try Data(#"{"label":"p","attention_at":1790000000,"attention":[\#(planted)]}"#.utf8)
+            .write(to: file)
+        let read = try XCTUnwrap(AttentionLog.openItems(profile: profile).first).message
+        XCTAssertFalse(read.contains("files.example.test"), read)
+        XCTAssertLessThanOrEqual(read.count, AttentionItem.maxMessageLength)
+
+        let own = "Rejected at https://files.example.test/x by server jamf.example.com:8443 for "
+            + "admin@example.com"
+        try run(into: "own", now: at(60)) { AttentionLog.raise(.webhookRejected, own) }
+        let stored = try String(
+            contentsOf: try automation().appendingPathComponent("own_status.json"), encoding: .utf8)
+        let shown = try XCTUnwrap(AttentionLog.openItems(profile: profile).first).message
+        XCTAssertFalse(shown.contains("files.example.test"), shown)
+        XCTAssertEqual(AttentionItem.sanitized(shown, profile: profile), shown)
+        XCTAssertTrue(stored.replacingOccurrences(of: "\\/", with: "/").contains(shown), stored)
     }
 
     func testARunThatCheckedNothingChangesNothing() throws {

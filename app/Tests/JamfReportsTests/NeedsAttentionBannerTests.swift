@@ -61,6 +61,10 @@ final class NeedsAttentionBannerTests: XCTestCase {
             item(.schoolZeroDevices, "old", seen: 0), item(.webhookRejected, "new", seen: 60),
         ])
         XCTAssertEqual(ordered.map(\.code), [.webhookRejected, .schoolZeroDevices])
+        XCTAssertEqual(
+            AttentionItem.ordered([
+                item(.webhookRejected, "dated ahead", seen: 9e8), item(.backupStale, "now", seen: 60),
+            ]).map(\.code), [.backupStale, .webhookRejected])
     }
 
     func testDismissHidesAnItemUntilItClearsAndOpensAgain() throws {
@@ -79,5 +83,27 @@ final class NeedsAttentionBannerTests: XCTestCase {
                        "cleared and opened again, it shows")
         XCTAssertFalse(AttentionDismissals.isDismissed(
             item(.schoolZeroDevices, "x"), in: defaults))
+    }
+
+    /// Only an item worked out at each refresh is forgotten once it is gone: a logged one is
+    /// absent from a list that did not read its log.
+    func testOnlyItemsWithoutAFirstSightingAreForgotten() throws {
+        let defaults = try XCTUnwrap(InMemoryDefaults(suiteName: "attention-forget-\(UUID())"))
+        let logged = item(.webhookRejected, "HTTP 404")
+        let workedOut = AttentionDismissals.workedOut.map { code in
+            var made = item(code, "x")
+            if code == .backupStale { return made }
+            // What 3.0's betas stored for these is a date: not a dismissal of this one.
+            AttentionDismissals.dismiss([made], in: defaults)
+            made.dismissKey = AttentionDismissals.key(of: ["a", nil])
+            XCTAssertFalse(AttentionDismissals.isDismissed(made, in: defaults), code.rawValue)
+            return made
+        }
+        AttentionDismissals.dismiss(workedOut + [logged], in: defaults)
+        AttentionDismissals.forgetCleared(workedOut, profiles: [logged.profile], in: defaults)
+        XCTAssertTrue(workedOut.allSatisfy { AttentionDismissals.isDismissed($0, in: defaults) })
+        AttentionDismissals.forgetCleared([], profiles: [logged.profile], in: defaults)
+        XCTAssertFalse(workedOut.contains { AttentionDismissals.isDismissed($0, in: defaults) })
+        XCTAssertTrue(AttentionDismissals.isDismissed(logged, in: defaults))
     }
 }

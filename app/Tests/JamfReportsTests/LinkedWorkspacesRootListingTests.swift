@@ -163,6 +163,22 @@ final class LinkedWorkspacesRootListingTests: XCTestCase {
         XCTAssertTrue(none.first?.detail.contains("workspaces folder could not be read") == true)
     }
 
+    /// Past the number of folders it looks at, one left out is one workspace, not "1 workspaces".
+    func testTheDoctorCountsTheWorkspacesItLeftOut() throws {
+        useRoot(real)
+        let config = try ConfigLoader.load(
+            from: real.appendingPathComponent("alpha/config.yaml"))
+        func left() -> String? {
+            ConfigDoctorService.profileSharedRows(profile: "alpha", config: config)
+                .last { $0.id == "environment.profile_shared_unchecked" }?.detail
+        }
+        for n in 3...201 { try workspace("ws-\(n)", "profiles:\n  jamf_pro: ws-\(n)\n") }
+        XCTAssertEqual(
+            left(), "One other workspace was not compared, because there are more than 200.")
+        try workspace("ws-202", "profiles:\n  jamf_pro: ws-202\n")
+        XCTAssertTrue(left()?.hasPrefix("2 other workspaces were not compared") == true)
+    }
+
     func testTheRedactorSeedsOtherWorkspaceNamesThroughALink() throws {
         try workspace("Fabrikam", "profiles:\n  jamf_pro: Fabrikam\n")
         useRoot(real)

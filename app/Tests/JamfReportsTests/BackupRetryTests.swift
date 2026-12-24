@@ -466,26 +466,27 @@ final class BackupRetryTests: XCTestCase {
     /// jamf-cli exits 1 both for a server it could not reach and for a rejected sign-in; its text
     /// tells them apart, and the card promises a retry for the first only.
     func testAServerThatWasNotReachedIsTriedAgain() async throws {
-        let before = Date()
+        try moveToMidday()
         let away = try await run(backup(), says: Captured.noSuchHost, exits: 1)
-        // Within an hour of midnight there is no retry to plan, and then none is promised.
-        let expected = BackupRetry.time(failedAt: Date(), startedAt: before) != nil
-        XCTAssertEqual(away.backupRetry?.profiles, expected ? [workspaceName] : nil)
+        XCTAssertEqual(away.backupRetry?.profiles, [workspaceName])
         XCTAssertEqual(WebhookCapture.posted.count, 1)
-        XCTAssertEqual(WebhookCapture.posted[0].contains("tried once more"), expected)
+        XCTAssertTrue(WebhookCapture.posted[0].contains("tried once more"))
     }
 
-    /// Too near midnight no failure plans a retry, so a test that one plans none would prove
-    /// nothing.
-    private func skipNearMidnight() throws {
-        let now = Date()
-        try XCTSkipIf(
-            BackupRetry.time(failedAt: now.addingTimeInterval(120), startedAt: now) == nil,
-            "too close to midnight")
+    /// Near this Mac's midnight no failure plans a retry, so the test runs in a zone where it is
+    /// midday now.
+    private func moveToMidday() throws {
+        // Worked out once for all tests, in the zone of its first use.
+        _ = Date.testNoon
+        let saved = NSTimeZone.default
+        addTeardownBlock { NSTimeZone.default = saved }
+        let hour = Int(Date().timeIntervalSince1970) / 3600 % 24
+        NSTimeZone.default = try XCTUnwrap(TimeZone(secondsFromGMT: (12 - hour) * 3600))
+        XCTAssertTrue((12...13).contains(Calendar.current.component(.hour, from: Date())))
     }
 
     func testARejectedSignInWithTheSameExitCodeIsNot() async throws {
-        try skipNearMidnight()
+        try moveToMidday()
         let refused = try await run(backup(), says: Captured.rejectedSignIn, exits: 1)
         XCTAssertEqual(refused.exitCode, 1)
         XCTAssertNil(refused.backupRetry)
@@ -497,7 +498,7 @@ final class BackupRetryTests: XCTestCase {
 
     /// A Mac that wakes: the first requests fail on the network, the rest on the credentials.
     func testARejectedSignInAfterANetworkErrorIsNotTriedAgain() async throws {
-        try skipNearMidnight()
+        try moveToMidday()
         let outcome = try await run(
             backup(), says: Captured.noSuchHost + "\n" + Captured.rejectedSignIn, exits: 1)
         XCTAssertEqual(outcome.exitCode, 1)
@@ -506,7 +507,7 @@ final class BackupRetryTests: XCTestCase {
     }
 
     func testASignInRefusedAsUnauthorizedAfterANetworkErrorIsNotTriedAgain() async throws {
-        try skipNearMidnight()
+        try moveToMidday()
         let outcome = try await run(
             backup(),
             says: Captured.noSuchHost + "\nWARNING: failed to list scripts: HTTP 401 Unauthorized",
@@ -519,7 +520,7 @@ final class BackupRetryTests: XCTestCase {
     /// The card promises the later try only when it was saved, and waits to be told. What the
     /// webhook answers then still reaches Needs attention.
     func testACardPromisesNoRetryThatWasNotSaved() async throws {
-        try skipNearMidnight()
+        try moveToMidday()
         try FileManager.default.createDirectory(
             at: root.appendingPathComponent("Jamf-Reports/\(workspaceName)/automation"),
             withIntermediateDirectories: true)
@@ -539,7 +540,7 @@ final class BackupRetryTests: XCTestCase {
     /// A run of several workspaces saves its one retry at the end, so each card goes out when its
     /// workspace has failed and names no later try.
     func testEachWorkspacesCardGoesOutBeforeTheRunEndsAndPromisesNothing() async throws {
-        try skipNearMidnight()
+        try moveToMidday()
         for name in ["away-1", "away-2"] {
             try addWorkspace(name)
             let config = root.appendingPathComponent("Jamf-Reports/\(name)/config.yaml")
@@ -558,7 +559,7 @@ final class BackupRetryTests: XCTestCase {
     /// A server that takes the connection and never answers is tried again like one that is not
     /// reached.
     func testAServerThatNeverAnswersIsTriedAgain() async throws {
-        try skipNearMidnight()
+        try moveToMidday()
         for line in RejectedSignInPrecedenceTests.unanswered {
             let outcome = try await run(
                 backup(), says: RejectedSignInPrecedenceTests.smallerPage + "\n" + line, exits: 1)
@@ -571,7 +572,7 @@ final class BackupRetryTests: XCTestCase {
 
     /// The background item hands its run the leave to plan a second try, and only that leave.
     func testTheBackgroundItemsRunPlansTheRetryOnlyWithLeave() async throws {
-        try skipNearMidnight()
+        try moveToMidday()
         for may in [true, false] {
             let outcome = try await run(
                 backup(), says: Captured.noSuchHost, exits: 1, mayRetry: may,
@@ -640,11 +641,9 @@ final class BackupRetryTests: XCTestCase {
     func testARunOfEveryWorkspacePlansTheRetryForTheOnesThatFailed() async throws {
         try addWorkspace("fine")
         try addWorkspace("away")
-        let before = Date()
+        try moveToMidday()
         let outcome = try await run(
             backup(all: true), says: Captured.refusedConnection, exits: 1, fine: "fine")
-        try XCTSkipIf(
-            BackupRetry.time(failedAt: Date(), startedAt: before) == nil, "too near midnight")
         XCTAssertEqual(outcome.profiles.filter { $0.exitCode == 0 }.map(\.profile), ["fine"])
         XCTAssertEqual(outcome.backupRetry?.profiles, [workspaceName, "away"])
 

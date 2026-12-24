@@ -503,23 +503,27 @@ enum ScheduledRunSignals {
             // The day goes on disk before the send: a mark that cannot be kept would let every
             // later wake send again. What was sent goes in after it, so a card that did not go, or
             // a run that ended in between, is tried again tomorrow and never lost.
-            guard file.write(mark), case .stale(let item, let newest) = look,
-                  mark.isNews(newest, now: now) else { continue }
+            guard file.write(mark), case .stale(let item, let newest) = look else { continue }
+            let timeUnread = item.code == .backupTimeUnread
+            guard timeUnread ? mark.timeUnreadIsNews : mark.isNews(newest, now: now)
+            else { continue }
             let failure = WebhookNotifier.DeliveryFailure()
             let sent = await AttentionLog.recording(profile: target.profile) {
                 let sent = await WebhookNotifier.sendFailed(
-                    config: target.notify, title: "No recent backup — \(target.profile)",
+                    config: target.notify,
+                    title: (timeUnread ? "Backup schedule not running" : "No recent backup")
+                        + " — \(target.profile)",
                     facts: failureFacts(
                         detail: target.notify.resolvedDetail, profile: target.profile,
                         mode: .backup, errorDescription: item.message,
-                        status: "Backup missing"),
+                        status: timeUnread ? "Schedule time unreadable" : "Backup missing"),
                     organization: WebhookNotifier.organization(profile: target.profile),
                     failure: failure)
                 noteWebhook(sent ? .sent : .failed, failure: failure)
                 return sent
             }
             guard !sent else {
-                mark.noteSent(newest)
+                if timeUnread { mark.noteTimeUnreadSent() } else { mark.noteSent(newest) }
                 file.write(mark, orElse: "the card that was sent may be sent again tomorrow")
                 continue
             }
