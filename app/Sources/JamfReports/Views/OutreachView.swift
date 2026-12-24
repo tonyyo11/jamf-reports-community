@@ -619,7 +619,7 @@ struct OutreachEmptyState: View {
                 EmptyStateView(
                     systemImage: "exclamationmark.triangle",
                     title: L("A snapshot could not be read"),
-                    message: lines.joined(separator: " "),
+                    message: lines.joined(separator: "\n"),
                     primaryAction: collectAction)
                 .announced()
             case .everyMacLeftOut:
