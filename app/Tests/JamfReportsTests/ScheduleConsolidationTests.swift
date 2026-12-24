@@ -72,10 +72,54 @@ final class ScheduleConsolidationTests: XCTestCase {
             .contains("storeLabels: ScheduleConsolidation.reproducedLabels("))
         XCTAssertTrue(try String(contentsOf: card, encoding: .utf8)
             .contains("result.rejected.count + result.declined.count"))
-        let service = card.deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Services/ScheduleConsolidation.swift")
-        XCTAssertTrue(try String(contentsOf: service, encoding: .utf8)
-            .contains("accept: { reproduces($0, records: records) }"))
+        XCTAssertTrue(try String(contentsOf: card, encoding: .utf8)
+            .contains("style: skipped == 0 ? .success : .danger"))
+    }
+
+    /// The removal the card's Retire runs, on real files: the reproduced one goes, one changed
+    /// since the listing stays, and a list that cannot be read removes nothing.
+    func testTheRemovalTakesOnlyWhatTheRecordStillReproduces() throws {
+        let kept = "\(LaunchAgentWriter.labelPrefix).alpha.changed"
+        let gone = "\(LaunchAgentWriter.labelPrefix).alpha.same"
+        let agents = FileManager.default.temporaryDirectory
+            .appendingPathComponent("retire-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: agents) }
+        let listURL = agents.appendingPathComponent("list.json")
+        let store = ScheduleStore(url: listURL)
+        for (label, hour) in [(gone, 6), (kept, 7)] {
+            try PropertyListSerialization.data(
+                fromPropertyList: ["Label": label,
+                                   "StartCalendarInterval": ["Hour": hour, "Minute": 0]],
+                format: .xml, options: 0)
+                .write(to: agents.appendingPathComponent("\(label).plist"))
+            let record = try XCTUnwrap(ScheduleRecord(schedule: Schedule(
+                name: label, profile: "alpha", schedule: "Daily 06:00", cadence: "custom",
+                mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+                enabled: true, launchAgentLabel: label)))
+            _ = try store.upsert(record)
+        }
+        let archive = agents.appendingPathComponent("archived", isDirectory: true)
+        func remove(_ store: ScheduleStore) throws -> LaunchAgentService.ConsolidationRemovalResult {
+            try ScheduleConsolidation.removeReproduced(
+                [gone, kept], store: store, in: agents, archiveDir: archive,
+                bootout: { _ in 0 }, loadedState: { _ in 113 })
+        }
+        func there(_ label: String) -> Bool {
+            FileManager.default.fileExists(
+                atPath: agents.appendingPathComponent("\(label).plist").path)
+        }
+
+        let broken = agents.appendingPathComponent("broken.json")
+        try Data("{".utf8).write(to: broken)
+        XCTAssertThrowsError(try remove(ScheduleStore(url: broken)))
+        XCTAssertTrue(there(gone) && there(kept))
+
+        let result = try remove(store)
+
+        XCTAssertEqual(result.removed, [gone])
+        XCTAssertEqual(result.declined, [kept])
+        XCTAssertTrue(!there(gone) && there(kept))
     }
 
     /// The retire reads `<label>.plist` only, so a plist under another name is not offered

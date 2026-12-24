@@ -61,18 +61,29 @@ enum ScheduleConsolidation {
         }
     }
 
+    /// Asked again as they are removed: a file or its record may have changed since the listing.
+    /// A schedule list that cannot be read removes nothing and says why.
+    static func removeReproduced(
+        _ labels: [String], store: ScheduleStore = ScheduleStore(),
+        in agents: URL = LaunchAgentService.agentsDir,
+        archiveDir: URL = LaunchAgentService.archivedAgentsDir(),
+        bootout: LaunchAgentService.LaunchctlCall = { LaunchAgentService.launchctl("bootout", $0) },
+        loadedState: LaunchAgentService.LaunchctlCall = {
+            LaunchAgentService.launchctl("print", $0)
+        }
+    ) throws -> LaunchAgentService.ConsolidationRemovalResult {
+        let records = try store.read()
+        return LaunchAgentService.archiveAndRemove(
+            labels: labels, in: agents, archiveDir: archiveDir, bootout: bootout,
+            loadedState: loadedState, accept: { reproduces($0, records: records) })
+    }
+
     /// The card's Retire: `remove` under a tick-lock hold of its own, so no job is booted out
     /// while a collect, a report or a scheduled run holds the lock (refused instead).
     static func retire(
         _ labels: [String],
         remove: @escaping @Sendable ([String]) throws -> LaunchAgentService.ConsolidationRemovalResult
-            = { labels in
-                // Asked again here: the file or the record may have changed since the listing.
-                // A list that cannot be read removes nothing and says why.
-                let records = try ScheduleStore().read()
-                return LaunchAgentService.archiveAndRemove(
-                    labels: labels, accept: { reproduces($0, records: records) })
-            }
+            = { try removeReproduced($0) }
     ) async throws -> LaunchAgentService.ConsolidationRemovalResult {
         try await CLIBridge.holdingTickLock(purpose: .retire) {
             try await Task.detached { try remove(labels) }.value
