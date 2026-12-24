@@ -1319,7 +1319,12 @@ private func neverRunPreviewWorkspace() -> WorkspaceStore {
 @MainActor
 private func unreadableTimePreviewWorkspace() -> WorkspaceStore {
     let workspace = WorkspaceStore(demoMode: true)
-    if !workspace.schedules.isEmpty { workspace.schedules[0].schedule = "Fortnightly 06:00" }
+    if !workspace.schedules.isEmpty {
+        workspace.schedules[0].schedule = "Fortnightly 06:00"
+        // A stored row with such a time has no next run.
+        workspace.schedules[0].next = "—"
+        workspace.schedules[0].nextDate = nil
+    }
     return workspace
 }
 
