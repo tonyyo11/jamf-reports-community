@@ -37,6 +37,12 @@ final class OnboardingSecretLifecycleTests: XCTestCase {
         return text?.split(separator: "\n").count ?? 0
     }
 
+    /// What a setup the name guard admits ends with here: the launch itself verifies the
+    /// binary's signature and the stub has none, so the stub never runs.
+    private var unsignedStubRefusal: String {
+        "jamf-cli signature verification failed — binary may be untrusted"
+    }
+
     private func makeFlow(
         binary: URL?, gatePasses: Bool = true, login: OnboardingFlow.NamedLogin = .free
     ) -> OnboardingFlow {
@@ -138,8 +144,8 @@ final class OnboardingSecretLifecycleTests: XCTestCase {
         let own = makeFlow(binary: try stub(), login: .taken(spelled: "prot-lifecycle", product: .protect))
         fillProtect(own)
         await own.registerProtectProfile()
-        XCTAssertFalse(
-            own.protectConnectionError?.contains("already has") == true, "its own is set up again")
+        XCTAssertEqual(
+            own.protectConnectionError, unsignedStubRefusal, "its own is set up again")
     }
 
     /// The two Jamf Pro setups run `config add-profile`, which writes over the login.
@@ -177,7 +183,7 @@ final class OnboardingSecretLifecycleTests: XCTestCase {
             school.takeOver(from: pro)
             fillSchool(school)
             await school.registerSchoolProfile()
-            XCTAssertEqual(school.schoolConnectionError == refusal, !made)
+            XCTAssertEqual(school.schoolConnectionError, made ? unsignedStubRefusal : refusal)
         }
     }
 
