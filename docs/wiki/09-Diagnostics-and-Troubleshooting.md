@@ -357,8 +357,7 @@ remembers the choice.
 
 **"… already points to …, so it was left alone".** **Install command-line tool** replaces only a
 link this app made. Look at what is there with `ls -l /usr/local/bin/jamf-reports`. If you do not
-want that link, remove it with `sudo rm /usr/local/bin/jamf-reports`, then install again. The app
-may also say that another `jamf-reports` is elsewhere: Terminal may run that one instead.
+want that link, remove it with `sudo rm /usr/local/bin/jamf-reports`, then install again.
 
 ## jamf-cli exit codes
 

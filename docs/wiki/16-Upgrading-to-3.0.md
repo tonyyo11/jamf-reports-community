@@ -69,6 +69,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 4. `generate` on a workspace where nothing has been collected now exits **1** and saves no file.
    With the default template, among others, and for Jamf School, 2.12 saved an empty report
    and exited 0.
+5. A webhook card for a run that ends Partial now says **Status: Partial**. 2.12 said Success
+   unless tabs had failed. Change a rule that matches on Success. (A run that stood down for
+   another Mac reads Partial in Run History, and its card can still say Success.)
 
 ### The app no longer runs as root
 
@@ -173,6 +176,7 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Check-in Health | **Checked In** now counts only the Macs in contact within the overdue days. A new "Not counted" row follows "Overdue" when there is one. |
 | Devices CSV export | Replaces the Computers export. It writes every column that applies to your devices, not only those the table has room for. It has no Email column and ends lines with CRLF. |
 | Jamf School workbook | A new **User Groups** tab after Users. Later tabs move one place right. |
+| Jamf School **Device Health** tab | Also written when a per-device scan is all there is to show. 2.12 reported nothing cached. |
 | A tab that cannot be built | It is left out, and one new row below the Cover's list of tabs names it: "Not in this workbook: ...". The Jamf School workbook has the row below the School Overview table. No other row moves. If your sheet settings leave the Cover or School Overview out, only the exit code and the run log say so. It also names a failed tab that has no tab of its own to say so, such as one whose saved data holds only `null`. Read this row first when a tab you expect is missing. |
 | Every tab fails | No workbook, companion HTML or Latest copy is written. The run names the tabs and exits 1. The Cover counts as a tab: a workbook that still has its Cover is saved, and the run is Partial. |
 | Hardware Models | **Count** holds a dash, which is text, where a model's count could not be read. It held 0 or a sum that was too small. |
@@ -399,6 +403,8 @@ others are named next. 2.12 hid them all.
 
 **Partial runs.** A run ends as OK, Partial, Failed or Skipped. Partial means something did
 not arrive, and what did arrive is written. A collect where nothing arrives is Failed.
+A Jamf School or Jamf Protect collect that can read nothing (a refused key or password, or no
+connection) does not save its overview, so the last one and its date stay.
 
 **"Could not be read".** This means the file or its folder is there, but the app could not open
 it or make sense of it. It is not the same as "not collected yet".
@@ -409,6 +415,10 @@ it or make sense of it. It is not the same as "not collected yet".
   zero.
 - **Devices** says which inventory could not be read, and why. It does not show an older file in its
   place.
+- **Offline Outreach** names each list it could not read, instead of showing that nothing was
+  collected.
+- **Health Audit** warns when a saved audit or group analysis could not be read, instead of
+  saying there are no findings or no unused groups.
 - A file that did not read gives no date to a report, a sheet or a page heading, which can then
   be older than before, or missing, and **Audit** says "Last audit: not read" or "Last analysis:
   not read" instead of "Never". A screen's age label for a source, and the stale-data banner on
@@ -419,7 +429,8 @@ it or make sense of it. It is not the same as "not collected yet".
 - The Jamf School **Overview** says so too when the device list or the school overview did not
   read: a **Devices** or **In Jamf School** card reads "could not be read" where the tiles or
   counts were, and collecting again brings them back. The School workbook writes its **Device
-  Health** tab even when every figure is unread. Where a device scan was collected and the
+  Health** tab even when every figure is unread. The **Automated Device Enrollment** card stays
+  when its list could not be read. Where a device scan was collected and the
   device list did not read, the line about the scan says so too.
 - In a report, what comes from that file is left out. The report and the run log usually say so,
   but not for every file. Whether the run ends Partial (exit 7) depends on the file. A file is
@@ -552,8 +563,6 @@ recounted.
   domain and code.
 - The HTML report can show the Security Score with no mention when the SOFA feed reads but
   answers nothing. A run that only collects says it in its log alone.
-- If the only data **Outreach** has is a damaged compliance file, it shows its empty page, as if
-  nothing had been collected.
 - A schedule whose time the app cannot read is not in the overdue webhook card, and `jamf-reports
   schedules list` does not mark it.
 - When a workspace's log folder cannot be read, its schedules read as never run.
