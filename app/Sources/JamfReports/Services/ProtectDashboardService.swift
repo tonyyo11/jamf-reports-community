@@ -220,10 +220,12 @@ struct ProtectDashboardService: Sendable {
 
         // Find the newest source file across all loaded data, by the date its name carries: a
         // sync re-stamp moves a file's modified time, not the collect it holds.
+        let sourceFile = picked.compactMap(\.file)
+            .max { FileManager.isOlderSnapshot($0, than: $1) }
         // Only a file that was read dates the page; `sourceDates` below describes every file.
-        let files = picked.filter { !unreadable.contains($0.kind.name) }.compactMap(\.file)
-        let sourceFile = files.max { FileManager.isOlderSnapshot($0, than: $1) }
-        let snapshotDate = FileManager.dateOfData(in: sourceFile, read: true)
+        let readFile = picked.filter { !unreadable.contains($0.kind.name) }.compactMap(\.file)
+            .max { FileManager.isOlderSnapshot($0, than: $1) }
+        let snapshotDate = FileManager.dateOfData(in: readFile, read: true)
 
         // Compute aggregates
         let (high, medium, low, informational) = alertSeverityCounts(alertRows)
