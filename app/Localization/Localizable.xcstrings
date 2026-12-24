@@ -207697,6 +207697,46 @@
         }
       }
     },
+    "the app cannot read its schedule list, so this file may be the only thing that runs it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die App kann ihre Zeitplanliste nicht lesen, sodass möglicherweise nur noch diese Datei ihn ausführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app no puede leer su lista de programaciones, por lo que este archivo puede ser lo único que la ejecuta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app ne peut pas lire sa liste de planifications, donc ce fichier est peut-être le seul à l’exécuter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app non riesce a leggere il suo elenco di pianificazioni, quindi questo file potrebbe essere l’unico a eseguirla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリがスケジュール一覧を読み取れないため、このスケジュールを実行しているのはこのファイルだけである可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o app não consegue ler a lista de agendamentos dele, então este arquivo pode ser a única coisa que o executa"
+          }
+        }
+      }
+    },
     "the app cannot read this schedule's time, so this file may be the only thing that runs it on schedule" : {
       "localizations" : {
         "de" : {
@@ -209019,6 +209059,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "este login não consegue ler %@; verifique os privilégios da função de API para isso"
+          }
+        }
+      }
+    },
+    "this schedule is off in the app, but launchd may still load this file and run it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dieser Zeitplan ist in der App ausgeschaltet, aber launchd kann diese Datei weiterhin laden und ihn ausführen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "esta programación está desactivada en la app, pero launchd aún puede cargar este archivo y ejecutarla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cette planification est désactivée dans l’app, mais launchd peut encore charger ce fichier et l’exécuter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "questa pianificazione è disattivata nell’app, ma launchd può ancora caricare questo file ed eseguirla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスケジュールはアプリではオフですが、launchd がこのファイルを読み込んで実行する可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "este agendamento está desativado no app, mas o launchd ainda pode carregar este arquivo e executá-lo"
           }
         }
       }

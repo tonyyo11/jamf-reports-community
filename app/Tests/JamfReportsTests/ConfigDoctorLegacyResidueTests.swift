@@ -202,12 +202,19 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
                                "StartCalendarInterval": ["Hour": 6, "Minute": 0]],
             format: .xml, options: 0)
             .write(to: agents.appendingPathComponent("\(label).plist"))
-        func row(_ time: String) throws -> String {
-            let record = try XCTUnwrap(ScheduleRecord(schedule: Schedule(
-                name: "daily", profile: "prod", schedule: time, cadence: "custom",
+        func record(_ name: String, _ time: String, enabled: Bool) throws -> ScheduleRecord {
+            try XCTUnwrap(ScheduleRecord(schedule: Schedule(
+                name: name, profile: "prod", schedule: time, cadence: "custom",
                 mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
-                enabled: true, launchAgentLabel: label)))
-            let rows = ConfigDoctorService.legacyPlistRows(agentsDir: agents, records: [record])
+                enabled: enabled,
+                launchAgentLabel: "\(LaunchAgentWriter.labelPrefix).prod.\(name)")))
+        }
+        func row(_ time: String, enabled: Bool = true, listRead: Bool = true) throws -> String {
+            // Another schedule first: the row follows its own record, not the first one.
+            let records = [try record("other", "Daily 23:00", enabled: true),
+                           try record("daily", time, enabled: enabled)]
+            let rows = ConfigDoctorService.legacyPlistRows(
+                agentsDir: agents, records: listRead ? records : nil)
             let row = try XCTUnwrap(rows.first)
             return row.detail + " " + (row.hint ?? "")
         }
@@ -218,6 +225,12 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
         XCTAssertTrue(unread.contains("cannot read") && unread.contains("Note the times"), unread)
         let same = try row("Daily 06:00")
         XCTAssertTrue(same.contains("To stop it for good"), same)
+        let off = try row("Daily 06:00", enabled: false)
+        XCTAssertTrue(off.contains("off in the app") && !off.contains("twice"), off)
+        let unlisted = try row("Daily 06:00", listRead: false)
+        XCTAssertTrue(
+            unlisted.contains("cannot read its schedule list")
+                && unlisted.contains("Note the times"), unlisted)
     }
 
     func testThePlistCommandNamesTheFileFoundNotTheLabel() throws {

@@ -26,7 +26,7 @@ extension ConfigDoctorService {
                 shared: historical.map { CloudStorage.isSharedStorage($0) } ?? false)
             + oldDiagnosticsRows(workspace: workspace, shared: shared)
             + legacyPlistRows(
-                agentsDir: LaunchAgentService.agentsDir, records: ScheduleStore().loadOrEmpty())
+                agentsDir: LaunchAgentService.agentsDir, records: ScheduleStore().readLogged())
     }
 
     /// R2: backups that hold a Jamf Pro part, in a workspace on shared storage, while the
@@ -118,7 +118,7 @@ extension ConfigDoctorService {
     /// tick's own label. The retire in a later release handles the ones it can prove safe;
     /// this lists the rest, with a command sequence that still holds after the next login.
     static func legacyPlistRows(
-        agentsDir: URL, records: [ScheduleRecord] = []
+        agentsDir: URL, records: [ScheduleRecord]? = []
     ) -> [DoctorRow] {
         // One listing, one parse per file from its own URL. A link or non-regular file is listed
         // but never parsed and gets no command.
@@ -155,16 +155,25 @@ extension ConfigDoctorService {
                 let bytes = try? BoundedFile.read(
                     url, limit: BoundedFile.documentLimit, followSymlinks: false, inside: agentsDir)
                 // The record says when the app runs it now; the file only what it was.
-                let time = records.first { $0.label == label }?.schedule ?? schedule.schedule
+                let record = records?.first { $0.label == label }
+                let time = record?.schedule ?? schedule.schedule
                 if bytes.map({ LegacyResidueCleanup.runsAt(time, $0) }) != true {
                     timedOtherwise.insert(file)
                 }
                 let unread = (try? LaunchAgentWriter.calendarIntervals(for: time)) == nil
-                entries.append((
-                    file, unread
-                        ? L("the app cannot read this schedule's time, so this file may be the only thing that runs it on schedule")
-                        : L("its schedule was imported, and launchd may still load this file, so the schedule could run twice"),
-                    false, true))
+                let reason: String
+                if records == nil {
+                    // Nothing is known about what the app runs, so the file's times may be all.
+                    timedOtherwise.insert(file)
+                    reason = L("the app cannot read its schedule list, so this file may be the only thing that runs it")
+                } else if record?.enabled == false {
+                    reason = L("this schedule is off in the app, but launchd may still load this file and run it")
+                } else if unread {
+                    reason = L("the app cannot read this schedule's time, so this file may be the only thing that runs it on schedule")
+                } else {
+                    reason = L("its schedule was imported, and launchd may still load this file, so the schedule could run twice")
+                }
+                entries.append((file, reason, false, true))
             }
         }
         var rows = entries.prefix(legacyPlistRowCap).enumerated().map { index, entry in

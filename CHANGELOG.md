@@ -408,7 +408,8 @@ versions in this repository map to git tags.
 - When a schedule's time cannot be read and its old file from before 2.8 is still on the Mac, the app
   now says that file may still run it, and points to Config Doctor for how to remove it. The
   Automation screen no longer offers to retire an old file that runs at other times than the app's
-  schedule does; Config Doctor names it and says to note its times first.
+  schedule does; Config Doctor names it and says to note its times first. Config Doctor also says
+  when that schedule is off in the app, or when the app cannot read its schedule list.
 - A schedule with a time the app cannot read (one imported from before 2.8, or edited by hand) is
   now reported as failing: the app's banner names it, and Automation and the Overview say it will
   not run on schedule. Before, it was skipped without a word.
