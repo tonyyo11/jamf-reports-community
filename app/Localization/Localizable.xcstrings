@@ -63091,46 +63091,6 @@
         }
       }
     },
-    "Copy hides the common forms of passwords and keys. Read a copy before you share it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Kopieren“ blendet gängige Formen von Passwörtern und Schlüsseln aus. Lesen Sie eine Kopie, bevor Sie sie teilen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiar oculta las formas habituales de contraseñas y claves. Lea la copia antes de compartirla."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copier masque les formes courantes de mots de passe et de clés. Relisez une copie avant de la partager."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copia nasconde le forme comuni di password e chiavi. Rileggi una copia prima di condividerla."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コピーではパスワードやキーの一般的な形式が隠されます。共有する前にコピーの内容を確認してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiar oculta as formas comuns de senhas e chaves. Leia a cópia antes de compartilhá-la."
-          }
-        }
-      }
-    },
     "Copy log" : {
       "localizations" : {
         "de" : {
@@ -167390,6 +167350,46 @@
         }
       }
     },
+    "The Summary and the Copy button hide the common forms of passwords and keys; Raw shows them. Read a copy before you share it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Zusammenfassung“ und die Taste „Kopieren“ blenden gängige Formen von Passwörtern und Schlüsseln aus, „Roh“ zeigt sie. Lesen Sie eine Kopie, bevor Sie sie teilen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Resumen» y el botón «Copiar» ocultan las formas habituales de contraseñas y claves; «Sin procesar» las muestra. Lea la copia antes de compartirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Résumé » et le bouton « Copier » masquent les formes courantes de mots de passe et de clés ; « Brut » les affiche. Relisez une copie avant de la partager."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Riepilogo» e il pulsante «Copia» nascondono le forme comuni di password e chiavi; «Grezzo» le mostra. Rilegga una copia prima di condividerla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「サマリー」と「コピー」ボタンではパスワードやキーの一般的な形式が隠され、「Raw」ではそのまま表示されます。共有する前にコピーの内容を確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Resumo” e o botão “Copiar” ocultam as formas comuns de senhas e chaves; “Bruto” as mostra. Leia a cópia antes de compartilhá-la."
+          }
+        }
+      }
+    },
     "The alerts file has no date, so the age of an alert cannot be worked out." : {
       "localizations" : {
         "de" : {
@@ -197789,13 +197789,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-cli sendet jedes geänderte Feld als JSON-String, daher erscheinen Anführungszeichen darin maskiert. „Raw“ ist die unveränderte Ausgabe."
+            "value" : "jamf-cli sendet jedes geänderte Feld als JSON-String, daher erscheinen Anführungszeichen darin maskiert. „Roh“ ist die unveränderte Ausgabe."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-cli envía cada campo modificado como una cadena JSON, por lo que las comillas internas se muestran con escape. Raw es su salida sin cambios."
+            "value" : "jamf-cli envía cada campo modificado como una cadena JSON, por lo que las comillas internas se muestran con escape. «Sin procesar» es su salida sin cambios."
           }
         },
         "fr" : {
@@ -197807,7 +197807,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-cli invia ogni campo modificato come stringa JSON, quindi le virgolette al suo interno appaiono con l’escape. Raw è l’output invariato."
+            "value" : "jamf-cli invia ogni campo modificato come stringa JSON, quindi le virgolette al suo interno appaiono con l’escape. «Grezzo» è l’output invariato."
           }
         },
         "ja" : {
