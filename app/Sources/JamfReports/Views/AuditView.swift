@@ -1629,10 +1629,16 @@ struct AuditView: View {
 
     /// The cached reader drops a file that does not read, so an empty list asks the folder:
     /// a kind with a file is "not read", never "Never".
-    private static func holdsSnapshot(_ profile: String, kind: String) -> Bool {
-        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return false }
-        return FileManager.holdsSnapshot(
-            in: dataDir.appendingPathComponent(kind, isDirectory: true))
+    nonisolated static func heldSnapshots(
+        _ profile: String
+    ) -> (audit: Bool, platform: Bool, hygiene: Bool) {
+        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else {
+            return (false, false, false)
+        }
+        func holds(_ kind: String) -> Bool {
+            FileManager.holdsSnapshot(in: dataDir.appendingPathComponent(kind, isDirectory: true))
+        }
+        return (holds("audit"), holds(ReportEngine.platformAuditKind), holds("group-tools-analyze"))
     }
 
     /// The mobile findings and their scope note, which read the saved scope: also read again
@@ -1769,6 +1775,12 @@ struct AuditView: View {
                 AuditRows.platformStamp(dataDir: $0, snapshot: platformDate)
             }
         }.value
+        // Whether each folder holds a file, for the "not read" states: asked off the main
+        // thread through the screens' loader, which drops what a superseded load asked for.
+        guard let held = await ScreenLoad.paint(
+            stillCurrent: { !superseded() },
+            read: { Self.heldSnapshots(loadProfile) }
+        ) else { return }
         // A switch cancels this task but not its awaits: a stale load must not set the flags.
         guard !superseded() else { return }
         let scanned = commandHealth.isDetected
@@ -1805,7 +1817,7 @@ struct AuditView: View {
                 platformBefore: decodedFindings(platformSnapshots.dropFirst().first))
             newFindingKeys = drift.new
             resolvedFindings = drift.resolved
-        } else if auditSnapshots.first != nil || Self.holdsSnapshot(loadProfile, kind: "audit") {
+        } else if auditSnapshots.first != nil || held.audit {
             // There and not a list (`null`, say), or not readable at all: not "Never", and no
             // drift against the older audit. The Platform checks read above still belong on screen.
             auditNotRead = true
@@ -1822,8 +1834,7 @@ struct AuditView: View {
             findings = AuditRows.merged([], platform: platformNow ?? [])
             platformStamp = stamp
             platformChecksNotRead = [.snapshot, .unknown].contains(platformSource)
-                && platformNow == nil
-                && Self.holdsSnapshot(loadProfile, kind: ReportEngine.platformAuditKind)
+                && platformNow == nil && held.platform
         }
 
         commandFindings = commandHealthFindings(
@@ -1896,8 +1907,7 @@ struct AuditView: View {
             guard !superseded() else { return }
             unusedGroups = UnusedGroup.merging(decoded, withGroupCounts: groupsSnapshots.first?.data)
             lastHygieneDate = latestHygiene.modified
-        } else if hygieneSnapshots.first != nil
-                    || Self.holdsSnapshot(loadProfile, kind: "group-tools-analyze") {
+        } else if hygieneSnapshots.first != nil || held.hygiene {
             hygieneNotRead = true
             AppLogger.ui.warning("AuditView: newest group analysis is not a readable list")
             lastHygieneDate = nil
