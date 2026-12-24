@@ -1,6 +1,7 @@
 import XCTest
 @testable import JamfReports
 
+@MainActor
 final class ConnectionCardStateTests: XCTestCase {
 
     private func store() throws -> ConnectionStore {
@@ -116,7 +117,6 @@ final class ConnectionCardStateTests: XCTestCase {
 
     /// The card reads the warning from the workspace: at launch, after each reload, and never in
     /// demo mode, whose connections come from no file.
-    @MainActor
     func testTheCardWarnsAtLaunchAndAfterAReloadAndNeverInDemoMode() throws {
         let list = try store()
         func damage() throws {
