@@ -896,6 +896,7 @@ extension WorkspaceStore {
         AutomationHealthModel.shared.sharedConfigUnreadable = sharedConfig.unreadable
         AutomationHealthModel.shared.firstSightReviewKeys = sharedConfig.review
         AutomationHealthModel.shared.automationFolderRefused = folderRefused
+        AttentionDismissals.forgetCleared(attention, profiles: [profile] + others)
         AutomationHealthModel.shared.attentionItems = AttentionItem.ordered(
             attention.filter { !AttentionDismissals.isDismissed($0) })
     }

@@ -17,20 +17,24 @@ enum EnvironmentAttention {
         // One that does not load is not this item: its runs fail and say so.
         guard let url = ProfileService.workspaceURL(for: profile)?
             .appendingPathComponent("config.yaml"),
-            let config = try? ConfigLoader.loadIfPresent(from: url),
-            let refusal = EnvironmentProfiles.resolve(
-                config: config, workspace: profile, pinned: false)
-                .refusalReason(workspace: profile),
+            let config = try? ConfigLoader.loadIfPresent(from: url)
+        else { return nil }
+        let environment = EnvironmentProfiles.resolve(
+            config: config, workspace: profile, pinned: false)
+        guard let refusal = environment.refusalReason(workspace: profile),
             // A cached-only run makes its report without a login.
             (schedules ?? WorkspaceStore.loadScheduleList(baseProfile: profile).schedules)
                 .contains(where: { $0.mode != .jamfCLIOnly && $0.runs(for: profile) })
         else { return nil }
-        // Dismissed until config.yaml changes and it still cannot run.
-        let changed = try? url.resourceValues(forKeys: [.contentModificationDateKey])
-            .contentModificationDate
+        // The refusal follows from these names.
+        let names = [
+            environment.jamfPro, environment.platform, environment.jamfSchool,
+            environment.protect, environment.securityCloud,
+        ]
         return AttentionItem(
             code: .environmentCannotRun, message: message(profile: profile, refusal: refusal),
-            firstSeen: changed ?? now, lastSeen: now, count: 1, profile: profile, runLog: nil)
+            firstSeen: now, lastSeen: now, count: 1, profile: profile, runLog: nil,
+            dismissKey: AttentionDismissals.key(of: names))
     }
 
     static func message(profile: String, refusal: EnvironmentProfiles.Refusal) -> String {

@@ -146,14 +146,7 @@ final class BackupFreshnessTests: XCTestCase {
     /// kept are. That is said, and never judged by a gap nobody wrote.
     func testAScheduleWhoseTimeCannotBeReadIsSaid() throws {
         let unread = schedule("3× weekly · Mon 08:00")
-        let list = ScheduleStore.defaultURL
-        func edited(_ date: Date) throws {
-            try "[]".write(to: list, atomically: true, encoding: .utf8)
-            try FileManager.default.setAttributes(
-                [.modificationDate: date], ofItemAtPath: list.path)
-        }
-        try edited(now.addingTimeInterval(-9 * day))
-        var firstSeen: Set<Date> = []
+        var keys: Set<String?> = []
         for kept in [nil, 30.0, 0.5] {
             if let kept { try backup("kept", daysAgo: kept) }
             let what = "newest kept: \(String(describing: kept))"
@@ -163,14 +156,13 @@ final class BackupFreshnessTests: XCTestCase {
             XCTAssertEqual(
                 raised.message, "No scheduled Jamf Pro backup of \(workspaceName) runs: the app "
                     + "cannot read the schedule's time. Delete the schedule and add it again.")
-            firstSeen.insert(raised.firstSeen)
+            keys.insert(raised.dismissKey)
         }
-        XCTAssertEqual(
-            firstSeen, [now.addingTimeInterval(-9 * day)],
-            "a dismissal holds while other backups arrive")
-        try edited(now)
-        XCTAssertEqual(
-            item([unread])?.firstSeen, now, "and ends when the schedules change and it is unread")
+        XCTAssertEqual(keys.count, 1, "a dismissal holds while other backups arrive")
+        XCTAssertFalse(keys.contains(nil))
+        XCTAssertFalse(
+            keys.contains(try XCTUnwrap(item([schedule("2× weekly · Mon 08:00")])).dismissKey),
+            "and ends with that schedule")
         XCTAssertNil(item([schedule("3× weekly · Mon 08:00", enabled: false)]), "switched off")
         try backup("kept", daysAgo: 30)
         XCTAssertEqual(

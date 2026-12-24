@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// An actionable warning a run logged that an admin has to fix (2.11). Informational warnings
@@ -60,6 +61,9 @@ struct AttentionItem: Codable, Sendable, Equatable {
     /// Every name a message that lists several holds, since the message is cut at
     /// `maxMessageLength`. Absent on an item that lists none, or that an earlier build wrote.
     var kinds: [String]?
+    /// What an item worked out at each refresh is about (`AttentionDismissals.key`): a dismissal
+    /// holds for that alone. Nil on a logged item, which has a first sighting. Never stored.
+    var dismissKey: String?
 
     enum CodingKeys: String, CodingKey {
         case code, message, count, profile, kinds
@@ -136,25 +140,51 @@ struct AttentionItem: Codable, Sendable, Equatable {
 }
 
 /// Items the admin dismissed on this Mac, each until it clears and opens again (a new
-/// `firstSeen`); a repeat of the same open item stays hidden. Per Mac in UserDefaults, never in
-/// the workspace.
+/// `firstSeen`, or another `dismissKey`); a repeat of the same open item stays hidden. Per Mac in
+/// UserDefaults, never in the workspace.
 enum AttentionDismissals {
     static let key = "dismissedAttentionItems"
 
     static func isDismissed(
         _ item: AttentionItem, in defaults: UserDefaults = AppSupport.defaults
     ) -> Bool {
-        (defaults.dictionary(forKey: key)?[id(item)] as? Double)
-            == item.firstSeen.timeIntervalSince1970
+        let stored = defaults.dictionary(forKey: key)?[id(item)]
+        if let about = item.dismissKey { return stored as? String == about }
+        return stored as? Double == item.firstSeen.timeIntervalSince1970
     }
 
     static func dismiss(_ items: [AttentionItem], in defaults: UserDefaults = AppSupport.defaults) {
         var stored = defaults.dictionary(forKey: key) ?? [:]
-        for item in items { stored[id(item)] = item.firstSeen.timeIntervalSince1970 }
+        for item in items {
+            stored[id(item)] = item.dismissKey ?? item.firstSeen.timeIntervalSince1970
+        }
         defaults.set(stored, forKey: key)
     }
 
-    private static func id(_ item: AttentionItem) -> String {
-        "\(item.profile)|\(item.code.rawValue)"
+    /// Forgets the dismissal of every item with a `dismissKey` that `open`, all there are for
+    /// `profiles`, no longer holds: when it comes back, it is a new one.
+    static func forgetCleared(
+        _ open: [AttentionItem], profiles: [String], in defaults: UserDefaults = AppSupport.defaults
+    ) {
+        guard var stored = defaults.dictionary(forKey: key) else { return }
+        let still = Set(open.map(id))
+        let cleared = profiles.flatMap { profile in
+            [AttentionCode.environmentCannotRun, .backupTimeUnread].map { id(profile, $0) }
+        }.filter { stored[$0] != nil && !still.contains($0) }
+        guard !cleared.isEmpty else { return }
+        for id in cleared { stored[id] = nil }
+        defaults.set(stored, forKey: key)
+    }
+
+    /// One fixed-size text for `parts`, which can be another Mac's.
+    static func key(of parts: [String?]) -> String {
+        SHA256.hash(data: Data(String(describing: parts).utf8))
+            .map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func id(_ item: AttentionItem) -> String { id(item.profile, item.code) }
+
+    private static func id(_ profile: String, _ code: AttentionCode) -> String {
+        "\(profile)|\(code.rawValue)"
     }
 }

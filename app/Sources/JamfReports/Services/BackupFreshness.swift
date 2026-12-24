@@ -157,12 +157,11 @@ enum BackupFreshness {
             .flatMap { wasThere(profile, at: $0, now: now) ? $0 : nil }
         guard let everyDays else {
             guard ProBackup.currentSkipKind(profile: profile) != .declined else { return .nothing }
-            // Dismissed until the schedules change and one still cannot be read.
-            let changed = try? ScheduleStore.defaultURL
-                .resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
             let item = AttentionItem(
                 code: .backupTimeUnread, message: timeUnreadMessage(profile: profile),
-                firstSeen: changed ?? now, lastSeen: now, count: 1, profile: profile, runLog: nil)
+                firstSeen: now, lastSeen: now, count: 1, profile: profile, runLog: nil,
+                dismissKey: AttentionDismissals.key(
+                    of: covering.map { "\($0.launchAgentLabel ?? "") \($0.schedule)" }.sorted()))
             return .stale(item: item, newestKept: nil)
         }
         guard let stale = evaluate(

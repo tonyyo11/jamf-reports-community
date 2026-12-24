@@ -75,23 +75,37 @@ final class EnvironmentAttentionTests: XCTestCase {
         }
     }
 
-    /// Tied to the file, so a dismissal holds until config.yaml changes.
-    func testADismissalHoldsUntilTheFileChanges() throws {
-        try workspace("ws", "profiles: {}\n")
-        let file = root.appendingPathComponent("ws/config.yaml")
-        func stamp(_ date: Date) throws {
-            try FileManager.default.setAttributes(
-                [.modificationDate: date], ofItemAtPath: file.path)
-        }
-        try stamp(now.addingTimeInterval(-3600))
-        let first = try XCTUnwrap(items(["ws"], [schedule()]).first)
+    /// Tied to the names in the block, whatever the date of the file, and over once the workspace
+    /// has run again.
+    func testADismissalHoldsForThatBlockUntilItIsPutRight() throws {
         let defaults = try XCTUnwrap(InMemoryDefaults(suiteName: "jrc-cannot-run"))
-        AttentionDismissals.dismiss([first], in: defaults)
-        XCTAssertTrue(AttentionDismissals.isDismissed(
-            try XCTUnwrap(items(["ws"], [schedule()]).first), in: defaults))
-        try stamp(now)
-        XCTAssertFalse(AttentionDismissals.isDismissed(
-            try XCTUnwrap(items(["ws"], [schedule()]).first), in: defaults))
+        /// Whether the item of `ws` with this block, in a file always dated the same, is hidden.
+        func hidden(_ block: String) throws -> Bool {
+            try workspace("ws", block)
+            try FileManager.default.setAttributes(
+                [.modificationDate: now],
+                ofItemAtPath: root.appendingPathComponent("ws/config.yaml").path)
+            let open = items(["ws"], [schedule()])
+            AttentionDismissals.forgetCleared(open, profiles: ["ws"], in: defaults)
+            return AttentionDismissals.isDismissed(try XCTUnwrap(open.first), in: defaults)
+        }
+        let empty = "profiles: {}\n"
+        XCTAssertFalse(try hidden(empty))
+        AttentionDismissals.dismiss(items(["ws"], [schedule()]), in: defaults)
+        XCTAssertTrue(try hidden(empty))
+        XCTAssertTrue(try hidden("display:\n  percent_decimals: 1\n" + empty), "the same block")
+        XCTAssertFalse(try hidden("profiles:\n  protect: another\n"), "another block")
+
+        AttentionDismissals.dismiss(items(["ws"], [schedule()]), in: defaults)
+        XCTAssertFalse(try hidden("profiles:\n  protect: third\n"), "the same refusal")
+
+        try workspace("ws", empty)
+        AttentionDismissals.dismiss(items(["ws"], [schedule()]), in: defaults)
+        try workspace("ws", "profiles:\n  jamf_pro: ws\n")
+        AttentionDismissals.forgetCleared([], profiles: ["another"], in: defaults)
+        XCTAssertTrue(try hidden(empty), "nobody looked at this one")
+        AttentionDismissals.forgetCleared([], profiles: ["ws"], in: defaults)
+        XCTAssertFalse(try hidden(empty), "put right, and then the same again")
     }
 
     /// The list the app shows has to hold the workspace, or the item is never asked for and nobody

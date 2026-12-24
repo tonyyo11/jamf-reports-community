@@ -142,6 +142,32 @@ final class StaleHealthReadTests: XCTestCase {
             AutomationHealthModel.shared.attentionItems.filter { $0.code == .backupStale }.count, 1)
     }
 
+    /// What a refresh no longer finds is no longer dismissed: the same thing back is listed again.
+    func testARefreshEndsTheDismissalOfWhatWasPutRight() async throws {
+        try useTemporaryRoot(creating: ["alpha"])
+        addTeardownBlock { @MainActor in
+            AutomationHealthModel.shared.clearWorkspaceState()
+            AppSupport.defaults.removeObject(forKey: AttentionDismissals.key)
+        }
+        try scheduleABackupThatKeepsNothing(for: "alpha")
+        let store = makeStore()
+        store.profile = "alpha"
+        func listed(_ block: String) async throws -> Bool {
+            try block.write(
+                to: try XCTUnwrap(ProfileService.workspaceURL(for: "alpha"))
+                    .appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+            await store.refreshDataFreshness()
+            return AutomationHealthModel.shared.attentionItems
+                .contains { $0.code == .environmentCannotRun }
+        }
+        let first = try await listed("profiles: {}\n")
+        store.dismissAttention()
+        let dismissed = try await listed("profiles: {}\n")
+        let right = try await listed("profiles:\n  jamf_pro: alpha\n")
+        let again = try await listed("profiles: {}\n")
+        XCTAssertEqual([first, dismissed, right, again], [true, false, false, true])
+    }
+
     /// One schedule can cover every workspace, so the list names the others too, whichever is open.
     func testARefreshListsAnotherWorkspacesMissingBackup() async throws {
         try useTemporaryRoot(creating: ["alpha", "beta"])
