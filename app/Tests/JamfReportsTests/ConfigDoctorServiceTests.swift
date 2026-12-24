@@ -509,7 +509,7 @@ final class ConfigDoctorServiceTests: XCTestCase {
         compliance:
           enabled: true
           baselines:
-            - name: "\(stem)Alpha"
+            - name: " \(stem)Alpha"
               failures_count_column: "Count"
               failures_list_column: "List"
             - name: "\(stem)Beta"
@@ -527,6 +527,7 @@ final class ConfigDoctorServiceTests: XCTestCase {
 
         XCTAssertEqual(titles.count, 2, "\(titles)")
         XCTAssertEqual(Set(titles).count, 2, "\(titles)")
+        XCTAssertEqual(titles.filter { $0.contains("(2)") }.count, 1, "\(titles)")
     }
 
     func testCrossCheckPassesWhenCountsAgree() throws {

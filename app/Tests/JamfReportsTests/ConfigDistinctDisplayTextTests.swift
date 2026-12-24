@@ -121,7 +121,7 @@ final class DisplayCapLabelScanTests: XCTestCase {
 
     func testEveryPickerOverConfigNamesUsesTheDistinctLabels() throws {
         for (path, helper) in [
-            ("Views/TrendsHeroChart.swift", "ConfigSchema.distinctDisplayTexts("),
+            ("Views/TrendsHeroChart.swift", "MetricLabelInputs.agentLabels("),
             ("Views/ConfigScoreFactorsCard.swift", "MetricLabelInputs.agentLabels("),
         ] {
             let text = try source(path)

@@ -105,21 +105,28 @@ struct SecurityScoreFactor: Sendable, Hashable {
 
     // MARK: Labels
 
-    /// The text for each mSCP baseline and agent name among `factors`, keyed by the name, with
-    /// names that read alike once cut told apart by " (2)", " (3)". The numbers come from
-    /// `configured`, so a name carries the number here that it carries in the pickers and cards,
-    /// whichever factors are listed; a name those lists lack is numbered after them. A screen
-    /// that lists factors passes the result to `label`.
+    /// The text for each mSCP baseline and agent name among `factors`, keyed by the factor's
+    /// `id`, with names that read alike once cut told apart by " (2)", " (3)". The numbers come
+    /// from `configured`, so a name carries the number here that it carries in the pickers and
+    /// cards, whichever factors are listed; a name those lists lack is numbered after them.
+    /// Baselines and agents are numbered apart, as their lists are. A screen that lists factors
+    /// passes the result to `label`.
     static func targetLabels(
         _ factors: [SecurityScoreFactor], configured: ConfiguredNames
     ) -> [String: String] {
-        let agents = factors.filter { $0.kind == .agent }.compactMap(\.target)
-        let others = factors.filter { $0.kind != .agent }.compactMap(\.target)
-        // A baseline is matched as an agent is, trimmed and in any case.
-        return MetricLabelInputs.agentLabels(agentNames: configured.baselines + others)
-            .merging(
-                MetricLabelInputs.agentLabels(agentNames: configured.agents + agents)
-            ) { _, agent in agent }
+        let numbered = { (kind: Kind, listed: [String]) -> [(String, String)] in
+            let named = factors.filter { $0.kind == kind }.compactMap(\.target)
+            // A baseline is matched as an agent is, trimmed and in any case.
+            return MetricLabelInputs.agentLabels(agentNames: listed + named)
+                .map { (targetID(kind, $0.key), $0.value) }
+        }
+        return Dictionary(
+            numbered(.mscp, configured.baselines) + numbered(.agent, configured.agents)
+        ) { first, _ in first }
+    }
+
+    private static func targetID(_ kind: Kind, _ name: String) -> String {
+        "\(kind.rawValue):\(name)"
     }
 
     /// The factor's name on screens and in reports. `staleDays` names the check-in window and
@@ -129,7 +136,9 @@ struct SecurityScoreFactor: Sendable, Hashable {
         staleDays: Int? = nil, staleBasis: [StaleBasis] = StaleBasis.default,
         targetLabels: [String: String] = [:]
     ) -> String {
-        let shown: (String) -> String = { targetLabels[$0] ?? ConfigSchema.displayText($0) }
+        let shown: (String) -> String = {
+            targetLabels[Self.targetID(kind, $0)] ?? ConfigSchema.displayText($0)
+        }
         switch kind {
         case .fileVault: return L("FileVault")
         case .sip: return L("SIP")
@@ -213,12 +222,32 @@ struct SecurityScoreFactor: Sendable, Hashable {
         let targets = targetLabels(ids.compactMap(factor), configured: configured)
         return ids.compactMap { id in
             if id == "crowdstrike", let name = edrAgentName, !name.isEmpty {
-                return L("\(targets[name] ?? ConfigSchema.displayText(name)) connected")
+                let shown = targets[targetID(.agent, name)] ?? ConfigSchema.displayText(name)
+                return L("\(shown) connected")
             }
             if let label = legacyBasisLabels[id] { return label }
             return factor(id)?.label(
                 staleDays: staleDays, staleBasis: staleBasis, targetLabels: targets)
         }
+    }
+
+    /// `configured` with the names `bases` hold after its own, for a sentence that shows more
+    /// than one basis: numbered one basis at a time, a name reads "X (2)" in one and "X" in the
+    /// next.
+    static func configuredNames(
+        _ configured: ConfiguredNames, adding bases: [String], edrAgentName: String?
+    ) -> ConfiguredNames {
+        var names = configured
+        for entry in bases.flatMap({ $0.split(separator: ",") }) {
+            let id = unescaped(String(entry.split(separator: "=").first ?? ""))
+            let (word, target) = idParts(id)
+            switch Kind(rawValue: word) {
+            case .agent: names.agents += [target].compactMap { $0 }
+            case .mscp: names.baselines += [target].compactMap { $0 }
+            default: if id == "crowdstrike" { names.agents += [edrAgentName].compactMap { $0 } }
+            }
+        }
+        return names
     }
 
     private static var legacyBasisLabels: [String: String] {

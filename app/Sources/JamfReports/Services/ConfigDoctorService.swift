@@ -1119,7 +1119,7 @@ extension ConfigDoctorService {
         let baselines = config.compliance?.resolvedBaselines ?? []
         let results = MSCPComplianceService.crossCheck(rows: eaRows, baselines: baselines)
         guard !results.isEmpty else { return [] }  // no list columns configured → skip
-        let labels = ConfigSchema.distinctDisplayTexts(baselines.map(\.name))
+        let labels = MetricLabelInputs.agentLabels(agentNames: baselines.map(\.name))
 
         return results.compactMap { result in
             let shown = labels[result.baselineName]
