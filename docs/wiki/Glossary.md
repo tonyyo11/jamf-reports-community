@@ -529,9 +529,11 @@ is configured. *see also: mSCP, Compliance Band.*
 ### Needs attention
 An item in the health strip for something you have to act on: usually a warning a run
 logged, such as a rejected webhook or a skipped Protect backup, and also a scheduled
-backup that has stopped or a workspace that nothing can run for. Most clear when the next
+backup that has stopped, a backup schedule whose time cannot be read or a workspace that nothing
+can run for. Most clear when the next
 run's check passes; one about data that could not be read clears only when a later report
-reads that data or finds no file. **Dismiss** hides it on this Mac until it happens again. In Devices, **Needs
+reads that data or finds no file. **Dismiss** hides the items the strip names, three at most, on this Mac until
+each one clears and happens again, or what it is about changes. In Devices, **Needs
 attention** is a filter: the devices with at least one attention reason (stale, no Jamf
 binary, jailbroken, a management finding and so on), which you can narrow to one reason.
 

@@ -344,8 +344,10 @@ confirm them once; the Confirm checks each value against the one shown. If the f
 sees the workspace is a scheduled run rather than someone using the app or the CLI, the webhook
 and a `protect.profile` other than the workspace's own wait for your confirmation like the
 others, and the run logs one `[warn]` naming the workspace. The remaining keys are pinned as
-found. If the Mac's own pin cannot be read, every
-key reads as changed until you confirm. The same holds when the `config.yaml` itself cannot be read (not valid YAML, not UTF-8, over 4 MB, a link, or a `shared_workspace.enabled` that is neither `true`, `false` nor empty): the workspace counts as shared, and nothing is confirmed until the file reads again. When the file could not be read (not valid YAML, not UTF-8, over 4 MB, a link, missing), Config Doctor shows one row that says why and how to repair it (restore a copy of the file, or use Restore default config in Config), with no Confirm button, and the amber strip says "config.yaml could not be read" instead of asking you to confirm. A file whose own text still reads but fails the full check at one key (a `shared_workspace.enabled` that is neither `true`, `false` nor empty, for one) is named at that key and keeps the usual changed-key rows.
+found. If the Mac's own pin cannot be read, no key
+counts as confirmed: Config Doctor says this Mac cannot read its record, and until you confirm
+again each key uses its safe value, except the choice of Jamf Pro, Jamf School or Jamf Protect,
+which follows `config.yaml`. The same holds when the `config.yaml` itself cannot be read (not valid YAML, not UTF-8, over 4 MB, a link, or a `shared_workspace.enabled` that is neither `true`, `false` nor empty): the workspace counts as shared, and nothing is confirmed until the file reads again. When the file could not be read (not valid YAML, not UTF-8, over 4 MB, a link, missing), Config Doctor shows one row that says why and how to repair it (restore a copy of the file, or use Restore default config in Config), with no Confirm button, and the amber strip says "config.yaml could not be read" instead of asking you to confirm. A file whose own text still reads but fails the full check at one key (a `shared_workspace.enabled` that is neither `true`, `false` nor empty, for one) is named at that key and keeps the usual changed-key rows.
 
 While anything waits for a confirmation, an amber strip above every screen says "Shared config
 needs confirming on this Mac" and its Review button opens Config Doctor, so reports landing in

@@ -34,13 +34,15 @@ lists **Needs attention** items: things you have to act on. Most are warnings a 
 logged, such as a webhook that rejected a card (button: Open Automation), a Jamf Protect
 backup that was skipped or incomplete (Open Backups), a Jamf School collect that returned
 no devices, saved data a report could not read, a large Fleet Drift change or a mobile
-device list that could not be saved (each Open Run History). The app finds two more when
-it refreshes: a scheduled Jamf Pro backup that has stopped (Open Backups), and a scheduled
-workspace that nothing can run for (Open Config Doctor). An item clears itself when the
-next run's check passes, or, for those two, when there is a newer backup or `config.yaml`
-is put right. One about data that could not be read clears only when a later report reads
-that data and finds it readable, or finds no file. **Dismiss** hides it on this Mac until
-it clears and happens again. See
+device list that could not be saved (each Open Run History). The app finds three more when
+it refreshes: a scheduled Jamf Pro backup that has stopped (Open Backups), a backup schedule
+whose time it cannot read (Open Automation), and a scheduled workspace that nothing can run for
+(Open Config Doctor). An item clears itself when the
+next run's check passes, or, for those three, when there is a newer backup, the
+schedule is added again or `config.yaml` is put right. One about data that could not be read clears only when a later report reads
+that data and finds it readable, or finds no file. **Dismiss** hides the items the strip names, three at most, on this Mac; the others
+are named next. A hidden item
+comes back when it clears and happens again, or when what it is about changes. See
 [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
 
 Every screen on this page reads jamf-cli data. With no jamf-cli connection, or no collect

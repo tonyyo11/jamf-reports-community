@@ -94,7 +94,7 @@ exited 64 before), so a version extension attribute can now use it. `sudo jamf-r
 | `collect`: nothing arrived | 1, or 0 in a few cases | 1 |
 | `generate`: some tabs failed | 1 | 7 |
 | `generate`: nothing has been collected yet | 0 | 1 |
-| `generate` with `html.with_workbook`: the HTML beside the workbook left out a source | 0 | 7 |
+| `generate` with `html.with_workbook`: the HTML beside the workbook left out a source that counts (see **"Could not be read"**) | 0 | 7 |
 | `backup`: the Jamf Protect part fell short, or Jamf Pro was held back with no choice made | 0 | 7 |
 | Unknown `--tiers` word | ignored | 64 |
 | A mistyped `--` option first, or `--scheduled-run` without `--profile` | opened the app window | 64 |
@@ -309,11 +309,17 @@ holds the action log, with names. A workspace with only Jamf Protect has no back
 kept is older than two of the schedule's intervals (14 days for weekly, 2 for daily), or when
 none is kept four hours after the schedule last started. Monthly schedules are not checked. With
 a `notify` webhook, the background item also posts one "No recent backup" card each time backups
-stop, not one a day. To clear it, get a backup kept: check the Backups screen and the last backup
+stop, not one a day. A card that this Mac cannot record as sent, or that the webhook takes but
+does not answer in time, can come once more the next day. To clear it, get a backup kept: check the Backups screen and the last backup
 run in Run History. It covers the Jamf Pro workspaces that a backup schedule on this Mac backs
 up. A workspace added after that schedule last started, with no backup yet, waits for its next
 run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed. A
 schedule that picks its workspaces with a group filter is not checked.
+
+**A schedule time the app cannot read.** Such a schedule never runs. When no backup schedule
+that covers a workspace has a time the app can read, **Needs attention** says so, and with a
+`notify` webhook one "Backup schedule not running" card is posted. Delete the schedule and add
+it again.
 
 **One more try.** A scheduled backup that fails because jamf-cli timed out, the login keychain was
 locked or the server could not be reached is tried once more the same day, at least an hour later,
@@ -371,6 +377,9 @@ command line output keep their fixed English form.
 until you dismiss it. VoiceOver reads each toast as it appears, and more of the app's controls
 can be reached by keyboard and VoiceOver.
 
+**Dismiss in Needs attention.** It now hides only the items the strip names, three at most. The
+others are named next. 2.12 hid them all.
+
 **Partial runs.** A run ends as OK, Partial, Failed or Skipped. Partial means something did
 not arrive, and what did arrive is written. A collect where nothing arrives is Failed.
 
@@ -389,7 +398,8 @@ it or make sense of it. It is not the same as "not collected yet".
 - In a report, what comes from that file is left out. The report and the run log usually say so,
   but not for every file. Whether the run ends Partial (exit 7) depends on the file. A file is
   **refused** when it is a link, has a folder in its place or is larger than 64 MB (256 MB for
-  computer, mobile device and extension attribute lists and the per-device scans). It is
+  computer, mobile device and extension attribute lists, and for the DDM status, MDM command
+  and School device detail scans). It is
   **damaged** when it is cut off or is not a list.
   - **Computers list:** damaged exits 7. Refused exits 0.
   - **Audit, and the patch and update device failure scans:** refused or damaged exits 7, where
@@ -400,9 +410,10 @@ it or make sense of it. It is not the same as "not collected yet".
     or damaged.
   - Exit 0 alone does not prove that every source was read. Check the **Not included in this
     report** list in the HTML report's **Audit appendix**. It also names a daily summary, SOFA feed
-    cache, server health file, enrollment safety net file or ADE token file that could not be read,
-    and a server health, Mac section or patch title file dated too far ahead to trust. These leave
-    a run at exit 0. The list does not cover every file.
+    cache, server health file, enrollment safety net file or ADE token file that could not be read.
+    A server health, Mac section or patch title file dated too far ahead is passed over for an
+    older one, and is named only when there is no other file of its kind. These leave a run at
+    exit 0. The list does not cover every file.
 - When the newest daily summary cannot be read, the HTML report does not put an older day's
   figure in its place.
 - For the exit 7 cases of an HTML or PDF report made on its own, the Generate sheet names each

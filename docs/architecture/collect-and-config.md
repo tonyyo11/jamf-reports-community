@@ -774,7 +774,8 @@ order, and `slowLastLine` logs `[plan] running last (slow on their last run): â€
 `SchoolDashboardError.noCachedData` word the skip line from it ("the ea-results snapshot is 402
 MB, over the 256 MB this Mac reads; left out"), `ReportEngine.reportSizeRefusals` logs one `[warn]`
 per kind and raises `AttentionCode.snapshotTooLarge`, and the HTML appendix lists it under "Not
-included". The per-device scan kinds are inventory kinds (256 MB).
+included". The `ddm-device-status`, `mdm-command-health` and `school-device-detail`
+scans are inventory kinds (256 MB); the patch and update device failure scans are not (64 MB).
 **Refused for another reason (3.0).** The two tab loaders read their newest snapshot through
 `BoundedFile.readNewestSnapshotLogged`, which records a refusal other than size or a missing file
 (a folder where the file should be, a link, a read error) as an `OtherRefusal` under the kind's own
@@ -1099,7 +1100,8 @@ with none kept, `noneKeptGrace` after the schedule last started. A monthly sched
 a group filter, a workspace with no Jamf Pro or
 whose operator declined Jamf Pro backups on shared storage, a config.yaml that cannot be read and
 a backups folder that cannot be listed raise nothing; a backup with no files or dated ahead is not one kept (`isRecoveryPoint`); a folder that is missing or refused as a link
-reads as none kept. `ScheduledRunSignals.notifyStaleBackups` sends one webhook card for each
+reads as none kept. When no covering schedule's time can be read, the item is `backupTimeUnread`
+instead, with one card. `ScheduledRunSignals.notifyStaleBackups` sends one webhook card for each
 stale spell from the background item, so it does not need the app open. `StaleBackupMark` (this Mac's
 Application Support, one per workspace) keeps the day it last looked, so it looks once a day, and the
 newest backup kept at the last card; only a newer one ends the spell, and deleted later it starts a new one. A look made too early to tell is not the day's look. It is written before the send,
