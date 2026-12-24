@@ -176,7 +176,11 @@ final class SOFAScoreFeedTests: XCTestCase {
     /// The score drops its two currency factors without the feed, so a report run names it.
     func testAFeedThatAnswersNoCurrencyFactorIsRecorded() throws {
         defer { BoundedFile.resetSizeRefusals() }
-        for text in ["{", "[]", #"{"OSVersions": []}"#] {
+        let release = #"{"ProductVersion": "26.7.1", "ReleaseDate": "2026-09-01T00:00:00Z"}"#
+        let xprotect = #""XProtectPlistConfigData": {"com.apple.XProtect": "5363"}"#
+        let noXProtect = "{\"OSVersions\": [{\"SecurityReleases\": [\(release)]}]}"
+        let latestOnly = "{\"OSVersions\": [{\"Latest\": \(release)}], \(xprotect)}"
+        for text in ["{", "[]", #"{"OSVersions": []}"#, noXProtect, latestOnly] {
             BoundedFile.resetSizeRefusals()
             _ = SOFAScoreFeed.load(dataDir: try cachedFeed(text))
             XCTAssertEqual(sofaRefusals, ["sofa"], text)
@@ -197,6 +201,59 @@ final class SOFAScoreFeedTests: XCTestCase {
         _ = SecurityPostureService.measures(
             for: [SecurityScoreFactor(.osCurrent, weight: 1)], snapshot: .empty, scope: .whole,
             dataDir: dataDir, config: nil, computerDates: nil)
+        XCTAssertEqual(sofaRefusals, [])
+    }
+
+    func testALinkedFeedFolderOrFileIsRecorded() throws {
+        defer { BoundedFile.resetSizeRefusals() }
+        let target = try cachedFeed(Self.feedJSON)
+        for linked in ["sofa", "sofa/macos_data_feed.json"] {
+            let dataDir = try cachedFeed(nil)
+            let link = dataDir.appendingPathComponent(linked)
+            try? FileManager.default.removeItem(at: link)
+            try FileManager.default.createSymbolicLink(
+                at: link, withDestinationURL: target.appendingPathComponent(linked))
+            BoundedFile.resetSizeRefusals()
+            XCTAssertNil(SOFAScoreFeed.load(dataDir: dataDir), linked)
+            XCTAssertEqual(sofaRefusals, ["sofa"], linked)
+        }
+    }
+
+    func testOnlyAReportRunsReadOfAnOversizedFeedIsRecorded() throws {
+        defer { BoundedFile.resetSizeRefusals() }
+        let dataDir = try cachedFeed("")
+        let handle = try FileHandle(
+            forWritingTo: dataDir.appendingPathComponent("sofa/macos_data_feed.json"))
+        try handle.truncate(atOffset: UInt64(BoundedFile.snapshotLimit) + 1)  // sparse
+        try handle.close()
+        for (recording, kinds) in [(false, [String]()), (true, ["sofa"])] {
+            BoundedFile.resetSizeRefusals()
+            XCTAssertNil(SOFAScoreFeed.load(dataDir: dataDir, recording: recording))
+            XCTAssertEqual(BoundedFile.allSizeRefusals.map(\.kind), kinds)
+        }
+    }
+
+    /// The Security Posture screen reads the feed for its exposure card.
+    func testTheSecurityPostureScreenRecordsNothingForABrokenFeed() throws {
+        defer { BoundedFile.resetSizeRefusals() }
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-sofa-ws-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        let security = #"[{"section":"summary","data":"#
+            + #"{"total_devices":1,"filevault_encrypted":1}}]"#
+        for (name, text) in [("security/security_2026-10-05T080000.json", security),
+                             ("sofa/macos_data_feed.json", "{")] {
+            let url = root.appendingPathComponent("acme/jamf-cli-data/" + name)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+        BoundedFile.resetSizeRefusals()
+        XCTAssertEqual(SecurityPostureService.load(profile: "acme").totalDevices, 1)
         XCTAssertEqual(sofaRefusals, [])
     }
 

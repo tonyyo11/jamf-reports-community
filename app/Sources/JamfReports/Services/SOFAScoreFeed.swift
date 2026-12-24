@@ -24,8 +24,8 @@ struct SOFAScoreFeed: Sendable, Equatable {
     let xprotectVersion: Int?
     let xprotectReleased: Date?
 
-    /// A cached feed that cannot answer the currency factors is logged, and recorded under
-    /// `sofa` for a report run to name: the score drops both and is rescaled. A screen passes
+    /// A cached feed that cannot answer a currency factor is logged, and recorded under `sofa`
+    /// for a report run to name: the score drops the factor and is rescaled. A screen passes
     /// `recording: false`.
     static func load(dataDir: URL, recording: Bool = true) -> SOFAScoreFeed? {
         func refused(_ reason: String) {
@@ -39,8 +39,8 @@ struct SOFAScoreFeed: Sendable, Equatable {
         switch BoundedFile.readLoggedResult(url, sizeKind: "sofa", record: recording) {
         case .success(let data):
             let feed = decode(data)
-            if feed?.releasesByMajor.isEmpty != false {
-                AppLogger.collect.warning("The SOFA feed lists no release the score can read")
+            if feed?.answersCurrency != true {
+                AppLogger.collect.warning("The SOFA feed cannot answer a currency factor")
                 refused(BoundedFile.unexpectedShapeReason)
             }
             return feed
@@ -50,6 +50,12 @@ struct SOFAScoreFeed: Sendable, Equatable {
             refused(failure.refusalReason)
             return nil
         }
+    }
+
+    /// Both currency factors can be answered: there is an XProtect version, and a major whose
+    /// releases were read.
+    var answersCurrency: Bool {
+        xprotectVersion != nil && !Set(releasesByMajor.keys).isSubset(of: unreadableMajors)
     }
 
     static func decode(_ data: Data) -> SOFAScoreFeed? {
