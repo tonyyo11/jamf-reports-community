@@ -183,7 +183,7 @@ extension ReportEngine {
     /// Generate sheet's format, the CLI flag) or `output.csv_folder` is on, from the tabs
     /// `workbook` holds. The workbook is already on disk when this runs, so a failure is one
     /// `[warn]` line, never an error and never `[partial]` (a retry cannot help), as for the
-    /// companion HTML. Returns the folder written.
+    /// companion HTML. Returns the folder written; a caller that asked decides on nil.
     @discardableResult
     static func writeCSVFolder(
         of workbook: Workbook, besideWorkbook workbookURL: URL, requested: Bool,

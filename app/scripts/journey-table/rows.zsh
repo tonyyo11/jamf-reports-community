@@ -901,3 +901,33 @@ row_U7() {
   expect_no_log "Run 'collect' first"
   expect_no_workbook
 }
+
+# A folder of the CSV folder's name that holds a person's own file is never replaced. The flag asked
+# for the folder, so that run is partial; one that only follows the setting stays clean.
+jt_row U8 "generate --csv-folder that cannot write the folder exits 7, output.csv_folder 0; both write the workbook"
+row_U8() {
+  local folder
+  jt_new U8
+  jt_stage_base
+  folder="${WS}/Generated Reports/jamf_report_${JT_PROFILE}_csv"
+  mkdir -p "${folder}"
+  print -- mine >"${folder}/notes.txt"
+  jt_run generate --profile "${JT_PROFILE}" --csv-folder
+  expect_exit 7
+  expect_workbook
+  expect_log "/jamf_report_${JT_PROFILE}[.]xlsx\$"
+  expect_log '\[warn\] CSV folder not written: '
+  expect_log '\[partial\]'
+  expect_no_log '\[fail\]'
+  jt_new U8b
+  jt_stage_base
+  jt_config "output:\n  timestamp_outputs: false\n  csv_folder: true"
+  folder="${WS}/Generated Reports/jamf_report_${JT_PROFILE}_csv"
+  mkdir -p "${folder}"
+  print -- mine >"${folder}/notes.txt"
+  W
+  expect_exit 0
+  expect_workbook
+  expect_log '\[warn\] CSV folder not written: '
+  expect_no_log '\[partial\]'
+}

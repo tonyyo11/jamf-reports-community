@@ -375,7 +375,8 @@ final class GenerateSheetState {
     nonisolated private static func partialNote(_ result: GenerateAllResult) -> String {
         var sentences: [String] = []
         if result.workbookLacksSheets,
-           result.partial.contains(where: { $0 != .html && $0 != .pdf }) {
+           result.onlyCSVFolderMissing
+            || result.partial.contains(where: { $0 != .html && $0 != .pdf }) {
             sentences.append(CLIBridge.reportPartialNote)
         }
         if !result.unreadSources.isEmpty
