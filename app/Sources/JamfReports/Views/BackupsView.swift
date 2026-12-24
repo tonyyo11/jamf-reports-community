@@ -438,7 +438,11 @@ struct BackupsView: View {
                             Text(backup.displayName)
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(Theme.Text.primary)
-                            if backup.proFailed {
+                            if let note = backup.notCurrentNote {
+                                Text(note)
+                                    .font(Theme.Fonts.mono(10.5))
+                                    .foregroundStyle(Theme.Colors.warn)
+                            } else if backup.proFailed {
                                 Text("Jamf Pro part failed: Jamf Protect only")
                                     .font(Theme.Fonts.mono(10.5))
                                     .foregroundStyle(Theme.Colors.warn)
@@ -457,7 +461,10 @@ struct BackupsView: View {
                         .lineLimit(1)
                         .tableCellText(
                             backup.displayName,
-                            whole: [backup.displayName, backup.label.isEmpty ? "" : backup.name]
+                            whole: [
+                                backup.displayName, backup.label.isEmpty ? "" : backup.name,
+                                backup.notCurrentNote ?? "",
+                            ]
                                 .filter { !$0.isEmpty }.joined(separator: "\n"))
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(backup.accessibilityLabel)
@@ -1015,6 +1022,9 @@ struct BackupLibrary {
             .contentModificationDate
         let created = BackupRecord.created(
             manifest: manifest.created, name: dir.lastPathComponent, modified: modified)
+        let ahead = BackupMaintenance.isDatedAhead(created, now: now)
+            || BackupRecord.dateInName(dir.lastPathComponent)
+                .map { BackupMaintenance.isDatedAhead($0, now: now) } == true
         return BackupRecord(
             name: dir.lastPathComponent,
             label: manifest.label,
@@ -1026,10 +1036,8 @@ struct BackupLibrary {
             proFailed: manifest.pro?.state == .failed,
             proSkipped: manifest.pro?.state == .skipped,
             noJamfPro: manifest.pro?.isNoJamfPro == true,
-            isCurrent: (manifest.fileCount ?? -1) >= 0
-                && !BackupMaintenance.isDatedAhead(created, now: now)
-                && BackupRecord.dateInName(dir.lastPathComponent)
-                    .map { BackupMaintenance.isDatedAhead($0, now: now) } != true
+            notCurrent: ahead ? .datedAhead : manifest.isUnread ? .recordUnread
+                : (manifest.fileCount ?? -1) >= 0 ? nil : .unfinished
         )
     }
 
@@ -1038,7 +1046,7 @@ struct BackupLibrary {
               let data = try? BoundedFile.read(
                 file, limit: BoundedFile.documentLimit, followSymlinks: false),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return BackupManifest()
+            return BackupManifest(isUnread: AtomicInstall.isEntry(url))
         }
         return BackupManifest(
             label: object["label"] as? String ?? "",
@@ -1084,6 +1092,8 @@ struct BackupLibrary {
         var sizeBytes: Int64?
         var protect: BackupProductResult?
         var pro: BackupProductResult?
+        /// The file is there and does not read.
+        var isUnread = false
     }
 }
 
@@ -1307,7 +1317,8 @@ private struct DiffValuePair: View {
     let odd = [("20990101T010101", 4_070_912_461.0), ("20260601T010101", 1_780_300_800)].map {
         BackupRecord(
             name: $0.0, label: "", created: Date(timeIntervalSince1970: $0.1), sizeBytes: 90_000,
-            fileCount: 4, url: URL(fileURLWithPath: "/dev/null"), isCurrent: false)
+            fileCount: 4, url: URL(fileURLWithPath: "/dev/null"),
+            notCurrent: $0.0.hasPrefix("2099") ? .datedAhead : .unfinished)
     }
     sortedPagePreview(BackupsView(demoBackups: DemoData.backups + odd), sorts: [:])
 }

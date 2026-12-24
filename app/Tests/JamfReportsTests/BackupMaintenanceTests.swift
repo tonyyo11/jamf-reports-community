@@ -189,6 +189,23 @@ final class BackupMaintenanceTests: XCTestCase {
         let odd = listed.filter { !$0.isCurrent }
         XCTAssertNil(BackupRecord.latest(of: odd), "none is finished and current")
         XCTAssertNil(BackupRecord.diffTarget(of: odd))
+        // Its row and what VoiceOver says of it give the reason.
+        XCTAssertEqual(
+            Dictionary(uniqueKeysWithValues: listed.map { ($0.name, $0.notCurrentNote) }),
+            ["20260502T010101": nil, "20260501T010101": nil,
+             "20990101T010101": "Dated in the future", "20260602T010101": "Not finished",
+             "20260601T010101": "Not finished"])
+        // A manifest that is there and does not read says nothing about how the run ended.
+        try folder("20260603T010101", "{")
+        let unread = BackupLibrary().list(profile: profile).first { $0.name == "20260603T010101" }
+        XCTAssertEqual(unread?.notCurrentNote, "Its record file could not be read")
+        XCTAssertEqual(
+            unread?.accessibilityLabel.contains(", its record file could not be read"), true)
+        XCTAssertEqual(
+            listed.map { $0.accessibilityLabel.contains(", not finished") }.filter { $0 }.count, 2)
+        XCTAssertEqual(
+            listed.map { $0.accessibilityLabel.contains(", dated in the future") }
+                .filter { $0 }.count, 1)
         for order in [SortOrder.reverse, .forward] {
             let shown = TableSort.sorted(
                 listed, by: .init(column: "created", order: order),
