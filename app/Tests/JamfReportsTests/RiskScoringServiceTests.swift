@@ -474,4 +474,48 @@ final class RiskScoringServiceTests: XCTestCase {
             staleRule: Self.rule, now: Date())
         XCTAssertEqual(risk.triggered.map(\.factor), [.securityAgentDisconnected])
     }
+
+    /// Results that are there and cannot be read are not "no results": nil, which the Devices
+    /// list turns into its note that the agent factor is left out, where an empty lookup would
+    /// drop the factor from every score unsaid.
+    func testAgentResultsThatCannotBeReadAreNotTakenForNone() throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory
+            .appendingPathComponent("jrc-risk-agent-\(UUID().uuidString)", isDirectory: true)
+        let profile = "riskagent"
+        try files.createDirectory(
+            at: root.appendingPathComponent(profile), withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        let dataDir = try WorkspacePaths.dataDir(for: profile)
+        let folder = dataDir.appendingPathComponent("ea-results", isDirectory: true)
+        let elsewhere = root.appendingPathComponent("elsewhere", isDirectory: true)
+        for place in [dataDir, elsewhere] {
+            try files.createDirectory(at: place, withIntermediateDirectories: true)
+        }
+        let rows = Data(#"[{"computer_id":"1","ea_name":"EDR","value":"No"}]"#.utf8)
+        let older = "ea-results_20261101T060000.json", newer = "ea-results_20261102T060000.json"
+        try rows.write(to: elsewhere.appendingPathComponent(older))
+        func lookup() -> [String: String]? {
+            RiskScoringService.agentStatusLookup(profile: profile, eaColumn: "EDR")
+        }
+
+        XCTAssertEqual(lookup(), [:], "never collected")
+        try rows.write(to: folder)
+        XCTAssertNil(lookup(), "a plain file where the folder should be")
+        try files.removeItem(at: folder)
+        try files.createSymbolicLink(at: folder, withDestinationURL: elsewhere)
+        XCTAssertNil(lookup(), "a linked folder")
+        try files.removeItem(at: folder)
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        try rows.write(to: folder.appendingPathComponent(older))
+        XCTAssertEqual(lookup(), ["1": "No"])
+        try files.createSymbolicLink(
+            at: folder.appendingPathComponent(newer),
+            withDestinationURL: elsewhere.appendingPathComponent(older))
+        XCTAssertNil(lookup(), "a link newer than the file that reads")
+    }
 }
