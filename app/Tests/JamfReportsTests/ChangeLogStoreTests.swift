@@ -332,6 +332,21 @@ final class ChangeLogStoreTests: XCTestCase {
         XCTAssertEqual(try lines("2026-11", small), [first])
     }
 
+    /// One month over the limit refuses the whole apply: the months before it are not written.
+    func testAnApplyOverSeveralMonthsIsRefusedBeforeAnyIsWritten() throws {
+        let first = change("2026-10-05", "udid:x")
+        let small = store(limit: 2 * (first.jsonLine().count + 1))
+        try small.apply(edits([first]))
+        XCTAssertThrowsError(try small.apply(edits([
+            change("2026-10-06", "udid:y"), change("2026-11-05", "udid:x"),
+            change("2026-11-06", "udid:y"), change("2026-11-07", "udid:z"),
+        ]))) {
+            XCTAssertEqual($0 as? ChangeLogStoreError, .tooLarge(month: "2026-11"))
+        }
+        XCTAssertEqual(try lines("2026-10", small), [first])
+        XCTAssertEqual(try small.months().get(), ["2026-10"])
+    }
+
     func testBackupExclusionIsSet() throws {
         try store().apply(edits([dayLine("2026-12-11")]))
         let values = try logRoot.resourceValues(forKeys: [.isExcludedFromBackupKey])
