@@ -322,6 +322,15 @@ final class SecurityScoreInputsTests: XCTestCase {
         XCTAssertEqual(
             lines.filter { $0 == "[warn] The SOFA feed cannot answer a currency factor" }.count,
             1, "\(lines)")
+
+        var off = ReportEngine(config: try load(), dataDir: dataDir)
+        off.turnedOffKinds = [ReportEngine.sofaKind]
+        let quiet = OSAllocatedUnfairLock(initialState: [String]())
+        off.emitSummaryJSON(
+            summariesDir: root.appendingPathComponent("summaries-off", isDirectory: true),
+            day: now, onLine: { line in quiet.withLock { $0.append(line.text) } })
+        BoundedFile.resetSizeRefusals()
+        XCTAssertEqual(quiet.withLock { $0.filter { $0.contains("SOFA feed") } }, [])
     }
 
     func testEverySurfaceScoresAllTwelveFactorsTheSame() throws {

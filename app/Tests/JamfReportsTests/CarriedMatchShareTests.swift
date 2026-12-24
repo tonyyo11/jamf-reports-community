@@ -117,6 +117,14 @@ final class CarriedMatchShareTests: XCTestCase {
         XCTAssertNil(day().filling(from: day()).matchesCarried, "no share is kept, none is marked")
         let oneShare = day().filling(from: day(protect: share))
         XCTAssertEqual(oneShare.matchesCarried, CarriedMatches(protect: true))
+
+        // A day whose own score is already a kept one stays marked after a fill.
+        let marked = DailySummary(
+            date: "2026-12-21", totalDevices: 10, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli", securityScore: 80,
+            matchesCarried: CarriedMatches(securityScore: true))
+        XCTAssertEqual(marked.filling(from: day()).matchesCarried?.securityScore, true)
     }
 
     func testFillingKeepsTheNewDaysOwnShareAndItsMarkOverTheOlderDays() {

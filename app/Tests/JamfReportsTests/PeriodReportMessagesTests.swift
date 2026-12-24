@@ -31,11 +31,12 @@ final class PeriodReportMessagesTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(#"[{"device":"mac-0","ea_name":"Agent","value":"On"},{"dev"#.utf8)
             .write(to: folder.appendingPathComponent("ea-results_20260630T080000.json"))
-        XCTAssertEqual(
-            PeriodReportMessages.catalogNote(profile: profile),
-            PeriodReportMessages.unreadAttributesNote)
+        var messages = PeriodReportMessages()
+        messages.load(profile: profile)
+        XCTAssertEqual(messages.catalogNote, PeriodReportMessages.unreadAttributesNote)
         try Data(#"[{"device":"mac-0","ea_name":"Agent","value":"On"}]"#.utf8)
             .write(to: folder.appendingPathComponent("ea-results_20260701T080000.json"))
-        XCTAssertNil(PeriodReportMessages.catalogNote(profile: profile))
+        messages.load(profile: profile)
+        XCTAssertNil(messages.catalogNote)
     }
 }

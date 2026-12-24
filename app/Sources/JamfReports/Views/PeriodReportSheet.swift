@@ -10,6 +10,11 @@ struct PeriodReportMessages: Equatable {
 
     mutating func startGenerate() { error = nil }
 
+    /// Set on every load, so a note goes when its reason does.
+    mutating func load(profile: String, preview: String? = nil) {
+        catalogNote = preview ?? Self.catalogNote(profile: profile)
+    }
+
     static var unreadAttributesNote: String {
         L("The newest extension-attribute results file could not be read, so no extension attribute is offered.")
     }
@@ -225,7 +230,7 @@ struct PeriodReportSheet: View {
         let found = PeriodReportService.catalog(profile: profile)
         catalog = found
         // Say why a list is short or empty.
-        messages.catalogNote = previewNote ?? PeriodReportMessages.catalogNote(profile: profile)
+        messages.load(profile: profile, preview: previewNote)
         if selected.isEmpty {
             selected = Set(PeriodReportService.defaultSelection(from: found))
         } else {
