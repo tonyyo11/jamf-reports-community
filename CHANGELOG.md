@@ -362,6 +362,7 @@ versions in this repository map to git tags.
 - A count that cannot be read shows a dash, not 0, in the Hardware Models sheet and on the Policy & Profile Health screen, and a total that needs it does too.
 - The Cover's "Not in this workbook" row also names a sheet whose saved data holds `null` and that has no tab of its own to say so, such as Compliance Devices or MDM Command Health.
 - The webhook card for a scheduled or command-line run that Run History shows as Partial, such as one where a source did not land, now says Status: Partial in a warning colour instead of Success. If something matches on the card's status, expect Partial for these runs.
+- The webhook card for a scheduled or command-line run that ends Partial (exit 7), such as one where a source did not land, now says Status: Partial in a warning colour instead of Success. If something matches on the card's status, expect Partial for these runs.
 
 ### Removed
 

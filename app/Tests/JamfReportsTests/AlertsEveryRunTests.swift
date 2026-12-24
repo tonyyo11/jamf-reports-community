@@ -90,6 +90,7 @@ final class AlertsEveryRunTests: XCTestCase {
             "\(WebhookCapture.posted)")
         XCTAssertTrue(card.contains("Partial"), card)
         XCTAssertFalse(card.contains("Success"), card)
+        XCTAssertTrue(card.contains(#""style":"warning""#), card)
     }
 
     /// The MDM summary was not written, and the environment overlay then rewrote the day's file

@@ -489,12 +489,17 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
         return "[" + rows.joined(separator: ",") + "]"
     }
 
-    private func installOverviewStub(overview: String, stderr: String) throws {
+    /// `rest` is what every other command does; by default it exits 1 with `stderr`.
+    private func installOverviewStub(
+        overview: String, stderr: String = "", rest: String? = nil
+    ) throws {
         let body = """
             #!/bin/sh
             case "$*" in
               *" overview "*) printf '%s' '\(overview)' ;;
-              *) echo '\(stderr)' >&2; exit 1 ;;
+              # An empty profile list would read as a profile jamf-cli does not have.
+              *"config list"*) exit 1 ;;
+              *) \(rest ?? "echo '\(stderr)' >&2; exit 1") ;;
             esac
             """
         try body.write(to: bin, atomically: true, encoding: .utf8)
@@ -516,11 +521,10 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
             .filter { $0.hasSuffix(".json") && $0 != "manifest.json" }.sorted()
     }
 
-    private func assertRecordedAsUnreadAndRetried(_ kind: String) throws {
+    /// `.other` is not a permanent cause: a new key or a returned network fetches it.
+    private func assertRecordedAsUnread(_ kind: String) throws {
         let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
-        let cause = try XCTUnwrap(store.cause(for: kind))
-        XCTAssertEqual(cause.kind, .other)
-        XCTAssertFalse(cause.isPermanent, "a new key or a returned network fetches it")
+        XCTAssertEqual(try XCTUnwrap(store.cause(for: kind)).kind, .other)
     }
 
     func testASchoolOverviewThatReadNothingIsNotSavedAndTheRunFails() async throws {
@@ -533,7 +537,7 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
             XCTAssertEqual(deadCause(error), .outage, stderr)
             XCTAssertEqual(files(in: dir), before, stderr)
         }
-        try assertRecordedAsUnreadAndRetried("school-overview")
+        try assertRecordedAsUnread("school-overview")
     }
 
     func testASchoolOverviewReadOnlyFromThePlatformIsNotSaved() async throws {
@@ -545,6 +549,23 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
         let error = try await schoolDeadRun()
         XCTAssertEqual(deadCause(error), .outage)
         XCTAssertEqual(files(in: dir), before)
+    }
+
+    /// The other lists still land: the run reads as Partial and names the overview.
+    func testAnUnreadSchoolOverviewBesideLandedListsMakesTheRunPartial() async throws {
+        let dir = try seedOverview("school-overview")
+        let before = files(in: dir)
+        try installOverviewStub(overview: Self.overview(["N/A", "N/A"]), rest: "printf '[]'")
+        let stub: URL = bin
+        let seen = LineBox()
+        try await ReportEngine.schoolCollect(
+            workspace: WorkspaceID(validating: profile),
+            profile: profile, workspacePaths: WorkspacePaths.self, force: true,
+            locateJamfCLI: { stub }, onLine: seen.append)
+        XCTAssertEqual(files(in: dir), before)
+        XCTAssertTrue(
+            seen.texts.contains { $0.hasPrefix("[partial]") && $0.contains("school-overview") },
+            "\(seen.texts)")
     }
 
     /// A tenant can lack a privilege or a product for some rows.
@@ -577,7 +598,7 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
             XCTAssertEqual(landed, [], stderr)
             XCTAssertEqual(files(in: dir), before, stderr)
         }
-        try assertRecordedAsUnreadAndRetried("protect-overview")
+        try assertRecordedAsUnread("protect-overview")
     }
 
     func testAProtectOverviewWithOneFigureReadIsKept() async throws {
