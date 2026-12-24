@@ -31,6 +31,10 @@ struct TickEnvironment: Sendable {
     var retireLegacyPlist: @Sendable (Schedule, String?) -> Void = {
         TickEnvironment.retireLegacyPlist($0, keptBecause: $1)
     }
+    /// Whether the background item is on; asked before a plist is retired.
+    var itemIsRunning: @Sendable () -> Bool = {
+        LoginItemsCall.run { SMAppServiceRegistrar().status }?.isRunning == true
+    }
     var heartbeatEvery: Duration = TickLock.heartbeatInterval
     var heartbeatLimit: Duration = TickLock.heartbeatLimit
     var exit: @Sendable (Int32) -> Void = { Darwin.exit($0) }
@@ -214,6 +218,8 @@ func runTick(
                 every: environment.heartbeatEvery, limit: environment.heartbeatLimit,
                 onGiveUp: { exitAfterLockGiveUp(profiles: profiles, exit: environment.exit) }
             ) {
+                // A `--tick` run by hand works with the item off too.
+                guard environment.itemIsRunning() else { return }
                 environment.retireLegacyPlist(schedule, kept)
             }
         },

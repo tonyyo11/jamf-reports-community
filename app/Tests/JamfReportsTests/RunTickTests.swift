@@ -50,7 +50,7 @@ final class RunTickTests: XCTestCase {
         try store.save([try XCTUnwrap(ScheduleRecord(schedule: schedule))])
         let alpha = JamfCLIProfile(name: "alpha", url: "", schedules: 0, status: .ok)
         let beta = JamfCLIProfile(name: "beta", url: "", schedules: 0, status: .ok)
-        return TickEnvironment(
+        var made = TickEnvironment(
             lock: TickLock(url: root.appendingPathComponent(".tick.lock")),
             blockedURL: root.appendingPathComponent(".tick.blocked"),
             stateURL: root.appendingPathComponent("tick-state.json"),
@@ -59,6 +59,8 @@ final class RunTickTests: XCTestCase {
             clock: { [now] in clock() ?? now },
             summaryIsMissing: { _, _, _ in false }, perform: perform,
             heartbeatEvery: .milliseconds(10), heartbeatLimit: heartbeatLimit, exit: exit)
+        made.itemIsRunning = { true }
+        return made
     }
 
     func testADueScheduleRunsAndItsStartIsStamped() async throws {
@@ -287,6 +289,21 @@ final class RunTickTests: XCTestCase {
         env.retireLegacyPlist = { _, _ in order.add("retire") }
 
         _ = await runTick(arguments: ["--tick", "--now", label], environment: env)
+
+        XCTAssertEqual(order.values, ["run"])
+    }
+
+    /// A `--tick` run by hand with the item off: nothing would run the schedule again.
+    func testAnOldPlistIsKeptWhileTheBackgroundItemIsOff() async throws {
+        let order = Counter()
+        var env = try environment(perform: { _ in
+            order.add("run")
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false, ranToEnd: true)
+        })
+        env.itemIsRunning = { false }
+        env.retireLegacyPlist = { _, _ in order.add("retire") }
+
+        _ = await runTick(arguments: ["--tick"], environment: env)
 
         XCTAssertEqual(order.values, ["run"])
     }
