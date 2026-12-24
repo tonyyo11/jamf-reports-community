@@ -206,6 +206,26 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
         XCTAssertEqual(day(try XCTUnwrap(source).date), "10-1")
     }
 
+    /// Leaving unmanaged devices out keeps the date the rows came with, so the mobile source
+    /// stays dated and an old collection still says so.
+    func testAScopedMobileSnapshotKeepsItsDateAndStillWarnsThatItIsOld() throws {
+        var report = try fixtureReport(config: "devices:\n  exclude_unmanaged: true\n")
+        report.now = date("2026-12-20T12:00:00Z")
+        let kind = MobileFleetService.deviceKind
+        let folder = report.dataDir.appendingPathComponent(kind)
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+            try FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+        }
+        let rows = #"[{"mobileDeviceId": "1", "general": {"udid": "u1", "managed": true}},"#
+            + #" {"mobileDeviceId": "2", "general": {"udid": "u2", "managed": false}}]"#
+        try Data(rows.utf8)
+            .write(to: folder.appendingPathComponent("\(kind)_20261001T120000.json"))
+        let inputs = report.loadInputs(for: [.mobileFleet])
+        XCTAssertEqual(inputs.mobileLeftOut, 1, "the scope took a device out")
+        XCTAssertNotNil(inputs.sources.first { $0.kind == kind }?.date)
+        XCTAssertTrue(inputs.staleSources.map(\.kind).contains(kind))
+    }
+
     func testASnapshotInsideTheCacheLimitOrWithNoLimitIsNotFlagged() throws {
         var fresh = try fixtureReport()
         fresh.now = date("2026-04-14T12:00:00Z")

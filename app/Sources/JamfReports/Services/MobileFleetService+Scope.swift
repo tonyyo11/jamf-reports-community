@@ -15,18 +15,11 @@ extension MobileFleetService.Snapshot {
         let leftOutIDs = Set(richDevices.filter {
             !scope.keeps(managed: MobileSummary.managedFlag(of: $0))
         }.compactMap(\.mobileDeviceId))
-        var counted = Self(
-            isDetected: isDetected,
-            lightDevices: split.kept.isEmpty
-                ? [] : lightDevices.filter { !($0.id.map(leftOutIDs.contains) ?? false) },
-            richDevices: split.kept,
-            profiles: profiles, sourceFile: sourceFile, snapshotDate: snapshotDate)
-        counted.sourceDates = sourceDates
-        counted.inventoryCollected = inventoryCollected
-        counted.latestByFeed = latestByFeed
-        counted.updateErrors = updateErrors
-        counted.inventoryKind = inventoryKind
-        counted.inventoryUnreadable = inventoryUnreadable
+        // A copy of the whole value: only the device lists change, so no other field is lost.
+        var counted = self
+        counted.lightDevices = split.kept.isEmpty
+            ? [] : lightDevices.filter { !($0.id.map(leftOutIDs.contains) ?? false) }
+        counted.richDevices = split.kept
         return (counted, split.unknown == richDevices.count ? nil : split.leftOut)
     }
 

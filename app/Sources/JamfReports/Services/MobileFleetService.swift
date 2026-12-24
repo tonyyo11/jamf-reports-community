@@ -247,8 +247,8 @@ struct MobileFleetService: Sendable {
     /// preferring rich data when available.
     struct Snapshot: Sendable, Equatable {
         let isDetected: Bool
-        let lightDevices: [MobileDeviceListRow]
-        let richDevices: [MobileDeviceInventoryItem]
+        var lightDevices: [MobileDeviceListRow]
+        var richDevices: [MobileDeviceInventoryItem]
         let profiles: [MobileConfigProfileRow]
         let sourceFile: URL?
         let snapshotDate: Date?
