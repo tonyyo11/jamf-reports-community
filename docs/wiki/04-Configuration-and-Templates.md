@@ -438,7 +438,9 @@ sheet's **CSV folder** format and `jamf-reports generate --csv-folder` do it for
 Where the workbook is whole, a CSV folder that `output.csv_folder` or `--csv-folder` adds is not
 reported as partial, even when the HTML report beside it lacks a source. A Generate sheet run for
 the **CSV folder** format alone does end partial then, and names the source. A CSV folder you tick
-there and the app cannot write is reported as failed. One cause, with `output.timestamp_outputs`
+there and the app cannot write is reported as failed, and
+`generate --csv-folder` that cannot write it exits 7 (partial). With only `output.csv_folder`,
+the run log says so and the exit code does not change. One cause, with `output.timestamp_outputs`
 off, is a folder of that name holding more than CSV files, which the app does not replace: move it
 aside.
 `output.latest_copy: true` (default off; Config › Output) also copies each file a run made
