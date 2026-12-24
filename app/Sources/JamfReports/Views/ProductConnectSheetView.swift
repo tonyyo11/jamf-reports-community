@@ -165,10 +165,13 @@ struct ProductConnectSheetView: View {
                             NSApp.keyWindow?.makeFirstResponder(nil)
                             Task {
                                 await flow.registerProtectProfile()
+                                guard flow.protectConnected else { return }
+                                // Said here: the sheet may close before its own lines are read.
+                                AccessibilityNotification.Announcement(
+                                    Self.connectedAnnouncement(note: flow.protectConfigNote)
+                                ).post()
                                 // A note stays on screen until the sheet is closed.
-                                if flow.protectConnected, flow.protectConfigNote == nil {
-                                    dismiss()
-                                }
+                                if flow.protectConfigNote == nil { dismiss() }
                             }
                         }
                         .disabled(!protectCanConnect)
@@ -190,6 +193,10 @@ struct ProductConnectSheetView: View {
     }
 
     // MARK: - Helpers
+
+    static func connectedAnnouncement(note: String?) -> String {
+        [L("CONNECTED"), note].compactMap { $0 }.joined(separator: ". ")
+    }
 
     /// CONNECTED, and under it what recording the connection in config.yaml did not keep.
     @ViewBuilder

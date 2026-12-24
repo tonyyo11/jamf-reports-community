@@ -139,9 +139,6 @@ struct AddSheet: View {
         }
         .task { await recheck() }
         .onDisappear { twinProbe?.cancel() }
-        // A banner appears mid-list with no focus change, so VoiceOver would not say it.
-        .onChange(of: message) { _, text in announce(text) }
-        .onChange(of: errorText) { _, text in announce(text) }
         .sheet(isPresented: $showingProtectConnect, onDismiss: { Task { await recheck() } }) {
             ProductConnectSheetView(profileSlug: workspace.profile)
         }
@@ -169,10 +166,6 @@ struct AddSheet: View {
                 .disabled(isAdopting)
         }
         .padding(16)
-    }
-
-    private func announce(_ text: String?) {
-        if let text { AccessibilityNotification.Announcement(text).post() }
     }
 
     private func close() {

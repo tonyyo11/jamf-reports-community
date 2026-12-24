@@ -107,11 +107,13 @@ struct PeriodReportSheet: View {
             messageLine(messages.catalogNote, Theme.Colors.warn)
             messageLine(messages.error, Theme.Colors.danger)
             if let resultPath {
-                Text("Saved to \(resultPath)")
+                let saved = L("Saved to \(resultPath)")
+                Text(saved)
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(Theme.Colors.ok)
                     .lineLimit(2)
                     .truncationMode(.middle)
+                    .announces(saved)
             }
             footer
         }

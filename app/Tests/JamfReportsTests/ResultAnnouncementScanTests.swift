@@ -9,7 +9,9 @@ final class ResultAnnouncementScanTests: XCTestCase {
     /// Shown in a block that does not say it itself.
     private static let saidElsewhere = [
         "ConnectionCredentialsSheet.swift error",  // errorBanner says it
-        "CSVEAWalkthroughSheet.swift adoptError",  // the sheet's onChange
+        "CSVEAWalkthroughSheet.swift adoptError",  // the sheet says it
+        "ReportsView.swift err",  // the failure toast says it
+        "BackupsView.swift line",  // the page says it with the Pro and Protect banners
         "PresentView+Steps.swift saveError",  // beside the block
     ]
 
@@ -44,6 +46,9 @@ final class ResultAnnouncementScanTests: XCTestCase {
     /// Warning and failure banners that do not say themselves: the file and a piece of the banner.
     private static let quietBanners = [
         "BackupsView.swift proChoiceSection",  // a question the page asks
+        "BackupsView.swift Text(line)",  // the page says these three together, checked below
+        "BackupsView.swift Text(note)",
+        "BackupsView.swift Text(protect.protectSummary)",
         "GenerateSheet.swift Text(message)",  // its callers say it, checked below
         "OnboardingView.swift Text(text)",  // its caller says it, checked below
         "OtherCopyBanner.swift Text(warning)",  // where the app is installed: page content
@@ -83,10 +88,13 @@ final class ResultAnnouncementScanTests: XCTestCase {
             ("SchedulesView.swift", ".announces(lastRunMessage)"),
             ("OutreachView.swift", "announcing: recipients.confirmation"),
             ("OutreachView.swift", "copyToClipboard(text, announcing: announcing)"),
-            ("ConfigView.swift", ".announces(([notice.title] + notice.lines).joined(separator:"),
+            ("ConfigView.swift", "joined(separator: \". \"), event: refusedSaves)"),
+            ("ConfigView.swift", "refusedSaves += 1"),
             ("CollectingLine.swift", ".onChange(of: status.changeKey)"),
             ("CollectingLine.swift", "Announcement(status.announcement).post()"),
-            ("ReauthenticateSheet.swift", ".announces(Self.savedButFailed("),
+            ("ReauthenticateSheet.swift", "let spoken = Self.savedResult("),
+            ("ReauthenticateSheet.swift", ".announces(spoken)"),
+            ("ReauthenticateSheet.swift", "let saidByPill = savedThisAttempt\n"),
             ("ReauthenticateSheet.swift", "saved: savedThisAttempt,"),
             ("ReauthenticateSheet.swift", "savedThisAttempt = false\n        if isSchool"),
             ("ReauthenticateSheet.swift", "savedThisAttempt = true"),
@@ -107,16 +115,61 @@ final class ResultAnnouncementScanTests: XCTestCase {
             ("UpdatesView.swift", ".announces(announcement)"),
             ("UpdatesView.swift", "announcement: Self.unreadableSummaryAnnouncement(snapshot)"),
             ("SchoolPlatformFields.swift", "announcement: check.message"),
-            ("ReauthenticateSheet.swift", ".announces(L(\"CREDENTIALS SAVED\"))"),
-            ("ReauthenticateSheet.swift", ".announces(L(\"CREDENTIALS VERIFIED & SAVED\"))"),
-            ("SettingsView.swift", "aiStatusLine(aiSaveMessage).announces(aiSaveMessage)"),
+            ("ReauthenticateSheet.swift",
+             "[L(\"CREDENTIALS SAVED\"), flow.schoolConfigNote]"),
+            ("SettingsView.swift",
+             "aiStatusLine(aiSaveMessage).announces(aiSaveMessage, event: aiSaveFailures)"),
+            ("SettingsView.swift", "aiStatusLine(line).announces(line, event: aiSaveNote?.id)"),
+            ("SettingsView.swift", "aiSaveFailures += 1"),
+            ("SettingsView.swift", "workspaceRootChoices += 1"),
+            ("SettingsView.swift", ".announces(msg, event: workspaceRootChoices)"),
+            ("SettingsView.swift", "\\(profileName): \\(L(\"CONNECTED\"))"),
+            ("SettingsView.swift", "Announcement(updates.statusText).post()"),
             ("SettingsView.swift", ".announces(msg)"),
             ("PlatformSlotConnectForm.swift", ".announces(text)"),
+            ("BackupsView.swift", ".announces(bannerAnnouncement, event: errorNote?.id)"),
+            ("BackupsView.swift", "Announcement(diffAnnouncement).post()"),
+            ("CustomizeView.swift", ".announces(err, event: saveError?.id)"),
+            ("CustomizeView.swift", ".announces(line, event: saveNote?.id)"),
+            ("NotificationsCard.swift", ".announces(line, event: notifySaveNote?.id)"),
+            ("SettingsView.swift", ".announces(msg, event: diagnosticBundleMessage?.id)"),
+            ("ConfigScoreFactorsCard.swift", ".announces(line, event: saveFailure?.id)"),
+            ("ConfigScoreFactorsCard.swift", ".announces(line, event: saveNote?.id)"),
+            ("ConfigScoringTab.swift", ".announces(line, event: saveFailure?.id)"),
+            ("ConfigScoringTab.swift", ".announces(line, event: saveNote?.id)"),
+            ("ProtectProductControl.swift", ".announces(line, event: errorText?.id)"),
+            ("ProtectProductControl.swift", ".announces(line, event: note?.id)"),
+            ("NotificationsCard.swift", ".announces(line, event: notifyTestResult?.id)"),
+            ("NotificationsCard.swift", "Announcement(refusal).post()"),
+            ("ConnectionRenameSheet.swift", ".announces(saveError, event: failedSaves)"),
+            ("ConnectionRenameSheet.swift", "failedSaves += 1"),
+            ("EnvironmentCard.swift", "checks[profile] = nil"),
+            ("EnvironmentCard.swift", ".announces(backupNote)"),
+            ("DeviceListView+Filters.swift", "exportError = nil\n        Task {"),
+            ("GenerateSheet.swift", ".announces(err, event: failedFolderPicks)"),
+            ("GenerateSheet.swift", "failedFolderPicks += 1"),
+            ("GenerateSheet.swift", ".announces(state.errorMessage == nil ? doneLine : nil)"),
+            ("CSVEAWalkthroughSheet.swift", ".announces(adoptError, event: adoptAttempt)"),
+            ("CSVEAWalkthroughSheet.swift", ".announces(confirmation, event: adoptAttempt)"),
+            ("CSVEAWalkthroughSheet.swift", "adoptAttempt += 1"),
+            ("OnboardingView.swift", "announceConnected(flow.protectConfigNote)"),
+            ("OnboardingView.swift", "announceConnected(flow.schoolConfigNote)"),
+            ("OnboardingView.swift", "exit == 0 ? L(\"Report generated successfully\") : nil"),
+            ("ProductConnectSheetView.swift",
+             "Self.connectedAnnouncement(note: flow.protectConfigNote)"),
+            ("DevicePageView.swift", "Announcement(message).post()"),
+            ("SourcesView.swift", "Announcement(Self.doctorAnnouncement(outcome)).post()"),
+            ("SourceTimingCard.swift", ".announces(failure)"),
+            ("ExistingCLISetupView.swift", ".announces(spokenCompletion)"),
+            ("PeriodReportSheet.swift", ".announces(saved)"),
+            ("RunsView.swift", ".announces(explanation.summary)"),
+            ("CustomizeView.swift", "if saveNote?.id == noteBefore {"),
             ("ExistingCLISetupView.swift", ".announces(existingRootMessage)"),
             ("DevicePageView.swift", ".announces(failure)"),
             ("EnvironmentCard.swift", ".announces(verdict)"),
             ("GenerateSheet.swift", "errorBanner(err).announces(err)"),
-            ("OnboardingView.swift", "OnboardingErrorBanner(text: error).announces(error)"),
+            ("OnboardingView.swift",
+             "OnboardingErrorBanner(text: error).announces(error, event: failedSteps)"),
         ]
         let sources = Dictionary(try Self.sources(), uniquingKeysWith: { first, _ in first })
         for (file, needle) in expected {
@@ -131,6 +184,8 @@ final class ResultAnnouncementScanTests: XCTestCase {
             .appendingPathComponent("Sources/JamfReports", isDirectory: true)
         for (file, needle) in [
             ("App/ContentView.swift", "await store.expireToast(toast)"),
+            // The event has to be part of what is watched, or a repeat is silent again.
+            ("Theme/StaleDataBanner.swift", "onChange(of: Spoken(text: text, event: event)"),
             ("Services/SystemActions.swift", "Announcement(announcing).post()"),
             ("Views/SecureSecretField.swift",
              "context.coordinator.sync(holdsSecret: holdsSecret, field: nsView)"),
@@ -140,17 +195,36 @@ final class ResultAnnouncementScanTests: XCTestCase {
         }
     }
 
-    func testSavedButFailedSaysBothInOneAnnouncement() {
-        func said(saved: Bool, checking: Bool, _ details: [String?]) -> String? {
-            ReauthenticateSheet.savedButFailed(saved: saved, checking: checking, details: details)
+    func testASavedAttemptIsSaidInOneAnnouncement() {
+        func said(saved: Bool, checking: Bool, passed: Bool, _ details: [String?]) -> String? {
+            ReauthenticateSheet.savedResult(
+                saved: saved, checking: checking, passed: passed, details: details)
         }
         XCTAssertEqual(
-            said(saved: true, checking: false, ["Token rejected", nil]),
+            said(saved: true, checking: false, passed: false, ["Token rejected", nil]),
             "SAVED — VALIDATION FAILED, RETRY. Token rejected")
         XCTAssertEqual(
-            said(saved: true, checking: false, [nil, nil]), "SAVED — VALIDATION FAILED, RETRY")
-        XCTAssertNil(said(saved: false, checking: false, ["jamf-cli exited 1."]))
-        XCTAssertNil(said(saved: true, checking: true, []))
+            said(saved: true, checking: false, passed: true, [nil, "Connected"]),
+            "CREDENTIALS VERIFIED & SAVED. Connected")
+        XCTAssertNil(said(saved: false, checking: false, passed: false, ["jamf-cli exited 1."]))
+        XCTAssertNil(said(saved: true, checking: true, passed: false, []))
+    }
+
+    /// Two saves that end with the same words are two results, so the second is spoken.
+    func testTwoNotesWithTheSameWordsAreDifferentResults() {
+        let first = ProfileSaveNote(profile: "p", line: "could not")
+        XCTAssertNotEqual(first.id, ProfileSaveNote(profile: "p", line: "could not").id)
+    }
+
+    @MainActor
+    func testTheSpokenConnectionLines() {
+        XCTAssertEqual(ProductConnectSheetView.connectedAnnouncement(note: nil), "CONNECTED")
+        XCTAssertEqual(
+            ProductConnectSheetView.connectedAnnouncement(note: "Not recorded."),
+            "CONNECTED. Not recorded.")
+        XCTAssertEqual(SourcesView.doctorAnnouncement(.failed(reason: "Refused")), "Refused")
+        XCTAssertTrue(
+            SourcesView.doctorAnnouncement(.notInstalled).hasPrefix("jamf-cli is not installed"))
     }
 
     private static func sources() throws -> [(file: String, text: String)] {

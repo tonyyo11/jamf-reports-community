@@ -262,6 +262,8 @@ struct ConfigSaveReport: Equatable, Sendable {
 struct ProfileSaveNote: Equatable, Sendable {
     let profile: String
     let line: String
+    /// Tells apart two saves that end with the same words, so both are spoken.
+    let id = UUID()
 
     func line(for live: String) -> String? { live == profile ? line : nil }
 }

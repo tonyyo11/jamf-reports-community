@@ -430,7 +430,8 @@ final class CardSaveStatusTests: XCTestCase {
         store.profile = profile
         let failure = Box<ProfileSaveNote?>(nil)
         ScoreFactorsCard.failed("could not", in: store, failure: binding(failure))
-        XCTAssertEqual(failure.value, ProfileSaveNote(profile: profile, line: "could not"))
+        XCTAssertEqual(failure.value?.profile, profile)
+        XCTAssertEqual(failure.value?.line, "could not")
     }
 
     /// The security card's four writers each pass the live profile; a literal or a stale one

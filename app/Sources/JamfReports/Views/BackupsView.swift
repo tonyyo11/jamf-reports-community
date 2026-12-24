@@ -127,6 +127,7 @@ struct BackupsView: View {
             if loadedSource == dataSource { backupsTable }
             logCard
         }
+        .announces(bannerAnnouncement, event: errorNote?.id)
         .sheet(isPresented: $showingDiff) {
             diffSheet
         }
@@ -250,9 +251,7 @@ struct BackupsView: View {
         if let line = errorNote?.line(for: workspace.profile) {
             // No "Open Run History": it has no record of what is done on this screen, a backup, a
             // diff, a delete or a choice.
-            InlineBanner(
-                icon: "exclamationmark.triangle.fill", tone: .warn, announcement: line
-            ) {
+            InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
                 Text(line)
                     .font(.footnote)
                     .foregroundStyle(Theme.Text.secondary)
@@ -265,11 +264,10 @@ struct BackupsView: View {
     @ViewBuilder
     private var protectBanner: some View {
         if syncedChoice != nil || proChoice != nil { syncedStorageBanner }
-        if let latest = latestBackup, let note = latest.missingProNote,
-           latest.proFailed || proChoice == nil {
+        if let latest = latestBackup, let note = proNoteShown {
             InlineBanner(
                 icon: "exclamationmark.triangle.fill", tone: .warn,
-                action: latest.isInRunHistory ? runHistoryAction : nil, announcement: note
+                action: latest.isInRunHistory ? runHistoryAction : nil
             ) {
                 Text(note)
                     .font(.footnote)
@@ -280,14 +278,29 @@ struct BackupsView: View {
             InlineBanner(
                 icon: protect.isIncomplete ? "exclamationmark.triangle.fill" : "shield",
                 tone: protect.isIncomplete ? .warn : .info,
-                action: latestBackup?.hasProtectErrorInRunHistory == true ? runHistoryAction : nil,
-                announcement: protect.isIncomplete ? protect.protectSummary : nil
+                action: latestBackup?.hasProtectErrorInRunHistory == true ? runHistoryAction : nil
             ) {
                 Text(protect.protectSummary)
                     .font(.footnote)
                     .foregroundStyle(Theme.Text.secondary)
             }
         }
+    }
+
+    /// What the Pro part of the latest backup did not do, when its banner shows.
+    private var proNoteShown: String? {
+        guard let latest = latestBackup, latest.proFailed || proChoice == nil else { return nil }
+        return latest.missingProNote
+    }
+
+    /// The problems the banners show, as one line: separate posts cut each other off.
+    private var bannerAnnouncement: String {
+        var lines = [errorNote?.line(for: workspace.profile), proNoteShown]
+        if let protect = latestBackup?.protect, protect.isIncomplete,
+           !isSyncedStorageSkip(protect) {
+            lines.append(protect.protectSummary)
+        }
+        return lines.compactMap { $0 }.joined(separator: " ")
     }
 
     /// The banners that say Run History has the reason or the error.
@@ -680,6 +693,13 @@ struct BackupsView: View {
 
     private enum DiffMode: Hashable { case summary, raw }
 
+    private var diffAnnouncement: String {
+        if diffParseFailed {
+            return L("Could not read this as a structured diff \u{2014} showing raw output.")
+        }
+        return diffGroups.isEmpty ? L("No differences between these backups.") : diffHeadline
+    }
+
     @ViewBuilder
     private var diffSummaryBody: some View {
         if diffGroups.isEmpty {
@@ -876,6 +896,9 @@ struct BackupsView: View {
             applyDiffPayload(result.payload)
             diffExitCode = result.exitCode
             isRunningDiff = false
+            if result.exitCode == 0 {
+                AccessibilityNotification.Announcement(diffAnnouncement).post()
+            }
             if result.exitCode != 0 {
                 errorNote = ProfileSaveNote(
                     profile: profile,

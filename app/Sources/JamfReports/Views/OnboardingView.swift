@@ -8,6 +8,8 @@ struct OnboardingView: View {
     @State private var flow = OnboardingFlow()
     @State private var confirmingStartOver = false
     @State private var isStartingOver = false
+    /// Counts refused steps, so a second refusal with the same words is spoken too.
+    @State private var failedSteps = 0
     /// Set on first launch only: returns to the chooser, where the path was picked.
     var onStartOver: (() -> Void)?
     /// The in-shell run this view shows (`ContentView`'s counter); nil on first launch. A run
@@ -721,7 +723,12 @@ struct OnboardingView: View {
                         ) {
                             // Force finalization before reading credentials.
                             NSApp.keyWindow?.makeFirstResponder(nil)
-                            Task { await flow.registerProtectProfile() }
+                            Task {
+                            await flow.registerProtectProfile()
+                            if flow.protectConnected {
+                                announceConnected(flow.protectConfigNote)
+                            }
+                        }
                         }
                         .disabled(
                             flow.isConnectingProtect
@@ -843,7 +850,12 @@ struct OnboardingView: View {
                                 size: .sm
                             ) {
                                 NSApp.keyWindow?.makeFirstResponder(nil)
-                                Task { await flow.connectSchoolAsPrimary() }
+                                Task {
+                                    await flow.connectSchoolAsPrimary()
+                                    if flow.schoolConnected {
+                                        announceConnected(flow.schoolConfigNote)
+                                    }
+                                }
                             }
                             .disabled(!flow.canAttemptSchoolConnect)
                         }
@@ -867,7 +879,10 @@ struct OnboardingView: View {
                         Mono(text: "generate \(profileOption)", size: 11.5)
                     }
                     Spacer()
-                    if let exit = flow.firstReportExitCode { firstReportPill(exit) }
+                    if let exit = flow.firstReportExitCode {
+                    firstReportPill(exit).announces(
+                        exit == 0 ? L("Report generated successfully") : nil)
+                }
                 }
             }
 
@@ -1025,7 +1040,7 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var errorBanner: some View {
-        if let error = flow.lastError { OnboardingErrorBanner(text: error).announces(error) }
+        if let error = flow.lastError { OnboardingErrorBanner(text: error).announces(error, event: failedSteps) }
     }
 
     private var navigationButtons: some View {
@@ -1094,6 +1109,7 @@ struct OnboardingView: View {
                     await flow.refreshJamfCLIStatus()
                 }
             } else {
+                failedSteps += 1
                 flow.lastError = problems.joined(separator: "\n")
             }
         }
@@ -1138,6 +1154,7 @@ struct OnboardingView: View {
                 try flow.createWorkspace()
                 flow.nextStep()
             } catch {
+                failedSteps += 1
                 flow.lastError = error.localizedDescription
             }
         case .authenticate:
@@ -1151,6 +1168,7 @@ struct OnboardingView: View {
                     try await flow.registerJamfCLIProfile()
                     flow.nextStep()
                 } catch {
+                    failedSteps += 1
                     flow.lastError = error.localizedDescription
                 }
             }
@@ -1202,6 +1220,12 @@ struct OnboardingView: View {
             feedback == .hint ? Theme.Colors.fgMuted
                 : feedback == .valid ? Theme.Chart.tealLight : Theme.Colors.danger
         )
+    }
+
+    private func announceConnected(_ note: String?) {
+        AccessibilityNotification.Announcement(
+            ProductConnectSheetView.connectedAnnouncement(note: note)
+        ).post()
     }
 
     /// The first report's exit pill: PARTIAL for a workbook written without some sheets (exit 7),

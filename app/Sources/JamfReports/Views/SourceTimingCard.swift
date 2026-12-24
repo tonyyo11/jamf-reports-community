@@ -487,6 +487,7 @@ struct SourceTimingCard: View {
         }
         if let failure = model.failure {
             note(failure, icon: "exclamationmark.triangle.fill", color: Theme.Colors.danger)
+                .announces(failure)
         }
     }
 

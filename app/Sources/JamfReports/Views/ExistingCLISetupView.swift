@@ -427,6 +427,17 @@ struct ExistingCLISetupView: View {
             .foregroundStyle(
                 flow.selectionSummary.failed == 0 ? Theme.Colors.ok : Theme.Colors.warnSoft
             )
+            .announces(spokenCompletion)
+    }
+
+    /// The summary and each failure's reason: a row announcing itself would be cut off.
+    private var spokenCompletion: String {
+        let failures = flow.profileNames.filter(flow.selected.contains).compactMap {
+            name -> String? in
+            guard case .failed(let reason) = flow.statuses[name] else { return nil }
+            return "\(name): \(reason)"
+        }
+        return ([flow.completionText] + failures).joined(separator: ". ")
     }
 
     private var skipFootnote: some View {

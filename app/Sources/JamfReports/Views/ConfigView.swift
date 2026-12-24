@@ -109,6 +109,8 @@ struct ConfigView: View {
     @State private var showRestoreConfirm = false
     /// A Save found config.yaml changed since the screen read it, and wrote nothing.
     @State private var changedOnDisk = false
+    /// Counts refused saves, so a second one with the same notice is spoken too.
+    @State private var refusedSaves = 0
     /// What the last Save left as typed.
     @State private var saveReport: ConfigSaveReport?
     /// What config.yaml holds that the other tabs do not edit, for the From config.yaml tab.
@@ -345,7 +347,8 @@ struct ConfigView: View {
                 }
             }
         }
-        .announces(([notice.title] + notice.lines).joined(separator: ". "))
+        .announces(
+            ([notice.title] + notice.lines).joined(separator: ". "), event: refusedSaves)
     }
 
     /// Reads config.yaml again, dropping the edits not yet saved; the notice says so.
@@ -509,6 +512,7 @@ struct ConfigView: View {
             } catch ConfigService.ConfigError.changedOnDisk {
                 // Nothing was written: the notice says why and offers Reload.
                 changedOnDisk = true
+                refusedSaves += 1
                 saveStatus = .init()
                 return
             } catch {

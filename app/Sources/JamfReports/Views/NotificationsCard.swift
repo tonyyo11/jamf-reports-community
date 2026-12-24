@@ -115,7 +115,7 @@ struct NotificationsCard: View {
                     if let line = notifyTestResult?.line(for: profile) {
                         Text(line)
                             .font(.caption).foregroundStyle(Theme.Colors.fgMuted)
-                            .announces(line)
+                            .announces(line, event: notifyTestResult?.id)
                     }
                 }
 
@@ -145,7 +145,7 @@ struct NotificationsCard: View {
             Text(line)
                 .font(.caption).foregroundStyle(Theme.Colors.warn)
                 .fixedSize(horizontal: false, vertical: true)
-                .announces(line)
+                .announces(line, event: notifySaveNote?.id)
         }
     }
 
@@ -272,8 +272,10 @@ struct NotificationsCard: View {
         } catch {
             AppLogger.ui.warning(
                 "NotificationsCard: save refused: \(error.englishDescription, privacy: .private)")
-            workspace.notifySaveRefusals[edit.profile] =
-                L("Couldn't save notification settings: \(error.localizedDescription)")
+            let refusal = L("Couldn't save notification settings: \(error.localizedDescription)")
+            workspace.notifySaveRefusals[edit.profile] = refusal
+            // Posted here: the next refusal usually carries the same words.
+            AccessibilityNotification.Announcement(refusal).post()
             if case ConfigService.ConfigError.changedOnDisk = error {
                 return .refused(changedOnDisk: true)
             }

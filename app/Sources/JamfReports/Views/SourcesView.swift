@@ -595,9 +595,7 @@ struct SourcesView: View {
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .padding(.vertical, 6)
         case .notInstalled:
-            doctorMessageRow(
-                L("jamf-cli is not installed — install it via Homebrew or from the jamf-cli GitHub releases page, then click Re-check above."),
-                tone: .warn)
+            doctorMessageRow(Self.notInstalledNote, tone: .warn)
         case .failed(let reason):
             doctorMessageRow(reason, tone: .danger)
         case .report(let report):
@@ -725,6 +723,18 @@ struct SourcesView: View {
         return L("HTTP \(code)")
     }
 
+    static func doctorAnnouncement(_ outcome: CLIDoctorService.Outcome) -> String {
+        switch outcome {
+        case .notInstalled: notInstalledNote
+        case .failed(let reason): reason
+        case .report(let report): healthPill(report.health).label
+        }
+    }
+
+    private static var notInstalledNote: String {
+        L("jamf-cli is not installed — install it via Homebrew or from the jamf-cli GitHub releases page, then click Re-check above.")
+    }
+
     private func runDoctor() {
         guard !workspace.demoMode else { return }
         doctorRunning = true
@@ -736,6 +746,7 @@ struct SourcesView: View {
             guard profile == workspace.profile else { return }
             doctorOutcome = outcome
             doctorRunning = false
+            AccessibilityNotification.Announcement(Self.doctorAnnouncement(outcome)).post()
         }
     }
 
