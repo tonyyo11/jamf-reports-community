@@ -8,7 +8,9 @@
 jr_log() { print -r -- "junco-rename: $*"; }
 
 jr_codesign() { /usr/bin/codesign "$@"; }
-jr_lsof() { /usr/sbin/lsof "$@"; }
+# Only ever run in the background: `exec` makes its process id lsof's own.
+jr_lsof() { exec $jr_lsof_path "$@"; }
+jr_lsof_path=/usr/sbin/lsof
 jr_lsof_limit=30  # seconds without a line before the answer is given up on
 jr_stage() { /usr/bin/mktemp -d "$1/junco.XXXXXX"; }
 
@@ -90,17 +92,22 @@ jr_remove_old() {
 # jr_unused <executable>: true only when lsof says no process has it, else jr_why says why. By
 # the open file, not by name: the scheduled job's arguments do not carry its path. lsof exits 1
 # both for none and for an error, so its output decides. No -b: with it lsof cannot look up a
-# path at all. A call that stops answering is left behind rather than waited for.
+# path at all. A call that stops answering is killed and not waited for.
 jr_unused() {
-  local line text="" code=""
+  local line text="" code="" pid=""
   local -i fd
-  # Both streams into the pipe: a call left behind must not hold the ones Installer reads.
-  exec {fd}< <(exec 2>&1; jr_lsof -w -t -- "$1"; print -r -- "exit $?")
+  # Both streams into the pipe: what cannot be killed must not hold the ones Installer reads.
+  exec {fd}< <(exec < /dev/null 2>&1; jr_lsof -w -t -- "$1" & print -r -- "pid $!"; wait $!
+    print -r -- "exit $?")
   while read -r -t $jr_lsof_limit -u $fd line; do
-    [[ $line == "exit "* ]] && { code=${line#exit }; break; }
-    text+=$line$'\n'
+    case $line in
+      "pid "*) pid=${line#pid } ;;
+      "exit "*) code=${line#exit }; break ;;
+      *) text+=$line$'\n' ;;
+    esac
   done
   exec {fd}<&-
+  [[ -n $code || -z $pid ]] || kill -9 $pid 2>/dev/null
   [[ -z $text && $code == 1 ]] && return 0
   if [[ -n $text && -z ${text//[0-9$'\n']/} ]]; then
     jr_why="the old app is running"

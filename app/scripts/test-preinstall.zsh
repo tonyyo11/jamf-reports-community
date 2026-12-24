@@ -251,13 +251,35 @@ cannot_tell "lsof failing" "cannot tell .* lsof exit 1: lsof: status error"
 jr_lsof() { return 127; }
 cannot_tell "lsof missing" "cannot tell .* lsof exit 127"
 jr_lsof_limit=1
-jr_lsof() { sleep 4; return 1; }
+jr_lsof() { exec /bin/sleep 4; }
 began=$SECONDS
 cannot_tell "lsof hanging" "lsof did not answer"
 check "lsof hanging is given up on" test $(( SECONDS - began )) -lt 4
-# Installer reads both streams to their end: a call left behind must hold neither.
-printf '%s\n' 'source "$1"; jr_lsof_limit=1; jr_lsof() { /bin/sleep 6; }; jr_unused /etc/hosts' \
-  > "$root/hang.zsh"
+# A call that never returns is stopped, not left running as root. The real function, with a
+# tool that hangs in place of lsof.
+jr_lsof_limit=1
+fresh_root
+: > "$root/log"
+printf '%s\n' '#!/bin/sh' "echo \$\$ > '$root/pid'" 'exec /bin/sleep 30' > "$root/hang-tool"
+chmod +x "$root/hang-tool"
+functions -c jr_lsof_real jr_lsof
+jr_lsof_path="$root/hang-tool"
+began=$SECONDS
+jr_unused /etc/hosts
+answer=$?
+sleep 0.5
+check "a call that never returns ends within the bound" test $(( SECONDS - began )) -lt 5
+check "a call that never returns reads as cannot tell" \
+  test "$answer $jr_why" = "1 cannot tell whether the old app is running, lsof did not answer"
+check "a call that never returns is not left running" \
+  test -n "$(<"$root/pid")" -a -z "$(ps -o pid= -p "$(<"$root/pid")")"
+jr_lsof_limit=30
+jr_lsof_path=/usr/sbin/lsof
+
+# Installer reads both streams to their end: a call that cannot be stopped must hold neither.
+# `kill` does nothing here, as for a call the kernel will not let go of.
+printf '%s\n' 'source "$1"; jr_lsof_limit=1; jr_lsof() { exec /bin/sleep 6; }' \
+  'kill() { :; }; jr_unused /etc/hosts' > "$root/hang.zsh"
 began=$SECONDS
 zsh -f "$root/hang.zsh" "${HERE}/pkg-scripts/rename-lib.zsh" 2>&1 | cat > "$root/log"
 check "a hung lsof keeps no reader of the output waiting" test $(( SECONDS - began )) -lt 5
