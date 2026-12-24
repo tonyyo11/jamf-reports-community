@@ -115,7 +115,7 @@ struct FreshnessChipRow: View {
                 tone: stale ? Theme.Colors.warn : Theme.Colors.fg2,
                 help: L("\(model.kind): last collected \(absoluteLabel(for: date))"),
                 accessibilityLabel: "\(model.kind), "
-                    + (stale ? L("Stale, \(relative)") : relative)
+                    + (stale ? L("Old data, \(relative)") : relative)
             )
         case .absent:
             return ChipDisplay(
