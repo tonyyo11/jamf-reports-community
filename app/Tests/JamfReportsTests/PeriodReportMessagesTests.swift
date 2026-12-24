@@ -21,7 +21,7 @@ final class PeriodReportMessagesTests: XCTestCase {
     func testTheAttributeNoteStaysThroughAGenerate() {
         var messages = PeriodReportMessages(catalogNote: "unread", error: "last run failed")
         messages.startGenerate()
-        XCTAssertEqual(messages.lines, ["unread"])
+        XCTAssertEqual(messages, PeriodReportMessages(catalogNote: "unread"))
     }
 
     /// The note goes with its reason: a newer file that reads offers the attributes again.

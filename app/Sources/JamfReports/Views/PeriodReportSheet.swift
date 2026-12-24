@@ -8,8 +8,6 @@ struct PeriodReportMessages: Equatable {
     var catalogNote: String?
     var error: String?
 
-    var lines: [String] { [catalogNote, error].compactMap { $0 } }
-
     mutating func startGenerate() { error = nil }
 
     static var unreadAttributesNote: String {
@@ -100,13 +98,9 @@ struct PeriodReportSheet: View {
             periodPicker
             Divider().background(Theme.Hairline.standard)
             metricPicker
-            ForEach(messages.lines, id: \.self) { line in
-                Text(line)
-                    .font(Theme.Fonts.caption)
-                    .foregroundStyle(Theme.Colors.danger)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .announces(line)
-            }
+            // A list the app could not read is a warning; a failed Generate is an error.
+            messageLine(messages.catalogNote, Theme.Colors.warn)
+            messageLine(messages.error, Theme.Colors.danger)
             if let resultPath {
                 Text("Saved to \(resultPath)")
                     .font(Theme.Fonts.caption)
@@ -262,6 +256,17 @@ struct PeriodReportSheet: View {
         eaAdvisories = metrics.reduce(into: [:]) { result, metric in
             guard let name = unconfiguredEAName(of: metric), let c = batch[name] else { return }
             result[metric.id] = advisoryText(for: c)
+        }
+    }
+
+    @ViewBuilder
+    private func messageLine(_ text: String?, _ color: Color) -> some View {
+        if let text {
+            Text(text)
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(color)
+                .fixedSize(horizontal: false, vertical: true)
+                .announces(text)
         }
     }
 
