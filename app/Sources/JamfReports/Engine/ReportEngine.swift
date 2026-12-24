@@ -5825,18 +5825,25 @@ struct ReportEngine: Sendable {
             workspace.flatMap { try? WorkspacePaths.summariesDir(for: $0.name) }
                 .map(SummaryJSONParser.parseDirectory) ?? [],
             rule: StaleRule(days: config.staleRule.days), dataDir: nil)
-        let core = SchoolDashboard(
+        let protect = CoreDashboard(
+            config: config, dataDir: dataDir, workbook: workbook, now: now)
+        var core = SchoolDashboard(
             config: config, dataDir: dataDir, workbook: workbook, summaries: summaries,
             now: now, collectSkip: workspace.map {
                 SharedConfigPin.collectSkip(
                     configured: config.jamfCli?.collectSkip, profile: $0.name)
             } ?? [])
+        core.protect = protect
         let sheets = sheetSettings(config, tabs: core.sheetPlan.map(\.name), onLine: onLine)
-        let (written, schoolFailures) = core.writeAll(sheets: sheets, onLine: onLine)
+        let (written, ran) = core.writeAll(sheets: sheets, onLine: onLine)
+        // As in the Jamf Pro engine: a damaged agents file no tab threw for still ends partial.
+        let damaged = protect.damagedProtectAgentsFailure(alreadyNamed: ran)
+        if let damaged { SheetRegistry.emit(damaged, onLine: onLine) }
+        let schoolFailures = ran + [damaged].compactMap { $0 }
         reportSizeRefusals(artifact: "tabs", onLine: onLine)
         // Nothing to write, as in the Jamf Pro engine: a workbook with no tab would count as the
         // newest report.
-        if written.isEmpty, schoolFailures.isEmpty {
+        if written.isEmpty, ran.isEmpty {
             throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
         }
 

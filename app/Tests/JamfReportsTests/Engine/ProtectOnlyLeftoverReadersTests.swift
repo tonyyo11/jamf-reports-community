@@ -304,6 +304,26 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
                       "\(lines.all)")
     }
 
+    /// A School workspace reads the same Protect files through the same tabs.
+    func testASchoolReportNamesADamagedProtectComputersFileBehindASkippedTab() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        try put("[{", "protect-computers_20260101T000000.json",
+                kind: "protect-computers", in: dataDir)
+        let config = try ConfigLoader.loadFromString("""
+            profiles:
+              jamf_school: leftover
+              protect: leftover-protect
+            protect:
+              enabled: true
+            sheets:
+              skip: [Protect Computers]
+            """)
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("school.xlsx")
+        let failures = try await ReportEngine.schoolGenerate(
+            config: config, dataDir: dataDir, outputURL: out)
+        XCTAssertEqual(failures.map(\.sheet), ["Protect agents"])
+    }
+
     /// The PDF takes the sections the HTML report does: a template's Jamf Pro sections would be
     /// built over whatever Pro snapshots are left in the folder.
     @MainActor
@@ -448,6 +468,8 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
             } catch {
                 XCTAssertTrue(error.localizedDescription.contains("had anything to list"),
                               "\(sheet.rawValue): \(error.localizedDescription)")
+                XCTAssertEqual((error as? ReportEngineError)?.saysWhyNoWorkbook, true,
+                               "the screens show this reason, not the exit code")
             }
             XCTAssertFalse(FileManager.default.fileExists(atPath: out.path), sheet.rawValue)
         }
