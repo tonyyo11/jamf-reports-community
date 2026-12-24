@@ -649,7 +649,9 @@ final class BackupRetryTests: XCTestCase {
             schedule, says: UntrustedCertificate.clientLogin, exits: 3, onStdout: true)
 
         XCTAssertEqual(outcome.exitCode, 1)
+        // The workspace's alias is random hex, which can itself hold "401".
         let card = try XCTUnwrap(WebhookCapture.posted.first)
+            .replacing(/workspace-[0-9a-f]{8}/, with: "workspace")
         XCTAssertTrue(card.contains("server unreachable"), card)
         for wrong in ["sign-in", "401", "credentials", "Re-authenticate"] {
             XCTAssertFalse(card.contains(wrong), "\(wrong): \(card)")
