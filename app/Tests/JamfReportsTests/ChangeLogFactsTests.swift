@@ -351,6 +351,14 @@ final class ChangeLogFactsTests: XCTestCase {
         XCTAssertEqual(NotComparedWhy.lightList.why, "lightList")
     }
 
+    /// A list neither reader can use is unreadable, not "only the short list was collected".
+    func testAMobileListNeitherReaderUsesIsNotReadAsTheShortList() throws {
+        let typed = #"[{"id":1,"deviceType":"iOS"},{"id":"2","name":"B","deviceType":"iOS"}]"#
+        try place(Data(typed.utf8), kind: "mobile-devices-list", stamp: stampTwo)
+        assertUnreadable(
+            try facts(.jamfProMobile, mobileFiles(day: dayTwo), day: dayTwo), .undecodable)
+    }
+
     func testUnreadableMobileInventoryFileGivesItsFailureNotAListComparison() throws {
         try place(Data("not json".utf8), kind: "mobile-device-inventory-details", stamp: stampTwo)
         try place(fixture: lightDevices, kind: "mobile-devices-list", stamp: stampTwo)

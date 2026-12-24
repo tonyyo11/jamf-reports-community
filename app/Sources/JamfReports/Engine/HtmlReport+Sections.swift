@@ -1635,14 +1635,16 @@ extension HtmlReport {
         let rows = sofaSnapshot.rows.map { entry -> String in
             let days = entry.daysSinceRelease.map { String($0) } ?? "—"
             let released = entry.releaseDate.isEmpty ? "—" : entry.releaseDate
-            let cveStyle = entry.activelyExploitedCVEs > 0 ? " style=\"color:var(--red)\"" : ""
+            let cves = entry.activelyExploitedCVEs.map { String($0) } ?? "—"
+            let exploited = entry.activelyExploitedCVEs.map { $0 > 0 } == true
+            let cveStyle = exploited ? " style=\"color:var(--red)\"" : ""
             return "<tr>"
                 + "<td>\(f.escapeHTML(entry.platform))</td>"
                 + "<td>\(f.escapeHTML(entry.osFamily))</td>"
                 + "<td>\(f.escapeHTML(entry.productVersion))</td>"
                 + "<td>\(f.escapeHTML(released))</td>"
                 + "<td>\(f.escapeHTML(days))</td>"
-                + "<td\(cveStyle)>\(entry.activelyExploitedCVEs)</td></tr>"
+                + "<td\(cveStyle)>\(f.escapeHTML(cves))</td></tr>"
         }
         return .shown(f.block(id: "os-currency", title: "OS currency", body: """
             <p class="note">Source: SOFA (sofa.macadmins.io)</p>

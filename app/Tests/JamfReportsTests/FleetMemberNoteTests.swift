@@ -256,4 +256,28 @@ final class FleetMemberNoteTests: XCTestCase {
         let text = try csv(root)
         XCTAssertTrue(text.contains(note), text)
     }
+
+    /// The figures come from the summaries loaded before the note is worded: a folder that has
+    /// since lost them (a sync) does not make a counted workspace "left out".
+    func testAWorkspaceWhoseDaysLeftAfterLoadingIsNotCalledLeftOut() throws {
+        let root = try makeRoot()
+        try summary("2026-12-20", profile: "alpha", root: root)
+        let dir = root.appendingPathComponent("alpha/snapshots/summaries", isDirectory: true)
+        let loaded = [(profile: "alpha", summaries: SummaryJSONParser.parseDirectory(dir))]
+        XCTAssertEqual(loaded[0].summaries.map(\.date), ["2026-12-20"])
+
+        try FileManager.default.removeItem(at: dir.appendingPathComponent("summary_2026-12-20.json"))
+        try summary("2099-01-01", profile: "alpha", root: root)
+        XCTAssertEqual(
+            FleetReportEmitter.memberNotes(loaded, protectOnly: []),
+            ["alpha: its daily summaries are dated in the future, "
+                + "so its figures are from 2026-12-20"])
+
+        try FileManager.default.removeItem(at: dir)
+        try Data().write(to: dir)
+        XCTAssertEqual(
+            FleetReportEmitter.memberNotes(loaded, protectOnly: []),
+            ["alpha: its summaries folder could not be read, "
+                + "so its figures are from 2026-12-20"])
+    }
 }

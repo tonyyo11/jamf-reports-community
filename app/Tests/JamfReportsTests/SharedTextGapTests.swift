@@ -228,14 +228,11 @@ final class SharedTextGapTests: XCTestCase {
 
     /// The line a failed run keeps and writes is the shared one, not the error as thrown.
     func testAFailedConsolidatedReportKeepsAndLogsTheSharedLine() throws {
-        let summaries = workspace.appendingPathComponent("snapshots/summaries", isDirectory: true)
-        try FileManager.default.createDirectory(at: summaries, withIntermediateDirectories: true)
+        // Handed to the report, so no machine's clock decides whether it is read.
         let day = DailySummary(
             date: "2026-12-21", totalDevices: 10, fileVaultPct: 90, compliancePct: nil,
             staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
             source: "jamf-cli")
-        try JSONEncoder().encode(day)
-            .write(to: summaries.appendingPathComponent("summary_2026-12-21.json"))
         // A folder that takes no new file fails the report; its log is there already.
         let reports = try XCTUnwrap(root).appendingPathComponent("_fleet-reports")
         try FileManager.default.createDirectory(at: reports, withIntermediateDirectories: true)
@@ -252,7 +249,9 @@ final class SharedTextGapTests: XCTestCase {
         policy.reportGroups = [ReportGroup(name: "harbor-east", workspaces: ["acme"])]
         let recorded = OSAllocatedUnfairLock(initialState: [String]())
 
-        emitConsolidatedReports(policy: policy) { line in recorded.withLock { $0.append(line) } }
+        emitConsolidatedReports(policy: policy, summariesFor: { _ in [day] }) { line in
+            recorded.withLock { $0.append(line) }
+        }
 
         let lines = recorded.withLock { $0 }
         XCTAssertEqual(lines.count, 1, "\(lines)")
@@ -260,6 +259,8 @@ final class SharedTextGapTests: XCTestCase {
         XCTAssertTrue(line.hasPrefix("[warn] consolidated report for "), line)
         let written = try String(contentsOf: log, encoding: .utf8)
         XCTAssertTrue(written.contains(line), written)
+        // Both halves of the report take the day handed in.
+        XCTAssertFalse(written.contains("no consolidated fleet CSV"), written)
         // The system names the report file, which the app names after the group.
         XCTAssertTrue(line.contains("fleet-REDACTED_GROUP-"), line)
         XCTAssertFalse(line.contains("harbor-east"), line)

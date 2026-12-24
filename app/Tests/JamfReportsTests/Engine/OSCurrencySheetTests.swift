@@ -102,6 +102,44 @@ final class OSCurrencySheetTests: XCTestCase {
         XCTAssertTrue(hasMacOSPlatform, "Platform label must be 'macOS' (matches Python parity)")
     }
 
+    // MARK: - A release with no list of exploited vulnerabilities
+
+    func testAnAbsentExploitedListIsADashNotZero() throws {
+        let sofaDir = tmpDir.appendingPathComponent("sofa", isDirectory: true)
+        try FileManager.default.createDirectory(at: sofaDir, withIntermediateDirectories: true)
+        let json = #"{"OSVersions": [{"OSVersion": "Sequoia 15", "Latest": "#
+            + #"{"ProductVersion": "15.7.7", "ReleaseDate": "2026-05-11T00:00:00Z"}},"#
+            + #"{"OSVersion": "Tahoe 26", "Latest": {"ProductVersion": "26.7.3", "#
+            + #""ReleaseDate": "2026-11-20T00:00:00Z", "#
+            + #""ActivelyExploitedCVEs": ["CVE-2026-0003"]}}]}"#
+        try Data(json.utf8).write(to: sofaDir.appendingPathComponent("macos_data_feed.json"))
+
+        let workbook = Workbook(accentColor: "#2D5EA2")
+        let dashboard = CoreDashboard(config: ReportConfig(), dataDir: tmpDir, workbook: workbook)
+        try dashboard.writeOSCurrency()
+        let cells = try XCTUnwrap(workbook.sheet(named: "OS Currency")).dedupedCells
+        let version = try XCTUnwrap(cells.first {
+            if case .string("15.7.7") = $0.value { return true }
+            return false
+        })
+        let cves = try XCTUnwrap(cells.first { $0.row == version.row && $0.col == 6 })
+        XCTAssertEqual("\(cves.value)", "string(\"\u{2014}\")")
+        let listed = try XCTUnwrap(cells.first {
+            if case .string("26.7.3") = $0.value { return true }
+            return false
+        })
+        let one = try XCTUnwrap(cells.first { $0.row == listed.row && $0.col == 6 })
+        XCTAssertEqual("\(one.value)", "int(1)")
+        XCTAssertEqual(one.format, .red)
+
+        let html = HtmlReport(config: ReportConfig().withDefaults(), dataDir: tmpDir)
+            .buildOSCurrencySection().html
+        XCTAssertTrue(html.contains("15.7.7"), html)
+        XCTAssertFalse(html.contains("<td>0</td></tr>"), html)
+        XCTAssertTrue(html.contains("<td>\u{2014}</td></tr>"), html)
+        XCTAssertTrue(html.contains("<td style=\"color:var(--red)\">1</td></tr>"), html)
+    }
+
     // MARK: - EOL row emitted for old-major devices
 
     func testEOLRowEmittedWhenOldMajorDevicesPresent() throws {

@@ -26,9 +26,9 @@ struct SOFAScoreFeed: Sendable, Equatable {
 
     /// A cached feed that cannot answer a currency factor is logged, and recorded under `sofa`
     /// for a report run to name: the score drops the factor and is rescaled. A screen passes
-    /// `recording: false`.
+    /// `recording: false`. `onUnreadable` tells a cached feed that was not read from none cached.
     static func load(
-        dataDir: URL, recording: Bool = true,
+        dataDir: URL, recording: Bool = true, onUnreadable: () -> Void = {},
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> SOFAScoreFeed? {
         func refused(_ reason: String) {
@@ -43,6 +43,7 @@ struct SOFAScoreFeed: Sendable, Equatable {
             ["sofa"], under: dataDir, onLine: onLine ?? CLIBridge.noOpOnLine)
         else {
             refused(BoundedFile.folderNotUsedReason)
+            onUnreadable()
             return nil
         }
         let url = folder.appendingPathComponent("macos_data_feed.json")
@@ -51,6 +52,7 @@ struct SOFAScoreFeed: Sendable, Equatable {
         switch read {
         case .success(let data):
             let feed = decode(data)
+            if feed == nil { onUnreadable() }
             if feed?.answersCurrency != true {
                 warn("The SOFA feed cannot answer a currency factor")
                 refused(BoundedFile.unexpectedShapeReason)
@@ -59,6 +61,7 @@ struct SOFAScoreFeed: Sendable, Equatable {
         case .failure(.unreadable(ENOENT)):
             return nil  // none cached
         case .failure(let failure):
+            onUnreadable()
             warn("The SOFA feed is not used: \(failure.refusalReason).")
             if case .tooLarge = failure { return nil }  // the reader records a size
             refused(failure.refusalReason)
@@ -97,7 +100,7 @@ struct SOFAScoreFeed: Sendable, Equatable {
                 if !releases.contains(where: { $0.version == version }) {
                     releases.append(Release(
                         version: version, date: date, exploitedCVEs: item.exploitedCVEs ?? [],
-                        exploitedCVEsUnreadable: item.exploitedCVEs == nil))
+                        exploitedCVEsUnreadable: item.exploitedCVEsIncomplete))
                 }
                 byMajor[major] = releases
             }
@@ -224,6 +227,8 @@ struct SOFAScoreFeed: Sendable, Equatable {
         let releaseDate: String?
         /// Nil when the key is missing or not a list: unknown, not "none".
         let exploitedCVEs: [String]?
+        /// No list, or an entry in it that is not text: the IDs above are not all of them.
+        let exploitedCVEsIncomplete: Bool
 
         enum CodingKeys: String, CodingKey {
             case productVersion = "ProductVersion"
@@ -234,9 +239,11 @@ struct SOFAScoreFeed: Sendable, Equatable {
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             // Only text IDs: the feed is trusted on TLS alone and the IDs reach the screen.
-            exploitedCVEs = ((try? c.decodeIfPresent([Lossy<String>].self, forKey: .exploitedCVEs))
-                ?? nil)?.compactMap(\.value)
+            let listed = (try? c.decodeIfPresent(
+                [Lossy<String>].self, forKey: .exploitedCVEs)) ?? nil
+            exploitedCVEs = listed?.compactMap(\.value)
                 .map { ConfigSchema.displayText($0) }.filter { !$0.isEmpty }
+            exploitedCVEsIncomplete = listed?.contains { $0.value == nil } ?? true
             productVersion = try? c.decodeIfPresent(String.self, forKey: .productVersion)
             releaseDate = try? c.decodeIfPresent(String.self, forKey: .releaseDate)
         }

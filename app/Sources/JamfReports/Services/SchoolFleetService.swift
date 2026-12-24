@@ -117,8 +117,12 @@ enum SchoolFleetService {
 
         static let empty = Snapshot()
 
+        /// A list was read, the ones with no date (users, groups, classes) included.
+        var listRead = false
         /// True once any School snapshot was read.
-        var isDetected: Bool { devicesDate != nil || depDate != nil || overviewDate != nil }
+        var isDetected: Bool {
+            listRead || devicesDate != nil || depDate != nil || overviewDate != nil
+        }
         /// No School list at all: one that could not be read is not one never collected.
         var nothingCollected: Bool { !isDetected && unreadable.isEmpty }
         /// The data folder config.yaml names is not used, so nothing says a snapshot is there.
@@ -178,7 +182,9 @@ enum SchoolFleetService {
             switch readRows(kind: kind, in: dataDir) {
             case .missing: break
             case .unreadable: snapshot.unreadable.insert(kind)
-            case .rows(let rows, let date): apply(&snapshot, rows, date)
+            case .rows(let rows, let date):
+                snapshot.listRead = true
+                apply(&snapshot, rows, date)
             }
         }
         read(devicesKind) { snap, rows, date in

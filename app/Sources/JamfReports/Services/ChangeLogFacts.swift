@@ -275,7 +275,7 @@ enum ChangeLogFacts {
         for url in urls where url != choice?.url {
             let data = bytes[url] ?? Data()
             guard (try? MobileFleetService.listRows(decoding: data)) != nil
-                    || (try? MobileFleetService.inventoryRows(decoding: data)) != nil
+                    || MobileFleetService.isInventoryFile(data)
             else { return .failure(.unreadable(SnapshotReadFailure(.undecodable, file: url))) }
         }
         guard let choice, !choice.devices.isEmpty else { return .failure(.lightList) }
