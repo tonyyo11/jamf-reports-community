@@ -1378,7 +1378,7 @@ try await ReportEngine.schoolGenerateReport(
     /// Returns nil for an API-key profile (Jamf School) or one known to be another product,
     /// which has no `pro` bearer token: the probe would fail and read as "not authenticated"
     /// for working credentials.
-    /// `executable` is for tests: production passes none, so the locator and the codesign gate
+    /// `executable` is for tests: the app passes none, so the locator and the codesign gate
     /// choose jamf-cli.
     nonisolated func tokenStatus(
         for profile: String,
