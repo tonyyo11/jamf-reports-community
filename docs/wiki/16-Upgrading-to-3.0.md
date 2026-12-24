@@ -30,7 +30,8 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   again from the new app, though not while the item is switched off in Login Items. The app cannot move a copy that a package installed, such as 2.12.0's (refused in
   a test run on macOS 26, for an administrator account too): an administrator removes
   `/Applications/JamfReports.app`, for example with the management tool that installed it, and
-  then you open `Junco.app` once. If you use `jamf-reports` in Terminal, install the
+  then you open `Junco.app` once: scheduled runs do not start again before you do (seen on
+  macOS 26). If you use `jamf-reports` in Terminal, install the
   command-line tool again in **Settings** after the old copy is gone.
 - **Remove an older copy soon.** Runs from a 2.12 copy use the same workspace and can change
   what 3.0 shows. 2.12 does not know the settings 3.0 added, so its figures can include
