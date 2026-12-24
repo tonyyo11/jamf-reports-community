@@ -45,7 +45,7 @@ enum ServerHealthReduction {
                     .flatMap({ CredentialExpiry.savedText($0) }) {
             kept["notAfter"] = text
         }
-        return try? JSONSerialization.data(withJSONObject: kept)
+        return try? JSONSerialization.checkedData(withJSONObject: kept)
     }
 
     /// `{expiration}` from `keystoreDetails`; `{}` when none is uploaded or the value is not a
@@ -62,7 +62,7 @@ enum ServerHealthReduction {
                     .flatMap({ CredentialExpiry.savedText($0) }) {
             kept["expiration"] = text
         }
-        return try? JSONSerialization.data(withJSONObject: kept)
+        return try? JSONSerialization.checkedData(withJSONObject: kept)
     }
 
     /// One `{id, locationName, tokenExpiration, totalPurchasedLicenses, totalUsedLicenses}` per
@@ -80,7 +80,7 @@ enum ServerHealthReduction {
             location["totalUsedLicenses"] = wholeCount(row["totalUsedLicenses"])
             return location
         }
-        return try? JSONSerialization.data(withJSONObject: kept)
+        return try? JSONSerialization.checkedData(withJSONObject: kept)
     }
 
     /// The most ADE instances saved; a server has a handful.
@@ -118,7 +118,7 @@ enum ServerHealthReduction {
                     > (rhs.date ?? .distantPast, "\(lhs.row["instanceId"] ?? "")")
             }
             .prefix(maxADESyncInstances).map(\.row)
-        return try? JSONSerialization.data(withJSONObject: Array(kept))
+        return try? JSONSerialization.checkedData(withJSONObject: Array(kept))
     }
 
     /// One `{type}` per notification: `params` names Jamf objects and `id` is the server's, and
@@ -129,7 +129,7 @@ enum ServerHealthReduction {
             guard let type = row["type"] as? String else { return [:] }
             return ["type": type]
         }
-        return try? JSONSerialization.data(withJSONObject: kept)
+        return try? JSONSerialization.checkedData(withJSONObject: kept)
     }
 }
 
@@ -142,7 +142,7 @@ extension ServerHealthReduction {
         let count = int((object as? [String: Any])?["totalCount"])
             ?? ReportEngine.recordRows(of: object)?.count
         guard let count else { return nil }
-        return try? JSONSerialization.data(withJSONObject: ["totalCount": count])
+        return try? JSONSerialization.checkedData(withJSONObject: ["totalCount": count])
     }
 
     fileprivate static func accounts(_ object: Any, now: Date) -> Data? {
@@ -172,7 +172,7 @@ extension ServerHealthReduction {
                 counts["passwordAgeUnknown", default: 0] += 1
             }
         }
-        return try? JSONSerialization.data(withJSONObject: counts)
+        return try? JSONSerialization.checkedData(withJSONObject: counts)
     }
 
     fileprivate static func apiClients(_ object: Any) -> Data? {
@@ -191,7 +191,7 @@ extension ServerHealthReduction {
                 }
             }
         }
-        return try? JSONSerialization.data(withJSONObject: counts)
+        return try? JSONSerialization.checkedData(withJSONObject: counts)
     }
 
     /// The mass-action log as `{capturedAt, windowDays, byTypeStatus, notRecognised}`: a row is
@@ -229,7 +229,7 @@ extension ServerHealthReduction {
             "capturedAt": ISO8601Time.string(now), "windowDays": ServerHealth.ActionLogs.windowDays,
             "byTypeStatus": counts, "notRecognised": notRecognised,
         ]
-        return try? JSONSerialization.data(withJSONObject: saved)
+        return try? JSONSerialization.checkedData(withJSONObject: saved)
     }
 
     /// Jamf prints `yyyy-MM-ddTHH:mm:ss` with no zone; read as UTC, so every Mac agrees.
@@ -352,7 +352,7 @@ extension ServerHealthReduction {
         // A newest row with no readable date says nothing about when: not read.
         kept["historyRead"] = rows != nil && (rows?.isEmpty == true || date != nil)
         if let date { kept["lastChanged"] = date }
-        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+        return try? JSONSerialization.checkedData(withJSONObject: kept, options: [.sortedKeys])
     }
 
     /// `{hourOfDay, retentionPolicies: [{displayName, retentionPeriod, retentionPeriodUnit}]}`;
@@ -372,7 +372,7 @@ extension ServerHealthReduction {
                 if let value = typed(row[entry.key], as: entry.value) { out[entry.key] = value }
             }
         }
-        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+        return try? JSONSerialization.checkedData(withJSONObject: kept, options: [.sortedKeys])
     }
 
     /// `value` when it is the JSON type asked for; any other type is left out, never coerced.
@@ -408,7 +408,7 @@ extension ServerHealthReduction {
             }
             kept.append(title)
         }
-        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+        return try? JSONSerialization.checkedData(withJSONObject: kept, options: [.sortedKeys])
     }
 }
 
@@ -431,7 +431,7 @@ extension ServerHealthReduction {
                 if let value = row[key] as? String { out[key] = value }
             }
         }
-        return try? JSONSerialization.data(
+        return try? JSONSerialization.checkedData(
             withJSONObject: ["instances": instances, "rows": rows], options: [.sortedKeys])
     }
 
@@ -442,7 +442,7 @@ extension ServerHealthReduction {
         guard let map = (object as? [String: Any])?["serialsByPrestageId"] as? [String: Any]
         else { return nil }
         let kept = map.mapValues { ($0 as? String) ?? ($0 as? Int).map(String.init) ?? "" }
-        return try? JSONSerialization.data(
+        return try? JSONSerialization.checkedData(
             withJSONObject: ["serialsByPrestageId": kept], options: [.sortedKeys])
     }
 
@@ -453,6 +453,6 @@ extension ServerHealthReduction {
     /// save nothing and the collect is recorded as failed.
     fileprivate static func restrictedSoftware(_ object: Any) -> Data? {
         guard let rows = ReportEngine.recordRows(of: object) else { return nil }
-        return try? JSONSerialization.data(withJSONObject: ["total": rows.count])
+        return try? JSONSerialization.checkedData(withJSONObject: ["total": rows.count])
     }
 }

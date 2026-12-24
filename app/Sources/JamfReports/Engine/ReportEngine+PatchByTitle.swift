@@ -107,7 +107,7 @@ extension ReportEngine {
                     ?? "\(ids.count - rows.count) of \(ids.count) titles did not answer",
                 stdout: answers.failureOutput, stderr: answers.failureStderr)
         }
-        let data = try JSONSerialization.data(withJSONObject: rows, options: [.sortedKeys])
+        let data = try JSONSerialization.checkedData(withJSONObject: rows, options: [.sortedKeys])
         do {
             try saveSnapshot(
                 data: data, kind: kind, dataDir: dataDir, recordManifest: recordManifest,

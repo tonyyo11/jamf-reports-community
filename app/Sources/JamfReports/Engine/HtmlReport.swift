@@ -801,7 +801,7 @@ struct HtmlReport: Sendable {
         if history.count > 365 { history = Array(history.suffix(365)) }
 
         do {
-            let data = try JSONSerialization.data(
+            let data = try JSONSerialization.checkedData(
                 withJSONObject: history, options: [.prettyPrinted])
             // Owner-only inside the workspace; a file outside it keeps its mode.
             try AtomicInstall.write(

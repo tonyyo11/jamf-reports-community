@@ -44,7 +44,7 @@ enum MacSectionReduction {
             }
             kept.append(out)
         }
-        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+        return try? JSONSerialization.checkedData(withJSONObject: kept, options: [.sortedKeys])
     }
 
     /// The Jamf Pro computer ID as text: digits, as a string or a whole number (the records

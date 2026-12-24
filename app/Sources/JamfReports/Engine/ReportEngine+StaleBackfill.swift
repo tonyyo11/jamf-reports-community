@@ -124,7 +124,7 @@ extension ReportEngine {
             object["staleAges"] = try JSONSerialization.jsonObject(
                 with: JSONEncoder().encode(ages))
             try AtomicInstall.write(
-                JSONSerialization.data(
+                JSONSerialization.checkedData(
                     withJSONObject: object, options: [.prettyPrinted, .sortedKeys]),
                 to: file, mode: 0o600)
             return .written

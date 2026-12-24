@@ -76,6 +76,6 @@ extension ReportEngine {
         let merged: [String: Any] = [
             "get": get, "history": history ?? NSNull(), "historyError": historyError ?? NSNull(),
         ]
-        return (try? JSONSerialization.data(withJSONObject: merged)) ?? getPayload
+        return (try? JSONSerialization.checkedData(withJSONObject: merged)) ?? getPayload
     }
 }

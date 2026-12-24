@@ -90,7 +90,7 @@ extension ReportEngine {
                 rows.append(row)
             }
         }
-        return try? JSONSerialization.data(withJSONObject: rows, options: [.sortedKeys])
+        return try? JSONSerialization.checkedData(withJSONObject: rows, options: [.sortedKeys])
     }
 
     private static func benchmarkListItems(_ data: Data) -> [[String: Any]]? {

@@ -264,7 +264,7 @@ enum ProBackupGrace {
         guard used(profile: profile, appSupport: appSupport)
                 < BackupMaintenance.graceRunsBeforeAsking,
               let url = url(profile: profile, appSupport: appSupport) else { return }
-        guard let data = try? JSONSerialization.data(
+        guard let data = try? JSONSerialization.checkedData(
                 withJSONObject: ["runs": BackupMaintenance.graceRunsBeforeAsking]),
               (try? data.write(to: url, options: .atomic)) != nil else {
             AppLogger.collect.warning("ProBackupGrace: could not record the explicit choice")
@@ -289,7 +289,7 @@ enum ProBackupGrace {
         guard let url = url(profile: profile, appSupport: appSupport) else {
             throw CocoaError(.fileWriteInvalidFileName)
         }
-        let data = try JSONSerialization.data(withJSONObject: ["runs": runs])
+        let data = try JSONSerialization.checkedData(withJSONObject: ["runs": runs])
         try data.write(to: url, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }

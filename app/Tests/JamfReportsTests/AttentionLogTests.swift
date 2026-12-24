@@ -287,17 +287,36 @@ final class AttentionLogTests: XCTestCase {
         }
     }
 
-    /// A value that cannot be written back goes from the file, and the rest of the record stays.
+    /// A value that cannot be written back is null after it, and the rest of the record stays.
     func testAValueThatCannotBeWrittenBackStopsNoCommit() throws {
         let file = try automation().appendingPathComponent("a_status.json")
         try Data(#"{"label":"a","exit_code":3,"odd":-1e999,"attention_at":-1e999}"#.utf8)
             .write(to: file)
-        XCTAssertTrue(AttentionLog.storedKeys(in: file).isEmpty)
         try run(into: "a", now: Date()) { AttentionLog.raise(.webhookRejected, "HTTP 404") }
         XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.code), [.webhookRejected])
         let written = try status("a")
         XCTAssertEqual(written["exit_code"] as? Int, 3)
-        XCTAssertNil(written["odd"])
+        XCTAssertTrue(written["odd"] is NSNull)
+    }
+
+    /// A number JSON cannot hold, which its reader takes (`-1e999`), stops no commit that rewrites
+    /// the file, wherever it stands: the rest of the record and the other items stay.
+    func testANumberJSONCannotHoldInTheRewrittenFileStopsNoCommit() throws {
+        let odd = planted(.schoolZeroDevices).replacingOccurrences(
+            of: #""count":1"#, with: #""count":1,"odd":-1e999"#)
+        try writePeer(ahead: -60, [odd, planted(.webhookRejected)])
+        let file = try automation().appendingPathComponent("peer_status.json")
+        let record: [String: Any] = ["exit_code": 4, "odd": -Double.infinity]
+        try ScheduledRunRecorder.replaceStatusFile(
+            at: file, with: record.merging(AttentionLog.storedKeys(in: file)) { run, _ in run })
+        XCTAssertTrue(
+            AttentionLog.openItems(profile: profile).map(\.code).contains(.webhookRejected))
+        try run(into: "peer", now: Date()) { AttentionLog.raise(.runLogNotWritten, "x") }
+        let written = try status("peer")
+        XCTAssertEqual(written["exit_code"] as? Int, 4)
+        XCTAssertTrue(written["odd"] is NSNull)
+        XCTAssertTrue(AttentionLog.openItems(profile: profile).map(\.code)
+            .contains(.runLogNotWritten))
     }
 
     /// A set more than a year ahead stands behind the others and none of its items is lost.

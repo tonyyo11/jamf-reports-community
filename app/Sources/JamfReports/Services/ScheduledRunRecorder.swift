@@ -417,7 +417,8 @@ final class ScheduledRunRecorder: Sendable {
 
     /// Writes `payload` to `statusURL` as a 0600 file, replacing a link at that name.
     static func replaceStatusFile(at statusURL: URL, with payload: [String: Any]) throws {
-        let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+        let data = try JSONSerialization.checkedData(
+            withJSONObject: payload, options: [.sortedKeys])
         try AtomicInstall.write(data, to: statusURL, mode: 0o600)
     }
 

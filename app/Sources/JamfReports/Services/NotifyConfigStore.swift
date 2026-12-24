@@ -35,7 +35,7 @@ enum NotifyConfigLoader {
         guard let text = try? ConfigLoader.readText(at: url),
               let root = try? ConfigLoader.rawMapping(fromYAML: text),
               let block = ConfigLoader.rawValue(at: ["notify"], in: root) as? [String: Any],
-              let data = try? JSONSerialization.data(withJSONObject: block)
+              let data = try? JSONSerialization.checkedData(withJSONObject: block)
         else { return nil }
         return try? JSONDecoder().decode(NotifyConfig.self, from: data)
     }

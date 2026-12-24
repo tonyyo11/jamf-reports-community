@@ -274,18 +274,13 @@ final class AttentionLog: Sendable {
         return items.filter { seen.insert("\($0.code.rawValue)|\($0.profile)").inserted }
     }
 
-    /// `fields` without a value that a rewrite of the file could not write.
-    private static func writable(_ fields: [String: Any]) -> [String: Any] {
-        fields.filter { JSONSerialization.isValidJSONObject([$0.key: $0.value]) }
-    }
-
     /// The `attention` keys of the status file at `url`, for a rewrite to carry over.
     static func storedKeys(in url: URL) -> [String: Any] {
         guard let data = try? BoundedFile.read(
                   url, limit: BoundedFile.documentLimit, followSymlinks: false),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return [:] }
-        return writable(json.filter { [attentionKey, attentionAtKey].contains($0.key) })
+        return json.filter { [attentionKey, attentionAtKey].contains($0.key) }
     }
 
     private static let attentionKey = "attention"
@@ -335,7 +330,7 @@ final class AttentionLog: Sendable {
         if let data = try? BoundedFile.read(
                target, limit: BoundedFile.documentLimit, followSymlinks: false),
            let existing = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            payload = writable(existing)
+            payload = existing
         }
         // Read as `stamp` was: the two JSON readers differ on a long number.
         if let stamp, stored(in: target)?.at != stamp { return false }
@@ -346,7 +341,7 @@ final class AttentionLog: Sendable {
                 with: encoder.encode(items))
             payload[attentionAtKey] = at
             // Nobody could read it back, the run's own record with it.
-            guard try JSONSerialization.data(withJSONObject: payload).count
+            guard try JSONSerialization.checkedData(withJSONObject: payload).count
                 <= BoundedFile.documentLimit else { throw CocoaError(.fileReadTooLarge) }
             try ScheduledRunRecorder.replaceStatusFile(at: target, with: payload)
             return true

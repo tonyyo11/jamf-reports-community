@@ -123,7 +123,7 @@ extension ReportEngine {
             guard !reduced.isEmpty else { return nil }
             kept.append(reduced)
         }
-        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+        return try? JSONSerialization.checkedData(withJSONObject: kept, options: [.sortedKeys])
     }
 
     /// A set list as `[{"attached": Bool}]`, one row per set. jamf-cli leaves `plans` out, or
@@ -142,7 +142,7 @@ extension ReportEngine {
             let plans = (row["plans"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
             kept.append(["attached": !(plans ?? "").isEmpty])
         }
-        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+        return try? JSONSerialization.checkedData(withJSONObject: kept, options: [.sortedKeys])
     }
 
     /// One of the Protect settings objects reduced to its allow-list; nil, so nothing is saved,
@@ -186,7 +186,7 @@ extension ReportEngine {
         }
         // Nothing recognised is a shape this reducer does not know: not saved, not collected.
         guard !kept.isEmpty else { return nil }
-        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+        return try? JSONSerialization.checkedData(withJSONObject: kept, options: [.sortedKeys])
     }
 
     /// `as? Bool` would read a JSON 0 or 1 as a Boolean; only a real JSON boolean counts.

@@ -1286,7 +1286,7 @@ struct ReportEngine: Sendable {
         // A scoped score reads the kept Macs' rows; the agent and mSCP factors stay whole fleet.
         let scoreComputers: Data? = securityScoped
             ? Self.snapshotRows(computersData, kinds: ["computers"]).flatMap {
-                try? JSONSerialization.data(
+                try? JSONSerialization.checkedData(
                     withJSONObject: macScope.keptComputers($0, keys: scopeKeys))
             } ?? computersData
             : computersData
@@ -5985,7 +5985,7 @@ struct ReportEngine: Sendable {
         else { return nil }
         guard let value = device["data"], !(value is NSNull) else { return Data("[]".utf8) }
         guard let rows = value as? [[String: Any]] else { return nil }
-        return try? JSONSerialization.data(withJSONObject: rows, options: [])
+        return try? JSONSerialization.checkedData(withJSONObject: rows, options: [])
     }
 
     /// The first failures section a jamf-cli 1.29 `--scan-failures` document could not fetch.
@@ -6087,7 +6087,8 @@ struct ReportEngine: Sendable {
         var removed = false
         let stripped = removingKeys(object, removing: table) { removed = true }
         guard removed else { return data }
-        return try? JSONSerialization.data(withJSONObject: stripped, options: writing(sortedKeys))
+        return try? JSONSerialization.checkedData(
+            withJSONObject: stripped, options: writing(sortedKeys))
     }
 
     /// `sortedKeys` makes a reducer's bytes a function of the content alone (see
@@ -6162,7 +6163,7 @@ struct ReportEngine: Sendable {
             stripped = removingKeys(stripped, removing: mobileAccountNameKeys) { removed = true }
         }
         guard removed else { return data }
-        return try? JSONSerialization.data(
+        return try? JSONSerialization.checkedData(
             withJSONObject: stripped, options: sortedKeys ? [.sortedKeys] : [])
     }
 
@@ -6198,7 +6199,8 @@ struct ReportEngine: Sendable {
             stripped = removingKeys(stripped, removing: computerAccountNameKeys) { removed = true }
         }
         guard removed else { return data }
-        return try? JSONSerialization.data(withJSONObject: stripped, options: writing(sortedKeys))
+        return try? JSONSerialization.checkedData(
+            withJSONObject: stripped, options: writing(sortedKeys))
     }
 
     /// The enrollment instance list with each row cut to `enrollmentIdentityKeys`, whether it
@@ -6228,7 +6230,8 @@ struct ReportEngine: Sendable {
             result = envelope
         }
         guard removed else { return data }
-        return try? JSONSerialization.data(withJSONObject: result, options: writing(sortedKeys))
+        return try? JSONSerialization.checkedData(
+            withJSONObject: result, options: writing(sortedKeys))
     }
 
     /// Labels `pro device` and `pro mobile-devices get` print for a person's contact details in
@@ -6260,7 +6263,8 @@ struct ReportEngine: Sendable {
             if !isAccountNameRow(row) { kept.append(row) }
         }
         guard kept.count != elements.count else { return keyed }
-        return try? JSONSerialization.data(withJSONObject: kept, options: writing(sortedKeys))
+        return try? JSONSerialization.checkedData(
+            withJSONObject: kept, options: writing(sortedKeys))
     }
 
     /// A flat device-detail row that names a person's contact details or logged-in user.

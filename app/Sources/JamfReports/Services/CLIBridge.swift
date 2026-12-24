@@ -1671,7 +1671,7 @@ try await ReportEngine.schoolGenerateReport(
     nonisolated static func writeDeviceDetailFreshnessSidecar(for cache: URL) {
         let sidecar = cache.appendingPathExtension("meta")
         let isoString = ISO8601Time.string(Date())
-        guard let data = try? JSONSerialization.data(
+        guard let data = try? JSONSerialization.checkedData(
             withJSONObject: ["generated_at": isoString]
         ) else {
             AppLogger.cli.warning(
@@ -2666,7 +2666,8 @@ try await ReportEngine.inventoryCSV(
             manifest["products"] = products
         }
         do {
-            let manifestData = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted])
+            let manifestData = try JSONSerialization.checkedData(
+                withJSONObject: manifest, options: [.prettyPrinted])
             let manifestURL = validatedFinal.appendingPathComponent("manifest.json")
             try AtomicInstall.write(manifestData, to: manifestURL, mode: 0o600)
         } catch {

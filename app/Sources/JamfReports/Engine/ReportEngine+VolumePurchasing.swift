@@ -134,7 +134,7 @@ extension ReportEngine {
                     + "their fields read as not reported"))
         }
         let kept = rows.indices.filter { !gone.contains($0) }.map { rows[$0] }
-        guard let merged = try? JSONSerialization.data(withJSONObject: kept) else {
+        guard let merged = try? JSONSerialization.checkedData(withJSONObject: kept) else {
             return .payload(payload)
         }
         return .payload(merged)

@@ -870,7 +870,8 @@ struct CoreDashboard: Sendable {
     /// the scan cannot be read.
     static func isUpdateScan(_ raw: Any) -> Bool {
         guard JSONSerialization.isValidJSONObject(raw),
-              let data = try? JSONSerialization.data(withJSONObject: raw) else { return false }
+              let data = try? JSONSerialization.checkedData(withJSONObject: raw)
+        else { return false }
         return (try? JSONDecoder().decode([UpdateFailuresReport].self, from: data))?.first != nil
     }
 
@@ -4206,7 +4207,7 @@ struct CoreDashboard: Sendable {
         } catch {
             // The `{"results": [...]}` form of a list, which the untyped readers accept too.
             if let rows = ReportEngine.snapshotRows(picked.data, kinds: names),
-               let list = try? JSONSerialization.data(withJSONObject: rows),
+               let list = try? JSONSerialization.checkedData(withJSONObject: rows),
                let value = try? JSONDecoder().decode(type, from: list) {
                 AttentionLog.noteReadable(names)
                 return value
