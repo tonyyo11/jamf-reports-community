@@ -150,18 +150,17 @@ struct ProtectDashboardService: Sendable {
         var snapshot = assemble(
             overview: overview, alerts: alerts, computers: computers, plans: plans)
         // The baselines the agent findings compare with, measured against the same computers file.
+        // One pick of each baseline: the loader reads it and the caption dates it.
+        let baselines = ProtectAgentHealthLoader.baselineFiles(dataDir: dir)
         if let result = ProtectAgentHealthLoader.load(
-            dataDir: dir, computers: snapshot.computers, computersFile: computers.file) {
+            dataDir: dir, computers: snapshot.computers, computersFile: computers.file,
+            baselines: baselines) {
             snapshot.agentHealth = result.health
             snapshot.unreadableKinds += result.unreadableKinds
         }
         snapshot.setAttachment = ProtectSetAttachment.load(dataDir: dir)
-        for kind in [ReportEngine.protectSignatureVersionsKind, ReportEngine.protectInstallerKind] {
-            // Not a file the agent loader refused as planted: the caption dates a file that was read.
-            guard !ServerHealth.newestIsPlanted(dataDir: dir, kind: kind),
-                  let url = FileManager.newestJSONFile(in: dir.appendingPathComponent(kind)),
-                  let date = FileManager.snapshotDate(of: url) else { continue }
-            snapshot.sourceDates[kind] = date
+        for (kind, url) in baselines {
+            snapshot.sourceDates[kind] = FileManager.snapshotDate(of: url)
         }
         return snapshot
     }

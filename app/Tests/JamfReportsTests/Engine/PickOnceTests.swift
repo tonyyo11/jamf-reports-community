@@ -113,4 +113,30 @@ final class PickOnceTests: XCTestCase {
         XCTAssertEqual(try figures(day: "2026-08-25")?.expiries?["ade:1"]?.asOf, "2026-08-01")
         XCTAssertNil(try figures(maxCacheAgeHours: 48, day: "2026-08-21")?.expiries)
     }
+
+    // MARK: - Screen loaders: no test can land a file inside one call, so the call shape is pinned
+
+    /// The text of the function that starts with `signature`, up to its closing brace.
+    private func functionBody(_ file: String, _ signature: String) throws -> String {
+        let text = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/\(file)"),
+            encoding: .utf8)
+        let after = try XCTUnwrap(text.components(separatedBy: signature).dropFirst().first)
+        return try XCTUnwrap(after.components(separatedBy: "\n    }\n").first)
+    }
+
+    func testTheProtectScreenDatesItsBaselinesFromTheFilesItHandsTheLoader() throws {
+        let body = try functionBody(
+            "Services/ProtectDashboardService.swift", "static func load(dataDir dir: URL)")
+        XCTAssertFalse(body.contains("newestJSONFile("), body)
+        XCTAssertTrue(body.contains("baselines: baselines"), body)
+
+        let older = try put("[]", kind: ReportEngine.protectInstallerKind, stamp: "20260101T000000")
+        let picked = ProtectAgentHealthLoader.baselineFiles(dataDir: dataDir)
+        XCTAssertEqual(picked[ReportEngine.protectInstallerKind]?.lastPathComponent,
+                       older.lastPathComponent)
+    }
 }
