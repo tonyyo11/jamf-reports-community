@@ -16,11 +16,15 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   on folders that are on the Mac's own disk. To keep them, set
   `jamf_cli.keep_account_names: true` in `config.yaml` before the first 3.0 collect.
 - **Check your policies and scripts.** See [What can break automation](#what-can-break-automation).
-- **Expect a new file name.** The app is now `/Applications/Junco.app`. The package renames an
-  installed `JamfReports.app`, so one app remains. After installing by dragging from the disk
+- **Expect a new file name.** The app is now `/Applications/Junco.app`. The package renames
+  `/Applications/JamfReports.app`, so one app remains. It leaves the old app in place when
+  `Junco.app` is already there, or when the old copy fails the signature check, as a damaged
+  copy or one you built yourself does; the installer log says why, on a line beginning
+  `junco-rename:`. After installing by dragging from the disk
   image, the old copy stays: the **Automation** screen names it and can move it to the Trash.
   If you use `jamf-reports` in Terminal, install the command-line tool again in **Settings**
-  after that.
+  after that. While an old copy is still there, scheduled runs go on starting it, not the new
+  app. If you remove it in Finder, open `Junco.app` once afterwards.
 - **Check that `config.yaml` is a real file.** A `config.yaml` that is a symbolic link, or a
   file with a second hard link, is no longer read. Replace the link with a copy of the file.
 - **Check that `config.yaml` loads.** A file that cannot be read now stops the run with the
@@ -36,7 +40,8 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 - **The old name.** After the package upgrade, `/Applications/JamfReports.app` is a link to
   the new file, so scheduled runs go on with nobody at the Mac. The first time an administrator
   opens the app, it registers the background item again and removes the link. If a run is
-  under way at that moment, this waits for a later launch. On a Mac with several accounts,
+  under way at that moment, or the background item is switched off in Login Items, this waits
+  for a later launch. On a Mac with several accounts,
   open the app once in each account after the upgrade, or that account's scheduled runs stop
   when the link goes.
 - **Permissions.** Workspace folders become readable only by you. So does the default
