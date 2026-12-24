@@ -5,6 +5,9 @@ import Foundation
 /// (the `code`/`subl` pattern). When invoked as `jamf-reports <subcommand>`,
 /// `runJamfReports()` routes to the CLI before any GUI init.
 ///
+/// A link is replaced only when it is ours (see `isOurs`); a link to anything else is left alone,
+/// and the manual command is offered only where the name is free or already ours.
+///
 /// No privilege escalation: the app only writes the symlink itself when the
 /// target directory is already writable. Otherwise it returns the exact
 /// `sudo` command for the user to run — the app never invokes `sudo` or an
@@ -22,6 +25,8 @@ enum CLIInstaller {
         /// Target dir not writable — run this command (includes `sudo`) yourself.
         case manual(command: String)
         case failed(reason: String)
+        /// A different tool's link (or a link to a folder) sits at the name: not replaced.
+        case leftAlone(path: String, pointsTo: String)
     }
 
     /// The binary the symlink points at: `.../JamfReports.app/Contents/MacOS/JamfReports`
@@ -46,10 +51,13 @@ enum CLIInstaller {
 
     /// The command to run in a terminal when the app cannot write `targetDir` itself. Each
     /// path is single-quoted: inside double quotes a shell still runs `$(…)` and backticks.
-    static func manualCommand(source: URL, targetDir: URL) -> String {
-        let dest = targetDir.appendingPathComponent(linkName)
+    /// `replacing` forces over what is there, so it is set only when that is a link of ours.
+    static func manualCommand(
+        name: String = linkName, source: URL, targetDir: URL, replacing: Bool = false
+    ) -> String {
+        let dest = targetDir.appendingPathComponent(name)
         return "sudo mkdir -p \(ProfileName.shellWord(targetDir.path))"
-            + " && sudo ln -sf \(ProfileName.shellWord(source.path))"
+            + " && sudo ln \(replacing ? "-sfn" : "-sn") \(ProfileName.shellWord(source.path))"
             + " \(ProfileName.shellWord(dest.path))"
     }
 
@@ -64,6 +72,8 @@ enum CLIInstaller {
     /// Create (or verify) the symlink. `source`/`targetDir`/`fileManager` are
     /// injectable for tests; production calls use the defaults.
     static func install(
+        name: String = linkName,
+        ownBundleIdentifier: String? = Bundle.main.bundleIdentifier,
         source: URL? = sourceBinary(),
         targetDir: URL = defaultTargetDir,
         fileManager fm: FileManager = .default
@@ -71,34 +81,171 @@ enum CLIInstaller {
         guard let source = source?.resolvingSymlinksInPath() else {
             return .failed(reason: "could not locate the app executable")
         }
-        let dest = targetDir.appendingPathComponent(linkName)
-        let manual = manualCommand(source: source, targetDir: targetDir)
+        let dest = targetDir.appendingPathComponent(name)
 
-        // Inspect what's already at the destination before touching it.
-        if let existing = try? fm.destinationOfSymbolicLink(atPath: dest.path) {
-            let resolved = URL(fileURLWithPath: existing, relativeTo: targetDir).resolvingSymlinksInPath()
-            if resolved.path == source.path { return .alreadyInstalled(path: dest.path) }
-            // A stale symlink (ours or another tool's) — safe to replace below.
+        // Decide before anything else whether the name is ours to touch: the manual command below
+        // runs with `sudo`, so it is offered only where the name is free or already ours.
+        let existing = try? fm.destinationOfSymbolicLink(atPath: dest.path)
+        if let existing {
+            let target = URL(fileURLWithPath: existing, relativeTo: targetDir)
+            if target.resolvingSymlinksInPath().path == source.path {
+                return .alreadyInstalled(path: dest.path)
+            }
+            guard isOurs(target: target, executableName: source.lastPathComponent,
+                         bundleIdentifier: ownBundleIdentifier) else {
+                return .leftAlone(path: dest.path, pointsTo: existing)
+            }
         } else if fm.fileExists(atPath: dest.path) {
             // A real file/dir we didn't create — never clobber it.
             return .failed(reason: "\(dest.path) exists and is not a symlink — remove it, then retry")
         }
 
+        // Asked at the moment of use: whether the link judged above is still what is at the name.
+        func judgedLinkRemains() -> Bool {
+            existing != nil && (try? fm.destinationOfSymbolicLink(atPath: dest.path)) == existing
+        }
+        func byHand() -> Outcome {
+            sudoRefusal(source: source).map { .failed(reason: $0) }
+                ?? .manual(command: manualCommand(
+                    name: name, source: source, targetDir: targetDir,
+                    replacing: judgedLinkRemains()))
+        }
+
         var isDir: ObjCBool = false
         let dirWritable = fm.fileExists(atPath: targetDir.path, isDirectory: &isDir)
             && isDir.boolValue && fm.isWritableFile(atPath: targetDir.path)
-        guard dirWritable else {
-            return sudoRefusal(source: source).map { .failed(reason: $0) } ?? .manual(command: manual)
-        }
+        guard dirWritable else { return byHand() }
 
         do {
-            if (try? fm.destinationOfSymbolicLink(atPath: dest.path)) != nil {
-                try fm.removeItem(at: dest)  // stale symlink only — real files handled above
+            // `unlink`, which never removes a folder; anything new at the name fails the create.
+            if judgedLinkRemains(), unlink(dest.path) != 0 {
+                let why = String(cString: strerror(errno))
+                return .failed(reason: "could not remove \(dest.path): \(why)")
             }
             try fm.createSymbolicLink(at: dest, withDestinationURL: source)
             return .installed(path: dest.path)
         } catch {
-            return sudoRefusal(source: source).map { .failed(reason: $0) } ?? .manual(command: manual)
+            return .failed(reason: "could not create \(dest.path): \(error.localizedDescription)")
         }
+    }
+
+    /// Whether a link pointing at `target` was made by this app: it points into a bundle's
+    /// `Contents/MacOS`, and that bundle has our identifier, or no identifier can be read, nothing
+    /// is there any more and the file is named as our executable is (the app was moved or
+    /// deleted). A link to a folder or into another app is not ours.
+    static func isOurs(
+        target: URL, executableName: String, bundleIdentifier: String?
+    ) -> Bool {
+        let resolved = target.resolvingSymlinksInPath()
+        let macOS = resolved.deletingLastPathComponent()
+        let contents = macOS.deletingLastPathComponent()
+        guard macOS.lastPathComponent == "MacOS", contents.lastPathComponent == "Contents",
+              contents.deletingLastPathComponent().pathExtension == "app"
+        else { return false }
+        // A bundle that says who it is settles it; only one that cannot say falls to the rule
+        // for a missing file.
+        if let bundleIdentifier, let found = identifier(inContents: contents) {
+            return found == bundleIdentifier
+        }
+        return isGone(resolved.path) && resolved.lastPathComponent == executableName
+    }
+
+    /// Only what the system says is not there: a permission error leaves it unknown, not gone.
+    private static func isGone(_ path: String) -> Bool {
+        var info = stat()
+        return stat(path, &info) != 0 && (errno == ENOENT || errno == ENOTDIR)
+    }
+
+    /// `CFBundleIdentifier` in a bundle's `Contents`, nil when it cannot be read.
+    private static func identifier(inContents contents: URL) -> String? {
+        // Another app's file: bounded, and a pipe at the name cannot hang the read. An
+        // unreadable one leaves the link alone, which is the safe answer.
+        let plist = contents.appendingPathComponent("Info.plist")
+        guard let data = try? BoundedFile.read(plist, limit: 1 << 20),
+              let info = try? PropertyListSerialization.propertyList(
+                  from: data, format: nil) as? [String: Any]
+        else { return nil }
+        return info["CFBundleIdentifier"] as? String
+    }
+
+    /// The first same-named tool on `searchPath` that Terminal would run instead of the link in
+    /// `installedIn`, nil when ours is the first. A folder holding the name without the
+    /// executable bit is skipped, as the shell does, and so is a link to the same binary.
+    static func shadowingTool(
+        named name: String, installedIn: URL, searchPath: String,
+        fileManager fm: FileManager = .default
+    ) -> String? {
+        let ours = installedIn.resolvingSymlinksInPath().path
+        let linked = installedIn.appendingPathComponent(name).resolvingSymlinksInPath().path
+        for folder in searchPath.split(separator: ":", omittingEmptySubsequences: true) {
+            let dir = URL(fileURLWithPath: String(folder), isDirectory: true)
+            if dir.resolvingSymlinksInPath().path == ours { return nil }
+            let candidate = dir.appendingPathComponent(name).path
+            var isDir: ObjCBool = false
+            if fm.fileExists(atPath: candidate, isDirectory: &isDir), !isDir.boolValue,
+               fm.isExecutableFile(atPath: candidate),
+               URL(fileURLWithPath: candidate).resolvingSymlinksInPath().path != linked {
+                return candidate
+            }
+        }
+        return nil
+    }
+
+    /// Where a same-named tool could run first. `/etc/paths` lists `/usr/local/bin` first, so
+    /// that list alone never shows one; these are the folders a shell profile commonly puts
+    /// ahead of it, followed by the system's own list.
+    static func terminalSearchPath(
+        home: String = NSHomeDirectory(), etc: String = "/etc"
+    ) -> String {
+        ["/opt/homebrew/bin", "/opt/homebrew/sbin", "\(home)/.local/bin", "\(home)/bin",
+         systemSearchPath(etc: etc)].joined(separator: ":")
+    }
+
+    /// What the Settings card shows after an install: the message, and the command to copy when
+    /// one is offered. `shadow` is the same-named tool that may run instead of the link.
+    static func report(_ outcome: Outcome, shadow: String?) -> (message: String, command: String?) {
+        let note = shadow.map {
+            "\n" + L("""
+                Another \(linkName) is at \($0). \
+                Terminal may run that one instead of this app’s link.
+                """)
+        } ?? ""
+        switch outcome {
+        case let .installed(path):
+            return (L("Installed — open a new Terminal and run `jamf-reports --help`. (\(path))")
+                + note, nil)
+        case let .alreadyInstalled(path):
+            return (L("Already installed at \(path).") + note, nil)
+        case let .leftAlone(path, pointsTo):
+            // Another program wrote the link's text, and it may hold line breaks or overrides.
+            let shown = SecurityPolicyConfigLoader.stripped(pointsTo)
+            return (L("""
+                \(path) already points to \(shown), so it was left alone. \
+                Remove it yourself if you want this app's link there.
+                """), nil)
+        case let .manual(command):
+            return (L("The app can't write to /usr/local/bin. Run this in Terminal to finish installing:")
+                    + note, command)
+        case let .failed(reason):
+            return (L("Couldn't install: \(reason)"), nil)
+        }
+    }
+
+    /// The search path a login shell starts with: `/etc/paths`, then `/etc/paths.d/*` in name
+    /// order (what `path_helper` reads). An app launched from Finder has a shorter one and cannot
+    /// see what a shell profile adds, so a tool put on the path there is not found.
+    static func systemSearchPath(etc: String = "/etc") -> String {
+        func entries(_ file: URL) -> [String] {
+            let data = (try? BoundedFile.read(file, limit: 1 << 16)) ?? Data()
+            return String(decoding: data, as: UTF8.self)
+                .split(whereSeparator: \.isNewline)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+        }
+        let root = URL(fileURLWithPath: etc, isDirectory: true)
+        let listed = FileManager.snapshotFolderEntries(in: root.appendingPathComponent("paths.d"))
+        let dropIns = (listed ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
+        return dropIns.reduce(entries(root.appendingPathComponent("paths"))) { $0 + entries($1) }
+            .joined(separator: ":")
     }
 }

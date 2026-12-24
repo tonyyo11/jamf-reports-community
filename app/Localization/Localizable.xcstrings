@@ -3250,6 +3250,52 @@
         }
       }
     },
+    "%@ already points to %@, so it was left alone. Remove it yourself if you want this app's link there." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verweist bereits auf %@ und wurde daher nicht geändert. Entfernen Sie den Link selbst, wenn an dieser Stelle der Link dieser App stehen soll."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ already points to %2$@, so it was left alone. Remove it yourself if you want this app's link there."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya apunta a %@, así que no se modificó. Elimínelo usted mismo si quiere que el enlace de esta app esté ahí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pointe déjà vers %@ ; il n’a donc pas été modifié. Supprimez-le vous-même si vous voulez que le lien de cette app s’y trouve."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ punta già a %@, quindi è stato lasciato com’è. Per avere lì il collegamento di questa app, rimuoverlo manualmente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はすでに %@ を指しているため、そのままにしました。このアプリのリンクを置きたい場合は、ご自身で削除してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ já aponta para %@, então foi mantido como está. Remova-o você mesmo se quiser que o link deste app fique ali."
+          }
+        }
+      }
+    },
     "%@ already uses the Jamf Protect profile %@. Change it from Data Sources." : {
       "localizations" : {
         "de" : {
@@ -43168,6 +43214,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anotado"
+          }
+        }
+      }
+    },
+    "Another %@ is at %@. Terminal may run that one instead of this app’s link." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein anderes %@ liegt unter %@. Terminal führt möglicherweise dieses aus, nicht den Link dieser App."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Another %1$@ is at %2$@. Terminal may run that one instead of this app’s link."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay otro %@ en %@. Es posible que Terminal ejecute ese en lugar del enlace de esta app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre %@ se trouve à %@. Terminal pourrait exécuter celui-là à la place du lien de cette app."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un altro %@ si trova in %@. Terminale potrebbe eseguire quello invece del collegamento di questa app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別の%@が%@にあります。Terminalでは、このアプリのリンクではなくそちらが実行される可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Há outro %@ em %@. O Terminal pode executar esse em vez do link deste app."
           }
         }
       }

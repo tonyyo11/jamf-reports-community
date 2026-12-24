@@ -320,21 +320,12 @@ struct SettingsView: View {
     }
 
     private func installCommandLineTool() {
-        switch CLIInstaller.install() {
-        case let .installed(path):
-            cliInstallMessage = L("Installed — open a new Terminal and run `jamf-reports --help`. (\(path))")
-            cliInstallCommand = nil
-        case let .alreadyInstalled(path):
-            cliInstallMessage = L("Already installed at \(path).")
-            cliInstallCommand = nil
-        case let .manual(command):
-            cliInstallMessage =
-                L("The app can't write to /usr/local/bin. Run this in Terminal to finish installing:")
-            cliInstallCommand = command
-        case let .failed(reason):
-            cliInstallMessage = L("Couldn't install: \(reason)")
-            cliInstallCommand = nil
-        }
+        let outcome = CLIInstaller.install()
+        let report = CLIInstaller.report(outcome, shadow: CLIInstaller.shadowingTool(
+            named: CLIInstaller.linkName, installedIn: CLIInstaller.defaultTargetDir,
+            searchPath: CLIInstaller.terminalSearchPath()))
+        cliInstallMessage = report.message
+        cliInstallCommand = report.command
     }
 
     /// This Mac's jamf-cli: version, install source and path. Live mode only.
