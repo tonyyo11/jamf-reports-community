@@ -225,7 +225,7 @@ enum BackupFreshness {
         AttentionItem.message(naming: ConfigSchema.displayText(profile)) { name in
             L("""
                 Backups of \(name) cannot be kept or checked: the backups folder is a link or \
-                cannot be read. Make it a folder this Mac can open.
+                cannot be read. See Config Doctor.
                 """)
         }
     }

@@ -49092,42 +49092,42 @@
         }
       }
     },
-    "Backups of %@ cannot be kept or checked: the backups folder is a link or cannot be read. Make it a folder this Mac can open." : {
+    "Backups of %@ cannot be kept or checked: the backups folder is a link or cannot be read. See Config Doctor." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Backups von %@ können weder abgelegt noch geprüft werden: Der Ordner „backups“ ist ein Link oder nicht lesbar. Bitte ersetzen."
+            "value" : "Backups von %@ können nicht abgelegt oder geprüft werden: Der Ordner „backups“ ist ein Link oder nicht lesbar. Siehe Config Doctor."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las copias de %@ no se pueden guardar ni comprobar: la carpeta backups es un enlace o no se puede leer. Sustitúyala."
+            "value" : "Las copias de %@ no se pueden guardar ni comprobar: la carpeta backups es un enlace o no se puede leer. Consulte Config Doctor."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les sauvegardes de %@ ne peuvent être ni conservées ni vérifiées : le dossier backups est un lien ou illisible. Remplacez-le."
+            "value" : "Les sauvegardes de %@ ne peuvent être ni conservées ni vérifiées : le dossier backups est un lien ou illisible. Voir Config Doctor."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I backup di %@ non possono essere conservati né verificati: la cartella backups è un link o non è leggibile. Sostituirla."
+            "value" : "I backup di %@ non possono essere conservati né verificati: la cartella backups è un link o non è leggibile. Vedere Config Doctor."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ のバックアップは保管も確認もできません。backupsフォルダがリンクであるか、読み取れません。このMacで開けるフォルダにしてください。"
+            "value" : "%@ のバックアップは保管も確認もできません。backupsフォルダがリンクであるか、読み取れません。Config Doctor を確認してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os backups de %@ não podem ser guardados nem verificados: a pasta backups é um link ou não pode ser lida. Substitua-a."
+            "value" : "Os backups de %@ não podem ser guardados nem verificados: a pasta backups é um link ou não pode ser lida. Veja o Config Doctor."
           }
         }
       }
@@ -95166,25 +95166,25 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Er ist ein Link, oder dieser Mac darf ihn nicht öffnen. Die App kann dort deshalb weder Backups ablegen noch vorhandene auflisten. Ersetzen Sie ihn durch einen gewöhnlichen Ordner, den dieser Mac öffnen kann."
+            "value" : "Er ist ein Link, oder dieser Mac darf ihn nicht öffnen. Die App kann dort deshalb weder Backups ablegen noch vorhandene auflisten. Er muss ein gewöhnlicher Ordner sein, den dieser Mac öffnen kann."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es un enlace o este Mac no puede abrirla, por lo que la app no puede guardar copias de seguridad en ella ni mostrar las que contiene. Sustitúyala por una carpeta normal que este Mac pueda abrir."
+            "value" : "Es un enlace o este Mac no puede abrirla, por lo que la app no puede guardar copias de seguridad en ella ni mostrar las que contiene. Debe ser una carpeta normal que este Mac pueda abrir."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "C’est un lien, ou ce Mac ne peut pas l’ouvrir : l’app ne peut donc ni y conserver de sauvegardes ni lister celles qu’il contient. Remplacez-le par un dossier ordinaire que ce Mac peut ouvrir."
+            "value" : "C’est un lien, ou ce Mac ne peut pas l’ouvrir : l’app ne peut donc ni y conserver de sauvegardes ni lister celles qu’il contient. Il doit s’agir d’un dossier ordinaire que ce Mac peut ouvrir."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "È un link, oppure questo Mac non può aprirla, quindi l’app non può né conservarvi backup né elencare quelli che contiene. Sostituirla con una cartella normale che questo Mac possa aprire."
+            "value" : "È un link, oppure questo Mac non può aprirla, quindi l’app non può né conservarvi backup né elencare quelli che contiene. Deve essere una cartella normale che questo Mac possa aprire."
           }
         },
         "ja" : {
@@ -95196,7 +95196,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ela é um link ou este Mac não pode abri-la, portanto o app não consegue guardar backups nela nem listar os que ela contém. Substitua-a por uma pasta comum que este Mac possa abrir."
+            "value" : "Ela é um link ou este Mac não pode abri-la, portanto o app não consegue guardar backups nela nem listar os que ela contém. Ela deve ser uma pasta comum que este Mac possa abrir."
           }
         }
       }

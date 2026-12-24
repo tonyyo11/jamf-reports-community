@@ -172,7 +172,7 @@ final class BackupFreshnessTests: XCTestCase {
             (BackupFreshness.timeUnreadMessage(profile: name, oldFile: false),
              "Delete the schedule and add it again."),
             (BackupFreshness.timeUnreadMessage(profile: name, oldFile: true), "See Config Doctor."),
-            (BackupFreshness.folderUnreadMessage(profile: name), "a folder this Mac can open."),
+            (BackupFreshness.folderUnreadMessage(profile: name), "See Config Doctor."),
         ]
         for (message, ending) in messages {
             XCTAssertTrue(message.hasSuffix(ending), message)
@@ -261,8 +261,7 @@ final class BackupFreshnessTests: XCTestCase {
             XCTAssertTrue(AttentionDismissals.workedOut.contains(raised.code), what)
             XCTAssertEqual(
                 raised.message, "Backups of \(workspaceName) cannot be kept or checked: the "
-                    + "backups folder is a link or cannot be read. Make it a folder this Mac can "
-                    + "open.")
+                    + "backups folder is a link or cannot be read. See Config Doctor.")
             XCTAssertNotNil(item([schedule("1st 07:00")]), "whatever the schedule's time: \(what)")
             XCTAssertNil(item([]), "no backup is scheduled here: \(what)")
             let listing = BackupLibrary().listing(profile: workspaceName)
