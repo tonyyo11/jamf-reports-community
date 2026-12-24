@@ -172,6 +172,35 @@ final class CoreDashboardTests: XCTestCase {
         XCTAssertEqual(dashes.count, 2)
     }
 
+    /// The sheet holds the 20 most common models. One whose count does not read may be among
+    /// them, so it stands first and is never cut without a word.
+    func testAHardwareModelWithNoReadableCountIsNotCutFromTheSheet() throws {
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-test-\(UUID().uuidString)")
+        createdTempDirs.append(tmp)
+        let kindDir = tmp.appendingPathComponent("inventory-summary")
+        try FileManager.default.createDirectory(at: kindDir, withIntermediateDirectories: true)
+        let rows: [[String: Any]] = (1...25).map { ["model": "Model \($0)", "count": $0] }
+            + [["model": "Unread", "count": 40], ["model": "Unread", "count": "many"]]
+        try JSONSerialization.data(withJSONObject: rows)
+            .write(to: kindDir.appendingPathComponent("inventory-summary.json"))
+
+        let dash = makeDashboard(dataDir: tmp)
+        try dash.writeHardwareModels()
+        let cells = try XCTUnwrap(dash.workbook.sheet(named: "Hardware Models")).dedupedCells
+        let models = cells.compactMap { cell -> (row: Int, name: String)? in
+            guard cell.col == 0, case .string(let name) = cell.value,
+                  name.hasPrefix("Model ") || name == "Unread" else { return nil }
+            return (cell.row, name)
+        }.sorted { $0.row < $1.row }
+        XCTAssertEqual(models.count, 20)
+        XCTAssertEqual(models.prefix(3).map(\.name), ["Unread", "Model 25", "Model 24"])
+        XCTAssertTrue(cells.contains { cell in
+            if cell.row == models.first?.row, cell.col == 1,
+               case .string("\u{2014}") = cell.value { true } else { false }
+        })
+    }
+
     // MARK: - Mobile Inventory
 
     func testWriteMobileInventory() throws {

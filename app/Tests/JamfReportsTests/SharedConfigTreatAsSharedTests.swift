@@ -261,8 +261,8 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
     func testTheConsentStatesTheLimitsAndConditionsTheCodeHas() {
         let treat = ConfigDoctorService.treatAsSharedConsequences().joined(separator: "\n")
         XCTAssertTrue(treat.contains(
-            "makes no choice for it and scheduled backups already ran here, they continue for up to "
-            + "\(BackupMaintenance.graceRunsBeforeAsking) runs"), treat)
+            "makes no choice for it and a backup schedule already ran here, up to "
+            + "\(BackupMaintenance.graceRunsBeforeAsking) scheduled or command-line backups"), treat)
         XCTAssertFalse(treat.contains("a few more runs"), treat)
         XCTAssertTrue(treat.contains(
             "Account names and purchasing details in snapshots saved before 2.12 are no longer "

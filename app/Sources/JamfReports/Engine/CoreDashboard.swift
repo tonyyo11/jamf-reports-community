@@ -1426,7 +1426,8 @@ struct CoreDashboard: Sendable {
         }
         let computerRows = modelCounts
             .map { (model: $0.key, count: $0.value) }
-            .sorted { ($1.count ?? -1, $0.model) < ($0.count ?? -1, $1.model) }
+            // An unread count may be a large one: first, so that the cut below never takes it.
+            .sorted { ($1.count ?? .max, $0.model) < ($0.count ?? .max, $1.model) }
 
         let ws = workbook.addSheet("Hardware Models")
         let ts = ISO8601Time.string(now)

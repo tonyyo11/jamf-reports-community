@@ -278,7 +278,9 @@ final class ProBackupTests: XCTestCase {
             XCTAssertEqual(run.exit, 0)
             let warn = try XCTUnwrap(run.lines.first { $0.contains("need a choice") })
             XCTAssertTrue(warn.hasPrefix("[warn]"), warn)
-            XCTAssertTrue(warn.contains("\(left - 1) scheduled backup"), warn)
+            XCTAssertTrue(warn.hasSuffix(
+                ["; 0 more backups run", "; 1 more backup runs", "; 2 more backups run"][left - 1]
+                    + " first (scheduled or by command)"), warn)
             XCTAssertFalse(run.lines.contains { $0.hasPrefix("[partial]") },
                            "grace runs back up fully: \(run.lines)")
             guard case .raised? = run.changes[.proBackupChoiceNeeded]
@@ -302,7 +304,8 @@ final class ProBackupTests: XCTestCase {
         func asks(_ left: Int, _ changes: [AttentionCode: AttentionChange], _ why: String) {
             guard case .raised(let message)? = changes[.proBackupChoiceNeeded]
             else { return XCTFail("\(why): \(changes)") }
-            XCTAssertTrue(message.contains("\(left) scheduled backup"), "\(why): \(message)")
+            XCTAssertTrue(message.contains("; \(left) more backup"), "\(why): \(message)")
+            XCTAssertLessThanOrEqual(message.count, AttentionItem.maxMessageLength, "cut short")
         }
         let ctx = try makeContext(config: shared)
         try addHistory(ctx, "20260101T010101")
