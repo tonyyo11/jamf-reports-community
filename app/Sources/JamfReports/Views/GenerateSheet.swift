@@ -401,8 +401,7 @@ final class GenerateSheetState {
     ) -> (count: Int, message: String?, isPartialNote: Bool) {
         guard !result.failed.isEmpty else {
             guard !result.partial.isEmpty else { return (result.succeeded.count, nil, false) }
-            let written = Localization.joinedNarrow(
-                result.succeeded.map(\.rawValue).sorted().map(LShown))
+            let written = Localization.joined(result.succeeded.map(\.rawValue).sorted().map(LShown))
             return (result.succeeded.count,
                     L("Generated \(written). \(partialNote(result))"), true)
         }
