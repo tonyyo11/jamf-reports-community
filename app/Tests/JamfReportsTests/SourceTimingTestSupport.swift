@@ -8,7 +8,8 @@ final class StubTimingExecutor: CLIExecutor, @unchecked Sendable {
     struct Ask: Equatable {
         let kind: String
         let profile: String
-        let argv: [String]
+        /// The command itself: its `argv` traps on a profile name the app would refuse.
+        let command: CLICommand
         let timeout: TimeInterval
         let holdPurpose: CLIBridge.HoldPurpose?
     }
@@ -42,7 +43,7 @@ final class StubTimingExecutor: CLIExecutor, @unchecked Sendable {
         let purpose = await MainActor.run { CLIBridge.holdPurpose }
         lock.withLock {
             recorded.append(Ask(
-                kind: kind, profile: profile, argv: command.argv, timeout: timeout,
+                kind: kind, profile: profile, command: command, timeout: timeout,
                 holdPurpose: purpose))
         }
         await beforeAnswer?(kind)

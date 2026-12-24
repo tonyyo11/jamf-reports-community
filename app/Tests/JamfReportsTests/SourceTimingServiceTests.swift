@@ -68,7 +68,7 @@ final class SourceTimingServiceTests: XCTestCase {
             dependencies: timingDependencies(
                 version: "1.40.0", plan: CollectSourcesPlan.build(inputs),
                 directory: try timingTempFolder()))
-        let argv = try XCTUnwrap(executor.asks.first?.argv)
+        let argv = try XCTUnwrap(executor.asks.first?.command.argv)
         // 31 days before the run's 2027-01-15: the 30-day window and the day before it.
         XCTAssertTrue(
             argv.contains { $0.hasPrefix("createdTime=ge=2026-12-15T00:00:00.000Z,") }, "\(argv)")
