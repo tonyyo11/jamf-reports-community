@@ -541,8 +541,10 @@ Config, Customize, Data Sources, Backups and Settings.
   policy allows it (`protect.backup_on_synced_storage`). The Jamf Pro part is a choice on
   shared storage too: the same banner holds **Back up Jamf Pro in this folder**
   (`backup.pro_on_synced_storage`). A workspace that already ran scheduled backups there
-  keeps backing up for three more scheduled runs that write files there, while Needs attention asks, then skips Jamf
-  Pro until you choose; a new workspace asks before its first backup. Setting it to false
+  keeps backing up for three more scheduled runs, counted on each Mac, while Needs attention asks,
+  then skips Jamf Pro until you choose. A run that fails before it writes a file there does not
+  count; a run stopped hard after it was counted keeps its count. A new workspace asks before its
+  first backup. Setting it to false
   skips Jamf Pro without marking the run Partial. A backup whose Jamf Pro part was skipped is
   marked in the table and has no diff. Diff
   compares Jamf Pro objects only, and its sheet says Protect is not compared.

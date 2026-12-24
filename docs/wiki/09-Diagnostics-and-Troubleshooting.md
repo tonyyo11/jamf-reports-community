@@ -209,12 +209,13 @@ A profile on the retired `apigw.jamf.com` host is refused by jamf-cli before any
 re-run setup with your `us`, `eu` or `apac` `api.jamfcloud.com` host. A Jamf Account integration is valid for six
 months; an expired one needs a replacement in Jamf Account first.
 
-**"could not reach the server (network, VPN or DNS)".** The **Generate** sheet, the token line
-in **Settings** and the setup check for Jamf School and Jamf Protect show this when the server
-did not answer: a DNS, connection or certificate failure, or a sign-in request with no reply.
-Your credentials were not checked, so do not replace them first. Check the network, VPN, proxy,
-server URL and certificates, then try again. A setup check that runs out of time says instead
-that the credentials were not checked, and carries on.
+**"could not reach the server (network, VPN or DNS)".** The **Generate** sheet and the token
+line in **Settings** show this when the server did not answer: a DNS, connection or certificate
+failure, or a sign-in request with no reply. The setup check for Jamf School and Jamf Protect
+shows it for a DNS, connection or certificate failure. Your credentials were not checked, so do
+not replace them first. Check the network, VPN, proxy, server URL and certificates, then try
+again. A setup check that gets no answer in 60 seconds says instead that the credentials were
+not checked, and carries on.
 
 **Profile name rejected.** The app uses any name jamf-cli accepts (spaces, dots, accented
 letters and punctuation included) except one with a line break or tab, one that starts or ends
@@ -297,7 +298,7 @@ is writing any more (the Mac slept through it, or the app was quit) shows WARN, 
 are dated at the run's start.
 
 **"Refresh finished with warnings".** The collect exited 0 but a source did not land. The toast is
-amber, not red, and stays until you dismiss it. Run History has the `[partial]` line under
+amber, not red, and stays until you dismiss it or switch workspaces. Run History has the `[partial]` line under
 "Manual collect"; if the run could not be recorded the toast says Settings → Logging instead.
 
 **"config.yaml changed on disk since this screen loaded it".** The file changed after the

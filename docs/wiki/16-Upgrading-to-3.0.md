@@ -135,7 +135,8 @@ there. 2.12 exited 0. Choose before you upgrade a Mac that backs up on a schedul
 
 Each workspace has three such runs on each Mac. A run uses one when jamf-cli wrote a file to that
 storage, whether the backup was kept, failed or was stopped. A run that does not start for lack of
-room, or fails without writing a file there, uses none. The log and **Needs attention** say how
+room, or fails without writing a file there, uses none. A run stopped hard after it was counted
+keeps its count. The log and **Needs attention** say how
 many are left. 2.12 already counted them, so a workspace that used them on a Mac has none left
 there. They count scheduled backups and `jamf-reports backup`, not **Back up now**. The switch on
 the Backups screen writes the choice and confirms it on that Mac. A `true` that you type into
@@ -387,7 +388,8 @@ cadence reads as a sentence, such as "Every Monday at 07:30". Reports, logs, fil
 command line output keep their fixed English form.
 
 **Messages that stay.** A toast that warns, reports a failure or carries a button now stays
-until you dismiss it. VoiceOver reads each toast as it appears, and more of the app's controls
+until you dismiss it or switch workspace or demo mode; a newer warning or failure takes its
+place. VoiceOver reads each toast as it appears, and more of the app's controls
 can be reached by keyboard and VoiceOver.
 
 **Dismiss in Needs attention.** It now hides only the items the strip names, three at most. The
@@ -405,11 +407,13 @@ it or make sense of it. It is not the same as "not collected yet".
   zero.
 - **Devices** says which inventory could not be read, and why. It does not show an older file in its
   place.
-- A file that did not read dates nothing. The date on a report, a sheet or a screen can then be
-  older than before, or missing, and **Audit** says "Last audit: not read" or "Last analysis: not
-  read" instead of "Never". With only a damaged Jamf Protect file, the **Protect** page shows no
-  date and no data, only the "Could not be read" notice. The HTML and PDF report also name a
-  mobile configuration profile file they could not read.
+- A file that did not read gives no date to a report, a sheet or a page heading, which can then
+  be older than before, or missing, and **Audit** says "Last audit: not read" or "Last analysis:
+  not read" instead of "Never". A screen's age label for a source, and the stale-data banner on
+  **Trends**, can still show when the unread file was collected or written. With only a damaged
+  Jamf Protect file, the **Protect** page shows that age label and the "Could not be read"
+  notice, and no data. The HTML and PDF report also name a mobile configuration profile file
+  they could not read.
 - The Jamf School **Overview** says so too when the device list or the school overview did not
   read: a **Devices** or **In Jamf School** card reads "could not be read" where the tiles or
   counts were, and collecting again brings them back. The School workbook writes its **Device
@@ -477,10 +481,12 @@ cannot be reached is named as such in the run's log and on a backup's Run Histor
 rejected sign-in. A certificate the Mac cannot verify counts as this too, so check certificates
 and any proxy before you change a secret. So does a sign-in request that gets no answer. The
 **Generate** sheet and the token line in **Settings** then say that the server could not be
-reached and do not send you to your credentials. So does the setup check for Jamf School and
-Jamf Protect, which then records no connection: run the step again once the server answers. That
-check cannot tell a refused key or password from another failure, and asks you to check the
-credentials for either.
+reached and do not send you to your credentials. The setup check for Jamf School and Jamf
+Protect does the same for a DNS, connection or certificate failure, and records no connection:
+run the step again once the server answers. It waits 60 seconds, so there a sign-in that gets no
+answer ends as "not checked", and the connection is recorded. It also tells apart a server that
+is throttling and credentials that were accepted but lack a permission. It cannot tell a refused
+key or password from other failures, and asks you to check the credentials for those.
 
 **Names that could not be hidden.** The app hides names, such as those of your other
 workspaces, in text that is made to be shared. It now tells you when something that lists such
