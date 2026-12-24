@@ -294,7 +294,25 @@ enum BoundedFile {
         }
     }
 
-    private static let sizeRefusals = Mutex<[String: SizeRefusal]>([:])
+    /// What a report run could not read, or read only in part. A recorded run keeps its own
+    /// (`recordingRun`), so a read another task makes meanwhile, such as a screen's, is not
+    /// reported by it.
+    private final class Reads: Sendable {
+        let sizeRefusals = Mutex<[String: SizeRefusal]>([:])
+        let otherRefusals = Mutex<[String: OtherRefusal]>([:])
+        let partialReads = Mutex<[String: PartialRead]>([:])
+        let skippedFolders = Mutex<Set<String>>([])
+    }
+
+    private static let sharedReads = Reads()
+    @TaskLocal private static var runReads: Reads?
+    private static var reads: Reads { runReads ?? sharedReads }
+
+    static func recordingRun<T: Sendable>(
+        isolation: isolated (any Actor)? = #isolation, _ body: () async throws -> T
+    ) async rethrows -> T {
+        try await $runReads.withValue(Reads(), operation: body)
+    }
 
     /// A snapshot a tab loader refused for a reason other than size (a folder where the file
     /// should be, a link, a read error). A file that is not there is no refusal. `kind` is a name
@@ -306,8 +324,6 @@ enum BoundedFile {
 
         var sentence: String { "the \(kind) snapshot was not read: \(reason)" }
     }
-
-    private static let otherRefusals = Mutex<[String: OtherRefusal]>([:])
 
     /// A snapshot that was cut off and read up to the cut: every figure from it is a part of
     /// what was collected.
@@ -321,25 +337,22 @@ enum BoundedFile {
         }
     }
 
-    private static let partialReads = Mutex<[String: PartialRead]>([:])
-
-
     static func kindName(_ kind: String) -> String {
         kind.replacingOccurrences(of: "_", with: "-")
     }
 
     static func notePartialRead(kind: String, rows: Int) {
         let name = kindName(kind)
-        partialReads.withLock { $0[name] = PartialRead(kind: name, rows: rows) }
+        reads.partialReads.withLock { $0[name] = PartialRead(kind: name, rows: rows) }
     }
 
     static var allPartialReads: [PartialRead] {
-        partialReads.withLock { $0.values.sorted { $0.kind < $1.kind } }
+        reads.partialReads.withLock { $0.values.sorted { $0.kind < $1.kind } }
     }
 
     /// The sentence for a cut-off file of `kind`, nil when this run read none.
     static func partialSentence(kind: String) -> String? {
-        partialReads.withLock { $0[kindName(kind)] }?.sentence
+        reads.partialReads.withLock { $0[kindName(kind)] }?.sentence
     }
 
     /// `text`, with the cut-off sentence after it when the figures beside it are from one.
@@ -350,11 +363,9 @@ enum BoundedFile {
     /// Old spellings of a kind with a stray link or plain file where the folder would be, which
     /// the picker skipped because another spelling had a snapshot to read; named once per report,
     /// not once per pick.
-    private static let skippedFolders = Mutex<Set<String>>([])
-
     /// True the first time `name` is skipped since `resetSizeRefusals`.
     static func noteSkippedFolder(_ name: String) -> Bool {
-        skippedFolders.withLock { $0.insert(name).inserted }
+        reads.skippedFolders.withLock { $0.insert(name).inserted }
     }
 
     /// The fixed reasons for a file that read but is no list of rows, so a report, the workbook
@@ -372,7 +383,7 @@ enum BoundedFile {
     @discardableResult
     static func noteOtherRefusal(kind: String, reason: String) -> Bool {
         let name = kind.replacingOccurrences(of: "_", with: "-")
-        return otherRefusals.withLock {
+        return reads.otherRefusals.withLock {
             let isNew = $0[name] == nil
             $0[name] = OtherRefusal(kind: name, reason: reason)
             return isNew
@@ -381,12 +392,12 @@ enum BoundedFile {
 
     /// Every kind refused for another reason since `resetSizeRefusals`, by kind name.
     static var allOtherRefusals: [OtherRefusal] {
-        otherRefusals.withLock { $0.values.sorted { $0.kind < $1.kind } }
+        reads.otherRefusals.withLock { $0.values.sorted { $0.kind < $1.kind } }
     }
 
     /// Every kind refused for size since `resetSizeRefusals`, by kind name.
     static var allSizeRefusals: [SizeRefusal] {
-        sizeRefusals.withLock { $0.values.sorted { $0.kind < $1.kind } }
+        reads.sizeRefusals.withLock { $0.values.sorted { $0.kind < $1.kind } }
     }
 
     /// The refusal for any of `names` (`_` and `-` are one spelling), if one was recorded.
@@ -413,10 +424,10 @@ enum BoundedFile {
 
     /// A report calls this when it starts, so it answers for its own reads only.
     static func resetSizeRefusals() {
-        sizeRefusals.withLock { $0.removeAll() }
-        otherRefusals.withLock { $0.removeAll() }
-        skippedFolders.withLock { $0.removeAll() }
-        partialReads.withLock { $0.removeAll() }
+        reads.sizeRefusals.withLock { $0.removeAll() }
+        reads.otherRefusals.withLock { $0.removeAll() }
+        reads.skippedFolders.withLock { $0.removeAll() }
+        reads.partialReads.withLock { $0.removeAll() }
     }
 
     /// `readLogged` for the newest snapshot of the kind `names` that a loader picked (a tab, or
@@ -442,7 +453,7 @@ enum BoundedFile {
         let result = readLoggedResult(url, inside: root, sizeKind: kind)
         if case .failure(let failure) = result,
            failure != .tooLarge, failure != .unreadable(ENOENT), let kind {
-            otherRefusals.withLock {
+            reads.otherRefusals.withLock {
                 $0[kind] = OtherRefusal(kind: kind, reason: failure.refusalReason)
             }
         }
@@ -480,7 +491,7 @@ enum BoundedFile {
             as? NSNumber)?.intValue ?? limit
         let refusal = SizeRefusal(
             kind: kind, megabytes: bytes / 1_048_576, limitMegabytes: limit / 1_048_576)
-        sizeRefusals.withLock { $0[kind] = refusal }
+        reads.sizeRefusals.withLock { $0[kind] = refusal }
     }
 
     /// The read limit for a snapshot of `kind` (`_` and `-` are one spelling).

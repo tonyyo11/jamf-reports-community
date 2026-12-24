@@ -242,6 +242,25 @@ final class PartialSnapshotTests: XCTestCase {
         XCTAssertEqual(BoundedFile.allPartialReads.map(\.kind), [])
     }
 
+    /// A screen reads on its own task while a run records: what it could not read whole is
+    /// not the run's.
+    func testAScreenReadDuringARunIsNotInTheRunsItems() async throws {
+        let lines = Lines()
+        let folder = try XCTUnwrap(dataDir)
+        await AttentionLog.recording(profile: "other", usesAppRecord: false) {
+            BoundedFile.resetSizeRefusals()
+            await Task.detached {
+                _ = SecurityScoreInputs.load(
+                    dataDir: folder,
+                    factors: [SecurityScoreFactor(.agent, weight: 1, target: "Falcon")],
+                    computerDates: nil, recording: false)
+            }.value
+            ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: lines.add)
+            XCTAssertNil(AttentionLog.current?.changes[.snapshotReadInPart])
+        }
+        XCTAssertEqual(lines.all, [])
+    }
+
     func testTheRunEndRaisesAReadInPartItem() {
         BoundedFile.notePartialRead(kind: "ea-results", rows: 6)
         let log = AttentionLog(profile: "partial", usesAppRecord: false)
