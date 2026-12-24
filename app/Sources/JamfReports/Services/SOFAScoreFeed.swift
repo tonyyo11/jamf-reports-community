@@ -26,9 +26,9 @@ struct SOFAScoreFeed: Sendable, Equatable {
 
     /// A cached feed that cannot answer a currency factor is logged, and recorded under `sofa`
     /// for a report run to name: the score drops the factor and is rescaled. A screen passes
-    /// `recording: false`.
+    /// `recording: false`. `onUnreadable` tells a cached feed that was not read from none cached.
     static func load(
-        dataDir: URL, recording: Bool = true,
+        dataDir: URL, recording: Bool = true, onUnreadable: () -> Void = {},
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> SOFAScoreFeed? {
         func refused(_ reason: String) {
@@ -43,6 +43,7 @@ struct SOFAScoreFeed: Sendable, Equatable {
             ["sofa"], under: dataDir, onLine: onLine ?? CLIBridge.noOpOnLine)
         else {
             refused(BoundedFile.folderNotUsedReason)
+            onUnreadable()
             return nil
         }
         let url = folder.appendingPathComponent("macos_data_feed.json")
@@ -51,6 +52,7 @@ struct SOFAScoreFeed: Sendable, Equatable {
         switch read {
         case .success(let data):
             let feed = decode(data)
+            if feed == nil { onUnreadable() }
             if feed?.answersCurrency != true {
                 warn("The SOFA feed cannot answer a currency factor")
                 refused(BoundedFile.unexpectedShapeReason)
@@ -59,6 +61,7 @@ struct SOFAScoreFeed: Sendable, Equatable {
         case .failure(.unreadable(ENOENT)):
             return nil  // none cached
         case .failure(let failure):
+            onUnreadable()
             warn("The SOFA feed is not used: \(failure.refusalReason).")
             if case .tooLarge = failure { return nil }  // the reader records a size
             refused(failure.refusalReason)

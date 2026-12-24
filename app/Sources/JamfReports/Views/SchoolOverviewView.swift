@@ -291,6 +291,21 @@ struct SchoolUnreadCard: View {
         .padding(Theme.Metrics.pagePadH))
 }
 
+/// Only the users list collected: the health card has its figures, and the page no longer says
+/// there is no Jamf School data.
+#Preview("School Overview: only users collected") {
+    var snapshot = SchoolFleetService.Snapshot.empty
+    snapshot.users = [2, 0, 1].map { SchoolFleetService.UserRow(deviceCount: $0) }
+    snapshot.listRead = true
+    return pagePreview(
+        VStack {
+            if let health = SchoolDeviceHealth(snapshot) {
+                SchoolDeviceHealthCard(health: health)
+            }
+        }
+        .padding(Theme.Metrics.pagePadH))
+}
+
 #Preview("School Overview, enrollment sorted by status") {
     sortedPagePreview(
         SchoolOverviewView(), sorts: ["tableSort.school.ade": "status:asc"], height: 4_800,

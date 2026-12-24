@@ -203,6 +203,18 @@ final class SOFAFeedServiceTests: XCTestCase {
         }
     }
 
+    /// A release the feed gives no list for is not a release with nothing exploited.
+    func testAReleaseWithNoExploitedListIsNotCountedAsNone() throws {
+        let json = #"{"OSVersions": [{"OSVersion": "Sequoia 15", "Latest": "#
+            + #"{"ProductVersion": "15.7.7", "ReleaseDate": "2026-05-11T00:00:00Z"}}]}"#
+        let url = tmpDir.appendingPathComponent("no_list_feed.json")
+        try Data(json.utf8).write(to: url)
+        let rows = SOFAFeedService.load(from: url, platform: "macos",
+                                        referenceDate: referenceDate())
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertNil(rows.first?.activelyExploitedCVEs)
+    }
+
     func testActivelyExploitedCVEsAreCounted() throws {
         // Inline feed with known CVEs — the live-captured fixture has zero
         // actively-exploited CVEs, which can't distinguish "parsed" from "ignored".

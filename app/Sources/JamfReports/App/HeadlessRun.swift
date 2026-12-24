@@ -27,6 +27,7 @@ import SwiftUI
 @Sendable
 func emitConsolidatedReports(
     policy: AutomationPolicy = TickEnvironment.storedPolicy(),
+    summariesFor: (String) -> [DailySummary] = FleetReportEmitter.defaultSummaries,
     record: @Sendable (String) -> Void = { _ in }
 ) {
     guard !policy.reportGroups.isEmpty else { return }
@@ -52,8 +53,8 @@ func emitConsolidatedReports(
     for group in policy.reportGroups {
         do {
             try emitFleetFiles(
-                group: group, lookbackDays: lookback, timestamp: stamp, outputDir: outputDir
-            , say: { print($0) }, log: appendFleetLog)
+                group: group, lookbackDays: lookback, timestamp: stamp, outputDir: outputDir,
+                summariesFor: summariesFor, say: { print($0) }, log: appendFleetLog)
         } catch {
             let message = consolidatedFailureLine(group: group, error: error)
             // This Mac's own output keeps the group and the reason.
@@ -71,14 +72,17 @@ func emitConsolidatedReports(
 /// since the background item's output goes nowhere.
 func emitFleetFiles(
     group: ReportGroup, lookbackDays: Int, timestamp: String, outputDir: URL,
+    summariesFor: (String) -> [DailySummary] = FleetReportEmitter.defaultSummaries,
     say: (String) -> Void, log: (String) -> Void
 ) throws {
     if let url = try FleetReportEmitter.emit(
-        group: group, lookbackDays: lookbackDays, timestamp: timestamp, outputDir: outputDir
+        group: group, lookbackDays: lookbackDays, timestamp: timestamp, outputDir: outputDir,
+        summariesFor: summariesFor
     ) {
         say("[ok] consolidated fleet report: \(url.lastPathComponent)")
     } else {
-        let (members, protectOnly) = FleetReportEmitter.members(of: group)
+        let (members, protectOnly) = FleetReportEmitter.members(
+            of: group, summariesFor: summariesFor)
         let reasons = ["no workspace in it has fleet figures"]
             + FleetReportEmitter.memberNotes(members, protectOnly: protectOnly)
         let line = "[warn] no consolidated fleet CSV for '\(group.name)': "
@@ -87,7 +91,8 @@ func emitFleetFiles(
         log(sharedFleetLine(line, group: group, withheld: "[warn] no consolidated fleet CSV."))
     }
     if let url = try FleetWorkbookEmitter.emit(
-        group: group, lookbackDays: lookbackDays, timestamp: timestamp, outputDir: outputDir
+        group: group, lookbackDays: lookbackDays, timestamp: timestamp, outputDir: outputDir,
+        summariesFor: summariesFor
     ) {
         say("[ok] consolidated fleet workbook: \(url.lastPathComponent)")
     }

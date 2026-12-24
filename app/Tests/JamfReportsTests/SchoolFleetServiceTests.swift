@@ -37,6 +37,15 @@ final class SchoolFleetServiceTests: XCTestCase {
         XCTAssertFalse(snapshot.hasCollectedSnapshot, "never collected")
     }
 
+    /// The users, groups and classes lists carry no date; a read of one is still a collect.
+    func test_usersAloneAreNotReadAsNothingCollected() throws {
+        try write(#"[{"id":1,"deviceCount":2}]"#, kind: SchoolFleetService.usersKind)
+        let snapshot = SchoolFleetService.load(dataDir: dataDir)
+        XCTAssertEqual(snapshot.users?.count, 1)
+        XCTAssertFalse(snapshot.nothingCollected)
+        XCTAssertTrue(snapshot.hasCollectedSnapshot)
+    }
+
     /// A list that is there and cannot be read was still collected.
     func test_aListThatCannotBeReadWasStillCollected() throws {
         try write("{", kind: SchoolFleetService.devicesKind)

@@ -47,7 +47,8 @@ struct SOFAFeedService: Sendable {
         let build: String            // e.g. "25F80"
         let releaseDate: String      // ISO date only, e.g. "2026-06-01" (empty when missing)
         let daysSinceRelease: Int?   // nil when releaseDate is absent
-        let activelyExploitedCVEs: Int
+        /// Nil when the feed gives no list for the release: not known, not none.
+        let activelyExploitedCVEs: Int?
         let securityInfoURL: String
     }
 
@@ -358,7 +359,7 @@ struct SOFAFeedService: Sendable {
             }
             // In UTC: the feed's day is UTC midnight, the day before in the Mac's zone west of UTC.
             let relStr = parsedDate.map(utcDayFormatter.string(from:)) ?? ""
-            let cveCount = latest.activelyExploitedCVEs?.count ?? 0
+            let cveCount = latest.activelyExploitedCVEs?.count
             result.append(OSFamilyRow(
                 platform: label,
                 osFamily: familyName(entry.osVersion, platformLabel: label),

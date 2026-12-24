@@ -3370,8 +3370,11 @@ struct CoreDashboard: Sendable {
             } else {
                 ws.write("\u{2014}", row: row, col: 5, format: .cell)
             }
-            let cveFmt: CellFormat = entry.activelyExploitedCVEs > 0 ? .red : .cell
-            ws.write(entry.activelyExploitedCVEs, row: row, col: 6, format: cveFmt)
+            if let cves = entry.activelyExploitedCVEs {
+                ws.write(cves, row: row, col: 6, format: cves > 0 ? .red : .cell)
+            } else {
+                ws.write("\u{2014}", row: row, col: 6, format: .cell)
+            }
 
             if let counts {
                 let (onLatest, behind) = SOFAFeedService.fleetCurrency(

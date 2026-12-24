@@ -433,7 +433,7 @@ struct SecurityPostureView: View {
                 if let exposure = snapshot.exposure {
                     Text(Self.exposureHeadline(exposure, total: Self.versionRowsTotal(snapshot)))
                         .font(.callout)
-                        .foregroundStyle(exposure.exposedMacs > 0 ? Theme.Colors.fg : Theme.Colors.ok)
+                        .foregroundStyle(Self.exposureReadsClean(exposure) ? Theme.Colors.ok : Theme.Colors.fg)
                         .fixedSize(horizontal: false, vertical: true)
                     if !exposure.exposed.isEmpty { exposureRows(exposure) }
                     Text(Self.exposureFootnote(exposure))
@@ -441,7 +441,9 @@ struct SecurityPostureView: View {
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text("No SOFA feed is cached for this workspace yet. The next collect fetches it.")
+                    Text(snapshot.exposureUnreadable
+                        ? L("The cached SOFA feed could not be read, so exposure is not known.")
+                        : L("No SOFA feed is cached for this workspace yet. The next collect fetches it."))
                         .font(.footnote)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
@@ -525,10 +527,13 @@ struct SecurityPostureView: View {
         snapshot.osVersions.reduce(0) { $0 + $1.count }
     }
 
+    /// Green only where every Mac was judged and none is behind.
+    nonisolated static func exposureReadsClean(_ e: ExploitedExposure) -> Bool {
+        e.exposedMacs == 0 && e.judgedMacs > 0 && e.unlistedMacs == 0
+    }
+
     nonisolated static func exposureHeadline(_ e: ExploitedExposure, total: Int) -> String {
-        guard e.exposedMacs > 0 else {
-            return L("No Mac is behind a fix for an actively exploited vulnerability.")
-        }
+        guard e.exposedMacs > 0 else { return noneExposedHeadline(e) }
         let vulns = e.distinctCVEs == 1
             ? L("\(e.distinctCVEs) actively exploited vulnerability")
             : L("\(e.distinctCVEs) actively exploited vulnerabilities")
@@ -537,12 +542,30 @@ struct SecurityPostureView: View {
             : L("\(e.exposedMacs) of \(total) Macs are on a macOS release with \(vulns) fixed in a later update.")
     }
 
+    private nonisolated static func noneExposedHeadline(_ e: ExploitedExposure) -> String {
+        guard e.judgedMacs > 0 else {
+            return e.feedListsNothing
+                ? L("The cached SOFA feed lists no macOS releases, so exposure is not known.")
+                : L("No Mac could be judged against the SOFA feed, so exposure is not known.")
+        }
+        guard e.unlistedMacs > 0 else {
+            return L("No Mac is behind a fix for an actively exploited vulnerability.")
+        }
+        let judged = e.judgedMacs == 1
+            ? L("The \(e.judgedMacs) Mac judged is not behind a fix for an actively exploited vulnerability.")
+            : L("None of the \(e.judgedMacs) Macs judged is behind a fix for an actively exploited vulnerability.")
+        let rest = e.unlistedMacs == 1
+            ? L("\(e.unlistedMacs) Mac could not be judged.")
+            : L("\(e.unlistedMacs) Macs could not be judged.")
+        return judged + " " + rest
+    }
+
     nonisolated static func exposureFootnote(_ e: ExploitedExposure) -> String {
         let base = L("From the SOFA feed's list of vulnerabilities Apple says may have been actively exploited, matched to each Mac's macOS version. A Mac is counted when a later release of its own macOS version fixed one.")
         guard e.unlistedMacs > 0 else { return base }
         let unlisted = e.unlistedMacs == 1
-            ? L("\(e.unlistedMacs) Mac is on a macOS version the feed no longer lists, so it is not judged.")
-            : L("\(e.unlistedMacs) Macs are on a macOS version the feed no longer lists, so they are not judged.")
+            ? L("\(e.unlistedMacs) Mac is on a macOS version the SOFA feed does not cover, so it is not judged.")
+            : L("\(e.unlistedMacs) Macs are on a macOS version the SOFA feed does not cover, so they are not judged.")
         return base + " " + unlisted
     }
 
@@ -996,6 +1019,32 @@ struct ScoreBreakdownList: View {
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
+}
+
+/// The exposure card where the feed could not judge: empty, unreadable and judged in part.
+/// The card is low on the page, so the frame is tall.
+@MainActor private func exposurePreview(_ exposure: ExploitedExposure?, unreadable: Bool = false) -> some View {
+    var snapshot = DemoData.securityPostureSnapshot
+    snapshot.exposure = exposure
+    snapshot.exposureUnreadable = unreadable
+    return SecurityPostureView(pinned: snapshot)
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 3_200)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Security Posture: SOFA feed lists nothing") {
+    exposurePreview(ExploitedExposure(
+        exposed: [], judgedMacs: 0, unlistedMacs: 101, feedListsNothing: true))
+}
+
+#Preview("Security Posture: SOFA feed not readable") {
+    exposurePreview(nil, unreadable: true)
+}
+
+#Preview("Security Posture: some Macs not judged") {
+    exposurePreview(ExploitedExposure(exposed: [], judgedMacs: 97, unlistedMacs: 4))
 }
 
 /// Nothing collected yet: the empty state, which is not the refused-folder state.

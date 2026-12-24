@@ -59,6 +59,8 @@ struct SecurityPostureService: Sendable {
         /// Macs behind a fix for an actively exploited vulnerability, from the cached SOFA
         /// feed; nil when no feed is cached.
         var exposure: ExploitedExposure?
+        /// A SOFA feed is cached and could not be read, which is not "none cached".
+        var exposureUnreadable = false
 
         struct OSVersion: Sendable, Equatable, Identifiable {
             let osVersion: String
@@ -150,9 +152,13 @@ struct SecurityPostureService: Sendable {
                 ?? policy.resolvedScoreFactors(agents: [], baselines: [])
             snapshot.scoreFactors = factors
             snapshot.configured = ConfiguredNames(config: config)
-            snapshot.exposure = SOFAScoreFeed.load(dataDir: dir, recording: false).map { feed in
+            var feedUnreadable = false
+            let feed = SOFAScoreFeed.load(
+                dataDir: dir, recording: false, onUnreadable: { feedUnreadable = true })
+            snapshot.exposureUnreadable = feedUnreadable
+            snapshot.exposure = feed.map {
                 ExploitedExposure.compute(snapshot.osVersions.map { ($0.osVersion, $0.count) },
-                                          feed: feed, now: Date())
+                                          feed: $0, now: Date())
             }
             if var note = snapshot.scopeNote {
                 note.wholeFleetFigures = namedWholeFleetFigures(

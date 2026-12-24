@@ -1133,6 +1133,11 @@ versions in this repository map to git tags.
 - The period report sheet's note that no extension attribute is offered, because the newest results file could not be read, now stays after Generate.
 - After you switch workspaces, the log names a snapshot folder it cannot use for the new workspace too.
 - Warnings and hints that name a switch, tab or button now use the label on screen: the Generate sheet's warnings, and a few messages elsewhere in translation.
+- School Overview no longer says there is no Jamf School data when only the users, groups or classes were collected.
+- A damaged mobile device list is reported as not read, instead of showing no devices or devices with no name or serial number.
+- Security Posture no longer says no Mac is behind a fix for an actively exploited vulnerability when the SOFA feed is empty or judged no Mac, and says how many Macs it could not judge when it judged only some.
+- Security Posture says when the cached SOFA feed could not be read, instead of that none is cached.
+- The OS currency sheet and HTML section show a dash, not 0, for a release the SOFA feed gives no list of exploited vulnerabilities for.
 
 ## [2.12.0] - 2026-11-23
 

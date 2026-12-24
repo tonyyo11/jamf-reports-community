@@ -42,6 +42,18 @@ final class PostureReadFailureTests: XCTestCase {
         }
     }
 
+    func testAFeedThatCannotBeReadIsNotReadAsNoneCached() throws {
+        try workspace(config: Data())
+        XCTAssertFalse(SecurityPostureService.load(profile: profile).exposureUnreadable)
+        let data = try XCTUnwrap(WorkspacePaths.dataDirOrLog(for: profile, category: .ui))
+        let sofa = data.appendingPathComponent("sofa", isDirectory: true)
+        try FileManager.default.createDirectory(at: sofa, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: sofa.appendingPathComponent("macos_data_feed.json"))
+        let snapshot = SecurityPostureService.load(profile: profile)
+        XCTAssertNil(snapshot.exposure)
+        XCTAssertTrue(snapshot.exposureUnreadable)
+    }
+
     func testAFolderTheAppRefusesStillNamesTheDataFolder() throws {
         try workspace(config: Data("jamf_cli:\n  data_dir: \"/etc\"\n".utf8))
         XCTAssertEqual(SecurityPostureService.load(profile: profile).loadError, .folderNotUsed)

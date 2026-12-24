@@ -29,6 +29,23 @@ final class MobileListUnreadableTests: XCTestCase {
         }
     }
 
+    /// One mistyped value: the list reader refuses the file, and the inventory reader takes no
+    /// field a list row lacks, so neither read it.
+    func testAListNeitherReaderUsesIsNotReadAsNoDevices() throws {
+        let flat = #"[{"id":1,"name":"A","serialNumber":"S1","type":"iPad"},"#
+            + #"{"id":"2","name":"B","serialNumber":"S2","type":"iPad"}]"#
+        let typed = #"[{"id":1,"deviceType":"iOS"},{"id":"2","name":"B","deviceType":"iOS"}]"#
+        for text in [flat, typed] {
+            let root = try dataDir(["mobile-devices-list": text])
+            let snapshot = MobileFleetService.load(dataDir: root)
+            XCTAssertTrue(snapshot.inventoryUnreadable, text)
+            XCTAssertFalse(snapshot.inventoryCollected, text)
+            XCTAssertEqual(snapshot.totalDevices, 0, text)
+        }
+        let empty = MobileFleetService.load(dataDir: try dataDir(["mobile-devices-list": "[]"]))
+        XCTAssertFalse(empty.inventoryUnreadable, "an empty list was read")
+    }
+
     func testAReadableFileOrNoFileIsNotFlagged() throws {
         for kind in kinds {
             XCTAssertFalse(

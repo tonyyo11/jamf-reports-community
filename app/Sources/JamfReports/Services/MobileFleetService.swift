@@ -590,10 +590,14 @@ struct MobileFleetService: Sendable {
     /// A file the inventory reader takes instead of the list reader: some row holds a field
     /// no list row has. `deviceType` and `hardware` are in both shapes.
     static func isInventoryFile(_ data: Data) -> Bool {
-        (try? inventoryRows(decoding: data))?.contains {
+        (try? inventoryRows(decoding: data)).map(hasInventoryOnlyField) == true
+    }
+
+    private static func hasInventoryOnlyField(_ rows: [MobileDeviceInventoryItem]) -> Bool {
+        rows.contains {
             $0.mobileDeviceId != nil || $0.general != nil || $0.security != nil
                 || $0.userAndLocation != nil || $0.applications != nil
-        } == true
+        }
     }
 
     /// The light list's rows in a file's bytes; throws `.undecodable`.
@@ -645,7 +649,11 @@ struct MobileFleetService: Sendable {
         var readableButEmpty: (url: URL, data: Data)?
         for url in newestFirst {
             guard let data = bytes(url) else { continue }
-            let read = inventoryRows(from: data, file: url)
+            // A file with no inventory-only field is the list reader's: where that reader
+            // refuses it too, neither read it, and no rows is not no devices.
+            let read = inventoryRows(from: data, file: url).flatMap {
+                hasInventoryOnlyField($0) || (try? listRows(decoding: data)) != nil ? $0 : nil
+            }
             decoded(url, data, read != nil)
             guard let rows = read else { continue }
             if !rows.isEmpty { return (url, rows, data) }
