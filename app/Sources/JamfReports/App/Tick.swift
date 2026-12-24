@@ -520,6 +520,8 @@ enum TickLoop {
                             \(error.englishDescription, privacy: .private)
                             """)
                         retrySaved = false
+                        // Run History says that it will not run, so a later save must not keep it.
+                        state.backupRetry[label] = nil
                         if ran.backupRetry != nil {
                             failed = true
                             let text = stateWriteFailure(
