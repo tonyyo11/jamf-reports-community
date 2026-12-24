@@ -181,6 +181,29 @@ final class StaleBackupCardTests: XCTestCase {
         XCTAssertEqual(WebhookCapture.posted.count, 3, "after one that has not run")
     }
 
+    /// A time that reads again ends the unreadable spell, not the one of a missing backup.
+    func testAReadableTimeDoesNotEndAMissingBackupSpell() async {
+        await wake(0, finds: stale(newest: nil))
+        await wake(1, sees: .readable)
+        await wake(2, finds: stale(newest: nil))
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+    }
+
+    /// A missing backup is judged by the time, so the time reads again, whether or not that card
+    /// goes out.
+    func testAMissingBackupLookEndsTheUnreadableSpell() async {
+        let item = AttentionItem(
+            code: .backupTimeUnread, message: "The time cannot be read", firstSeen: start,
+            lastSeen: start, count: 1, profile: workspaceName, runLog: nil)
+        await wake(0, sees: .stale(item: item, newestKept: nil))
+        WebhookCapture.respond(with: 500)
+        await wake(1, finds: stale(newest: nil))
+        WebhookCapture.respond(with: 200)
+        let sent = WebhookCapture.posted.count
+        await wake(2, sees: .stale(item: item, newestKept: nil))
+        XCTAssertEqual(WebhookCapture.posted.count, sent + 1)
+    }
+
     private func wake(_ days: Double, sees look: BackupFreshness.Look) async {
         await ScheduledRunSignals.notifyStaleBackups(
             profiles: [workspaceName], stateRoot: cards,

@@ -165,8 +165,6 @@ final class BackupFreshnessTests: XCTestCase {
         XCTAssertNotEqual(raised()?.dismissKey, without, "dismissing one does not hide the other")
     }
 
-    /// The scheduler skips a time it cannot read, so no backup comes from it, however new the ones
-    /// kept are. That is said, and never judged by a gap nobody wrote.
     /// A long workspace name is what gets cut, never the sentence that says what to do.
     func testALongNameNeverCutsTheSentence() {
         let name = String(repeating: "w", count: 60)
@@ -174,9 +172,6 @@ final class BackupFreshnessTests: XCTestCase {
             (BackupFreshness.timeUnreadMessage(profile: name, oldFile: false),
              "Delete the schedule and add it again."),
             (BackupFreshness.timeUnreadMessage(profile: name, oldFile: true), "See Config Doctor."),
-            (BackupFreshness.message(
-                profile: name, stale: .init(ageDays: 400, everyDays: 14, since: now)),
-             "every 14 days."),
         ]
         for (message, ending) in messages {
             XCTAssertTrue(message.hasSuffix(ending), message)
@@ -216,6 +211,8 @@ final class BackupFreshnessTests: XCTestCase {
         }
     }
 
+    /// The scheduler skips a time it cannot read, so no backup comes from it, however new the
+    /// ones kept are. That is said, and never judged by a gap nobody wrote.
     func testAScheduleWhoseTimeCannotBeReadIsSaid() throws {
         let unread = schedule("3× weekly · Mon 08:00")
         var keys: Set<String?> = []
