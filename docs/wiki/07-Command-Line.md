@@ -89,8 +89,8 @@ jamf-reports check --profile prod --json > check.json || echo "config needs atte
 The document carries `profile`, `passed`, a `counts` object
 (`pass`, `suggest`, `warn`, `fail`), and a `findings` array whose entries have
 `id`, `severity`, `title`, `detail`, and the same `fix` text a human sees.
-When a workspaces folder could not be read, the document also carries `notes`, saying that
-names from a linked or other workspace may not be hidden; the text output of `check`,
+When something that lists names to hide (a workspaces folder or a file) could not be read,
+the document also carries `notes`, saying that some names may not be hidden; the text output of `check`,
 `school-check` and `treat-as-shared` prints the same as a `[warn]` line.
 A Mac user name, a host or an address that the app knows to hide is hidden in that text, as in
 the text output: the Jamf hosts and logins it holds, the other workspaces' names and the shapes of
@@ -174,6 +174,8 @@ A few behaviors worth knowing:
   for a School workspace without Jamf Protect. Each prints
   the reason once on stderr and exits `1`, before any lock, Run History record or workspace
   file is created. `school-check` refuses a workspace that is not a Jamf School one the same way.
+  `collect`, `backup`, `device` and `schedules add` also refuse a `profiles:` block the app
+  will not run, such as one that names another login. Config Doctor says what to change.
   A scheduled run of such a profile (`--scheduled-run` or the background item) instead prints a
   `[skip]` line and exits `0`, so nothing retries it and no failure webhook is sent.
 - A `config.yaml` that exists but does not decode, or a `config.yaml` link that leads nowhere,
@@ -338,7 +340,7 @@ exit code says which:
 | Code | Meaning |
 |---|---|
 | 0 | ok, or skipped (a scheduled run that its configuration says not to do: another product's profile, a peer collected recently, a School backup with no Protect part) |
-| 1 | failed (a collect where no source landed included), or a direct command refused for another product, or run as root |
+| 1 | failed (a collect where no source landed included), or a direct command refused for another product or for a `profiles:` block the app will not run, or run as root |
 | 2-6, 8 | `backup` only: jamf-cli's own code (3 = expired or invalid credentials; re-authenticate the profile) |
 | 7 | partial: some sources, sheets or a backup's Protect part (`backup` or a scheduled backup) did not land, and what did land is written. From a backup, 7 can also be jamf-cli's partial export, which is recorded as failed because it is not a restore point; `schedules run` of a backup names both. |
 | 64 | usage |

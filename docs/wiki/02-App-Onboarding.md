@@ -140,12 +140,12 @@ profile has a workspace, for example after the workspace folder is emptied.
    workspace; a Jamf School district should instead
    pick **Connect Jamf School** on the Welcome chooser, which runs the dedicated School path
    below — no Jamf Pro placeholder credentials.)
-7. **First report** — for Jamf Pro, the app collects a snapshot (refresh and inventory
-   data, not the per-device scans) and then generates a first report, so the
-   dashboards have data to render; the per-device scans run later on schedule or via
-   Collect now on Overview. For Jamf School, this step only generates. If the output
+7. **First report** — for Jamf Pro, the app collects a snapshot (refresh and inventory data,
+   not the per-device scans) and then generates a first report, so the dashboards have data
+   to render; the per-device scans run later on schedule or via Collect now on Overview. For
+   Jamf School, it collects the School data and then generates the workbook. If the output
    looks off you can **Skip & finish setup** — the workspace is fully configured at this
-   point and you can run reports later from the Reports tab.
+   point and you can run reports later from **Report History › Generated**.
 
    The same step carries two last choices, applied when setup finishes (by the first
    report or by **Skip & finish setup**). **Run automatically** is on by default and is the

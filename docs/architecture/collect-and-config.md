@@ -511,8 +511,9 @@ workspace profile), with the device composition. `WorkspaceStore.environmentProd
 rules (`TabVisibility.limited(to:)`). A workspace with `profiles: {protect: <name>}` and no MDM slot
 is Protect-only (`EnvironmentProfiles.isProtectOnly`): it collects Protect alone, the environment
 finalize writes its summary (`totalDevices` 0, every other figure nil, then the Protect figures), and Jamf
-Pro commands refuse it (`proCommandRefusal`). `isConfirmedProtectOnly(workspace:)` (Protect-only and
-`protectAllowed` for its name) is the test for anything that runs or lists the workspace (expected
+Pro commands refuse it (`proCommandRefusal`). A block the app refuses (a slot that names
+another login, for one) runs nothing. `isConfirmedProtectOnly(workspace:)` (Protect-only, the block not
+refused and `protectAllowed` for its name) is the test for anything that runs or lists the workspace (expected
 kinds, backups, `ProfileService.isProtectOnlyWorkspace`). `showsProtectOnly(workspace:)` is the test for
 what is shown or built from data already collected (tabs, Data Sources, the workbook): it also counts a
 workspace accepted as Protect-only (its record holds that product and the workspace's own name as the Protect login) while the login

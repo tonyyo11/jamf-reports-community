@@ -454,6 +454,8 @@ Report History (Generated, Run History) and Automation.
   export, and a **Period report** button that builds a
   start/end/change workbook for a rolling or calendar window — see
   [Period Reports](https://github.com/tonyyo11/jamf-reports-community/wiki/06c-Period-Reports).
+  In a Protect only workspace (Jamf Protect, with no Jamf Pro or Jamf School) reports hold
+  Jamf Protect data only, and the inventory CSV and the Period report cannot be made.
   Data source: generated report catalog (no single tier; see [Data Provenance](https://github.com/tonyyo11/jamf-reports-community/wiki/11-Data-Provenance) for report composition).
 
 ![Run History on a test server](images/live/run-history.png)

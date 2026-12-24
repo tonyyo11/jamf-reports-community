@@ -76,7 +76,8 @@ Settings → **AI Insights** (only visible on a macOS Golden Gate 27 or later ho
 
 - **Enable AI insights** — the master toggle; off by default.
 - **Include the AI summary in reports** — shown once AI insights are on; off by default.
-  Adds the model-written paragraph to HTML and PDF reports generated from the app.
+  Adds the model-written paragraph to HTML reports generated from the app. A PDF does not
+  carry it.
 - **On-Device Foundation Model (Apple Intelligence)** — a statement, not a control. The
   model runs entirely on this Mac. Each insight card's corner reads "On-Device · Apple
   Intelligence".

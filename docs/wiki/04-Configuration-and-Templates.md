@@ -655,6 +655,10 @@ templates (see
 [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line)).
 All formats — XLSX, HTML, PDF — are produced by the native Swift engine.
 
+In a Protect only workspace (Jamf Protect, with no Jamf Pro or Jamf School) the template
+does not choose the content. The workbook is the Cover and the Protect tabs, and the HTML
+and PDF reports hold the Protect sections only.
+
 **Generate…** opens a sheet where you choose a template (Full Instance, Executive,
 Operational, Compliance, Asset, Security Posture, School) or **Custom**, any sheets you
 tick (your choice is remembered), the formats (XLSX, HTML, PDF, CSV, CSV folder), whether to collect
@@ -722,7 +726,9 @@ report carries no full device list, because a report is forwarded; the workbook 
 inventory. The lists it does carry are action lists: Macs past the check-in threshold,
 recent failures and the devices with the most compliance failures.
 
-The template decides how much of that you get and what starts open:
+The template decides how much of that you get and what starts open. A Protect only workspace
+is the exception: whatever template you choose, its report holds the Protect alerts and
+agents, with **Needs attention** and the appendix.
 
 | Template | In the HTML report | Starts open |
 |---|---|---|
