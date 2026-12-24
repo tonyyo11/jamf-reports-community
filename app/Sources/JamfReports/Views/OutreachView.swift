@@ -41,9 +41,12 @@ struct OutreachView: View {
             }
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("outreach"))
+            } else if let refusal = snapshot.folderRefusal {
+                ReadFailureCard(refusedFolder: refusal) { reloads += 1 }
             } else if let kind = Self.emptyKind(snapshot) {
                 emptyState(kind)
             } else {
+                unreadBanner
                 tierKPIGrid
                 tierSelector
                 actionBar
@@ -94,13 +97,24 @@ struct OutreachView: View {
                 ? L("\(undated) more has no usable date and is in no tier.")
                 : L("\(undated) more have no usable date and are in no tier."))
         }
-        // The tiles can be drawn from the other list: say which one was not read.
-        if let why = snapshot.notRead {
-            parts += DeviceListText.problemLines(
-                unreadable: [.jamfProComputer: why], warnings: [])
-        }
-        parts += snapshot.otherUnreadLines
         return parts.joined(separator: " ")
+    }
+
+    /// Every unread list, one line each: the tiles and the table can be drawn without one.
+    nonisolated static func unreadLines(_ snapshot: StaleDeviceService.Snapshot) -> [String] {
+        let computers = snapshot.notRead.map {
+            DeviceListText.problemLines(unreadable: [.jamfProComputer: $0], warnings: [])
+        }
+        return (computers ?? []) + snapshot.otherUnreadLines
+    }
+
+    @ViewBuilder private var unreadBanner: some View {
+        let lines = Self.unreadLines(snapshot).joined(separator: "\n")
+        if !lines.isEmpty {
+            InlineBanner(
+                icon: "exclamationmark.triangle.fill", tone: .warn, announcement: lines
+            ) { Text(lines) }
+        }
     }
 
     /// The stale rule the tiers follow: the configured window over the dates `stale_basis` lists.
@@ -670,10 +684,21 @@ struct OutreachEmptyState: View {
         .preferredColorScheme(.dark)
 }
 
+#Preview("Outreach: lists not read beside the table") {
+    var snapshot = StaleDeviceService.snapshot(
+        from: DemoData.outreachRecords, staleDays: 30,
+        dataCollectedDate: DemoData.referenceDate)
+    snapshot.unreadable = [
+        "device-compliance": "Could not parse device-compliance.json",
+        "patch-device-failures": "its folder is a link, a plain file or cannot be listed",
+    ]
+    return pagePreview(OutreachView(previewSnapshot: snapshot))
+}
+
 #Preview("Outreach: computers snapshot not read") {
     pagePreview(OutreachEmptyState(
         kind: .notRead("The newest computers snapshot holds null instead of a list\n"
-            + "device-compliance could not be read: Could not parse device-compliance.json"),
+            + "Device compliance report could not be read: Could not parse device-compliance.json"),
         demoMode: false, isCollecting: false, opensDeviceList: true,
         macsLeftOut: 0, collect: {}).padding(24))
 }
@@ -681,8 +706,8 @@ struct OutreachEmptyState: View {
 #Preview("Outreach: another list not read") {
     pagePreview(OutreachEmptyState(
         kind: .filesNotRead([
-            "device-compliance could not be read: Could not parse device-compliance.json",
-            "patch-device-failures could not be read: its folder is a link, a plain file or "
+            "Device compliance report could not be read: Could not parse device-compliance.json",
+            "Patch failures could not be read: its folder is a link, a plain file or "
                 + "cannot be listed",
         ]),
         demoMode: false, isCollecting: false, opensDeviceList: true,
@@ -692,7 +717,7 @@ struct OutreachEmptyState: View {
 #Preview("Outreach: every Mac left out") {
     pagePreview(OutreachEmptyState(
         kind: .everyMacLeftOut([
-            "device-compliance could not be read: Could not parse device-compliance.json",
+            "Device compliance report could not be read: Could not parse device-compliance.json",
         ]), demoMode: true, isCollecting: false, opensDeviceList: true,
         macsLeftOut: 4, collect: {}).padding(24))
 }

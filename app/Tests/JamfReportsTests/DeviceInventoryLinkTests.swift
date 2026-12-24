@@ -117,8 +117,9 @@ final class DeviceInventoryLinkTests: XCTestCase {
             XCTAssertEqual(day(outreach.dataCollectedDate), "10-1", unread)
             XCTAssertEqual(day(outreach.judgedAt), "10-1", unread)
             let why = try XCTUnwrap(outreach.notRead, unread)
-            let header = OutreachView.subtitle(outreach, staleRule: StaleRule(days: 30)) ?? ""
-            XCTAssertTrue(header.contains("could not be read: \(why)"), "\(unread): \(header)")
+            let lines = OutreachView.unreadLines(outreach)
+            XCTAssertTrue(
+                lines.contains { $0.contains("could not be read: \(why)") }, "\(unread): \(lines)")
 
             let facts = FleetDeviceStore.readFacts(source: source, stamps: [:])
             XCTAssertEqual(day(facts.collected[.jamfProComputer]), "10-1", unread)
@@ -145,15 +146,14 @@ final class DeviceInventoryLinkTests: XCTestCase {
         let alone = StaleDeviceService.snapshot(profile: profile, demoMode: false)
         XCTAssertEqual(alone.otherUnreadLines.count, 1)
         XCTAssertTrue(
-            alone.otherUnreadLines.first?.hasPrefix("device-compliance could not be read") ?? false,
+            alone.otherUnreadLines.first?.hasPrefix("Device compliance report could not be read") ?? false,
             "\(alone.otherUnreadLines)")
         XCTAssertEqual(OutreachView.emptyKind(alone), .filesNotRead(alone.otherUnreadLines))
 
         try write(computers(named: "Mac-A", id: "1"),
                   to: "jamf-cli-data/computers/computers_20261222T120000.json")
         let beside = StaleDeviceService.snapshot(profile: profile, demoMode: false)
-        let header = OutreachView.subtitle(beside, staleRule: StaleRule(days: 30)) ?? ""
-        XCTAssertTrue(header.contains("device-compliance could not be read"), header)
+        XCTAssertEqual(OutreachView.unreadLines(beside), alone.otherUnreadLines)
     }
 
     /// The computers list unread, or every Mac left out, does not hide another unread list.
@@ -169,7 +169,7 @@ final class DeviceInventoryLinkTests: XCTestCase {
         leftOut.macsLeftOut = 1
         leftOut.unreadable = ["device-compliance": "cut off"]
         XCTAssertEqual(OutreachView.emptyKind(leftOut),
-                       .everyMacLeftOut(["device-compliance could not be read: cut off"]))
+                       .everyMacLeftOut(["Device compliance report could not be read: cut off"]))
     }
 
     /// The other files the list reads date it only when read, and a patch-failure file that was

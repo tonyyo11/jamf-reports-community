@@ -38,6 +38,19 @@ struct ReadFailureCard: View {
     }
 }
 
+extension ReadFailureCard {
+    /// A refused data folder, on a screen whose empty state offers a collect: the collect would
+    /// refuse the same folder, so this names the setting and offers Retry alone.
+    init(
+        refusedFolder refusal: WorkspacePaths.DataDirRefusal,
+        retry: @escaping @MainActor () -> Void
+    ) {
+        self.init(
+            title: L("Data folder not read"),
+            text: SourcesView.dataFolderNotUsedText(refusal), retry: retry)
+    }
+}
+
 /// What a screen draws for one `SnapshotRead`: the error card for a read that did not happen
 /// (Data Sources as its remedy when re-collecting repairs it), the caller's own state for
 /// nothing collected, and the caller's content for what was read. The read happens before the
@@ -106,6 +119,7 @@ struct SnapshotReadStateView<Value: Sendable, Content: View, Empty: View>: View 
             title: "Couldn't read DDM data",
             text: "Couldn't read the latest blueprint snapshot — blueprint-status-20261220.json may be corrupt.",
             remedy: .sources, retry: {})
+        ReadFailureCard(refusedFolder: .folderNotUsed, retry: {})
     }
     .padding(Theme.Metrics.cardPad)
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth)

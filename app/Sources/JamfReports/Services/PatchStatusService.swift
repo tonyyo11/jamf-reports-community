@@ -61,6 +61,9 @@ struct PatchStatusService: Sendable {
         /// configuration was refused: the titles were not read, and no older file stands in for
         /// them. Not "never collected", which is a folder not there.
         var summaryUnreadable = false
+        /// Why the data folder was refused, when it was: the screen names the setting and
+        /// offers no collect, which would refuse the same folder.
+        var folderRefusal: WorkspacePaths.DataDirRefusal?
 
         /// Distinct failing devices per patch title; nil when no failure scan was read. A
         /// failure row names its patch policy, not the title, and no snapshot links the two by
@@ -112,7 +115,8 @@ struct PatchStatusService: Sendable {
             lhs.sourceDates == rhs.sourceDates &&
             lhs.failuresScanned == rhs.failuresScanned &&
             lhs.failuresUnreadable == rhs.failuresUnreadable &&
-            lhs.summaryUnreadable == rhs.summaryUnreadable
+            lhs.summaryUnreadable == rhs.summaryUnreadable &&
+            lhs.folderRefusal == rhs.folderRefusal
         }
     }
 
@@ -120,13 +124,15 @@ struct PatchStatusService: Sendable {
     /// snapshot exists — that's a normal state pre-first-collect and the view
     /// should render a "Run Collect" prompt rather than an error.
     static func load(profile: String) -> Snapshot {
-        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
+        let found = WorkspacePaths.dataDirOrRefusal(for: profile, category: .ui)
+        guard case .success(let dir)? = found else {
             // No workspace has collected nothing; a refused data folder is a read that did not
             // happen, which the screen says apart from "never collected".
             guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
             var refused = Snapshot.empty
             refused.summaryUnreadable = true
             refused.failuresUnreadable = true
+            if case .failure(let why)? = found { refused.folderRefusal = why }
             return refused
         }
         return load(dataDir: dir)

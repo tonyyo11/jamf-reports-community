@@ -169,27 +169,54 @@ struct UpdatesView: View {
 
     /// The status summary could not be read, so the screen has nothing to chart: not a collect
     /// never run, which "No update status data yet" says.
-    private var unreadableSummaryState: some View {
-        Self.unreadableSummaryCard(
-            profile: workspace.profile,
-            action: workspace.collectEmptyAction(tiers: [.inventory, .scan]))
+    @ViewBuilder private var unreadableSummaryState: some View {
+        if let refusal = snapshot.folderRefusal {
+            ReadFailureCard(refusedFolder: refusal) { reloads += 1 }
+        } else {
+            Self.unreadableSummaryCard(
+                profile: workspace.profile,
+                action: workspace.collectEmptyAction(tiers: [.inventory, .scan]),
+                announcement: Self.unreadableSummaryAnnouncement(snapshot))
+        }
+    }
+
+    nonisolated static var unreadableSummaryMessage: String {
+        L("The update status summary could not be read, so there is nothing to chart here. Collect again, or check that the data folder holds a readable file.")
+    }
+
+    /// The card's one announcement: what failed, how to fix it, and a failure scan not read
+    /// either. Two posted at once cut each other off.
+    nonisolated static func unreadableSummaryAnnouncement(
+        _ snapshot: UpdateStatusService.Snapshot
+    ) -> String {
+        let failed = L("Update status could not be read")
+        return (["\(failed). \(unreadableSummaryMessage)"]
+            + [unreadableScanNote(snapshot)].compactMap { $0 }).joined(separator: " ")
+    }
+
+    /// What the notes say: nothing under the card that already says it.
+    nonisolated static func notesAnnouncement(
+        _ snapshot: UpdateStatusService.Snapshot
+    ) -> String? {
+        screenState(snapshot) == .summaryUnreadable
+            ? nil : unreadableNotes(snapshot).joined(separator: " ")
     }
 
     /// Takes what it draws, so a preview can draw it: the screen loads its own snapshot.
     fileprivate static func unreadableSummaryCard(
-        profile: String, action: EmptyStateAction?
+        profile: String, action: EmptyStateAction?, announcement: String
     ) -> some View {
         Card(padding: 24) {
             EmptyStateView(
                 systemImage: "exclamationmark.triangle",
                 title: L("Update status could not be read"),
-                message: L("The update status summary could not be read, so there is nothing to chart here. Collect again, or check that the data folder holds a readable file."),
+                message: unreadableSummaryMessage,
                 commands: [EmptyStateView.collectCommand(
                     profile: profile,
                     kinds: ["update-status", "update-device-failures"])],
                 primaryAction: action
             )
-            .announced()
+            .announces(announcement)
         }
     }
 
@@ -811,7 +838,7 @@ struct UnreadableScanNote: View {
             // One announcement for them all: several at once cut each other off.
             InlineBanner(
                 icon: "exclamationmark.triangle.fill", tone: .warn,
-                announcement: note == notes.first ? notes.joined(separator: " ") : nil
+                announcement: note == notes.first ? UpdatesView.notesAnnouncement(snapshot) : nil
             ) { Text(note) }
         }
     }
@@ -829,7 +856,8 @@ struct UnreadableScanNote: View {
     return VStack(alignment: .leading, spacing: 16) {
         UpdatesView.unreadableSummaryCard(
             profile: "demo",
-            action: EmptyStateAction(label: "Collect now", icon: "arrow.down.circle") {})
+            action: EmptyStateAction(label: "Collect now", icon: "arrow.down.circle") {},
+            announcement: UpdatesView.unreadableSummaryAnnouncement(snapshot))
         UnreadableScanNote(snapshot: snapshot)
     }
     .padding(20)

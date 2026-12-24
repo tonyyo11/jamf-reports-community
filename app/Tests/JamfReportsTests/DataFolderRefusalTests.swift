@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import JamfReports
 
@@ -41,6 +42,49 @@ final class DataFolderRefusalTests: XCTestCase {
         try Data(#"[{"id":"1","general":{"name":"Planted"}}]"#.utf8).write(
             to: computers.appendingPathComponent("computers_20261101T060000.json"))
         return workspace
+    }
+
+    private func store() -> WorkspaceStore {
+        let store = WorkspaceStore(demoMode: false, tickerRegistrar: StubTickerRegistrar())
+        store.profile = profile
+        return store
+    }
+
+    /// A refused folder is findings nobody could read, not an audit or analysis never run.
+    func testTheAuditSaysTheFolderIsRefusedAndNotThatNothingRan() async throws {
+        _ = try workspace(dataDir: "/etc")
+        let refused = SourcesView.dataFolderNotUsedText(.folderNotUsed)
+        for (tab, header) in [(0, "Last audit: not read"), (1, "Last analysis: not read")] {
+            let text = try await AccessibilityTree.text(
+                of: AuditView(selectedTab: tab).environment(store()), showing: header)
+            XCTAssertTrue(text.contains { $0.contains(refused) }, "\(tab): \(text)")
+            XCTAssertTrue(text.contains { $0.contains(header) }, "\(tab): \(text)")
+            for claim in ["No audit findings yet", "No unused groups identified"] {
+                XCTAssertFalse(text.contains { $0.contains(claim) }, "\(tab): \(text)")
+            }
+        }
+    }
+
+    /// The collect refuses the same folder, so the screen names the setting and offers none.
+    private func assertNamesTheFolderAndOffersNoCollect(_ view: some View) async throws {
+        _ = try workspace(dataDir: "/etc")
+        let text = try await AccessibilityTree.text(
+            of: view.environment(store()), showing: "Data folder not read")
+        XCTAssertTrue(text.contains { $0.contains("Data folder not read") }, "\(text)")
+        XCTAssertTrue(text.contains { $0.contains("jamf_cli.data_dir is not used") }, "\(text)")
+        XCTAssertFalse(text.contains { $0.contains("Collect now") }, "\(text)")
+    }
+
+    func testOutreachOffersNoCollectForARefusedFolder() async throws {
+        try await assertNamesTheFolderAndOffersNoCollect(OutreachView())
+    }
+
+    func testPatchOffersNoCollectForARefusedFolder() async throws {
+        try await assertNamesTheFolderAndOffersNoCollect(PatchView())
+    }
+
+    func testUpdatesOffersNoCollectForARefusedFolder() async throws {
+        try await assertNamesTheFolderAndOffersNoCollect(UpdatesView())
     }
 
     func testRefusedDataFolderReadsNothingFromTheDefaultFolder() throws {

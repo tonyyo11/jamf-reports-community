@@ -125,13 +125,24 @@ struct StaleDeviceService: Sendable {
         /// The inventory's files that were there and did not read, by kind, with why
         /// (`DeviceInventorySnapshot.unreadable`).
         var unreadable: [String: String] = [:]
+        /// Why the data folder was refused, when it was: the screen names the setting and
+        /// offers no collect, which would refuse the same folder.
+        var folderRefusal: WorkspacePaths.DataDirRefusal?
         /// Why the computers snapshot could not be read, so a screen with no Macs says that and
         /// not that none were collected.
         var notRead: String? { unreadable["computers"] }
         /// The other unread lists, one line each.
         var otherUnreadLines: [String] {
             unreadable.filter { $0.key != "computers" }.sorted { $0.key < $1.key }
-                .map { L("\($0.key) could not be read: \($0.value)") }
+                .map { L("\(Self.listName($0.key)) could not be read: \($0.value)") }
+        }
+        /// `unreadable` is keyed by the collect's folder names, which no reader should see.
+        private static func listName(_ kind: String) -> String {
+            switch kind {
+            case "device-compliance": L("Device compliance report")
+            case "patch-device-failures": L("Patch failures")
+            default: kind
+            }
         }
 
         var undatedCount: Int { undatedDevices.count }
@@ -183,6 +194,10 @@ struct StaleDeviceService: Sendable {
             keys: deviceSnapshot.keys
         )
         built.unreadable = deviceSnapshot.unreadable
+        if !demoMode, case .failure(let refusal)? =
+            WorkspacePaths.dataDirOrRefusal(for: profile, category: .ui) {
+            built.folderRefusal = refusal
+        }
         return built
     }
 

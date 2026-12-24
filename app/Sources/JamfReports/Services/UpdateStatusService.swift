@@ -33,6 +33,9 @@ struct UpdateStatusService: Sendable {
         /// configuration was refused: the summary was not read, and no older file stands in for
         /// it.
         var summaryUnreadable: Bool = false
+        /// Why the data folder was refused, when it was: the screen names the setting and
+        /// offers no collect, which would refuse the same folder.
+        var folderRefusal: WorkspacePaths.DataDirRefusal?
         /// The file carried `plan_total`. Without it `planTotal` is 0 for want of a figure, and
         /// a screen must not read that 0 as "no plans".
         var planTotalReported: Bool = true
@@ -50,6 +53,7 @@ struct UpdateStatusService: Sendable {
                 && lhs.scanFailuresAvailable == rhs.scanFailuresAvailable
                 && lhs.scanFailuresUnreadable == rhs.scanFailuresUnreadable
                 && lhs.summaryUnreadable == rhs.summaryUnreadable
+                && lhs.folderRefusal == rhs.folderRefusal
                 && lhs.planTotalReported == rhs.planTotalReported
         }
 
@@ -110,13 +114,15 @@ struct UpdateStatusService: Sendable {
     /// Returns the newest snapshot for `profile`. Returns `.empty` when no
     /// snapshot exists — that's a normal state pre-first-collect.
     static func load(profile: String) -> Snapshot {
-        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
+        let found = WorkspacePaths.dataDirOrRefusal(for: profile, category: .ui)
+        guard case .success(let dir)? = found else {
             // No workspace has collected nothing; a refused data folder is a read that did not
             // happen, which the screen says apart from "never collected".
             guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
             var refused = Snapshot.empty
             refused.summaryUnreadable = true
             refused.scanFailuresUnreadable = true
+            if case .failure(let why)? = found { refused.folderRefusal = why }
             return refused
         }
         return load(dataDir: dir)
