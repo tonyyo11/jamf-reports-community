@@ -54,6 +54,11 @@ final class ScheduleConsolidationTests: XCTestCase {
         ]
         XCTAssertEqual(ScheduleConsolidation.reproducedLabels(records, agentsDir: agents),
                        ["\(LaunchAgentWriter.labelPrefix).alpha.day"])
+        let card = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/AutomationView.swift")
+        XCTAssertTrue(try String(contentsOf: card, encoding: .utf8)
+            .contains("storeLabels: ScheduleConsolidation.reproducedLabels("))
     }
 
     /// The retire reads `<label>.plist` only, so a plist under another name is not offered

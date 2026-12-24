@@ -183,6 +183,14 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
 
         XCTAssertTrue(row.detail.contains("twice"), row.detail)
         XCTAssertTrue(row.hint?.contains("Note the times") == true, row.hint ?? "no hint")
+
+        try PropertyListSerialization.data(
+            fromPropertyList: ["Label": label, "ProgramArguments": sampleArgs,
+                               "StartCalendarInterval": ["Hour": 6, "Minute": 0]],
+            format: .xml, options: 0)
+            .write(to: agents.appendingPathComponent("\(label).plist"))
+        let same = try XCTUnwrap(ConfigDoctorService.legacyPlistRows(agentsDir: agents).first)
+        XCTAssertTrue(same.hint?.contains("To stop it for good") == true, same.hint ?? "no hint")
     }
 
     func testThePlistCommandNamesTheFileFoundNotTheLabel() throws {

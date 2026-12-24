@@ -649,6 +649,11 @@ final class LegacyPlistRetireTests: XCTestCase {
              ["StartCalendarInterval": ["Month": 3, "Day": 1, "Hour": 6, "Minute": 0]]),
             ("Daily 07:00", ["StartCalendarInterval": ["Hour": 6, "Minute": 0]]),
             ("Daily 06:00", ["StartInterval": 3600]),
+            ("Daily 06:00", ["WatchPaths": ["/tmp"]]),
+            ("Daily 06:00", ["QueueDirectories": ["/tmp"]]),
+            ("Daily 06:00", ["KeepAlive": true]),
+            ("Mon 08:00", ["StartCalendarInterval": [at(1), at(4)]]),
+            ("Weekdays 08:00", ["StartCalendarInterval": at(1)]),
         ]
         for (cadence, timing) in cases {
             let url = try plist(timing: timing)
@@ -660,6 +665,32 @@ final class LegacyPlistRetireTests: XCTestCase {
         }
         XCTAssertEqual(archived(), [])
         XCTAssertEqual(launchctl, [])
+    }
+
+    /// Another program's file is Config Doctor's to name, whatever its times; a managed one is
+    /// the policy's to replace.
+    func testTheTimesAreJudgedOnlyForThisAppsHandBuiltFile() throws {
+        let hourly: [String: Any] = ["StartCalendarInterval": ["Minute": 30]]
+        let foreign = try plist(program: "/usr/bin/python3", timing: hourly)
+        LegacyResidueCleanup.retireAfterSuccess(
+            label: label, enabled: true, cadence: "Daily 06:00", deps: deps())
+        XCTAssertTrue(exists(foreign))
+        XCTAssertEqual(logged, [])
+
+        let managed = try XCTUnwrap(ManagedAutomation.reservedLabels.sorted().first)
+        let url = try plist(managed, timing: hourly)
+        LegacyResidueCleanup.retireAfterSuccess(
+            label: managed, enabled: true, cadence: "Daily 06:00", deps: deps())
+        XCTAssertFalse(exists(url))
+    }
+
+    /// The tick hands the retire the schedule's own time, not its cadence kind.
+    func testTheTickPassesTheSchedulesTime() throws {
+        let tick = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/App/Tick.swift")
+        XCTAssertTrue(try String(contentsOf: tick, encoding: .utf8)
+            .contains("cadence: schedule.schedule,"))
     }
 
     func testAPlistTimedAsTheScheduleIsRetired() throws {
