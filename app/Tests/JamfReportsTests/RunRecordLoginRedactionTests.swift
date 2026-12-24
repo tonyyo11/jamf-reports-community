@@ -161,7 +161,8 @@ final class RunRecordLoginRedactionTests: XCTestCase {
 
         let shown = rules.hiding(in: "at \(ProfileName.pathComponent(login)) now")
 
-        XCTAssertFalse(shown.contains("\u{1F1FA}"), shown)
+        // The whole line: a search for half a flag finds nothing in a run of flags.
+        XCTAssertEqual(shown, "at REDACTED_PRO_LOGIN now")
     }
 
     /// The attention items other Macs read from a status file hide the same logins.
