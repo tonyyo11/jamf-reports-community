@@ -657,6 +657,8 @@ final class LegacyPlistRetireTests: XCTestCase {
             ("Manual", ["RunAtLoad": true]),
             ("Daily 06:00", ["StartOnMount": true]),
             ("Daily 06:00", ["LaunchEvents": ["com.apple.iokit.matching": [:]]]),
+            ("Daily 06:00", ["Sockets": ["Listeners": [:]]]),
+            ("Daily 06:00", ["MachServices": ["com.example.on-demand": true]]),
         ]
         for (cadence, timing) in cases {
             let url = try plist(timing: timing)

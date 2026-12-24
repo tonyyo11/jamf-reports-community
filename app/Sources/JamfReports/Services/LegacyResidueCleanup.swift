@@ -348,7 +348,7 @@ enum LegacyResidueCleanup {
         guard let dict = try? PropertyListSerialization.propertyList(from: plist, format: nil)
                 as? [String: Any],
               ["StartInterval", "WatchPaths", "QueueDirectories", "KeepAlive", "StartOnMount",
-               "LaunchEvents"].allSatisfy({ dict[$0] == nil })
+               "LaunchEvents", "Sockets", "MachServices"].allSatisfy({ dict[$0] == nil })
         else { return false }
         guard let timed = dict["StartCalendarInterval"] else {
             return dict["RunAtLoad"] as? Bool != true
