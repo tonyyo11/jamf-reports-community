@@ -222,6 +222,34 @@ final class SOFAScoreFeedTests: XCTestCase {
         }
     }
 
+    /// A collect-only run prints no "Left out" list, so the line is all it says.
+    func testAFeedThatCannotBeOpenedHasARunLogLine() throws {
+        defer { BoundedFile.resetSizeRefusals() }
+        let target = try cachedFeed(Self.feedJSON)
+        let big = try cachedFeed("")
+        let handle = try FileHandle(
+            forWritingTo: big.appendingPathComponent("sofa/macos_data_feed.json"))
+        try handle.truncate(atOffset: UInt64(BoundedFile.snapshotLimit) + 1)  // sparse
+        try handle.close()
+        var feeds = [("too large", big)]
+        for linked in ["sofa", "sofa/macos_data_feed.json"] {
+            let dataDir = try cachedFeed(nil)
+            let link = dataDir.appendingPathComponent(linked)
+            try? FileManager.default.removeItem(at: link)
+            try FileManager.default.createSymbolicLink(
+                at: link, withDestinationURL: target.appendingPathComponent(linked))
+            feeds.append((linked, dataDir))
+        }
+        for (label, dataDir) in feeds {
+            let lines = FeedLines()
+            XCTAssertNil(SOFAScoreFeed.load(dataDir: dataDir, onLine: { lines.add($0.text) }))
+            XCTAssertEqual(lines.all.filter { $0.contains("not used") }.count, 1, label)
+        }
+        let none = FeedLines()
+        _ = SOFAScoreFeed.load(dataDir: try cachedFeed(nil), onLine: { none.add($0.text) })
+        XCTAssertEqual(none.all, [], "no cached feed is not a fault")
+    }
+
     func testOnlyAReportRunsReadOfAnOversizedFeedIsRecorded() throws {
         defer { BoundedFile.resetSizeRefusals() }
         let dataDir = try cachedFeed("")
@@ -400,4 +428,11 @@ final class SOFAScoreFeedTests: XCTestCase {
         XCTAssertEqual(undated.isXProtectCurrent(5000, graceDays: 14, now: Self.now), true)
         XCTAssertEqual(undated.isXProtectCurrent(4999, graceDays: 14, now: Self.now), false)
     }
+}
+
+private final class FeedLines: @unchecked Sendable {
+    private let lock = NSLock()
+    private var texts: [String] = []
+    func add(_ text: String) { lock.withLock { texts.append(text) } }
+    var all: [String] { lock.withLock { texts } }
 }

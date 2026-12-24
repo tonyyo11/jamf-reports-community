@@ -1115,7 +1115,7 @@ versions in this repository map to git tags.
 - The HTML report names a daily summary dated on a day that does not exist, and a SOFA feed folder that is a plain file is reported as not read.
 - The fleet report says when a workspace's configured history folder is not used, and when a workspace is left out because its summaries are dated in the future.
 - The fleet report no longer calls a workspace's newest daily summary unreadable when that summary arrived while the report was being made.
-- A SOFA feed that cannot answer a currency factor, including one whose releases are all dated in the future, is now said in the run log.
+- A SOFA feed that cannot be opened, or cannot answer a currency factor (including one whose releases are all dated in the future), is now said in the run log.
 - The line a failed consolidated report leaves in the fleet reports log now hides the report group's name too.
 - The period report sheet's note that no extension attribute is offered, because the newest results file could not be read, now stays after Generate.
 - After you switch workspaces, the log names a snapshot folder it cannot use for the new workspace too.

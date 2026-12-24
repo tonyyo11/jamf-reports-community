@@ -34,7 +34,14 @@ struct SOFAScoreFeed: Sendable, Equatable {
         func refused(_ reason: String) {
             if recording { BoundedFile.noteOtherRefusal(kind: "sofa", reason: reason) }
         }
-        guard let folder = WorkspacePaths.confinedFolderOrWarn(["sofa"], under: dataDir) else {
+        func warn(_ text: String) {
+            let line = "[warn] \(text)"
+            AppLogger.collect.warning("\(line, privacy: .public)")
+            onLine?(.init(timestamp: Date(), level: .warn, text: line))
+        }
+        guard let folder = WorkspacePaths.confinedFolderOrWarn(
+            ["sofa"], under: dataDir, onLine: onLine ?? CLIBridge.noOpOnLine)
+        else {
             refused(BoundedFile.folderNotUsedReason)
             return nil
         }
@@ -45,15 +52,15 @@ struct SOFAScoreFeed: Sendable, Equatable {
         case .success(let data):
             let feed = decode(data)
             if feed?.answersCurrency != true {
-                let line = "[warn] The SOFA feed cannot answer a currency factor"
-                AppLogger.collect.warning("\(line, privacy: .public)")
-                onLine?(.init(timestamp: Date(), level: .warn, text: line))
+                warn("The SOFA feed cannot answer a currency factor")
                 refused(BoundedFile.unexpectedShapeReason)
             }
             return feed
-        case .failure(.unreadable(ENOENT)), .failure(.tooLarge):
-            return nil  // none cached; the reader records a size
+        case .failure(.unreadable(ENOENT)):
+            return nil  // none cached
         case .failure(let failure):
+            warn("The SOFA feed is not used: \(failure.refusalReason).")
+            if case .tooLarge = failure { return nil }  // the reader records a size
             refused(failure.refusalReason)
             return nil
         }
