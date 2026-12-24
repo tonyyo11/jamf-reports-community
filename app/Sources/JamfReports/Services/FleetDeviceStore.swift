@@ -499,8 +499,7 @@ final class FleetDeviceStore {
     ) {
         let profile = facts.source.workspace
         let inventory = DeviceInventoryService.load(profile: profile, demoMode: false)
-        let dates = DeviceInventoryService.readDates(
-            profile: profile, demoMode: false, inventory: inventory)
+        let dates = inventory.fileDates
         // The kind the records' patch failure counts come from.
         let patch = dates["patch-device-failures"] != nil
         if let date = dates["computers"] ?? dates["device-compliance"] {

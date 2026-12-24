@@ -108,6 +108,7 @@ enum DeviceInventoryService {
             computersSource: computersSource, complianceSource: complianceSource)
 
         var patchFailuresRead = false
+        var patchFailuresDate: Date?
         if let patchFailures = latestCachedJSON(
             dataDir: config.jamfCLIDataDir,
             names: ["patch-device-failures", "patch_device_failures"],
@@ -116,8 +117,8 @@ enum DeviceInventoryService {
             let before = warnings.count
             if loadPatchFailures(patchFailures, root: root, into: &merger, warnings: &warnings) {
                 patchFailuresRead = true
-                newestSourceDate = maxDate(
-                    newestSourceDate, FileManager.dateOfData(in: patchFailures, read: true))
+                patchFailuresDate = FileManager.dateOfData(in: patchFailures, read: true)
+                newestSourceDate = maxDate(newestSourceDate, patchFailuresDate)
             } else {
                 unreadable["patch-device-failures"] = refusal(warnings, since: before)
             }
@@ -163,6 +164,11 @@ enum DeviceInventoryService {
             if !acc.contains(item) { acc.append(item) }
         }
 
+        var fileDates: [String: Date] = [:]
+        fileDates["computers"] = computersDate
+        fileDates["device-compliance"] = complianceDate
+        fileDates["patch-device-failures"] = patchFailuresDate
+
         return DeviceInventorySnapshot(
             devices: devices,
             patchTitles: patchTitles ?? [],
@@ -179,7 +185,8 @@ enum DeviceInventoryService {
             unreadable: unreadable,
             keys: UnmanagedKeys.make(
                 computers: computerRows, compliance: complianceRows,
-                computerDates: merger.computerDates)
+                computerDates: merger.computerDates),
+            fileDates: fileDates
         )
     }
 
@@ -282,16 +289,8 @@ enum DeviceInventoryService {
         )
     }
 
-    /// `sourceDates` of the kinds `inventory` read: an unread file's name dates no data.
-    static func readDates(
-        profile: String, demoMode: Bool, inventory: DeviceInventorySnapshot
-    ) -> [String: Date] {
-        sourceDates(profile: profile, demoMode: demoMode)
-            .filter { inventory.unreadable[$0.key] == nil }
-    }
-
     /// Newest file date per on-disk kind name, read or not: what tells a change of files.
-    /// A date shown or judged by comes from `readDates`.
+    /// A date shown or judged by comes from the load (`DeviceInventorySnapshot.fileDates`).
     /// Returns an empty map in demo mode or when the workspace is missing.
     static func sourceDates(profile: String, demoMode: Bool) -> [String: Date] {
         if demoMode { return [:] }

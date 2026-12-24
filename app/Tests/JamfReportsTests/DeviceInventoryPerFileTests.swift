@@ -42,6 +42,18 @@ final class DeviceInventoryPerFileTests: XCTestCase {
         }
     }
 
+    /// The Devices list and Stale devices judge a Mac at this date: the file the load read,
+    /// not one listed again after it.
+    func testTheReadDateIsOfTheFileTheLoadRead() throws {
+        try installCapturedFiles()
+        let inventory = DeviceInventoryService.load(profile: profile, demoMode: false)
+        let folder = dataDir.appendingPathComponent("computers", isDirectory: true)
+        let read = folder.appendingPathComponent("computers_20260901T090000.json")
+        try TestFixtures.copyFile(
+            read, to: folder.appendingPathComponent("computers_20260905T090000.json"))
+        XCTAssertEqual(inventory.fileDates["computers"], CloudStorage.snapshotTimestamp(of: read))
+    }
+
     /// Pinned on the code before `records` existed: the refactor moves the merge, not its result.
     func testNewestLoadIsUnchangedOnExistingFixtures() throws {
         try installCapturedFiles()
