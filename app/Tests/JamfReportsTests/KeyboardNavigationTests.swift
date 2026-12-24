@@ -250,6 +250,47 @@ final class KeyboardNavigationTests: XCTestCase {
                        .securityPosture)
     }
 
+    /// Review on a refused Protect-only workspace opens Audit's Config Doctor before that
+    /// workspace's products have loaded; loading them must not move it away.
+    func testAfterVisibilityChangeKeepsTheTabAskedFor() {
+        let protectOnly = TabVisibility().limited(
+            to: EnvironmentProducts(products: [.protect], composition: .unknown))
+        func settled(_ current: Tab, _ requested: Tab?) -> Tab {
+            Tab.afterVisibilityChange(
+                current: current, visibility: protectOnly, composition: .unknown,
+                requested: requested)
+        }
+        XCTAssertEqual(settled(.audit, .audit), .audit)
+        XCTAssertEqual(settled(.audit, nil), .overview, "positive control: Audit is hidden here")
+        XCTAssertEqual(settled(.devices, .audit), .overview, "only the tab asked for stays")
+    }
+
+    func testTheConfigDoctorHoldEndsOnLeavingAuditOrSettlingAnotherWorkspace() {
+        var hold = Tab.ConfigDoctorHold()
+        XCTAssertNil(hold.requested(settling: "po"), "nothing was asked")
+        hold.ask(for: "po")
+        hold.landed(on: .audit)
+        XCTAssertEqual(hold.requested(settling: "po"), .audit)
+        XCTAssertEqual(hold.requested(settling: "po"), .audit, "settling twice keeps it")
+        hold.landed(on: .overview)
+        XCTAssertNil(hold.requested(settling: "po"), "leaving Audit ends it")
+        hold.ask(for: "po")
+        XCTAssertNil(hold.requested(settling: "other"))
+        XCTAssertNil(hold.requested(settling: "po"), "a later visit is not held")
+    }
+
+    /// Two workspaces can have the same products, and then nothing else settles on a switch.
+    func testSwitchingWorkspacesSettlesTheConfigDoctorHold() throws {
+        let content = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/App/ContentView.swift"),
+            encoding: .utf8)
+        // Settling, not only dropping the hold: nothing else moves the tab off Audit then.
+        let wired = #"onChange\(of: workspace\.profile\)[^}]*settleOnVisibleTab\(\)"#
+        XCTAssertNotNil(content.range(of: wired, options: .regularExpression))
+    }
+
     func testAfterVisibilityChangeSendsAHiddenPartWithNoSiblingToOverview() {
         let (visibility, composition) = products(.jamfSchool)
         XCTAssertEqual(Tab.afterVisibilityChange(

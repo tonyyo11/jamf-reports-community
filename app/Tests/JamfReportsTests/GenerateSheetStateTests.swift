@@ -594,6 +594,26 @@ final class GenerateSheetStateTests: XCTestCase {
                        "a School workspace keeps its own template and the full list")
     }
 
+    /// A pick saved in another workspace is kept, but a Protect-only workbook cannot hold it:
+    /// it is not counted, sent to the engine or enough to enable Generate.
+    func testASheetPickedElsewhereDoesNotEnableGenerateForAProtectOnlyWorkbook() {
+        AppSupport.defaults.set(
+            SheetID.executiveSummary.rawValue, forKey: GenerateSheetState.customSheetsKey)
+        defer { AppSupport.defaults.removeObject(forKey: GenerateSheetState.customSheetsKey) }
+        let state = GenerateSheetState()
+        XCTAssertEqual(state.description(of: .xlsx), GenerateOutputType.xlsx.description)
+        state.noJamfPro = true
+        state.protectOnlyWorkbook = true
+        XCTAssertEqual(state.description(of: .xlsx), "Cover and Protect sheets")
+        XCTAssertEqual(state.description(of: .html), GenerateOutputType.html.description)
+        XCTAssertFalse(state.canGenerate, "no offered sheet is ticked")
+        state.customSelectedSheets.insert(.protectAlerts)
+        XCTAssertTrue(state.canGenerate)
+        XCTAssertEqual(state.resolvedTemplate.includedSheets, [.protectAlerts])
+        XCTAssertEqual(state.customSelectedSheets, [.executiveSummary, .protectAlerts],
+                       "the other workspace's pick is still saved")
+    }
+
     /// A tap must redraw the checkmark, the "N sheets selected" line and Generate, so a
     /// change to the selection has to reach the view's observation, and still be saved.
     func testATappedSheetReachesObserversAndIsSaved() {

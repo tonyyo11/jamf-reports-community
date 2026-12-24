@@ -17,6 +17,8 @@ struct SchoolDashboard: Sendable {
     let workbook: Workbook
     /// The profile's daily summaries, for the Trends tab.
     var summaries: [DailySummary] = []
+    /// The Protect tabs' writer, kept by a run that asks it afterwards what it could not read.
+    var protect: CoreDashboard?
     /// The run's start: the "Generated" stamp and the age of a check-in.
     let now: Date
     /// The kinds this Mac turns off (`SharedConfigPin.collectSkip`).
@@ -120,9 +122,10 @@ struct SchoolDashboard: Sendable {
             ("Stale Devices", writeSchoolStaleDevices),
             ("Trends", writeSchoolTrends),
         ]
+        let protect = protect ?? CoreDashboard(
+            config: config, dataDir: dataDir, workbook: workbook, now: now)
         return school
-            + CoreDashboard(
-                config: config, dataDir: dataDir, workbook: workbook, now: now).protectSheetPlan
+            + protect.protectSheetPlan
             + [("Device Health", writeSchoolDeviceHealth)]
     }
 

@@ -382,6 +382,21 @@ final class RefusedNewestSnapshotTests: XCTestCase {
         try Data(text.utf8).write(to: dir.appendingPathComponent("\(kind)_\(stamp).json"))
     }
 
+    // MARK: - The newest summary
+
+    /// A peer a few time zones ahead dates today's file tomorrow. It is still the newest, for the
+    /// HTML and fleet reports' check that the newest one reads; a date past that is planted.
+    func testANewestSummaryDatedALittleAheadIsStillTheNewest() throws {
+        let now = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-01-12"))
+            .addingTimeInterval(12 * 3600)
+        let files = ["10", "13", "20"].map {
+            data.appendingPathComponent("summary_2026-01-\($0).json")
+        }
+        XCTAssertEqual(
+            SummaryJSONParser.newestSummaryFile(in: files, now: now)?.lastPathComponent,
+            "summary_2026-01-13.json")
+    }
+
     // MARK: - The error that ends a run
 
     /// A run that read nothing says what it was refused at the moment it ends, and shows the

@@ -963,7 +963,7 @@ struct OnboardingView: View {
     nonisolated static func skipFinishText(validated: Bool) -> String {
         validated
             ? L("Your workspace is fully set up. Skip if the generate output below looks off — you can run reports later from Report History › Generated.")
-            : L("Your workspace is saved, but the profile did not validate, so the first run will probably fail. Skip it, fix the connection from Data Sources, then run reports from the Reports tab.")
+            : L("Your workspace is saved, but the profile did not validate, so the first run will probably fail. Skip it, fix the connection from Data Sources, then run reports from Report History › Generated.")
     }
 
     /// Dismiss onboarding without running a report.

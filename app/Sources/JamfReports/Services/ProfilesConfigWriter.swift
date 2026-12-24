@@ -237,6 +237,8 @@ enum ProfilesConfigWriter {
         guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }
         if slot == .jamfPro || slot == .jamfSchool { throw WriteError.mdmIsTheWorkspace }
         if let name, !ProfileService.isValid(name) { throw WriteError.invalidSlotProfile(name) }
+        // Read before the check: the write below refuses a block a peer changed since.
+        let base = ConfigService.blockBase(key: "profiles", profile: profile)
         var config: ReportConfig?
         if let url = ProfileService.workspaceURL(for: profile)?
             .appendingPathComponent("config.yaml") {
@@ -260,7 +262,9 @@ enum ProfilesConfigWriter {
             }
             if auth.method?.isPlatform == true { derived.platform = profile }
         }
-        let report = try ConfigService.saveBlock(key: "profiles", profile: profile) {
+        let report = try ConfigService.saveBlock(
+            key: "profiles", profile: profile, ifBlockUnchangedFrom: base
+        ) {
             apply(slot, to: name, derived: derived, root: &$0)
         }.report
         // The operator's own act: confirm the token this write put there, not whatever the file

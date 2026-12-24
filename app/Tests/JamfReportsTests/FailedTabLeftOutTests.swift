@@ -802,6 +802,36 @@ final class FailedTabRunTests: AuditRunTestCase {
             ofItemAtPath: closed.appendingPathComponent("computers").path)
     }
 
+    /// A snapshot saved beside the folders is read by its kind's reader, so it is collected
+    /// data when only that kind is asked about; another product's flat file is not.
+    func testAFlatFileOfAKindAskedAboutIsCollected() throws {
+        let files = FileManager.default
+        let data = files.temporaryDirectory.appendingPathComponent("jrc-flat-\(UUID().uuidString)")
+        try files.createDirectory(at: data, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: data) }
+        let kinds = DataFreshnessHealth.protectKinds
+        try Data("[]".utf8).write(
+            to: data.appendingPathComponent("computers_20200101T000000.json"))
+        XCTAssertTrue(ReportEngine.nothingCollected(in: data, of: kinds), "a Jamf Pro file")
+        try Data("[]".utf8).write(
+            to: data.appendingPathComponent("protect-alerts_20200101T000000.json"))
+        XCTAssertFalse(ReportEngine.nothingCollected(in: data, of: kinds))
+    }
+
+    /// The data folder itself: one that exists and cannot be listed is not an empty one.
+    func testADataFolderThatCannotBeListedIsNotNothingCollected() throws {
+        let files = FileManager.default
+        let data = files.temporaryDirectory.appendingPathComponent("jrc-shut-\(UUID().uuidString)")
+        try files.createDirectory(at: data, withIntermediateDirectories: true)
+        defer {
+            try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: data.path)
+            try? files.removeItem(at: data)
+        }
+        XCTAssertTrue(ReportEngine.nothingCollected(in: data), "positive control: empty")
+        try files.setAttributes([.posixPermissions: 0o000], ofItemAtPath: data.path)
+        XCTAssertFalse(ReportEngine.nothingCollected(in: data))
+    }
+
     /// The Cover and three more Jamf Pro tabs are written with no data at all, so a report of
     /// nothing but them was saved, ended as a success and became the newest one. Nothing
     /// collected (no folder, or folders with nothing in them) is refused under every template; one
@@ -927,6 +957,38 @@ final class FailedTabRunTests: AuditRunTestCase {
                 XCTAssertEqual(WebhookCapture.posted, [])
                 XCTAssertEqual(fixture.workbooks, [])
             }
+        }
+    }
+
+    /// A Protect-only workspace's old Jamf Pro folders are not collected data to the run either:
+    /// its check before `generate` asks the question `generate` asks, so a run that stood down
+    /// to another Mac does not fail on them.
+    @MainActor
+    func testAProtectOnlyRunThatStoodDownBesideJamfProLeftoversDoesNotFail() async throws {
+        _ = useTemporaryTickLock()
+        let config = "profiles:\n  protect: \(Self.profile)\n"
+            + "shared_workspace:\n  enabled: true\n"
+            + "notify:\n  enabled: true\n  provider: teams\n"
+            + "  url: \"\(WebhookCapture.webhookURL)\"\n"
+        WebhookCapture.start()
+        defer { WebhookCapture.stop() }
+        try await withWorkspace(config: config) { fixture in
+            // A shared workspace holds its Protect login until this Mac has confirmed it.
+            try SharedConfigPin.confirm(profile: Self.profile, keys: [.protectProfile])
+            try fixture.save("overview", "[]")
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let activity = SharedWorkspace.HostActivity(
+                host: SharedWorkspace.Host(id: "PEER", name: "peer-mac"),
+                lastCollectAt: Date().addingTimeInterval(-60), appVersion: "2.7.0")
+            let folder = fixture.workspace.appendingPathComponent("automation/hosts")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try encoder.encode(activity).write(to: folder.appendingPathComponent("PEER.json"))
+            let outcome = try await scheduledRun(fixture, script: "echo '[]'")
+            XCTAssertEqual(outcome.outcome, .skipped, "\(outcome)")
+            XCTAssertEqual(outcome.exitCode, 0, "\(outcome)")
+            XCTAssertEqual(WebhookCapture.posted, [])
+            XCTAssertEqual(fixture.workbooks, [])
         }
     }
 

@@ -10,6 +10,8 @@ enum UnreadSource: String, Sendable {
     case patchFailureScan = "the patch failure scan"
     case updateFailureScan = "the update failure scan"
     case protectAgents = "the Protect agent files"
+    /// The computers file was read; a signature or installer baseline was not.
+    case protectAgentBaselines = "some Protect agent data"
     case protectAlerts = "the Protect alerts file"
 
     /// A failure scan by the label `HtmlReport.Inputs.unreadableFailureScans` holds ("patch",
@@ -36,6 +38,8 @@ enum UnreadSource: String, Sendable {
             L("The update failure scan could not be read, so the report was written without it.")
         case .protectAgents:
             L("The Protect agent files could not be read, so the report was written without them.")
+        case .protectAgentBaselines:
+            L("Some Protect agent data could not be read, so some agent checks were left out.")
         case .protectAlerts:
             L("The Protect alerts file could not be read, so the report was written without it.")
         }

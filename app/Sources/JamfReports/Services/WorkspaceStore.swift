@@ -2124,14 +2124,34 @@ enum Tab: String, CaseIterable, Identifiable, Hashable {
 
     /// The tab to show after the products or the sidebar choices changed: `current` while it
     /// is visible; a hidden part moves to its host's default part; any other hidden tab goes
-    /// to Overview.
+    /// to Overview. `requested`, a tab asked for by name, stays where the products hide it.
     static func afterVisibilityChange(
-        current: Tab, visibility: TabVisibility, composition: EnvironmentComposition
+        current: Tab, visibility: TabVisibility, composition: EnvironmentComposition,
+        requested: Tab? = nil
     ) -> Tab {
-        if visibility.isVisible(current) { return current }
+        if current == requested || visibility.isVisible(current) { return current }
         guard current.host != current else { return .overview }
         return landing(current.host, current: current, visibility: visibility,
                        composition: composition)
+    }
+
+    /// Review's request for Config Doctor, kept while that workspace stays on Audit.
+    struct ConfigDoctorHold: Equatable {
+        private var workspace: String?
+
+        mutating func ask(for profile: String) { workspace = profile }
+
+        /// Leaving Audit ends the request.
+        mutating func landed(on target: Tab) {
+            if target != .audit { workspace = nil }
+        }
+
+        /// The tab to keep when `profile` settles. Another workspace ends the request, so a
+        /// later visit to the one asked about does not bring Audit back.
+        mutating func requested(settling profile: String) -> Tab? {
+            if workspace != profile { workspace = nil }
+            return workspace == nil ? nil : .audit
+        }
     }
 
     /// A labeled group of tabs as they appear in the sidebar. The id, not the translated

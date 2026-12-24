@@ -10897,48 +10897,82 @@
         }
       }
     },
-    "%@ sheet. %@" : {
+    "%@ sheet. Not selected" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@-Tabellenblatt. %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ sheet. %2$@"
+            "value" : "%@-Tabellenblatt. Nicht ausgewählt"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hoja %@. %@"
+            "value" : "Hoja %@. No seleccionada"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Feuille %@. %@"
+            "value" : "Feuille %@. Non sélectionnée"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Foglio %@. %@"
+            "value" : "Foglio %@. Non selezionato"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@シート。%@"
+            "value" : "%@シート。未選択"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Planilha %@. %@"
+            "value" : "Planilha %@. Não selecionada"
+          }
+        }
+      }
+    },
+    "%@ sheet. Selected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Tabellenblatt. Ausgewählt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoja %@. Seleccionada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feuille %@. Sélectionnée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foglio %@. Selezionato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@シート。選択済み"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planilha %@. Selecionada"
           }
         }
       }
@@ -12405,16 +12439,97 @@
         }
       }
     },
-    "%@ — %@. %@" : {
+    "%@ — %@. Not selected" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Nicht ausgewählt"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ — %2$@. %3$@"
+            "value" : "%1$@ — %2$@. Not selected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. No seleccionado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Non sélectionné"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Non selezionato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@。未選択"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Não selecionado"
           }
         }
-      },
-      "shouldTranslate" : false
+      }
+    },
+    "%@ — %@. Selected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Ausgewählt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ — %2$@. Selected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Seleccionado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Sélectionné"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Selezionato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@。選択済み"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Selecionado"
+          }
+        }
+      }
     },
     "%@ — a re-scan is needed" : {
       "localizations" : {
@@ -67700,6 +67815,46 @@
         }
       }
     },
+    "Cover and Protect sheets" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabellenblätter Cover und Protect"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hojas Cover y Protect"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feuilles Cover et Protect"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fogli Cover e Protect"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cover と Protect のシート"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planilhas Cover e Protect"
+          }
+        }
+      }
+    },
     "Coverage" : {
       "localizations" : {
         "de" : {
@@ -113224,6 +113379,46 @@
         }
       }
     },
+    "No collected data falls inside that period, so there is nothing to report." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Zeitraum liegen keine erfassten Daten, daher gibt es nichts zu berichten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay datos recopilados dentro de ese periodo, así que no hay nada que informar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune donnée collectée ne se situe dans cette période : il n’y a rien à signaler."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun dato raccolto rientra in quel periodo, quindi non c’è nulla da riportare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その期間に収集されたデータがないため、レポートする内容はありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum dado coletado está dentro desse período, então não há nada a relatar."
+          }
+        }
+      }
+    },
     "No collected values for '%@', so this EA has no sheet." : {
       "localizations" : {
         "de" : {
@@ -118805,6 +119000,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhuma com falha"
+          }
+        }
+      }
+    },
+    "None of the chosen sheets had anything to list, so no workbook was written." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keines der ausgewählten Tabellenblätter hatte Einträge, daher wurde keine Arbeitsmappe geschrieben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna de las hojas elegidas tenía nada que listar, así que no se creó ningún libro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune des feuilles choisies n’avait d’élément à lister : aucun classeur n’a été créé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuno dei fogli scelti aveva qualcosa da elencare, quindi non è stata creata alcuna cartella di lavoro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したシートに表示する項目がなかったため、ワークブックは作成されませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma das planilhas escolhidas tinha algo a listar, então nenhuma pasta de trabalho foi criada."
           }
         }
       }
@@ -161027,6 +161262,46 @@
         }
       }
     },
+    "Some Protect agent data could not be read, so some agent checks were left out." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Protect-Agentendaten konnten nicht gelesen werden, daher fehlen einige Agentenprüfungen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunos datos de los agentes de Protect no se pudieron leer, así que faltan algunas comprobaciones de agentes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certaines données des agents Protect sont illisibles : certaines vérifications des agents manquent."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alcuni dati degli agenti Protect non sono leggibili, quindi mancano alcuni controlli sugli agenti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部の Protect エージェントデータを読み取れなかったため、一部のエージェント確認が省略されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguns dados dos agentes do Protect não puderam ser lidos, então faltam algumas verificações de agentes."
+          }
+        }
+      }
+    },
     "Some lines in config.yaml were not read as written" : {
       "localizations" : {
         "de" : {
@@ -176836,6 +177111,46 @@
         }
       }
     },
+    "This workspace reports on Jamf Protect only, and the period report is built from Jamf Pro figures." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Arbeitsbereich berichtet nur über Jamf Protect, und der Zeitraumbericht wird aus Jamf Pro-Werten erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espacio de trabajo informa solo sobre Jamf Protect, y el informe de periodo se elabora con cifras de Jamf Pro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet espace de travail ne porte que sur Jamf Protect, et le rapport de période est établi à partir des chiffres de Jamf Pro."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo spazio di lavoro riguarda solo Jamf Protect e il report periodico si basa sui dati di Jamf Pro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースのレポート対象は Jamf Protect のみで、期間レポートは Jamf Pro の数値から作成されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espaço de trabalho reporta somente o Jamf Protect, e o relatório de período é criado a partir de dados do Jamf Pro."
+          }
+        }
+      }
+    },
     "This workspace's data folder is reachable by other Macs or a sync provider, and %@ keeps account names in snapshots saved there." : {
       "localizations" : {
         "de" : {
@@ -190451,42 +190766,42 @@
         }
       }
     },
-    "Your workspace is saved, but the profile did not validate, so the first run will probably fail. Skip it, fix the connection from Data Sources, then run reports from the Reports tab." : {
+    "Your workspace is saved, but the profile did not validate, so the first run will probably fail. Skip it, fix the connection from Data Sources, then run reports from Report History › Generated." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ihr Arbeitsbereich ist gespeichert, aber das Profil wurde nicht validiert, daher schlägt der erste Lauf wahrscheinlich fehl. Überspringen Sie ihn, korrigieren Sie die Verbindung unter „Datenquellen“ und führen Sie dann Berichte im Tab „Berichte“ aus."
+            "value" : "Ihr Arbeitsbereich ist gespeichert, aber das Profil wurde nicht validiert, daher schlägt der erste Lauf wahrscheinlich fehl. Überspringen Sie ihn, korrigieren Sie die Verbindung unter „Datenquellen“ und führen Sie dann Berichte unter Berichtsverlauf › Erstellt aus."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Su espacio de trabajo se ha guardado, pero el perfil no se ha validado, por lo que es probable que la primera ejecución falle. Omita este paso, corrija la conexión desde Fuentes de datos y después ejecute los informes desde la pestaña Informes."
+            "value" : "Su espacio de trabajo se ha guardado, pero el perfil no se ha validado, por lo que es probable que la primera ejecución falle. Omita este paso, corrija la conexión desde Fuentes de datos y después ejecute los informes desde Historial de informes › Generado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre espace de travail est enregistré, mais le profil n’a pas été validé ; la première exécution échouera probablement. Ignorez-la, corrigez la connexion depuis Sources de données, puis lancez les rapports depuis l’onglet Rapports."
+            "value" : "Votre espace de travail est enregistré, mais le profil n’a pas été validé ; la première exécution échouera probablement. Ignorez-la, corrigez la connexion depuis Sources de données, puis lancez les rapports depuis Historique › Généré."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo spazio di lavoro è stato salvato, ma il profilo non ha superato la convalida, quindi la prima esecuzione probabilmente non riuscirà. Salta, correggi la connessione da Origini dati, quindi esegui i report dalla scheda Report."
+            "value" : "Lo spazio di lavoro è stato salvato, ma il profilo non ha superato la convalida, quindi la prima esecuzione probabilmente non riuscirà. Salta, correggi la connessione da Origini dati, quindi esegui i report da Cronologia report › Generato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ワークスペースは保存されましたが、プロファイルが検証されなかったため、最初の実行はおそらく失敗します。スキップして、データソースで接続を修正してから、レポートタブでレポートを実行してください。"
+            "value" : "ワークスペースは保存されましたが、プロファイルが検証されなかったため、最初の実行はおそらく失敗します。スキップして、データソースで接続を修正してから、「レポート履歴 › 生成済み」でレポートを実行してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seu espaço de trabalho foi salvo, mas o perfil não foi validado, então a primeira execução provavelmente falhará. Pule, corrija a conexão em Fontes de dados e depois execute os relatórios na aba Relatórios."
+            "value" : "Seu espaço de trabalho foi salvo, mas o perfil não foi validado, então a primeira execução provavelmente falhará. Pule, corrija a conexão em Fontes de dados e depois execute os relatórios em Histórico › Gerado."
           }
         }
       }

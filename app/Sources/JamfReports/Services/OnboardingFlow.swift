@@ -718,8 +718,13 @@ final class OnboardingFlow {
             return
         }
         // Before jamf-cli saves a login this workspace could not run on.
-        if let refused = ProfilesConfigWriter.protectLoginRefusal(
-            name, workspace: profileName.trimmed) {
+        let workspace = profileName.trimmed
+        // Set before the first suspension, so the button cannot start a second setup.
+        isConnectingProtect = true
+        defer { isConnectingProtect = false }
+        if let refused = await Task.detached(priority: .userInitiated, operation: {
+            ProfilesConfigWriter.protectLoginRefusal(name, workspace: workspace)
+        }).value {
             protectConnectionError = refused.localizedDescription
             return
         }
@@ -743,8 +748,6 @@ final class OnboardingFlow {
             return
         }
 
-        isConnectingProtect = true
-        defer { isConnectingProtect = false }
         if let taken = await loginTaken(name, for: .protect) {
             protectConnectionError = taken.localizedDescription
             return

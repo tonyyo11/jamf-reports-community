@@ -25,6 +25,25 @@ final class HtmlSectionTests: XCTestCase {
     private static let xssPayload = "<script>alert(1)</script>"
     private static let xssEscaped = "&lt;script&gt;alert(1)&lt;/script&gt;"
 
+    // MARK: - Appendix
+
+    func testTheAppendixTakesNoComplianceDefinitionFromAnOlderDayWhileTheNewestIsUnread() {
+        var inputs = HtmlReport.Inputs()
+        inputs.summaries = [DailySummary(
+            date: "2026-01-01", totalDevices: 10, fileVaultPct: nil, compliancePct: 90,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            complianceIsProxy: false)]
+        inputs.newestSummaryNotRead = true
+        let report = makeReport()
+        let benchmark = "no failures against the primary benchmark"
+        var html = report.buildAuditAppendix(inputs, omissions: [], glance: nil)
+        XCTAssertTrue(html.contains("Not available in the daily summary."))
+        XCTAssertFalse(html.contains(benchmark))
+        inputs.newestSummaryNotRead = false
+        html = report.buildAuditAppendix(inputs, omissions: [], glance: nil)
+        XCTAssertTrue(html.contains(benchmark))
+    }
+
     // MARK: - HtmlSectionFormatters
 
     func testEscapeHTMLBasic() {

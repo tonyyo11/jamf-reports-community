@@ -5,6 +5,17 @@ import XCTest
 /// what it says when there is nothing to embed.
 final class HtmlReportDashboardTests: XCTestCase {
 
+    func testTheMacCountIsNotAnOlderDaysTotalWhileTheNewestSummaryIsUnread() {
+        var inputs = HtmlReport.Inputs()
+        inputs.summaries = [DailySummary(
+            date: "2026-01-01", totalDevices: 42, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil)]
+        inputs.newestSummaryNotRead = true
+        XCTAssertNil(inputs.macCount)
+        inputs.newestSummaryNotRead = false
+        XCTAssertEqual(inputs.macCount, 42)
+    }
+
     private var dataDir: URL!
 
     override func setUpWithError() throws {

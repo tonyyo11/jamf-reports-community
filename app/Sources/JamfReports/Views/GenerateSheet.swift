@@ -116,6 +116,18 @@ final class GenerateSheetState {
 
     nonisolated static let customSheetsKey = "generateSheetCustomSelection"
 
+    /// The ticked sheets the checklist offers. A pick saved in another workspace stays saved,
+    /// but a Protect-only workbook cannot hold it.
+    var pickedSheets: Set<SheetID> {
+        customSelectedSheets.intersection(offeredSheetGroups.flatMap(\.sheets))
+    }
+
+    /// The line under a format's name. A Protect-only workbook holds no other sheets.
+    func description(of type: GenerateOutputType) -> String {
+        type == .xlsx && protectOnlyWorkbook && !schoolWorkspace
+            ? L("Cover and Protect sheets") : type.description
+    }
+
     nonisolated static func savedCustomSelection() -> Set<SheetID> {
         let raw = AppSupport.defaults.string(forKey: customSheetsKey) ?? ""
         return Set(raw.split(separator: ",").compactMap { SheetID(rawValue: String($0)) })
@@ -127,7 +139,7 @@ final class GenerateSheetState {
     var resolvedTemplate: any ReportTemplate {
         if selectedTemplateID == "custom" {
             return TemplateResolver.resolveCustom(
-                sheets: customSelectedSheets.sorted { $0.rawValue < $1.rawValue })
+                sheets: pickedSheets.sorted { $0.rawValue < $1.rawValue })
         }
         return TemplateResolver.resolve(identifier: selectedTemplateID)
     }
@@ -138,7 +150,7 @@ final class GenerateSheetState {
         let hasOutputType = !selectedTypes.isEmpty
         let notRunning = !isRunning
         let noFolderError = folderPickerError == nil
-        let customSelectionValid = selectedTemplateID != "custom" || !customSelectedSheets.isEmpty
+        let customSelectionValid = selectedTemplateID != "custom" || !pickedSheets.isEmpty
 
         return hasOutputType && notRunning && noFolderError && customSelectionValid
     }
@@ -808,7 +820,7 @@ struct GenerateSheet: View {
     /// Multi-select sheet picker for the "custom" template option.
     private var customSheetSelection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if state.customSelectedSheets.isEmpty {
+            if state.pickedSheets.isEmpty {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(Theme.Colors.warn)
@@ -823,7 +835,7 @@ struct GenerateSheet: View {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Theme.Colors.ok)
                         .font(Theme.Fonts.caption)
-                    Text(state.customSelectedSheets.count == 1 ? L("\(state.customSelectedSheets.count) sheet selected") : L("\(state.customSelectedSheets.count) sheets selected"))
+                    Text(state.pickedSheets.count == 1 ? L("\(state.pickedSheets.count) sheet selected") : L("\(state.pickedSheets.count) sheets selected"))
                         .font(Theme.Fonts.caption)
                         .foregroundStyle(Theme.Text.secondary)
                 }
@@ -889,7 +901,15 @@ struct GenerateSheet: View {
         }
         .buttonStyle(.plain)
         .disabled(state.isRunning)
-        .accessibilityLabel("\(sheet.rawValue) sheet. \(isSelected ? "Selected" : "Not selected")")
+        .accessibilityLabel(isSelected ? L("\(sheet.rawValue) sheet. Selected")
+            : L("\(sheet.rawValue) sheet. Not selected"))
+    }
+
+    private func formatAccessibilityLabel(_ type: GenerateOutputType) -> String {
+        let name = LShown(type.rawValue)
+        let detail = state.description(of: type)
+        return state.selectedTypes.contains(type)
+            ? L("\(name) — \(detail). Selected") : L("\(name) — \(detail). Not selected")
     }
 
     private func formatRow(_ type: GenerateOutputType) -> some View {
@@ -913,7 +933,7 @@ struct GenerateSheet: View {
                     Text(LShown(type.rawValue))
                         .font(Theme.Fonts.bodyText.weight(.medium))
                         .foregroundStyle(Theme.Text.primary)
-                    Text(type.description)
+                    Text(state.description(of: type))
                         .font(Theme.Fonts.caption)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
@@ -935,7 +955,7 @@ struct GenerateSheet: View {
         }
         .buttonStyle(.plain)
         .disabled(state.isRunning)
-        .accessibilityLabel("\(type.rawValue) — \(type.description). \(state.selectedTypes.contains(type) ? "Selected" : "Not selected")")
+        .accessibilityLabel(formatAccessibilityLabel(type))
     }
 
     private var collectToggle: some View {
