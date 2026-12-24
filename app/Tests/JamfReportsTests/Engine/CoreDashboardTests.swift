@@ -139,7 +139,8 @@ final class CoreDashboardTests: XCTestCase {
         }
     }
 
-    /// A corrupt count outside Int's range must not trap the Hardware Models sheet.
+    /// A corrupt count must not trap the Hardware Models sheet, alone or added to another, and
+    /// reads as not reported there, not as 0.
     func testWriteHardwareModelsSurvivesOutOfRangeCount() throws {
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-test-\(UUID().uuidString)")
@@ -148,7 +149,9 @@ final class CoreDashboardTests: XCTestCase {
         try FileManager.default.createDirectory(at: kindDir, withIntermediateDirectories: true)
         let json = """
         [{"model": "MacBookPro18,3", "os_version": "15.1", "count": 5},
-         {"model": "Corrupt", "os_version": "15.1", "count": 1e300}]
+         {"model": "Corrupt", "os_version": "15.1", "count": 1e300},
+         {"model": "Too many", "os_version": "15.1", "count": 9223372036854775807},
+         {"model": "Too many", "os_version": "15.2", "count": 1}]
         """
         try json.write(
             to: kindDir.appendingPathComponent("inventory-summary.json"),
@@ -162,7 +165,11 @@ final class CoreDashboardTests: XCTestCase {
             guard cell.col == 1, case .int(let n) = cell.value else { return nil }
             return n
         }
-        XCTAssertEqual(counts.sorted(), [0, 5])
+        XCTAssertEqual(counts, [5])
+        let dashes = ws.dedupedCells.filter { cell in
+            if cell.col == 1, case .string("\u{2014}") = cell.value { true } else { false }
+        }
+        XCTAssertEqual(dashes.count, 2)
     }
 
     // MARK: - Mobile Inventory

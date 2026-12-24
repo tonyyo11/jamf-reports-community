@@ -1413,14 +1413,20 @@ struct CoreDashboard: Sendable {
             throw CoreDashboardError.noCachedData(names: ["inventory-summary"])
         }
 
-        var modelCounts: [String: Int] = [:]
+        // Nil once a row of the model has no count: a sum without it would claim too few.
+        var modelCounts: [String: Int?] = [:]
         for item in items {
             let model = (item["model"] as? String ?? "Unknown").trimmingCharacters(in: .whitespaces)
-            modelCounts[model, default: 0] += asInt(item["count"]) ?? 0
+            let count = asCountToAdd(item["count"])
+            let sum: Int? = modelCounts[model, default: 0].flatMap { known in
+                count.map { known + $0 }
+            }
+            // Not by subscript, where nil would take the model out.
+            modelCounts.updateValue(sum, forKey: model)
         }
         let computerRows = modelCounts
             .map { (model: $0.key, count: $0.value) }
-            .sorted { $0.count != $1.count ? $0.count > $1.count : $0.model < $1.model }
+            .sorted { ($1.count ?? -1, $0.model) < ($0.count ?? -1, $1.model) }
 
         let ws = workbook.addSheet("Hardware Models")
         let ts = ISO8601Time.string(now)
@@ -1435,7 +1441,7 @@ struct CoreDashboard: Sendable {
         row += 1
         for item in computerRows.prefix(20) {
             ws.write(item.model, row: row, col: 0, format: .cell)
-            ws.write(item.count, row: row, col: 1, format: .cell)
+            ws.writeCount(item.count, row: row, col: 1, format: .cell)
             row += 1
         }
     }

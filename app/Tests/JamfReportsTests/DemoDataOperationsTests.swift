@@ -174,7 +174,8 @@ final class DemoDataOperationsTests: XCTestCase {
     func testDemoProfileFailuresFallInTheLookbackWindow() {
         let snapshot = DemoData.policyHealth
 
-        XCTAssertEqual(snapshot.profileTotalErrors, snapshot.profiles.reduce(0) { $0 + $1.errors })
+        XCTAssertEqual(
+            snapshot.profileTotalErrors, snapshot.profiles.compactMap(\.errors).reduce(0, +))
         XCTAssertEqual(snapshot.profilesWithFailures, snapshot.profiles.count)
         XCTAssertEqual(snapshot.profileLookbackDays, 30)
         for profile in snapshot.profiles {

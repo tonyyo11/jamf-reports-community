@@ -46,6 +46,12 @@ func asInt(_ value: Any?) -> Int? {
     }
 }
 
+/// `asInt` for a count the caller adds up: 0...`maxSummaryNumber`, else nil, not reported. A file
+/// can hold two numbers whose sum does not fit, and Swift ends the process there.
+func asCountToAdd(_ value: Any?) -> Int? {
+    asInt(value).flatMap { (0...SummaryJSONParser.maxSummaryNumber).contains($0) ? $0 : nil }
+}
+
 /// A count from a snapshot: a JSON number (never a boolean) that is whole and not negative.
 /// Anything else is nil, so a peer-written -3, 2.7 or 1e30 is unreadable, not a count.
 func wholeCount(_ value: Any?) -> Int? {

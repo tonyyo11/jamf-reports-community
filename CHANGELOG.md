@@ -359,6 +359,7 @@ versions in this repository map to git tags.
 - The chart titles on the fleet workbook's Compliance sheet number baselines whose names read alike.
 - The Jamf School workbook writes its Device Health tab even when all it can report is that the per-device details could not be read. Where a scan was collected and the device list did not read, that line says "could not be read" instead of "not collected yet".
 - A period report says when an extension-attribute results file could not be read whole: the Period report sheet says why no attribute is offered, and the workbook's About sheet names the date of the file whose values are left blank.
+- A count that cannot be read shows a dash, not 0, in the Hardware Models sheet and on the Policy & Profile Health screen, and a total that needs it does too.
 
 ### Removed
 

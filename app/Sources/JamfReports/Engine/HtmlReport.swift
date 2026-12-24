@@ -529,7 +529,7 @@ struct HtmlReport: Sendable {
         }
         // A row with no count is left out: a bar of 0 would claim no Mac runs it.
         let osRows = OSVersionName.merged(osVersions.compactMap { row in
-            asInt(row["count"]).map {
+            asCountToAdd(row["count"]).map {
                 .init(version: row["os_version"] as? String ?? "", count: $0, pct: 0)
             }
         })
@@ -758,7 +758,7 @@ struct HtmlReport: Sendable {
             guard item["section"] as? String == "os_version" else { continue }
             let ver = item["os_version"] as? String ?? ""
             guard OSVersionName.isMeasured(ver) else { continue }
-            guard let count = asInt(item["count"]) else { continue }
+            guard let count = asCountToAdd(item["count"]) else { continue }
             versions.append((ver, count))
         }
 
@@ -826,7 +826,8 @@ struct HtmlReport: Sendable {
                   let verList = item["versions"] as? [[String: Any]]
             else { return nil }
             let versions = verList.compactMap { v -> (String, Int)? in
-                guard let ver = v["v"] as? String, let count = asInt(v["c"]) else { return nil }
+                guard let ver = v["v"] as? String, let count = asCountToAdd(v["c"])
+                else { return nil }
                 return (ver, count)
             }
             // A point written before the guard in `appendHistoryEntry` holds no counts at all.

@@ -395,6 +395,42 @@ final class HtmlReportTests: XCTestCase {
         }
     }
 
+    /// Nor does a whole one that would trap where counts are added up.
+    func testACountToAddIsNotReportedWhereASumCouldNotHoldIt() {
+        for value in [Int.max, Int.min, 1_000_000_001, -1] {
+            XCTAssertNil(asCountToAdd(value), "\(value)")
+            XCTAssertNil(asCountToAdd("\(value)"), "\(value) as text")
+        }
+        XCTAssertEqual(asCountToAdd(1_000_000_000), 1_000_000_000)
+        // As captured from Protect: a signature version is no count and is read by `asInt`.
+        XCTAssertEqual(asInt(1_731_320_000), 1_731_320_000)
+    }
+
+    /// The HTML report's two sums: the macOS versions of one release, and the history's totals.
+    func testACountTooLargeToAddIsLeftOutOfTheHTMLReport() throws {
+        let rows: [[String: Any]] = [
+            ["section": "os_version", "os_version": "15.1", "count": Int.max],
+            ["section": "os_version", "os_version": "15.1", "count": 7],
+        ]
+        XCTAssertTrue(makeReport().buildOSChart(osVersions: rows).html.contains("15.1"))
+
+        let workspace = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        try Data("html:\n  track_history: true\n".utf8)
+            .write(to: workspace.appendingPathComponent("config.yaml"))
+        let history = workspace.appendingPathComponent("html_history.json")
+        let largest = Int.max
+        try Data(#"""
+            [{"ts":"2026-01-01T00:00:00Z","versions":[{"v":"15.1","c":\#(largest)},{"v":"15.2","c":3}]},
+             {"ts":"2026-01-02T00:00:00Z","versions":[{"v":"15.1","c":4}]}]
+            """#.utf8).write(to: history)
+        let section = makeReport(dataDir: workspace.appendingPathComponent("jamf-cli-data"))
+            .buildHistorySection(
+                security: rows, outputURL: workspace.appendingPathComponent("report.html"))
+        XCTAssertTrue(section.contains("<svg"), section)
+        XCTAssertFalse(section.contains("\(largest)"))
+    }
+
     func testAsIntRoundsFractionalDoubles() {
         XCTAssertEqual(asInt(3.7), 4)
         XCTAssertEqual(asInt(-2.4), -2)
