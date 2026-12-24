@@ -31716,25 +31716,25 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : ", die zugehörige Protokolldatei konnte nicht gelesen werden"
+            "value" : ", die Datei manifest.json konnte nicht gelesen werden"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : ", no se pudo leer su archivo de registro"
+            "value" : ", no se pudo leer su archivo manifest.json"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : ", son fichier d’enregistrement n’a pas pu être lu"
+            "value" : ", son fichier manifest.json n’a pas pu être lu"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : ", impossibile leggere il relativo file di registro"
+            "value" : ", impossibile leggere il file manifest.json"
           }
         },
         "ja" : {
@@ -31746,7 +31746,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : ", não foi possível ler o arquivo de registro dele"
+            "value" : ", não foi possível ler o arquivo manifest.json"
           }
         }
       }
@@ -70401,7 +70401,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Daté dans le futur"
+            "value" : "Datée dans le futur"
           }
         },
         "it" : {
@@ -94965,25 +94965,25 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die zugehörige Protokolldatei konnte nicht gelesen werden"
+            "value" : "Nicht lesbar: manifest.json"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo leer su archivo de registro"
+            "value" : "Ilegible: manifest.json"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Son fichier d’enregistrement n’a pas pu être lu"
+            "value" : "Illisible : manifest.json"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere il relativo file di registro"
+            "value" : "Illeggibile: manifest.json"
           }
         },
         "ja" : {
@@ -94995,7 +94995,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler o arquivo de registro dele"
+            "value" : "Ilegível: manifest.json"
           }
         }
       }
@@ -151267,7 +151267,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le esecuzioni pianificate possono ancora essere avviate da quella copia. Rimuovila con “Sposta nel Cestino” per trasferirle a questa app."
+            "value" : "Le esecuzioni pianificate possono ancora essere avviate da quella copia. Rimuoverla con “Sposta nel Cestino” per trasferirle a questa app."
           }
         },
         "ja" : {
