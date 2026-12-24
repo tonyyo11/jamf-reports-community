@@ -82,9 +82,18 @@ final class ResultAnnouncementScanTests: XCTestCase {
         let expected: [(String, String)] = [
             ("SchedulesView.swift", ".announces(lastRunMessage)"),
             ("OutreachView.swift", "announcing: recipients.confirmation"),
-            ("ConfigView.swift", "notice.lines).joined(separator:"),
+            ("OutreachView.swift", "copyToClipboard(text, announcing: announcing)"),
+            ("ConfigView.swift", ".announces(([notice.title] + notice.lines).joined(separator:"),
             ("CollectingLine.swift", ".onChange(of: status.changeKey)"),
-            ("CollectingLine.swift", "Announcement(status.announcement)"),
+            ("CollectingLine.swift", "Announcement(status.announcement).post()"),
+            ("ReauthenticateSheet.swift", ".announces(Self.savedButFailed("),
+            ("ReauthenticateSheet.swift", "saved: savedThisAttempt,"),
+            ("ReauthenticateSheet.swift", "savedThisAttempt = false\n        if isSchool"),
+            ("ReauthenticateSheet.swift", "savedThisAttempt = true"),
+            ("ReauthenticateSheet.swift", "announcement: saidByPill ? nil : error"),
+            ("ReauthenticateSheet.swift", "announced: !saidByPill"),
+            ("ConnectionCheckBanner.swift",
+             "announcement: announced ? verdict.message(tenantLevel: tenantLevel) : nil"),
             ("DeviceListView.swift", "announcement: index == 0 ? lines.joined"),
             ("FleetView+Mobile.swift", "announcement: index == 0 ? counts.unreadable.joined"),
             ("PatchView.swift",
@@ -115,12 +124,33 @@ final class ResultAnnouncementScanTests: XCTestCase {
         }
     }
 
+    /// Calls outside a result line that a test of the callee alone would not miss.
+    func testTheViewsAndActionsCallWhatTheTestsCheck() throws {
+        let app = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        for (file, needle) in [
+            ("App/ContentView.swift", "await store.expireToast(toast)"),
+            ("Services/SystemActions.swift", "Announcement(announcing).post()"),
+            ("Views/SecureSecretField.swift",
+             "context.coordinator.sync(holdsSecret: holdsSecret, field: nsView)"),
+        ] {
+            let text = try String(contentsOf: app.appendingPathComponent(file), encoding: .utf8)
+            XCTAssertTrue(text.contains(needle), "\(file): \(needle)")
+        }
+    }
+
     func testSavedButFailedSaysBothInOneAnnouncement() {
+        func said(saved: Bool, checking: Bool, _ details: [String?]) -> String? {
+            ReauthenticateSheet.savedButFailed(saved: saved, checking: checking, details: details)
+        }
         XCTAssertEqual(
-            ReauthenticateSheet.savedButFailed(["Token rejected", nil]),
+            said(saved: true, checking: false, ["Token rejected", nil]),
             "SAVED — VALIDATION FAILED, RETRY. Token rejected")
         XCTAssertEqual(
-            ReauthenticateSheet.savedButFailed([nil, nil]), "SAVED — VALIDATION FAILED, RETRY")
+            said(saved: true, checking: false, [nil, nil]), "SAVED — VALIDATION FAILED, RETRY")
+        XCTAssertNil(said(saved: false, checking: false, ["jamf-cli exited 1."]))
+        XCTAssertNil(said(saved: true, checking: true, []))
     }
 
     private static func sources() throws -> [(file: String, text: String)] {

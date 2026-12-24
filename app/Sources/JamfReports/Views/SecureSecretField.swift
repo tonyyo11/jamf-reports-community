@@ -104,10 +104,11 @@ struct SecureSecretField: View {
             self.onTextChange = onTextChange
         }
 
-        /// An empty field takes the caller's word for what it holds, so a rebuilt field
-        /// knows of earlier bytes and a wipe is forgotten.
+        /// A wipe is forgotten whatever the field shows. Only an empty field takes the caller's
+        /// word that bytes are held, so a rebuilt one knows of them and typed text is not
+        /// mistaken for them.
         func sync(holdsSecret: Bool, field: NSSecureTextField) {
-            if field.stringValue.isEmpty { handedOver = holdsSecret }
+            if !holdsSecret || field.stringValue.isEmpty { handedOver = holdsSecret }
         }
 
         /// Called when the user presses Return (field's target-action).

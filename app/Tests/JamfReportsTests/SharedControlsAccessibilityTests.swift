@@ -105,6 +105,51 @@ final class SharedControlsAccessibilityTests: XCTestCase {
         XCTAssertEqual(reported.last, true, "held: \(reported)")
     }
 
+    /// The caller says a secret is held while one is being typed; deleting it leaves none.
+    func testTextStillInTheFieldIsNotTakenForASecretHandedOver() {
+        var reported: [Bool] = []
+        let coordinator = SecureSecretField.Coordinator(
+            onFinalize: { _ in }, onTextChange: { reported.append($0) })
+        let field = NSSecureTextField()
+        typed(["x"], into: field, of: coordinator)
+
+        coordinator.sync(holdsSecret: true, field: field)
+        typed([""], into: field, of: coordinator)
+
+        XCTAssertEqual(reported.last, false, "\(reported)")
+    }
+
+    /// Typed while the save was still running: the wipe that ends it leaves no secret behind.
+    func testAWipeWhileAReplacementIsTypedIsNotUndoneByDeletingIt() {
+        var reported: [Bool] = []
+        let coordinator = SecureSecretField.Coordinator(
+            onFinalize: { _ in }, onTextChange: { reported.append($0) })
+        let field = NSSecureTextField()
+        typed(["first"], into: field, of: coordinator)
+        coordinator.controlTextDidEndEditing(
+            Notification(name: NSControl.textDidEndEditingNotification, object: field))
+        typed(["x"], into: field, of: coordinator)
+
+        coordinator.sync(holdsSecret: false, field: field)
+        typed([""], into: field, of: coordinator)
+
+        XCTAssertEqual(reported.last, false, "\(reported)")
+    }
+
+    /// A password manager sets the value with no keystroke.
+    func testASecretFilledWithoutAKeystrokeIsReportedAsHeld() {
+        var reported: [Bool] = []
+        let coordinator = SecureSecretField.Coordinator(
+            onFinalize: { _ in }, onTextChange: { reported.append($0) })
+        let field = NSSecureTextField()
+        field.stringValue = "filled"
+
+        coordinator.controlTextDidEndEditing(
+            Notification(name: NSControl.textDidEndEditingNotification, object: field))
+
+        XCTAssertEqual(reported, [true])
+    }
+
     func testAStaleChipSaysSoAndOpensItsDetail() async throws {
         let row = FreshnessChipRow(
             sourceDates: ["computers": Date(timeIntervalSinceNow: -40 * 86_400)])

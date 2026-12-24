@@ -46,6 +46,11 @@ final class CollectingStatusTests: XCTestCase {
         XCTAssertEqual(first?.changeKey, later?.changeKey)
         XCTAssertNotEqual(first?.changeKey, status(.diskFull, at: now)?.changeKey)
         XCTAssertNotEqual(first?.changeKey, build { $0.issues = [] }?.changeKey)
+        let other = build {
+            $0.issues = [self.issue(
+                .failing, name: "Weekly report", last: self.hoursAgo(2), cause: .timedOut)]
+        }
+        XCTAssertNotEqual(first?.changeKey, other?.changeKey, "another schedule is at fault")
     }
 
     func testAFaultBehindAnotherLeadIsAnnouncedWithIt() {
