@@ -3628,7 +3628,10 @@ struct ReportEngine: Sendable {
         let rest = message.dropFirst(lead.count)
         let names: [Substring]
         if let end = rest.range(of: ". ") {
-            names = rest[..<end.lowerBound].split(separator: ",")
+            // A list cut before the last sentence ends in part of a name, which is not one.
+            let list = rest[..<end.lowerBound]
+            let parts = list.split(separator: ",")
+            names = list.hasSuffix("…") ? Array(parts.dropLast()) : parts
         } else {
             names = Array(rest.split(separator: ",").dropLast())
         }

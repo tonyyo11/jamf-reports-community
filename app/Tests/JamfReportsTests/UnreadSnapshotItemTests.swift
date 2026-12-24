@@ -533,6 +533,16 @@ final class UnreadSnapshotItemTests: XCTestCase {
         XCTAssertNil(message(), "\(message() ?? "")")
     }
 
+    /// A list cut before the last sentence ends in part of a name too: 2.12.0 keeps no `kinds`,
+    /// so an item it writes back has only that message.
+    func testANameCutBeforeTheLastSentenceIsNotListed() async throws {
+        try plantItem(
+            "Not read, so left out of reports: computers, groups, kind-with-a…. "
+                + "See the run log for why.")
+        await runReading(["computers", "groups"])
+        XCTAssertNil(message(), "\(message() ?? "")")
+    }
+
     private func storedKinds() -> [String]? {
         AttentionLog.openItems(profile: profile).first { $0.code == .snapshotNotRead }?.kinds
     }
@@ -558,7 +568,8 @@ final class UnreadSnapshotItemTests: XCTestCase {
         }
         XCTAssertFalse(message()?.contains(kinds[6]) == true, "the message is cut before it")
         XCTAssertEqual(
-            message()?.hasSuffix("…. See the run log for why."), true, message() ?? "no item")
+            message()?.hasSuffix("…. Collect again, or check the files in the data folder."), true,
+            message() ?? "no item")
         await runReading([kinds[0]])
         XCTAssertEqual(storedKinds(), Array(kinds.dropFirst()))
         await runReading(Array(kinds[1...5]))
