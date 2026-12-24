@@ -22,8 +22,8 @@ final class SchoolOverviewUnreadTests: XCTestCase {
         }
         let store = WorkspaceStore(demoMode: false, tickerRegistrar: StubTickerRegistrar())
         store.profile = fixture.profile
-        return try await screenText(
-            SchoolOverviewView().environment(store), showing: expected)
+        return try await AccessibilityTree.text(
+            of: SchoolOverviewView().environment(store), showing: expected)
     }
 
     private func saysUnread(_ title: String, _ text: [String]) -> Bool {
