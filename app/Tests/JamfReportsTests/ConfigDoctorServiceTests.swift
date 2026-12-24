@@ -1075,11 +1075,41 @@ final class ConfigDoctorServiceTests: XCTestCase {
                         || $0.hasPrefix("compliance.baseline.")
                 }
             }
+            // Two older whole days, so the coverage comparison has a pair without today's file.
+            try FileManager.default.createDirectory(
+                at: workspace.appendingPathComponent("jamf-cli-data/ea-results"),
+                withIntermediateDirectories: true)
+            for day in ["18", "19"] {
+                try Data("[\(row)]".utf8).write(to: workspace.appendingPathComponent(
+                    "jamf-cli-data/ea-results/ea-results_202612\(day)T080000.json"))
+            }
+            func driftRows() -> [String] {
+                ConfigDoctorService.run(profile: profile).rows.map(\.id)
+                    .filter { $0.hasPrefix("accuracy.coverage_drift") }
+            }
             try save("ea-results", "[\(row)]")
             XCTAssertEqual(
                 eaRows(), ["custom_ea.Falcon.ea_results", "compliance.baseline.Compliance"])
+            XCTAssertEqual(driftRows(), ["accuracy.coverage_drift.ok"], "the control")
             try save("ea-results", "[\(row),{\"dev")
             XCTAssertEqual(eaRows(), ["ea_results.unread"])
+            XCTAssertEqual(driftRows(), [], "no coverage claim beside the unread row")
+        }
+    }
+
+    /// Custom EAs alone are enough for the row; with neither there was nothing to check.
+    func testTheUnreadResultsRowNeedsSomethingThatReadsTheFile() throws {
+        let eas = "custom_eas:\n  - name: Falcon\n    column: Falcon State\n    type: text\n"
+        for (yaml, expected) in [(eas, ["ea_results.unread"]), ("thresholds: {}\n", [])] {
+            try withWorkspace(yaml) { profile, workspace in
+                let folder = workspace.appendingPathComponent("jamf-cli-data/ea-results")
+                try FileManager.default.createDirectory(
+                    at: folder, withIntermediateDirectories: true)
+                try Data(#"[{"device":"mac-1","ea_name":"Falcon State"},{"dev"#.utf8).write(
+                    to: folder.appendingPathComponent("ea-results_20261220T080000.json"))
+                let ids = ConfigDoctorService.run(profile: profile).rows.map(\.id)
+                XCTAssertEqual(ids.filter { $0 == "ea_results.unread" }, expected, yaml)
+            }
         }
     }
 

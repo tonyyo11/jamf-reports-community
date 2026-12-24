@@ -149,7 +149,9 @@ enum ConfigDoctorService {
                 })
             rows += valueRows(profile: profile, config: config, workspaceRoot: workspaceRoot)
             if includeProbes {
+                // The comparison passes over an unread newest file and answers for older days.
                 rows += accuracyRows(config: config, profile: profile)
+                    .filter { !(eaUnread && $0.id.hasPrefix("accuracy.coverage_drift")) }
                 rows += dataFolderSizeRows(
                     dataDir: try? WorkspacePaths.dataDir(for: profile),
                     retentionEnabled: config.retention?.enabled ?? false)

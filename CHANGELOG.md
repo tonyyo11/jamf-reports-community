@@ -1037,7 +1037,7 @@ versions in this repository map to git tags.
 - A later run on the same day no longer replaces that day's Security Score with one worked out without a source it could not read whole.
 - A later run on the same day no longer replaces that day's Security Score with one that leaves out a factor it could not measure.
 - A report run no longer reports, in its log or as a Needs attention item, a file that a screen read while it ran.
-- Config Doctor no longer says that a custom EA has no collected values, or drops the baseline checks, when the newest extension-attribute results file could not be read; one row says so.
+- Config Doctor no longer says that a custom EA has no collected values, or drops the baseline checks, when the newest extension-attribute results file could not be read; one row says so, and "EA coverage stable" is not shown beside it.
 - The HTML report's Trends heading no longer calls an older day the latest when the newest daily summary could not be read.
 
 ## [2.12.0] - 2026-11-23
