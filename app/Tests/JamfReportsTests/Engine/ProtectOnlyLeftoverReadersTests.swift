@@ -130,6 +130,29 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         XCTAssertFalse(html.contains("Security policy in effect"))
     }
 
+    /// The report's pick found nothing and a snapshot arrived before the read: it is left alone,
+    /// since no date or source row would name it.
+    func testASnapshotThatArrivesBetweenThePickAndTheReadIsNotRead() throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        let report = HtmlReport(
+            config: try ConfigLoader.loadFromString(protectOnly), dataDir: dataDir,
+            workspace: try WorkspaceID(validating: ws))
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        try put(openAlert, "protect-alerts_20200101T000000.json", kind: "protect-alerts",
+                in: dataDir)
+        try put(#"[{"hostName":"mac-1"}]"#, "protect-computers_20200101T000000.json",
+                kind: "protect-computers", in: dataDir)
+        if case .notCollected = report.loadProtectAgents(reading: nil) {} else {
+            XCTFail("the agents reader picked again")
+        }
+        if case .notCollected = report.readProtectAlerts(dataDir: dataDir, reading: nil) {} else {
+            XCTFail("the alerts reader picked again")
+        }
+        XCTAssertEqual(report.detailBlock(.protectAlerts, inputs: inputs).omission,
+                       "no protect-alerts snapshot collected")
+        XCTAssertEqual(report.protectSources(inputs).map(\.kind), [])
+    }
+
     /// Another Mac's files arrive after this report read the older ones.
     func testANewerProtectFileNeitherDatesNorReplacesTheOneRead() throws {
         let (_, _, dataDir) = try makeWorkspace()
@@ -156,7 +179,8 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         XCTAssertTrue(table.contains("mac-1"), table)
         XCTAssertFalse(table.contains("mac-2"), "the table is of the file the date names")
         let alerts = report.loadProtectJSON(
-            kind: "protect-alerts", dataDir: dataDir, reading: inputs.protectAlertsFile)
+            kind: "protect-alerts", dataDir: dataDir,
+            reading: try XCTUnwrap(inputs.protectAlertsFile))
         XCTAssertEqual(alerts?.compactMap { $0["computer"] as? String }, ["mac-1"])
         let agents = report.loadProtectAgents(reading: inputs.protectAgentsFile)
         XCTAssertEqual(agents.health?.macs.count, 1, "the older file has one Mac, the newer two")

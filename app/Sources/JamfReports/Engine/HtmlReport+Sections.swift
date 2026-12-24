@@ -700,7 +700,8 @@ extension HtmlReport {
             return .omitted("not configured: protect.enabled is off in config.yaml")
         }
         let alerts: [[String: Any]]
-        switch read ?? readProtectAlerts(dataDir: dir) {
+        switch read ?? readProtectAlerts(dataDir: dir,
+                                         reading: newestProtectAlerts(dataDir: dir)) {
         case .notCollected: return .omitted("no protect-alerts snapshot collected")
         case .unreadable: return .omitted("the newest protect-alerts file could not be read")
         case .rows(let rows): alerts = rows
@@ -888,30 +889,27 @@ extension HtmlReport {
 
     // MARK: - Protect helpers
 
-    /// No alerts file at all, as against one that is there and was refused or cannot be parsed.
-    func protectAlertsNeverCollected(dataDir: URL) -> Bool {
-        CoreDashboard.newestSnapshot(names: ["protect-alerts"], dataDir: dataDir) == nil
-            && BoundedFile.refusalSentence(forAnyOf: ["protect-alerts"]) == nil
+    /// The newest `protect-alerts` file, for `readProtectAlerts`.
+    func newestProtectAlerts(dataDir: URL) -> URL? {
+        CoreDashboard.newestSnapshot(names: ["protect-alerts"], dataDir: dataDir)
     }
 
-    /// The newest `protect-alerts` file, read once.
-    func readProtectAlerts(dataDir: URL, reading picked: URL? = nil) -> ProtectAlertsRead {
-        if protectAlertsNeverCollected(dataDir: dataDir) { return .notCollected }
+    /// The caller's pick, read once; nil means it found none, and it is not picked again.
+    func readProtectAlerts(dataDir: URL, reading picked: URL?) -> ProtectAlertsRead {
+        guard let picked else {
+            // No file at all, as against a folder or file that was refused.
+            return BoundedFile.refusalSentence(forAnyOf: ["protect-alerts"]) == nil
+                ? .notCollected : .unreadable
+        }
         return loadProtectJSON(kind: "protect-alerts", dataDir: dataDir, reading: picked)
             .map(ProtectAlertsRead.rows) ?? .unreadable
     }
 
-    /// Load JSON for a Protect kind (e.g. `protect-alerts`) from `dataDir`.
-    /// The shared picker's pick, parameterized for test callers. Empty when there is no
-    /// snapshot; nil when the newest file is there but cannot be read or parsed, and when its
-    /// kind folder is a link, a plain file or cannot be listed (the picker records that).
+    /// Load JSON for a Protect kind (e.g. `protect-alerts`) from the file `newest`, which the
+    /// caller picked. Nil when it cannot be read or parsed.
     func loadProtectJSON(
-        kind: String, dataDir: URL, reading picked: URL? = nil
+        kind: String, dataDir: URL, reading newest: URL
     ) -> [[String: Any]]? {
-        guard let newest = picked
-                ?? CoreDashboard.newestSnapshot(names: [kind], dataDir: dataDir) else {
-            return BoundedFile.refusalSentence(forAnyOf: [kind]) == nil ? [] : nil
-        }
         guard let data = BoundedFile.readNewestSnapshotLogged(
             newest, kind: [kind], inside: dataDir) else { return nil }
         guard let result = (try? JSONSerialization.jsonObject(

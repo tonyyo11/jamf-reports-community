@@ -842,8 +842,7 @@ extension HtmlReport {
         let alerts = sections.contains(.protectAlerts) || sections.contains(.needsAttention)
         if alerts {
             // The rows come from the file the date names, read once.
-            inputs.protectAlertsFile = CoreDashboard.newestSnapshot(
-                names: ["protect-alerts"], dataDir: dir)
+            inputs.protectAlertsFile = newestProtectAlerts(dataDir: dir)
             let read = readProtectAlerts(dataDir: dir, reading: inputs.protectAlertsFile)
             inputs.protectAlertsRead = read
             switch read {
@@ -874,12 +873,18 @@ extension HtmlReport {
         return sources
     }
 
-    /// The newest `protect-computers` file through this report's picker (`picked` when the caller
-    /// has it already), measured once; the Protect agents section and the attention sentences
-    /// both read it.
-    func loadProtectAgents(reading picked: URL? = nil) -> ProtectAgentsInput {
+    /// The newest `protect-computers` file through this report's picker, measured once; the
+    /// Protect agents section and the attention sentences both read it.
+    func loadProtectAgents() -> ProtectAgentsInput {
+        loadProtectAgents(
+            reading: protectDir == nil ? nil : newestSnapshotURL(kind: "protect-computers"))
+    }
+
+    /// `picked` is the caller's pick, nil when it found none. It is not picked again: a file
+    /// that arrived since would be read with no date to name it.
+    func loadProtectAgents(reading picked: URL?) -> ProtectAgentsInput {
         guard let dir = protectDir else { return .notConfigured }
-        guard let file = picked ?? newestSnapshotURL(kind: "protect-computers") else {
+        guard let file = picked else {
             return BoundedFile.refusalSentence(forAnyOf: ["protect-computers"]) == nil
                 ? .notCollected : .unreadable
         }
