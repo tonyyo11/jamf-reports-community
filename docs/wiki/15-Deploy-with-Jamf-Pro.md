@@ -232,6 +232,12 @@ if [[ -d $app && ! -L $app ]]; then echo "<result>old copy</result>"
 else echo "<result>none</result>"; fi
 ```
 
+The link stays on a Mac where another account has used the app (its home holds a `Jamf-Reports`
+folder), where a home folder cannot be looked into, or where a configuration profile sets the
+workspace folder and there is a second account. An account left over from someone who has gone
+counts too. Once everyone on that Mac has opened `Junco.app`, an administrator may remove the link.
+It also stays where scheduled runs were never set up, which does no harm.
+
 **Removing the old copy stops scheduled runs unless a link is left at the old name.** The script
 below leaves one, and scheduled runs then go on from `Junco.app`, before and after a restart, with
 nobody opening it. Without the link they do not start again until each person opens `Junco.app`

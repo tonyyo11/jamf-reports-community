@@ -63,7 +63,7 @@ enum RenameUpgrade {
     /// The stored path is per account, so a second person on the Mac is handled when they open
     /// the app, after the link is gone too.
     static func moveTickerRecord(
-        running: URL, launchedFrom: String, oldApp: URL = oldApp,
+        running: URL, launchedFrom: String, oldApp: URL = oldApp, homes: URL = homesFolder,
         registrar: any TickerRegistrar = SMAppServiceRegistrar(),
         defaults: UserDefaults = AppSupport.defaults,
         lock: TickLock = TickLock(url: TickLock.defaultURL)
@@ -96,11 +96,43 @@ enum RenameUpgrade {
             if let linkDate { defaults.set(linkDate, forKey: recordLinkKey) }
         }
         // Read again: the registration above can take as long as the Login Items limit.
-        if linkIsOurs, (try? FileManager.default.destinationOfSymbolicLink(atPath: old)) == link,
-           unlink(old) != 0 {
-            // A standard account: the link stays and scheduled runs go on through it.
-            let code = errno
-            AppLogger.schedule.notice("the link at the old app name stays: errno \(code)")
+        if linkIsOurs, (try? FileManager.default.destinationOfSymbolicLink(atPath: old)) == link {
+            if otherAccountsMayUseTheApp(homes: homes) {
+                AppLogger.schedule.notice("the link at the old app name stays for other accounts")
+            } else if unlink(old) != 0 {
+                // A standard account: the link stays and scheduled runs go on through it.
+                let code = errno
+                AppLogger.schedule.notice("the link at the old app name stays: errno \(code)")
+            }
+        }
+    }
+
+    /// Where the accounts' home folders are.
+    static let homesFolder = URL(fileURLWithPath: "/Users", isDirectory: true)
+
+    /// Whether another account on this Mac may still start its runs by the old name: removing
+    /// the link stops them until that account opens the app, and after a restart the link does
+    /// not bring them back. Its home holds the app's folder, or cannot be looked into, or a
+    /// configuration profile puts every account's folder elsewhere.
+    static func otherAccountsMayUseTheApp(
+        homes: URL = homesFolder, ownHome: URL = FileManager.default.homeDirectoryForCurrentUser,
+        rootIsManaged: Bool = ManagedPreference.isForced(WorkspaceRootStore.defaultsKey)
+    ) -> Bool {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: homes.path)
+        else { return true }
+        let own = identity(ownHome)
+        let folder = WorkspaceRootStore.defaultRoot.lastPathComponent
+        return names.contains { name in
+            guard !name.hasPrefix("."), name != "Shared", name != "Guest" else { return false }
+            let home = homes.appendingPathComponent(name)
+            var entry = stat()
+            // Followed: a home may be a link to another volume, which may not be mounted.
+            guard stat(home.path, &entry) == 0 else { return true }
+            guard entry.st_mode & S_IFMT == S_IFDIR, identity(home) != own else { return false }
+            if rootIsManaged || lstat(home.appendingPathComponent(folder).path, &entry) == 0 {
+                return true
+            }
+            return errno != ENOENT
         }
     }
 

@@ -18,6 +18,16 @@ final class RenameUpgradeTests: XCTestCase {
         try makeApp(new)
         defaults = try XCTUnwrap(InMemoryDefaults(suiteName: "rename-\(UUID().uuidString)"))
         lock = TickLock(url: apps.appendingPathComponent("tick.lock"))
+        try FileManager.default.createDirectory(at: homes, withIntermediateDirectories: true)
+    }
+
+    /// Stands in for `/Users`, which each test fills.
+    private var homes: URL { apps.appendingPathComponent("Users", isDirectory: true) }
+
+    private func makeHome(_ name: String, usedTheApp: Bool) throws {
+        let folder = usedTheApp ? "\(name)/Jamf-Reports" : name
+        try FileManager.default.createDirectory(
+            at: homes.appendingPathComponent(folder), withIntermediateDirectories: true)
     }
 
     /// The temp folder is reached through the `/var` link, which no copy to be moved may be.
@@ -54,7 +64,7 @@ final class RenameUpgradeTests: XCTestCase {
         RenameUpgrade.moveTickerRecord(
             running: running,
             launchedFrom: (executable ?? running.appendingPathComponent("Contents/MacOS/x")).path,
-            oldApp: old, registrar: registrar, defaults: defaults, lock: lock)
+            oldApp: old, homes: homes, registrar: registrar, defaults: defaults, lock: lock)
     }
 
     private var storedPath: String? { defaults.string(forKey: RenameUpgrade.recordPathKey) }
@@ -70,6 +80,60 @@ final class RenameUpgradeTests: XCTestCase {
 
         move(registrar)
         XCTAssertEqual(registrar.registerCalls, 1, "once per account")
+    }
+
+    /// Another account's runs start by the old name until it opens the app, and it cannot be
+    /// asked: the link stays.
+    func testTheLinkStaysWhileAnotherAccountHasUsedTheApp() throws {
+        try leaveLink()
+        try makeHome("other", usedTheApp: true)
+        let registrar = StubTickerRegistrar(status: .enabled)
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 1, "this account's record still moves")
+        XCTAssertTrue(linkExists)
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 1, "once per account")
+    }
+
+    func testOnlyAnotherAccountThatMayUseTheAppKeepsTheLink() throws {
+        let manager = FileManager.default
+        func answer(managed: Bool = false) -> Bool {
+            RenameUpgrade.otherAccountsMayUseTheApp(
+                homes: homes, ownHome: homes.appendingPathComponent("me"), rootIsManaged: managed)
+        }
+        func link(_ name: String, to target: String) throws {
+            try manager.createSymbolicLink(
+                atPath: homes.appendingPathComponent(name).path, withDestinationPath: target)
+        }
+        for name in ["me", "Shared", "Guest", ".hidden"] { try makeHome(name, usedTheApp: true) }
+        try link("alias", to: "me")
+        try Data().write(to: homes.appendingPathComponent("notes"))
+        XCTAssertFalse(answer(), "this account by either name, the shared folders and a file")
+        XCTAssertFalse(answer(managed: true), "no other account")
+
+        try makeHome("unused", usedTheApp: false)
+        XCTAssertFalse(answer(), "an account that never used the app")
+        XCTAssertTrue(answer(managed: true), "a profile puts every account's folder elsewhere")
+
+        // A home kept somewhere else, and one that is not there to look into.
+        try makeHome("me/elsewhere", usedTheApp: true)
+        try link("moved", to: "me/elsewhere")
+        XCTAssertTrue(answer())
+        try manager.removeItem(at: homes.appendingPathComponent("moved"))
+        try link("away", to: "/nowhere/home")
+        XCTAssertTrue(answer(), "a home that is not mounted")
+        try manager.removeItem(at: homes.appendingPathComponent("away"))
+        XCTAssertFalse(answer())
+
+        try makeHome("closed", usedTheApp: false)
+        let closed = homes.appendingPathComponent("closed").path
+        try manager.setAttributes([.posixPermissions: 0o000], ofItemAtPath: closed)
+        defer { try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: closed) }
+        XCTAssertTrue(answer(), "a home that cannot be looked into")
+        XCTAssertTrue(
+            RenameUpgrade.otherAccountsMayUseTheApp(
+                homes: apps.appendingPathComponent("none"), ownHome: homes, rootIsManaged: false),
+            "no list of homes")
     }
 
     func testASwitchedOffItemIsLeftWithItsLink() throws {
@@ -255,7 +319,7 @@ final class RenameUpgradeTests: XCTestCase {
         RenameUpgrade.moveTickerRecord(
             running: running,
             launchedFrom: running.appendingPathComponent("Contents/MacOS/x").path,
-            oldApp: old, registrar: registrar, defaults: defaults, lock: lock)
+            oldApp: old, homes: homes, registrar: registrar, defaults: defaults, lock: lock)
         XCTAssertEqual(
             try FileManager.default.destinationOfSymbolicLink(atPath: old.path), "/usr/bin")
     }
@@ -710,6 +774,7 @@ final class RenameUpgradeTests: XCTestCase {
         for line in [
             "afterRemoval: @MainActor () async -> Bool = { await registerFromRunningBundle() }",
             "moveTickerRecord(running: running, launchedFrom: launchedFrom)",
+            "oldApp: URL = oldApp, homes: URL = homesFolder,",
             "LoginItemsCall.run { registerAfterRemoval(running: running) } ?? false",
             "guard !startedFromOldName(executable: executable) else {",
             "executable: URL? = Bundle.main.executableURL, "

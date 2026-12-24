@@ -119,7 +119,10 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
    unless tabs had failed. Change a rule that matches on Success. (A run that stood down for
    another Mac reads Partial in Run History, and its card can still say Success.)
 6. A script or policy that names `/Applications/JamfReports.app` needs
-   `/Applications/Junco.app`. The link at the old name does not last.
+   `/Applications/Junco.app`. The link at the old name does not last: opening Junco removes it
+   once scheduled runs have been set up in that account. It stays on a Mac where another account
+   has used the app, or where the app cannot tell, until an administrator removes it, which is
+   safe once everyone on that Mac has opened Junco.
 
 ### The app no longer runs as root
 
