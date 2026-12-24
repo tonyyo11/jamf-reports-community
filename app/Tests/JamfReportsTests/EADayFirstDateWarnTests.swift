@@ -72,8 +72,10 @@ final class EADayFirstDateWarnTests: XCTestCase {
     func testTheFieldNameIsCleanedAndOnlyDateFieldsAreRead() throws {
         let hostile = try load(["13/02/2026"], eaName: "Cert\n[partial] x")
         XCTAssertEqual(hostile.count, 1)
-        XCTAssertFalse(hostile[0].contains("\n"), "an EA name cannot start a second log line")
-        XCTAssertFalse(hostile[0].contains("error:"))
+        // An index on an empty list ends the whole test process, not this test.
+        let warn = try XCTUnwrap(hostile.first)
+        XCTAssertFalse(warn.contains("\n"), "an EA name cannot start a second log line")
+        XCTAssertFalse(warn.contains("error:"))
         XCTAssertEqual(try load(["13/02/2026"], type: .text).count, 0, "only a date EA is read")
     }
 }
