@@ -602,11 +602,11 @@ final class ProBackupTests: XCTestCase {
             (schedule(.all), true), (schedule(.all, leavingOut: ["me"]), false),
             (schedule(.list(["other", "me"])), true), (schedule(.list(["other"])), false),
             (schedule(.list(["me"]), leavingOut: ["me"]), false),
-            (schedule(.filter("a group")), nil),  // its members are not known here
+            (schedule(.filter("a group")), false),  // its members are not known here
             (schedule(.filter("a group"), leavingOut: ["me"]), false),
-        ] as [(Schedule, Bool?)] {
+        ] as [(Schedule, Bool)] {
             XCTAssertEqual(made.covers("me"), covers, "\(made)")
-            XCTAssertEqual(made.runs(for: "me"), covers == true, "\(made)")
+            XCTAssertEqual(made.runs(for: "me"), covers, "\(made)")
             var off = made
             off.enabled = false
             XCTAssertEqual(off.covers("me"), covers, "turned off: \(made)")

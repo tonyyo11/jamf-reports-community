@@ -275,17 +275,17 @@ struct Schedule: Identifiable, Sendable {
     /// Whether this Mac runs it for `profile`: its own, or an all-profiles or listed one that does
     /// not exclude it. False for one scoped by a group filter, whose members are not known here.
     func runs(for profile: String) -> Bool {
-        enabled && launchAgentLabel != nil && covers(profile) == true
+        enabled && launchAgentLabel != nil && covers(profile)
     }
-    /// Whether its scope holds `profile`, turned on or not; nil for a group filter, whose members
-    /// are not known here.
-    func covers(_ profile: String) -> Bool? {
+    /// Whether its scope is known to hold `profile`, turned on or not. Not for a filter, whose
+    /// members are not known here: this answer can stand for a consent (`ProBackup`).
+    func covers(_ profile: String) -> Bool {
         guard let scope = multiTarget?.scope else { return self.profile == profile }
         if excludedProfiles?.contains(profile) == true { return false }
         switch scope {
         case .all: return true
         case .list(let names): return names.contains(profile)
-        case .filter: return nil
+        case .filter: return false
         }
     }
     var profileDisplayLabel: String { multiTarget?.displayLabel ?? profile }
