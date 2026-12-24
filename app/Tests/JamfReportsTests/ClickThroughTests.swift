@@ -43,9 +43,7 @@ final class ClickThroughTests: XCTestCase {
 
     func testAToastWithAButtonStaysUpLongEnoughToClick() {
         XCTAssertEqual(Toast(message: "m", style: .info).displaySeconds, Toast.displaySeconds)
-        XCTAssertEqual(Toast(message: "m", style: .info, action: .settings).displaySeconds,
-                       Toast.actionDisplaySeconds)
-        XCTAssertGreaterThan(Toast.actionDisplaySeconds, Toast.displaySeconds)
+        XCTAssertNil(Toast(message: "m", style: .info, action: .settings).displaySeconds)
     }
 
     /// An actionable tile takes the same room as an inert one, alone and in a grid row.

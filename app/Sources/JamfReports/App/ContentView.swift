@@ -191,7 +191,6 @@ struct ContentView: View {
                 if let refusal = AddSheetPlan.addRefusal(
                     onboardingRunHasWork: workspace.onboardingRunHasWork) {
                     workspace.toast = Toast(message: refusal, style: .info)
-                    AccessibilityNotification.Announcement(refusal).post()
                     return
                 }
                 addRequest = AddSheetRequest(product: (note.userInfo?["product"] as? String)
@@ -317,6 +316,7 @@ struct ContentView: View {
             .disabled(isRefreshingAll || workspace.demoMode)
             .help("Refresh all data now")
             .accessibilityLabel("Refresh all data")
+            .accessibilityValue(isRefreshingAll ? L("Refreshing…") : "")
         }
     }
 
@@ -414,6 +414,8 @@ struct ContentView: View {
             Image(systemName: toastIcon(toast.style))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(toastColor(toast.style))
+                .accessibilityHidden(toast.severityWord == nil)
+                .accessibilityLabel(toast.severityWord ?? "")
 
             Text(toast.message)
                 .font(.body.weight(.medium))
@@ -435,6 +437,7 @@ struct ContentView: View {
                     .foregroundStyle(Theme.Colors.fgMuted)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -448,7 +451,9 @@ struct ContentView: View {
         // One timer per toast: onAppear ran once, when the first toast appeared, so a toast
         // that replaced another while it was up never cleared and sat over the page.
         .task(id: toast.id) {
-            try? await Task.sleep(for: .seconds(toast.displaySeconds))
+            AccessibilityNotification.Announcement(toast.spoken).post()
+            guard let seconds = toast.displaySeconds else { return }
+            try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             workspace.dismissToast(ifShowing: toast.id)
         }
@@ -458,7 +463,8 @@ struct ContentView: View {
         switch style {
         case .info:    "info.circle.fill"
         case .success: "checkmark.circle.fill"
-        case .warning, .danger: "exclamationmark.triangle.fill"
+        case .warning: "exclamationmark.triangle.fill"
+        case .danger:  "xmark.octagon.fill"
         }
     }
 
