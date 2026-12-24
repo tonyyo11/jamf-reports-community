@@ -83,6 +83,14 @@ final class EASheetsTests: XCTestCase {
         XCTAssertEqual(try row(grid, "Unknown/Blank")[1], "1")
     }
 
+    func testBooleanTabMatchesBothTurkishFormsOfI() throws {
+        try results([("A", "Disk", "Açık"), ("B", "Disk", "AÇIK"), ("C", "Disk", "kapalı")])
+        let (wb, _) = try write([
+            CustomEAConfig(name: "Disk", column: "Disk", type: .boolean, trueValue: "açık"),
+        ])
+        XCTAssertEqual(try row(try grid(wb, "Disk"), "açık (pass)")[1], "2")
+    }
+
     /// A blank is no value: the share is of the Macs that reported one, and with none there
     /// is no share at all.
     func testBooleanPercentLeavesBlanksOutOfTheShare() throws {

@@ -50,12 +50,12 @@ struct EASheetWriter: Sendable {
         ws.setColumnWidth(0, 0, 24)
         ws.setColumnWidth(1, 1, 12)
 
-        let trueValue = ea.trueValue?.lowercased() ?? "true"
+        let trueValue = (ea.trueValue ?? "true").foldingDotlessI.lowercased()
         var trueCount = 0, falseCount = 0, unknownCount = 0
         for entry in entries {
             let val = entry.value.trimmingCharacters(in: .whitespaces)
             if val.isEmpty { unknownCount += 1 }
-            else if val.lowercased() == trueValue { trueCount += 1 }
+            else if val.foldingDotlessI.lowercased() == trueValue { trueCount += 1 }
             else { falseCount += 1 }
         }
         // A blank is no value: the share is of the Macs that reported one.
