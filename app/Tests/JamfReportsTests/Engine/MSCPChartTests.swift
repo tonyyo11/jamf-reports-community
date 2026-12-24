@@ -621,6 +621,34 @@ final class MSCPChartTests: XCTestCase {
             "An mSCP donut PNG must appear in pngDir on first-run (ea-results present, no summaries)")
     }
 
+    /// The first baseline has no data, so every chart drawn is the second's: its titles carry
+    /// the number the screens give it.
+    func testChartTitlesNumberABaselineThatReadsLikeAnEarlierOne() throws {
+        let tmp = try tempDir()
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        try writeEAResults(to: tmp, eaColumn: "EA - Failures", passCount: 2)
+        let stem = String(repeating: "CIS Level 1 ", count: 6)
+        var cfg = ReportConfig()
+        cfg.compliance = ComplianceConfig(
+            enabled: true, failuresCountColumn: nil, failuresListColumn: nil,
+            baselineLabel: nil, framework: nil,
+            baselines: [makeBaseline(name: stem + "Alpha", col: "Absent"),
+                        makeBaseline(name: stem + "Beta")])
+        var charts = ChartsConfig()
+        charts.enabled = true
+        cfg.charts = charts
+        let workbook = Workbook()
+
+        ReportEngine(config: cfg, dataDir: tmp).renderChartSheet(
+            workbook: workbook, summariesDir: tmp.appendingPathComponent("none"),
+            pngOutputDir: nil, profile: "test")
+
+        let titles = workbook.worksheets.flatMap(\.imageEmbeds).map(\.description)
+            .filter { $0.contains("CIS Level 1") }
+        XCTAssertFalse(titles.isEmpty)
+        XCTAssertTrue(titles.allSatisfy { $0.contains(" (2)") }, "\(titles)")
+    }
+
     // MARK: - renderChartSheet: no baselines skips mSCP charts
 
     func testRenderChartSheetSkipsMSCPWhenNoBaselinesConfigured() throws {

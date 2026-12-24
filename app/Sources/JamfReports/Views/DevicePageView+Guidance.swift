@@ -49,6 +49,7 @@ extension DevicePageView {
     @ViewBuilder private func riskFactors(_ risk: DeviceRisk) -> some View {
         if !risk.triggered.isEmpty {
             let agentName = workspace.edrAgentName
+            let agentNames = workspace.configState.securityAgents.map(\.name)
             HStack {
                 SectionHeader(title: L("Priority Risk"), style: .body)
                 Spacer()
@@ -56,8 +57,10 @@ extension DevicePageView {
                      tone: DeviceCell.riskTone(for: risk.level))
             }
             ForEach(risk.triggered, id: \.factor) { entry in
-                let label = entry.factor.displayLabel(agentName: agentName)
-                let remedy = entry.factor.remediation(agentName: agentName)
+                let label = entry.factor.displayLabel(
+                    agentName: agentName, agentNames: agentNames)
+                let remedy = entry.factor.remediation(
+                    agentName: agentName, agentNames: agentNames)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(label).font(.footnote.weight(.semibold))
