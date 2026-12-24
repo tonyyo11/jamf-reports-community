@@ -1289,9 +1289,10 @@ struct ReportEngine: Sendable {
         let shareFleet = shares.fleet
         let shareTotal = shares.total
         let shareOn = shares.onCounts
-        // A run with no `security` counts has no basis of its own: the day's stands, so its
-        // shares are carried, and the `computers` factors below are counted as they were.
-        scopeRun.securityWholeFleet = securityOnCounts.isEmpty
+        // A run with no `security` share of its own has no basis of its own: the day's stands,
+        // so its shares are carried, and the `computers` factors below are counted as they were.
+        // With no counts the FileVault percentage is still a share this run measured.
+        scopeRun.securityWholeFleet = securityOnCounts.isEmpty && fileVaultPct == nil
             ? dayWholeFleet ?? shares.wholeFleet : shares.wholeFleet
         if shares.recounted {
             sipCount = shareOn[.sip]

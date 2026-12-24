@@ -301,6 +301,22 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         XCTAssertEqual(rewritten.fleetScope?.securityWholeFleet, false)
     }
 
+    /// A summary section with a FileVault percentage and no counts is a whole-fleet share this
+    /// run measured, so the day is not left under the earlier run's scoped marker.
+    func testARewriteThatReadsOnlyAFileVaultPercentageIsMarkedWholeFleet() throws {
+        try fixture.install()
+        XCTAssertEqual(
+            try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+                .fleetScope?.securityWholeFleet, false, "set up: a scoped day")
+        try fixture.write("security", rows: [[
+            "section": "summary",
+            "data": ["total_devices": 30, "filevault_encrypted_pct": "90%"],
+        ]])
+        let rewritten = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        XCTAssertEqual(rewritten.fileVaultPct, 90, "set up: the percentage was read")
+        XCTAssertEqual(rewritten.fleetScope?.securityWholeFleet, true)
+    }
+
     /// A factor the later run cannot measure holds the day's score only where the two days
     /// count the same Macs: a score that was replaced is not reported as kept.
     func testAScoreReplacedByARecountIsNotReportedAsKept() throws {
