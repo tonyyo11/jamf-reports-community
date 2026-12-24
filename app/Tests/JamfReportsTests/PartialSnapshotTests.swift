@@ -212,8 +212,10 @@ final class PartialSnapshotTests: XCTestCase {
         let morning = try narrow.run()
 
         try save("security", narrow.security(encrypted: 2))
-        let newer = try narrow.run(liveKinds: ["security"])
+        let same = Lines()
+        let newer = try narrow.run(liveKinds: ["security"], onLine: { same.add($0) })
         XCTAssertNotEqual(newer.securityScore, morning.securityScore, "same factors")
+        XCTAssertFalse(same.all.contains { $0.contains("earlier score") }, "\(same.all)")
 
         let added = try wide.run(liveKinds: ["security"])
         XCTAssertEqual(added.securityScoreBasis, "filevault=15,sip=10", "a factor added")
@@ -238,7 +240,9 @@ final class PartialSnapshotTests: XCTestCase {
 
         try save("computers", #"[{"id":"1","security":{"secureBoot"#)
         BoundedFile.resetSizeRefusals()
-        let later = try after.run(liveKinds: ["security"])
+        let lines = Lines()
+        let later = try after.run(liveKinds: ["security"], onLine: { lines.add($0) })
+        XCTAssertTrue(lines.all.contains { $0.contains("secure_boot") }, "\(lines.all)")
         XCTAssertEqual(later.securityScore, morning.securityScore)
         XCTAssertEqual(later.securityScoreBasis, "filevault=15,secure_boot=5")
     }

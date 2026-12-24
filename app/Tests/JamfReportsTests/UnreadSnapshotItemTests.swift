@@ -598,7 +598,10 @@ final class UnreadSnapshotItemTests: XCTestCase {
     }
 
     func testStoredNamesThatAreNotKindNamesAreNotListedAgain() async throws {
-        let junk = ["see https://example.test", "", String(repeating: "k", count: 200), "a\nb"]
+        let junk = [
+            "see https://example.test", "a/b", "a:b", "", String(repeating: "k", count: 200),
+            "a\nb",
+        ]
         try plantItem(
             "Not read, so left out of reports: computers.", kinds: junk + ["computers", "groups"])
         await runReading(["computers"])
