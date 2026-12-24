@@ -133,11 +133,13 @@ there. 2.12 exited 0. Choose before you upgrade a Mac that backs up on a schedul
 | Not set, and that Mac has already made a scheduled Jamf Pro backup of the workspace | Backed up for three runs in all, then not | 0, then 7 |
 | Not set, any other Mac | Not backed up | 7 |
 
-Each workspace has three such runs on each Mac. 2.12 already counted them, so a workspace that
-used them on a Mac has none left there. They count scheduled backups and `jamf-reports backup`,
-not **Back up now**. The switch on the Backups screen writes the choice and confirms it on that
-Mac. A `true` that you type into `config.yaml` waits for that Confirm, and the command line cannot
-give it.
+Each workspace has three such runs on each Mac. A run uses one when jamf-cli wrote a file to that
+storage, whether the backup was kept, failed or was stopped. A run that does not start for lack of
+room, or fails without writing a file there, uses none. The log and **Needs attention** say how
+many are left. 2.12 already counted them, so a workspace that used them on a Mac has none left
+there. They count scheduled backups and `jamf-reports backup`, not **Back up now**. The switch on
+the Backups screen writes the choice and confirms it on that Mac. A `true` that you type into
+`config.yaml` waits for that Confirm, and the command line cannot give it.
 
 A script that runs `collect` and then `generate` should let 7 through, and still report it. From
 a Jamf policy, run both as the logged-in user:
@@ -297,7 +299,9 @@ nothing by your own choice is recorded as skipped. A scheduled backup that keeps
 Jamf Pro still waits for your choice is Partial and posts the failure card. With Jamf Pro
 backups turned off on that Mac and only the Protect part waiting, no card is posted: **Needs
 attention** lists it. The app keeps the
-newest 10 scheduled backups; on shared storage it deletes only the ones this Mac made. Backups
+newest 10 scheduled backups that hold files and are not dated in the future; an empty or
+unfinished folder takes none of those places. On shared storage it deletes only the ones this
+Mac made. Backups
 can contain secrets, so protect the folder. With jamf-cli 1.40.0 or later, a Jamf Pro backup also
 holds the action log, with names. A workspace with only Jamf Protect has no backup in this version.
 
@@ -311,22 +315,32 @@ up. A workspace added after that schedule last started, with no backup yet, wait
 run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed. A
 schedule that picks its workspaces with a group filter is not checked.
 
-**One more try.** A scheduled backup that fails because jamf-cli timed out, the login keychain
-was locked or the server could not be reached is tried once more the same day, at least an hour
-later, by the Mac where it failed, if that Mac is on. With a `notify` webhook, the failure card
-is posted at once and says that a second try follows. When the card does not say so, no second
-try is coming and someone has to act. There is none when that hour runs past midnight, and a
-try the Mac misses is not made up the next day. A rejected sign-in or a full disk is not tried
-again. When jamf-cli reports both a rejected sign-in and a network failure, the backup counts as
-a rejected sign-in. A second try that fails the same way posts no second card, so check Run
-History before you count on that day's backup. Run History shows both runs.
+**One more try.** A scheduled backup that fails because jamf-cli timed out, the login keychain was
+locked or the server could not be reached is tried once more the same day, at least an hour later,
+by the Mac where it failed, if that Mac is on. With a `notify` webhook, the failure card of a
+schedule for one workspace says that a second try follows. When that card does not say so, no
+second try is coming and someone has to act. A schedule that covers several workspaces posts each
+card at once, and none mentions a second try, though one may follow: check Run History later that
+day. There is none when that hour runs past midnight, and a try the Mac misses is not made up the
+next day. A rejected sign-in or a full disk is not tried again. When jamf-cli reports both a
+rejected sign-in and a network failure, the backup counts as a rejected sign-in. A second try that
+fails the same way posts no second card, so check Run History before you count on that day's
+backup. Run History shows both runs.
 
 **Disk space.** A Jamf Pro backup does not start when the disk has less free space than the newest
 finished Jamf Pro backup takes, plus 100 MB. It ends as Failed and says how much is free and how
-much is needed. If the free space cannot be read, the backup runs and its log says it was not
-checked. A backup folder dated in the future, from a Mac whose clock was wrong, is not counted and
-not removed. The clean-up of old backups after a backup says so in the log: check that Mac's date
-and move the folder yourself.
+much is needed, and the Jamf Protect part of that run is not made either. If the free space cannot
+be read, the backup runs and its log says it was not checked. A backup folder dated more than a
+day ahead, by its name or by the record inside it, as a Mac with a wrong clock makes, is not
+counted and not removed. The clean-up of old backups after a backup says so in the log: check that
+Mac's date and move the folder yourself.
+
+**Schedules the app cannot read.** A schedule whose time the app cannot read, such as one imported
+from before 2.8 or edited by hand, is now reported as failing. The strip at the top of every
+screen names it. The Overview's collecting line, and the Automation screen with **Manage
+automation** on, say that it will not run on schedule. Delete it and add it again. Such a
+schedule, or one that is switched off, no longer ticks **Set up a schedule** on the Overview. A
+schedule that has not run yet shows no status.
 
 **Command line only.** `collect` creates a workspace that does not exist yet. `schedules add`
 registers the background item, so your schedules get the missed-run checks. A `cron` job or
@@ -439,6 +453,9 @@ recounted.
 
 ## Known limits
 
+- A schedule whose time the app cannot read is not in the overdue webhook card, and `jamf-reports
+  schedules list` does not mark it.
+- When a workspace's log folder cannot be read, its schedules read as never run.
 - Slash dates such as `03/04/2026` are read month-first. When a custom date field holds values
   that look day-first, the run log warns: those dates are dropped, and others can be read as a
   different day.

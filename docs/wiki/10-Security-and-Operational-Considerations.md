@@ -176,7 +176,7 @@ Protect part: turn on **Back up Jamf Pro in this folder** on the Backups screen,
 `backup.pro_on_synced_storage: true`. Each Mac confirms a `true` once (the Backups switch or
 Config Doctor) before it applies there, and turning it off applies at once. Leave the key out
 to be asked: a workspace where this Mac already made scheduled backups keeps backing up for
-three more scheduled runs, with a Needs attention item, then skips Jamf Pro until you choose;
+three more scheduled runs that write files there, with a Needs attention item, then skips Jamf Pro until you choose;
 a new workspace asks before its first backup. Once this Mac has seen a value, deleting it later
 does not restart those runs. A skip logs one `[warn]` line naming the setting and the backup
 folder records it in its manifest (`products.pro.state: skipped`); a run with no Jamf Protect

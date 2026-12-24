@@ -68,7 +68,7 @@ the excluded-profiles list), the Automation screen carries three operational sec
 
 - **Automation Health** — a dead-man switch. It lists any managed or hand-built schedule
   that is **overdue** (should have fired and produced nothing) or **failing** (its last
-  run reported failure), or reports "All scheduled runs on time." If the background item
+  run reported failure, or it cannot run at all), or reports "All scheduled runs on time." If the background item
   itself is turned off, this collapses to one **Background item disabled** issue instead —
   see [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust) for the exact rules.
   The same wording leads the Overview's collecting line, which also says when the next run is
@@ -157,6 +157,8 @@ described above, so the opt-in webhook is configurable here too, without switchi
 managed mode.
 
 ![The per-schedule builder (unmanaged mode)](images/schedules.png)
+
+A schedule that has not run yet shows a dash and no status.
 
 Each schedule has:
 
