@@ -213,8 +213,29 @@ Each person's workspaces, history and credentials are kept across updates.
 that has 3.0 is not refused. It brings the old app back beside `Junco.app`, the package receipt
 then says 2.12.0, and installing 3.0 again does not remove the old app. Retire or re-scope the
 policy, patch title or
-anything else that still installs 2.12.0, before or together with the 3.0 deployment. To remove a copy that came back, an administrator
-removes `/Applications/JamfReports.app`, for example with that tool; then open `Junco.app` once.
+anything else that still installs 2.12.0, before or together with the 3.0 deployment.
+
+**A Mac that has both apps.** Besides a 2.12.0 reinstall, the package leaves `JamfReports.app`
+in place when `Junco.app` is already there or the old copy fails the signature check. With an old
+copy still installed, the background item goes with whichever copy was opened last (seen on
+macOS 26), and scheduled runs with it. To find these Macs, use an extension attribute like this
+one. After a normal upgrade the old name is only a link, so it reports `none`:
+
+```zsh
+#!/bin/zsh
+app=/Applications/JamfReports.app
+if [[ -d $app && ! -L $app ]]; then echo "<result>old copy</result>"
+else echo "<result>none</result>"; fi
+```
+
+To remove the old copy, run this from a policy scoped to those Macs. Then each person who uses
+the app opens `Junco.app` once:
+
+```zsh
+#!/bin/zsh
+app=/Applications/JamfReports.app
+if [[ -d $app && ! -L $app ]]; then rm -rf "$app"; fi
+```
 
 ## Removing it
 
