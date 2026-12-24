@@ -176,6 +176,27 @@ final class PolicyHealthServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.profileTotalErrors, 0)
     }
 
+    /// The errors are added up when the summary has no total.
+    func testAFailureCountThatDoesNotReadLeavesTheTotalUnknown() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("profile-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        func load(_ first: String) throws -> PolicyHealthService.Snapshot {
+            let rows = #"{"name":"A","id":"1",\#(first)},{"name":"B","id":"2","errors":2}"#
+            try Data(#"[{"failures":[\#(rows)]}]"#.utf8).write(to: url)
+            return try XCTUnwrap(PolicyHealthService.load(policyURL: nil, profileURL: url))
+        }
+        for odd in [#""errors":9223372036854775807"#, #""errors":null"#, #""devices":4"#] {
+            let snapshot = try load(odd)
+            XCTAssertEqual(snapshot.profiles.map(\.errors), [nil, 2], odd)
+            XCTAssertNil(snapshot.profileTotalErrors, odd)
+            XCTAssertNil(PolicyProfileView.profileSortValue(snapshot.profiles[0], "errors"), odd)
+            XCTAssertEqual(PolicyProfileView.countText(snapshot.profiles[0].errors), "—", odd)
+            XCTAssertEqual(PolicyProfileView.errorsLabel(snapshot.profiles[0].errors), "Not reported")
+        }
+        XCTAssertEqual(try load(#""errors":3"#).profileTotalErrors, 5)
+    }
+
     func testFailureRowIDsAreStableAndUnique() {
         func row(name: String?, id: AnyCodable?) -> ProfileFailureRow {
             ProfileFailureRow(deviceType: nil, name: name, profileId: id,

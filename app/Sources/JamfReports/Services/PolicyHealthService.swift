@@ -15,10 +15,13 @@ struct PolicyHealthService: Sendable {
         let id: String
         let name: String
         let deviceType: String
-        let errors: Int
-        let devices: Int
+        /// Nil when the count was not reported or does not read.
+        let errors: Int?
+        let devices: Int?
         let lastError: String
         let topError: String
+
+        var failed: Bool { (errors ?? 0) > 0 }
     }
 
     /// Everything the PolicyProfileView needs from both policy and profile snapshots.
@@ -55,8 +58,11 @@ struct PolicyHealthService: Sendable {
             profileSummary != nil || !profiles.isEmpty
         }
 
-        var profileTotalErrors: Int {
-            profileSummary?.totalErrors ?? profiles.reduce(0) { $0 + $1.errors }
+        /// Nil when the summary has no total and a profile's count is not known.
+        var profileTotalErrors: Int? {
+            profileSummary?.totalErrors ?? profiles.reduce(Int?(0)) { sum, profile in
+                sum.flatMap { known in profile.errors.map { known + $0 } }
+            }
         }
 
         var profilesWithFailures: Int {
@@ -283,8 +289,8 @@ struct PolicyHealthService: Sendable {
                 // jamf-cli repeats the id as the name for a profile it could not resolve.
                 name: (row.name == rawId ? nil : row.name) ?? L("Profile \(rawId ?? "?")"),
                 deviceType: row.deviceType ?? "—",
-                errors: row.errors?.intValue ?? 0,
-                devices: row.devices?.intValue ?? 0,
+                errors: asCountToAdd(row.errors?.intValue),
+                devices: asCountToAdd(row.devices?.intValue),
                 lastError: row.lastError ?? "",
                 topError: row.topError ?? ""
             )

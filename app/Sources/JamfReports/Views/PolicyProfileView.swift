@@ -416,7 +416,7 @@ struct PolicyProfileView: View {
         return EqualHeightTileGrid(minTileWidth: 220) {
             StatTile(
                 label: L("Total Errors"),
-                value: "\(snapshot.profileTotalErrors)",
+                value: Self.countText(snapshot.profileTotalErrors),
                 sub: L("Profile installation errors"),
                 fillsHeight: true
             )
@@ -458,7 +458,7 @@ struct PolicyProfileView: View {
                     TableColumn("Profile", sortUsing: profileToken(.profile)) { profile in
                         Text(profile.name)
                             .font(.callout.weight(.medium))
-                            .foregroundStyle(profile.errors > 0 ? Theme.Colors.danger : Theme.Colors.fg)
+                            .foregroundStyle(profile.failed ? Theme.Colors.danger : Theme.Colors.fg)
                             .tableCellText(profile.name)
                             .accessibilityLabel("\(profile.name), profile name")
                     }
@@ -474,16 +474,16 @@ struct PolicyProfileView: View {
                     .width(min: deviceType.min, ideal: deviceType.ideal)
 
                     TableColumn("Errors", sortUsing: profileToken(.errors, order: .reverse)) { profile in
-                        Text("\(profile.errors)")
+                        Text(Self.countText(profile.errors))
                             .font(.caption.monospaced())
-                            .foregroundStyle(profile.errors > 0 ? Theme.Colors.danger : Theme.Text.tertiary(contrast))
+                            .foregroundStyle(profile.failed ? Theme.Colors.danger : Theme.Text.tertiary(contrast))
                             .monospacedDigit()
-                            .accessibilityLabel(profile.errors == 1 ? L("\(profile.errors) error") : L("\(profile.errors) errors"))
+                            .accessibilityLabel(Self.errorsLabel(profile.errors))
                     }
                     .width(min: errors.min, ideal: errors.ideal)
 
                     TableColumn("Devices", sortUsing: profileToken(.devices, order: .reverse)) { profile in
-                        Text("\(profile.devices)")
+                        Text(Self.countText(profile.devices))
                             .font(.caption.monospaced())
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .monospacedDigit()
@@ -568,8 +568,8 @@ extension PolicyProfileView {
         switch ProfileColumn(rawValue: column) {
         case .profile: SortValue.nonEmpty(profile.name)
         case .deviceType: shownSortValue(ManagementDetail.deviceTypeValue(profile.deviceType))
-        case .errors: .number(Double(profile.errors))
-        case .devices: .number(Double(profile.devices))
+        case .errors: profile.errors.map { .number(Double($0)) }
+        case .devices: profile.devices.map { .number(Double($0)) }
         case .lastError: SortValue.nonEmpty(profile.lastError)
         case .topError: SortValue.nonEmpty(profile.topError)
         case nil: nil
@@ -578,6 +578,14 @@ extension PolicyProfileView {
 }
 
 extension PolicyProfileView {
+    /// A count that was not reported or does not read is a dash, never 0.
+    nonisolated static func countText(_ count: Int?) -> String { count.map { "\($0)" } ?? "—" }
+
+    nonisolated static func errorsLabel(_ errors: Int?) -> String {
+        guard let errors else { return L("Not reported") }
+        return errors == 1 ? L("\(errors) error") : L("\(errors) errors")
+    }
+
     /// "Requiring attention" only when a finding is a warning; info-only findings say so.
     nonisolated static func configFindingsCaption(warnings: Int, info: Int) -> String {
         guard warnings == 0, info > 0 else { return L("Requiring attention") }
