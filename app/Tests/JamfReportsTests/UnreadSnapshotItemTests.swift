@@ -556,6 +556,34 @@ final class UnreadSnapshotItemTests: XCTestCase {
         }
     }
 
+    private func mobileRunTooLarge() async -> [String]? {
+        await AttentionLog.recording(profile: profile) {
+            _ = MobileFleetService.load(dataDir: data)
+            ReportEngine.reportSizeRefusals(artifact: "tabs") { _ in }
+        }
+        return AttentionLog.openItems(profile: profile)
+            .first { $0.code == .snapshotTooLarge }?.kinds
+    }
+
+    /// The mobile devices list is filed under its reader's kind, not the text before its stamp,
+    /// so the item stays while the file is refused and clears once it reads.
+    func testAnOversizedMobileListUnderAnOddNameClearsOnceItReads() async throws {
+        let folder = data.appendingPathComponent("mobile-devices-list", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("odd:name_20261220T080000.json")
+        try Data().write(to: file)
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.truncate(atOffset: UInt64(BoundedFile.limit(forKind: "mobile-devices-list") + 1))
+        try handle.close()
+        var kinds = await mobileRunTooLarge()
+        XCTAssertEqual(kinds, ["mobile-devices-list"])
+        kinds = await mobileRunTooLarge()
+        XCTAssertEqual(kinds, ["mobile-devices-list"], "it is still refused")
+        try Data(#"[{"id":"1","name":"iPad"}]"#.utf8).write(to: file)
+        kinds = await mobileRunTooLarge()
+        XCTAssertNil(kinds)
+    }
+
     /// The message is cut at its length limit; the stored names are not, so a name past the
     /// cut is still there after an earlier one clears.
     func testANamePastTheCutSurvivesAClearOfAnEarlierOne() async throws {

@@ -441,9 +441,7 @@ struct SecurityPostureView: View {
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text(snapshot.exposureUnreadable
-                        ? L("The cached SOFA feed could not be read, so exposure is not known.")
-                        : L("No SOFA feed is cached for this workspace yet. The next collect fetches it."))
+                    Text(Self.exposureMissingText(unreadable: snapshot.exposureUnreadable))
                         .font(.footnote)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
@@ -527,6 +525,12 @@ struct SecurityPostureView: View {
         snapshot.osVersions.reduce(0) { $0 + $1.count }
     }
 
+    nonisolated static func exposureMissingText(unreadable: Bool) -> String {
+        unreadable
+            ? L("The cached SOFA feed could not be read, so exposure is not known.")
+            : L("No SOFA feed is cached for this workspace yet. The next collect fetches it.")
+    }
+
     /// Green only where every Mac was judged and none is behind.
     nonisolated static func exposureReadsClean(_ e: ExploitedExposure) -> Bool {
         e.exposedMacs == 0 && e.judgedMacs > 0 && e.unlistedMacs == 0
@@ -545,7 +549,7 @@ struct SecurityPostureView: View {
     private nonisolated static func noneExposedHeadline(_ e: ExploitedExposure) -> String {
         guard e.judgedMacs > 0 else {
             return e.feedListsNothing
-                ? L("The cached SOFA feed lists no macOS releases, so exposure is not known.")
+                ? L("The cached SOFA feed gives no macOS release to judge by, so exposure is not known.")
                 : L("No Mac could be judged against the SOFA feed, so exposure is not known.")
         }
         guard e.unlistedMacs > 0 else {
@@ -564,8 +568,8 @@ struct SecurityPostureView: View {
         let base = L("From the SOFA feed's list of vulnerabilities Apple says may have been actively exploited, matched to each Mac's macOS version. A Mac is counted when a later release of its own macOS version fixed one.")
         guard e.unlistedMacs > 0 else { return base }
         let unlisted = e.unlistedMacs == 1
-            ? L("\(e.unlistedMacs) Mac is on a macOS version the SOFA feed does not cover, so it is not judged.")
-            : L("\(e.unlistedMacs) Macs are on a macOS version the SOFA feed does not cover, so they are not judged.")
+            ? L("Not judged: \(e.unlistedMacs) Mac with no reported macOS version, or one whose fixes the SOFA feed does not list.")
+            : L("Not judged: \(e.unlistedMacs) Macs with no reported macOS version, or one whose fixes the SOFA feed does not list.")
         return base + " " + unlisted
     }
 

@@ -156,9 +156,16 @@ struct SecurityPostureService: Sendable {
             let feed = SOFAScoreFeed.load(
                 dataDir: dir, recording: false, onUnreadable: { feedUnreadable = true })
             snapshot.exposureUnreadable = feedUnreadable
+            // The version chart leaves Jamf's unmeasured rows out; no Mac in them is judged.
+            let unmeasured = items.reduce(0) { total, item in
+                guard case .osVersion(let row) = item,
+                      !OSVersionName.isMeasured(row.osVersion) else { return total }
+                return total + row.count
+            }
             snapshot.exposure = feed.map {
-                ExploitedExposure.compute(snapshot.osVersions.map { ($0.osVersion, $0.count) },
-                                          feed: $0, now: Date())
+                ExploitedExposure.compute(
+                    snapshot.osVersions.map { ($0.osVersion, $0.count) }, feed: $0, now: Date(),
+                    unmeasured: unmeasured)
             }
             if var note = snapshot.scopeNote {
                 note.wholeFleetFigures = namedWholeFleetFigures(

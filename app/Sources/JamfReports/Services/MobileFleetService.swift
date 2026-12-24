@@ -750,7 +750,12 @@ struct MobileFleetService: Sendable {
         from url: URL?, success: inout Bool
     ) -> [MobileDeviceListRow] {
         guard let url else { return [] }
-        guard let data = BoundedFile.readSnapshotLogged(url) else { return [] }
+        // A refusal is filed under this reader's kind, as its readable mark below is: the kind
+        // read off an odd file name is one nothing marks, so its item never cleared.
+        guard let data = BoundedFile.readNewestSnapshotLogged(
+            url, kind: [deviceKind],
+            inside: url.deletingLastPathComponent().deletingLastPathComponent())
+        else { return [] }
         guard let devices = try? listRows(decoding: data) else {
             // A file in the inventory shape is used as inventory rows: refused only when
             // neither reader can use it.

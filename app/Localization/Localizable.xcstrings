@@ -16692,46 +16692,6 @@
         }
       }
     },
-    "%lld Mac is on a macOS version the SOFA feed does not cover, so it is not judged." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Mac nutzt eine macOS-Version, die der SOFA-Feed nicht abdeckt, und wird daher nicht bewertet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Mac usa una versión de macOS que el feed SOFA no cubre, así que no se evalúa."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Mac utilise une version de macOS que le flux SOFA ne couvre pas ; il n'est donc pas évalué."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Mac usa una versione di macOS che il feed SOFA non copre, quindi non viene valutato."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 台の Mac は SOFA フィードの対象外の macOS バージョンのため、判定していません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Mac está em uma versão do macOS que o feed SOFA não cobre, então não é avaliado."
-          }
-        }
-      }
-    },
     "%lld Mac not counted: no usable date or no Jamf binary" : {
       "localizations" : {
         "de" : {
@@ -17186,46 +17146,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Macs em %lld departamentos · %@"
-          }
-        }
-      }
-    },
-    "%lld Macs are on a macOS version the SOFA feed does not cover, so they are not judged." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Macs nutzen eine macOS-Version, die der SOFA-Feed nicht abdeckt, und werden daher nicht bewertet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Mac usan una versión de macOS que el feed SOFA no cubre, así que no se evalúan."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Mac utilisent une version de macOS que le flux SOFA ne couvre pas ; ils ne sont donc pas évalués."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Mac usano una versione di macOS che il feed SOFA non copre, quindi non vengono valutati."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 台の Mac は SOFA フィードの対象外の macOS バージョンのため、判定していません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Macs estão em uma versão do macOS que o feed SOFA não cobre, então não são avaliados."
           }
         }
       }
@@ -121988,6 +121908,86 @@
         }
       }
     },
+    "Not judged: %lld Mac with no reported macOS version, or one whose fixes the SOFA feed does not list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht bewertet: %lld Mac ohne gemeldete macOS-Version oder mit einer Version, deren Korrekturen der SOFA-Feed nicht aufführt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin evaluar: %lld Mac sin versión de macOS notificada, o con una cuyas correcciones el feed SOFA no incluye."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non évalué : %lld Mac sans version de macOS déclarée, ou avec une version dont le flux SOFA ne répertorie pas les correctifs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non valutato: %lld Mac senza una versione di macOS segnalata, o con una le cui correzioni il feed SOFA non elenca."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未判定: macOS バージョンの報告がないか、SOFA フィードに修正が掲載されていないバージョンの Mac が %lld 台あります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não avaliado: %lld Mac sem versão do macOS informada, ou com uma cujas correções o feed SOFA não lista."
+          }
+        }
+      }
+    },
+    "Not judged: %lld Macs with no reported macOS version, or one whose fixes the SOFA feed does not list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht bewertet: %lld Macs ohne gemeldete macOS-Version oder mit einer Version, deren Korrekturen der SOFA-Feed nicht aufführt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin evaluar: %lld Mac sin versión de macOS notificada, o con una cuyas correcciones el feed SOFA no incluye."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non évalués : %lld Mac sans version de macOS déclarée, ou avec une version dont le flux SOFA ne répertorie pas les correctifs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non valutati: %lld Mac senza una versione di macOS segnalata, o con una le cui correzioni il feed SOFA non elenca."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未判定: macOS バージョンの報告がないか、SOFA フィードに修正が掲載されていないバージョンの Mac が %lld 台あります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não avaliados: %lld Macs sem versão do macOS informada, ou com uma cujas correções o feed SOFA não lista."
+          }
+        }
+      }
+    },
     "Not judged: inventory could not be read" : {
       "localizations" : {
         "de" : {
@@ -168945,42 +168945,42 @@
         }
       }
     },
-    "The cached SOFA feed lists no macOS releases, so exposure is not known." : {
+    "The cached SOFA feed gives no macOS release to judge by, so exposure is not known." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der zwischengespeicherte SOFA-Feed führt keine macOS-Releases, daher ist die Gefährdung nicht bekannt."
+            "value" : "Der zwischengespeicherte SOFA-Feed liefert kein macOS-Release zur Bewertung, daher ist die Gefährdung nicht bekannt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El feed SOFA en caché no incluye ninguna versión de macOS, así que la exposición no se conoce."
+            "value" : "El feed SOFA en caché no ofrece ninguna versión de macOS con la que evaluar, así que la exposición no se conoce."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le flux SOFA en cache ne répertorie aucune version de macOS ; l'exposition n'est donc pas connue."
+            "value" : "Le flux SOFA en cache ne fournit aucune version de macOS permettant l'évaluation ; l'exposition n'est donc pas connue."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il feed SOFA in cache non elenca alcuna release di macOS, quindi l'esposizione non è nota."
+            "value" : "Il feed SOFA in cache non fornisce alcuna release di macOS su cui valutare, quindi l'esposizione non è nota."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "キャッシュされた SOFA フィードには macOS のリリースが掲載されていないため、影響の有無は不明です。"
+            "value" : "キャッシュされた SOFA フィードに判定の基準となる macOS のリリースがないため、影響の有無は不明です。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O feed SOFA em cache não lista nenhuma versão do macOS, então a exposição não é conhecida."
+            "value" : "O feed SOFA em cache não traz nenhuma versão do macOS para avaliar, então a exposição não é conhecida."
           }
         }
       }

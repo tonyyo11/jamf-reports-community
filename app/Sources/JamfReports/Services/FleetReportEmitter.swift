@@ -95,7 +95,11 @@ enum FleetReportEmitter {
             if protectOnly.contains(member.profile) {
                 return "\(name): Protect-only, so it has no fleet figures"
             }
-            let noFolder = "\(name): its summaries folder could not be read, so it is left out"
+            // "Left out" only of a workspace with no day loaded: this look at the folder comes
+            // after that load, and a sync can change the folder in between.
+            let counted = member.summaries.last.map { "so its figures are from \($0.date)" }
+                ?? "so it is left out"
+            let noFolder = "\(name): its summaries folder could not be read, " + counted
             let configured = try? WorkspacePaths.summariesDir(for: member.profile)
             guard let dir = configured ?? TrendStore.fallbackSummariesDir(for: member.profile)
             else { return noFolder }
@@ -121,7 +125,7 @@ enum FleetReportEmitter {
                     CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent)
                 }
                 return dated
-                    ? "\(name): its daily summaries are dated in the future, so it is left out" + unused
+                    ? "\(name): its daily summaries are dated in the future, " + counted + unused
                     : elsewhere
             }
             guard let day = member.summaries.last?.date else {

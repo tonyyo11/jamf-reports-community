@@ -54,6 +54,26 @@ final class PostureReadFailureTests: XCTestCase {
         XCTAssertTrue(snapshot.exposureUnreadable)
     }
 
+    /// Jamf's "Unknown" rows are left out of the version chart, not out of the Macs not judged.
+    func testAMacWithNoReportedVersionIsCountedAsNotJudged() throws {
+        try workspace(config: Data())
+        let data = try XCTUnwrap(WorkspacePaths.dataDirOrLog(for: profile, category: .ui))
+        var rows = GoldenFleetWorkspace.securitySummaryPayload(
+            total: 10, filevault: 9, sip: 10, firewall: 8, gatekeeper: 10)
+        rows.append(["section": "os_version", "os_version": "15.7.7", "count": 9, "pct": "90%"])
+        rows.append(["section": "os_version", "os_version": "Unknown", "count": 1, "pct": "10%"])
+        _ = try GoldenFleetWorkspace.writeSnapshot(
+            kind: "security", dataDir: data, at: Date(), rows: rows)
+        let sofa = data.appendingPathComponent("sofa", isDirectory: true)
+        try FileManager.default.createDirectory(at: sofa, withIntermediateDirectories: true)
+        let feed = #"{"OSVersions": [{"SecurityReleases": [{"ProductVersion": "15.7.7", "#
+            + #""ReleaseDate": "2026-05-11T00:00:00Z", "ActivelyExploitedCVEs": []}]}]}"#
+        try Data(feed.utf8).write(to: sofa.appendingPathComponent("macos_data_feed.json"))
+        let exposure = try XCTUnwrap(SecurityPostureService.load(profile: profile).exposure)
+        XCTAssertEqual(exposure.judgedMacs, 9)
+        XCTAssertEqual(exposure.unlistedMacs, 1)
+    }
+
     func testAFolderTheAppRefusesStillNamesTheDataFolder() throws {
         try workspace(config: Data("jamf_cli:\n  data_dir: \"/etc\"\n".utf8))
         XCTAssertEqual(SecurityPostureService.load(profile: profile).loadError, .folderNotUsed)

@@ -242,11 +242,17 @@ final class SOFAScoreFeedTests: XCTestCase {
         }
         for (label, dataDir) in feeds {
             let lines = FeedLines()
-            XCTAssertNil(SOFAScoreFeed.load(dataDir: dataDir, onLine: { lines.add($0.text) }))
+            var unread = false
+            XCTAssertNil(SOFAScoreFeed.load(
+                dataDir: dataDir, onUnreadable: { unread = true },
+                onLine: { lines.add($0.text) }))
             XCTAssertEqual(lines.all.filter { $0.contains("not used") }.count, 1, label)
+            XCTAssertTrue(unread, label)
         }
         let none = FeedLines()
-        _ = SOFAScoreFeed.load(dataDir: try cachedFeed(nil), onLine: { none.add($0.text) })
+        _ = SOFAScoreFeed.load(
+            dataDir: try cachedFeed(nil), onUnreadable: { XCTFail("none cached") },
+            onLine: { none.add($0.text) })
         XCTAssertEqual(none.all, [], "no cached feed is not a fault")
     }
 

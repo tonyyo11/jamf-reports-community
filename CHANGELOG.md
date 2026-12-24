@@ -1097,7 +1097,7 @@ versions in this repository map to git tags.
 - VoiceOver now reads the results and failures that appear on a screen, such as a saved or tested connection, a generated or exported report, a setup or sign-in error, and data that could not be read. The Backups label field has a clearer edge, the automation time field has a spoken name, and the reminder that a server address must use https:// is translated.
 - A notice at the bottom of the window no longer stays over another workspace's screens after you switch workspaces or turn demo mode on. A warning or error waiting to be dismissed is no longer replaced by a success message, which is still read out; a message saying why a click did nothing covers it and gives it back. The notice that some names may not be hidden is shown as a warning, not an error. The notice's close button is also easier to hit.
 - A later run on the same day no longer replaces that day's Security Score with one that leaves out a factor it could not measure.
-- A metric alert on the Security Score waits when the day kept a score from an earlier run because this one could not measure it, as the match share alerts do. The run log names the waiting rule, and a run that measures the score sends it.
+- A metric alert on the Security Score waits when a later run rebuilds the day's summary and keeps the earlier score because it could not measure it, as the match share alerts do. The run log names the waiting rule, and a run that measures the score sends it. A run that keeps the day's summary without rebuilding it still checks the rule against that score.
 - A report run no longer reports, in its log or as a Needs attention item, a file that a screen read while it ran.
 - Config Doctor no longer says that a custom EA has no collected values, or drops the baseline checks, when the newest extension-attribute results file could not be read; one row says so, and "EA coverage stable" is not shown beside it.
 - The HTML report's Trends heading no longer calls an older day the latest when the newest daily summary could not be read.
@@ -1135,7 +1135,7 @@ versions in this repository map to git tags.
 - Warnings and hints that name a switch, tab or button now use the label on screen: the Generate sheet's warnings, and a few messages elsewhere in translation.
 - School Overview no longer says there is no Jamf School data when only the users, groups or classes were collected.
 - A damaged mobile device list is reported as not read, instead of showing no devices or devices with no name or serial number.
-- Security Posture no longer says no Mac is behind a fix for an actively exploited vulnerability when the SOFA feed is empty or judged no Mac, and says how many Macs it could not judge when it judged only some.
+- Security Posture no longer says no Mac is behind a fix for an actively exploited vulnerability when the SOFA feed is empty or judged no Mac, and says how many Macs it could not judge when it judged only some, counting the Macs Jamf reports no macOS version for.
 - Security Posture says when the cached SOFA feed could not be read, instead of that none is cached.
 - The OS currency sheet and HTML section show a dash, not 0, for a release the SOFA feed gives no list of exploited vulnerabilities for.
 

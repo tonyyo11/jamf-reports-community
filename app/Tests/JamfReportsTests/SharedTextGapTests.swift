@@ -259,6 +259,8 @@ final class SharedTextGapTests: XCTestCase {
         XCTAssertTrue(line.hasPrefix("[warn] consolidated report for "), line)
         let written = try String(contentsOf: log, encoding: .utf8)
         XCTAssertTrue(written.contains(line), written)
+        // Both halves of the report take the day handed in.
+        XCTAssertFalse(written.contains("no consolidated fleet CSV"), written)
         // The system names the report file, which the app names after the group.
         XCTAssertTrue(line.contains("fleet-REDACTED_GROUP-"), line)
         XCTAssertFalse(line.contains("harbor-east"), line)
