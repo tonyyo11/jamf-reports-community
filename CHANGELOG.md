@@ -1105,6 +1105,8 @@ versions in this repository map to git tags.
 - When another Mac or a sync service puts a newer data file in place while a report is being written, the report now dates its figures by the file it read. The App Installers and patch policy dates, the dates in a report for a workspace with only Jamf Protect, and the workbook's "Data as of" could name the newer file over the older figures.
 - Add connection and the connection's ID check now say that the server could not be reached, or that the login keychain is locked, instead of an exit code or a request to check the client ID and secret.
 - The Generate sheet's sign-in warning, and the placeholders for a blueprint with no name or source and a backup change with no path, are now translated.
+- When you tick the CSV folder in the Generate sheet and it cannot be written, for example because a folder of that name holds a file of yours, the sheet now says that it failed and points to the run's log. It said the folder was generated. The setting that adds the folder to every workbook, and `--csv-folder`, still print one warning.
+- A Generate run for the CSV folder alone no longer ends as a clean success when the HTML report written with it could not read one of its sources: it says which one.
 
 ## [2.12.0] - 2026-11-23
 

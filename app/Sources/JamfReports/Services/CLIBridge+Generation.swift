@@ -217,19 +217,23 @@ struct GenerateAllResult: Sendable {
     /// is there, so it counts as written and its side effects stand, but it is not clean.
     var partial: [GenerateOutputType] = []
     var failed: [(type: GenerateOutputType, exitCode: Int32)] = []
-    /// What the written HTML and PDF reports of `partial` could not read: they have no sheets,
-    /// so what they lack is named by source, not counted as sheets.
+    /// What the written HTML and PDF reports could not read, the HTML beside a workbook too: they
+    /// have no sheets, so what they lack is named by source, not counted as sheets. The run is
+    /// partial for one, also when every type asked for is whole.
     var unreadSources: [UnreadSource] = []
     /// Whether the workbook itself is short of sheets; false when a run is partial only for what
     /// the HTML beside it could not read.
     var workbookLacksSheets = true
     /// Why no workbook was saved, when the step says it better than its exit code.
     var workbookFailure: String?
+    /// The CSV folder was asked for and not written, beside a workbook that was. It is in
+    /// `failed`, and no exit code of the run explains it.
+    var onlyCSVFolderMissing = false
 
-    var allSucceeded: Bool { failed.isEmpty && partial.isEmpty }
+    var allSucceeded: Bool { failed.isEmpty && partial.isEmpty && unreadSources.isEmpty }
     var anySucceeded: Bool { !succeeded.isEmpty }
-    /// Every type was written, some without all their sheets: a note, not a failure.
-    var onlyPartial: Bool { failed.isEmpty && !partial.isEmpty }
+    /// Every type was written, some without all their sheets or sources: a note, not a failure.
+    var onlyPartial: Bool { failed.isEmpty && !allSucceeded }
 
     /// The run's exit as `runCollectThenGenerate` carries it: 1 when a type failed, 7 when
     /// every type was written but some without all their sheets or sources, else 0.
@@ -332,6 +336,14 @@ extension CLIBridge {
             result.workbookLacksSheets = self.workbookLacksSheets
             // One CSV per tab: whole when the workbook is, whatever its HTML lacks.
             if !result.workbookLacksSheets { result.partial.removeAll { $0 == .csvFolder } }
+            // The workbook step ends well without the folder, whose own [warn] line says why. A
+            // folder that was asked for as a format is not one that was generated.
+            if !self.csvFolderWritten, result.succeeded.contains(.csvFolder) {
+                result.succeeded.removeAll { $0 == .csvFolder }
+                result.partial.removeAll { $0 == .csvFolder }
+                result.failed.append((.csvFolder, 1))
+                result.onlyCSVFolderMissing = true
+            }
             result.workbookFailure = self.workbookFailure?.localizedDescription
             return result
           }

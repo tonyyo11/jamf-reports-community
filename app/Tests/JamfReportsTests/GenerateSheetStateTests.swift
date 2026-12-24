@@ -222,6 +222,18 @@ final class GenerateSheetStateTests: XCTestCase {
         XCTAssertFalse(message.contains("XLSX"), "its sentence says it: \(message)")
     }
 
+    /// A source the HTML beside a whole workbook could not read is said beside a failed format
+    /// too, though no type is partial.
+    func testSummarizeNamesAnUnreadSourceBesideAFailedFormat() throws {
+        var result = GenerateAllResult()
+        result.succeeded = [.csvFolder]
+        result.failed = [(.pdf, 1)]
+        result.workbookLacksSheets = false
+        result.unreadSources = [.auditSnapshot]
+        let message = try XCTUnwrap(GenerateSheetState.summarize(result).message)
+        XCTAssertTrue(message.hasSuffix(UnreadSource.auditSnapshot.sentence), message)
+    }
+
     /// A workbook written without some sheets counts as written and says what is missing, in
     /// the same message a failed format adds to.
     func testSummarizeAWorkbookWithFailedSheetsCountsItAndSaysSo() {

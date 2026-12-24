@@ -222,8 +222,8 @@ extension TrendStore {
             // An entry under the key from before versions began is measured again while there is
             // time, so a cached measurement of an older shape never pins a day to `notStale`;
             // with none left, or when the read fails, it serves as it is.
-            if let older = store.entry(keyed(nil)) {
-                guard let old = older else { return older }
+            // One that says the file can never be used is not served: a later build may read it.
+            if let older = store.entry(keyed(nil)), let old = older {
                 servedIfUnread = old
                 if shouldStop() {
                     outOfTime = true
@@ -335,13 +335,14 @@ extension TrendStore {
 /// failed is not recorded. Counts only, never a device.
 final class StaleAgesStore: @unchecked Sendable {
     /// What a measurement holds: 2 added the active overlays, 3 keyed a file by its path under
-    /// the data folder, not its name. An entry under another version is not read as current and
+    /// the data folder, not its name, 4 reads a list in its envelope, which 3 recorded as a file
+    /// that can never be used. An entry under another version is not read as current and
     /// a load forgets it (`keepOnly`); a change to `StaleAgeCounts` that old entries cannot
     /// answer bumps it. The unversioned key (`version: nil`) is the one before versions began
     /// and is the only older key a load still reads, so the next bump names its own predecessor.
     /// An entry of either older key for a file in a kind folder names it by its name alone, so it
     /// matches no key now and the day is measured again once.
-    static let version = 3
+    static let version = 4
 
     private static let memory = Mutex<[String: [String: StaleAgeCounts?]]>([:])
     private let file: URL

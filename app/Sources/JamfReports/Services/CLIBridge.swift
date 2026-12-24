@@ -70,8 +70,10 @@ final class CLIBridge {
     @ObservationIgnored var workbookFailure: ReportEngineError?
 
     /// What this bridge's last workbook run says is short in what it wrote: whether the workbook
-    /// lacks sheets, and what the HTML written beside it could not read.
+    /// lacks sheets, whether its CSV folder was written, and what the HTML written beside it
+    /// could not read.
     @ObservationIgnored private(set) var workbookLacksSheets = false
+    @ObservationIgnored private(set) var csvFolderWritten = false
     @ObservationIgnored private(set) var unreadBesideWorkbook: [UnreadSource] = []
 
     /// The engine makes a bridge off the main actor; a stored property would tie the implicit
@@ -518,6 +520,7 @@ final class CLIBridge {
     ) async throws -> Int32 {
         workbookFailure = nil
         workbookLacksSheets = false
+        csvFolderWritten = false
         unreadBesideWorkbook = []
         try Self.refuseSensitiveDestination(outputDir, writing: "the workbook", onLine: onLine)
         try await ensureWorkspace(profile: profile, onLine: onLine)
@@ -568,6 +571,7 @@ try await engine.generateReport(
 }
             let failures = generated.failures
             workbookLacksSheets = !failures.isEmpty
+            csvFolderWritten = generated.csvFolder != nil
             if failures.isEmpty {
                 onLine(.init(timestamp: Date(), level: .ok,
                              text: "[ok] report written: \(outputURL.lastPathComponent)"))
@@ -693,6 +697,7 @@ await engine.writeHTMLWithWorkbook(
     ) async throws -> Int32 {
         workbookFailure = nil
         workbookLacksSheets = false
+        csvFolderWritten = false
         unreadBesideWorkbook = []
         try Self.refuseSensitiveDestination(outputDir, writing: "the workbook", onLine: onLine)
         guard await authGuard(profile: profile, onLine: onLine) else {
@@ -752,6 +757,7 @@ try await ReportEngine.schoolGenerateReport(
 }
             let failures = generated.failures
             workbookLacksSheets = !failures.isEmpty
+            csvFolderWritten = generated.csvFolder != nil
             if failures.isEmpty {
                 onLine(.init(timestamp: Date(), level: .ok,
                              text: "[ok] school report written: \(outputURL.lastPathComponent)"))

@@ -318,6 +318,38 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
             [StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn], in: dir)])
     }
 
+    /// An earlier build recorded a list in its envelope as a file that can never be used, under
+    /// its version or, for a file flat in the data folder, under the key from before versions.
+    /// This one reads it, so the day is measured.
+    func testARefusalAnEarlierBuildRecordedIsMeasuredAgain() throws {
+        for (version, flat) in [(3, false), (nil, true)] {
+            let (dir, nested) = try dataDir()
+            let rows = try JSONSerialization.jsonObject(with: Data(contentsOf: nested))
+            let snapshot = flat
+                ? dir.appendingPathComponent(nested.lastPathComponent) : nested
+            if flat { try FileManager.default.removeItem(at: nested.deletingLastPathComponent()) }
+            try JSONSerialization.data(withJSONObject: ["totalCount": 3, "results": rows])
+                .write(to: snapshot)
+            let folder = AppSupport.directory().appendingPathComponent(
+                "stale-ages", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent(PerMacStoreKey.forDataDir(dir) + ".json")
+            let key = StaleAgesStore.key(
+                snapshot, computers: nil, basis: [.checkIn], in: dir, version: version)
+            try JSONSerialization.data(withJSONObject: [key: NSNull()]).write(to: file)
+            roots.append(file)
+            XCTAssertTrue(
+                StaleAgesStore(dataDir: dir).entry(key) == .some(nil), "set up: a refusal")
+
+            let measured = TrendStore.snapshotStaleAges(
+                days: ["2026-12-01"], rule: StaleRule(days: 30), dataDir: dir)["2026-12-01"]
+            XCTAssertEqual(measured?.total, 3, "version \(version ?? 0), flat: \(flat)")
+            XCTAssertEqual(
+                try storedKeys(for: dir),
+                [StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn], in: dir)])
+        }
+    }
+
     /// A key an earlier build wrote names the file by its name alone, whatever folder it is in:
     /// version 2 under its tag, and before versions began with none. Neither is read as the
     /// current entry of a nested file, and both are gone after one load, which measures again.
