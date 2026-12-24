@@ -61,6 +61,10 @@ enum ScheduleConsolidation {
         }
     }
 
+    struct RetireBlocked: LocalizedError {
+        let errorDescription: String?
+    }
+
     /// Why Retire is not offered, nil when it is: with the background item not enabled, the old
     /// files may be all that runs these schedules.
     static func retireBlockedReason(_ status: TickerStatus) -> String? {
@@ -74,11 +78,18 @@ enum ScheduleConsolidation {
         _ labels: [String], store: ScheduleStore = ScheduleStore(),
         in agents: URL = LaunchAgentService.agentsDir,
         archiveDir: URL = LaunchAgentService.archivedAgentsDir(),
+        itemStatus: () -> TickerStatus = {
+            LoginItemsCall.run { SMAppServiceRegistrar().status } ?? .unavailable
+        },
         bootout: LaunchAgentService.LaunchctlCall = { LaunchAgentService.launchctl("bootout", $0) },
         loadedState: LaunchAgentService.LaunchctlCall = {
             LaunchAgentService.launchctl("print", $0)
         }
     ) throws -> LaunchAgentService.ConsolidationRemovalResult {
+        // Asked here too: the item can be turned off after the card listed the files.
+        if let reason = retireBlockedReason(itemStatus()) {
+            throw RetireBlocked(errorDescription: reason)
+        }
         let records = try store.read()
         return LaunchAgentService.archiveAndRemove(
             labels: labels, in: agents, archiveDir: archiveDir, bootout: bootout,

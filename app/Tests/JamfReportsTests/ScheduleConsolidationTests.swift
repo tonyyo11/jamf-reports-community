@@ -114,10 +114,12 @@ final class ScheduleConsolidationTests: XCTestCase {
             _ = try store.upsert(record)
         }
         let archive = agents.appendingPathComponent("archived", isDirectory: true)
-        func remove(_ store: ScheduleStore) throws -> LaunchAgentService.ConsolidationRemovalResult {
+        func remove(
+            _ store: ScheduleStore, item: TickerStatus = .enabled
+        ) throws -> LaunchAgentService.ConsolidationRemovalResult {
             try ScheduleConsolidation.removeReproduced(
                 [gone, kept], store: store, in: agents, archiveDir: archive,
-                bootout: { _ in 0 }, loadedState: { _ in 113 })
+                itemStatus: { item }, bootout: { _ in 0 }, loadedState: { _ in 113 })
         }
         func there(_ label: String) -> Bool {
             FileManager.default.fileExists(
@@ -127,6 +129,12 @@ final class ScheduleConsolidationTests: XCTestCase {
         let broken = agents.appendingPathComponent("broken.json")
         try Data("{".utf8).write(to: broken)
         XCTAssertThrowsError(try remove(ScheduleStore(url: broken)))
+        XCTAssertTrue(there(gone) && there(kept))
+
+        // Turned off after the card listed the files: the screen's status is stale by now.
+        XCTAssertThrowsError(try remove(store, item: .requiresApproval)) {
+            XCTAssertTrue($0.localizedDescription.contains("Login Items"), "\($0)")
+        }
         XCTAssertTrue(there(gone) && there(kept))
 
         let result = try remove(store)
