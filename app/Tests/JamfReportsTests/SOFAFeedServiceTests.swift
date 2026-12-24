@@ -265,4 +265,13 @@ final class SOFAFeedServiceTests: XCTestCase {
         comps.timeZone = TimeZone(identifier: "UTC")
         return Calendar(identifier: .iso8601).date(from: comps)!
     }
+
+    /// A plain file where the feed folder belongs is not "no feed cached".
+    func testAFeedFolderThatIsAFileIsRecordedAsRefused() throws {
+        try Data("x".utf8).write(to: tmpDir.appendingPathComponent("sofa"))
+        BoundedFile.resetSizeRefusals()
+        addTeardownBlock { BoundedFile.resetSizeRefusals() }
+        XCTAssertTrue(SOFAFeedService.load(dataDir: tmpDir).rows.isEmpty)
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["sofa"])
+    }
 }

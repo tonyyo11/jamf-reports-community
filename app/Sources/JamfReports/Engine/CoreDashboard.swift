@@ -1854,23 +1854,26 @@ struct CoreDashboard: Sendable {
     // Source: `jamf-cli pro report env-stats --output json`
     // Shape: {policies: N, config_profiles: N, scripts: N, ...}
 
-    func writeEnvironmentStats() throws {
-        let raw = try loadLatestJSON(names: ["env-stats", "env_stats"]) { $0 is [String: Any] }
-        guard let envelope = raw as? [String: Any], !envelope.isEmpty else {
-            throw CoreDashboardError.noCachedData(names: ["env-stats"])
-        }
+    /// The counts the tab shows; an object holding none of them is not a reading.
+    private static let environmentStatsFields: [(String, String)] = [
+        ("policies", "Policies"),
+        ("config_profiles", "Configuration Profiles"),
+        ("scripts", "Scripts"),
+        ("packages", "Packages"),
+        ("smart_groups_computer", "Smart Groups — Computer"),
+        ("smart_groups_mobile", "Smart Groups — Mobile"),
+        ("extension_attributes", "Extension Attributes"),
+        ("categories", "Categories"),
+    ]
 
-        let displayFields: [(String, String)] = [
-            ("policies", "Policies"),
-            ("config_profiles", "Configuration Profiles"),
-            ("scripts", "Scripts"),
-            ("packages", "Packages"),
-            ("smart_groups_computer", "Smart Groups — Computer"),
-            ("smart_groups_mobile", "Smart Groups — Mobile"),
-            ("extension_attributes", "Extension Attributes"),
-            ("categories", "Categories"),
-        ]
-        let rows = displayFields.compactMap { key, label -> (String, Int?)? in
+    func writeEnvironmentStats() throws {
+        let raw = try loadLatestJSON(names: ["env-stats", "env_stats"]) { value in
+            Self.environmentStatsFields.contains {
+                (value as? [String: Any])?[$0.0].flatMap(asInt) != nil
+            }
+        }
+        let envelope = raw as? [String: Any] ?? [:]
+        let rows = Self.environmentStatsFields.compactMap { key, label -> (String, Int?)? in
             guard let v = envelope[key] else { return nil }
             return (label, asInt(v))
         }
@@ -2215,7 +2218,11 @@ struct CoreDashboard: Sendable {
     private func loadMobileListRows() -> [MobileDeviceListRow] {
         loadLatestTyped(
             names: ["mobile-devices-list", "mobile_devices_list"],
-            as: [MobileDeviceListRow].self) ?? []
+            as: [MobileDeviceListRow].self,
+            // A list in the inventory shape is read by the inventory rows instead.
+            readOtherwise: {
+                (try? MobileFleetService.inventoryRows(decoding: $0))?.isEmpty == false
+            }) ?? []
     }
 
     /// The list rows keyed by id, the join `MobileFleetService.Snapshot` makes (first row wins).
@@ -4203,7 +4210,11 @@ struct CoreDashboard: Sendable {
     ///
     /// This is the typed successor to `loadLatestJSON(names:)`. Prefer this for all new
     /// sheet writers. Existing writers will be migrated incrementally via the recipe above.
-    func loadLatestTyped<T: Decodable>(names: [String], as type: T.Type) -> T? {
+    ///
+    /// `readOtherwise`: another reader takes the same file, so a failure here alone is not one.
+    func loadLatestTyped<T: Decodable>(
+        names: [String], as type: T.Type, readOtherwise: (Data) -> Bool = { _ in false }
+    ) -> T? {
         let picked: (url: URL, data: Data)
         do {
             picked = try latestSnapshot(names: names)
@@ -4217,6 +4228,10 @@ struct CoreDashboard: Sendable {
             AttentionLog.noteReadable(names)
             return value
         } catch {
+            if readOtherwise(picked.data) {
+                AttentionLog.noteReadable(names)
+                return nil
+            }
             AppLogger.report.warning(
                 "CoreDashboard: failed to decode \(names.first ?? "?") as \(String(describing: type)): \(error)"
             )

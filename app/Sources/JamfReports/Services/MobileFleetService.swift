@@ -612,9 +612,13 @@ struct MobileFleetService: Sendable {
                 legacyInventoryKind, "mobile_device_inventory_details",
             ]) ?? deviceKind
         }
-        return inventoryChoice(among: candidates, decoded: { url, ok in
-            if ok { return AttentionLog.noteReadable([kind(of: url)]) }
-            BoundedFile.noteOtherRefusal(kind: kind(of: url), reason: BoundedFile.notAListReason)
+        return inventoryChoice(among: candidates, decoded: { url, data, ok in
+            let name = kind(of: url)
+            if ok { return AttentionLog.noteReadable([name]) }
+            // The devices list has a second reader (`listRows`): refused only when both fail.
+            if [deviceKind, "mobile_devices_list"].contains(name),
+               (try? listRows(decoding: data)) != nil { return }
+            BoundedFile.noteOtherRefusal(kind: name, reason: BoundedFile.notAListReason)
         }) {
             BoundedFile.readNewestSnapshotLogged($0, kind: [kind(of: $0)], inside: root)
         }
@@ -624,7 +628,7 @@ struct MobileFleetService: Sendable {
     /// (nil: unreadable). `inventorySource` reads each file only when the walk reaches it; a
     /// caller that already holds the bytes of a day's files returns them from the closure.
     static func inventoryChoice(
-        among candidates: [URL], decoded: (URL, Bool) -> Void = { _, _ in },
+        among candidates: [URL], decoded: (URL, Data, Bool) -> Void = { _, _, _ in },
         bytes: (URL) -> Data?
     ) -> (url: URL, devices: [MobileDeviceInventoryItem], data: Data)? {
         let newestFirst = FileManager.sortedBySnapshotAge(
@@ -633,7 +637,7 @@ struct MobileFleetService: Sendable {
         for url in newestFirst {
             guard let data = bytes(url) else { continue }
             let read = inventoryRows(from: data, file: url)
-            decoded(url, read != nil)
+            decoded(url, data, read != nil)
             guard let rows = read else { continue }
             if !rows.isEmpty { return (url, rows, data) }
             readableButEmpty = readableButEmpty ?? (url, data)
@@ -731,7 +735,13 @@ struct MobileFleetService: Sendable {
         guard let url else { return [] }
         guard let data = BoundedFile.readSnapshotLogged(url) else { return [] }
         guard let devices = try? listRows(decoding: data) else {
-            BoundedFile.noteOtherRefusal(kind: deviceKind, reason: BoundedFile.notAListReason)
+            // A file in the inventory shape is used as inventory rows: refused only when
+            // neither reader can use it.
+            if (try? inventoryRows(decoding: data))?.isEmpty == false {
+                AttentionLog.noteReadable([deviceKind])
+            } else {
+                BoundedFile.noteOtherRefusal(kind: deviceKind, reason: BoundedFile.notAListReason)
+            }
             AppLogger.collect.info(
                 "MobileFleetService: failed to decode mobile-devices-list at \(url.lastPathComponent, privacy: .private)"
             )

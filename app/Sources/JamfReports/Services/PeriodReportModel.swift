@@ -27,9 +27,13 @@ struct PeriodReportModel: Sendable {
         let endDate: Date
         var startDistribution: [String: Int] = [:]
         var endDistribution: [String: Int] = [:]
-        /// Distinct values dropped by the cap, so truncation is stated rather
-        /// than silently changing what the sheet appears to say.
-        var omittedValueCount: Int = 0
+        /// Distinct values the cap dropped from each end: a value absent from an end that
+        /// dropped none is a known 0 there.
+        var startOmitted: Int = 0
+        var endOmitted: Int = 0
+        /// The larger of the two, so truncation is stated rather than silently changing what
+        /// the sheet appears to say.
+        var omittedValueCount: Int { max(startOmitted, endOmitted) }
         /// True when both ends have a value but were recorded under different
         /// definitions of it; `change` is then nil, since the gap is the definition.
         var definitionChanged: Bool = false

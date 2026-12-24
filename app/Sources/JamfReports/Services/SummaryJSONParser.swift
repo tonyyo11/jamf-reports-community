@@ -1147,6 +1147,12 @@ struct SummaryJSONParser {
         }.max { $0.lastPathComponent < $1.lastPathComponent }
     }
 
+    /// Whether the date inside a summary is the day its file name says, a real day: a name and
+    /// a body that disagree is a planted pair, and it is not that day's file.
+    static func isDay(_ date: String, of url: URL) -> Bool {
+        CloudStorage.summaryDate(of: url).map(dateFormatter.string(from:)) == date
+    }
+
     /// `parseDirectory`, plus the newest date among the days it left out for being dated past the
     /// limit (nil when none was), so a consumer that writes a run log can say it left a day out.
     static func parseDirectoryNoting(
@@ -1163,10 +1169,7 @@ struct SummaryJSONParser {
             .compactMap { url -> DailySummary? in
                 do {
                     let summary = try parse(url, inside: root)
-                    // The content date must be the day the file name says, or it is not
-                    // this file's day (a name and a body that disagree is a planted pair).
-                    guard CloudStorage.summaryDate(of: url).map(dateFormatter.string(from:))
-                            == summary.date else { return nil }
+                    guard isDay(summary.date, of: url) else { return nil }
                     return summary
                 } catch {
                     AppLogger.collect.warning(

@@ -386,9 +386,16 @@ final class FleetDeviceStore {
 
     /// Newest file date per kind; an unreadable data folder gives none.
     nonisolated static func stamps(workspace: String) -> [String: Date] {
-        guard let dataDir = try? WorkspacePaths.dataDir(for: workspace) else { return [:] }
+        guard let dataDir = try? WorkspacePaths.dataDir(for: workspace) else {
+            return ["refused:data": .distantPast]
+        }
         var stamps: [String: Date] = [:]
         for kind in stampKinds {
+            // A refused folder gives no file below; its own entry makes repairing it a change.
+            if FileManager.isUnreadableSnapshotFolder(
+                dataDir.appendingPathComponent(kind, isDirectory: true)) {
+                stamps["refused:" + kind] = .distantPast
+            }
             guard let folder = kindFolder(kind, in: dataDir),
                   let file = FileManager.newestJSONFile(in: folder) else { continue }
             stamps[kind + "/" + file.lastPathComponent] = modified(file)

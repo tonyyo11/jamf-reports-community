@@ -36,7 +36,9 @@ struct SOFAScoreFeed: Sendable, Equatable {
             return nil
         }
         let url = folder.appendingPathComponent("macos_data_feed.json")
-        switch BoundedFile.readLoggedResult(url, sizeKind: "sofa", record: recording) {
+        let read = BoundedFile.readLoggedResult(
+            url, inside: folder.deletingLastPathComponent(), sizeKind: "sofa", record: recording)
+        switch read {
         case .success(let data):
             let feed = decode(data)
             if feed?.answersCurrency != true {

@@ -41,6 +41,40 @@ final class FleetDeviceStoreTests: XCTestCase {
         return write
     }
 
+    /// A refused kind folder leaves no file stamp, so removing what refused it must still be a
+    /// change: the next load reads the facts again.
+    func testRemovingAPlantedNewerLinkIsReadOnTheNextLoad() async throws {
+        let profile = "fleetplantedstamp"
+        let write = try makeWorkspace(profile, computers: nil)
+        let kind = SchoolFleetService.devicesKind
+        try write(SchoolRows.json([SchoolRows.device(1)]), kind, "20261101T060000")
+        try write("[]", "elsewhere", "20261102T060000")
+        let data = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+            .appendingPathComponent("jamf-cli-data", isDirectory: true)
+        let link = data.appendingPathComponent("\(kind)/\(kind)_20261102T060000.json")
+        try FileManager.default.createSymbolicLink(
+            at: link, withDestinationURL: data.appendingPathComponent(
+                "elsewhere/elsewhere_20261102T060000.json"))
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: school)
+        XCTAssertEqual(store.devices.count, 0)
+        try FileManager.default.removeItem(at: link)
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: school)
+        XCTAssertEqual(store.devices.count, 1)
+    }
+
+    /// A refused data folder still gives a stamp, so naming a usable one is a change.
+    func testARefusedDataFolderIsItsOwnStamp() throws {
+        let profile = "fleetrefusedstamp"
+        _ = try makeWorkspace(profile, computers: nil)
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        XCTAssertEqual(FleetDeviceStore.stamps(workspace: profile), [:])
+        try "jamf_cli:\n  data_dir: \"/etc\"\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(Array(FleetDeviceStore.stamps(workspace: profile).keys), ["refused:data"])
+    }
+
     /// A newest mobile or School list that cannot be read gives its source no collected date;
     /// one that reads does.
     func testAnUnreadMobileOrSchoolListDatesNothing() throws {

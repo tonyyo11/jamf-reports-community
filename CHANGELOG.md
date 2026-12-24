@@ -1107,6 +1107,12 @@ versions in this repository map to git tags.
 - The Generate sheet's sign-in warning, and the placeholders for a blueprint with no name or source and a backup change with no path, are now translated.
 - When you tick the CSV folder in the Generate sheet and it cannot be written, for example because a folder of that name holds a file of yours, the sheet now says that it failed and points to the run's log. It said the folder was generated. The setting that adds the folder to every workbook, and `--csv-folder`, still print one warning.
 - A Generate run for the CSV folder alone no longer ends as a clean success when the HTML report written with it could not read one of its sources: it says which one.
+- A "could not be read" warning now stays while the file still cannot be used, such as a statistics file with none of its counts or a Jamf Pro version file with no number, and is no longer raised for a mobile device list that can still be used.
+- A report run now says when a Jamf School list could not be used, and the School setup checklist no longer ticks the collect step when the data folder named in the config file is not used.
+- The Fleet screen picks up a repaired snapshot folder without waiting for a newer file, and a warning about a linked folder is offered as advice only for data that was read.
+- In a period report, a value missing from one end of the period now shows 0 when that end was counted in full, even where the other end was cut short.
+- The HTML report names a daily summary dated on a day that does not exist, and a SOFA feed folder that is a plain file is reported as not read.
+- The fleet report says when a workspace's configured history folder is not used, and when a workspace is left out because its summaries are dated in the future.
 
 ## [2.12.0] - 2026-11-23
 

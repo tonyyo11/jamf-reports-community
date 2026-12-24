@@ -62,7 +62,9 @@ enum SnapshotReadScanBaselines {
         "Services/ProtectAgentHealthLoader.swift": 5,
         "Services/ProtectDashboardService.swift": 1,
         "Services/RiskScoringService.swift": 1,
-        "Services/SchoolFleetService.swift": 1,
+        // The pick and the bounded read, which records what it could not open. The reader takes
+        // untyped rows, bare or in an envelope, which SnapshotKindRow's typed decode does not.
+        "Services/SchoolFleetService.swift": 2,
         "Services/SecurityPostureService.swift": 3,
         "Services/SecurityScoreInputs.swift": 3,
         "Services/SnapshotKindRow.swift": 2,

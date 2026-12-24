@@ -303,4 +303,12 @@ final class ReportUnreadInputsTests: XCTestCase {
         _ = MobileFleetService.load(dataDir: data)
         XCTAssertNotNil(BoundedFile.refusalSentence(forAnyOf: ["sofa"]))
     }
+
+    /// The loader's rule: the name is a real day, the same as the day inside.
+    func testASummaryForADayThatDoesNotExistIsNamed() async throws {
+        try writeSummary("2026-01-05")
+        try writeSummary("2026-02-31")
+        let page = try await html()
+        assertNamed("daily-summaries", in: page)
+    }
 }

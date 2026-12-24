@@ -212,7 +212,7 @@ struct SchoolOverviewView: View {
         changes = changed
         workspace.revalidateLens(platforms: choices, for: profile)
         checklist = .buildSchool(
-            connected: connected, collected: !loaded.nothingCollected,
+            connected: connected, collected: loaded.hasCollectedSnapshot,
             scheduled: scheduled, scheduleUnknown: scheduleUnknown, reported: reported)
         loadedSource = source
     }

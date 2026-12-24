@@ -170,4 +170,45 @@ final class FleetMemberNoteTests: XCTestCase {
         XCTAssertEqual(lines.count, 2, "\(lines)")
         XCTAssertTrue(lines.allSatisfy { $0.hasPrefix("[ok] consolidated fleet ") }, "\(lines)")
     }
+
+    func testAHistoryFolderThatIsNotUsedIsSaid() throws {
+        let root = try makeRoot()
+        try summary("2026-12-21", profile: "alpha", root: root)
+        try summary("2026-12-21", profile: "beta", root: root)
+        try "charts:\n  historical_csv_dir: /etc/snapshots\n".write(
+            to: root.appendingPathComponent("alpha/config.yaml"),
+            atomically: true, encoding: .utf8)
+
+        let unused = "Note: alpha: the history folder config.yaml names is not used, "
+        let note = unused + "so its figures are from its own summary of 2026-12-21"
+        let text = try csv(root)
+        XCTAssertTrue(text.contains(note), text)
+        XCTAssertFalse(text.contains("beta:"), text)
+        XCTAssertTrue(try workbookText(root).contains("history folder config.yaml names"))
+
+        // With no summaries of its own either, the workspace is still named.
+        try FileManager.default.removeItem(
+            at: root.appendingPathComponent("alpha/snapshots", isDirectory: true))
+        XCTAssertTrue(
+            try csv(root).contains(unused + "and it has no summary of its own, so it is left out"))
+    }
+
+    func testAStrayFileInTheSummariesFolderIsNotCalledFutureDated() throws {
+        let root = try makeRoot()
+        try summary("2026-12-21", profile: "beta", root: root)
+        let dir = root.appendingPathComponent("alpha/snapshots/summaries", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: dir.appendingPathComponent("notes.json"))
+        XCTAssertFalse(try csv(root).contains("dated in the future"))
+    }
+
+    func testAWorkspaceWithOnlyFutureDatedSummariesIsNamed() throws {
+        let root = try makeRoot()
+        try summary("2099-01-01", profile: "alpha", root: root)
+        try summary("2026-12-21", profile: "beta", root: root)
+
+        let note = "Note: alpha: its daily summaries are dated in the future, so it is left out"
+        let text = try csv(root)
+        XCTAssertTrue(text.contains(note), text)
+    }
 }

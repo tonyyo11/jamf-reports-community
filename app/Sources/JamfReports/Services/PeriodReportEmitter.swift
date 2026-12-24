@@ -111,12 +111,9 @@ enum PeriodReportEmitter {
     /// Blank, not 0, where the count is unknown: no reading that day, or a value the cap on
     /// distinct values may have dropped from that day.
     private static func shownCount(
-        _ value: String, in side: [String: Int], of row: PeriodReportModel.Row
+        _ value: String, in side: [String: Int], omitted: Int
     ) -> Int? {
-        if let count = side[value] { return count }
-        let capped = row.omittedValueCount > 0
-            && side.count >= PeriodReportModel.maxDistinctValues
-        return side.isEmpty || capped ? nil : 0
+        side[value] ?? (side.isEmpty || omitted > 0 ? nil : 0)
     }
 
     private static func buildDistributions(_ ws: Worksheet, _ rows: [PeriodReportModel.Row]) {
@@ -130,8 +127,12 @@ enum PeriodReportEmitter {
             let values = Set(row.startDistribution.keys).union(row.endDistribution.keys).sorted()
             for value in values {
                 ws.write(value, row: r, col: 0, format: .cell)
-                for (i, side) in [row.startDistribution, row.endDistribution].enumerated() {
-                    if let count = shownCount(value, in: side, of: row) {
+                let ends = [
+                    (row.startDistribution, row.startOmitted),
+                    (row.endDistribution, row.endOmitted),
+                ]
+                for (i, end) in ends.enumerated() {
+                    if let count = shownCount(value, in: end.0, omitted: end.1) {
                         ws.write(count, row: r, col: i + 1, format: .int)
                     } else {
                         ws.writeBlank(row: r, col: i + 1, format: .cell)

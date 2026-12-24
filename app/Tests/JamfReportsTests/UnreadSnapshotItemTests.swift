@@ -242,6 +242,7 @@ final class UnreadSnapshotItemTests: XCTestCase {
             ReportEngine.restrictedSoftwareKind: #"{"total":0}"#,
             "log-flushing": #"{"retentionPolicies":[]}"#,
             ReportEngine.jamfProVersionKind: #"{"version":"11.30"}"#,
+            "env-stats": #"{"policies":1}"#,
         ]
         try FileManager.default.removeItem(at: data)
         try save("overview", #"[{"section":"Jamf Pro","resource":"Version","value":"11.30"}]"#)
@@ -706,5 +707,94 @@ final class UnreadSnapshotItemTests: XCTestCase {
         XCTAssertEqual(codes(), [.eaSnapshotUnreadable])
         await run(customEATabs: false)
         XCTAssertEqual(codes(), [.eaSnapshotUnreadable])
+    }
+
+    /// An object with none of the counts the tab reads is not a read file.
+    func testAnEnvStatsFileWithNoCountsKeepsItsItem() async throws {
+        try save("env-stats", #""x""#)
+        try await workbookRun()
+        XCTAssertTrue(message()?.contains("env-stats") == true, "\(message() ?? "no item")")
+        for (text, stamp) in [
+            ("{}", "20261221T080000"), (#"{"foo":1}"#, "20261222T080000"),
+            (#"{"policies":null}"#, "20261222T090000"),
+        ] {
+            try save("env-stats", text, stamp: stamp)
+            try await workbookRun()
+            XCTAssertTrue(
+                message()?.contains("env-stats") == true, "\(text): \(message() ?? "no item")")
+        }
+        try save("env-stats", #"{"policies":3}"#, stamp: "20261223T080000")
+        try await workbookRun()
+        XCTAssertNil(message(), "\(message() ?? "")")
+    }
+
+    func testAVersionWithNoNumberIsNotReadAsAVersion() async throws {
+        try save(ReportEngine.jamfProVersionKind, #"{"version":"unknown"}"#)
+        let refused = try await AttentionLog.recording(profile: profile) {
+            XCTAssertNil(ManagementHealth.serverVersion(dataDir: data))
+            XCTAssertFalse(AttentionLog.wasReadable(anyOf: [ReportEngine.jamfProVersionKind]))
+            return BoundedFile.allOtherRefusals.map(\.kind)
+        }
+        XCTAssertEqual(refused, [ReportEngine.jamfProVersionKind])
+    }
+
+    /// A kind read row by row says it looked and found none, so a deleted file clears its item.
+    func testAKindRowThatFindsNoFileSaysSo() async throws {
+        try await AttentionLog.recording(profile: profile) {
+            for row in SnapshotKindRow.protect + [.patchReleaseDates] {
+                _ = row.readNewest(String.self, in: data)
+                XCTAssertTrue(AttentionLog.wasReadable(anyOf: [row.name]), row.name)
+            }
+        }
+    }
+
+    /// Two readers take the devices list: a file either of them can use is not refused.
+    func testAFileEitherMobileReaderCanUseIsNotRefused() async throws {
+        let inventoryOnly = #"[{"id":1,"mobileDeviceId":"1","general":{"managed":true}}]"#
+        let listOnly = #"[{"id":"1","general":"x"}]"#
+        for (text, expected) in [
+            (inventoryOnly, []), (listOnly, []),
+            (#"[{"id":1,"general":"x"}]"#, [MobileFleetService.deviceKind]),
+            // Decodes as inventory rows and holds none: neither reader can use it.
+            (#"[{"id":1}]"#, [MobileFleetService.deviceKind]),
+        ] {
+            try save(MobileFleetService.deviceKind, text)
+            let refused = try await AttentionLog.recording(profile: profile) {
+                _ = MobileFleetService.load(dataDir: data)
+                return BoundedFile.allOtherRefusals.map(\.kind)
+            }
+            XCTAssertEqual(refused, expected, text)
+        }
+    }
+
+    /// A list the inventory reader could use is read, also when a newer file is the one used.
+    func testAListTheOtherReaderCouldUseIsMarkedRead() async throws {
+        let inventoryShape = #"[{"id":1,"mobileDeviceId":"1","general":{"managed":true}}]"#
+        try save(MobileFleetService.deviceKind, inventoryShape, stamp: "20261001T080000")
+        try save(MobileFleetService.legacyInventoryKind, inventoryShape, stamp: "20261002T080000")
+        try await AttentionLog.recording(profile: profile) {
+            _ = MobileFleetService.load(dataDir: data)
+            XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), [])
+            XCTAssertTrue(AttentionLog.wasReadable(anyOf: [MobileFleetService.deviceKind]))
+        }
+        try await AttentionLog.recording(profile: profile) {
+            let core = CoreDashboard(config: ReportConfig(), dataDir: data, workbook: Workbook())
+            _ = core.normalizeMobileInventory()
+            XCTAssertTrue(AttentionLog.wasReadable(anyOf: [MobileFleetService.deviceKind]))
+        }
+    }
+
+    func testTheWorkbookMobileSheetsDoNotRefuseAListReadAsInventory() throws {
+        try save(MobileFleetService.deviceKind,
+                 #"[{"id":1,"mobileDeviceId":"1","general":{"managed":true}}]"#)
+        let core = CoreDashboard(config: ReportConfig(), dataDir: data, workbook: Workbook())
+        XCTAssertEqual(core.normalizeMobileInventory().count, 1)
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), [])
+        try save(MobileFleetService.deviceKind, #"[{"id":1}]"#)
+        // A dashboard reads each file once, so the changed one needs a new dashboard.
+        let next = CoreDashboard(config: ReportConfig(), dataDir: data, workbook: Workbook())
+        XCTAssertEqual(next.normalizeMobileInventory().count, 0)
+        XCTAssertEqual(
+            BoundedFile.allOtherRefusals.map(\.kind), [MobileFleetService.deviceKind])
     }
 }
