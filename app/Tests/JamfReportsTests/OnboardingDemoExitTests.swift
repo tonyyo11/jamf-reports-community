@@ -69,6 +69,21 @@ final class OnboardingDemoExitTests: XCTestCase {
         XCTAssertFalse(store.demoMode, "the new real profile must replace the demo")
     }
 
+    /// Setup opens the new workspace and still says what leaving the demo did.
+    func testTheDemoCleanupNoteOutlastsTheSwitchToTheNewWorkspace() async throws {
+        _ = try makeWorkspace("acme", withConfig: true)
+        _ = try makeWorkspace("beta", withConfig: true)
+        _ = try makeWorkspace(DemoData.org.profile, withConfig: false)
+        let store = WorkspaceStore(demoMode: true, jamfCLIProfileNames: { [] })
+        let flow = OnboardingFlow()
+        flow.profileName = "beta"
+
+        await flow.finishSetup(in: store)
+
+        XCTAssertEqual(store.profile, "beta")
+        XCTAssertEqual(store.toast?.style, .success)
+    }
+
     func testANewProfileNamedLikeTheDemoKeepsItsWorkspace() async throws {
         let workspace = try makeWorkspace(DemoData.org.profile, withConfig: true)
         let store = WorkspaceStore(demoMode: true, jamfCLIProfileNames: { [] })

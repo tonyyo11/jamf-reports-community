@@ -223,6 +223,7 @@ struct PatchView: View {
                     profile: profile, kinds: ["patch-status"])],
                 primaryAction: action
             )
+            .announced(snapshot.summaryUnreadable)
         }
     }
 
@@ -971,8 +972,13 @@ struct PatchUnreadableNotes: View {
     let snapshot: PatchStatusService.Snapshot
 
     var body: some View {
-        ForEach(PatchView.unreadableNotes(snapshot), id: \.self) { note in
-            InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) { Text(note) }
+        let notes = PatchView.unreadableNotes(snapshot)
+        ForEach(notes, id: \.self) { note in
+            // One announcement for them all: several at once cut each other off.
+            InlineBanner(
+                icon: "exclamationmark.triangle.fill", tone: .warn,
+                announcement: note == notes.first ? notes.joined(separator: " ") : nil
+            ) { Text(note) }
         }
     }
 }

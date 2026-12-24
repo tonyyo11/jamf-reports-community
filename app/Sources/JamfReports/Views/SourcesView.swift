@@ -70,6 +70,7 @@ struct SourcesView: View {
                 .padding(12)
                 .background(Theme.Colors.danger.opacity(0.1))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
+                .announces(error)
             }
 
             if let card = workspace.demoMode

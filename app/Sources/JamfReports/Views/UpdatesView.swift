@@ -184,6 +184,7 @@ struct UpdatesView: View {
                     kinds: ["update-status", "update-device-failures"])],
                 primaryAction: action
             )
+            .announced()
         }
     }
 
@@ -793,8 +794,13 @@ struct UnreadableScanNote: View {
     let snapshot: UpdateStatusService.Snapshot
 
     var body: some View {
-        ForEach(UpdatesView.unreadableNotes(snapshot), id: \.self) { note in
-            InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) { Text(note) }
+        let notes = UpdatesView.unreadableNotes(snapshot)
+        ForEach(notes, id: \.self) { note in
+            // One announcement for them all: several at once cut each other off.
+            InlineBanner(
+                icon: "exclamationmark.triangle.fill", tone: .warn,
+                announcement: note == notes.first ? notes.joined(separator: " ") : nil
+            ) { Text(note) }
         }
     }
 }

@@ -95,13 +95,15 @@ struct AutomationView: View {
                     policy: policy, hasHandBuilt: hasHandBuiltSchedule,
                     tickerStatus: workspace.tickerStatus
                 ) {
+                    let note = L("Automation is off: JamfReports is not allowed to run in the background. Turn it on under Login Items › Allow in the Background.")
                     InlineBanner(
                         icon: "exclamationmark.triangle", tone: .danger,
                         action: .init(label: L("Open Login Items")) {
                             workspace.tickerRegistrar.openLoginItems()
-                        }
+                        },
+                        announcement: note
                     ) {
-                        Text("Automation is off: JamfReports is not allowed to run in the background. Turn it on under Login Items › Allow in the Background.")
+                        Text(note)
                             .font(.callout)
                     }
                 } else if workspace.tickerStatus == .unavailable {
@@ -337,6 +339,7 @@ struct AutomationView: View {
                 HStack {
                     Text("Run automation at")
                     TextField("06:00", text: binding(\.runTime))
+                        .accessibilityLabel("Run automation at")
                         .frame(width: 80)
                         .textFieldStyle(.roundedBorder)
                 }

@@ -393,7 +393,9 @@ struct CSVEAWalkthroughSheet: View {
 
     /// A collected file that could not be read whole: a warning, not a failed action.
     private func loadWarningBanner(_ message: String) -> some View {
-        InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
+        InlineBanner(
+            icon: "exclamationmark.triangle.fill", tone: .warn, announcement: message
+        ) {
             Text(message)
                 .font(.footnote)
                 .foregroundStyle(Theme.Colors.fg2)

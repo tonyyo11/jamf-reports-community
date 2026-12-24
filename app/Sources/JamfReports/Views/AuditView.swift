@@ -967,11 +967,13 @@ struct AuditView: View {
             }
             if let platformStamp {
                 let date = FileDisplay.date(platformStamp.date)
+                let note = platformStamp.lastRunFailed
+                    ? L("The last run of the Platform API checks failed. Their findings are from \(date).")
+                    : L("Platform API checks as of \(date).")
                 InlineBanner(icon: platformStamp.lastRunFailed ? "exclamationmark.triangle" : "info.circle",
-                             tone: platformStamp.lastRunFailed ? .warn : .info) {
-                    Text(platformStamp.lastRunFailed
-                        ? L("The last run of the Platform API checks failed. Their findings are from \(date).")
-                        : L("Platform API checks as of \(date)."))
+                             tone: platformStamp.lastRunFailed ? .warn : .info,
+                             announcement: platformStamp.lastRunFailed ? note : nil) {
+                    Text(note)
                         .font(.footnote)
                         .foregroundStyle(Theme.Colors.fg2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -2484,7 +2486,7 @@ private struct UnreadSnapshotBanner: View {
     let text: String
 
     var body: some View {
-        InlineBanner(icon: "exclamationmark.triangle", tone: .warn) {
+        InlineBanner(icon: "exclamationmark.triangle", tone: .warn, announcement: text) {
             Text(text)
                 .font(.footnote)
                 .foregroundStyle(Theme.Colors.fg2)

@@ -89,7 +89,8 @@ struct SchoolPlatformFields: View {
     static func banner(_ check: SchoolPlatformCheck.Verdict) -> some View {
         InlineBanner(
             icon: check.isAccepted ? "checkmark.seal" : "exclamationmark.triangle.fill",
-            tone: check.isAccepted ? .info : .warn
+            tone: check.isAccepted ? .info : .warn,
+            announcement: check.message
         ) {
             Text(verbatim: check.message)
                 .font(.footnote)

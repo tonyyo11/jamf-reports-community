@@ -36,9 +36,10 @@ enum SystemActions {
         notify(refusalMessage(.outsideAllowedFolders, url: url, verb: verb))
     }
 
-    private static func notify(_ message: String) {
+    private static func notify(_ message: String, style: Toast.Style = .danger) {
         NotificationCenter.default.post(
-            name: .systemActionDenied, object: nil, userInfo: ["message": message])
+            name: .systemActionDenied, object: nil,
+            userInfo: ["message": message, "style": style])
     }
 
     /// Why a programmatic reveal/open was refused.
@@ -136,7 +137,8 @@ enum SystemActions {
         guard !isListed else { return }
         notify(LogRedactor.tooManyWorkspaces
             ? L("There are more than 200 workspaces, so some names may not be hidden.")
-            : L("Something that lists names to hide could not be read, so some names may not be hidden."))
+            : L("Something that lists names to hide could not be read, so some names may not be hidden."),
+            style: .warning)
     }
 
     /// Copy a string to the general pasteboard, and say so to VoiceOver.

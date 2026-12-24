@@ -168,7 +168,35 @@ final class WorkspaceStore {
     /// The line the status bar shows: a screen's own message while it has one, else the
     /// running collect's, else nil ("Ready").
     var statusLine: String? { globalStatus ?? collectStatus }
-    var toast: Toast? = nil
+    var toast: Toast? = nil {
+        didSet {
+            guard let toast else {
+                // The notice is gone: the warning or failure it covered returns.
+                if var covered = coveredToast {
+                    coveredToast = nil
+                    covered.isReturn = true
+                    self.toast = covered
+                }
+                return
+            }
+            if toast.isSevere { coveredToast = nil }  // the newer one is the one that waits
+            guard let kept = oldValue, kept.displaySeconds == nil else { return }
+            if toast.style == .success {
+                // Not over a toast that waits to be dismissed: only told to VoiceOver.
+                announceToast(toast.spoken)
+                self.toast = kept
+            } else if toast.style == .info, kept.isSevere {
+                // A refused click has to show something.
+                coveredToast = kept
+            }
+        }
+    }
+    /// A warning or failure that a notice took the screen from.
+    @ObservationIgnored private var coveredToast: Toast?
+    /// Tells VoiceOver of a toast that does not take the screen.
+    @ObservationIgnored var announceToast: (String) -> Void = {
+        AccessibilityNotification.Announcement($0).post()
+    }
     /// Config Doctor's Remove account names, waiting for its confirmation: the workspace and
     /// its data folder, which the dialog names. Dropped on a workspace switch or demo change.
     var pendingAccountNameReduce: PendingAccountNameReduce?
@@ -734,7 +762,10 @@ final class WorkspaceStore {
         let switched = id != profile
         profile = id
         authStatus = nil
-        if switched { refreshWorkspaceHealth() }
+        if switched {
+            dropToasts()
+            refreshWorkspaceHealth()
+        }
         clearWorkspaceState()
         if !demoMode {
             org = Self.org(for: profiles.first(where: { $0.name == id }))
@@ -803,6 +834,7 @@ final class WorkspaceStore {
             if !wasDemo {
                 // As `setDemoMode(true)`: the live workspace's rows, config and health strip
                 // would otherwise label the demo until the next load.
+                dropToasts()
                 clearWorkspaceState()
                 AutomationHealthModel.shared.clearWorkspaceState()
                 applyDemoConfig()
@@ -822,6 +854,7 @@ final class WorkspaceStore {
                 switched = true
             }
             if wasDemo || switched { clearWorkspaceState() }
+            if switched { dropToasts() }
             org = Self.org(for: real.first(where: { $0.name == profile }))
             refreshEnvironmentProducts()
             Task { await refreshAuthStatus() }
@@ -863,6 +896,7 @@ final class WorkspaceStore {
     }
 
     func setDemoMode(_ enabled: Bool) {
+        dropToasts()
         clearWorkspaceState()
         AppSupport.defaults.set(enabled, forKey: Self.forceDemoModeKey)
         if enabled {
@@ -2319,6 +2353,8 @@ struct Toast: Identifiable, Sendable {
     let message: String
     let style: Style
     var action: ToastAction? = nil
+    /// Shown again after a notice took its place, so VoiceOver has already heard it.
+    var isReturn = false
 
     /// Nil: the toast stays until it is dismissed. A warning, a failure or a button must not be
     /// gone before it is read or reached.
@@ -2335,11 +2371,20 @@ struct Toast: Identifiable, Sendable {
         }
     }
 
+    var isSevere: Bool { style == .warning || style == .danger }
+
     /// What VoiceOver is told when the toast appears.
     var spoken: String { [severityWord, message].compactMap(\.self).joined(separator: ", ") }
 }
 
 extension Toast {
+    /// The toast a `.systemActionDenied` post asks for: an error unless it says otherwise.
+    static func denied(_ userInfo: [AnyHashable: Any]?) -> Toast? {
+        (userInfo?["message"] as? String).map {
+            Toast(message: $0, style: userInfo?["style"] as? Style ?? .danger)
+        }
+    }
+
     /// The toast for a report or archive run that wrote its files: green for a clean run, amber
     /// for exit 7 (written without some sheets). `CLIBridge.reportWasWritten` decides whether
     /// there is a toast of this kind at all.
@@ -2364,6 +2409,12 @@ struct ToastAction: Sendable, Equatable {
 }
 
 extension WorkspaceStore {
+    /// Takes down the toast and the one it covers: they spoke of the workspace left.
+    func dropToasts() {
+        coveredToast = nil
+        toast = nil
+    }
+
     /// Clears the toast only if it is still the one that was shown, so a timer that outlives
     /// its toast never takes down the toast that replaced it.
     func dismissToast(ifShowing id: UUID) {

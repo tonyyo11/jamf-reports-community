@@ -115,6 +115,7 @@ struct NotificationsCard: View {
                     if let line = notifyTestResult?.line(for: profile) {
                         Text(line)
                             .font(.caption).foregroundStyle(Theme.Colors.fgMuted)
+                            .announces(line)
                     }
                 }
 
@@ -144,6 +145,7 @@ struct NotificationsCard: View {
             Text(line)
                 .font(.caption).foregroundStyle(Theme.Colors.warn)
                 .fixedSize(horizontal: false, vertical: true)
+                .announces(line)
         }
     }
 

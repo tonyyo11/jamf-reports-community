@@ -23,12 +23,15 @@ struct ProtectProductControl: View {
         VStack(alignment: .leading, spacing: 8) {
             row
             caption(ProtectConnection.credentialsNote)
-            if let line = note?.line(for: workspace) { caption(line).textSelection(.enabled) }
+            if let line = note?.line(for: workspace) {
+                caption(line).textSelection(.enabled).announces(line)
+            }
             if let line = errorText?.line(for: workspace) {
                 Text(line)
                     .font(.caption)
                     .foregroundStyle(Theme.Colors.danger)
                     .fixedSize(horizontal: false, vertical: true)
+                    .announces(line)
             }
         }
         .confirmationDialog(

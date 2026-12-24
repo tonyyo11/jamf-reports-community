@@ -142,8 +142,11 @@ struct CustomizeView: View {
                     .strokeBorder(Color.red.opacity(0.3), lineWidth: 0.5)
             )
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .announces(err)
         }
-        if let line = saveNote?.line(for: workspace.profile) { saveNoteLine(line) }
+        if let line = saveNote?.line(for: workspace.profile) {
+            saveNoteLine(line).announces(line)
+        }
     }
 
     private func saveNoteLine(_ note: String) -> some View {

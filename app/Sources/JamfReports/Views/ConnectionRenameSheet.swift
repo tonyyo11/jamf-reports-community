@@ -47,6 +47,7 @@ struct ConnectionRenameSheet: View {
             }
             if let saveError {
                 Text(saveError).font(.footnote).foregroundStyle(Theme.Colors.danger)
+                    .announces(saveError)
             }
             HStack {
                 PNPButton(title: L("Cancel"), style: .neutral, size: .md) { dismiss() }

@@ -24,8 +24,11 @@ struct FleetStoreCards: View {
 
     var body: some View {
         if let counts {
-            ForEach(Array(counts.unreadable.enumerated()), id: \.offset) { _, line in
-                InlineBanner(icon: "exclamationmark.triangle", tone: .warn) {
+            ForEach(Array(counts.unreadable.enumerated()), id: \.offset) { index, line in
+                InlineBanner(
+                    icon: "exclamationmark.triangle", tone: .warn,
+                    announcement: index == 0 ? counts.unreadable.joined(separator: " ") : nil
+                ) {
                     Text(line).font(.footnote).fixedSize(horizontal: false, vertical: true)
                 }
             }

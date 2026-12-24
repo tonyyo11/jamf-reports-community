@@ -441,6 +441,7 @@ struct ReportsView: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.Colors.danger)
                     .accessibilityLabel("Error: \(err)")
+                    .announces(err)
             }
         }
     }

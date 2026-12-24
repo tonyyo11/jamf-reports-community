@@ -56,6 +56,11 @@ struct EmptyStateView: View {
         self.secondaryAction = secondaryAction
     }
 
+    /// For a state that says something failed: spoken when it appears (WCAG 4.1.3).
+    func announced(_ failed: Bool = true) -> some View {
+        announces(failed ? "\(title). \(message)" : nil)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             // Only the text is one element; the button stays reachable on its own.

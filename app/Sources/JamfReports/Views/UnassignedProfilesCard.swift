@@ -73,6 +73,7 @@ struct UnassignedProfilesCard: View {
                 if let line = attachError?.line(for: workspace) {
                     Text(line).font(.caption).foregroundStyle(Theme.Colors.warn)
                         .fixedSize(horizontal: false, vertical: true)
+                        .announces(line)
                 }
                 WrappingRow {
                     PNPButton(

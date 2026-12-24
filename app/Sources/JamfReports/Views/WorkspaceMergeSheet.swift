@@ -184,7 +184,7 @@ struct WorkspaceMergeSheet: View {
     private func banner(_ text: String, _ tone: InlineBannerTone) -> some View {
         InlineBanner(
             icon: tone == .danger ? "exclamationmark.triangle.fill" : "checkmark.circle.fill",
-            tone: tone
+            tone: tone, announcement: text
         ) { Text(text) }
     }
 

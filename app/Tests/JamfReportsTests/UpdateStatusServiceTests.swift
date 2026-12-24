@@ -791,6 +791,27 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertEqual(UpdatesView.screenState(scanOnly), .data, "no summary collected")
     }
 
+    /// The devices half of the same rule: error devices a scan listed are not hidden behind an
+    /// empty state because the totals read zero.
+    func testListedErrorDevicesAreShownWhenTheTotalsReadZero() throws {
+        let (dir, scan) = try dataDirWithScan()
+        let zero = #""total": 0, "status_summary": [], "plan_total": 0, "plan_state_summary": []"#
+        let device = #"{"name": "Mac-1", "serial": "S1", "device_type": "Computer", "#
+            + #""os_version": "15.1", "username": "", "status": "ERROR", "#
+            + #""product_key": "15.2", "updated": ""}"#
+        try Data("[{\(zero)}]".utf8).write(
+            to: dir.appendingPathComponent("update-status/update-status_20261112T120000.json"))
+        try Data("[{\(zero), \"error_devices\": [\(device)], \"failed_plans\": []}]".utf8).write(
+            to: scan.appendingPathComponent("update-device-failures_20261112T120000.json"))
+
+        let snapshot = UpdateStatusService.load(dataDir: dir)
+
+        XCTAssertEqual(snapshot.errorDevices.count, 1)
+        XCTAssertEqual(snapshot.total, 0)
+        XCTAssertEqual(snapshot.planTotal, 0)
+        XCTAssertEqual(UpdatesView.screenState(snapshot), .data)
+    }
+
     /// The card of a summary that could not be read has its own title, never the one that says
     /// nothing was collected. Read from the source: the card is not hosted in a test.
     func testTheUnreadableCardHasItsOwnTitle() throws {
@@ -967,7 +988,7 @@ final class UpdateStatusServiceTests: XCTestCase {
         let data = #"case \.data:\s*"# + note + #"\s*kpiGrid"#
         XCTAssertNotNil(source.range(of: data, options: .regularExpression), "data")
         for pinned in [#"expectedKinds:\s*Self\.expectedKinds\(snapshot\)"#,
-                       #"ForEach\(\s*UpdatesView\.unreadableNotes\(snapshot\)"#] {
+                       #"let notes = UpdatesView\.unreadableNotes\(snapshot\)\s*ForEach\(notes,"#] {
             XCTAssertNotNil(source.range(of: pinned, options: .regularExpression), pinned)
         }
     }

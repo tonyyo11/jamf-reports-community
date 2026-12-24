@@ -195,7 +195,9 @@ struct ConnectionCredentialsSheet: View {
     }
 
     private func errorBanner(_ text: String) -> some View {
-        InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
+        InlineBanner(
+            icon: "exclamationmark.triangle.fill", tone: .warn, announcement: text
+        ) {
             Text(text)
                 .font(.footnote)
                 .foregroundStyle(Theme.Colors.fg2)
