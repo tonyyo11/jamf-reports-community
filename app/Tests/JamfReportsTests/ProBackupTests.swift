@@ -124,6 +124,83 @@ final class ProBackupTests: XCTestCase {
                        BackupMaintenance.graceRunsBeforeAsking)
     }
 
+    func test_giveBack_takesBackOnlyTheRunCountedLast() throws {
+        let support = try tempDir()
+        let all = BackupMaintenance.graceRunsBeforeAsking
+        func used() -> Int { ProBackupGrace.used(profile: "a", appSupport: support) }
+        @discardableResult func count() throws -> String {
+            try ProBackupGrace.record(profile: "a", appSupport: support)
+        }
+        func giveBack(_ run: String) throws -> Bool {
+            try ProBackupGrace.giveBack(run, profile: "a", appSupport: support)
+        }
+        let first = try count()
+        let second = try count()
+        XCTAssertFalse(try giveBack(first), "another run counted since")
+        XCTAssertEqual(used(), 2)
+        XCTAssertTrue(try giveBack(second))
+        XCTAssertFalse(try giveBack(second), "once only")
+        XCTAssertFalse(try giveBack(first), "nor the run before it")
+        XCTAssertEqual(used(), 1)
+
+        let url = try XCTUnwrap(ProBackupGrace.url(profile: "a", appSupport: support))
+        let lost = try count()
+        for text in ["not json", "{}", "{\"runs\": -1, \"run\": \"\(lost)\"}"] {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            XCTAssertFalse(try giveBack(lost), text)
+            XCTAssertEqual(used(), all, text)
+            XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text, "left as it is")
+        }
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.createSymbolicLink(
+            at: url, withDestinationURL: support.appendingPathComponent("gone.json"))
+        XCTAssertEqual(used(), all, "a link to nothing cannot be read either")
+        try FileManager.default.removeItem(at: url)
+        XCTAssertFalse(try giveBack(lost), "no record")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+
+        for _ in 1..<all { try count() }
+        let last = try count()
+        XCTAssertEqual(used(), all)
+        ProBackupGrace.exhaust(profile: "a", appSupport: support)
+        XCTAssertFalse(try giveBack(last), "a choice closed the count")
+        XCTAssertEqual(used(), all)
+    }
+
+    /// 2.12.0 wrote only the count, and reads only the count.
+    func test_graceRecord_readsTheSameHereAndIn2_12() throws {
+        let support = try tempDir()
+        let url = try XCTUnwrap(ProBackupGrace.url(profile: "a", appSupport: support))
+        func countInTheFile() throws -> Int? {
+            try (JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])?[
+                "runs"] as? Int
+        }
+        try #"{"runs":2}"#.write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertEqual(ProBackupGrace.used(profile: "a", appSupport: support), 2)
+        XCTAssertFalse(try ProBackupGrace.giveBack("", profile: "a", appSupport: support))
+        XCTAssertEqual(try countInTheFile(), 2)
+
+        let run = try ProBackupGrace.record(profile: "a", appSupport: support)
+        XCTAssertEqual(try countInTheFile(), 3)
+        XCTAssertTrue(try ProBackupGrace.giveBack(run, profile: "a", appSupport: support))
+        XCTAssertEqual(try countInTheFile(), 2)
+        ProBackupGrace.exhaust(profile: "a", appSupport: support)
+        XCTAssertEqual(try countInTheFile(), BackupMaintenance.graceRunsBeforeAsking)
+    }
+
+    /// A run that was killed keeps its count, and the next run's name takes the place of its own.
+    func test_graceRecord_holdsOneNameHoweverManyRunsNeverFinish() throws {
+        let support = try tempDir()
+        let url = try XCTUnwrap(ProBackupGrace.url(profile: "a", appSupport: support))
+        var killed: [String] = []
+        for count in 1...BackupMaintenance.graceRunsBeforeAsking {
+            killed.append(try ProBackupGrace.record(profile: "a", appSupport: support))
+            XCTAssertEqual(ProBackupGrace.used(profile: "a", appSupport: support), count)
+            let text = try String(contentsOf: url, encoding: .utf8)
+            XCTAssertEqual(killed.filter(text.contains), killed.suffix(1), text)
+        }
+    }
+
     // MARK: - backup()
 
     /// A `pro backup` that could not read its stored sign-in says the keychain is locked, not
@@ -276,6 +353,55 @@ final class ProBackupTests: XCTestCase {
         XCTAssertNil(ran.folder)
         XCTAssertEqual(try ctx.calls().count, 1)
         XCTAssertEqual(ProBackupGrace.used(profile: ctx.profile), 1)
+    }
+
+    /// The count changed under a run that wrote nothing: its turn is not given back, whatever
+    /// the count became.
+    func test_backup_aRefundNeverChangesACountThatIsNoLongerThisRuns() async throws {
+        let all = BackupMaintenance.graceRunsBeforeAsking
+        let declined = shared + "backup:\n  pro_on_synced_storage: false\n"
+        let cases: [(
+            what: String, before: Int, after: Int, change: @Sendable (String, URL) -> Void
+        )] = [
+            ("unreadable", 0, all, { profile, _ in
+                guard let url = ProBackupGrace.url(
+                    profile: profile, appSupport: AppSupport.directory()) else { return }
+                try? "not json".write(to: url, atomically: true, encoding: .utf8)
+            }),
+            ("another run", 0, 2, { profile, _ in
+                _ = try? ProBackupGrace.record(profile: profile)
+            }),
+            ("a choice during the last run", all - 1, all, { profile, _ in
+                ProBackupGrace.exhaust(profile: profile)
+            }),
+            ("another run, then a choice", 0, all, { profile, config in
+                _ = try? ProBackupGrace.record(profile: profile)
+                try? declined.write(to: config, atomically: true, encoding: .utf8)
+            }),
+        ]
+        for (what, before, after, change) in cases {
+            let ctx = try makeContext(config: shared)
+            try addHistory(ctx, "20260101T010101")
+            for _ in 0..<before { _ = try ProBackupGrace.record(profile: ctx.profile) }
+            let profile = ctx.profile
+            let config = ctx.workspace.appendingPathComponent("config.yaml")
+            let lines = Lines()
+            do {
+                _ = try await CLIBridge().backupRun(
+                    profile: profile, label: "scheduled-t", _testExecutable: ctx.stub,
+                    freeSpace: { _ in
+                        change(profile, config)
+                        return 1_000
+                    }) { lines.append($0) }
+                XCTFail("\(what): the backup ran")
+            } catch {
+                guard case .notEnoughSpace? = error as? CLIBridgeError
+                else { return XCTFail("\(what): \(error)") }
+            }
+            XCTAssertEqual(ProBackupGrace.used(profile: profile), after, what)
+            XCTAssertTrue(lines.texts.contains { $0.contains("still counts") }, what)
+            XCTAssertFalse(lines.texts.contains { $0.contains("does not count") }, what)
+        }
     }
 
     /// A person chose while the run went on: giving its turn back must not open the question again.

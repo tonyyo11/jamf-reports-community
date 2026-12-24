@@ -250,46 +250,69 @@ enum ProBackupGrace {
         guard let url = url(profile: profile, appSupport: appSupport) else {
             return BackupMaintenance.graceRunsBeforeAsking
         }
-        guard FileManager.default.fileExists(atPath: url.path) else { return 0 }
+        guard AtomicInstall.isEntry(url) else { return 0 }
+        return min(stored(at: url)?.runs ?? BackupMaintenance.graceRunsBeforeAsking,
+                   BackupMaintenance.graceRunsBeforeAsking)
+    }
+
+    /// The record as it stands: nil when there is none or it cannot be read. `run` names the run
+    /// counted last, until its turn is given back or a choice closes the count.
+    private static func stored(at url: URL) -> (runs: Int, run: String?)? {
         guard let data = try? BoundedFile.read(url, limit: 512, followSymlinks: false),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let runs = object["runs"] as? Int, runs >= 0
-        else { return BackupMaintenance.graceRunsBeforeAsking }
-        return min(runs, BackupMaintenance.graceRunsBeforeAsking)
+        else { return nil }
+        return (runs, object["run"] as? String)
     }
 
     /// Uses up the grace: this Mac has seen an explicit value, so a peer deleting the key later
     /// cannot buy more runs. Best effort; the count read fails toward skipping anyway.
     static func exhaust(profile: String, appSupport: URL = AppSupport.directory()) {
-        guard used(profile: profile, appSupport: appSupport)
-                < BackupMaintenance.graceRunsBeforeAsking,
-              let url = url(profile: profile, appSupport: appSupport) else { return }
-        guard let data = try? JSONSerialization.checkedData(
-                withJSONObject: ["runs": BackupMaintenance.graceRunsBeforeAsking]),
-              (try? data.write(to: url, options: .atomic)) != nil else {
+        let all = BackupMaintenance.graceRunsBeforeAsking
+        // The last run may still be going: its name comes off too, so it cannot take a turn back.
+        guard let url = url(profile: profile, appSupport: appSupport),
+              used(profile: profile, appSupport: appSupport) < all || stored(at: url)?.run != nil
+        else { return }
+        do { try save(all, run: nil, profile: profile, appSupport: appSupport) } catch {
             AppLogger.collect.warning("ProBackupGrace: could not record the explicit choice")
-            return
         }
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
-    /// Counts one run. Throws when the count cannot be saved; the caller then skips.
-    static func record(profile: String, appSupport: URL = AppSupport.directory()) throws {
-        try save(used(profile: profile, appSupport: appSupport) + 1, profile: profile,
+    /// Counts one run and returns the name `giveBack` takes. Throws when the count cannot be
+    /// saved; the caller then skips.
+    @discardableResult
+    static func record(
+        profile: String, appSupport: URL = AppSupport.directory()
+    ) throws -> String {
+        let run = UUID().uuidString
+        try save(used(profile: profile, appSupport: appSupport) + 1, run: run, profile: profile,
                  appSupport: appSupport)
+        return run
     }
 
-    /// Takes back the count of a run that put nothing on the storage.
-    static func giveBack(profile: String, appSupport: URL = AppSupport.directory()) throws {
-        try save(max(0, used(profile: profile, appSupport: appSupport) - 1), profile: profile,
-                 appSupport: appSupport)
+    /// Takes back the count of a run that put nothing on the storage. False, with the record left
+    /// as it is, unless `run` is still the last one counted: it may have become unreadable, been
+    /// closed by a choice, or counted another run since.
+    /// shortcut: the count can be off by one when two backups start in the same instant; add a
+    /// lock if scheduled runs of one workspace ever overlap.
+    static func giveBack(
+        _ run: String, profile: String, appSupport: URL = AppSupport.directory()
+    ) throws -> Bool {
+        guard let url = url(profile: profile, appSupport: appSupport),
+              let now = stored(at: url), now.run == run else { return false }
+        try save(max(0, now.runs - 1), run: nil, profile: profile, appSupport: appSupport)
+        return true
     }
 
-    private static func save(_ runs: Int, profile: String, appSupport: URL) throws {
+    private static func save(
+        _ runs: Int, run: String?, profile: String, appSupport: URL
+    ) throws {
         guard let url = url(profile: profile, appSupport: appSupport) else {
             throw CocoaError(.fileWriteInvalidFileName)
         }
-        let data = try JSONSerialization.checkedData(withJSONObject: ["runs": runs])
+        var record: [String: Any] = ["runs": runs]
+        record["run"] = run
+        let data = try JSONSerialization.checkedData(withJSONObject: record)
         try data.write(to: url, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
