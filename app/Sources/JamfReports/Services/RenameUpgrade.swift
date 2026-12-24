@@ -159,6 +159,8 @@ enum RenameUpgrade {
         case removedNotRegistered
         /// It is no longer the copy that was checked.
         case changed
+        /// The signature check did not answer in time.
+        case unverified
         /// A run holds the tick lock, so the background item could not be made again.
         case busy
     }
@@ -169,7 +171,7 @@ enum RenameUpgrade {
     @MainActor
     static func remove(
         _ copy: URL, teamID: String, lock: TickLock = TickLock(url: TickLock.defaultURL),
-        account: uid_t = getuid(),
+        account: uid_t = getuid(), checkLimit: TimeInterval = LoginItemsCall.limit,
         verify: @escaping @Sendable (URL, String) -> Bool
             = CodeSignVerifier.verify(url:expectedTeamID:),
         recycle: @MainActor (URL) async throws -> Void = {
@@ -177,8 +179,8 @@ enum RenameUpgrade {
         },
         afterRemoval: @MainActor () async -> Bool = { await registerFromRunningBundle() }
     ) async throws -> Removal {
-        // Held until this returns, with no time limit: the signature check and the Trash can be
-        // slow, and the Login Items call after them has a limit of its own.
+        // Held until this returns. The signature check and the Login Items call each have a
+        // limit of their own; the Trash move has none.
         let claim = lock.claim()
         if case .heldElsewhere = claim { return .busy }
         defer { if case .acquired(let hold) = claim { hold.release() } }
@@ -187,8 +189,17 @@ enum RenameUpgrade {
             // there when the check started.
             var checked = stat(), now = stat()
             let seen = lstat(copy.path, &checked) == 0
-            // Off the main actor: the signature check reads the whole bundle.
-            let ours = await Task.detached { isOurCopy(copy, teamID: teamID, verify: verify) }.value
+            // Off the main actor: the signature check reads the whole bundle. A check that
+            // never answers would otherwise turn every tick away while the app stays open.
+            let answer = await Task.detached {
+                LoginItemsCall.run(within: checkLimit) {
+                    isOurCopy(copy, teamID: teamID, verify: verify)
+                }
+            }.value
+            guard let ours = answer else {
+                AppLogger.schedule.notice("the other copy's signature check timed out: copy left")
+                return .unverified
+            }
             guard seen, ours, isReachedThroughOurFolders(copy, account: account),
                   lstat(copy.path, &now) == 0, now.st_dev == checked.st_dev,
                   now.st_ino == checked.st_ino

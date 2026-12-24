@@ -173543,6 +173543,46 @@
         }
       }
     },
+    "The signature of that copy could not be checked in time, so it was left where it is." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Signatur dieser Kopie konnte nicht rechtzeitig geprüft werden, daher blieb sie an ihrem Ort."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido comprobar a tiempo la firma de esa copia, así que se ha dejado donde está."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La signature de cette copie n’a pas pu être vérifiée à temps ; elle a donc été laissée où elle est."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile controllare in tempo la firma della copia, quindi è stata lasciata dov’è."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのコピーの署名を時間内に確認できなかったため、そのままにしました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível verificar a tempo a assinatura dessa cópia, por isso ela foi deixada onde está."
+          }
+        }
+      }
+    },
     "The snapshot could not be read" : {
       "localizations" : {
         "de" : {

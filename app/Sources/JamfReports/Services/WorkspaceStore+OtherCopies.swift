@@ -8,14 +8,18 @@ extension WorkspaceStore {
             await RenameUpgrade.findOtherCopies()
         }
     ) async {
+        // Counted before the demo check: a search still looking says nothing after this call.
+        otherCopySearches += 1
+        let search = otherCopySearches
         guard !demoMode else {
             otherCopies = ([], "")
             return
         }
         let moves = otherCopyMoves
         let found = await find()
-        // A copy went to the Trash while the search ran, and the search may still list it.
-        guard moves == otherCopyMoves else { return }
+        // A newer search has started, or a copy went to the Trash while this one ran and may
+        // still be listed.
+        guard search == otherCopySearches, moves == otherCopyMoves else { return }
         // Demo mode may have been turned on while the search ran.
         otherCopies = demoMode ? ([], "") : found
     }
@@ -34,7 +38,8 @@ extension WorkspaceStore {
     func otherCopyTrashed(_ copy: URL, registered: Bool) {
         otherCopyMoves += 1
         otherCopies.copies.removeAll { $0 == copy }
-        // One background item serves every copy, so any registration finishes the move.
+        // One background item serves every copy, so a later copy's registration finishes this
+        // one too, as `alignTicker` does when it makes the item anew.
         copyAwaitingTickerMove = registered ? nil : copy
         // The health strip says the item's state now, not at the next recheck.
         Task { await refreshAutomationHealth() }

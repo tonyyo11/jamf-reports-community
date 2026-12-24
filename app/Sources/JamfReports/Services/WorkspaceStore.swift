@@ -117,6 +117,8 @@ final class WorkspaceStore {
     var copyAwaitingTickerMove: URL?
     /// Copies moved to the Trash so far: a search that started before one of them says nothing.
     @ObservationIgnored var otherCopyMoves = 0
+    /// Searches for other copies started so far: only the newest is listened to.
+    @ObservationIgnored var otherCopySearches = 0
     /// The active workspace's collects being continued today (`SplitCollectCard`); refreshed
     /// with automation health, empty in demo mode and until the new profile's pass after a switch.
     var splitCollectRows: [SplitCollectRow] = []

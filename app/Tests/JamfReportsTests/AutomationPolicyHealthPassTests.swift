@@ -146,6 +146,57 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertNotNil(stampedDay)
     }
 
+    /// A removed copy can leave the item unregistered. A registration by the policy makes it
+    /// again from this app, so nothing is still owed.
+    func testARegistrationByThePolicyEndsTheWaitForARemovedCopy() async {
+        let store = makeStore(registrar: StubTickerRegistrar(status: .notRegistered))
+        store.otherCopyTrashed(removedCopy, registered: false)
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertNil(store.copyAwaitingTickerMove)
+    }
+
+    /// `register()` does not move an item that is already registered, so the warning stays.
+    func testRegisteringAnItemAlreadyOnKeepsTheWaitForARemovedCopy() async {
+        let registrar = StubTickerRegistrar(status: .enabled)
+        let store = makeStore(registrar: registrar)
+        store.otherCopyTrashed(removedCopy, registered: false)
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(store.copyAwaitingTickerMove, removedCopy)
+    }
+
+    /// With automation off there are no scheduled runs to move.
+    func testTurningAutomationOffEndsTheWaitForARemovedCopy() async throws {
+        for record in try ScheduleStore().read() {
+            _ = try ScheduleStore().remove(label: record.label)
+        }
+        let store = makeStore(registrar: StubTickerRegistrar(status: .enabled))
+        store.otherCopyTrashed(removedCopy, registered: false)
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertNil(store.copyAwaitingTickerMove)
+    }
+
+    /// The item is still registered, perhaps to the copy in the Trash, so the warning stays.
+    func testAnUnregistrationThatFailsKeepsTheWaitForARemovedCopy() async throws {
+        for record in try ScheduleStore().read() {
+            _ = try ScheduleStore().remove(label: record.label)
+        }
+        let store = makeStore(registrar: StaysRegisteredRegistrar())
+        store.otherCopyTrashed(removedCopy, registered: false)
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertEqual(store.copyAwaitingTickerMove, removedCopy)
+    }
+
+    private var removedCopy: URL { URL(fileURLWithPath: "/Applications/JamfReports.app") }
+
     /// Left set, the next command-line run would take it for a move still to finish and
     /// register the item the user had just turned off.
     func testTurningAutomationOffForgetsAnUnfinishedRegistration() async throws {
@@ -1221,6 +1272,14 @@ private final class FlippingRegistrar: TickerRegistrar, @unchecked Sendable {
 
     func register() throws { lock.withLock { registers += 1 } }
     func unregister() throws {}
+    func openLoginItems() {}
+}
+
+/// An item that is on and cannot be unregistered.
+private struct StaysRegisteredRegistrar: TickerRegistrar {
+    var status: TickerStatus { .enabled }
+    func register() throws {}
+    func unregister() throws { throw NSError(domain: "SMAppService", code: 1) }
     func openLoginItems() {}
 }
 

@@ -491,6 +491,27 @@ final class RenameUpgradeTests: XCTestCase {
         XCTAssertEqual(recycled, 0)
     }
 
+    /// A check that never answers must not hold the tick lock: the copy stays, unverified.
+    @MainActor
+    func testASignatureCheckThatDoesNotAnswerLeavesTheCopyAndTheLock() async throws {
+        try useRealFolders()
+        try makeApp(old)
+        var recycled = 0
+        let answer = DispatchSemaphore(value: 0)
+        defer { answer.signal() }
+        let result = try await RenameUpgrade.remove(
+            old, teamID: "T", lock: lock, checkLimit: 0.05,
+            verify: { _, _ in
+                _ = answer.wait(timeout: .now() + 5)
+                return true
+            },
+            recycle: { _ in recycled += 1 }, afterRemoval: { true })
+        XCTAssertEqual(result, .unverified)
+        XCTAssertEqual(recycled, 0)
+        guard case .acquired(let hold) = lock.claim() else { return XCTFail("the lock is held") }
+        hold.release()
+    }
+
     /// The signature check takes time and the Trash goes by path.
     @MainActor
     func testACopySwappedDuringTheSignatureCheckStays() async throws {

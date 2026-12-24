@@ -141,6 +141,11 @@ struct OtherCopyBanner: View {
             case .changed:
                 return Failure(message: L(
                     "That copy changed since it was checked, so it was left where it is."))
+            case .unverified:
+                return Failure(message: L("""
+                    The signature of that copy could not be checked in time, so it was left \
+                    where it is.
+                    """))
             case .busy:
                 // Removing it by hand now is what the lock prevents, so no Finder button.
                 return Failure(message: L("""

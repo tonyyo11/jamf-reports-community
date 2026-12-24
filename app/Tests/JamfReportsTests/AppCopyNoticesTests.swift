@@ -97,7 +97,7 @@ final class AppCopyNoticesTests: XCTestCase {
     }
 
     /// One background item serves every copy, so a later copy's move registers it too.
-    func testAnyRegistrationEndsTheWaitForAnEarlierCopy() {
+    func testALaterCopysRegistrationEndsTheWaitForAnEarlierOne() {
         let store = makeStore()
         store.otherCopyTrashed(oldCopy, registered: false)
         store.otherCopyTrashed(URL(fileURLWithPath: "/Users/Shared/Junco.app"), registered: true)
@@ -116,6 +116,17 @@ final class AppCopyNoticesTests: XCTestCase {
         let other = URL(fileURLWithPath: "/Users/Shared/Junco.app")
         await store.refreshOtherCopies { ([other], "TEAMABCDEF") }
         XCTAssertEqual(store.otherCopies.copies, [other])
+    }
+
+    /// The shell's search and an Automation screen's can overlap: only the newer is listened to.
+    func testAnOlderSearchDoesNotReplaceANewerOne() async {
+        let store = makeStore()
+        await store.refreshOtherCopies {
+            // The newer search runs to its end while this one is still looking.
+            await store.refreshOtherCopies { ([], "TEAMABCDEF") }
+            return ([self.oldCopy], "TEAMABCDEF")
+        }
+        XCTAssertEqual(store.otherCopies.copies, [])
     }
 
     func testTheHealthStripNamesAnotherCopyInBothStates() throws {
@@ -350,6 +361,7 @@ final class AppCopyNoticesTests: XCTestCase {
                 onRemoved: { removals += 1 }, onNotRegistered: { notRegistered += 1 })
         }
         let changed = await attempt(.success(.changed))
+        let unverified = await attempt(.success(.unverified))
         let busy = await attempt(.success(.busy))
         // What macOS answered for a copy a package installed.
         let refused = "You do not have permission to move the file “JamfReports” to the trash."
@@ -367,6 +379,10 @@ final class AppCopyNoticesTests: XCTestCase {
         XCTAssertNil(removed)
         XCTAssertEqual(removals, 1)
         XCTAssertEqual(changed?.offersFinder, true)
+        XCTAssertEqual(unverified?.offersFinder, true)
+        XCTAssertEqual(
+            unverified?.message,
+            "The signature of that copy could not be checked in time, so it was left where it is.")
         XCTAssertEqual(busy?.offersFinder, false, "a run holds the lock")
         XCTAssertEqual(failed?.offersFinder, true)
         XCTAssertEqual(Set([changed, busy, failed].compactMap { $0?.message }).count, 3)

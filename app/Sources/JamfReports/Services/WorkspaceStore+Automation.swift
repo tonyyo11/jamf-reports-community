@@ -592,17 +592,18 @@ extension WorkspaceStore {
         // register/unregister and the status read are blocking XPC calls into
         // the Login Items service — never on the main actor.
         let outcome = await Task.detached(priority: .utility) {
-            () -> (status: TickerStatus, wants: Bool, acted: Bool) in
+            () -> (status: TickerStatus, wants: Bool, acted: Bool, settled: Bool) in
             // Unknown (the store cannot be read): leave the item as it is, and report no step
             // taken, so the hand-over still registers once the file reads again.
             guard let wants = Self.currentWantsTicker() else {
-                return (registrar.status, false, false)
+                return (registrar.status, false, false, false)
             }
+            // Read here, next to the call: the user's choice in Login Items is never registered
+            // over, whoever asks (as `bootstrapTickerHeadless`).
+            let before = registrar.status
             do {
                 if wants {
-                    // Read here, next to the call: the user's choice in Login Items is never
-                    // registered over, whoever asks (as `bootstrapTickerHeadless`).
-                    if registrar.status != .requiresApproval { try registrar.register() }
+                    if before != .requiresApproval { try registrar.register() }
                 } else if mode == .apply {
                     // First: the call throws for an item that is not registered. Left set, a
                     // later command-line run would take it for an unfinished move and register
@@ -618,10 +619,18 @@ extension WorkspaceStore {
                     """
                 )
             }
-            return (registrar.status, wants, wants || mode == .apply)
+            let after = registrar.status
+            // Nothing is owed for a removed copy once the item is made anew from this app:
+            // `register()` alone does not move one already registered. With automation off,
+            // once no item is left registered, there is nothing to move.
+            let settled = wants
+                ? before == .notRegistered && after == .enabled
+                : mode == .apply && (after == .notRegistered || after == .unavailable)
+            return (after, wants, wants || mode == .apply, settled)
         }.value
         tickerStatus = outcome.status
         if outcome.acted { appliedWantsTicker = outcome.wants }
+        if outcome.settled { copyAwaitingTickerMove = nil }
     }
 
     /// A pass that finds the item unregistered, wanted, and not acted on by any registration
