@@ -152,6 +152,19 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         }
     }
 
+    /// A folder name writes `/` as `%2F`, so it is neither the login nor its cut form; the app
+    /// prints it whole all the same.
+    func testALongLoginsFolderNameIsHidden() {
+        let flags = String(repeating: "\u{1F1FA}\u{1F1F8}", count: 20)
+        let login = flags + "/" + flags
+        let rules = RunRecordLogins(logins: [(login, "PRO")], own: "ws-name")
+
+        let shown = rules.hiding(in: "at \(ProfileName.pathComponent(login)) now")
+
+        // The whole line: a search for half a flag finds nothing in a run of flags.
+        XCTAssertEqual(shown, "at REDACTED_PRO_LOGIN now")
+    }
+
     /// The attention items other Macs read from a status file hide the same logins.
     func testAnAttentionMessageHidesAShortLogin() throws {
         let workspace = root.appendingPathComponent("ws-name", isDirectory: true)

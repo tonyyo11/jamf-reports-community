@@ -30,10 +30,14 @@ final class CheckMaskingClassTests: XCTestCase {
     func testAFindingIdIsMaskedWithTheTextBesideIt() throws {
         let rows = [DoctorRow(
             id: "custom_ea.Avas-Studio./Users/jdoe.ea_results", idParts: ["Avas-Studio./Users/jdoe"],
-            severity: .warn, title: "t", detail: "d", hint: nil, names: ["Avas-Studio"])]
+            severity: .warn, title: "t", detail: "no rows for Avas-Studio", hint: nil,
+            names: ["Avas-Studio"])]
         let text = try CheckJSON.document(
             profile: "acme", report: DoctorReport(rows: rows), masker: CheckMasker())
         XCTAssertFalse(text.localizedCaseInsensitiveContains("Avas-Studio"), text)
+        // A mask that answered nothing would pass every line above.
+        XCTAssertTrue(text.contains("no rows for "), text)
+        XCTAssertFalse(text.contains("custom_ea..ea_results"), text)
         XCTAssertFalse(text.contains("jdoe"), text)
         XCTAssertTrue(text.contains("custom_ea."), text)
         XCTAssertTrue(text.contains(".ea_results"), text)
@@ -135,7 +139,11 @@ final class CheckMaskingClassTests: XCTestCase {
         let masker = prepared()
         let first = masker.mask("[warn] other-site is behind")
         let second = masker.mask("[warn] other-site again")
-        func word(_ text: String) -> Substring { text.split(separator: " ")[1] }
+        // Not [1]: a mask that returns nothing then fails here and does not stop the run.
+        func word(_ text: String) -> Substring {
+            text.split(separator: " ").dropFirst().first ?? ""
+        }
+        XCTAssertTrue(first.hasSuffix(" is behind"), "the rest of the line stays: \(first)")
         XCTAssertEqual(word(first), word(second), "\(first) / \(second)")
         XCTAssertNotEqual(word(first), "other-site", "the name is masked at all: \(first)")
         let third = masker.mask("[warn] Other-Site-Protect is behind")
