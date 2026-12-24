@@ -791,6 +791,49 @@ extension BackupDiffModelTests {
         }
     }
 
+    /// One part of the masking each, where no other part hides the same value.
+    func testEachPartOfTheMaskingHoldsOnItsOwn() throws {
+        func copies(_ old: String, _ new: String) throws -> [String] {
+            let data = payload([("modified", "s", "Object", old, new)])
+            let groups = BackupDiffModel.group(try XCTUnwrap(BackupDiffModel.parse(data)))
+            return [true, false].map {
+                BackupDiffModel.copyText(
+                    summary: $0, groups: groups, raw: String(decoding: data, as: UTF8.self),
+                    profile: nil).text
+            }
+        }
+        let far = String(repeating: "x", count: 80)
+        for (old, new) in [
+            // Only the new side says what the value is.
+            (#"{"p":{"name":"motd","value":"plain"}}"#,
+             #"{"p":{"name":"wifi_password","value":"hunter2"}}"#),
+            (#"{"p":{"name":"wifi_password","value":"hunter2"}}"#,
+             #"{"p":{"name":"motd","value":"plain"}}"#),
+            // The sign that ends the password stands past the part of an added item that is shown.
+            (#"{"p":[]}"#, #"{"p":[{"u":"https://admin:hunter2\#(far)@x.example.com"}]}"#),
+            (#"{"admin_passwd":"hunter2"}"#, #"{"admin_passwd":"plain"}"#),
+            (#"{"p":{"setting":"wifi_password","value":"hunter2"}}"#,
+             #"{"p":{"setting":"wifi_password","value":"plain"}}"#),
+        ] {
+            for copy in try copies(old, new) {
+                XCTAssertFalse(copy.contains("hunter2"), "\(new)\n\(copy)")
+            }
+        }
+        // A shell test is no JSON: its lines are masked one by one, and the rest stays.
+        let test = "[[ -f /tmp/x ]] || exit 1\npassword=hunter2\necho "
+        for copy in try copies(test + "one", test + "two") {
+            XCTAssertFalse(copy.contains("hunter2"), copy)
+            XCTAssertTrue(copy.contains("echo two"), copy)
+        }
+    }
+
+    /// A secret that did not change is no change.
+    func testAHiddenValueThatStayedTheSameIsNotListed() {
+        let changes = BackupDiffModel.leafChanges(
+            old: #"{"password":"hunter2","n":1}"#, new: #"{"password":"hunter2","n":2}"#).changes
+        XCTAssertEqual(changes.map(\.path), ["n"])
+    }
+
     /// Values that read as JSON on their own, and lists, are named by their field as well.
     func testHiddenNumbersAndListsKeepTheirFields() throws {
         let data = payload([

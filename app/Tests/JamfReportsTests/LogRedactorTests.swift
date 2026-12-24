@@ -9,10 +9,11 @@ final class LogRedactorTests: XCTestCase {
     // MARK: - Time
 
     /// A long run without a break, and long dotted or dashed text, take no search from each
-    /// character: 12 KB took 15 s to 47 s, which froze Copy, Export and the bundle.
+    /// character: 12 KB took 15 s to 47 s, which froze Copy, Export and the bundle. Of "a." it
+    /// takes 48 KB to pass the limit.
     func testTheSharedRedactorReadsALongRunOnce() {
         for (unit, length) in [
-            ("0123456789abcdef", 12_000), ("a.", 12_000), ("a-", 12_000), ("token", 60_000),
+            ("0123456789abcdef", 12_000), ("a.", 48_000), ("a-", 12_000), ("token", 60_000),
         ] {
             assertReadOnce("", unit, count: length / unit.count, within: .seconds(6)) {
                 _ = LogRedactor.redactedForSharing($0, profile: nil)
