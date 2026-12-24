@@ -209,6 +209,20 @@ final class CLIInstallerTests: XCTestCase {
         XCTAssertEqual(try target(of: dest), gone.path)
     }
 
+    /// A bundle that says it is another app settles it, even with its executable gone.
+    func testALinkIntoAnotherAppWhoseFileIsGoneIsLeftAlone() throws {
+        let bin = try binFolder()
+        let other = try makeBundle("Other.app", identifier: "com.example.other")
+        let dest = bin.appendingPathComponent(CLIInstaller.linkName)
+        try plant(dest, pointingAt: other)
+        try FileManager.default.removeItem(at: other)
+
+        guard case .leftAlone = install(CLIInstaller.linkName, into: bin) else {
+            return XCTFail("another app's link must stay")
+        }
+        XCTAssertEqual(try target(of: dest), other.path)
+    }
+
     /// The manual command is `sudo`: it is offered only where the name is free or already ours.
     func testNoManualCommandIsOfferedOverAnotherToolsLink() throws {
         let appSource = URL(fileURLWithPath:

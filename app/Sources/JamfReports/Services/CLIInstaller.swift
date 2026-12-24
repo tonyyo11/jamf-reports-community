@@ -130,9 +130,9 @@ enum CLIInstaller {
     }
 
     /// Whether a link pointing at `target` was made by this app: it points into a bundle's
-    /// `Contents/MacOS`, and that bundle has our identifier, or nothing exists there any more
-    /// and the file is named as our executable is (the app was moved or deleted). A link to a
-    /// folder, to anything else in our app, or to another app's executable is not ours.
+    /// `Contents/MacOS`, and that bundle has our identifier, or no identifier can be read, nothing
+    /// is there any more and the file is named as our executable is (the app was moved or
+    /// deleted). A link to a folder or into another app is not ours.
     static func isOurs(
         target: URL, executableName: String, bundleIdentifier: String?
     ) -> Bool {
@@ -142,8 +142,10 @@ enum CLIInstaller {
         guard macOS.lastPathComponent == "MacOS", contents.lastPathComponent == "Contents",
               contents.deletingLastPathComponent().pathExtension == "app"
         else { return false }
-        if let bundleIdentifier, identifier(inContents: contents) == bundleIdentifier {
-            return true
+        // A bundle that says who it is settles it; only one that cannot say falls to the rule
+        // for a missing file.
+        if let bundleIdentifier, let found = identifier(inContents: contents) {
+            return found == bundleIdentifier
         }
         return isGone(resolved.path) && resolved.lastPathComponent == executableName
     }
