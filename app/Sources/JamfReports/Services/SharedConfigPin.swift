@@ -649,6 +649,11 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         }
     }
 
+    /// Set while a run record gathers what to hide (`RunRecordLogins`), where this Mac's
+    /// unreadable record is no gap: unlike config.yaml, its logins were never in the app's hands,
+    /// so no line of a run can print one.
+    @TaskLocal static var unreadRecordIsNoGap = false
+
     static func read(profile: String, appSupport: URL) -> Stored {
         // `isEntry` does not follow a link: one with nothing behind it is a pin that cannot be
         // read, not a first sight, which an exclusive first pin could never replace.
@@ -664,7 +669,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
               let pin = try? JSONDecoder().decode(SharedConfigPin.self, from: data)
         else {
             // The logins and file prefix it pins are then not added to what gets hidden.
-            LogRedactor.noteGap()
+            if !unreadRecordIsNoGap { LogRedactor.noteGap() }
             return .unreadable
         }
         return .pin(pin)
@@ -2155,7 +2160,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 AppLogger.collect.warning("\(line, privacy: .private)")
                 onLine?(.init(timestamp: Date(), level: .warn, text: line))
             }
-            AttentionLog.raise(.sharedConfigPinUnreadable, pinUnreadableItem)
+            AttentionLog.raise(.sharedConfigPinUnreadable, fixed: pinUnreadableItem)
             return result
         }
         // A record that is gone cannot be unreadable either.

@@ -1001,6 +1001,7 @@ versions in this repository map to git tags.
 - The app no longer saves a connections list, change log month, workspace merge plan or config.yaml that is larger than it can read back. The save is refused, says so, and leaves the old file as it was.
 - A run that sent cards for several hundred expiring credentials at once could leave a record of them too large to read back, so all of them, and any sent before, went out again. The record now keeps the newest 200.
 - When restoring the default config fails on a network share that cannot refuse to replace a file, your old config.yaml stays where it was moved and the message names it. Putting it back there could have replaced a config.yaml another Mac had just written.
+- The app is more careful about names in text it stores or hands on.
 
 ## [2.12.0] - 2026-11-23
 

@@ -32,6 +32,68 @@ final class DiagnosticRedactorPathTests: XCTestCase {
         XCTAssertEqual(text, "/mnt/x/home/jane/y")
     }
 
+    /// A sentence naming a folder someone chose leaves the Mac without the folder's name.
+    func testASentenceNamingAChosenFolderLosesTheFolder() {
+        let redactor = DiagnosticRedactor()
+        let sentences = [
+            "[error] “r.xlsx” could not be written in the folder “AcmeReports”: disk full",
+            "You don’t have permission to save “r.xlsx” in the folder “AcmeReports”.",
+            "[warn] output.output_dir \"/opt/AcmeShare/Out\" is not used: a link",
+            "[warn] retention.archive_dir \"AcmeReports\" is not used: a link",
+            "[warn] Could not create archive dir AcmeReports: permission denied",
+            "Disallowed absolute path: /opt/AcmeShare/Out",
+            "World-readable folder: /opt/shared/AcmeReports",
+            "Path '../AcmeReports' escapes workspace root ws",
+        ]
+
+        for sentence in sentences {
+            let text = redactor.redactText(sentence)
+            XCTAssertFalse(text.contains("Acme"), text)
+            XCTAssertTrue(text.contains("REDACTED_FOLDER"), text)
+        }
+        XCTAssertTrue(redactor.redactText(sentences[0]).contains("“r.xlsx”"))
+        XCTAssertTrue(redactor.redactText(sentences[0]).contains("disk full"))
+    }
+
+    /// The failed report write's sentence, from the type that writes it, so a change of its
+    /// wording reaches the mask here.
+    func testTheFailedReportWriteSentenceLosesItsFolder() {
+        let failure = ReportWriteFailure(
+            file: "r.xlsx", folder: "AcmeReports", underlying: CocoaError(.fileWriteNoPermission))
+
+        let text = DiagnosticRedactor().redactText(failure.englishDescription)
+
+        XCTAssertFalse(text.contains("AcmeReports"), text)
+        XCTAssertTrue(text.contains("in the folder “REDACTED_FOLDER”: "), text)
+    }
+
+    /// A folder's name may hold the mark its sentence closes it with, and macOS words the folder
+    /// it could not make or list in its own sentences.
+    func testAFolderNameCannotEndItsOwnSentence() {
+        let redactor = DiagnosticRedactor()
+        let sentences = [
+            "Path '../O'Brien AcmeReports' escapes workspace root ws",
+            "[warn] output.output_dir \"the \"new\" AcmeShare\" is not used: a link",
+            "“r.xlsx” could not be written in the folder “6” AcmeReports”: disk full",
+            "[warn] Could not create archive dir Q3: AcmeReports: permission denied",
+            "[warn] Could not create archive dir AcmeReports: You don’t have permission to save "
+                + "the file “AcmeReports” in the folder “AcmeShare”.",
+            "[error] refusing to write the report into a sensitive path: /opt/AcmeShare/r.xlsx",
+            "You don’t have permission to save the file “AcmeReports” in the folder “AcmeShare”.",
+            "The file “AcmeReports” couldn’t be saved in the folder “AcmeShare”.",
+            "The folder “AcmeReports” doesn’t exist.",
+        ]
+
+        for sentence in sentences {
+            let text = redactor.redactText(sentence)
+            XCTAssertFalse(text.contains("Acme"), text)
+            XCTAssertTrue(text.contains("REDACTED_FOLDER"), text)
+        }
+        // A file that could not be read keeps its name: it says what to look at.
+        let read = "The file “config.yaml” couldn’t be opened because there is no such file."
+        XCTAssertEqual(redactor.redactText(read), read)
+    }
+
     func testAHomeOutsideUsersIsHidden() {
         let redactor = DiagnosticRedactor(home: "/var/homes/jdoe")
 

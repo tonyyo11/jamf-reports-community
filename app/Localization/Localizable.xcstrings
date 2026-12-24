@@ -122867,6 +122867,46 @@
         }
       }
     },
+    "Not shown: something that lists names to hide could not be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht angezeigt: Eine Quelle auszublendender Namen konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se muestra: no se pudo leer una fuente de los nombres que se deben ocultar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non affiché : une source de noms à masquer n’a pas pu être lue."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non mostrato: impossibile leggere una fonte dei nomi da nascondere."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非表示: 隠すべき名前の参照元を読み取れませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não exibido: não foi possível ler uma fonte dos nomes a ocultar."
+          }
+        }
+      }
+    },
     "Not stopped: config.yaml cannot be read now. The Config Doctor row says why." : {
       "localizations" : {
         "de" : {

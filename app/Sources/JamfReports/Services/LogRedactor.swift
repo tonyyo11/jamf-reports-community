@@ -376,9 +376,12 @@ enum LogRedactor {
         let workspaces = folders.filter {
             ConfigLoader.isPresent($0.appendingPathComponent("config.yaml"))
         }
-        if workspaces.count > 200 { noteGap() }
-        return workspaces.prefix(200)
+        var seen = Set<String>()
+        let names = workspaces
             .compactMap { ProfileName.name(fromPathComponent: $0.lastPathComponent) }
+            .filter { seen.insert($0).inserted }  // one under both roots counts once
+        if names.count > 200 { noteGap() }
+        return names.prefix(200)
             .filter { $0.count >= 4 && !commonLogWords.contains($0.lowercased()) }
             .flatMap { [$0, ProfileName.pathComponent($0), ProfileName.labelComponent($0)] }
     }

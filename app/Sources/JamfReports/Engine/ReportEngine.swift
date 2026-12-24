@@ -4431,7 +4431,7 @@ struct ReportEngine: Sendable {
                         + " could not be removed from the payload — snapshot not saved"))
                 AttentionLog.raise(
                     .lostModeStripFailed,
-                    LK("Mobile device list not saved: lost-mode text not removed"))
+                    fixed: LK("Mobile device list not saved: lost-mode text not removed"))
                 stateStore?.record(
                     .failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
                     cause: .unexpectedOutput)

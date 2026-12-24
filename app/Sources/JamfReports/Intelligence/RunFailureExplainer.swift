@@ -57,8 +57,11 @@ struct RunFailureInput: Sendable {
     static func build(
         label: String, exitCode: Int32?, runDate: Date, rawLog: String, profile: String?
     ) -> RunFailureInput {
-        RunFailureInput(
-            label: String(LogRedactor.redactedForSharing(label, profile: profile).prefix(120)),
+        let (name, listed) = LogRedactor.noticingGaps {
+            String(LogRedactor.redactedForSharing(label, profile: profile).prefix(120))
+        }
+        return RunFailureInput(
+            label: listed ? name : AttentionItem.withheldText,
             exitCode: exitCode,
             dateRange: dateFormatter.string(from: runDate),
             redactedLogExcerpt: redactedExcerpt(from: rawLog, profile: profile)
@@ -71,8 +74,13 @@ struct RunFailureInput: Sendable {
     /// PII risk, so every tier runs unconditionally. Cut first, and the line that names a secret
     /// is gone.
     static func redactedExcerpt(from rawLog: String, profile: String?) -> String {
-        LogRedactor.redactedForSharing(rawLog, profile: profile)
-            .components(separatedBy: "\n").suffix(maxExcerptLines).joined(separator: "\n")
+        let (shared, listed) = LogRedactor.noticingGaps {
+            LogRedactor.redactedForSharing(rawLog, profile: profile)
+        }
+        // With a name unread, none of the run's text is handed on.
+        guard listed else { return AttentionItem.withheldText }
+        return shared.components(separatedBy: "\n").suffix(maxExcerptLines)
+            .joined(separator: "\n")
     }
 
     /// Prompt context for the model. Budgeting keeps the header and the NEWEST
@@ -175,6 +183,10 @@ struct FoundationModelsRunFailureExplainer: RunFailureExplaining {
     """
 
     func explain(_ input: RunFailureInput) async throws -> RunFailureExplanation {
+        // A model's account of a withheld log would read as one of the run.
+        guard !input.redactedLogExcerpt.contains(AttentionItem.withheldText) else {
+            throw FleetInsightError.generationFailed(LShown(AttentionItem.withheldText))
+        }
         let tier = config.resolvedTier.rawValue
         AppLogger.platform.notice(
             "Run failure explanation requested (tier=\(tier, privacy: .public))")

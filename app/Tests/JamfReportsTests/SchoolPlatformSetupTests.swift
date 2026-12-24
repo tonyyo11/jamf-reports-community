@@ -230,7 +230,9 @@ final class SchoolPlatformSetupTests: XCTestCase {
 
     func testRunPassesTheArgumentsToTheRunner() async {
         let seen = SeenArguments()
-        let verdict = await SchoolPlatformCheck.run(profile: "ExampleSchool") { arguments in
+        let verdict = await SchoolPlatformCheck.run(
+            profile: "ExampleSchool", workspace: "Example"
+        ) { arguments in
             await seen.record(arguments)
             return (exitCode: 0, stdout: Data("[{}]".utf8))
         }

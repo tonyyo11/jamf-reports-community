@@ -65,6 +65,15 @@ final class AttentionLog: Sendable {
         }
     }
 
+    /// `raise` for a message the app wrote itself, a literal or a constant that is one
+    /// (`AttentionFixedMessageScanTests`): it has no name to hide, so it reads in full even when
+    /// the names could not be gathered, which is often what it says.
+    static func raise(_ code: AttentionCode, fixed message: String) {
+        guard let log = current else { return }
+        let capped = String(message.prefix(AttentionItem.maxMessageLength))
+        log.state.withLock { $0.changes[code] = .raised(capped) }
+    }
+
     /// A scheduled run whose recorder could not open its log has no status file of its own, so the
     /// item goes into the one its label names (when `automation/` exists and the label is one
     /// this app wrote); the next run that records clears it.
@@ -72,7 +81,7 @@ final class AttentionLog: Sendable {
         guard LaunchAgentWriter.isValidLabel(label),
               let folder = existingAutomationFolder(in: workspace) else { return }
         current?.record(into: folder.appendingPathComponent("\(label)_status.json"), runLog: nil)
-        raise(.runLogNotWritten, LK("This run could not write its run log."))
+        raise(.runLogNotWritten, fixed: LK("This run could not write its run log."))
     }
 
     /// The check behind `codes` ran and passed.
