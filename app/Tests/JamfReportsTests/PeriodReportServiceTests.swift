@@ -128,15 +128,50 @@ final class PeriodReportServiceTests: XCTestCase {
         let url = try PeriodReportService.generate(
             profile: profile, kind: .explicit(start: d("2026-04-01"), end: d("2026-06-30")),
             metricIDs: ["totalDevices", "ea:Agent"])
+        let text = try workbookText(url)
+        XCTAssertTrue(text.contains(
+            "The ea-results file of 2026-06-30 could not be read whole, "
+                + "so no extension attribute value comes from it."), text)
+        XCTAssertFalse(text.contains("The ea-results file of 2026-04-01"))
+    }
+
+    private func workbookText(_ url: URL) throws -> String {
         let archive = try Archive(url: url, accessMode: .read)
         var text = ""
         for entry in archive where entry.path.hasSuffix(".xml") {
             _ = try archive.extract(entry) { text += String(decoding: $0, as: UTF8.self) }
         }
-        XCTAssertTrue(text.contains(
-            "The ea-results file of 2026-06-30 could not be read whole, "
-                + "so no extension attribute value comes from it."), text)
+        return text
+    }
+
+    /// Both ends of a period can read one older file: it is named by its own date.
+    func testAnUnreadFileReadForBothEndsIsNamedByItsOwnDate() throws {
+        try writeSummary("2026-04-01", total: 600, fv: 96)
+        try writeSummary("2026-06-30", total: 662, fv: 98)
+        try writeEAResults("ea-results_20260301T080000.json", ea: "Agent", values: ["On"])
+        let file = try WorkspacePaths.dataDir(for: profile)
+            .appendingPathComponent("ea-results/ea-results_20260301T080000.json")
+        try Data(#"[{"device":"mac-0","ea_name":"Agent","value":"On"},{"dev"#.utf8).write(to: file)
+        let url = try PeriodReportService.generate(
+            profile: profile, kind: .explicit(start: d("2026-04-01"), end: d("2026-06-30")),
+            metricIDs: ["totalDevices", "ea:Agent"])
+        let text = try workbookText(url)
+        XCTAssertTrue(text.contains("The ea-results file of 2026-03-01"), text)
         XCTAssertFalse(text.contains("The ea-results file of 2026-04-01"))
+        XCTAssertFalse(text.contains("The ea-results file of 2026-06-30"))
+    }
+
+    /// A results file that cannot be opened is reported, like one that does not decode.
+    func testAResultsFileThatCannotBeOpenedIsReportedUnread() throws {
+        try writeEAResults("ea-results_20260630T080000.json", ea: "Agent", values: ["On"])
+        let data = try WorkspacePaths.dataDir(for: profile)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o000],
+            ofItemAtPath: data.appendingPathComponent(
+                "ea-results/ea-results_20260630T080000.json").path)
+        var unread = 0
+        XCTAssertNil(PeriodEAReader.load(dataDir: data, on: d("2026-06-30")) { _ in unread += 1 })
+        XCTAssertEqual(unread, 1)
     }
 
     /// A period with no summaries has nothing honest to report.

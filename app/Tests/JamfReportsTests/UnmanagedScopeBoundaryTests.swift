@@ -282,6 +282,50 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         "profiles:\n  jamf_pro: finalize-scoped-day\n  security_cloud: finalize-scoped-day-sc\n"
     }
 
+    /// A day first written with the switch off has no marker and counted every Mac. A rewrite
+    /// that reads no `security` counts carries those shares, so it says they are whole fleet.
+    func testARewriteWithNoSecurityCountsOfAnUnmarkedDayStaysWholeFleet() throws {
+        try fixture.install()
+        XCTAssertNil(try fixture.writeSummary(config: "thresholds: {}\n").fleetScope, "set up")
+        try fixture.write(
+            "security", rows: [["section": "summary", "data": ["total_devices": 30]]])
+        let rewritten = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        XCTAssertEqual(rewritten.fleetScope?.securityWholeFleet, true)
+    }
+
+    /// A rewrite that recounts the rows marks its own shares, not the unmarked day's.
+    func testARewriteThatRecountsAnUnmarkedDayMarksItsOwnShares() throws {
+        try fixture.install()
+        XCTAssertNil(try fixture.writeSummary(config: "thresholds: {}\n").fleetScope, "set up")
+        let rewritten = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        XCTAssertEqual(rewritten.fleetScope?.securityWholeFleet, false)
+    }
+
+    /// A factor the later run cannot measure holds the day's score only where the two days
+    /// count the same Macs: a score that was replaced is not reported as kept.
+    func testAScoreReplacedByARecountIsNotReportedAsKept() throws {
+        let factors = """
+            security_policy:
+              score_factors:
+                - factor: filevault
+                  weight: 15
+                - factor: checked_in
+                  weight: 10
+
+            """
+        try fixture.install()
+        XCTAssertEqual(
+            try fixture.writeSummary(config: factors).securityScoreBasis,
+            "filevault=15,checked_in@2=10", "set up: both factors measured")
+        try FileManager.default.removeItem(
+            at: fixture.dataDir.appendingPathComponent("device-compliance"))
+        let lines = LineLog()
+        let rewritten = try fixture.writeSummary(
+            config: factors + FleetScopeWorkspace.configText, onLine: { lines.add($0.text) })
+        XCTAssertEqual(rewritten.securityScoreBasis, "filevault=15", "the score was replaced")
+        XCTAssertFalse(lines.all.contains { $0.contains("earlier score") }, "\(lines.all)")
+    }
+
     /// One row on a kept Mac (10), one on a Mac the scope leaves out (1), one on no Mac.
     private func writeRiskRows() throws {
         try fixture.write("security-risk", rows: [

@@ -116,14 +116,18 @@ final class FleetScopeWorkspace: @unchecked Sendable {
     /// The summary the engine writes over today's snapshots under `yaml`, into
     /// `snapshots/summaries` of the workspace, where the HTML report reads it.
     @discardableResult
-    func writeSummary(config yaml: String, day: Date? = nil) throws -> DailySummary {
+    func writeSummary(
+        config yaml: String, day: Date? = nil,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
+    ) throws -> DailySummary {
         let when = day ?? Self.day
         let summaries = workspace.appendingPathComponent("snapshots/summaries", isDirectory: true)
         let engine = ReportEngine(config: try ConfigLoader.loadFromString(yaml), dataDir: dataDir)
         XCTAssertEqual(
             engine.emitSummaryJSON(
                 summariesDir: summaries,
-                liveKinds: ["computers", "security", "mobile-devices-list"], day: when),
+                liveKinds: ["computers", "security", "mobile-devices-list"], day: when,
+                onLine: onLine),
             .wrote)
         let file = summaries.appendingPathComponent(
             "summary_\(SummaryJSONParser.dateFormatter.string(from: when)).json")

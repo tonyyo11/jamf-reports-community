@@ -1127,10 +1127,16 @@ final class ConfigDoctorServiceTests: XCTestCase {
         }
     }
 
-    /// Custom EAs alone are enough for the row; with neither there was nothing to check.
+    /// Custom EAs or baselines alone are enough for the row; with neither there was nothing
+    /// to check.
     func testTheUnreadResultsRowNeedsSomethingThatReadsTheFile() throws {
         let eas = "custom_eas:\n  - name: Falcon\n    column: Falcon State\n    type: text\n"
-        for (yaml, expected) in [(eas, ["ea_results.unread"]), ("thresholds: {}\n", [])] {
+        let baselines = "compliance:\n  baselines:\n    - name: CIS\n"
+            + "      failures_count_column: Failed Count\n"
+        for (yaml, expected) in [
+            (eas, ["ea_results.unread"]), (baselines, ["ea_results.unread"]),
+            ("thresholds: {}\n", []),
+        ] {
             try withWorkspace(yaml) { profile, workspace in
                 let folder = workspace.appendingPathComponent("jamf-cli-data/ea-results")
                 try FileManager.default.createDirectory(

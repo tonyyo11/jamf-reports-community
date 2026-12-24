@@ -404,6 +404,8 @@ final class PartialSnapshotTests: XCTestCase {
             XCTAssertNil(AttentionLog.current?.changes[.snapshotReadInPart])
         }
         XCTAssertEqual(lines.all, [])
+        // The screen did read it: the cut is in the record a screen keeps.
+        XCTAssertEqual(BoundedFile.allPartialReads.map(\.kind), ["ea-results"])
     }
 
     func testTheRunEndRaisesAReadInPartItem() {
