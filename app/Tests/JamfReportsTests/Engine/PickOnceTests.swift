@@ -151,4 +151,14 @@ final class PickOnceTests: XCTestCase {
         XCTAssertEqual(MobileFleetService.load(dataDir: dataDir).inventoryDate,
                        CloudStorage.snapshotTimestamp(of: read))
     }
+
+    func testTheDevicesListDatesSchoolDevicesFromTheSchoolLoad() throws {
+        let body = try functionBody(
+            "Services/FleetDeviceStore.swift", "private nonisolated static func readSchool(")
+        XCTAssertFalse(body.contains("snapshotStamp("), body)
+
+        let read = try put("[]", kind: SchoolFleetService.devicesKind, stamp: "20260101T000000")
+        XCTAssertEqual(SchoolFleetService.load(dataDir: dataDir).devicesDate,
+                       CloudStorage.snapshotTimestamp(of: read))
+    }
 }

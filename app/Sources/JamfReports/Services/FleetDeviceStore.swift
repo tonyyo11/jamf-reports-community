@@ -604,10 +604,7 @@ final class FleetDeviceStore {
     ) {
         let snapshot = SchoolFleetService.load(dataDir: dataDir)
         // Before `schoolFacts`, which withholds a layer by it.
-        if snapshot.devicesDate != nil,
-           let date = snapshotStamp(dataDir: dataDir, kinds: [SchoolFleetService.devicesKind]) {
-            facts.judgedAt[.jamfSchool] = date
-        }
+        if let date = snapshot.devicesDate { facts.judgedAt[.jamfSchool] = date }
         schoolFacts(
             into: &facts, snapshot: snapshot,
             locations: SchoolFleetService.loadLocations(dataDir: dataDir), protect: protect)
