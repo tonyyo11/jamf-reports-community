@@ -40313,42 +40313,48 @@
         }
       }
     },
-    "Adds a model-written paragraph to the Jamf Pro workbook and HTML report you generate here. It can misstate a figure; scheduled reports never include it." : {
+    "Adds a model-written paragraph to the Jamf Pro workbook and HTML report you generate here with the %@ or %@ template, or a custom one with the Executive Summary sheet. It can misstate a figure; scheduled reports never include it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fügt der Jamf Pro-Arbeitsmappe und dem HTML-Bericht, die Sie hier erstellen, einen von einem Modell verfassten Absatz hinzu. Er kann eine Zahl falsch wiedergeben; geplante Berichte enthalten ihn nie."
+            "value" : "Fügt der Jamf Pro-Arbeitsmappe und dem HTML-Bericht, die Sie hier mit der Vorlage %@ oder %@ oder mit einer eigenen Vorlage samt dem Tabellenblatt „Executive Summary“ erstellen, einen von einem Modell verfassten Absatz hinzu. Er kann eine Zahl falsch wiedergeben; geplante Berichte enthalten ihn nie."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Adds a model-written paragraph to the Jamf Pro workbook and HTML report you generate here with the %1$@ or %2$@ template, or a custom one with the Executive Summary sheet. It can misstate a figure; scheduled reports never include it."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añade un párrafo redactado por un modelo al libro y al informe HTML de Jamf Pro que genere aquí. Puede expresar mal una cifra; los informes programados nunca lo incluyen."
+            "value" : "Añade un párrafo redactado por un modelo al libro y al informe HTML de Jamf Pro que genere aquí con la plantilla %@ o %@, o con una personalizada que incluya la hoja Executive Summary. Puede expresar mal una cifra; los informes programados nunca lo incluyen."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajoute un paragraphe rédigé par un modèle au classeur et au rapport HTML Jamf Pro que vous générez ici. Il peut présenter un chiffre de façon erronée ; les rapports planifiés ne l’incluent jamais."
+            "value" : "Ajoute un paragraphe rédigé par un modèle au classeur et au rapport HTML Jamf Pro que vous générez ici avec le modèle %@ ou %@, ou avec un modèle personnalisé contenant la feuille Executive Summary. Il peut présenter un chiffre de façon erronée ; les rapports planifiés ne l’incluent jamais."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aggiunge un paragrafo scritto da un modello alla cartella di lavoro e al report HTML di Jamf Pro generati qui. Può riportare una cifra in modo errato; i report pianificati non lo includono mai."
+            "value" : "Aggiunge un paragrafo scritto da un modello alla cartella di lavoro e al report HTML di Jamf Pro generati qui con il modello %@ o %@, o con un modello personalizzato che includa il foglio Executive Summary. Può riportare una cifra in modo errato; i report pianificati non lo includono mai."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ここで生成するJamf ProのワークブックとHTMLレポートに、モデルが書いた段落を追加します。数値を誤って記述することがあります。スケジュールされたレポートには含まれません。"
+            "value" : "ここで%@または%@テンプレート、あるいはExecutive Summaryシートを含むカスタムテンプレートを使って生成するJamf ProのワークブックとHTMLレポートに、モデルが書いた段落を追加します。数値を誤って記述することがあります。スケジュールされたレポートには含まれません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adiciona um parágrafo escrito por modelo à pasta de trabalho e ao relatório HTML do Jamf Pro gerados aqui. Ele pode errar um número; relatórios agendados nunca o incluem."
+            "value" : "Adiciona um parágrafo escrito por modelo à pasta de trabalho e ao relatório HTML do Jamf Pro gerados aqui com o modelo %@ ou %@, ou com um modelo personalizado que inclua a planilha Executive Summary. Ele pode errar um número; relatórios agendados nunca o incluem."
           }
         }
       }

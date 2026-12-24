@@ -1081,7 +1081,10 @@ struct SettingsView: View {
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
-                    reportSummaryToggle
+                    // Jamf School and Protect-only reports have no summary section.
+                    if !workspace.isSchoolWorkspace, !workspace.environmentProducts.isProtectOnly {
+                        reportSummaryToggle
+                    }
                 }
 
                 if let note = AIPolicy.settingsNote() {
@@ -1116,6 +1119,16 @@ struct SettingsView: View {
         aiSaveNote = nil
     }
 
+    /// Which reports carry the paragraph, by the names the template picker shows.
+    static var reportSummaryCaption: String {
+        L("""
+            Adds a model-written paragraph to the Jamf Pro workbook and HTML report you generate \
+            here with the \(LShown(ExecutiveTemplate().displayName)) or \
+            \(LShown(FullInstanceTemplate().displayName)) template, or a custom one with the \
+            Executive Summary sheet. It can misstate a figure; scheduled reports never include it.
+            """)
+    }
+
     /// `ai.include_in_reports`: off, the insight cards stay on and reports keep to the figures.
     private var reportSummaryToggle: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -1123,7 +1136,7 @@ struct SettingsView: View {
                 get: { aiConfig.includeInReports ?? false },
                 set: { aiConfig.includeInReports = $0; saveAIConfig() }))
                 .disabled(workspace.demoMode || AIPolicy.locksSettings())
-            Text("Adds a model-written paragraph to the Jamf Pro workbook and HTML report you generate here. It can misstate a figure; scheduled reports never include it.")
+            Text(Self.reportSummaryCaption)
                 .font(.caption)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .fixedSize(horizontal: false, vertical: true)
