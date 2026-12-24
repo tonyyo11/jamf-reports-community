@@ -18,6 +18,16 @@ final class NeedsAttentionBannerTests: XCTestCase {
                              count: 1, profile: "p", runLog: runLog)
     }
 
+    func testASentenceBeforeAnotherGivesUpItsFullStop() {
+        let open = [item(.backupTimeUnread, "Delete the schedule and add it again."),
+                    item(.webhookRejected, "webhook rejected"),
+                    item(.runLogNotWritten, "This run could not write its run log.")]
+        XCTAssertEqual(
+            GlobalHealthBanner.headline(freshness: [], automation: [], attention: open)?.detail,
+            "Delete the schedule and add it again; webhook rejected; "
+                + "This run could not write its run log.")
+    }
+
     func testItRanksBelowFailingCollectsAndAboveStaleData() throws {
         let open = [item(.webhookRejected, "webhook rejected (HTTP 404)"),
                     item(.protectBackupSkipped, "Protect not backed up")]
