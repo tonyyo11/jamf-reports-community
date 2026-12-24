@@ -176,9 +176,9 @@ final class SourceTimingRetryTests: XCTestCase {
         XCTAssertTrue(shown.hasPrefix("slowest response at least "), shown)
     }
 
-    /// A wait dropped on one call makes the longest known time a floor; the request it names
-    /// keeps its path.
-    func testTheFloorStillNamesTheSlowestRequest() {
+    /// A wait dropped on one call makes the longest known time a floor; the path is the request
+    /// that sets it, which the line does not call the slowest.
+    func testTheFloorNamesTheRequestThatSetsIt() {
         let command = SourceTiming.Command(
             kind: "k", product: "pro", command: "pro k list", outcome: .finished,
             wallSeconds: 130, callsSeen: 2, droppedLines: 0,
@@ -187,7 +187,7 @@ final class SourceTimingRetryTests: XCTestCase {
                 SourceTiming.Call(path: "/api/v1/a", totalMs: 2_000),
             ])
         XCTAssertEqual(
-            SourceTimingText.slowest(command), "slowest response at least 2.0 s on /api/v1/a")
+            SourceTimingText.slowest(command), "a response took at least 2.0 s: /api/v1/a")
     }
 
     func testARetryThatMatchedStillCountsWhenNothingIsUnmatched() {
