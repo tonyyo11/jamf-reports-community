@@ -60,15 +60,28 @@ private func emitConsolidatedReports(record: @Sendable (String) -> Void = { _ in
                 print("[ok] consolidated fleet workbook: \(xlsxURL.lastPathComponent)")
             }
         } catch {
-            // LogRedactor masks credentials, not paths or hosts; redact once for all three sinks.
-            let message = LogRedactor.redact(
+            let message = consolidatedFailureLine(group: group, error: error)
+            // This Mac's own output keeps the group and the reason.
+            fputs(LogRedactor.redact(
                 "[warn] consolidated report for '\(group.name)' failed: "
-                    + error.englishDescription)
-            fputs(message + "\n", stderr)
+                    + error.englishDescription) + "\n", stderr)
             appendFleetLog(message)
             record(message)
         }
     }
+}
+
+/// The line for a group whose report failed, where it is stored: fleet-reports.log sits on the
+/// workspaces root other Macs read, so it names nothing it cannot hide.
+func consolidatedFailureLine(group: ReportGroup, error: Error) -> String {
+    let (line, listed) = LogRedactor.noticingGaps {
+        LogRedactor.redactedForSharing(
+            "[warn] consolidated report for '\(group.name)' failed: " + error.englishDescription,
+            profiles: group.workspaces)
+    }
+    let cause = error as NSError
+    return listed ? line : "[warn] consolidated report failed (\(cause.domain) \(cause.code)). "
+        + AttentionItem.withheldText
 }
 
 /// Append one line to `_fleet-reports/fleet-reports.log` under the workspaces
@@ -254,7 +267,7 @@ private func skippedForMissingProfile(_ profile: String, missing: Set<String>) a
     AppLogger.schedule.warning("\(line, privacy: .private)")
     await AttentionLog.recording(profile: profile) {
         AttentionLog.raise(.jamfCLIProfileMissing,
-            LK("jamf-cli has no profile for this workspace, so scheduled runs skip it"))
+            fixed: LK("jamf-cli has no profile for this workspace, so scheduled runs skip it"))
     }
     return true
 }
@@ -506,7 +519,8 @@ private func scheduledRunSingleBody(
        let failure = setupFailure ?? configError.map(ConfigLoader.undecodableText) {
         let message = LogRedactor.redact("[error] '\(profile)': " + failure)
         fputs(message + "\n", stderr)
-        recorder?.record(message)
+        recorder?.record(
+            configRefusal: setupFailure == nil ? configError : nil, nothingRan: true, or: message)
         finish(
             .failed, exitCode: 1,
             failureCause: setupFailure == nil ? .configUnreadable : setupFailureCause)
@@ -642,7 +656,7 @@ private func scheduledRunSingleBody(
             let message = LogRedactor.redact(
                 "[error] scheduled backup failed for '\(profile)': \(errorDesc)")
             fputs(message + "\n", stderr)
-            recorder?.record(message)
+            recorder?.record(configRefusal: error, or: message)
             let cause = RunFailureCause(error: error)
             finish(.failed, exitCode: 1, failureCause: cause)
             noteRetry(cause, exit: nil)
@@ -920,7 +934,7 @@ private func scheduledRunSingleBody(
         let errorDesc = ConfigLoader.unreadableText(for: error)
         let message = LogRedactor.redact("[error] '\(profile)': \(errorDesc)")
         fputs(message + "\n", stderr)
-        recorder?.record(message)
+        recorder?.record(configRefusal: error, or: message)
         finish(.failed, exitCode: 1, failureCause: RunFailureCause(error: error))
         // Post failure digest — best-effort, after recorder is finished so the
         // webhook send latency never blocks the exit path.

@@ -258,6 +258,21 @@ final class SharedConfigPinUnreadableAlertTests: XCTestCase {
     }
 
     /// The item goes when this Mac's record reads again, and a clean workspace never raises it.
+    /// The name pass reads the Mac's own record. With that the unreadable one, a name to hide may
+    /// be unread, and the item that says so still reads in full.
+    func testTheItemReadsInFullWhenTheMacsOwnRecordIsTheUnreadableOne() throws {
+        support = AppSupport.directory()
+        let url = try pinURL()
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        try pinTheWorkspace()
+        try damageThePin()
+        let log = AttentionLog(profile: workspaceName, usesAppRecord: false)
+        _ = checkpointOnce(log)
+        guard case .raised(let message)? = log.changes[.sharedConfigPinUnreadable]
+        else { return XCTFail("\(log.changes)") }
+        XCTAssertTrue(message.contains("Confirm in Config Doctor"), message)
+    }
+
     func testAReadablePinClearsTheItemAndRaisesNone() throws {
         try pinTheWorkspace()
         let clean = AttentionLog(profile: workspaceName, usesAppRecord: false)

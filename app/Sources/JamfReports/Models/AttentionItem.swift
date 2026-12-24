@@ -79,9 +79,20 @@ struct AttentionItem: Codable, Sendable, Equatable {
         return item
     }
 
-    /// Redacted as Run History's shared text is, any URL removed and the length capped.
+    /// Stored or handed on in place of text when a name to hide went unread. English, as what is
+    /// stored is; `LShown` translates it on screen.
+    static var withheldText: String {
+        LK("Not shown: something that lists names to hide could not be read.")
+    }
+
+    /// Redacted as Run History's shared text is, any URL removed and the length capped. Other
+    /// Macs read what is stored, so none of `text` is kept when a name to hide went unread.
     static func sanitized(_ text: String, profile: String) -> String {
-        let flat = LogRedactor.redactedForSharing(text, profile: profile)
+        let (shared, listed) = LogRedactor.noticingGaps {
+            LogRedactor.redactedForSharing(text, profile: profile)
+        }
+        guard listed else { return withheldText }
+        let flat = shared
             .replacingOccurrences(
                 of: #"[A-Za-z][A-Za-z0-9+.-]*://\S+"#, with: "<url>", options: .regularExpression)
             .replacingOccurrences(of: #"\p{Cc}"#, with: " ", options: .regularExpression)

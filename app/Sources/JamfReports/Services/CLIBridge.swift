@@ -2858,7 +2858,7 @@ try await ReportEngine.inventoryCSV(
                     .proBackupChoiceNeeded,
                     ProBackup.choiceNeededMessage(place: place, runsLeft: nil))
             case .unreadable:
-                AttentionLog.raise(.proBackupChoiceNeeded, ProBackup.unreadableChoiceMessage)
+                AttentionLog.raise(.proBackupChoiceNeeded, fixed: ProBackup.unreadableChoiceMessage)
             case .declined, .awaitingConfirmation:
                 AttentionLog.clear(.proBackupChoiceNeeded)
             }

@@ -197,6 +197,33 @@ final class ScheduledRunRecorder: Sendable {
         _ = recordWritten(text)
     }
 
+    /// The line for a config.yaml that does not load. Unread names leave every other line of a
+    /// run record unshown, and without this one the admin has nothing to act on, so then a
+    /// sentence the app words itself (no path, name or file text) is written as it is. Otherwise,
+    /// and for a decode error that quotes the file, `message` is recorded as any line is.
+    /// `nothingRan` picks the product guard's wording of a linked file.
+    func record(configRefusal error: Error?, nothingRan: Bool = false, or message: String) {
+        guard logins.withholds, let error,
+              let sentence = Self.appWorded(error, nothingRan: nothingRan) else {
+            return record(message)
+        }
+        _ = append("[error] " + sentence, asWritten: true)
+    }
+
+    private static func appWorded(_ error: Error, nothingRan: Bool) -> String? {
+        switch error as? ConfigLoader.LoadError {
+        case .linked?:
+            nothingRan
+                ? ConfigLoader.undecodableText(error) : ConfigLoader.unreadableText(for: error)
+        case .fileNotFound?, .fileTooLarge?, .notRegularFile?, .encodingError?:
+            ConfigLoader.unreadableText(for: error)
+        case .decodeError(_, let underlying)?:
+            underlying is YAMLCodec.CodecError ? ConfigLoader.unreadableText(for: error) : nil
+        case nil:
+            nil
+        }
+    }
+
     /// `record` that says whether the line reached the log, for a caller that stamps a day on
     /// the strength of it. When the log handle is gone (already closed by `finish`), emits one
     /// `AppLogger.schedule.warning` per recorder instance so the loss is visible in Console.app.
@@ -206,7 +233,7 @@ final class ScheduledRunRecorder: Sendable {
         return append(text)
     }
 
-    private func append(_ text: String) -> Bool {
+    private func append(_ text: String, asWritten: Bool = false) -> Bool {
         // One record is one line: jamf-cli error text rides in some lines, and a
         // newline inside it would forge a second entry for the reversed tail scan.
         let flat = text.replacingOccurrences(of: #"\p{Cc}"#, with: " ", options: .regularExpression)
@@ -214,7 +241,7 @@ final class ScheduledRunRecorder: Sendable {
         // are scrubbed at write time, not only when Run History displays the line.
         let shown = LogRedactor.redact(flat)
         // The footer and the refusal line are read by their exact text.
-        let kept = RunFooter.parse(shown) != nil || shown == Self.refusedLine
+        let kept = asWritten || RunFooter.parse(shown) != nil || shown == Self.refusedLine
         let data = ((kept ? shown : logins.hiding(in: shown)) + "\n").data(using: .utf8)
         return state.withLock { state in
             guard let handle = state.handle else {

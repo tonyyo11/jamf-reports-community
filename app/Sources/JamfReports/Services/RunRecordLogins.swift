@@ -28,10 +28,29 @@ struct RunRecordLogins: Sendable {
     }
 
     private let rules: [Rule]
+    /// Whether no line keeps its text: a login to hide went unread.
+    private(set) var withholds = false
 
+    /// The other Macs read a run record: with a login unread, no line of it keeps its text.
     init(workspace: URL) {
         let folder = workspace.lastPathComponent
-        self.init(profile: ProfileName.name(fromPathComponent: folder) ?? folder)
+        let (logins, listed) = LogRedactor.noticingGaps {
+            SharedConfigPin.$unreadRecordIsNoGap.withValue(true) {
+                RunRecordLogins(profile: ProfileName.name(fromPathComponent: folder) ?? folder)
+            }
+        }
+        guard listed else {
+            // The one rule takes all of a line's text, past separators too. The readers of a run
+            // record find a `[marker]` indented or in any case, so that stays.
+            let marker = #"(?:\[(?i:"# + DiagnosticRedactor.leadingMarkers + #")\])?"#
+            let pattern = #"^([ \t]*"# + marker + #"[ \t]*)\S[\s\S]*"#
+            rules = [Rule(
+                expression: DiagnosticRedactor.mustCompile(pattern),
+                placeholder: "$1" + AttentionItem.withheldText)]
+            withholds = true
+            return
+        }
+        self = logins
     }
 
     init(profile: String) {

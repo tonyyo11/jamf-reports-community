@@ -912,7 +912,8 @@ final class OnboardingFlow {
         // A rejected answer keeps the profile: the School API key works without the gateway.
         if sendsPlatform {
             schoolPlatformCheck = await SchoolPlatformCheck.run(
-                profile: name, runner: ConnectionCheck.runner(binary: binary))
+                profile: name, workspace: profileName.trimmed,
+                runner: ConnectionCheck.runner(binary: binary))
         }
     }
 

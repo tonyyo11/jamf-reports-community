@@ -47,17 +47,25 @@ enum SchoolPlatformCheck {
         case .missingPermission: return .missingPermission
         default:
             let message = JamfCLIErrorEnvelope.parse(attempt.stdout)?.message
-            // The message is jamf-cli's own text and reaches the UI and the setup note.
-            let shown = message.map {
-                String(LogRedactor.redactedForSharing($0, profile: profile).prefix(200))
+            // The message is jamf-cli's own text and reaches the UI and the setup note; it is left
+            // out, and said to be, when a name to hide went unread.
+            let (redacted, listed) = LogRedactor.noticingGaps {
+                message.map {
+                    String(LogRedactor.redactedForSharing($0, profile: profile).prefix(200))
+                }
+            }
+            let shown = listed ? redacted : redacted.map { _ in
+                LShown(AttentionItem.withheldText)
             }
             return .undecided(reason: shown.map { L("exit \(attempt.exitCode): \($0)") }
                 ?? L("exit \(attempt.exitCode)"))
         }
     }
 
-    static func run(profile: String, runner: Runner) async -> Verdict {
-        verdict(await runner(arguments(profile: profile)), profile: profile)
+    /// jamf-cli runs as `profile`, the login; the names its message is hidden by are those of
+    /// `workspace`, the one that login is being added to.
+    static func run(profile: String, workspace: String, runner: Runner) async -> Verdict {
+        verdict(await runner(arguments(profile: profile)), profile: workspace)
     }
 }
 

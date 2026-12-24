@@ -1,0 +1,72 @@
+import XCTest
+
+/// `AttentionLog.raise(_:fixed:)` stores its text without the name pass, so it takes only text the
+/// app wrote: an `LK` literal with nothing interpolated, or a constant that is one.
+final class AttentionFixedMessageScanTests: XCTestCase {
+    /// A string literal with no `\(`.
+    private static let literal = #""(?:[^"\\]|\\[^(])*""#
+    /// The constants a `fixed:` argument may name: the file, and the literal definition in it.
+    private static let constants = [
+        "ProBackup.unreadableChoiceMessage": (
+            "Services/ProBackup.swift",
+            "unreadableChoiceMessage =(?:\\s*\(literal)\\s*\\+)*"
+                + "\\s*\(literal)[ \\t]*\\n(?![ \\t]*\\+)"),
+        "pinUnreadableItem": (
+            "Services/SharedConfigPin.swift",
+            #"pinUnreadableItem: String \{\s*LK\("""(?:(?!""")(?:[^\\]|\\[^(]))*"""\)\s*\}"#),
+    ]
+
+    private var sources: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+    }
+
+    private func swiftFiles() throws -> [(path: String, text: String)] {
+        let walker = try XCTUnwrap(FileManager.default.enumerator(atPath: sources.path))
+        return try walker.compactMap { $0 as? String }.filter { $0.hasSuffix(".swift") }.map {
+            ($0, try String(contentsOf: sources.appendingPathComponent($0), encoding: .utf8))
+        }
+    }
+
+    func testAFixedAlertTakesOnlyTextTheAppWrote() throws {
+        let call = try NSRegularExpression(pattern: #"raise\(\s*[^,()]+,\s*fixed:\s*"#)
+        let names = Self.constants.keys.map(NSRegularExpression.escapedPattern(for:))
+        let allowed = try NSRegularExpression(
+            pattern: "(?:LK\\(\(Self.literal)\\)|\(names.joined(separator: "|")))\\s*\\)")
+        var calls = 0
+        for file in try swiftFiles() {
+            let all = NSRange(file.text.startIndex..., in: file.text)
+            for match in call.matches(in: file.text, range: all) {
+                calls += 1
+                let after = NSRange(
+                    location: NSMaxRange(match.range),
+                    length: all.length - NSMaxRange(match.range))
+                XCTAssertNotNil(
+                    allowed.firstMatch(in: file.text, options: .anchored, range: after),
+                    "\(file.path): a fixed alert takes a literal or a listed constant")
+            }
+        }
+        XCTAssertGreaterThanOrEqual(calls, 7, "the scan no longer finds the calls")
+    }
+
+    /// Through the name pass, a fixed alert is left out just when the file it is about is unread.
+    func testAnAlertThatIsOnlyALiteralIsRaisedAsFixed() throws {
+        let redacted = try NSRegularExpression(
+            pattern: "raise\\(\\s*\\.\\w+,\\s*LK\\(\(Self.literal)\\)\\s*\\)")
+        for file in try swiftFiles() {
+            let all = NSRange(file.text.startIndex..., in: file.text)
+            XCTAssertNil(
+                redacted.firstMatch(in: file.text, range: all), "\(file.path): use fixed:")
+        }
+    }
+
+    func testEachNamedConstantIsALiteral() throws {
+        for (name, (path, definition)) in Self.constants {
+            let text = try String(
+                contentsOf: sources.appendingPathComponent(path), encoding: .utf8)
+            XCTAssertNotNil(
+                text.range(of: definition, options: .regularExpression), "\(name) in \(path)")
+        }
+    }
+}

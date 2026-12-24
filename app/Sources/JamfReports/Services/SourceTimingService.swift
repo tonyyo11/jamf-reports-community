@@ -270,6 +270,7 @@ enum SourceTimingService {
         private let scopeIDs: [String: [String]]
         private let serverHosts: [String: [String]]
         private let localWorkspaces: [String]
+        private let seededWhole: Bool
         private let cache = NSLock()
         private var seen: [String: String] = [:]
 
@@ -285,25 +286,33 @@ enum SourceTimingService {
             profiles = names
             // A workspace linked to another's folder shows that folder's results, and
             // `redactedForSharing` asks for each of those names too.
-            let seeded = Set(names.flatMap { LogRedactor.workspacesSharingFolder(with: $0) })
-            scopeIDs = Dictionary(
-                uniqueKeysWithValues: seeded.map { ($0, dependencies.scopeIDs($0)) })
-            serverHosts = Dictionary(
-                uniqueKeysWithValues: seeded.map { ($0, dependencies.serverHosts($0)) })
-            localWorkspaces = dependencies.localWorkspaces()
+            let (found, listed) = LogRedactor.noticingGaps {
+                let seeded = Set(names.flatMap { LogRedactor.workspacesSharingFolder(with: $0) })
+                let ids = seeded.map { ($0, dependencies.scopeIDs($0)) }
+                let hosts = seeded.map { ($0, dependencies.serverHosts($0)) }
+                return (
+                    Dictionary(uniqueKeysWithValues: ids),
+                    Dictionary(uniqueKeysWithValues: hosts),
+                    dependencies.localWorkspaces())
+            }
+            (scopeIDs, serverHosts, localWorkspaces) = found
+            seededWhole = listed
         }
 
         func redact(_ text: String) -> String {
             if let known = cache.withLock({ seen[text] }) { return known }
-            let value = LogRedactor.redactedForSharing(
-                text, profiles: profiles,
-                scopeIDs: { scopeIDs[$0] ?? [] }, serverHosts: { serverHosts[$0] ?? [] },
-                localWorkspaces: { localWorkspaces },
-                // The run's own logins are in `profiles`; the last result's file is not read
-                // once per distinct path.
-                savedLogins: { _ in [] })
-            cache.withLock { seen[text] = value }
-            return value
+            let (value, listed) = LogRedactor.noticingGaps {
+                LogRedactor.redactedForSharing(
+                    text, profiles: profiles,
+                    scopeIDs: { scopeIDs[$0] ?? [] }, serverHosts: { serverHosts[$0] ?? [] },
+                    localWorkspaces: { localWorkspaces },
+                    // The run's own logins are in `profiles`; the last result's file is not
+                    // read once per distinct path.
+                    savedLogins: { _ in [] })
+            }
+            let shown = seededWhole && listed ? value : AttentionItem.withheldText
+            cache.withLock { seen[text] = shown }
+            return shown
         }
     }
 

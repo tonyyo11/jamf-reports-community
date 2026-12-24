@@ -185,6 +185,22 @@ final class DiagnosticRedactor {
         ]
     }
 
+    /// The app's and macOS's sentences that name a folder someone chose (reports, archive). The
+    /// name can be an organization's, or the account's for a home folder, so it leaves the Mac
+    /// without it; the screen and the run log keep it. A name may hold a quote or a colon, so
+    /// each match ends at its sentence's own last words and takes too much rather than too little.
+    private static let chosenFolderPatterns: [NSRegularExpression] = [
+        // macOS calls the folder it could not make "the file"; the next pattern takes the other.
+        #"([Tt]he file “)[^\n]+?(”(?: couldn’t be saved)? in the folder “)"#,
+        #"(in the folder “)[^\n]+(”)"#,
+        #"(The folder “)[^\n]+(” doesn’t exist)"#,
+        #"((?:output_dir|archive_dir) ")[^\n]*(" is not used)"#,
+        // The system's words after the name can name the folder too.
+        #"(Could not create archive dir )[^\n]+()"#,
+        #"((?:Disallowed absolute path|World-readable folder|into a sensitive path): )[^\n]+()"#,
+        #"(Path ')[^\n]*(' escapes workspace root)"#,
+    ].map { mustCompile($0) }
+
     /// Redact free text: credential patterns (always), then the seeded scope IDs,
     /// then enabled PII regexes, then any literals seeded from `jamf-cli-data/`.
     func redactText(_ text: String) -> String {
@@ -193,6 +209,11 @@ final class DiagnosticRedactor {
             out = re.stringByReplacingMatches(
                 in: out, range: NSRange(location: 0, length: (out as NSString).length),
                 withTemplate: template)
+        }
+        for re in Self.chosenFolderPatterns {
+            out = re.stringByReplacingMatches(
+                in: out, range: NSRange(location: 0, length: (out as NSString).length),
+                withTemplate: "$1REDACTED_FOLDER$2")
         }
         // Before the serial pattern, which would otherwise cut a UUID's last segment out of it.
         out = redactScopeIDs(in: out)
@@ -490,9 +511,9 @@ final class DiagnosticRedactor {
                     pattern: pattern, options: .anchorsMatchLines)
                 chunks.append(regex)
             } catch {
-                // Seeding only augments free-text redaction; key-based and regex
-                // PII/credential redaction are unaffected. Log so the rare
-                // (length-limit) gap is observable rather than silent.
+                // A chunk too long to compile hides none of its names: a gap, said where the
+                // result is shared. Key-based and regex redaction are unaffected.
+                LogRedactor.noteGap()
                 AppLogger.collect.warning(
                     "DiagnosticRedactor: seed compile failed for \(category, privacy: .public)")
             }
