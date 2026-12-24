@@ -158,7 +158,9 @@ enum ProBackup {
 
     static func choiceNeededMessage(place: String, runsLeft: Int?) -> String {
         let tail = runsLeft.map {
-            ($0 == 1 ? "; \($0) scheduled backup will still run before they stop" : "; \($0) scheduled backups will still run before they stop")
+            // Short: the attention item cuts the sentence at `AttentionItem.maxMessageLength`.
+            $0 == 1 ? "; 1 more backup runs first (scheduled or by command)"
+                : "; \($0) more backups run first (scheduled or by command)"
         } ?? "; Jamf Pro backups are stopped until it is made"
         return "Jamf Pro backups on this workspace (\(place)) need a choice in Backups\(tail)"
     }

@@ -112,7 +112,7 @@ extension ConfigDoctorService {
         return [
             L("On this Mac only: other Macs and config.yaml are not changed, and nothing is confirmed."),
             L("Scheduled runs and the command line on this Mac follow the same pin as the app: a held value uses its safe value there too."),
-            L("A Jamf Pro workspace's Jamf Pro backup is held back until you allow it in Backups, because it can hold LDAP, SMTP and API-client secrets. From jamf-cli 1.40 it also holds the action log, with names. Where config.yaml makes no choice for it and scheduled backups already ran here, they continue for up to \(BackupMaintenance.graceRunsBeforeAsking) runs while you decide."),
+            L("A Jamf Pro workspace's Jamf Pro backup is held back until you allow it in Backups, because it can hold LDAP, SMTP and API-client secrets. From jamf-cli 1.40 it also holds the action log, with names. Where config.yaml makes no choice for it and a backup schedule already ran here, up to \(BackupMaintenance.graceRunsBeforeAsking) scheduled or command-line backups still run while you decide."),
             L("The Jamf Protect backup is skipped until you allow it in Backups, where Jamf Protect is connected."),
             L("Backup pruning deletes only backups this Mac wrote; other Macs' backups are kept."),
             L("Account names and purchasing details in snapshots saved before 2.12 are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless \(keepNames) is set to anything but false or another workspace using the same data folder keeps account names."),

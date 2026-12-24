@@ -34778,42 +34778,42 @@
         }
       }
     },
-    "A Jamf Pro workspace's Jamf Pro backup is held back until you allow it in Backups, because it can hold LDAP, SMTP and API-client secrets. From jamf-cli 1.40 it also holds the action log, with names. Where config.yaml makes no choice for it and scheduled backups already ran here, they continue for up to %lld runs while you decide." : {
+    "A Jamf Pro workspace's Jamf Pro backup is held back until you allow it in Backups, because it can hold LDAP, SMTP and API-client secrets. From jamf-cli 1.40 it also holds the action log, with names. Where config.yaml makes no choice for it and a backup schedule already ran here, up to %lld scheduled or command-line backups still run while you decide." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Jamf Pro-Backup eines Jamf Pro-Arbeitsbereichs wird zurückgehalten, bis Sie es unter „Backups“ erlauben, weil es LDAP-, SMTP- und API-Client-Geheimnisse enthalten kann. Ab jamf-cli 1.40 enthält es außerdem das Aktionsprotokoll mit Namen. Wenn config.yaml dazu keine Festlegung enthält und hier bereits geplante Backups liefen, laufen diese noch höchstens %lld Läufe weiter, während Sie entscheiden."
+            "value" : "Das Jamf Pro-Backup eines Jamf Pro-Arbeitsbereichs wird zurückgehalten, bis Sie es unter „Backups“ erlauben, weil es LDAP-, SMTP- und API-Client-Geheimnisse enthalten kann. Ab jamf-cli 1.40 enthält es außerdem das Aktionsprotokoll mit Namen. Wenn config.yaml dazu keine Festlegung enthält und hier bereits ein Backup-Zeitplan gelaufen ist, laufen noch höchstens %lld geplante oder über die Befehlszeile gestartete Backups, während Sie entscheiden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La copia de seguridad de Jamf Pro de un espacio de trabajo de Jamf Pro se retiene hasta que la permita en «Copias de seguridad», porque puede contener secretos de LDAP, SMTP y clientes de API. A partir de jamf-cli 1.40 contiene además el registro de acciones, con nombres. Si config.yaml no establece ninguna opción al respecto y ya se ejecutaron copias programadas aquí, estas continúan durante un máximo de %lld ejecuciones mientras decide."
+            "value" : "La copia de seguridad de Jamf Pro de un espacio de trabajo de Jamf Pro se retiene hasta que la permita en «Copias de seguridad», porque puede contener secretos de LDAP, SMTP y clientes de API. A partir de jamf-cli 1.40 contiene además el registro de acciones, con nombres. Si config.yaml no establece ninguna opción al respecto y aquí ya se ejecutó una programación de copias de seguridad, se ejecutan todavía como máximo %lld copias programadas o iniciadas desde la línea de comandos mientras decide."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La sauvegarde Jamf Pro d’un espace de travail Jamf Pro est retenue jusqu’à ce que vous l’autorisiez dans « Sauvegardes », car elle peut contenir des secrets LDAP, SMTP et de clients API. Depuis jamf-cli 1.40, elle contient aussi le journal des actions, avec des noms. Lorsque config.yaml ne fait aucun choix à ce sujet et que des sauvegardes planifiées ont déjà été exécutées ici, elles continuent pendant %lld exécutions au maximum, le temps que vous décidiez."
+            "value" : "La sauvegarde Jamf Pro d’un espace de travail Jamf Pro est retenue jusqu’à ce que vous l’autorisiez dans « Sauvegardes », car elle peut contenir des secrets LDAP, SMTP et de clients API. Depuis jamf-cli 1.40, elle contient aussi le journal des actions, avec des noms. Lorsque config.yaml ne fait aucun choix à ce sujet et qu’une planification de sauvegarde a déjà été exécutée ici, au plus %lld sauvegardes planifiées ou lancées en ligne de commande s’exécutent encore, le temps que vous décidiez."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il backup Jamf Pro di uno spazio di lavoro Jamf Pro viene trattenuto finché non lo consente in «Backup», perché può contenere segreti LDAP, SMTP e di client API. Da jamf-cli 1.40 contiene anche il log delle azioni, con i nomi. Se config.yaml non indica alcuna scelta in merito e qui sono già stati eseguiti backup pianificati, questi continuano per un massimo di %lld esecuzioni mentre decide."
+            "value" : "Il backup Jamf Pro di uno spazio di lavoro Jamf Pro viene trattenuto finché non lo consente in «Backup», perché può contenere segreti LDAP, SMTP e di client API. Da jamf-cli 1.40 contiene anche il log delle azioni, con i nomi. Se config.yaml non indica alcuna scelta in merito e qui è già stata eseguita una pianificazione di backup, vengono ancora eseguiti al massimo %lld backup pianificati o avviati dalla riga di comando mentre decide."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Proワークスペースの Jamf Pro バックアップは、LDAP、SMTP、APIクライアントのシークレットを含む可能性があるため、「バックアップ」で許可するまで保留されます。jamf-cli 1.40以降では、名前を含むアクションログも保存されます。config.yaml にこの選択がなく、ここですでにスケジュールバックアップが実行されている場合、決定するまでの間、最大%lld回の実行まで継続します。"
+            "value" : "Jamf Proワークスペースの Jamf Pro バックアップは、LDAP、SMTP、APIクライアントのシークレットを含む可能性があるため、「バックアップ」で許可するまで保留されます。jamf-cli 1.40以降では、名前を含むアクションログも保存されます。config.yaml にこの選択がなく、ここでバックアップのスケジュールがすでに実行されている場合、決定するまでの間、スケジュールまたはコマンドラインによるバックアップがあと最大%lld回実行されます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O backup do Jamf Pro de um espaço de trabalho do Jamf Pro fica retido até você permiti-lo em “Backups”, porque pode conter segredos de LDAP, SMTP e de clientes de API. A partir do jamf-cli 1.40, ele também contém o log de ações, com nomes. Quando o config.yaml não define essa escolha e já houve backups agendados aqui, eles continuam por até %lld execuções enquanto você decide."
+            "value" : "O backup do Jamf Pro de um espaço de trabalho do Jamf Pro fica retido até você permiti-lo em “Backups”, porque pode conter segredos de LDAP, SMTP e de clientes de API. A partir do jamf-cli 1.40, ele também contém o log de ações, com nomes. Quando o config.yaml não define essa escolha e um agendamento de backup já foi executado aqui, ainda são executados no máximo %lld backups agendados ou iniciados pela linha de comando enquanto você decide."
           }
         }
       }
@@ -54241,48 +54241,48 @@
         }
       }
     },
-    "Choose whether Jamf Pro is backed up in this folder, which is %@. %@ Scheduled backups that already ran here continue for %lld runs while you decide, then stop. A new workspace asks before its first backup." : {
+    "Choose whether Jamf Pro is backed up in this folder, which is %@. %@ Where a backup schedule already ran here, up to %lld scheduled or command-line backups still run while you decide, then they stop. A new workspace asks before its first backup." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Legen Sie fest, ob Jamf Pro in diesem Ordner per Backup gesichert wird, nämlich %@. %@ Geplante Backups, die hier bereits liefen, werden noch für %lld Läufe fortgesetzt, während Sie entscheiden, und stoppen dann. Ein neuer Arbeitsbereich fragt vor seinem ersten Backup nach."
+            "value" : "Legen Sie fest, ob Jamf Pro in diesem Ordner per Backup gesichert wird, nämlich %@. %@ Wenn hier bereits ein Backup-Zeitplan gelaufen ist, laufen noch höchstens %lld geplante oder über die Befehlszeile gestartete Backups, während Sie entscheiden, und stoppen dann. Ein neuer Arbeitsbereich fragt vor seinem ersten Backup nach."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Choose whether Jamf Pro is backed up in this folder, which is %1$@. %2$@ Scheduled backups that already ran here continue for %3$lld runs while you decide, then stop. A new workspace asks before its first backup."
+            "value" : "Choose whether Jamf Pro is backed up in this folder, which is %1$@. %2$@ Where a backup schedule already ran here, up to %3$lld scheduled or command-line backups still run while you decide, then they stop. A new workspace asks before its first backup."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elija si se hace copia de seguridad de Jamf Pro en esta carpeta, que está %@. %@ Las copias de seguridad programadas que ya se ejecutaron aquí continúan durante %lld ejecuciones mientras usted decide y después se detienen. Un espacio de trabajo nuevo pregunta antes de su primera copia de seguridad."
+            "value" : "Elija si se hace copia de seguridad de Jamf Pro en esta carpeta, que está %@. %@ Si aquí ya se ejecutó una programación de copias de seguridad, se ejecutan todavía como máximo %lld copias programadas o iniciadas desde la línea de comandos mientras usted decide y después se detienen. Un espacio de trabajo nuevo pregunta antes de su primera copia de seguridad."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez si Jamf Pro est sauvegardé dans ce dossier, qui est %@. %@ Les sauvegardes planifiées déjà exécutées ici se poursuivent pendant %lld exécutions le temps de décider, puis s’arrêtent. Un nouvel espace de travail demande avant sa première sauvegarde."
+            "value" : "Choisissez si Jamf Pro est sauvegardé dans ce dossier, qui est %@. %@ Si une planification de sauvegarde a déjà été exécutée ici, au plus %lld sauvegardes planifiées ou lancées en ligne de commande s’exécutent encore le temps de décider, puis elles s’arrêtent. Un nouvel espace de travail demande avant sa première sauvegarde."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scegliere se Jamf Pro viene incluso nel backup in questa cartella, che è %@. %@ I backup pianificati già eseguiti qui proseguono per %lld esecuzioni durante la scelta, poi si interrompono. Un nuovo spazio di lavoro chiede conferma prima del primo backup."
+            "value" : "Scegliere se Jamf Pro viene incluso nel backup in questa cartella, che è %@. %@ Se qui è già stata eseguita una pianificazione di backup, vengono ancora eseguiti al massimo %lld backup pianificati o avviati dalla riga di comando durante la scelta, poi si interrompono. Un nuovo spazio di lavoro chiede conferma prima del primo backup."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このフォルダ（%@）でJamf Proをバックアップするかどうかを選択します。%@ここで実行済みのスケジュールバックアップは、選択するまでの間%lld回続けて実行され、その後停止します。新しいワークスペースでは、最初のバックアップの前に確認します。"
+            "value" : "このフォルダ（%@）でJamf Proをバックアップするかどうかを選択します。%@ここでバックアップのスケジュールがすでに実行されている場合、選択するまでの間、スケジュールまたはコマンドラインによるバックアップがあと最大%lld回実行され、その後停止します。新しいワークスペースでは、最初のバックアップの前に確認します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escolha se o Jamf Pro recebe backup nesta pasta, que é %@. %@ Os backups agendados que já foram executados aqui continuam por %lld execuções enquanto você decide e depois são interrompidos. Um novo espaço de trabalho pergunta antes do primeiro backup."
+            "value" : "Escolha se o Jamf Pro recebe backup nesta pasta, que é %@. %@ Quando um agendamento de backup já foi executado aqui, ainda são executados no máximo %lld backups agendados ou iniciados pela linha de comando enquanto você decide e depois são interrompidos. Um novo espaço de trabalho pergunta antes do primeiro backup."
           }
         }
       }
@@ -150666,46 +150666,6 @@
         }
       }
     },
-    "Scheduled backups that already ran here continue for %lld runs, then skip Jamf Pro and read as Partial." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geplante Backups, die hier bereits liefen, werden noch %lld Läufe fortgesetzt, überspringen dann Jamf Pro und gelten als Teilweise."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las copias de seguridad programadas que ya se ejecutaron aquí continúan durante %lld ejecuciones; después omiten Jamf Pro y se muestran como Parcial."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les sauvegardes planifiées déjà exécutées ici se poursuivent pendant %lld exécutions, puis ignorent Jamf Pro et sont signalées comme partielles."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I backup pianificati già eseguiti qui continuano per %lld esecuzioni, poi saltano Jamf Pro e risultano Parziali."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ここですでに実行されたスケジュールバックアップは%lld回続き、その後はJamf Proをスキップして一部成功として扱われます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os backups agendados que já foram executados aqui continuam por %lld execuções, depois ignoram o Jamf Pro e são considerados Parciais."
-          }
-        }
-      }
-    },
     "Scheduled run overdue — %@ should have run %@; last success %@%@." : {
       "localizations" : {
         "de" : {
@@ -186650,6 +186610,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quando ativado, o item em segundo plano mantém atualizados os dados do jamf-cli de cada perfil e gera relatórios na periodicidade abaixo — sem precisar criar agendamentos manualmente. Quando desativado, nada é executado automaticamente a partir desta política."
+          }
+        }
+      }
+    },
+    "Where a backup schedule already ran here, up to %lld scheduled or command-line backups still run. After that, backups skip Jamf Pro and read as Partial." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn hier bereits ein Backup-Zeitplan gelaufen ist, laufen noch höchstens %lld geplante oder über die Befehlszeile gestartete Backups. Danach überspringen Backups Jamf Pro und gelten als Teilweise."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si aquí ya se ejecutó una programación de copias de seguridad, se ejecutan todavía como máximo %lld copias programadas o iniciadas desde la línea de comandos. Después, las copias omiten Jamf Pro y se muestran como Parcial."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si une planification de sauvegarde a déjà été exécutée ici, au plus %lld sauvegardes planifiées ou lancées en ligne de commande s’exécutent encore. Ensuite, les sauvegardes ignorent Jamf Pro et sont signalées comme partielles."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se qui è già stata eseguita una pianificazione di backup, vengono ancora eseguiti al massimo %lld backup pianificati o avviati dalla riga di comando. Poi i backup saltano Jamf Pro e risultano Parziali."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここでバックアップのスケジュールがすでに実行されている場合、スケジュールまたはコマンドラインによるバックアップがあと最大%lld回実行されます。その後のバックアップはJamf Proをスキップし、一部成功として扱われます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando um agendamento de backup já foi executado aqui, ainda são executados no máximo %lld backups agendados ou iniciados pela linha de comando. Depois, os backups ignoram o Jamf Pro e são considerados Parciais."
           }
         }
       }

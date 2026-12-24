@@ -288,7 +288,7 @@ extension ConfigDoctorService {
         switch choice.setting {
         case .notChosen:
             title = L("Jamf Pro backups on this storage need a choice")
-            consequence = L("Scheduled backups that already ran here continue for \(BackupMaintenance.graceRunsBeforeAsking) runs, then skip Jamf Pro and read as Partial.")
+            consequence = L("Where a backup schedule already ran here, up to \(BackupMaintenance.graceRunsBeforeAsking) scheduled or command-line backups still run. After that, backups skip Jamf Pro and read as Partial.")
             hint = L("If your organization's storage and access policy allows it, turn on \"Back up Jamf Pro in this folder\" in Backups (\(key)); otherwise set it to false to record that Jamf Pro stays out.")
         case .awaitingConfirmation:
             title = L("Jamf Pro backups are waiting for confirmation on this Mac")
