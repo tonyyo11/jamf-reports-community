@@ -203,9 +203,11 @@ struct SchedulesView: View {
         .onReceive(countdownTick) { now = $0 }
         .task(id: workspace.schedules.map { "\($0.id) \($0.schedule) \($0.profile)" }) {
             let schedules = workspace.schedules
-            runNowWorks = await Task.detached(priority: .utility) {
+            let found = await Task.detached(priority: .utility) {
                 LaunchAgentService.runNowStarts(schedules)
             }.value
+            guard !Task.isCancelled else { return }
+            runNowWorks = found
         }
     }
 
