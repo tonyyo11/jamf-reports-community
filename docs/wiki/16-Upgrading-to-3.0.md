@@ -185,9 +185,9 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Compliance Posture | A security row reads "Not counted" when most Macs did not report the control. |
 | Offline Outreach CSV | The Stale Tier can be "Not counted". |
 | Fleet Drift | Up to three new sections: FileVault changes, patch policy failures and benchmark rules newly failing. |
-| Period report | A "Measured differently" column marks figures whose rule changed. "Managed Macs" is now "Macs". An extension attribute's start and end values now come from that day's collect. 2.12 almost always left them empty. |
+| Period report | A "Measured differently" column marks figures whose rule changed. "Managed Macs" is now "Macs". An extension attribute's start and end values now come from that day's collect. 2.12 almost always left them empty. It says when an extension attribute results file could not be read whole: the window explains why no attribute is offered, and the **About** sheet names the date of a file whose values are blank. |
 | Fleet workbook and fleet CSV | They say when a workspace's newest daily summary or summaries folder could not be read, and which day its figures are from instead or that it is left out, or that a workspace is Protect only and has none. A run that writes no fleet CSV for a group says why. Compliance chart titles number baselines whose names read alike. |
-| Security Score | A run that writes a workbook with an **Executive Summary** tab now says when the cached SOFA feed cannot give the macOS or XProtect currency figure. |
+| Security Score | A run that writes a workbook with an **Executive Summary** tab now says when the cached SOFA feed cannot give the macOS or XProtect currency figure. A later run on the same day no longer replaces that day's score with one that could not measure a factor it had counted, unless a change to **Leave unmanaged devices out** between them changed which Macs it counts. |
 | Chart images | The footnote starts with "As of" and a date. |
 | Custom date fields | A value with a two-digit year keeps its text. "Days Until" is blank and "Status" is blank, or "Unknown" when the value names the month. The run log counts the numeric ones per field. |
 | HTML report exceptions | An expiry date the app cannot read is marked "Not valid". Config Doctor names the exception and the date. |
@@ -261,6 +261,7 @@ A workspace is shared when another Mac or a sync provider can reach it.
 - If a Mac cannot read its record of the settings it accepted, **Needs attention** lists it. Until
   you confirm them again in Config Doctor, which replaces the record, shared settings stay at their
   safe values, but which Jamf services the workspace uses still follows the shared `config.yaml`.
+  Until then, sources you turned off are collected again and opt-in sources stay off.
 - When a shared network folder is not mounted, a scheduled run fails and keeps nothing: no run
   log, no Run History entry and no webhook card. A schedule that collects is tried again the same
   day. A backup, or a report from saved data, waits for its next time.
@@ -440,7 +441,8 @@ it or make sense of it. It is not the same as "not collected yet".
     older one, and is named only when there is no other file of its kind. These leave a run at
     exit 0. The list does not cover every file.
 - When the newest daily summary cannot be read, the HTML report does not put an older day's
-  figure in its place.
+  figure in its place. The Overview, Trends, Jamf School and fleet screens and the period report
+  do show the newest day that can be read, and do not say that a newer one was not.
 - For the exit 7 cases of an HTML or PDF report made on its own, the Generate sheet names each
   missing source, and so does the webhook card of `jamf-reports html` with `notify.detail: full`.
 - With `html.with_workbook` on, the HTML written beside a workbook counts too. There are three
@@ -458,7 +460,9 @@ it or make sense of it. It is not the same as "not collected yet".
   **mSCP Compliance**, **Charts** and **Compliance Trend** tabs say that the file was cut off. The
   daily summary and the period report take no figure from it. In the app, the mSCP Compliance
   cards on **Compliance Posture**, **Extension Attributes**, risk scores and the Overview cards
-  **Top Failing Rules** and **Security Agents** take no figure from it either.
+  **Top Failing Rules** and **Security Agents** take no figure from it either. Where custom
+  extension attributes or baselines are configured, Config Doctor says in one row that they were
+  not checked.
 - Most data files a report could not read, or could read only in part, also raise a **Needs
   attention** item. It goes away when a later report reads that data and finds it readable, or
   finds no file. Data that only one kind of report reads is cleared by that kind of report.

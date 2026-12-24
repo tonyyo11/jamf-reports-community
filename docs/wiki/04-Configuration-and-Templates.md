@@ -267,7 +267,9 @@ Config → Scoring lists the factors with today's share, their part of the score
 remove one, add one from the menu, or use the defaults. The list is saved in the workspace
 (`score_factors`), so the Security Posture screen, the Overview, Trends, alerts and reports all
 score the same way. Weights need not add up to 100: a factor with no data drops out and the
-rest are rescaled.
+rest are rescaled. A later run on the same day keeps that day's score when it cannot measure a
+factor the score counted, unless a change to **Leave unmanaged devices out** between the two runs
+changed which Macs the score counts.
 
 | Factor | A Mac passes when |
 |---|---|
@@ -399,10 +401,10 @@ two workspaces).
 
 A Jamf Pro backup holds configuration that can contain secrets. On storage other Macs
 reach, `backup.pro_on_synced_storage` records your per-workspace choice: `true` backs Jamf Pro
-up there, `false` keeps it out, and leaving the key out asks (a Mac that already ran scheduled
-backups for the workspace keeps backing up for three more scheduled runs, then skips Jamf Pro
-until you choose; a run that fails before it writes a file there does not count, and one stopped
-hard after it was counted keeps its count).
+up there, `false` keeps it out, and leaving the key out asks (on a Mac where a backup schedule has
+already backed this workspace up, the next three scheduled or command-line backups that write
+files there still run, then Jamf Pro is skipped until you choose; each Mac counts its own,
+**Back up now** does not count, and a run stopped hard after it was counted keeps its count).
 `protect.backup_on_synced_storage` is the same choice for Jamf Protect. On a shared workspace
 each Mac confirms a `true` once. Local storage needs neither key. The Backups screen
 writes both. A Jamf School workspace with Jamf Protect backs up Protect alone.
