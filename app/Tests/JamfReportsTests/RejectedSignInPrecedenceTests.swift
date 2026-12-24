@@ -218,15 +218,19 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
         XCTAssertTrue(ConnectionSignals().reading(network).isOutageOrNoAnswer)
     }
 
-    /// A collect's cause does not change: it stays a timeout, which its hold counts, or the exit.
+    /// The list that gave up stays a timeout, which a collect's hold counts. The token exchange
+    /// that got no answer is a server not reached, so it never reads as a refused sign-in.
     func testACollectKeepsItsTimeoutAsTheCause() throws {
-        for (line, timedOut) in zip(Self.unanswered, [true, false]) {
-            XCTAssertFalse(ConnectionSignals().reading(line).isOutage, line)
+        let expected: [(outage: Bool, kind: FailureCause.Kind, timedOut: Bool)] = [
+            (false, .other, true), (true, .serverUnreachable, false),
+        ]
+        for (line, want) in zip(Self.unanswered, expected) {
+            let said = ConnectionSignals().reading(line)
+            XCTAssertEqual(said.isOutage, want.outage, line)
             let cause = FailureCause.classify(
-                exitCode: 1, stdout: try envelope(line),
-                stderrSignals: ConnectionSignals().reading(line))
-            XCTAssertEqual(cause.kind, .other, line)
-            XCTAssertEqual(cause.isTimeout, timedOut, line)
+                exitCode: 1, stdout: try envelope(line), stderrSignals: said)
+            XCTAssertEqual(cause.kind, want.kind, line)
+            XCTAssertEqual(cause.isTimeout, want.timedOut, line)
         }
     }
 }
