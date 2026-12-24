@@ -9,6 +9,26 @@ private final class TextLineBuffer: Sendable {
     var lines: [String] { stored.withLock { $0 } }
 }
 
+/// A connection's token line. A view of its own, so a preview can show a state the demo's
+/// tokens never have.
+private struct TokenStatusLine: View {
+    let status: TokenStatus
+    let now: Date
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Mono(text: SettingsView.tokenStatusText(status, now: now), size: 10)
+            .foregroundStyle(color)
+    }
+
+    private var color: Color {
+        if status.keychainLocked { return Theme.Colors.warn }
+        guard status.isValid else { return Theme.Text.tertiary(contrast) }
+        if let exp = status.expiresAt, exp <= now { return Theme.Colors.warn }
+        return Theme.Colors.ok
+    }
+}
+
 struct SettingsView: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
@@ -49,9 +69,8 @@ struct SettingsView: View {
     @State private var workspaceRootMessage: String? = nil
     @State private var pendingSharedRoot: URL? = nil
 
-    init(bundleMessage: ProfileSaveNote? = nil, tokenStatuses: [String: TokenStatus] = [:]) {
+    init(bundleMessage: ProfileSaveNote? = nil) {
         _diagnosticBundleMessage = State(initialValue: bundleMessage)
-        _tokenStatuses = State(initialValue: tokenStatuses)
     }
 
     var body: some View {
@@ -547,8 +566,7 @@ struct SettingsView: View {
         if loadingTokenProfiles.contains(profileName) {
             Mono(text: L("Token: checking..."), size: 10).foregroundStyle(Theme.Text.tertiary(contrast))
         } else if let status = tokenStatuses[profileName] {
-            Mono(text: Self.tokenStatusText(status, now: tokenClock), size: 10)
-                .foregroundStyle(tokenStatusColor(status))
+            TokenStatusLine(status: status, now: tokenClock)
         }
     }
 
@@ -575,13 +593,6 @@ struct SettingsView: View {
         formatter.timeStyle = .short
         return formatter
     }()
-
-    private func tokenStatusColor(_ status: TokenStatus) -> Color {
-        if status.keychainLocked { return Theme.Colors.warn }
-        guard status.isValid else { return Theme.Text.tertiary(contrast) }
-        if let exp = status.expiresAt, exp <= tokenClock { return Theme.Colors.warn }
-        return Theme.Colors.ok
-    }
 
     /// Demo tokens were issued at the demo's reference time, and read against
     /// the real clock they would all be expired.
@@ -1351,14 +1362,11 @@ struct SidebarVisibilityCard: View {
         .preferredColorScheme(.dark)
 }
 
-/// The first profile's token line when its server did not answer.
 #Preview("Settings: token line, server not reached") {
-    let store = WorkspaceStore(demoMode: true)
-    let name = store.profiles.first?.name ?? store.profile
-    SettingsView(tokenStatuses: [name: .unreachable(profile: name)])
-        .environment(store)
-        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 2600)
-        .background(Theme.Colors.winBG)
+    TokenStatusLine(status: .unreachable(profile: "example"), now: Date())
+        .padding(20)
+        .frame(width: 320, alignment: .leading)
+        .background(Theme.Surface.raised)
         .preferredColorScheme(.dark)
 }
 
