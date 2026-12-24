@@ -262,7 +262,8 @@ final class ConnectionCredentialsModelTests: XCTestCase {
 
     /// A locked keychain or no answer in time says nothing about the secret either.
     func testALockedKeychainOrNoAnswerIsNotBlamedOnTheCredentials() async throws {
-        let body = #"{"error":"general","message":"User interaction is not allowed"}"#
+        let body = #"{"error":"general","message":"reading keychain item jamf-cli/acme/"#
+            + #"client-secret: User interaction is not allowed"}"#
         let locked = ConnectionCheck.verdict(
             version: (exitCode: 1, stdout: Data(body.utf8)), probe: nil)
         let slow = ConnectionCheck.Verdict.undecided(exitCode: CLIBridge.exitCodeTimedOut)
