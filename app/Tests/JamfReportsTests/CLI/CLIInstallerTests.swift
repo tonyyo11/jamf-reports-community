@@ -47,9 +47,9 @@ final class CLIInstallerTests: XCTestCase {
         guard case let .failed(reason) = CLIInstaller.install(source: source, targetDir: missing)
         else { return XCTFail("a sudo link to a user-writable app must not be offered") }
         XCTAssertTrue(reason.contains("/Applications"), reason)
-        XCTAssertNil(CLIInstaller.sudoRefusal(source: URL(
+        XCTAssertNil(CLIInstaller.sharedLinkRefusal(source: URL(
             fileURLWithPath: "/Applications/JamfReports.app/Contents/MacOS/JamfReports")))
-        XCTAssertNotNil(CLIInstaller.sudoRefusal(source: URL(
+        XCTAssertNotNil(CLIInstaller.sharedLinkRefusal(source: URL(
             fileURLWithPath: "/Users/someone/Downloads/JamfReports.app/Contents/MacOS/JamfReports")))
     }
 
@@ -397,6 +397,55 @@ final class CLIInstallerTests: XCTestCase {
             fileManager: Swapped())
         guard case .failed = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(try target(of: dest), gone.path)
+    }
+
+    // MARK: - The folder every account shares
+
+    private func installShared(_ shared: URL, source: URL) -> CLIInstaller.Outcome {
+        CLIInstaller.install(
+            ownBundleIdentifier: Self.ourIdentifier, source: source, targetDir: shared,
+            sharedDir: shared)
+    }
+
+    private func copyInApplications() -> URL {
+        URL(fileURLWithPath:
+            "/Applications/JamfReportsL1-\(UUID().uuidString).app/Contents/MacOS/JamfReports")
+    }
+
+    /// A copy this account can change is not linked into the folder every account shares, and
+    /// an earlier link to it is not reported as installed.
+    func testACopyOutsideApplicationsIsNotLinkedIntoTheSharedFolder() throws {
+        let shared = try binFolder("shared")
+        let dest = shared.appendingPathComponent(CLIInstaller.linkName)
+
+        guard case let .failed(reason) = installShared(shared, source: source)
+        else { return XCTFail("a link was made to a copy outside /Applications") }
+        XCTAssertTrue(reason.contains("/Applications"), reason)
+        XCTAssertNil(try? target(of: dest))
+
+        try plant(dest, pointingAt: source)
+        guard case .failed = installShared(shared, source: source)
+        else { return XCTFail("a copy outside /Applications was reported as installed") }
+        XCTAssertEqual(try target(of: dest), source.path)
+    }
+
+    func testALinkIntoApplicationsIsNotRepointedToACopyOutsideIt() throws {
+        let shared = try binFolder("shared")
+        let dest = shared.appendingPathComponent(CLIInstaller.linkName)
+        let installed = copyInApplications()
+        try plant(dest, pointingAt: installed)
+
+        guard case .failed = installShared(shared, source: source)
+        else { return XCTFail("the link was repointed") }
+        XCTAssertEqual(try target(of: dest), installed.path)
+    }
+
+    func testACopyInApplicationsIsLinkedIntoTheSharedFolder() throws {
+        let shared = try binFolder("shared")
+
+        XCTAssertEqual(
+            installShared(shared, source: copyInApplications()),
+            .installed(path: shared.appendingPathComponent(CLIInstaller.linkName).path))
     }
 
     // MARK: - A same-named tool earlier on PATH

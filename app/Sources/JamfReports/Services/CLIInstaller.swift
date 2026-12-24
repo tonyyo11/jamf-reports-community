@@ -61,25 +61,31 @@ enum CLIInstaller {
             + " \(ProfileName.shellWord(dest.path))"
     }
 
-    /// Why the `sudo` command is not offered for `source`, nil when it may be: a link made with
-    /// `sudo` in a shared folder points every account on the Mac at the app, so the app must be
-    /// in /Applications, where this account cannot change it without an administrator.
-    static func sudoRefusal(source: URL) -> String? {
+    /// Why no link to `source` goes in a shared folder, nil when one may: a link there points
+    /// every account on the Mac at the app, so the app must be in /Applications, where only an
+    /// administrator can put it.
+    static func sharedLinkRefusal(source: URL) -> String? {
         source.path.hasPrefix("/Applications/") ? nil
             : "Move Junco.app to /Applications first, then install the command-line tool."
     }
 
-    /// Create (or verify) the symlink. `source`/`targetDir`/`fileManager` are
-    /// injectable for tests; production calls use the defaults.
+    /// Create (or verify) the symlink. `source`/`targetDir`/`sharedDir`/`fileManager` are
+    /// injectable for tests; production calls use the defaults. `sharedDir` is the folder every
+    /// account shares, injectable so that no test writes the real one.
     static func install(
         name: String = linkName,
         ownBundleIdentifier: String? = Bundle.main.bundleIdentifier,
         source: URL? = sourceBinary(),
         targetDir: URL = defaultTargetDir,
+        sharedDir: URL = defaultTargetDir,
         fileManager fm: FileManager = .default
     ) -> Outcome {
         guard let source = source?.resolvingSymlinksInPath() else {
             return .failed(reason: "could not locate the app executable")
+        }
+        // Asked first, so that an earlier link to such a copy is not reported as installed.
+        if targetDir.path == sharedDir.path, let why = sharedLinkRefusal(source: source) {
+            return .failed(reason: why)
         }
         let dest = targetDir.appendingPathComponent(name)
 
@@ -105,7 +111,7 @@ enum CLIInstaller {
             existing != nil && (try? fm.destinationOfSymbolicLink(atPath: dest.path)) == existing
         }
         func byHand() -> Outcome {
-            sudoRefusal(source: source).map { .failed(reason: $0) }
+            sharedLinkRefusal(source: source).map { .failed(reason: $0) }
                 ?? .manual(command: manualCommand(
                     name: name, source: source, targetDir: targetDir,
                     replacing: judgedLinkRemains()))
