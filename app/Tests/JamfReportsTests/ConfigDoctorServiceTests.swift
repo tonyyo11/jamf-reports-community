@@ -1127,14 +1127,19 @@ final class ConfigDoctorServiceTests: XCTestCase {
         }
     }
 
-    /// Custom EAs or baselines alone are enough for the row; with neither there was nothing
-    /// to check.
+    /// A custom EA or a baseline that names a column is enough for the row; with none that does
+    /// there was nothing to check.
     func testTheUnreadResultsRowNeedsSomethingThatReadsTheFile() throws {
         let eas = "custom_eas:\n  - name: Falcon\n    column: Falcon State\n    type: text\n"
         let baselines = "compliance:\n  baselines:\n    - name: CIS\n"
             + "      failures_count_column: Failed Count\n"
+        let noColumn = "custom_eas:\n  - name: Falcon\n    column: \"\"\n    type: text\n"
+        let emptyBaseline = "compliance:\n  baselines:\n    - name: CIS\n"
+            + "      failures_count_column: \"  \"\n"
+        let listOnly = emptyBaseline + "      failures_list_column: Failed List\n"
         for (yaml, expected) in [
             (eas, ["ea_results.unread"]), (baselines, ["ea_results.unread"]),
+            (listOnly, ["ea_results.unread"]), (noColumn, []), (emptyBaseline, []),
             ("thresholds: {}\n", []),
         ] {
             try withWorkspace(yaml) { profile, workspace in
