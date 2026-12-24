@@ -43,6 +43,15 @@ final class FailureCauseTests: XCTestCase {
         XCTAssertEqual(other.hint, "retry", "any other failure keeps jamf-cli's hint")
     }
 
+    /// Go does not always put "certificate" right after "x509:". A server reached by an address
+    /// its certificate has no IP SAN for gets this one (crypto/x509's HostnameError).
+    func testACertificateErrorWordedOtherwiseIsStillAServerNotReached() {
+        let message = "Get \"https://192.0.2.10/api/v1/jamf-pro-version\": tls: failed to verify "
+            + "certificate: x509: cannot validate certificate for 192.0.2.10 because it doesn't "
+            + "contain any IP SANs"
+        XCTAssertEqual(classify(message, exit: 1).kind, .serverUnreachable)
+    }
+
     // Rule 1
 
     func testOwnershipForbiddenIsAScopeRejectionEvenWithAPermissionHint() {
