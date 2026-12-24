@@ -139,8 +139,10 @@ replaces it when it collected a source afresh, measured a metric the first run c
 (stale count, real mSCP bands instead of the proxy), or ran after **Leave unmanaged devices
 out** was changed. A run that read no Macs never replaces a day that counted them. With
 that setting on, a run that cannot work out which Macs are unmanaged (for example, it read neither
-the computers list nor the compliance rows) also leaves such a day's summary as it is, even right
-after the setting was changed. One caveat: a
+the computers list nor the compliance rows) does not rebuild such a day's summary, even right
+after the setting was changed. In a workspace with Jamf Protect or Jamf Security Cloud, the figures that
+run collected from them are still added to the day's summary, so its open Protect alert count, for
+one, can change. One caveat: a
 generate-time rewrite does not know which inputs were fetched live, so an upgraded
 summary may omit the `collectionSources` map the morning collect recorded.
 

@@ -374,8 +374,9 @@ pinned before the update pins the new key the first time it sees it (the product
 To accept a change, open Audit, then the Config tab (Config Doctor), read the row of held
 settings. It is titled "Shared config changed since this Mac pinned it" where a key did change,
 and "Shared settings that this Mac has not confirmed" where keys wait only because this Mac has
-no confirmed value for them. It lists each key with its current value and the pinned one, or why
-there is none. Click Confirm. Confirm re-pins only the values shown, and only while the file still holds
+no confirmed value for them. It lists each key with its current value and the pinned one, or why there is none. For `output.timestamp_authority` the value is the server's host and port with
+a short fingerprint of the address, so read the full address in `config.yaml` before you confirm.
+Click Confirm. Confirm re-pins only the values shown, and only while the file still holds
 them. Saving the output folders in the Config screen, or the notification settings, on that Mac
 also confirms a key, but only one that save actually changed. A local workspace is never pinned.
 
