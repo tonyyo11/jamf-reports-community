@@ -635,6 +635,7 @@ struct OutreachEmptyState: View {
                         label: L("Open Devices"), icon: "desktopcomputer"
                     ) { OutreachView.everyMacQuery(macsLeftOut).open() } : nil
                 )
+                .announced(!unread.isEmpty)
             }
         }
     }
@@ -671,7 +672,8 @@ struct OutreachEmptyState: View {
 
 #Preview("Outreach: computers snapshot not read") {
     pagePreview(OutreachEmptyState(
-        kind: .notRead("The newest computers snapshot holds null instead of a list\ndevice-compliance could not be read: Could not parse device-compliance.json"),
+        kind: .notRead("The newest computers snapshot holds null instead of a list\n"
+            + "device-compliance could not be read: Could not parse device-compliance.json"),
         demoMode: false, isCollecting: false, opensDeviceList: true,
         macsLeftOut: 0, collect: {}).padding(24))
 }
@@ -689,7 +691,9 @@ struct OutreachEmptyState: View {
 
 #Preview("Outreach: every Mac left out") {
     pagePreview(OutreachEmptyState(
-        kind: .everyMacLeftOut(["device-compliance could not be read: Could not parse device-compliance.json"]), demoMode: true, isCollecting: false, opensDeviceList: true,
+        kind: .everyMacLeftOut([
+            "device-compliance could not be read: Could not parse device-compliance.json",
+        ]), demoMode: true, isCollecting: false, opensDeviceList: true,
         macsLeftOut: 4, collect: {}).padding(24))
 }
 
