@@ -825,4 +825,22 @@ final class UnreadSnapshotItemTests: XCTestCase {
         XCTAssertNil(CoreDashboard.newestSnapshot(names: [kind], dataDir: second))
         XCTAssertEqual(logged(), 2)
     }
+
+    /// The kept item holds no name with a colon, so a file that has one is stored without it:
+    /// the item stays while a later run has not read that file.
+    func testATooLargeFileWithAColonInItsNameStaysTooLarge() async throws {
+        let folder = data.appendingPathComponent("odd", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("odd:name_20261220T080000.json")
+        try Data(count: 2).write(to: file)
+        await AttentionLog.recording(profile: profile) {
+            XCTAssertNil(BoundedFile.readSnapshotLogged(file, limit: 1))
+            ReportEngine.reportSizeRefusals(artifact: "tabs") { _ in }
+        }
+        await runReading([])
+        XCTAssertEqual(
+            AttentionLog.openItems(profile: profile)
+                .first { $0.code == .snapshotTooLarge }?.kinds,
+            ["odd-name"])
+    }
 }
