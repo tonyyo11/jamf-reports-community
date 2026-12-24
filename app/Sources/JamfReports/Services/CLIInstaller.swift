@@ -51,35 +51,58 @@ enum CLIInstaller {
 
     /// The command to run in a terminal when the app cannot write `targetDir` itself. Each
     /// path is single-quoted: inside double quotes a shell still runs `$(…)` and backticks.
-    /// `replacing` forces over what is there, so it is set only when that is a link of ours.
+    /// `replacing` is the text of the link to replace, set only when that is a link of ours.
+    /// The command is run later, so it forces only if the link still reads the same.
     static func manualCommand(
-        name: String = linkName, source: URL, targetDir: URL, replacing: Bool = false
+        name: String = linkName, source: URL, targetDir: URL, replacing judged: String? = nil
     ) -> String {
-        let dest = targetDir.appendingPathComponent(name)
-        return "sudo mkdir -p \(ProfileName.shellWord(targetDir.path))"
-            + " && sudo ln \(replacing ? "-sfn" : "-sn") \(ProfileName.shellWord(source.path))"
-            + " \(ProfileName.shellWord(dest.path))"
+        let dest = ProfileName.shellWord(targetDir.appendingPathComponent(name).path)
+        let words = "\(ProfileName.shellWord(source.path)) \(dest)"
+        let make = "sudo mkdir -p \(ProfileName.shellWord(targetDir.path)) && "
+        guard let judged else { return make + "sudo ln -sn \(words)" }
+        return make + "if [ \"$(/usr/bin/readlink \(dest))\" = \(ProfileName.shellWord(judged)) ];"
+            + " then sudo ln -sfn \(words);"
+            + " else echo 'Not replaced: the link has changed. Install again from Junco.' >&2;"
+            + " false; fi"
     }
 
-    /// Why the `sudo` command is not offered for `source`, nil when it may be: a link made with
-    /// `sudo` in a shared folder points every account on the Mac at the app, so the app must be
-    /// in /Applications, where this account cannot change it without an administrator.
-    static func sudoRefusal(source: URL) -> String? {
+    /// Why no link to `source` goes in a shared folder, nil when one may: a link there points
+    /// every account on the Mac at the app, so the app must be in /Applications, where only an
+    /// administrator can put it.
+    static func sharedLinkRefusal(source: URL) -> String? {
         source.path.hasPrefix("/Applications/") ? nil
-            : "Move Junco.app to /Applications first, then install the command-line tool."
+            : L("Move Junco.app to /Applications first, then install the command-line tool.")
     }
 
-    /// Create (or verify) the symlink. `source`/`targetDir`/`fileManager` are
-    /// injectable for tests; production calls use the defaults.
+    /// Create (or verify) the symlink. `source`/`targetDir`/`sharedDir`/`fileManager` are
+    /// injectable for tests; the app uses the defaults. `sharedDir` is the folder every
+    /// account shares, injectable so that its rule is tested without touching the real one.
     static func install(
         name: String = linkName,
         ownBundleIdentifier: String? = Bundle.main.bundleIdentifier,
         source: URL? = sourceBinary(),
         targetDir: URL = defaultTargetDir,
+        sharedDir: URL = defaultTargetDir,
         fileManager fm: FileManager = .default
     ) -> Outcome {
         guard let source = source?.resolvingSymlinksInPath() else {
-            return .failed(reason: "could not locate the app executable")
+            return .failed(reason: L("could not locate the app executable"))
+        }
+        // Asked first, so that an earlier link to such a copy is not reported as installed.
+        if targetDir.resolvingSymlinksInPath().path == sharedDir.resolvingSymlinksInPath().path,
+           let why = sharedLinkRefusal(source: source) {
+            // An earlier version could make that link, and it goes on running.
+            let dest = targetDir.appendingPathComponent(name)
+            let runs = dest.resolvingSymlinksInPath()
+            guard sharedLinkRefusal(source: runs) != nil, fm.fileExists(atPath: runs.path),
+                  runs.path == source.path || isOurs(
+                      target: runs, executableName: source.lastPathComponent,
+                      bundleIdentifier: ownBundleIdentifier)
+            else { return .failed(reason: why) }
+            let still = L("""
+                Until then, \(dest.path) still runs a copy that is not in /Applications.
+                """)
+            return .failed(reason: "\(why) \(still)")
         }
         let dest = targetDir.appendingPathComponent(name)
 
@@ -97,7 +120,9 @@ enum CLIInstaller {
             }
         } else if fm.fileExists(atPath: dest.path) {
             // A real file/dir we didn't create — never clobber it.
-            return .failed(reason: "\(dest.path) exists and is not a symlink — remove it, then retry")
+            return .failed(reason: L("""
+                \(dest.path) exists and is not a symlink — remove it, then retry
+                """))
         }
 
         // Asked at the moment of use: whether the link judged above is still what is at the name.
@@ -105,10 +130,15 @@ enum CLIInstaller {
             existing != nil && (try? fm.destinationOfSymbolicLink(atPath: dest.path)) == existing
         }
         func byHand() -> Outcome {
-            sudoRefusal(source: source).map { .failed(reason: $0) }
-                ?? .manual(command: manualCommand(
-                    name: name, source: source, targetDir: targetDir,
-                    replacing: judgedLinkRemains()))
+            if let why = sharedLinkRefusal(source: source) { return .failed(reason: why) }
+            // Shown to be pasted into a shell: a link text that does not show as written
+            // gets no command.
+            if let existing, SecurityPolicyConfigLoader.stripped(existing) != existing {
+                return .leftAlone(path: dest.path, pointsTo: existing)
+            }
+            return .manual(command: manualCommand(
+                name: name, source: source, targetDir: targetDir,
+                replacing: judgedLinkRemains() ? existing : nil))
         }
 
         var isDir: ObjCBool = false
@@ -120,12 +150,13 @@ enum CLIInstaller {
             // `unlink`, which never removes a folder; anything new at the name fails the create.
             if judgedLinkRemains(), unlink(dest.path) != 0 {
                 let why = String(cString: strerror(errno))
-                return .failed(reason: "could not remove \(dest.path): \(why)")
+                return .failed(reason: L("could not remove \(dest.path): \(why)"))
             }
             try fm.createSymbolicLink(at: dest, withDestinationURL: source)
             return .installed(path: dest.path)
         } catch {
-            return .failed(reason: "could not create \(dest.path): \(error.localizedDescription)")
+            let why = error.localizedDescription
+            return .failed(reason: L("could not create \(dest.path): \(why)"))
         }
     }
 
@@ -168,9 +199,9 @@ enum CLIInstaller {
         return info["CFBundleIdentifier"] as? String
     }
 
-    /// The first same-named tool on `searchPath` that Terminal would run instead of the link in
-    /// `installedIn`, nil when ours is the first. A folder holding the name without the
-    /// executable bit is skipped, as the shell does, and so is a link to the same binary.
+    /// The same-named tool on `searchPath` that Terminal would run instead of the link in
+    /// `installedIn`, nil when what it runs first is ours. A folder holding the name without the
+    /// executable bit is skipped, as the shell does.
     static func shadowingTool(
         named name: String, installedIn: URL, searchPath: String,
         fileManager fm: FileManager = .default
@@ -183,9 +214,10 @@ enum CLIInstaller {
             let candidate = dir.appendingPathComponent(name).path
             var isDir: ObjCBool = false
             if fm.fileExists(atPath: candidate, isDirectory: &isDir), !isDir.boolValue,
-               fm.isExecutableFile(atPath: candidate),
-               URL(fileURLWithPath: candidate).resolvingSymlinksInPath().path != linked {
-                return candidate
+               fm.isExecutableFile(atPath: candidate) {
+                // Terminal runs the first one and looks no further.
+                let runs = URL(fileURLWithPath: candidate).resolvingSymlinksInPath().path
+                return runs == linked ? nil : candidate
             }
         }
         return nil

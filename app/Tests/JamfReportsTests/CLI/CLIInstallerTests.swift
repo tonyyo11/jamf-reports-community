@@ -47,10 +47,13 @@ final class CLIInstallerTests: XCTestCase {
         guard case let .failed(reason) = CLIInstaller.install(source: source, targetDir: missing)
         else { return XCTFail("a sudo link to a user-writable app must not be offered") }
         XCTAssertTrue(reason.contains("/Applications"), reason)
-        XCTAssertNil(CLIInstaller.sudoRefusal(source: URL(
+        XCTAssertNil(CLIInstaller.sharedLinkRefusal(source: URL(
             fileURLWithPath: "/Applications/JamfReports.app/Contents/MacOS/JamfReports")))
-        XCTAssertNotNil(CLIInstaller.sudoRefusal(source: URL(
-            fileURLWithPath: "/Users/someone/Downloads/JamfReports.app/Contents/MacOS/JamfReports")))
+        XCTAssertNotNil(CLIInstaller.sharedLinkRefusal(source: URL(
+            fileURLWithPath: "/Users/someone/Downloads/Junco.app/Contents/MacOS/JamfReports")))
+        // An account's own Applications folder is not the shared one.
+        XCTAssertNotNil(CLIInstaller.sharedLinkRefusal(source: URL(
+            fileURLWithPath: "/Users/someone/Applications/Junco.app/Contents/MacOS/JamfReports")))
     }
 
     func testNeverClobbersARealFile() throws {
@@ -91,6 +94,82 @@ final class CLIInstallerTests: XCTestCase {
             "sudo mkdir -p '/opt/$(id)/bin' && sudo ln -sn "
                 + "'/tmp/$(touch pwned)/`id`/a\"b'\\''c/JamfReports' "
                 + "'/opt/$(id)/bin/jamf-reports'")
+    }
+
+    /// The command that replaces a link is run some time after it is shown, so it is run here,
+    /// with a `sudo` that only passes through, against temp folders.
+    func testTheCommandToReplaceRunsOnlyWhileTheLinkReadsTheSame() throws {
+        let tools = try binFolder("tools")
+        let sudo = tools.appendingPathComponent("sudo")
+        try Data("#!/bin/sh\necho \"$1\" >> \"$0.log\"\nexec \"$@\"\n".utf8).write(to: sudo)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: sudo.path)
+        let bin = try binFolder("o'b $(id) bin")
+        let dest = bin.appendingPathComponent(CLIInstaller.linkName)
+        let judged = "/tmp/old `id` o'k/JamfReports"
+        let command = CLIInstaller.manualCommand(
+            source: source, targetDir: bin, replacing: judged)
+
+        func asked() throws -> [String] {
+            try String(contentsOfFile: sudo.path + ".log", encoding: .utf8)
+                .split(separator: "\n").map(String.init)
+        }
+        func runCommand() throws -> (status: Int32, said: String) {
+            let shell = Process()
+            shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
+            shell.arguments = ["-f", "-c", command]
+            // No /usr/bin: the real sudo is then never found, stub or not.
+            shell.environment = ["PATH": "\(tools.path):/bin"]
+            let errors = Pipe()
+            shell.standardError = errors
+            try shell.run()
+            shell.waitUntilExit()
+            let said = errors.fileHandleForReading.readDataToEndOfFile()
+            return (shell.terminationStatus, String(decoding: said, as: UTF8.self))
+        }
+
+        try FileManager.default.createSymbolicLink(
+            atPath: dest.path, withDestinationPath: "/usr/bin/true")
+        let refused = try runCommand()
+        XCTAssertNotEqual(refused.status, 0)
+        XCTAssertTrue(refused.said.contains("Not replaced"), refused.said)
+        XCTAssertEqual(try target(of: dest), "/usr/bin/true")
+        XCTAssertEqual(try asked(), ["mkdir"])
+
+        try FileManager.default.removeItem(at: dest)
+        try FileManager.default.createSymbolicLink(
+            atPath: dest.path, withDestinationPath: judged)
+        XCTAssertEqual(try runCommand().status, 0)
+        XCTAssertEqual(try target(of: dest), source.path)
+        XCTAssertEqual(try asked(), ["mkdir", "mkdir", "ln"])
+    }
+
+    /// The card's install reads folders on disk, so it is off the main actor, one at a time.
+    func testTheCardInstallsOffTheMainActorOneAtATime() throws {
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let code = try String(contentsOf: app.appendingPathComponent(
+            "Sources/JamfReports/Views/SettingsView.swift"), encoding: .utf8)
+            .components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.hasPrefix("//") }.joined(separator: "\n")
+        for lines in [
+            "installCommandLineTool()\n}\n.disabled(isInstallingCLI)",
+            "guard !isInstallingCLI else { return }\nisInstallingCLI = true",
+            "(cliInstallMessage, cliInstallCommand) = (nil, nil)\nTask {",
+            """
+            let report = await Task.detached {
+            CLIInstaller.report(CLIInstaller.install(), shadow: CLIInstaller.shadowingTool(
+            named: CLIInstaller.linkName, installedIn: CLIInstaller.defaultTargetDir,
+            searchPath: CLIInstaller.terminalSearchPath()))
+            }.value
+            cliInstallMessage = report.message
+            cliInstallCommand = report.command
+            isInstallingCLI = false
+            """,
+        ] {
+            XCTAssertTrue(code.contains(lines), lines)
+        }
     }
 
     // MARK: - Whose link is it
@@ -268,12 +347,59 @@ final class CLIInstallerTests: XCTestCase {
         guard case let .manual(command) = install(
             CLIInstaller.linkName, into: bin, source: appSource)
         else { return XCTFail("our own link in a folder the app cannot write gets the command") }
+        let link = try target(of: bin.appendingPathComponent(CLIInstaller.linkName))
+        XCTAssertEqual(command, CLIInstaller.manualCommand(
+            source: appSource, targetDir: bin, replacing: link))
         XCTAssertTrue(command.contains("ln -sfn "), command)
+
+        // A relative link is compared as `readlink` prints it, not resolved.
+        let other = try binFolder("relative")
+        let relative = "../Gone-\(UUID().uuidString).app/Contents/MacOS/JamfReports"
+        try FileManager.default.createSymbolicLink(
+            atPath: other.appendingPathComponent(CLIInstaller.linkName).path,
+            withDestinationPath: relative)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: other.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: other.path)
+        }
+        guard case let .manual(again) = install(
+            CLIInstaller.linkName, into: other, source: appSource)
+        else { return XCTFail("our own relative link gets the command") }
+        XCTAssertEqual(again, CLIInstaller.manualCommand(
+            source: appSource, targetDir: other, replacing: relative))
+    }
+
+    /// What is pasted must read as it runs, so such a link gets no command.
+    func testALinkTextThatDoesNotShowAsWrittenGetsNoCommand() throws {
+        let appSource = URL(fileURLWithPath:
+            "/Applications/JamfReportsL1-\(UUID().uuidString).app/Contents/MacOS/JamfReports")
+        for (index, hidden) in ["\u{15}", "\n", "\u{202E}", "\u{2028}"].enumerated() {
+            let bin = try binFolder("bin\(index)")
+            let dest = bin.appendingPathComponent(CLIInstaller.linkName)
+            let text = "/Applications/Gone-\(UUID().uuidString)\(hidden).app"
+                + "/Contents/MacOS/JamfReports"
+            try FileManager.default.createSymbolicLink(
+                atPath: dest.path, withDestinationPath: text)
+            // Ours, so what is refused is the command and not the link.
+            XCTAssertTrue(CLIInstaller.isOurs(
+                target: URL(fileURLWithPath: text), executableName: "JamfReports",
+                bundleIdentifier: Self.ourIdentifier), "\(index)")
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o555], ofItemAtPath: bin.path)
+            addTeardownBlock {
+                try? FileManager.default.setAttributes(
+                    [.posixPermissions: 0o755], ofItemAtPath: bin.path)
+            }
+            XCTAssertEqual(
+                install(CLIInstaller.linkName, into: bin, source: appSource),
+                .leftAlone(path: dest.path, pointsTo: text), "\(index)")
+        }
     }
 
     /// A folder the app can write is not one to `sudo` into: the card says what went wrong.
     func testAFailedCreateIsReportedWithTheReason() throws {
-        final class NoLinks: FileManager, @unchecked Sendable {
+        final class NoLinks: FileManager {
             override func createSymbolicLink(at url: URL, withDestinationURL dest: URL) throws {
                 throw CocoaError(.fileWriteFileExists)
             }
@@ -377,7 +503,7 @@ final class CLIInstallerTests: XCTestCase {
 
     /// The link judged ours is looked at again before it is removed.
     func testALinkThatChangedAfterItWasJudgedIsNotRemoved() throws {
-        final class Swapped: FileManager, @unchecked Sendable {
+        final class Swapped: FileManager {
             var reads = 0
             override func destinationOfSymbolicLink(atPath path: String) throws -> String {
                 reads += 1
@@ -397,6 +523,100 @@ final class CLIInstallerTests: XCTestCase {
             fileManager: Swapped())
         guard case .failed = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(try target(of: dest), gone.path)
+    }
+
+    // MARK: - The folder every account shares
+
+    private func installShared(_ shared: URL, source: URL) -> CLIInstaller.Outcome {
+        CLIInstaller.install(
+            ownBundleIdentifier: Self.ourIdentifier, source: source, targetDir: shared,
+            sharedDir: shared)
+    }
+
+    private func copyInApplications() -> URL {
+        URL(fileURLWithPath:
+            "/Applications/JamfReportsL1-\(UUID().uuidString).app/Contents/MacOS/JamfReports")
+    }
+
+    /// A copy outside /Applications is not linked into the folder every account shares, and an
+    /// earlier link to it is not reported as installed.
+    func testACopyOutsideApplicationsIsNotLinkedIntoTheSharedFolder() throws {
+        let shared = try binFolder("shared")
+        let dest = shared.appendingPathComponent(CLIInstaller.linkName)
+
+        guard case let .failed(reason) = installShared(shared, source: source)
+        else { return XCTFail("a link was made to a copy outside /Applications") }
+        XCTAssertTrue(reason.contains("/Applications"), reason)
+        XCTAssertFalse(reason.contains(dest.path), reason)
+        XCTAssertNil(try? target(of: dest))
+
+        // Another spelling of the folder is the same folder.
+        let alias = tmp.appendingPathComponent("shared-alias")
+        try plant(alias, pointingAt: shared)
+        let throughAlias = CLIInstaller.install(
+            ownBundleIdentifier: Self.ourIdentifier, source: source, targetDir: alias,
+            sharedDir: shared)
+        guard case .failed = throughAlias else { return XCTFail("\(throughAlias)") }
+        XCTAssertNil(try? target(of: dest))
+
+        // And the other way round: the folder every account shares, given by another spelling.
+        let aliasedRule = CLIInstaller.install(
+            ownBundleIdentifier: Self.ourIdentifier, source: source, targetDir: shared,
+            sharedDir: alias)
+        guard case .failed = aliasedRule else { return XCTFail("\(aliasedRule)") }
+        XCTAssertNil(try? target(of: dest))
+
+        try plant(dest, pointingAt: source)
+        guard case let .failed(stillThere) = installShared(shared, source: source)
+        else { return XCTFail("a copy outside /Applications was reported as installed") }
+        XCTAssertTrue(stillThere.contains(dest.path), stillThere)
+        XCTAssertEqual(try target(of: dest), source.path)
+    }
+
+    func testTheFolderRuleIsSaidWhateverElseIsAtTheName() throws {
+        let shared = try binFolder("shared")
+        let dest = shared.appendingPathComponent(CLIInstaller.linkName)
+        let another = URL(fileURLWithPath: "/usr/bin/true")
+        try plant(dest, pointingAt: another)
+
+        let outcome = installShared(shared, source: source)
+        guard case let .failed(reason) = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertTrue(reason.contains("/Applications"), reason)
+        // Another tool's link is not said to run a copy of this app.
+        XCTAssertFalse(reason.contains(dest.path), reason)
+        XCTAssertEqual(try target(of: dest), another.path)
+    }
+
+    /// Settings installs with the defaults, so the folder the rule guards has to be the one it
+    /// writes to. Read from the source: a call with the defaults would name the real folder.
+    func testTheDefaultsGuardTheFolderTheyWriteTo() throws {
+        let file = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Services/CLIInstaller.swift")
+        let defaults = "targetDir: URL = defaultTargetDir,\n"
+            + "        sharedDir: URL = defaultTargetDir,"
+        XCTAssertTrue(try String(contentsOf: file, encoding: .utf8).contains(defaults))
+        XCTAssertEqual(CLIInstaller.defaultTargetDir.path, "/usr/local/bin")
+    }
+
+    func testALinkIntoApplicationsIsNotRepointedToACopyOutsideIt() throws {
+        let shared = try binFolder("shared")
+        let dest = shared.appendingPathComponent(CLIInstaller.linkName)
+        let installed = copyInApplications()
+        try plant(dest, pointingAt: installed)
+
+        guard case .failed = installShared(shared, source: source)
+        else { return XCTFail("the link was repointed") }
+        XCTAssertEqual(try target(of: dest), installed.path)
+    }
+
+    func testACopyInApplicationsIsLinkedIntoTheSharedFolder() throws {
+        let shared = try binFolder("shared")
+
+        XCTAssertEqual(
+            installShared(shared, source: copyInApplications()),
+            .installed(path: shared.appendingPathComponent(CLIInstaller.linkName).path))
     }
 
     // MARK: - A same-named tool earlier on PATH
@@ -481,6 +701,19 @@ final class CLIInstallerTests: XCTestCase {
         ), shadow: nil).message
         XCTAssertTrue(message.contains("/opt/other"), message)
         XCTAssertFalse(message.contains("\u{202E}"), message)
+    }
+
+    /// Terminal runs the first one it finds: what is behind it does not run.
+    func testALinkToOursAheadOfAnotherToolHidesIt() throws {
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: source.path)
+        let first = try binFolder("first"), second = try binFolder("second")
+        let installed = try binFolder("installed")
+        try plant(first.appendingPathComponent("jamf-reports"), pointingAt: source)
+        _ = try plantTool("jamf-reports", in: second)
+        try plant(installed.appendingPathComponent("jamf-reports"), pointingAt: source)
+        XCTAssertNil(CLIInstaller.shadowingTool(
+            named: "jamf-reports", installedIn: installed,
+            searchPath: "\(first.path):\(second.path):\(installed.path)"))
     }
 
     func testAnEarlierFolderWithoutAnExecutableOfThatNameIsSkipped() throws {
