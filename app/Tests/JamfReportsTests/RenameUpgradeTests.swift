@@ -313,6 +313,23 @@ final class RenameUpgradeTests: XCTestCase {
         XCTAssertEqual(found, [old])
     }
 
+    /// Any account can put a copy in a shared folder, and that one is not this account's to hear
+    /// about. Into an Applications folder only an administrator can, so one there is listed.
+    func testAnotherAccountsCopyOutsideApplicationsIsNotListed() throws {
+        let applications = apps.appendingPathComponent("Applications", isDirectory: true)
+        let running = applications.appendingPathComponent("Junco.app", isDirectory: true)
+        let installed = applications.appendingPathComponent("JamfReports.app", isDirectory: true)
+        let shared = apps.appendingPathComponent("Shared/JamfReports.app", isDirectory: true)
+        for app in [running, installed, shared] { try makeApp(app) }
+        func found(_ account: uid_t) -> [URL] {
+            RenameUpgrade.otherCopies(
+                running: running, teamID: "T", among: [installed, shared],
+                installFolders: [applications], account: account, verify: { _, _ in true })
+        }
+        XCTAssertEqual(found(getuid()), [installed, shared], "this account's own, anywhere")
+        XCTAssertEqual(found(getuid() + 1), [installed], "another's, only in Applications")
+    }
+
     /// The package's copy is every account's, so a copy run from elsewhere never offers it.
     func testTheCopyThePackageInstallsIsNeverOfferedForRemoval() throws {
         try makeApp(old)
@@ -415,10 +432,17 @@ final class RenameUpgradeTests: XCTestCase {
             [.posixPermissions: 0o775, .groupOwnerAccountID: 20], ofItemAtPath: apps.path)
         XCTAssertFalse(RenameUpgrade.canTrash(old), "every account is in the staff group")
         try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: apps.path)
-        try chmod(["+a", "everyone allow add_file,delete_child"], apps)
-        XCTAssertFalse(RenameUpgrade.canTrash(old), "an ACL lets others change the folder")
-        try chmod(["-N"], apps)
         let reached = RenameUpgrade.isReachedThroughOurFolders
+        // Each right that changes a folder, on its own.
+        for right in ["add_file", "add_subdirectory", "delete_child"] {
+            try chmod(["+a", "everyone allow \(right)"], apps)
+            XCTAssertFalse(reached(old, getuid()), "an ACL lets others \(right)")
+            try chmod(["-N"], apps)
+        }
+        try chmod(["+a", "everyone deny delete"], apps)
+        try chmod(["+a", "group:staff allow add_subdirectory"], apps)
+        XCTAssertFalse(reached(old, getuid()), "the entry behind a deny one allows")
+        try chmod(["-N"], apps)
         try chmod(["+a", "everyone deny add_file"], apps)
         XCTAssertTrue(reached(old, getuid()), "a deny entry opens nothing")
         try chmod(["-N"], apps)
@@ -554,10 +578,9 @@ final class RenameUpgradeTests: XCTestCase {
         XCTAssertEqual(storedPath, new.path)
     }
 
-    /// Retry registers and nothing else: a copy put at the path since is not touched.
+    /// Retry registers and nothing else: it is given no path, so no copy is touched.
     @MainActor
     func testMovingTheItemAfterTheTrashTouchesNoFile() async throws {
-        try makeApp(old)
         var after = 0
         let lock = try XCTUnwrap(self.lock)
         guard case .acquired(let run) = lock.claim() else { return XCTFail("the lock") }
@@ -575,7 +598,6 @@ final class RenameUpgradeTests: XCTestCase {
         let notMoved = await RenameUpgrade.moveAfterTrash(lock: lock, afterRemoval: { false })
         XCTAssertEqual([moved, notMoved], [.removed, .removedNotRegistered])
         XCTAssertEqual(after, 1)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: old.path))
     }
 
     /// It would record the old name, so it says it could not and leaves the move for later.
@@ -638,6 +660,9 @@ final class RenameUpgradeTests: XCTestCase {
     /// What no test runs: the real Login Items call, the search and the registrar's guard.
     func testTheDefaultsDoTheRealWork() throws {
         let service = try code("Sources/JamfReports/Services/RenameUpgrade.swift")
+        // Twice: the move to the Trash and Retry each have this default.
+        XCTAssertEqual(
+            service.components(separatedBy: "{ await registerFromRunningBundle() }").count, 3)
         for line in [
             "afterRemoval: @MainActor () async -> Bool = { await registerFromRunningBundle() }",
             "moveTickerRecord(running: running, launchedFrom: launchedFrom)",

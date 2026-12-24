@@ -311,20 +311,32 @@ enum RenameUpgrade {
     /// for removal.
     static func otherCopies(
         running: URL, teamID: String?, among candidates: [URL], packaged: URL = packagedApp,
-        installFolders: [URL] = installFolders,
+        installFolders: [URL] = installFolders, account: uid_t = getuid(),
         verify: (URL, String) -> Bool = CodeSignVerifier.verify(url:expectedTeamID:)
     ) -> [URL] {
-        let installed = installFolders.contains {
-            running.resolvingSymlinksInPath().path
-                .hasPrefix($0.resolvingSymlinksInPath().path + "/")
+        func isInstalled(_ app: URL) -> Bool {
+            let path = app.resolvingSymlinksInPath().path
+            return installFolders.contains {
+                path.hasPrefix($0.resolvingSymlinksInPath().path + "/")
+            }
         }
-        guard let teamID, installed else { return [] }
+        guard let teamID, isInstalled(running) else { return [] }
         // By file, not by path: another spelling of the running app must not be offered.
         var seen: Set<String> = [identity(running), identity(packaged)]
         return candidates.filter { copy in
-            !isPassing(copy) && seen.insert(identity(copy)).inserted
+            // Before the signature check, which reads the whole bundle.
+            !isPassing(copy) && (isInstalled(copy) || isOwned(copy, by: account))
+                && seen.insert(identity(copy)).inserted
                 && isOurCopy(copy, teamID: teamID, verify: verify)
         }
+    }
+
+    /// Root or `account` put it there. Any account can leave a copy in a shared folder, and
+    /// that one is not this account's to hear about; into an Applications folder it takes an
+    /// administrator.
+    private static func isOwned(_ copy: URL, by account: uid_t) -> Bool {
+        var entry = stat()
+        return lstat(copy.path, &entry) == 0 && (entry.st_uid == 0 || entry.st_uid == account)
     }
 
     /// The volume and file number, or the resolved path when the file cannot be read.

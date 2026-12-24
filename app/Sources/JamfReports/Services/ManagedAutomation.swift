@@ -127,7 +127,9 @@ enum ManagedAutomation {
         }
         let allowed = ["/Applications/", home.appendingPathComponent("Applications").path + "/"]
         if allowed.contains(where: executablePath.hasPrefix) { return nil }
-        let bundle = executablePath.components(separatedBy: "/Contents/").first ?? executablePath
+        // A disk image's volume name is its author's to choose.
+        let bundle = SharedWorkspace.strippingControlCharacters(
+            executablePath.components(separatedBy: "/Contents/").first ?? executablePath)
         return L("""
             JamfReports is running from \(bundle). Scheduled runs point at whichever copy writes \
             them, so move the app to /Applications before turning automation on.

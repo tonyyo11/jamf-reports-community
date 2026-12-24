@@ -96,15 +96,29 @@ final class AppCopyNoticesTests: XCTestCase {
         XCTAssertNil(store.copyAwaitingTickerMove)
     }
 
+    /// One background item serves every copy, so a later copy's move registers it too.
+    func testAnyRegistrationEndsTheWaitForAnEarlierCopy() {
+        let store = makeStore()
+        store.otherCopyTrashed(oldCopy, registered: false)
+        store.otherCopyTrashed(URL(fileURLWithPath: "/Users/Shared/Junco.app"), registered: true)
+        XCTAssertNil(store.copyAwaitingTickerMove)
+    }
+
+    func testASearchFromBeforeAMoveDoesNotPutTheCopyBack() async {
+        let store = makeStore()
+        await store.refreshOtherCopies { ([self.oldCopy], "TEAMABCDEF") }
+        await store.refreshOtherCopies {
+            store.otherCopyTrashed(self.oldCopy, registered: true)
+            return ([self.oldCopy], "TEAMABCDEF")
+        }
+        XCTAssertEqual(store.otherCopies.copies, [])
+    }
+
     func testTheHealthStripNamesAnotherCopyInBothStates() throws {
-        let stale = [DataFreshnessIssue(
-            snapshotKind: "security", tier: .refresh, kind: .stale,
-            lastSuccess: Date(timeIntervalSince1970: 1_700_000_000), consecutiveFailures: 0,
-            lastFailure: nil)]
         let plain = try XCTUnwrap(GlobalHealthBanner.headline(
-            freshness: stale, automation: [], otherCopy: .present))
+            freshness: [], automation: [], otherCopy: .present))
         let runs = try XCTUnwrap(GlobalHealthBanner.headline(
-            freshness: stale, automation: [], otherCopy: .startsRuns))
+            freshness: [], automation: [], otherCopy: .startsRuns))
         XCTAssertEqual(plain.text, "Another copy of this app is on this Mac")
         XCTAssertEqual(runs.text, plain.text)
         XCTAssertEqual(plain.detail, "Both use one workspace and one background item")
@@ -112,7 +126,7 @@ final class AppCopyNoticesTests: XCTestCase {
         XCTAssertNil(GlobalHealthBanner.headline(freshness: [], automation: []))
         for state in [RenameUpgrade.OtherCopyState.present, .startsRuns] {
             XCTAssertEqual(GlobalHealthBanner.primaryAction(
-                freshness: stale, canCollect: true, otherCopy: state), .openAutomation)
+                freshness: [], canCollect: true, otherCopy: state), .openAutomation)
         }
 
         // Nothing runs while the item is off, whoever would have started it.
@@ -132,7 +146,7 @@ final class AppCopyNoticesTests: XCTestCase {
         var opened = 0
         var collected = 0
         let strip = GlobalHealthBanner(
-            freshnessIssues: stale, automationIssues: [], isRemediating: false,
+            freshnessIssues: [], automationIssues: [], isRemediating: false,
             otherCopy: .present, onOpenAutomation: { opened += 1 },
             onCollectNow: { collected += 1 })
         XCTAssertEqual(strip.shownHeadline?.text, plain.text)
@@ -147,6 +161,21 @@ final class AppCopyNoticesTests: XCTestCase {
             freshness: failing, automation: [], otherCopy: .startsRuns)?.text, plain.text)
         XCTAssertEqual(GlobalHealthBanner.primaryAction(
             freshness: failing, canCollect: true, otherCopy: .startsRuns), .collectNow)
+    }
+
+    /// A copy this account cannot remove stays, and would hide stale data for good.
+    func testStaleDataOutranksAnotherCopyAndKeepsCollectNow() throws {
+        let stale = [DataFreshnessIssue(
+            snapshotKind: "security", tier: .refresh, kind: .stale,
+            lastSuccess: Date(timeIntervalSince1970: 1_700_000_000), consecutiveFailures: 0,
+            lastFailure: nil)]
+        for state in [RenameUpgrade.OtherCopyState.present, .startsRuns] {
+            XCTAssertEqual(GlobalHealthBanner.headline(
+                freshness: stale, automation: [], otherCopy: state)?.text,
+                "1 data source is far behind schedule")
+            XCTAssertEqual(GlobalHealthBanner.primaryAction(
+                freshness: stale, canCollect: true, otherCopy: state), .collectNow)
+        }
     }
 
     func testTheShellFeedsTheStripAndLooksAtLaunch() throws {
@@ -273,6 +302,23 @@ final class AppCopyNoticesTests: XCTestCase {
             .contains("/tmp/ab/Junco.app."))
     }
 
+    /// The other two places a name from disk reaches the same screens.
+    func testNoOtherLineTakesAControlCharacterFromAName() async throws {
+        let warning = try XCTUnwrap(ManagedAutomation.bundleLocationWarning(
+            executablePath: "/Volumes/a\n\u{202E}b/Junco.app/Contents/MacOS/JamfReports"))
+        XCTAssertTrue(warning.contains("/Volumes/ab/Junco.app"), warning)
+
+        let failed = await OtherCopyBanner.attempt(
+            oldCopy, teamID: "T",
+            remove: { _, _ in
+                throw NSError(
+                    domain: "t", code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "a\n\u{202E}b could not be moved."])
+            }, onRemoved: {})
+        let message = try XCTUnwrap(failed).message
+        XCTAssertTrue(message.contains("ab could not be moved."), message)
+    }
+
     func testTheBannerNamesTheRunsOnlyWhileThatCopyCanStartThem() {
         let copy = URL(fileURLWithPath: "/Applications/JamfReports.app")
         let plain = OtherCopyBanner.sentences(copy: copy, startsRuns: false)
@@ -370,6 +416,10 @@ final class AppCopyNoticesTests: XCTestCase {
             return false
         }
         XCTAssertEqual(step, 2, nodes.map(\.description).joined(separator: "\n"))
+        // The wait above gives up without failing, so the button is asked again here.
+        XCTAssertEqual(
+            nodes.first { $0.role == "AXButton" && $0.texts.contains("Move to Trash") }?.enabled,
+            true, "the button is offered again once the move answers")
         XCTAssertEqual(move.asked, 1, "a second press does nothing while the move runs")
         let texts = nodes.flatMap(\.texts)
         for line in OtherCopyBanner.sentences(copy: oldCopy, startsRuns: true) + [busy] {

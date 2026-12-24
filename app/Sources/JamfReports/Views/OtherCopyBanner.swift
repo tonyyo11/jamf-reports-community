@@ -152,8 +152,10 @@ struct OtherCopyBanner: View {
                 return Failure(message: notMoved, offersFinder: false)
             }
         } catch {
+            // The reason names the item, so it carries whatever the name holds.
+            let reason = SharedWorkspace.strippingControlCharacters(error.localizedDescription)
             return Failure(message: L("""
-                Could not move it to the Trash: \(error.localizedDescription) An app installed \
+                Could not move it to the Trash: \(reason) An app installed \
                 by a package needs an administrator to remove it, for example with your \
                 management tool.
                 """))

@@ -245,8 +245,11 @@ struct GlobalHealthBanner: View {
             case .runHistory: return .openRunHistory
             }
         }
-        // The banner with Move to Trash is on Automation.
-        if otherCopy != nil, !freshness.contains(where: { $0.kind == .failing }),
+        // The banner with Move to Trash is on Automation. Ranked as the headline ranks it.
+        if otherCopy != nil,
+           !freshness.contains(where: {
+               $0.kind == .failing || ($0.kind == .stale && !$0.neverCollected)
+           }),
            !hasTroubledRun(automation) {
             return .openAutomation
         }
@@ -423,8 +426,18 @@ struct GlobalHealthBanner: View {
                 detail: named
             )
         }
-        // Above stale data: it can run the schedules at its own version, and one click ends it.
-        // Below a run that is late or failed: a copy this account cannot remove stays for good.
+        if !stale.isEmpty {
+            return Headline(
+                icon: "clock.badge.exclamationmark",
+                tone: .warn,
+                text: stale.count == 1
+                    ? L("1 data source is far behind schedule")
+                    : L("\(stale.count) data sources are far behind schedule"),
+                detail: L("\(kindList(stale)) — a re-scan is needed")
+            )
+        }
+        // A copy this account cannot remove stays for good, so it ranks below everything that has
+        // to be acted on: a run that is late or failed, and stale data.
         if let otherCopy, !hasTroubledRun(automation) {
             var detail = otherCopy == .startsRuns
                 ? L("Scheduled runs can still be started by that copy")
@@ -438,16 +451,6 @@ struct GlobalHealthBanner: View {
                 tone: .warn,
                 text: L("Another copy of this app is on this Mac"),
                 detail: detail
-            )
-        }
-        if !stale.isEmpty {
-            return Headline(
-                icon: "clock.badge.exclamationmark",
-                tone: .warn,
-                text: stale.count == 1
-                    ? L("1 data source is far behind schedule")
-                    : L("\(stale.count) data sources are far behind schedule"),
-                detail: L("\(kindList(stale)) — a re-scan is needed")
             )
         }
         if !neverCollected.isEmpty {
@@ -733,6 +736,20 @@ private extension AutomationHealthIssue {
     GlobalHealthBanner(
         freshnessIssues: [], automationIssues: [], isRemediating: false,
         otherCopy: .startsRuns, onOpenAutomation: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// Both at once: the stale data leads and keeps Collect now.
+#Preview("A source far behind schedule, with another copy") {
+    GlobalHealthBanner(
+        freshnessIssues: [DataFreshnessIssue(
+            snapshotKind: "security", tier: .refresh, kind: .stale,
+            lastSuccess: Date(timeIntervalSinceNow: -30 * 86_400), consecutiveFailures: 0,
+            lastFailure: nil)],
+        automationIssues: [], isRemediating: false,
+        otherCopy: .startsRuns, onOpenAutomation: {}, onCollectNow: {})
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)

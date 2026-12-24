@@ -115,6 +115,8 @@ final class WorkspaceStore {
     var otherCopies: RenameUpgrade.Found = ([], "")
     /// A copy moved to the Trash whose background item is still to be moved to this app.
     var copyAwaitingTickerMove: URL?
+    /// Copies moved to the Trash so far: a search that started before one of them says nothing.
+    @ObservationIgnored var otherCopyMoves = 0
     /// The active workspace's collects being continued today (`SplitCollectCard`); refreshed
     /// with automation health, empty in demo mode and until the new profile's pass after a switch.
     var splitCollectRows: [SplitCollectRow] = []

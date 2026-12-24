@@ -12,7 +12,10 @@ extension WorkspaceStore {
             otherCopies = ([], "")
             return
         }
+        let moves = otherCopyMoves
         let found = await find()
+        // A copy went to the Trash while the search ran, and the search may still list it.
+        guard moves == otherCopyMoves else { return }
         // Demo mode may have been turned on while the search ran.
         otherCopies = demoMode ? ([], "") : found
     }
@@ -29,12 +32,10 @@ extension WorkspaceStore {
     /// `copy` is in the Trash. Not `registered`: the background item is still to be moved, and
     /// the banner stays to say so on whichever Automation screen is opened.
     func otherCopyTrashed(_ copy: URL, registered: Bool) {
+        otherCopyMoves += 1
         otherCopies.copies.removeAll { $0 == copy }
-        if !registered {
-            copyAwaitingTickerMove = copy
-        } else if copyAwaitingTickerMove == copy {
-            copyAwaitingTickerMove = nil
-        }
+        // One background item serves every copy, so any registration finishes the move.
+        copyAwaitingTickerMove = registered ? nil : copy
         // The health strip says the item's state now, not at the next recheck.
         Task { await refreshAutomationHealth() }
     }
