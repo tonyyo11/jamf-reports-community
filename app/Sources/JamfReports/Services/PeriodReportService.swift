@@ -12,10 +12,9 @@ enum PeriodReportService {
         var errorDescription: String? {
             switch self {
             case .noJamfPro:
-                "This workspace reports on Jamf Protect only, and the period report is built "
-                    + "from Jamf Pro figures."
+                L("This workspace reports on Jamf Protect only, and the period report is built from Jamf Pro figures.")
             case .noDataInPeriod:
-                "No collected data falls inside that period, so there is nothing to report."
+                L("No collected data falls inside that period, so there is nothing to report.")
             }
         }
     }

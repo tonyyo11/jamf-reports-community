@@ -151,9 +151,12 @@ struct ReportEngine: Sendable {
         // with a warning — they are engine-team follow-ups, not fatal errors.
         BoundedFile.resetSizeRefusals()
         // A Protect-only workbook ignores the template, as the Jamf School one does: every tab a
-        // template could name besides these reads Jamf Pro data.
+        // template could name besides these reads Jamf Pro data. The Custom checklist's ticks
+        // still pick among these.
         let sheetTemplate: any ReportTemplate = protectOnly
-            ? CustomTemplate(includedSheets: CoreDashboard.protectOnlySheetIDs) : template
+            ? CustomTemplate(includedSheets: CoreDashboard.protectOnlySheetIDs.filter {
+                template.identifier != "custom" || template.includedSheets.contains($0)
+            }) : template
         let chartsOn = config.charts?.isEnabled == true && !protectOnly
         let core = CoreDashboard(config: config, dataDir: dataDir, workbook: workbook,
                                  provenance: prov, aiNarrative: aiNarrative, onLine: onLine,
@@ -223,11 +226,19 @@ struct ReportEngine: Sendable {
            sheetFailures.isEmpty, eaWritten.isEmpty,
            workbook.sheet(named: Self.chartsSheetName) == nil
             || !sheets.keeps(Self.chartsSheetName) {
-            throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
+            let refused = BoundedFile.refusalSummary
+            // The ticked tabs hold none of what was collected: "run collect" would be wrong.
+            if protectOnly, template.identifier == "custom", refused == nil,
+               !Self.nothingCollected(in: dataDir) {
+                throw ReportEngineError.noTabs
+            }
+            throw ReportEngineError.noCachedData(dataDir, refused: refused)
         }
 
         // The tabs of every writer above, the Charts tab included, as one list.
         try workbook.arrange(by: sheets, leavingOut: coreFailures)
+        // Every writer picked had an empty list, and a workbook with no tabs does not open.
+        guard workbook.firstSheet != nil else { throw ReportEngineError.noTabs }
         CoreDashboard.writeCoverManifest(in: workbook, extra: Dictionary(
             (config.customEas ?? []).map { ($0.name, "Custom extension attribute: \($0.column)") },
             uniquingKeysWith: { first, _ in first }))
@@ -6819,6 +6830,8 @@ enum ReportEngineError: Error, LocalizedError {
     /// Every sheet failed and none left a note, so no workbook was saved. The sheets in workbook
     /// order.
     case noSheetWritten([String])
+    /// No sheet failed and none had a row to list, so no workbook was saved.
+    case noTabs
     /// No report folder for `profile`: its workspace is missing, or `Generated Reports` in it is a
     /// link or otherwise refused.
     case reportFolderUnavailable(String)
@@ -6879,6 +6892,8 @@ enum ReportEngineError: Error, LocalizedError {
                 return L("No cached jamf-cli data could be read in \(Self.shown(dir)): \(refused).")
             }
             return L("No cached jamf-cli data found in \(Self.shown(dir)). Run 'collect' first.")
+        case .noTabs:
+            return L("None of the chosen sheets had anything to list, so no workbook was written.")
         case .noSheetWritten(let sheets):
             return L("No sheet of this report could be written: \(sheets.joined(separator: ", ")). The run log says why.")
         case .reportFolderUnavailable(let profile):

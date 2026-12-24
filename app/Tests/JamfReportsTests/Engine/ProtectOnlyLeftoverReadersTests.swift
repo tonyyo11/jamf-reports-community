@@ -311,6 +311,54 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
             cover.rows.flatMap { $0 }.map(\.description).joined().contains("retired.example.com"))
     }
 
+    /// The Custom checklist picks among the Protect sheets: an unticked tab, which can list
+    /// host names, is not written, and every other template writes them all.
+    func testAProtectOnlyWorkbookWritesOnlyTheTickedSheets() async throws {
+        let (config, _, dataDir) = try makeWorkspace()
+        for kind in ["protect-alerts", "protect-computers"] {
+            try TestFixtures.copyDir(
+                "jamf-cli-data/\(kind)", to: dataDir.appendingPathComponent(kind))
+        }
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.xlsx")
+        func tabs(_ template: any ReportTemplate) async throws -> [String] {
+            try await ReportEngine(config: config, dataDir: dataDir, workspace: WorkspaceID(ws))
+                .generate(outputURL: out, template: template, locateJamfCLI: { nil })
+            return try XLSXReader.tabs(of: out).map(\.name)
+        }
+        let all = try await tabs(FullInstanceTemplate())
+        XCTAssertTrue(all.contains("Protect Computers"), "positive control: \(all)")
+        let picked = try await tabs(CustomTemplate(
+            includedSheets: [.executiveSummary, .protectAlerts, .protectOverview]))
+        XCTAssertEqual(picked, ["Protect Overview", "Protect Alerts"])
+        let executive = try await tabs(ExecutiveTemplate())
+        XCTAssertEqual(executive, all, "only the Custom ticks pick among the Protect tabs")
+    }
+
+    /// A tab with nothing to list is not written. Ticked on its own it saves no file: a workbook
+    /// with no tabs does not open, and "run collect" would be wrong for data that was collected.
+    func testATickedTabWithNothingToListSavesNoWorkbook() async throws {
+        let (config, _, dataDir) = try makeWorkspace()
+        for kind in ["protect-alerts", "protect-plans"] {
+            let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("[]".utf8).write(to: folder.appendingPathComponent("\(kind).json"))
+        }
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.xlsx")
+        for sheet in [SheetID.protectAlerts, .protectPlans] {
+            do {
+                try await ReportEngine(config: config, dataDir: dataDir, workspace: WorkspaceID(ws))
+                    .generate(outputURL: out,
+                              template: CustomTemplate(includedSheets: [sheet]),
+                              locateJamfCLI: { nil })
+                XCTFail("\(sheet.rawValue): a workbook with no tab was saved")
+            } catch {
+                XCTAssertTrue(error.localizedDescription.contains("had anything to list"),
+                              "\(sheet.rawValue): \(error.localizedDescription)")
+            }
+            XCTAssertFalse(FileManager.default.fileExists(atPath: out.path), sheet.rawValue)
+        }
+    }
+
     /// (g) The unmanaged switch and an earlier collect's site-limited verdict are both facts
     /// about Jamf Pro: a Protect-only workbook, run card and group report say neither.
     func testNoJamfProScopeNoteReachesAProtectOnlyReport() async throws {
