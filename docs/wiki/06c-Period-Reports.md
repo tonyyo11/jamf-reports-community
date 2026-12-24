@@ -80,6 +80,10 @@ already configured it:
 
 Configuring an EA upgrades it to a headline figure; nothing requires you to.
 
+If the newest results file cannot be read whole, no attribute is offered and the window says why.
+Collect again. When your selection holds attributes and the results file for either end of the
+period cannot be read whole, the **About** sheet names its date, and no value comes from it.
+
 Distributions are capped at the 25 most common values, and the sheet says how many values
 it left out rather than quietly showing a shortened table as the whole picture.
 
@@ -115,6 +119,9 @@ The caveats live in About precisely so Summary stays paste-ready.
 
 ## Limits worth knowing
 
+- **An unreadable newest day is not named.** If the newest daily summary cannot be read, the
+  report uses the newest day it can read and does not say a newer one was not. The **as of**
+  columns show the day each figure came from.
 - **History starts when collection did.** An early period simply shows its real, shorter
   window with its real dates. Nothing is extrapolated.
 - **No charts.** The daily series is in the workbook, and

@@ -477,8 +477,8 @@ Report History (Generated, Run History) and Automation.
 
 - **Run History** — streamed output from past collect and generate runs, including an
   "Explain this run" AI action on failed runs. A collect you start in the app (the first
-  collect, Refresh, the Overview prompt, Collect now) is listed as "Manual collect"; the
-  last 20 are kept. One the background item turned away because it was running records
+  collect, Refresh, the Overview prompt, Collect now) is listed as "Manual collect"; at most
+  the last 20 are kept. One the background item turned away because it was running records
   nothing — see [AI Insights](https://github.com/tonyyo11/jamf-reports-community/wiki/03b-AI-Insights).
   Data source: no tier (local log files, not API data).
 
@@ -540,11 +540,12 @@ Config, Customize, Data Sources, Backups and Settings.
   holds and offers **Back up Jamf Protect in this folder** for organizations whose storage
   policy allows it (`protect.backup_on_synced_storage`). The Jamf Pro part is a choice on
   shared storage too: the same banner holds **Back up Jamf Pro in this folder**
-  (`backup.pro_on_synced_storage`). A workspace that already ran scheduled backups there
-  keeps backing up for three more scheduled runs, counted on each Mac, while Needs attention asks,
-  then skips Jamf Pro until you choose. A run that fails before it writes a file there does not
-  count; a run stopped hard after it was counted keeps its count. A new workspace asks before its
-  first backup. Setting it to false
+  (`backup.pro_on_synced_storage`). On a Mac where a backup schedule has already backed this
+  workspace up, the next three scheduled or command-line backups that write files there still run,
+  while Needs attention asks, then Jamf Pro is skipped until you choose. Each Mac counts its own,
+  **Back up now** does not count, and a run stopped hard after it was counted keeps its count.
+  Elsewhere, including a workspace backed up here only by the command, Jamf Pro waits for your
+  choice from the first run. Setting it to false
   skips Jamf Pro without marking the run Partial. A backup whose Jamf Pro part was skipped is
   marked in the table and has no diff. Diff
   compares Jamf Pro objects only, and its sheet says Protect is not compared.

@@ -100,7 +100,10 @@ Every collect or generate run writes one `summary_<date>.json` file to:
 Each file is a per-day aggregate — date, total devices, compliance percentage, FileVault
 percentage, patch percentage, and related metrics. The Trends screen reads this directory;
 one file equals one point on the timeline. The first run of a given day writes that day's
-summary; a later run the same day replaces it only when it measured a source the first run could not. See [Data Provenance](https://github.com/tonyyo11/jamf-reports-community/wiki/11-Data-Provenance)
+summary; a later run the same day replaces it only when it measured a source the first run could not.
+The replacement keeps the day's Security Score when that run could not measure a factor the score
+had counted, unless a change to **Leave unmanaged devices out** between them changed which Macs the
+score counts. When it keeps the score, the run log says so in a `[warn]` line. See [Data Provenance](https://github.com/tonyyo11/jamf-reports-community/wiki/11-Data-Provenance)
 for details on where each metric comes from.
 
 Because the cadence determines the granularity, **build the collection cadence first**
@@ -118,7 +121,8 @@ Trend data uses two on-disk stores, kept separate on purpose:
   for API-native summaries: OS adoption from `inventory-summary`, device-state trend from
   `device-compliance`, security posture from `security`.
 
-The app's Trends screen reads these daily summary files. Treat `snapshots/`
+The app's Trends screen reads these daily summary files. If the newest one cannot be read, Trends
+shows the newest day it can read and does not say that a newer one was not. Treat `snapshots/`
 and `jamf-cli-data/` as append-only — generated workbooks and PNGs are disposable output,
 not the historical record.
 

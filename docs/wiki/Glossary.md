@@ -536,8 +536,9 @@ reads that data or finds no file. The one about the extension attribute files is
 attributes left in `config.yaml`, the next Jamf Pro workbook clears it without reading them.
 **Dismiss** hides the items the strip names, three at most, on this Mac until
 each one clears and happens again; the last two also return when what they are about changes.
-A stopped backup's item does not return with each failed run: while the same backup is the newest
-one kept, on the same schedule, it stays hidden.
+A stopped backup's item stays hidden while the same backup is still the newest one kept and the
+schedule runs as often: more failed runs do not bring it back. With none kept at all, it returns
+four hours after the schedule's next start, if that run keeps none either.
 In Devices, **Needs
 attention** is a filter: the devices with at least one attention reason (stale, no Jamf
 binary, jailbroken, a management finding and so on), which you can narrow to one reason.
@@ -623,7 +624,10 @@ A fleet-level 0–100 weighted share of Macs passing each of a list of
 factors: by default FileVault, SIP, Firewall, Gatekeeper, Secure Boot,
 bootstrap token, macOS and XProtect currency, patch compliance and check-in,
 plus mSCP and each security agent when configured. A factor with no data
-drops out and the rest are rescaled. Configurable in Config → Scoring; the
+drops out and the rest are rescaled. A later run on the same day keeps that
+day's score when it cannot measure a factor the score counted, unless a
+change to **Leave unmanaged devices out** changed which Macs it counts.
+Configurable in Config → Scoring; the
 list is saved in the workspace's `security_policy.score_factors`. *see also: Risk Score, Stability
 Index.*
 

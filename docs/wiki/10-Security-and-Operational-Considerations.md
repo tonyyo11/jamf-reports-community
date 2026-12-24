@@ -175,10 +175,12 @@ values, and from jamf-cli 1.40 the action log, with names. On a shared workspace
 Protect part: turn on **Back up Jamf Pro in this folder** on the Backups screen, or set
 `backup.pro_on_synced_storage: true`. Each Mac confirms a `true` once (the Backups switch or
 Config Doctor) before it applies there, and turning it off applies at once. Leave the key out
-to be asked: a workspace where this Mac already made scheduled backups keeps backing up for
-three more scheduled runs, counted on each Mac, with a Needs attention item, then skips Jamf Pro
-until you choose. A run that fails before it writes a file there does not count; a run stopped
-hard after it was counted keeps its count. A new workspace asks before its first backup. Once this Mac has seen a value, deleting it later
+to be asked: on a Mac where a backup schedule has already backed this workspace up, the next
+three scheduled or command-line backups that write files there still run, with a Needs attention
+item, then Jamf Pro is skipped until you choose. Each Mac counts its own, **Back up now** does not
+count, and a run stopped hard after it was counted keeps its count. Elsewhere, including a
+workspace backed up here only by the command, Jamf Pro waits for your choice from the first run.
+ Once this Mac has seen a value, deleting it later
 does not restart those runs. A skip logs one `[warn]` line naming the setting and the backup
 folder records it in its manifest (`products.pro.state: skipped`); a run with no Jamf Protect
 part to keep writes no backup folder at all. The run reads as Partial
@@ -348,7 +350,13 @@ others, and the run logs one `[warn]` naming the workspace. The remaining keys a
 found. If the Mac's own pin cannot be read, no key
 counts as confirmed: Config Doctor says this Mac cannot read its record, and until you confirm
 again each key uses its safe value, except the choice of Jamf Pro, Jamf School or Jamf Protect,
-which follows `config.yaml`. No key is confirmed either when the `config.yaml` itself cannot be read (not valid YAML, not UTF-8, over 4 MB, a link, or a `shared_workspace.enabled` that is neither `true`, `false` nor empty): the workspace then counts as shared until the file reads again. When the file could not be read (not valid YAML, not UTF-8, over 4 MB, a link, missing), Config Doctor shows one row that says why and how to repair it (restore a copy of the file, or use Restore default config in Config), with no Confirm button, and the amber strip says "config.yaml could not be read" instead of asking you to confirm. A file whose own text still reads but fails the full check at one key (a `shared_workspace.enabled` that is neither `true`, `false` nor empty, for one) is named at that key and keeps the usual changed-key rows.
+which follows `config.yaml`. The list of skipped sources is different: while this Mac cannot read
+its pin, sources you turned off (`jamf_cli.collect_skip`) are collected again and opt-in sources
+stay off, until the pin reads. The run log has a `[warn]` line that says "this Mac cannot read its
+record of the shared settings it accepted. Every shared setting uses its safe value". Config
+Doctor's row titled "This Mac cannot read its record of the shared settings it accepted" says
+"the settings a shared file could redirect stay at their safe values on this Mac". **Needs
+attention** lists it too. No key is confirmed either when the `config.yaml` itself cannot be read (not valid YAML, not UTF-8, over 4 MB, a link, or a `shared_workspace.enabled` that is neither `true`, `false` nor empty): the workspace then counts as shared until the file reads again. The choice of Jamf Pro, Jamf School or Jamf Protect is then the one this Mac pinned, where it holds a pin it can read. While the file does not load, a collect does not run, and a backup of a Jamf Pro server holds its Jamf Pro part back and reads as Partial. When the file could not be read (not valid YAML, not UTF-8, over 4 MB, a link, missing), Config Doctor shows one row that says why and how to repair it (restore a copy of the file, or use Restore default config in Config), with no Confirm button, and the amber strip says "config.yaml could not be read" instead of asking you to confirm. A file whose own text still reads but fails the full check at one key (a `shared_workspace.enabled` that is neither `true`, `false` nor empty, for one) is named at that key and keeps the usual changed-key rows.
 
 While anything waits for a confirmation, an amber strip above every screen says "Shared config
 needs confirming on this Mac" and its Review button opens Config Doctor, so reports landing in
@@ -400,7 +408,7 @@ themselves do not need version control — only the input config.
 
 ## Audit Trail and Log Retention
 
-**Run logs and status files are local and self-pruning.** The app keeps the newest 50 run
+**Run logs and status files are local and self-pruning.** The app keeps up to 50 per schedule, and 200 in all, of its run
 logs in `~/Jamf-Reports/<profile>/automation/logs/` and cleans up older ones automatically.
 
 **In regulated environments**, collect and ship logs to your SIEM (Splunk, Elastic, etc.)

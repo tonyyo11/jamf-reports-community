@@ -260,8 +260,11 @@ branding:
 #   period workbooks and Jamf School workbooks are not included. A run that
 #   already writes the HTML report as a format of its own writes that one only.
 #   If the HTML report cannot be written the workbook stays, and the log gets one
-#   [warn] line. If it was written without a source it could not read, the run is
-#   partial (exit 7). track_history applies to it as to any HTML report. Default: false.
+#   [warn] line. An HTML report written without a damaged computers list, the audit
+#   or its Platform API checks, the patch or update device failure scan or, in a Jamf
+#   Protect only workspace, a Protect file makes the run partial (exit 7); another
+#   file it cannot read does not. track_history applies to it as to any HTML report.
+#   Default: false.
 #
 # When track_history is true, every `html` run appends an OS-version snapshot
 # to the history file.  Once two or more snapshots exist for an instance URL, an
@@ -366,11 +369,13 @@ protect:
 # that can hold secrets. From jamf-cli 1.40 it also holds the action log, with
 # names. On storage other Macs reach (a sync provider, a network
 # volume, a shared workspace) the operator chooses once per workspace whether
-# Jamf Pro is backed up there. Leave the key out to be asked: a Mac that already
-# ran scheduled backups for the workspace keeps backing up for 3 more scheduled
-# runs (one that fails before it writes a file there does not count), then skips
-# Jamf Pro (the run is Partial) until you choose; a new workspace asks before its
-# first backup. Set true to back up Jamf Pro there (each Mac confirms it once, in
+# Jamf Pro is backed up there. Leave the key out to be asked: on a Mac where a
+# backup schedule has already backed this workspace up, the next 3 scheduled or
+# command-line backups that write files there still run (each Mac counts its own;
+# Back up now does not count), then Jamf Pro is skipped (the run is Partial) until
+# you choose. Elsewhere, including a workspace backed up here only by the command,
+# it is skipped from the first run.
+# Set true to back up Jamf Pro there (each Mac confirms it once, in
 # Backups or Config Doctor, on a shared workspace), or false to keep Jamf Pro out.
 # Local storage needs no key. Uncomment to set it:
 #
@@ -521,6 +526,9 @@ security_policy:
   #   mscp               a compliance.baselines entry passes (baseline: its name; default
   #                      the first)
   #   agent              a security_agents entry reports connected (agent: its name)
+  # In the daily history a later run on the same day keeps that day's score when it
+  # cannot measure a factor the score counted, unless devices.exclude_unmanaged was
+  # changed in between and that changed which Macs the score counts.
   # score_factors:
   #   - factor: filevault
   #     weight: 15

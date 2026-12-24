@@ -298,7 +298,8 @@ is writing any more (the Mac slept through it, or the app was quit) shows WARN, 
 are dated at the run's start.
 
 **"Refresh finished with warnings".** The collect exited 0 but a source did not land. The toast is
-amber, not red, and stays until you dismiss it or switch workspaces. Run History has the `[partial]` line under
+amber, not red, and stays until you dismiss it, switch workspaces or demo mode, or a newer warning
+or failure takes its place. Run History has the `[partial]` line under
 "Manual collect"; if the run could not be recorded the toast says Settings → Logging instead.
 
 **"config.yaml changed on disk since this screen loaded it".** The file changed after the
@@ -353,6 +354,11 @@ folder when it still holds files; files already in it are left alone.
 **Notarization warning on first launch.** A local build is ad-hoc signed, not
 Developer-ID notarized. Right-click the app in Finder, choose Open, and confirm — macOS
 remembers the choice.
+
+**"… already points to …, so it was left alone".** **Install command-line tool** replaces only a
+link this app made. Look at what is there with `ls -l /usr/local/bin/jamf-reports`. If you do not
+want that link, remove it with `sudo rm /usr/local/bin/jamf-reports`, then install again. The app
+may also say that another `jamf-reports` is elsewhere: Terminal may run that one instead.
 
 ## jamf-cli exit codes
 
