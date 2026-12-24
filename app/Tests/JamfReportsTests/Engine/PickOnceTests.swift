@@ -161,4 +161,14 @@ final class PickOnceTests: XCTestCase {
         XCTAssertEqual(SchoolFleetService.load(dataDir: dataDir).devicesDate,
                        CloudStorage.snapshotTimestamp(of: read))
     }
+
+    func testTheSecurityCloudLayerIsDatedFromTheRiskListRead() throws {
+        let body = try functionBody(
+            "Services/FleetDeviceStore.swift", "nonisolated static func readFacts(")
+        XCTAssertFalse(body.contains("layerStamps(dataDir:"), body)
+
+        let read = try put("[]", kind: ReportEngine.securityRiskKind, stamp: "20260101T000000")
+        XCTAssertEqual(SecurityRiskRow.readDated(dataDir: dataDir).date,
+                       CloudStorage.snapshotTimestamp(of: read))
+    }
 }

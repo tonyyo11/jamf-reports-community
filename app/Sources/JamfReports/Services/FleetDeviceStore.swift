@@ -432,14 +432,6 @@ final class FleetDeviceStore {
             })
     }
 
-    /// The collect date of each layer's newest list.
-    private nonisolated static func layerStamps(dataDir: URL) -> [SecurityLayer: Date] {
-        var stamps: [SecurityLayer: Date] = [:]
-        stamps[.securityCloud] = snapshotStamp(
-            dataDir: dataDir, kinds: [ReportEngine.securityRiskKind])
-        return stamps
-    }
-
     /// The collect date of the newest snapshot of the first kind that has one: the filename
     /// stamp, as `FileManager.snapshotDate` reads it.
     private nonisolated static func snapshotStamp(dataDir: URL, kinds: [String]) -> Date? {
@@ -471,14 +463,16 @@ final class FleetDeviceStore {
             if source.securityCloud { facts.securityCloudRead = .notCollected(.unreadable(why)) }
             return facts
         }
-        if source.securityCloud { facts.securityCloudRead = SecurityRiskRow.read(dataDir: dataDir) }
-        facts.layerStamps = layerStamps(dataDir: dataDir)
+        if source.securityCloud {
+            let risk = SecurityRiskRow.readDated(dataDir: dataDir)
+            facts.securityCloudRead = risk.read
+            facts.layerStamps[.securityCloud] = risk.date
+        }
         let protect = ProtectDashboardService.load(dataDir: dataDir)
         // The Protect reader's own pick, which may be flat in the data folder. A list that was not
         // read dates nothing.
         facts.layerStamps[.protect] = protect.unreadableKinds.contains("protect-computers")
             ? nil : protect.sourceDates["protect-computers"]
-        if case .notCollected? = facts.securityCloudRead { facts.layerStamps[.securityCloud] = nil }
         if source.school {
             readSchool(into: &facts, dataDir: dataDir, protect: protect)
         } else {
