@@ -175,7 +175,7 @@ there. 2.12 exited 0. Choose before you upgrade a Mac that backs up on a schedul
 | `false` | Not backed up there | 0 |
 | `true`, confirmed on that Mac | Backed up there | 0 when the backup works |
 | `true`, not confirmed | Not backed up | 7 |
-| Not set; a backup schedule that covers that workspace (one scoped by a group filter counts) has succeeded on that Mac, and `backups/` still holds a scheduled or command-line backup it made, Jamf Pro part included | Backed up for three runs in all, then not | 0, then 7 |
+| Not set; a backup schedule that covers that workspace has succeeded on that Mac, and `backups/` still holds a scheduled or command-line backup it made, Jamf Pro part included | Backed up for three runs in all, then not | 0, then 7 |
 | Not set, any other Mac | Not backed up | 7 |
 
 Each workspace has three such runs on each Mac. A run uses one when jamf-cli wrote a file to that
@@ -386,8 +386,7 @@ stop, not one a day. A card that this Mac cannot record as sent, or that the web
 does not answer in time, can come again on later days. To clear it, get a backup kept: check the Backups screen and the last backup
 run in Run History. It covers the Jamf Pro workspaces that a backup schedule on this Mac backs
 up. A workspace added after that schedule last started, with no backup yet, waits for its next
-run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed. A
-schedule that picks its workspaces with a group filter is not checked.
+run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed.
 
 **A schedule time the app cannot read.** Such a schedule never runs on its schedule. When backup schedules cover a
 workspace and none of them has a time the app can read, **Needs attention** says so, and with a
