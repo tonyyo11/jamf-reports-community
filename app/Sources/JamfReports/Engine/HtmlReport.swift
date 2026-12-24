@@ -754,11 +754,15 @@ struct HtmlReport: Sendable {
     private func appendHistoryEntry(security: [[String: Any]], path: URL) {
         // Build the versions snapshot from the security report.
         var versions: [(String, Int)] = []
+        var countUnread = false
         for item in security {
             guard item["section"] as? String == "os_version" else { continue }
             let ver = item["os_version"] as? String ?? ""
             guard OSVersionName.isMeasured(ver) else { continue }
-            guard let count = asCountToAdd(item["count"]) else { continue }
+            guard let count = asCountToAdd(item["count"]) else {
+                countUnread = true
+                continue
+            }
             versions.append((ver, count))
         }
 
@@ -791,6 +795,12 @@ struct HtmlReport: Sendable {
                 : "it is not a regular file or could not be read"
             warn("[warn] html.history_file \"\(name)\" is not written: \(why). The file is "
                 + "left as it is.")
+            return
+        }
+        // A total without one of its counts would chart as Macs that left: a gap is honest.
+        guard !countUnread else {
+            warn("[warn] no history point written for \(ts.prefix(10)): a macOS version count "
+                + "could not be read")
             return
         }
         // No version counts (no security report, or one that was refused) is no measurement: a
@@ -830,8 +840,9 @@ struct HtmlReport: Sendable {
                 else { return nil }
                 return (ver, count)
             }
-            // A point written before the guard in `appendHistoryEntry` holds no counts at all.
-            guard !versions.isEmpty else { return nil }
+            // A point written before the guards in `appendHistoryEntry` holds no counts at all, or
+            // one that does not read.
+            guard !versions.isEmpty, versions.count == verList.count else { return nil }
             return HistoryEntry(timestamp: ts, versions: versions)
         }
     }

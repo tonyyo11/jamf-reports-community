@@ -422,13 +422,41 @@ final class HtmlReportTests: XCTestCase {
         let largest = Int.max
         try Data(#"""
             [{"ts":"2026-01-01T00:00:00Z","versions":[{"v":"15.1","c":\#(largest)},{"v":"15.2","c":3}]},
-             {"ts":"2026-01-02T00:00:00Z","versions":[{"v":"15.1","c":4}]}]
+             {"ts":"2026-01-02T00:00:00Z","versions":[{"v":"15.1","c":4}]},
+             {"ts":"2026-01-03T00:00:00Z","versions":[{"v":"15.1","c":5}]}]
             """#.utf8).write(to: history)
         let section = makeReport(dataDir: workspace.appendingPathComponent("jamf-cli-data"))
             .buildHistorySection(
                 security: rows, outputURL: workspace.appendingPathComponent("report.html"))
         XCTAssertTrue(section.contains("<svg"), section)
         XCTAssertFalse(section.contains("\(largest)"))
+        XCTAssertFalse(section.contains("2026-01-01"), "a total without one of its counts: \(section)")
+    }
+
+    /// A day whose total would lack a count gets no point in the history, and the log says so. A
+    /// version Jamf Pro did not measure is no count that is missing.
+    func testADayWithAVersionCountThatDoesNotReadGetsNoHistoryPoint() throws {
+        let good: [[String: Any]] = [
+            ["section": "os_version", "os_version": "15.1", "count": 7],
+            ["section": "os_version", "os_version": "", "count": "many"],
+        ]
+        let unread = good + [["section": "os_version", "os_version": "15.2", "count": "many"]]
+        for (rows, points) in [(good, 1), (unread, 0)] {
+            let workspace = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: workspace) }
+            try Data("html:\n  track_history: true\n".utf8)
+                .write(to: workspace.appendingPathComponent("config.yaml"))
+            let lines = ProductGuardLines()
+            var report = makeReport(dataDir: workspace.appendingPathComponent("jamf-cli-data"))
+            report.onLine = { lines.add($0) }
+            _ = report.buildHistorySection(
+                security: rows, outputURL: workspace.appendingPathComponent("report.html"))
+            let saved = try? JSONSerialization.jsonObject(with: Data(
+                contentsOf: workspace.appendingPathComponent("html_history.json"))) as? [Any]
+            XCTAssertEqual(saved?.count ?? 0, points)
+            let said = lines.all.filter { $0.hasPrefix("[warn] no history point written for 20") }
+            XCTAssertEqual(said.count, 1 - points, "\(lines.all)")
+        }
     }
 
     func testAsIntRoundsFractionalDoubles() {
