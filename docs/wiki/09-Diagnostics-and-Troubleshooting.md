@@ -20,7 +20,7 @@ workspace tree listing, and version metadata into a zip under
 `~/Library/Logs/JamfReports/diagnostics/<profile>/` (on this Mac only, never in the
 workspace, which may be a shared folder), and reveals it in Finder. Credentials are always redacted; PII
 (hostnames, serials, emails, phone numbers, device names) is redacted by default with stable hash
-placeholders.
+placeholders. macOS's own sentence about a file error is left out; the error's domain and code stay.
 
 Only IPv4 addresses are removed. An IPv6 address, and the paths in the workspace tree listing,
 stay visible, so review a bundle before you share it outside your organization. The full list of

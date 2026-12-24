@@ -185,6 +185,8 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Offline Outreach CSV | The Stale Tier can be "Not counted". |
 | Fleet Drift | Up to three new sections: FileVault changes, patch policy failures and benchmark rules newly failing. |
 | Period report | A "Measured differently" column marks figures whose rule changed. "Managed Macs" is now "Macs". An extension attribute's start and end values now come from that day's collect. 2.12 almost always left them empty. |
+| Fleet workbook and fleet CSV | They say when a workspace's newest daily summary or summaries folder could not be read, and which day its figures are from instead, or that a workspace is Protect only and has none. A run that writes no fleet CSV for a group says why. Compliance chart titles number baselines whose names read alike. |
+| Security Score | A report run now says when the cached SOFA feed cannot give the macOS or XProtect currency figure. |
 | Chart images | The footnote starts with "As of" and a date. |
 | Custom date fields | A value with a two-digit year keeps its text. "Days Until" is blank and "Status" is blank, or "Unknown" when the value names the month. The run log counts the numeric ones per field. |
 | HTML report exceptions | An expiry date the app cannot read is marked "Not valid". Config Doctor names the exception and the date. |
@@ -471,6 +473,13 @@ a list that cannot be read in full.
 - **Copy** and **Export** say the same, and the diagnostic bundle carries a note. Read what you
   share before you send it.
 
+**File errors in shared text.** When macOS gives an error about a file, the app's English
+text puts "[macOS error]" before macOS's sentence. Text that is made to leave the Mac, such as
+a diagnostic bundle, a webhook card, a copied or exported line, a **Needs attention** item kept
+in the workspace and the input to the on-device AI, leaves the sentence out and keeps the code:
+"[macOS error] (NSCocoaErrorDomain 513)". The app and its run logs still show the sentence. A
+script that matched macOS's words in shared text no longer matches.
+
 **Stand-downs.** A scheduled collect that stands down for another Mac is recorded as skipped and
 exits 0. It is not a failure, but its Run History row reads Partial, because nothing was
 collected on this Mac.
@@ -487,6 +496,10 @@ recounted.
 
 ## Known limits
 
+- When a fleet report fails in an unattended run, `fleet-reports.log` keeps only the error's
+  domain and code.
+- The HTML report can show the Security Score with no mention when the SOFA feed reads but
+  answers nothing. A run that only collects says it in its log alone.
 - A schedule whose time the app cannot read is not in the overdue webhook card, and `jamf-reports
   schedules list` does not mark it.
 - When a workspace's log folder cannot be read, its schedules read as never run.

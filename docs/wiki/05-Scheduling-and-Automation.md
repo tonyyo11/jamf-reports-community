@@ -103,6 +103,11 @@ Metrics roll up across profiles; compliance bands are summed only within a share
 never across different frameworks. Missing metrics render as "—" rather than a fabricated
 zero.
 
+Both say when a workspace's newest daily summary or summaries folder could not be read, and
+which day its figures are from instead, or that a workspace is Protect only and has none: the
+workbook under the Fleet Summary figures, the CSV in `Note:` lines. A run that writes no CSV for
+a group says why, in `_fleet-reports/fleet-reports.log` too.
+
 ### Retiring schedules imported from an old install
 
 Before 2.8.0 the app scheduled work through one legacy `~/Library/LaunchAgents` file per
