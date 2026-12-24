@@ -1036,6 +1036,7 @@ versions in this repository map to git tags.
 - A notice at the bottom of the window no longer stays over another workspace's screens after you switch workspaces or turn demo mode on. A warning or error waiting to be dismissed is no longer replaced by a success message, which is still read out; a message saying why a click did nothing covers it and gives it back. The notice that some names may not be hidden is shown as a warning, not an error. The notice's close button is also easier to hit.
 - A later run on the same day no longer replaces that day's Security Score with one worked out without a source it could not read whole.
 - A report run no longer reports, in its log or as a Needs attention item, a file that a screen read while it ran.
+- Config Doctor no longer says that a custom EA has no collected values, or drops the baseline checks, when the newest extension-attribute results file could not be read; one row says so.
 
 ## [2.12.0] - 2026-11-23
 

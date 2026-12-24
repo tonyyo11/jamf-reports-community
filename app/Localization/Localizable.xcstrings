@@ -170740,6 +170740,46 @@
         }
       }
     },
+    "The newest extension-attribute results file could not be read, so custom EAs and baselines were not checked. Run Collect again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die neueste Ergebnisdatei der Erweiterungsattribute konnte nicht gelesen werden, daher wurden benutzerdefinierte EAs und Baselines nicht geprüft. Führen Sie erneut eine Erfassung aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer el archivo de resultados más reciente de los atributos de extensión, por lo que no se han comprobado los EA personalizados ni las líneas base. Ejecute de nuevo una recopilación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier fichier de résultats des attributs d’extension : les EA personnalisés et les référentiels n’ont pas été vérifiés. Relancez une collecte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere il file dei risultati più recente degli attributi di estensione, quindi gli EA personalizzati e le baseline non sono stati controllati. Eseguire di nuovo Raccogli."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新の拡張属性の結果ファイルを読み取れなかったため、カスタムEAとベースラインは確認されていません。Collectをもう一度実行してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o arquivo de resultados mais recente dos atributos de extensão, portanto os EAs personalizados e as linhas de base não foram verificados. Execute a coleta novamente."
+          }
+        }
+      }
+    },
     "The newest extension-attribute results file could not be read, so no extension attribute is offered." : {
       "localizations" : {
         "de" : {

@@ -1047,6 +1047,42 @@ final class ConfigDoctorServiceTests: XCTestCase {
         try body(profile, workspace)
     }
 
+    /// A cut-off results file is not "nothing collected": one row says it was not read, in
+    /// place of a line for each custom EA and baseline.
+    func testACutOffResultsFileIsOneUnreadRowInPlaceOfTheEARows() throws {
+        let yaml = """
+        custom_eas:
+          - name: Falcon
+            column: Falcon State
+            type: text
+        compliance:
+          failures_count_column: Failures
+        """
+        try withWorkspace(yaml) { profile, workspace in
+            func save(_ kind: String, _ text: String) throws {
+                let folder = workspace.appendingPathComponent("jamf-cli-data/\(kind)")
+                try FileManager.default.createDirectory(
+                    at: folder, withIntermediateDirectories: true)
+                try Data(text.utf8).write(
+                    to: folder.appendingPathComponent("\(kind)_20261220T080000.json"))
+            }
+            try save("computer-extension-attributes",
+                     #"[{"id":"1","name":"Falcon State"},{"id":"2","name":"Failures"}]"#)
+            let row = #"{"device":"mac-1","ea_name":"Falcon State","value":"on"}"#
+            func eaRows() -> [String] {
+                ConfigDoctorService.run(profile: profile).rows.map(\.id).filter {
+                    $0 == "ea_results.unread" || $0.hasSuffix(".ea_results")
+                        || $0.hasPrefix("compliance.baseline.")
+                }
+            }
+            try save("ea-results", "[\(row)]")
+            XCTAssertEqual(
+                eaRows(), ["custom_ea.Falcon.ea_results", "compliance.baseline.Compliance"])
+            try save("ea-results", "[\(row),{\"dev")
+            XCTAssertEqual(eaRows(), ["ea_results.unread"])
+        }
+    }
+
     func testSecurityPolicyRowsReadTheWorkspaceConfig() throws {
         let yaml = """
         security_policy:
