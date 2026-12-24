@@ -194,6 +194,8 @@ extension HtmlReport {
         var protectAgentsFile: URL?
         var protectAlertsFile: URL?
         var openProtectAlerts = 0
+        /// The read the count and the unread status came from; the detail lists the same rows.
+        var protectAlertsRead: ProtectAlertsRead?
 
         /// The sources the report prints a "not read" sentence for, in the report's order, for the
         /// sections it shows: the flags the sentences come from, so the run says what the report
@@ -297,11 +299,16 @@ extension HtmlReport {
                     if case .unreadable? = finding.notEvaluated { return true }
                     return false
                 }
-                return unread ? [.protectAgents] : []
+                return unread ? [.protectAgentBaselines] : []
             case .notConfigured, .notCollected, .noComputers:
                 return []
             }
         }
+    }
+
+    enum ProtectAlertsRead {
+        case notCollected, unreadable
+        case rows([[String: Any]])
     }
 
     enum ProtectAlertsGap {
@@ -834,19 +841,18 @@ extension HtmlReport {
         guard let dir = protectDir else { return inputs }
         let alerts = sections.contains(.protectAlerts) || sections.contains(.needsAttention)
         if alerts {
-            if protectAlertsNeverCollected(dataDir: dir) {
-                inputs.protectAlertsGap = .notCollected
-            } else {
-                inputs.protectAlertsFile = CoreDashboard.newestSnapshot(
-                    names: ["protect-alerts"], dataDir: dir)
-                if let rows = loadProtectJSON(
-                    kind: "protect-alerts", dataDir: dir, reading: inputs.protectAlertsFile) {
-                    inputs.openProtectAlerts = rows.filter {
-                        ProtectAlertRow.isOpen(status: $0["status"] as? String)
-                    }.count
-                } else {
-                    inputs.protectAlertsGap = .unreadable
-                }
+            // The rows come from the file the date names, read once.
+            inputs.protectAlertsFile = CoreDashboard.newestSnapshot(
+                names: ["protect-alerts"], dataDir: dir)
+            let read = readProtectAlerts(dataDir: dir, reading: inputs.protectAlertsFile)
+            inputs.protectAlertsRead = read
+            switch read {
+            case .notCollected: inputs.protectAlertsGap = .notCollected
+            case .unreadable: inputs.protectAlertsGap = .unreadable
+            case .rows(let rows):
+                inputs.openProtectAlerts = rows.filter {
+                    ProtectAlertRow.isOpen(status: $0["status"] as? String)
+                }.count
             }
         }
         // The appendix's rows and the header's dates come from the files this report read.

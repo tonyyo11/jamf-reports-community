@@ -2694,10 +2694,16 @@ struct CoreDashboard: Sendable {
             let names = ["protect-computers"]
             guard let file = Self.newestSnapshot(names: names, dataDir: dataDir)
             else { return nil }
-            guard let data = try? loadLatestJSONData(names: names),
+            let bytes = try? loadLatestJSONData(names: names)
+            guard let bytes,
                   let rows = try? JSONDecoder().decode(
-                      [ProtectComputerRow].self, from: data.nullAsEmptyList)
+                      [ProtectComputerRow].self, from: bytes.nullAsEmptyList)
             else {
+                // A file the reader refused has its reason; one that is no list gets one.
+                if bytes != nil {
+                    BoundedFile.noteOtherRefusal(
+                        kind: "protect-computers", reason: BoundedFile.notAListReason)
+                }
                 onLine?(.init(timestamp: Date(), level: .warn, text:
                     "[warn] Protect agents left out of the workbook: the newest "
                         + "protect-computers file could not be read"))
@@ -2707,6 +2713,21 @@ struct CoreDashboard: Sendable {
             return ProtectAgentHealthLoader.load(
                 dataDir: dataDir, computers: rows, computersFile: file)
         }
+    }
+
+    /// Protect Overview's agents block reads `protect-computers` too. When a tab asked for it
+    /// and that file is there but gave no agents, the run is partial whether or not the Protect
+    /// Computers tab, which fails on a damaged file by name, was ticked.
+    func damagedProtectAgentsFailure(alreadyNamed failures: [SheetFailure]) -> SheetFailure? {
+        let names = ["protect-computers"]
+        guard case .some(.none) = protectAgents.built,
+              Self.newestSnapshot(names: names, dataDir: dataDir) != nil,
+              !failures.contains(where: { $0.sheet == "Protect Computers" })
+        else { return nil }
+        let error = SnapshotUnreadableError(names: names)
+        var failure = SheetRegistry.failure(sheet: "Protect agents", error: error)
+        failure.plain = error.englishDescription
+        return failure
     }
 
     // MARK: - Protect Alerts
@@ -4931,6 +4952,9 @@ private final class SnapshotDataCache: Sendable {
 
 private final class OnceCache<Value: Sendable>: Sendable {
     private let stored = Mutex<Value?>(nil)
+
+    /// What `value` built; nil when nothing has asked yet.
+    var built: Value? { stored.withLock { $0 } }
 
     /// `make` runs under the lock, so concurrent callers build the value once.
     func value(_ make: () -> Value) -> Value {

@@ -161262,6 +161262,46 @@
         }
       }
     },
+    "Some Protect agent data could not be read, so some agent checks were left out." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Protect-Agentendaten konnten nicht gelesen werden, daher fehlen einige Agentenprüfungen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunos datos de los agentes de Protect no se pudieron leer, así que faltan algunas comprobaciones de agentes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certaines données des agents Protect sont illisibles : certaines vérifications des agents manquent."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alcuni dati degli agenti Protect non sono leggibili, quindi mancano alcuni controlli sugli agenti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部の Protect エージェントデータを読み取れなかったため、一部のエージェント確認が省略されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguns dados dos agentes do Protect não puderam ser lidos, então faltam algumas verificações de agentes."
+          }
+        }
+      }
+    },
     "Some lines in config.yaml were not read as written" : {
       "localizations" : {
         "de" : {

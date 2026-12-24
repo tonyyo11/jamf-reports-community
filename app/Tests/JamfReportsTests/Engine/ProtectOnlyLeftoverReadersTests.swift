@@ -250,9 +250,35 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
         XCTAssertTrue(report.html.contains(
             "The newest protect-alerts file could not be read, so no alert was checked."))
         XCTAssertTrue(report.html.contains("protect-signature-versions could not be read."))
+        // The computers file was read, so the agent rows are in the report: only a baseline
+        // is missing, and neither the log nor the sheet may say the agents were left out.
         XCTAssertEqual(report.unread, [
-            "the Protect agent files", "the Protect alerts file",
+            "some Protect agent data", "the Protect alerts file",
         ])
+        XCTAssertEqual(
+            UnreadSource.protectAgentBaselines.sentence,
+            "Some Protect agent data could not be read, so some agent checks were left out.")
+    }
+
+    /// The alert count, the detail and the partial verdict come from one read: a file that
+    /// reads once and then fails cannot leave a report that counts an alert, lists none and
+    /// calls itself complete.
+    func testAProtectOnlyReportReadsItsAlertsOnce() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        try put(openAlert, "protect-alerts.json", kind: "protect-alerts", in: dataDir)
+        let spoil: @Sendable (URL) -> Void = { url in
+            if url.lastPathComponent == "protect-alerts.json" {
+                try? Data("[{".utf8).write(to: url)
+            }
+        }
+        let report = try await BoundedFile.$afterSnapshotRead.withValue(spoil) {
+            try await protectReport(dataDir)
+        }
+        XCTAssertTrue(report.html.contains("mac-1"), "the detail comes from the read that counted")
+        XCTAssertFalse(report.html.contains("the newest protect-alerts file could not be read"))
+        XCTAssertEqual(report.unread, [])
+        let file = dataDir.appendingPathComponent("protect-alerts/protect-alerts.json")
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "[{", "the hook ran")
     }
 
     /// The Executive template lists no Protect section, and every other one it lists reads Jamf
@@ -354,6 +380,50 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
             } catch {
                 XCTAssertTrue(error.localizedDescription.contains("had anything to list"),
                               "\(sheet.rawValue): \(error.localizedDescription)")
+            }
+            XCTAssertFalse(FileManager.default.fileExists(atPath: out.path), sheet.rawValue)
+        }
+    }
+
+    /// Protect Overview's agents block reads the computers file too: unticking Protect Computers,
+    /// which fails on a damaged one by name, must not leave a run that dropped the agents complete.
+    func testAnUntickedComputersTabDoesNotHideADamagedComputersFile() async throws {
+        let (config, _, dataDir) = try makeWorkspace()
+        try put(#"[{"resource":"Computers","section":"Endpoints","value":"1"}]"#,
+                "protect-overview.json", kind: "protect-overview", in: dataDir)
+        try put("[{", "protect-computers.json", kind: "protect-computers", in: dataDir)
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.xlsx")
+        func failed(_ template: any ReportTemplate) async throws -> [String] {
+            try await ReportEngine(config: config, dataDir: dataDir, workspace: WorkspaceID(ws))
+                .generate(outputURL: out, template: template, locateJamfCLI: { nil })
+                .map(\.sheet)
+        }
+        let unticked = try await failed(CustomTemplate(includedSheets: [.protectOverview]))
+        XCTAssertEqual(unticked, ["Protect agents"])
+        let all = try await failed(FullInstanceTemplate())
+        XCTAssertEqual(all, ["Protect Computers"], "one file is named once")
+    }
+
+    /// "Nothing to list" is not the reason when a ticked tab's file could not be read.
+    func testATickedTabWithAnUnreadableFileIsNotCalledEmpty() async throws {
+        let (config, _, dataDir) = try makeWorkspace()
+        try put(#"{"error":"x"}"#, "protect-alerts.json", kind: "protect-alerts", in: dataDir)
+        try put("{}", "protect-computers.json", kind: "protect-computers", in: dataDir)
+        // Without its own rows the Overview's tab rests on the agents block alone.
+        try FileManager.default.removeItem(at: dataDir.appendingPathComponent("protect-overview"))
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.xlsx")
+        for (sheet, kind) in [(SheetID.protectAlerts, "protect-alerts"),
+                              (.protectOverview, "protect-computers")] {
+            do {
+                try await ReportEngine(config: config, dataDir: dataDir, workspace: WorkspaceID(ws))
+                    .generate(outputURL: out,
+                              template: CustomTemplate(includedSheets: [sheet]),
+                              locateJamfCLI: { nil })
+                XCTFail("\(sheet.rawValue): a workbook with no tab was saved")
+            } catch {
+                let why = error.localizedDescription
+                XCTAssertFalse(why.contains("had anything to list"), "\(sheet.rawValue): \(why)")
+                XCTAssertTrue(why.contains(kind), "\(sheet.rawValue): \(why)")
             }
             XCTAssertFalse(FileManager.default.fileExists(atPath: out.path), sheet.rawValue)
         }

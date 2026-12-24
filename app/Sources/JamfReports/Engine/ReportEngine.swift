@@ -182,9 +182,12 @@ struct ReportEngine: Sendable {
         let (writtenCore, sheetFailures, unimplementedSheets) =
             registry.writeSelected(template: sheetTemplate, sheets: sheets, onLine: onLine)
         // Not a tab's verdict: a template with no tab that fails on the file still ends partial.
-        let fileFailure = core.damagedComputersFailure(alreadyNamed: sheetFailures)
-        if let fileFailure { SheetRegistry.emit(fileFailure, onLine: onLine) }
-        let coreFailures = sheetFailures + (fileFailure.map { [$0] } ?? [])
+        let fileFailures = [
+            core.damagedComputersFailure(alreadyNamed: sheetFailures),
+            core.damagedProtectAgentsFailure(alreadyNamed: sheetFailures),
+        ].compactMap { $0 }
+        fileFailures.forEach { SheetRegistry.emit($0, onLine: onLine) }
+        let coreFailures = sheetFailures + fileFailures
         for sheetID in unimplementedSheets {
             let msg = "[warn] template '\(template.identifier)': SheetID '\(sheetID.rawValue)' " +
                       "has no writer in CoreDashboard — skipped (engine follow-up required)"
@@ -237,8 +240,13 @@ struct ReportEngine: Sendable {
 
         // The tabs of every writer above, the Charts tab included, as one list.
         try workbook.arrange(by: sheets, leavingOut: coreFailures)
-        // Every writer picked had an empty list, and a workbook with no tabs does not open.
-        guard workbook.firstSheet != nil else { throw ReportEngineError.noTabs }
+        // No writer picked had anything to write, and a workbook with no tabs does not open. A
+        // file that could not be read is the reason before an empty list is.
+        guard workbook.firstSheet != nil else {
+            throw BoundedFile.refusalSummary.map {
+                ReportEngineError.noCachedData(dataDir, refused: $0)
+            } ?? ReportEngineError.noTabs
+        }
         CoreDashboard.writeCoverManifest(in: workbook, extra: Dictionary(
             (config.customEas ?? []).map { ($0.name, "Custom extension attribute: \($0.column)") },
             uniquingKeysWith: { first, _ in first }))

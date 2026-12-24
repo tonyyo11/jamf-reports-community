@@ -262,8 +262,7 @@ extension HtmlReport {
             return buildAgentHealth(eaRows: inputs.eaRows, fleet: inputs.agentFleetDevices)
         case .exceptionList: return buildExceptionList()
         case .protectAlerts:
-            return buildProtectAlerts(
-                protectDataDir: protectDir, reading: inputs.protectAlertsFile)
+            return buildProtectAlerts(protectDataDir: protectDir, read: inputs.protectAlertsRead)
         case .protectAgents: return buildProtectAgents(inputs.protectAgents)
         case .auditEvidence:
             return buildAuditEvidence(

@@ -454,6 +454,9 @@ enum BoundedFile {
         try? readNewestSnapshotResult(url, kind: names, inside: root).get()
     }
 
+    /// Test hook: runs after a snapshot read succeeds.
+    @TaskLocal static var afterSnapshotRead: @Sendable (URL) -> Void = { _ in }
+
     /// `readNewestSnapshotLogged` that keeps the failure, for the loader that throws it
     /// (`ReportEngine.loadLatestSnapshot`).
     static func readNewestSnapshotResult(
@@ -461,6 +464,7 @@ enum BoundedFile {
     ) -> Result<Data, Failure> {
         let kind = loaderKind(of: url, among: names)
         let result = readLoggedResult(url, inside: root, sizeKind: kind)
+        if case .success = result { afterSnapshotRead(url) }
         if case .failure(let failure) = result,
            failure != .tooLarge, failure != .unreadable(ENOENT), let kind {
             reads.otherRefusals.withLock {

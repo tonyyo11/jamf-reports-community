@@ -692,19 +692,18 @@ extension HtmlReport {
     /// `html.section_limits.protect_alerts` (default 25, bounded [1, 200]). Reads jamf-cli's
     /// flattened alert rows from the `protect-alerts` kind directory `ReportEngine.protectCollect`
     /// writes.
-    func buildProtectAlerts(protectDataDir: URL?, reading picked: URL? = nil) -> HtmlBlock {
+    func buildProtectAlerts(protectDataDir: URL?, read: ProtectAlertsRead? = nil) -> HtmlBlock {
         let f = HtmlSectionFormatters.self
         let cap = config.html?.sectionLimits?.resolvedProtectAlerts ?? 25
 
         guard let dir = protectDataDir else {
             return .omitted("not configured: protect.enabled is off in config.yaml")
         }
-        if protectAlertsNeverCollected(dataDir: dir) {
-            return .omitted("no protect-alerts snapshot collected")
-        }
-        guard let alerts = loadProtectJSON(
-            kind: "protect-alerts", dataDir: dir, reading: picked) else {
-            return .omitted("the newest protect-alerts file could not be read")
+        let alerts: [[String: Any]]
+        switch read ?? readProtectAlerts(dataDir: dir) {
+        case .notCollected: return .omitted("no protect-alerts snapshot collected")
+        case .unreadable: return .omitted("the newest protect-alerts file could not be read")
+        case .rows(let rows): alerts = rows
         }
         guard !alerts.isEmpty else { return .omitted("no Protect alerts in the snapshot") }
         let open = alerts.filter { ProtectAlertRow.isOpen(status: $0["status"] as? String) }
@@ -893,6 +892,13 @@ extension HtmlReport {
     func protectAlertsNeverCollected(dataDir: URL) -> Bool {
         CoreDashboard.newestSnapshot(names: ["protect-alerts"], dataDir: dataDir) == nil
             && BoundedFile.refusalSentence(forAnyOf: ["protect-alerts"]) == nil
+    }
+
+    /// The newest `protect-alerts` file, read once.
+    func readProtectAlerts(dataDir: URL, reading picked: URL? = nil) -> ProtectAlertsRead {
+        if protectAlertsNeverCollected(dataDir: dataDir) { return .notCollected }
+        return loadProtectJSON(kind: "protect-alerts", dataDir: dataDir, reading: picked)
+            .map(ProtectAlertsRead.rows) ?? .unreadable
     }
 
     /// Load JSON for a Protect kind (e.g. `protect-alerts`) from `dataDir`.
