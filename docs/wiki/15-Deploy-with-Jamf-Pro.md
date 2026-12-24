@@ -224,7 +224,9 @@ sudo pkgutil --forget com.tonyyo.jamfreports.pkg
 jamf-cli's package receipt is `com.jamf.concepts.jamf-cli`; leave jamf-cli installed if other
 tools use it.
 
-3. If someone installed the command-line tool from Settings, remove its link:
+3. If someone installed the command-line tool from Settings, remove its link. Check first
+   that it is the app's: `ls -l /usr/local/bin/jamf-reports` should point into
+   `JamfReports.app`.
 
 ```bash
 sudo rm /usr/local/bin/jamf-reports

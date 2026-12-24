@@ -61,7 +61,10 @@ final class CLIInstallerTests: XCTestCase {
         try Data("real file".utf8).write(to: dest)
 
         let outcome = CLIInstaller.install(source: source, targetDir: binDir)
-        guard case .failed = outcome else { return XCTFail("expected .failed, got \(outcome)") }
+        guard case let .failed(reason) = outcome else {
+            return XCTFail("expected .failed, got \(outcome)")
+        }
+        XCTAssertTrue(reason.contains("not a symlink"), reason)
         XCTAssertEqual(try String(contentsOf: dest, encoding: .utf8), "real file")
     }
 
@@ -134,8 +137,8 @@ final class CLIInstallerTests: XCTestCase {
     func testAnotherToolsLinkIsLeftAloneForBothNames() throws {
         for name in [CLIInstaller.linkName, "othertool"] {
             let bin = try binFolder("bin-\(name)")
-            let other = try makeBundle("Other-\(name).app", identifier: "com.example.other",
-                                      executable: "other")
+            // Named as our executable is: only the identifier and the file being there tell.
+            let other = try makeBundle("Other-\(name).app", identifier: "com.example.other")
             let dest = bin.appendingPathComponent(name)
             try plant(dest, pointingAt: other)
 
@@ -230,10 +233,10 @@ final class CLIInstallerTests: XCTestCase {
             try? FileManager.default.setAttributes(
                 [.posixPermissions: 0o755], ofItemAtPath: free.path)
         }
-        guard case let .manual(command) = install(
-            CLIInstaller.linkName, into: free, source: appSource)
+        guard case let .manual(command) = install("othertool", into: free, source: appSource)
         else { return XCTFail("a free name in a folder the app cannot write gets the command") }
         XCTAssertTrue(command.contains("ln -sn "), command)
+        XCTAssertTrue(command.hasSuffix("/othertool'"), command)
     }
 
     func testTheRootCommandReplacesOnlyOurOwnLink() throws {
@@ -254,8 +257,8 @@ final class CLIInstallerTests: XCTestCase {
         XCTAssertTrue(command.contains("ln -sfn "), command)
     }
 
-    /// Our link is removed, then creating fails: the name is free, so the command may not force.
-    func testAFailedCreateOffersNoForcedCommand() throws {
+    /// A folder the app can write is not one to `sudo` into: the card says what went wrong.
+    func testAFailedCreateIsReportedWithTheReason() throws {
         final class NoLinks: FileManager, @unchecked Sendable {
             override func createSymbolicLink(at url: URL, withDestinationURL dest: URL) throws {
                 throw CocoaError(.fileWriteFileExists)
@@ -270,15 +273,18 @@ final class CLIInstallerTests: XCTestCase {
         let outcome = CLIInstaller.install(
             ownBundleIdentifier: Self.ourIdentifier, source: appSource, targetDir: bin,
             fileManager: NoLinks())
-        guard case let .manual(command) = outcome else { return XCTFail("\(outcome)") }
-        XCTAssertTrue(command.contains("ln -sn "), command)
+        guard case let .failed(reason) = outcome else { return XCTFail("\(outcome)") }
+        let dest = bin.appendingPathComponent(CLIInstaller.linkName)
+        XCTAssertTrue(reason.hasPrefix("could not create \(dest.path): "), reason)
     }
 
     /// Ownership is for a file in the bundle's `Contents/MacOS`, not for the bundle or the rest.
     func testALinkElsewhereInOurBundleIsNotOurs() throws {
         let exe = try makeBundle("Ours.app", identifier: Self.ourIdentifier)
         let contents = exe.deletingLastPathComponent().deletingLastPathComponent()
-        let resource = contents.appendingPathComponent("notes.txt")
+        let resources = contents.appendingPathComponent("Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        let resource = resources.appendingPathComponent("notes.txt")
         try Data("x".utf8).write(to: resource)
         for target in [contents.deletingLastPathComponent(), resource] {
             XCTAssertFalse(CLIInstaller.isOurs(
@@ -295,6 +301,88 @@ final class CLIInstallerTests: XCTestCase {
                        .installed(path: bin.appendingPathComponent(CLIInstaller.linkName).path))
         XCTAssertEqual(install("othertool", into: bin),
                        .installed(path: bin.appendingPathComponent("othertool").path))
+        for name in [CLIInstaller.linkName, "othertool"] {
+            let link = try target(of: bin.appendingPathComponent(name))
+            XCTAssertEqual(URL(fileURLWithPath: link).resolvingSymlinksInPath().path,
+                           source.resolvingSymlinksInPath().path, name)
+        }
+    }
+
+    func testADanglingLinkOutsideABundleIsLeftAloneWhateverItsName() throws {
+        let bin = try binFolder()
+        let gone = tmp.appendingPathComponent("nowhere/JamfReports")
+        let dest = bin.appendingPathComponent(CLIInstaller.linkName)
+        try plant(dest, pointingAt: gone)
+
+        guard case .leftAlone = install(CLIInstaller.linkName, into: bin) else {
+            return XCTFail("only a link into a bundle can be ours")
+        }
+        XCTAssertEqual(try target(of: dest), gone.path)
+    }
+
+    func testARelativeLinkToAnotherCopyIsRepointed() throws {
+        let bin = try binFolder()
+        _ = try makeBundle("Older.app", identifier: Self.ourIdentifier)
+        let dest = bin.appendingPathComponent(CLIInstaller.linkName)
+        try FileManager.default.createSymbolicLink(
+            atPath: dest.path, withDestinationPath: "../Older.app/Contents/MacOS/JamfReports")
+
+        XCTAssertEqual(install(CLIInstaller.linkName, into: bin), .installed(path: dest.path))
+    }
+
+    func testALinkIntoAFolderThisAccountCannotReadIsLeftAlone() throws {
+        let bin = try binFolder()
+        let locked = try binFolder("locked")
+        let other = try makeBundle("locked/Other.app", identifier: "com.example.other")
+        let dest = bin.appendingPathComponent(CLIInstaller.linkName)
+        try plant(dest, pointingAt: other)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: locked.path)
+        }
+
+        guard case .leftAlone = install(CLIInstaller.linkName, into: bin) else {
+            return XCTFail("a target that cannot be read is not known to be gone")
+        }
+        XCTAssertEqual(try target(of: dest), other.path)
+    }
+
+    func testALinkThatCannotBeRemovedIsReportedWithTheReason() throws {
+        let bin = try binFolder()
+        let dest = bin.appendingPathComponent(CLIInstaller.linkName)
+        try plant(dest, pointingAt: tmp.appendingPathComponent(
+            "Moved.app/Contents/MacOS/JamfReports"))
+        XCTAssertEqual(lchflags(dest.path, UInt32(UF_IMMUTABLE)), 0)
+        addTeardownBlock { _ = lchflags(dest.path, 0) }
+
+        let outcome = install(CLIInstaller.linkName, into: bin)
+        guard case let .failed(reason) = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertTrue(reason.hasPrefix("could not remove \(dest.path): "), reason)
+    }
+
+    /// The link judged ours is looked at again before it is removed.
+    func testALinkThatChangedAfterItWasJudgedIsNotRemoved() throws {
+        final class Swapped: FileManager, @unchecked Sendable {
+            var reads = 0
+            override func destinationOfSymbolicLink(atPath path: String) throws -> String {
+                reads += 1
+                return reads == 1
+                    ? try super.destinationOfSymbolicLink(atPath: path) : "/somewhere-else"
+            }
+        }
+        let appSource = URL(fileURLWithPath:
+            "/Applications/JamfReportsL1-\(UUID().uuidString).app/Contents/MacOS/JamfReports")
+        let bin = try binFolder()
+        let dest = bin.appendingPathComponent(CLIInstaller.linkName)
+        let gone = tmp.appendingPathComponent("Moved.app/Contents/MacOS/JamfReports")
+        try plant(dest, pointingAt: gone)
+
+        let outcome = CLIInstaller.install(
+            ownBundleIdentifier: Self.ourIdentifier, source: appSource, targetDir: bin,
+            fileManager: Swapped())
+        guard case .failed = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertEqual(try target(of: dest), gone.path)
     }
 
     // MARK: - A same-named tool earlier on PATH
@@ -322,25 +410,92 @@ final class CLIInstallerTests: XCTestCase {
         _ = try plantTool("jamf-reports", in: first)
         XCTAssertNil(CLIInstaller.shadowingTool(
             named: "jamf-reports", installedIn: first, searchPath: "\(first.path):\(second.path)"))
+        // Ours by another spelling of its folder.
+        let alias = tmp.appendingPathComponent("alias")
+        try plant(alias, pointingAt: second)
+        XCTAssertNil(CLIInstaller.shadowingTool(
+            named: "jamf-reports", installedIn: second, searchPath: "\(alias.path):\(first.path)"))
     }
 
-    func testAnEarlierFolderWithoutAnExecutableOfThatNameIsSkipped() throws {
+    /// `/etc/paths` lists `/usr/local/bin` first, so only the folders a shell setup puts ahead
+    /// of it can run instead of the link.
+    func testAToolInAShellSetupFolderIsReportedThoughOursLeadsTheSystemPath() throws {
+        let installed = try binFolder("usr-local-bin")
+        let etc = try binFolder("etc")
+        try Data("\(installed.path)\n/usr/bin\n".utf8)
+            .write(to: etc.appendingPathComponent("paths"))
+        let home = try binFolder("home")
+        for folder in ["home/.local/bin", "home/bin"] {
+            let other = try plantTool("jr-shadow-probe", in: try binFolder(folder))
+            let found = CLIInstaller.shadowingTool(
+                named: "jr-shadow-probe", installedIn: installed,
+                searchPath: CLIInstaller.terminalSearchPath(home: home.path, etc: etc.path))
+            XCTAssertEqual(found, other, folder)
+            try FileManager.default.removeItem(atPath: other)
+        }
+    }
+
+    func testALinkToTheSameBinaryInAnEarlierFolderIsNotReported() throws {
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: source.path)
         let first = try binFolder("first"), second = try binFolder("second")
-        // Not executable.
-        try Data("x".utf8).write(to: first.appendingPathComponent("jamf-reports"))
+        try plant(first.appendingPathComponent("jamf-reports"), pointingAt: source)
+        try plant(second.appendingPathComponent("jamf-reports"), pointingAt: source)
         XCTAssertNil(CLIInstaller.shadowingTool(
             named: "jamf-reports", installedIn: second, searchPath: "\(first.path):\(second.path)"))
     }
 
+    func testTheCardOffersNoCommandOverAnotherLinkAndNamesAnEarlierTool() {
+        let kept = CLIInstaller.report(
+            .leftAlone(path: "/usr/local/bin/jamf-reports", pointsTo: "/opt/other"), shadow: nil)
+        XCTAssertNil(kept.command)
+        XCTAssertTrue(kept.message.contains("/opt/other"), kept.message)
+        let done = CLIInstaller.report(
+            .installed(path: "/usr/local/bin/jamf-reports"), shadow: "/opt/x/jamf-reports")
+        XCTAssertNil(done.command)
+        XCTAssertTrue(done.message.contains("/opt/x/jamf-reports"), done.message)
+        XCTAssertEqual(CLIInstaller.report(.manual(command: "sudo x"), shadow: nil).command,
+                       "sudo x")
+        let byHand = CLIInstaller.report(
+            .manual(command: "sudo x"), shadow: "/opt/x/jamf-reports")
+        XCTAssertTrue(byHand.message.contains("/opt/x/jamf-reports"), byHand.message)
+    }
+
+    /// The other link's text is shown beside a `sudo` command, so it is shown as plain text.
+    func testTheOtherLinksTextIsShownWithoutControlCharacters() {
+        let message = CLIInstaller.report(.leftAlone(
+            path: "/usr/local/bin/jamf-reports", pointsTo: "/opt/o\u{202E}th\ner"
+        ), shadow: nil).message
+        XCTAssertTrue(message.contains("/opt/other"), message)
+        XCTAssertFalse(message.contains("\u{202E}"), message)
+    }
+
+    func testAnEarlierFolderWithoutAnExecutableOfThatNameIsSkipped() throws {
+        let first = try binFolder("first"), second = try binFolder("second")
+        // Not executable, and a folder of the name.
+        try Data("x".utf8).write(to: first.appendingPathComponent("jamf-reports"))
+        let third = try binFolder("third")
+        _ = try binFolder("third/jamf-reports")
+        XCTAssertNil(CLIInstaller.shadowingTool(
+            named: "jamf-reports", installedIn: second,
+            searchPath: "\(first.path):\(third.path):\(second.path)"))
+    }
+
     func testTheSystemSearchPathReadsThePathsFileThenTheDropInsInNameOrder() throws {
         let etc = try binFolder("etc")
-        try Data("/usr/local/bin\n/usr/bin\n\n".utf8).write(to: etc.appendingPathComponent("paths"))
+        try Data("/usr/local/bin\n/usr/bin\n\n   \n".utf8)
+            .write(to: etc.appendingPathComponent("paths"))
         let dropIns = etc.appendingPathComponent("paths.d", isDirectory: true)
         try FileManager.default.createDirectory(at: dropIns, withIntermediateDirectories: true)
         try Data("/opt/b\r\n/opt/c\r\n".utf8).write(to: dropIns.appendingPathComponent("20-b"))
         try Data("/opt/a\n".utf8).write(to: dropIns.appendingPathComponent("10-a"))
         XCTAssertEqual(CLIInstaller.systemSearchPath(etc: etc.path),
                        "/usr/local/bin:/usr/bin:/opt/a:/opt/b:/opt/c")
+        // A byte that is not UTF-8 costs its own entry, not the file.
+        var bytes = Data("/opt/d\n/opt/".utf8)
+        bytes.append(0xFF)
+        try bytes.write(to: dropIns.appendingPathComponent("30-c"))
+        let read = CLIInstaller.systemSearchPath(etc: etc.path)
+        XCTAssertTrue(read.contains(":/opt/c:/opt/d:/opt/"), read)
     }
 
     func testAnInfoPlistOverTheReadLimitDoesNotMakeALinkOurs() throws {

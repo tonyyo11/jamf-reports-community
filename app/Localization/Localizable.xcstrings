@@ -3279,7 +3279,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ punta già a %@, quindi è stato lasciato com’è. Rimuovilo tu se vuoi che lì ci sia il collegamento di questa app."
+            "value" : "%@ punta già a %@, quindi è stato lasciato com’è. Per avere lì il collegamento di questa app, rimuoverlo manualmente."
           }
         },
         "ja" : {
@@ -43218,48 +43218,48 @@
         }
       }
     },
-    "Another %@ comes first on the system path, at %@. Terminal runs that one, not the link just installed." : {
+    "Another %@ is at %@. Terminal may run that one instead of this app’s link." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein anderes %@ steht im Systempfad weiter vorn, unter %@. Terminal führt dieses aus, nicht den soeben angelegten Link."
+            "value" : "Ein anderes %@ liegt unter %@. Terminal führt möglicherweise dieses aus, nicht den Link dieser App."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Another %1$@ comes first on the system path, at %2$@. Terminal runs that one, not the link just installed."
+            "value" : "Another %1$@ is at %2$@. Terminal may run that one instead of this app’s link."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otro %@ aparece antes en la ruta del sistema, en %@. Terminal ejecuta ese, no el enlace recién instalado."
+            "value" : "Hay otro %@ en %@. Es posible que Terminal ejecute ese en lugar del enlace de esta app."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un autre %@ se trouve plus tôt dans le chemin système, à %@. Terminal exécute celui-là, pas le lien qui vient d’être installé."
+            "value" : "Un autre %@ se trouve à %@. Terminal pourrait exécuter celui-là à la place du lien de cette app."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un altro %@ compare prima nel percorso di sistema, in %@. Terminale esegue quello, non il collegamento appena installato."
+            "value" : "Un altro %@ si trova in %@. Terminale potrebbe eseguire quello invece del collegamento di questa app."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "システムパスの前方に別の%@があります（%@）。Terminalでは、いまインストールしたリンクではなくそちらが実行されます。"
+            "value" : "別の%@が%@にあります。Terminalでは、このアプリのリンクではなくそちらが実行される可能性があります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outro %@ vem antes no caminho do sistema, em %@. O Terminal executa esse, não o link recém-instalado."
+            "value" : "Há outro %@ em %@. O Terminal pode executar esse em vez do link deste app."
           }
         }
       }

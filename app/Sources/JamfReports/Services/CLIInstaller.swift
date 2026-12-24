@@ -92,7 +92,7 @@ enum CLIInstaller {
                 return .alreadyInstalled(path: dest.path)
             }
             guard isOurs(target: target, executableName: source.lastPathComponent,
-                         bundleIdentifier: ownBundleIdentifier, fileManager: fm) else {
+                         bundleIdentifier: ownBundleIdentifier) else {
                 return .leftAlone(path: dest.path, pointsTo: existing)
             }
         } else if fm.fileExists(atPath: dest.path) {
@@ -118,11 +118,14 @@ enum CLIInstaller {
 
         do {
             // `unlink`, which never removes a folder; anything new at the name fails the create.
-            if judgedLinkRemains() { unlink(dest.path) }
+            if judgedLinkRemains(), unlink(dest.path) != 0 {
+                let why = String(cString: strerror(errno))
+                return .failed(reason: "could not remove \(dest.path): \(why)")
+            }
             try fm.createSymbolicLink(at: dest, withDestinationURL: source)
             return .installed(path: dest.path)
         } catch {
-            return byHand()
+            return .failed(reason: "could not create \(dest.path): \(error.localizedDescription)")
         }
     }
 
@@ -131,8 +134,7 @@ enum CLIInstaller {
     /// and the file is named as our executable is (the app was moved or deleted). A link to a
     /// folder, to anything else in our app, or to another app's executable is not ours.
     static func isOurs(
-        target: URL, executableName: String, bundleIdentifier: String?,
-        fileManager fm: FileManager = .default
+        target: URL, executableName: String, bundleIdentifier: String?
     ) -> Bool {
         let resolved = target.resolvingSymlinksInPath()
         let macOS = resolved.deletingLastPathComponent()
@@ -143,7 +145,13 @@ enum CLIInstaller {
         if let bundleIdentifier, identifier(inContents: contents) == bundleIdentifier {
             return true
         }
-        return !fm.fileExists(atPath: resolved.path) && resolved.lastPathComponent == executableName
+        return isGone(resolved.path) && resolved.lastPathComponent == executableName
+    }
+
+    /// Only what the system says is not there: a permission error leaves it unknown, not gone.
+    private static func isGone(_ path: String) -> Bool {
+        var info = stat()
+        return stat(path, &info) != 0 && (errno == ENOENT || errno == ENOTDIR)
     }
 
     /// `CFBundleIdentifier` in a bundle's `Contents`, nil when it cannot be read.
@@ -160,21 +168,65 @@ enum CLIInstaller {
 
     /// The first same-named tool on `searchPath` that Terminal would run instead of the link in
     /// `installedIn`, nil when ours is the first. A folder holding the name without the
-    /// executable bit is skipped, as the shell does.
+    /// executable bit is skipped, as the shell does, and so is a link to the same binary.
     static func shadowingTool(
         named name: String, installedIn: URL, searchPath: String,
         fileManager fm: FileManager = .default
     ) -> String? {
         let ours = installedIn.resolvingSymlinksInPath().path
+        let linked = installedIn.appendingPathComponent(name).resolvingSymlinksInPath().path
         for folder in searchPath.split(separator: ":", omittingEmptySubsequences: true) {
             let dir = URL(fileURLWithPath: String(folder), isDirectory: true)
             if dir.resolvingSymlinksInPath().path == ours { return nil }
             let candidate = dir.appendingPathComponent(name).path
             var isDir: ObjCBool = false
             if fm.fileExists(atPath: candidate, isDirectory: &isDir), !isDir.boolValue,
-               fm.isExecutableFile(atPath: candidate) { return candidate }
+               fm.isExecutableFile(atPath: candidate),
+               URL(fileURLWithPath: candidate).resolvingSymlinksInPath().path != linked {
+                return candidate
+            }
         }
         return nil
+    }
+
+    /// Where a same-named tool could run first. `/etc/paths` lists `/usr/local/bin` first, so
+    /// that list alone never shows one; these are the folders a shell profile commonly puts
+    /// ahead of it, followed by the system's own list.
+    static func terminalSearchPath(
+        home: String = NSHomeDirectory(), etc: String = "/etc"
+    ) -> String {
+        ["/opt/homebrew/bin", "/opt/homebrew/sbin", "\(home)/.local/bin", "\(home)/bin",
+         systemSearchPath(etc: etc)].joined(separator: ":")
+    }
+
+    /// What the Settings card shows after an install: the message, and the command to copy when
+    /// one is offered. `shadow` is the same-named tool that may run instead of the link.
+    static func report(_ outcome: Outcome, shadow: String?) -> (message: String, command: String?) {
+        let note = shadow.map {
+            "\n" + L("""
+                Another \(linkName) is at \($0). \
+                Terminal may run that one instead of this app’s link.
+                """)
+        } ?? ""
+        switch outcome {
+        case let .installed(path):
+            return (L("Installed — open a new Terminal and run `jamf-reports --help`. (\(path))")
+                + note, nil)
+        case let .alreadyInstalled(path):
+            return (L("Already installed at \(path).") + note, nil)
+        case let .leftAlone(path, pointsTo):
+            // Another program wrote the link's text, and it may hold line breaks or overrides.
+            let shown = SecurityPolicyConfigLoader.stripped(pointsTo)
+            return (L("""
+                \(path) already points to \(shown), so it was left alone. \
+                Remove it yourself if you want this app's link there.
+                """), nil)
+        case let .manual(command):
+            return (L("The app can't write to /usr/local/bin. Run this in Terminal to finish installing:")
+                    + note, command)
+        case let .failed(reason):
+            return (L("Couldn't install: \(reason)"), nil)
+        }
     }
 
     /// The search path a login shell starts with: `/etc/paths`, then `/etc/paths.d/*` in name
@@ -183,7 +235,7 @@ enum CLIInstaller {
     static func systemSearchPath(etc: String = "/etc") -> String {
         func entries(_ file: URL) -> [String] {
             let data = (try? BoundedFile.read(file, limit: 1 << 16)) ?? Data()
-            return (String(data: data, encoding: .utf8) ?? "")
+            return String(decoding: data, as: UTF8.self)
                 .split(whereSeparator: \.isNewline)
                 .map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty }

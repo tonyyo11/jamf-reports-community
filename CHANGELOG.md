@@ -367,6 +367,7 @@ versions in this repository map to git tags.
 - A scheduled run that fails now says why, in place of a guess at a network error: a rotated or expired API secret, a missing or out-of-date jamf-cli, a config.yaml that could not be read, a locked keychain, a refused permission or a timeout. The Automation row, the Overview line and, for one failing schedule, the banner name the cause and where to fix it; a cause the app cannot name keeps the old wording, and the next good run clears it.
 - A scheduled Jamf School or Jamf Protect run whose every call is refused at sign-in now names the sign-in as the cause, as a Jamf Pro run does, instead of "usually a network error". A Protect-only run that fails for want of permission or on a locked keychain names that too, and the sign-in message now reads "credentials", since a School key and a Protect login are not an API client.
 ### Fixed
+- **Install command-line tool** in Settings now replaces only a link this app made. A link to anything else is left where it is and named, and the message says when another `jamf-reports` may run instead of the new link.
 - The app no longer closes when it reads a damaged file and saves it again.
 - A damaged run record in a workspace no longer stops the runs after it.
 - Shared logs and diagnostic bundles now hide a long workspace or login name where a message shortens it.
