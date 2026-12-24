@@ -967,7 +967,7 @@ final class UpdateStatusServiceTests: XCTestCase {
         let data = #"case \.data:\s*"# + note + #"\s*kpiGrid"#
         XCTAssertNotNil(source.range(of: data, options: .regularExpression), "data")
         for pinned in [#"expectedKinds:\s*Self\.expectedKinds\(snapshot\)"#,
-                       #"ForEach\(\s*UpdatesView\.unreadableNotes\(snapshot\)"#] {
+                       #"let notes = UpdatesView\.unreadableNotes\(snapshot\)\s*ForEach\(notes,"#] {
             XCTAssertNotNil(source.range(of: pinned, options: .regularExpression), pinned)
         }
     }
