@@ -226,6 +226,33 @@ final class RefusedSectionOmissionTests: XCTestCase {
         }
     }
 
+    /// `null` is a list's empty answer: reading it counts as reading it, so an earlier "not
+    /// read" item for the kind can clear. A cut-off file does not count.
+    func testANullListReadByTheListReaderCountsAsRead() throws {
+        try damaged("scripts", "null")
+        try damaged("packages")
+        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        let log = AttentionLog(profile: "omission-test", usesAppRecord: false)
+        AttentionLog.$current.withValue(log) {
+            _ = report.loadJSONList(kinds: ["scripts"])
+            _ = report.loadJSONList(kinds: ["packages"])
+            XCTAssertTrue(AttentionLog.wasReadable(anyOf: ["scripts"]))
+            XCTAssertFalse(AttentionLog.wasReadable(anyOf: ["packages"]), "positive control")
+        }
+    }
+
+    func testANullListReadForTheReportsSectionsCountsAsRead() throws {
+        try damaged("policy-status", "null")
+        try damaged("overview")
+        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        let log = AttentionLog(profile: "omission-test", usesAppRecord: false)
+        AttentionLog.$current.withValue(log) {
+            _ = report.loadInputs(for: [])
+            XCTAssertTrue(AttentionLog.wasReadable(anyOf: ["policy-status"]))
+            XCTAssertFalse(AttentionLog.wasReadable(anyOf: ["overview"]), "positive control")
+        }
+    }
+
     private func damaged(_ kind: String, _ text: String = #"{"cut off":"#) throws {
         let file = data.appendingPathComponent("\(kind)/\(kind)_20261219T080000.json")
         try FileManager.default.createDirectory(
