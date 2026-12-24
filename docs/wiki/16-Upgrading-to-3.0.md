@@ -23,8 +23,10 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   `junco-rename:`. After installing by dragging from the disk
   image, the old copy stays, and scheduled runs can still come from it until it is removed. The
   **Automation** screen names it and says so, with **Manage automation** on or off.
-  **Move to Trash** there removes a copy you dragged in and makes the background item again from
-  the new app. The app cannot move a copy that a package installed, such as 2.12.0's (refused in
+  It names only a copy that passes the signature check and is signed as the new app is: a damaged
+  copy or one you built yourself is never offered, so remove that one yourself.
+  **Move to Trash** there removes a copy you dragged in and can then make the background item
+  again from the new app, though not while the item is switched off in Login Items. The app cannot move a copy that a package installed, such as 2.12.0's (refused in
   a test run on macOS 26, for an administrator account too): an administrator removes
   `/Applications/JamfReports.app`, for example with the management tool that installed it, and
   then you open `Junco.app` once. If you use `jamf-reports` in Terminal, install the
@@ -54,11 +56,12 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 ## What changes on first launch
 
 - **The old name.** After the package upgrade, `/Applications/JamfReports.app` is a link to
-  the new file, so scheduled runs go on with nobody at the Mac. The first time an administrator
+  the new file, so scheduled runs can go on with nobody
+  at the Mac. The first time an administrator
   opens the app, or runs a `jamf-reports` command other than `verify`, help and `--version`
-  from the new path, the app registers the background item again and removes the link. If a run is
-  under way at that moment, or the background item is switched off in Login Items, this waits
-  for a later launch. On a Mac with several accounts,
+  from the new path, the app can register the background item again and then removes the link.
+  This waits for a later launch while a run is under way, while the background item is switched
+  off in Login Items, or when the registration fails. On a Mac with several accounts,
   open the app once in each account after the upgrade, or that account's scheduled runs stop
   when the link goes.
 - **Permissions.** Workspace folders become readable only by you. So does the default
