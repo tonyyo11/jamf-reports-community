@@ -434,38 +434,7 @@ struct BackupsView: View {
                     L("Size"), min: 56, ideal: 64, max: 90, sortable: true)
                 Table(sortedBackups, selection: $selectedBackups, sortOrder: sort) {
                     TableColumn("Backup", sortUsing: token(.backup)) { backup in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(backup.displayName)
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(Theme.Text.primary)
-                            if let note = backup.notCurrentNote {
-                                Text(note)
-                                    .font(Theme.Fonts.mono(10.5))
-                                    .foregroundStyle(Theme.Colors.warn)
-                            } else if backup.proFailed {
-                                Text("Jamf Pro part failed: Jamf Protect only")
-                                    .font(Theme.Fonts.mono(10.5))
-                                    .foregroundStyle(Theme.Colors.warn)
-                            } else if backup.proSkipped, !backup.noJamfPro {
-                                Text("Jamf Pro part skipped")
-                                    .font(Theme.Fonts.mono(10.5))
-                                    .foregroundStyle(Theme.Colors.warn)
-                            } else if backup.label.isEmpty {
-                                Text("No label set")
-                                    .font(Theme.Fonts.mono(10.5))
-                                    .foregroundStyle(.cellSecondary.opacity(0.65))
-                            } else {
-                                Mono(text: backup.name, size: 10.5)
-                            }
-                        }
-                        .lineLimit(1)
-                        .tableCellText(
-                            backup.displayName,
-                            whole: [
-                                backup.displayName, backup.label.isEmpty ? "" : backup.name,
-                                backup.notCurrentNote ?? "",
-                            ]
-                                .filter { !$0.isEmpty }.joined(separator: "\n"))
+                        BackupNameCell(backup: backup, notes: backup.rowNotes)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(backup.accessibilityLabel)
                     }
@@ -1325,6 +1294,45 @@ private struct DiffValuePair: View {
     }
 }
 
+/// A backup's name with what is wrong with it below, one line each, or its folder's name.
+private struct BackupNameCell: View {
+    let backup: BackupRecord
+    let notes: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(backup.displayName)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.Text.primary)
+            ForEach(notes, id: \.self) { note in
+                Text(note)
+                    .font(Theme.Fonts.mono(10.5))
+                    .foregroundStyle(Theme.Colors.warn)
+            }
+            if notes.isEmpty { folderName }
+        }
+        .lineLimit(1)
+        .tableCellText(backup.displayName, whole: hover)
+    }
+
+    @ViewBuilder
+    private var folderName: some View {
+        if backup.label.isEmpty {
+            Text("No label set")
+                .font(Theme.Fonts.mono(10.5))
+                .foregroundStyle(.cellSecondary.opacity(0.65))
+        } else {
+            Mono(text: backup.name, size: 10.5)
+        }
+    }
+
+    /// The column can cut each line.
+    private var hover: String {
+        let names = [backup.displayName, backup.label.isEmpty ? "" : backup.name]
+        return (names + notes).filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+}
+
 #if DEBUG
 #Preview("Backup pill, Partial beside a stood and a failed run") {
     VStack(alignment: .leading, spacing: 8) {
@@ -1343,9 +1351,28 @@ private struct DiffValuePair: View {
         BackupRecord(
             name: $0.0, label: "", created: Date(timeIntervalSince1970: $0.1), sizeBytes: 90_000,
             fileCount: 4, url: URL(fileURLWithPath: "/dev/null"),
+            proSkipped: $0.0.hasPrefix("2099"),
             notCurrent: $0.0.hasPrefix("2099") ? .datedAhead : .unfinished)
     }
     sortedPagePreview(BackupsView(demoBackups: DemoData.backups + odd), sorts: [:])
+}
+private extension BackupNameCell {
+    /// A preview shows English, so the catalog's German notes stand in.
+    static let longNotes: [String] = [
+        "Nicht lesbar: manifest.json",
+        "Jamf Pro-Teil fehlgeschlagen: nur Jamf Protect",
+    ]
+}
+/// At the column's ideal and least widths.
+#Preview("Backup name cell, two long notes") {
+    HStack(alignment: .top, spacing: 24) {
+        ForEach([138, 100] as [CGFloat], id: \.self) { width in
+            BackupNameCell(backup: DemoData.backups[0], notes: BackupNameCell.longNotes)
+                .frame(width: width, alignment: .leading)
+        }
+    }
+    .padding(22)
+    .previewed()
 }
 /// The diff sheet, whose width is fixed: hidden values beside ordinary ones, and the raw text.
 #Preview("Backup diff, Summary") { BackupsView.summaryPreview.previewed() }

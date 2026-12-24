@@ -231,6 +231,17 @@ final class BackupMaintenanceTests: XCTestCase {
         try folder("20260603T010101", "{")
         let unread = BackupLibrary().list(profile: profile).first { $0.name == "20260603T010101" }
         XCTAssertEqual(unread?.notCurrentNote, "Its record file could not be read")
+        // Why it sorts last does not stand for what became of its Jamf Pro part.
+        var row = try XCTUnwrap(unread)
+        XCTAssertEqual(row.rowNotes, ["Its record file could not be read"])
+        row.proSkipped = true
+        XCTAssertEqual(
+            row.rowNotes, ["Its record file could not be read", "Jamf Pro part skipped"])
+        row.noJamfPro = true
+        XCTAssertEqual(row.rowNotes, ["Its record file could not be read"], "it never had one")
+        row.proFailed = true
+        row.notCurrent = nil
+        XCTAssertEqual(row.rowNotes, ["Jamf Pro part failed: Jamf Protect only"])
         XCTAssertEqual(
             unread?.accessibilityLabel.contains(", its record file could not be read"), true)
         XCTAssertEqual(

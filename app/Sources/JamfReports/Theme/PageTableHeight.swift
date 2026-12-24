@@ -28,7 +28,8 @@ enum PageTableMetrics {
     /// A Generated reports row: an icon, a mono name and one-line cells (measured 24 in a render
     /// at 640 pt, 2026-12-14).
     static let reportRowHeight: CGFloat = 24
-    /// A Backups row: a two-line label cell and the row's buttons (measured 37 apart).
+    /// A Backups row: a two-line label cell and the row's buttons (measured 37 apart). A row with
+    /// two notes is about 13 taller and scrolls a little sooner.
     static let backupRowHeight: CGFloat = 38
     /// An Automation schedule row: name, summary, label and two pill stacks (about 52 to 61 apart
     /// in a render at 640 pt; sized at 54 the last row still scrolled). A row with the "Re-save to

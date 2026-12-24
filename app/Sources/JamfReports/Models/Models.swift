@@ -427,6 +427,14 @@ struct BackupRecord: Identifiable, Sendable, Hashable {
         }
     }
 
+    /// The lines under its name in the table: why it sorts last, and what became of its Jamf Pro
+    /// part. One does not stand for the other.
+    var rowNotes: [String] {
+        let pro: String? = proFailed ? L("Jamf Pro part failed: Jamf Protect only")
+            : proSkipped && !noJamfPro ? L("Jamf Pro part skipped") : nil
+        return [notCurrentNote, pro].compactMap { $0 }
+    }
+
     /// The newest finished backup of `backups`, which come newest first; nil when none is.
     static func latest(of backups: [BackupRecord]) -> BackupRecord? {
         backups.first { $0.isCurrent }
