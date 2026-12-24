@@ -1278,8 +1278,11 @@ final class OnboardingFlow {
         // not parked when its tab goes away.
         createdProfiles = []
         createdWorkspaces = []
+        // What leaving the demo did is about no one workspace: it outlasts the switch.
+        var leftDemo: Toast?
         if workspaceStore.demoMode && profileName.trimmed != DemoData.org.profile {
             workspaceStore.setDemoMode(false)
+            leftDemo = workspaceStore.toast
         } else {
             AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
             workspaceStore.reloadFromDisk()
@@ -1290,6 +1293,7 @@ final class OnboardingFlow {
         if workspaceStore.profile != created,
            workspaceStore.profiles.contains(where: { $0.name == created }) {
             workspaceStore.setProfile(created)
+            if let leftDemo { workspaceStore.toast = leftDemo }
         }
         saveWebhook(in: workspaceStore)
         let base = AutomationPolicy.current()

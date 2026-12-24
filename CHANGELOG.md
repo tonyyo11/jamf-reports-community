@@ -1031,6 +1031,7 @@ versions in this repository map to git tags.
 - Settings no longer offers the AI summary switch on a Jamf School or Protect-only workspace, whose reports have no summary section, and the note under the switch names the templates that carry the summary.
 - A cached SOFA feed that cannot give the Security Score its macOS or XProtect currency figure is now named by a report run, in place of a score rescaled without a word.
 - A file error in text the app shares or hands on now shows its code, not the sentence macOS wrote. The app and its own logs still show the sentence.
+- A notice at the bottom of the window no longer stays over another workspace's screens after you switch workspaces or turn demo mode on. A warning waiting to be dismissed is no longer replaced by a success message, which is still read out, and the notice that some names may not be hidden is shown as a warning, not an error. The notice's close button is also easier to hit.
 
 ## [2.12.0] - 2026-11-23
 

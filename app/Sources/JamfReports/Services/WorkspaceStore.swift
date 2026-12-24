@@ -168,7 +168,20 @@ final class WorkspaceStore {
     /// The line the status bar shows: a screen's own message while it has one, else the
     /// running collect's, else nil ("Ready").
     var statusLine: String? { globalStatus ?? collectStatus }
-    var toast: Toast? = nil
+    var toast: Toast? = nil {
+        didSet {
+            // A toast that waits to be dismissed is not replaced by one that clears itself:
+            // that one is only told to VoiceOver.
+            guard let toast, let kept = oldValue,
+                  toast.displaySeconds != nil, kept.displaySeconds == nil else { return }
+            announceToast(toast.spoken)
+            self.toast = kept
+        }
+    }
+    /// Tells VoiceOver of a toast that does not take the screen.
+    @ObservationIgnored var announceToast: (String) -> Void = {
+        AccessibilityNotification.Announcement($0).post()
+    }
     /// Config Doctor's Remove account names, waiting for its confirmation: the workspace and
     /// its data folder, which the dialog names. Dropped on a workspace switch or demo change.
     var pendingAccountNameReduce: PendingAccountNameReduce?
@@ -734,7 +747,10 @@ final class WorkspaceStore {
         let switched = id != profile
         profile = id
         authStatus = nil
-        if switched { refreshWorkspaceHealth() }
+        if switched {
+            toast = nil  // it spoke of the workspace left
+            refreshWorkspaceHealth()
+        }
         clearWorkspaceState()
         if !demoMode {
             org = Self.org(for: profiles.first(where: { $0.name == id }))
@@ -822,6 +838,7 @@ final class WorkspaceStore {
                 switched = true
             }
             if wasDemo || switched { clearWorkspaceState() }
+            if switched { toast = nil }
             org = Self.org(for: real.first(where: { $0.name == profile }))
             refreshEnvironmentProducts()
             Task { await refreshAuthStatus() }
@@ -863,6 +880,7 @@ final class WorkspaceStore {
     }
 
     func setDemoMode(_ enabled: Bool) {
+        toast = nil
         clearWorkspaceState()
         AppSupport.defaults.set(enabled, forKey: Self.forceDemoModeKey)
         if enabled {

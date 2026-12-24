@@ -279,7 +279,8 @@ struct ContentView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .systemActionDenied)) { note in
                 if let message = note.userInfo?["message"] as? String {
-                    workspace.toast = Toast(message: message, style: .danger)
+                    let style = note.userInfo?["style"] as? Toast.Style ?? .danger
+                    workspace.toast = Toast(message: message, style: style)
                 }
             }
     }
@@ -435,6 +436,8 @@ struct ContentView: View {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(Theme.Colors.fgMuted)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Dismiss")
