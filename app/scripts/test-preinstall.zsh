@@ -141,14 +141,77 @@ run
 check "a link at the old name stays" is_link_to "$old" "$root/elsewhere.app"
 check "a link at the old name: nothing new" absent "$new"
 
+# A 2.x copy put back beside the installed app is removed, and the old name becomes a link.
 fresh_root
 make_app "$old"
 make_app "$new"
 print -r -- newer > "$new/marker"
+ln -s "$old/Contents/MacOS/JamfReports" "$link"
 run
-check "something at the new name: the old app stays" is_app "$old"
-check "something at the new name: it is untouched" test "$(<"$new/marker")" = newer
-check "something at the new name is the reason" logged "something is already at"
+check "an old copy beside the new app is removed" is_link_to "$old" Junco.app
+check "an old copy beside the new app: the new one is untouched" test "$(<"$new/marker")" = newer
+check "an old copy beside the new app: the command link follows" \
+  is_link_to "$link" "$new/Contents/MacOS/JamfReports"
+check "an old copy beside the new app: nothing is left held" holding_is_empty
+check "an old copy beside the new app is logged" logged "removed the old app"
+
+# What is at the new name is not our app: the old one is all there is, and it stays.
+kept() {  # <case> <new identifier> <new team>
+  fresh_root
+  make_app "$old"
+  make_app "$new" "$2" "$3"
+  run
+  check "$1: the old app stays" is_app "$old"
+  check "$1: the new name is untouched" is_app "$new"
+  check "$1 is the reason" logged "something is already at"
+}
+kept "another app at the new name" com.example.other "$TEAM"
+kept "another team's app at the new name" com.tonyyo.jamfreports OTHERTEAM0
+
+fresh_root
+make_app "$old"
+make_app "$root/elsewhere.app"
+ln -s "$root/elsewhere.app" "$new"
+run
+check "a link at the new name: the old app stays" is_app "$old"
+check "a link at the new name is the reason" logged "something is already at"
+
+fresh_root
+make_app "$old" com.example.other
+make_app "$new"
+run
+check "another app at the old name stays" is_app "$old"
+check "another app at the old name: nothing is left held" holding_is_empty
+check "another app at the old name is logged" logged "not our app"
+
+# A run under way keeps its app until the next install. This shell holds the file as one would.
+fresh_root
+make_app "$old"
+make_app "$new"
+exec {in_use}< "$old/Contents/MacOS/JamfReports"
+run
+exec {in_use}<&-
+check "an old copy in use stays" is_app "$old"
+check "an old copy in use: nothing is left held" holding_is_empty
+check "an old copy in use is logged" logged "is running"
+
+fresh_root
+make_app "$old"
+make_app "$new"
+chmod a-w "$root/Applications"
+run
+chmod u+w "$root/Applications"
+check "an old copy that cannot move stays" is_app "$old"
+check "an old copy that cannot move is logged" logged "could not move"
+
+fresh_root
+make_app "$old"
+make_app "$new"
+chflags uchg "$old/Contents/MacOS/JamfReports"
+run
+chflags -R nouchg "$root"
+check "a delete that fails is logged" logged "could not delete"
+check "a delete that fails still leaves the link" is_link_to "$old" Junco.app
 
 fresh_root
 make_app "$old"
@@ -263,9 +326,10 @@ check "a held app that is not ours: it is logged" logged "holding folder is left
 held_by_a_restart
 make_app "$new"
 run
-check "an app at the new name: the held one stays" held_app
-check "an app at the new name: nothing at the old name" absent "$old"
-check "a held app that stays is logged" logged "holding folder is left"
+check "an interrupted removal is finished" is_link_to "$old" Junco.app
+check "an interrupted removal: nothing is left held" holding_is_empty
+check "an interrupted removal: the command link follows" \
+  is_link_to "$link" "$new/Contents/MacOS/JamfReports"
 
 held_by_a_restart
 make_app "$old"

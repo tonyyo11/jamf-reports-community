@@ -1,8 +1,9 @@
 # The functions of the package's preinstall, kept apart so scripts/test-preinstall.zsh can
 # run them against a fake root. build-pkg.sh copies this folder into the package.
 #
-# The script runs as root. It names only the paths it is given, deletes nothing (rmdir only
-# removes an empty folder) and reports every outcome as one line in the installer log.
+# The script runs as root. It names only the paths it is given and reports every outcome as one
+# line in the installer log. The one thing it deletes is a checked old copy of this app, from its
+# own holding folder, when the new app is already installed.
 
 jr_log() { print -r -- "junco-rename: $*"; }
 
@@ -19,12 +20,16 @@ jr_verify_old() {
 
 # jr_rename_old <target volume> <old app> <new app> <command link> <holding folder> <team id>
 jr_rename_old() {
-  local volume=$1 old=$2 new=$3 link=$4 holding=$5 team=$6 stage
+  local volume=$1 old=$2 new=$3 link=$4 holding=$5 team=$6 stage beside=0
 
   [[ $volume == / ]] || { jr_log "not the startup volume, nothing to rename"; return 0; }
   jr_finish_earlier "$old" "$new" "$link" "$holding" "$team"
   [[ -d $old && ! -L $old ]] || { jr_log "no app folder at ${old}"; return 0; }
-  [[ ! -e $new && ! -L $new ]] || { jr_log "something is already at ${new}, ${old} left"; return 0; }
+  if [[ -e $new || -L $new ]]; then
+    [[ -d $new && ! -L $new ]] && jr_verify_old "$new" "$team" \
+      || { jr_log "something is already at ${new}, ${old} left"; return 0; }
+    beside=1
+  fi
 
   # The app is checked after it has moved somewhere only root can write, so its path cannot be
   # swapped between the check and the rename.
@@ -40,6 +45,8 @@ jr_rename_old() {
     jr_put_back "$stage/app" "$old" "not an app folder"
   elif ! jr_verify_old "$stage/app" "$team"; then
     jr_put_back "$stage/app" "$old" "not our app"
+  elif (( beside )); then
+    jr_remove_old "$stage/app" "$old" "$new" "$link"
   elif ! /bin/mv -h "$stage/app" "$new"; then
     jr_put_back "$stage/app" "$old" "could not rename"
   elif [[ -e $new/app ]]; then
@@ -53,9 +60,30 @@ jr_rename_old() {
   return 0
 }
 
+# jr_remove_old <held app> <old app> <new app> <command link>: an old copy beside the installed
+# app. A run under way keeps it for the next install. The link goes in before the delete, so an
+# interrupted delete still leaves the scheduled runs a way to the new app.
+jr_remove_old() {
+  local held=$1 old=$2 new=$3 link=$4
+  # By the open file, not by name: the scheduled job's arguments do not carry its path.
+  if jr_in_use "$held/Contents/MacOS/JamfReports"; then
+    jr_put_back "$held" "$old" "the old app is running"
+    return 0
+  fi
+  jr_repoint "$link" "$old" "$new"
+  jr_leave_link "$old" "$new"
+  if /bin/rm -rfx "$held"; then
+    jr_log "removed the old app at ${old}"
+  else
+    jr_log "could not delete all of the old app, left in ${held}"
+  fi
+}
+
+jr_in_use() { /usr/sbin/lsof -t -- "$1" > /dev/null 2>&1; }
+
 # jr_finish_earlier <old app> <new app> <command link> <holding folder> <team id>: a run that a
 # restart cut short leaves its holding folder behind. One that still holds our app, with nothing
-# at either name, gives it back and the rename goes on. An empty one, with our app already at the
+# at the old name, gives it back and the run goes on. An empty one, with our app already at the
 # new name, still owes the two links.
 jr_finish_earlier() {
   local old=$1 new=$2 link=$3 holding=$4 team=$5 stage
@@ -69,7 +97,7 @@ jr_finish_earlier() {
   fi
   for stage in "$holding"/junco.*(N/); do
     left=("$stage"/*(DN))
-    if [[ ! -e $new && ! -L $new && -d $stage/app && ! -L $stage/app ]]; then
+    if [[ -d $stage/app && ! -L $stage/app ]]; then
       jr_verify_old "$stage/app" "$team" \
         || { jr_log "an earlier run's holding folder is left: ${stage}"; continue; }
       jr_put_back "$stage/app" "$old" "found the app of an interrupted rename"

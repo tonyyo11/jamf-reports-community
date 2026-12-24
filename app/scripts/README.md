@@ -175,8 +175,9 @@ The package installs `Junco.app` to `/Applications`. Its one script, `preinstall
 (`scripts/pkg-scripts/`, tested by `scripts/test-preinstall.zsh`), renames an installed
 2.x `JamfReports.app` to `Junco.app` first, after checking it is intact and signed by
 `TEAM_ID`, leaves a link at the old name so that scheduled runs go on, and re-points
-`/usr/local/bin/jamf-reports` when it names the old copy. It deletes nothing and never
-fails the install; its outcome is one `junco-rename:` line in the installer log.
+`/usr/local/bin/jamf-reports` when it names the old copy. Where `Junco.app` is already there,
+it deletes the checked old copy instead, unless a process has it open. It deletes nothing else
+and never fails the install; its outcome is in `junco-rename:` lines in the installer log.
 
 ## What CI does
 
