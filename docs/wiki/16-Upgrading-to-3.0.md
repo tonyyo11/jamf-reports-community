@@ -404,10 +404,17 @@ it or make sense of it. It is not the same as "not collected yet".
   plans or devices, **OS Updates** shows those lists instead of the card, even when its totals are
   zero.
 - **Devices** says which inventory could not be read, and why. It does not show an older file in its
-  place. A collected date comes only from files that were read, so it can be older than before, or
-  missing.
-- The Jamf School overview says so too when its saved files cannot be used, instead of showing
-  nothing collected.
+  place.
+- A file that did not read dates nothing. The date on a report, a sheet or a screen can then be
+  older than before, or missing, and **Audit** says "Last audit: not read" or "Last analysis: not
+  read" instead of "Never". With only a damaged Jamf Protect file, the **Protect** page shows no
+  date and no data, only the "Could not be read" notice. The HTML and PDF report also name a
+  mobile configuration profile file they could not read.
+- The Jamf School **Overview** says so too when the device list or the school overview did not
+  read: a **Devices** or **In Jamf School** card reads "could not be read" where the tiles or
+  counts were, and collecting again brings them back. The School workbook writes its **Device
+  Health** tab even when every figure is unread. Where a device scan was collected and the
+  device list did not read, the line about the scan says so too.
 - In a report, what comes from that file is left out. The report and the run log usually say so,
   but not for every file. Whether the run ends Partial (exit 7) depends on the file. A file is
   **refused** when it is a link, has a folder in its place or is larger than 64 MB (256 MB for
@@ -527,6 +534,8 @@ recounted.
   domain and code.
 - The HTML report can show the Security Score with no mention when the SOFA feed reads but
   answers nothing. A run that only collects says it in its log alone.
+- If the only data **Outreach** has is a damaged compliance file, it shows its empty page, as if
+  nothing had been collected.
 - A schedule whose time the app cannot read is not in the overdue webhook card, and `jamf-reports
   schedules list` does not mark it.
 - When a workspace's log folder cannot be read, its schedules read as never run.
