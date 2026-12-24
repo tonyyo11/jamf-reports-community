@@ -132,6 +132,7 @@ struct ContentView: View {
                                 AutomationHealthModel.shared.automationFolderRefused,
                             scheduleStoreUnreadable:
                                 AutomationHealthModel.shared.scheduleStoreUnreadable,
+                            otherCopy: workspace.otherCopyState,
                             onOpenAutomation: { land(.schedules) },
                             onCollectNow: {
                                 Task { await workspace.collectFailingNow() }
@@ -181,6 +182,8 @@ struct ContentView: View {
         }
         .motionSafeAnimation(.snappy(duration: 0.28), value: sidebarMode)
         .motionSafeAnimation(.snappy, value: workspace.toast != nil)
+        // For the health strip; the Automation screens look again when opened.
+        .task(id: workspace.demoMode) { await workspace.refreshOtherCopies() }
     }
 
     /// The launch work and the notification receivers, on the shell's cover container.

@@ -27,6 +27,8 @@ struct GlobalHealthBanner: View {
     var automationFolderRefused = false
     /// Why schedules.json cannot be read, in the app's language; nil when it reads.
     var scheduleStoreUnreadable: String?
+    /// Another copy of the app on this Mac, and whether it can start the scheduled runs.
+    var otherCopy: RenameUpgrade.OtherCopyState?
     /// Opens the Automation screen, where the detail and the manual controls are.
     let onOpenAutomation: () -> Void
     /// Force-collects the tiers behind the freshness issues. Optional so a
@@ -55,13 +57,7 @@ struct GlobalHealthBanner: View {
                 detail: nil,
                 action: nil
             )
-        } else if let headline = Self.headline(
-            freshness: freshnessIssues, automation: automationIssues,
-            sharedConfig: sharedConfigKeys, sharedConfigUnreadable: sharedConfigUnreadable,
-            firstSightReview: firstSightReviewKeys,
-            automationFolderRefused: automationFolderRefused,
-            scheduleStoreUnreadable: scheduleStoreUnreadable, attention: attentionItems
-        ) {
+        } else if let headline = shownHeadline {
             banner(
                 icon: headline.icon,
                 tone: headline.tone,
@@ -78,6 +74,17 @@ struct GlobalHealthBanner: View {
         }
     }
 
+    /// What the strip says now.
+    var shownHeadline: Headline? {
+        Self.headline(
+            freshness: freshnessIssues, automation: automationIssues,
+            sharedConfig: sharedConfigKeys, sharedConfigUnreadable: sharedConfigUnreadable,
+            firstSightReview: firstSightReviewKeys,
+            automationFolderRefused: automationFolderRefused,
+            scheduleStoreUnreadable: scheduleStoreUnreadable, attention: attentionItems,
+            otherCopy: otherCopy)
+    }
+
     func dismissNamed() {
         onDismissAttention?(Array(attentionItems.prefix(Self.maxNamedKinds)))
     }
@@ -90,7 +97,7 @@ struct GlobalHealthBanner: View {
             sharedConfig: sharedConfigKeys, firstSightReview: firstSightReviewKeys,
             automationFolderRefused: automationFolderRefused,
             scheduleStoreUnreadable: scheduleStoreUnreadable != nil, attention: attentionItems,
-            automation: automationIssues
+            automation: automationIssues, otherCopy: otherCopy
         ) {
         case .openBackups:
             return InlineBannerAction(
@@ -213,7 +220,8 @@ struct GlobalHealthBanner: View {
         automationFolderRefused: Bool = false,
         scheduleStoreUnreadable: Bool = false,
         attention: [AttentionItem] = [],
-        automation: [AutomationHealthIssue] = []
+        automation: [AutomationHealthIssue] = [],
+        otherCopy: RenameUpgrade.OtherCopyState? = nil
     ) -> PrimaryAction {
         // The Doctor-driven entries rank below failing kinds, so the button follows the headline.
         if !sharedConfig.isEmpty || automationFolderRefused,
@@ -236,6 +244,10 @@ struct GlobalHealthBanner: View {
             case .configDoctor: return .openConfigDoctor
             case .runHistory: return .openRunHistory
             }
+        }
+        // The banner with Move to Trash is on Automation.
+        if otherCopy != nil, !freshness.contains(where: { $0.kind == .failing }) {
+            return .openAutomation
         }
         if reviewLeads(
             freshness: freshness, sharedConfig: sharedConfig, firstSightReview: firstSightReview,
@@ -307,6 +319,11 @@ struct GlobalHealthBanner: View {
         return Localization.joinedNarrow(issues.prefix(3).map(\.displayName))
     }
 
+    /// Written by hand at the rename, so once for both headlines.
+    nonisolated private static var notAllowed: String {
+        L("JamfReports is not allowed to run in the background")
+    }
+
     /// One line summarising the worst thing currently wrong, plus a detail line
     /// naming the specific kinds. Returns nil when everything is healthy.
     ///
@@ -324,7 +341,8 @@ struct GlobalHealthBanner: View {
         firstSightReview: [String] = [],
         automationFolderRefused: Bool = false,
         scheduleStoreUnreadable: String? = nil,
-        attention: [AttentionItem] = []
+        attention: [AttentionItem] = [],
+        otherCopy: RenameUpgrade.OtherCopyState? = nil
     ) -> Headline? {
         // A linked-folder note is neither a late run nor a failed one.
         let automation = automation.filter { $0.kind != .warning }
@@ -404,6 +422,22 @@ struct GlobalHealthBanner: View {
                 detail: named
             )
         }
+        // Above stale data: it can run the schedules at its own version, and one click ends it.
+        if let otherCopy {
+            var detail = otherCopy == .startsRuns
+                ? L("Scheduled runs can still be started by that copy")
+                : L("Both use one workspace and one background item")
+            // Nothing runs while the item is off, whichever copy it would have started.
+            if automation.contains(where: { $0.kind == .tickerDisabled }) {
+                detail = notAllowed
+            }
+            return Headline(
+                icon: "square.on.square",
+                tone: .warn,
+                text: L("Another copy of this app is on this Mac"),
+                detail: detail
+            )
+        }
         if !stale.isEmpty {
             return Headline(
                 icon: "clock.badge.exclamationmark",
@@ -430,7 +464,7 @@ struct GlobalHealthBanner: View {
                 icon: "calendar.badge.exclamationmark",
                 tone: .warn,
                 text: L("Automation is off"),
-                detail: L("JamfReports is not allowed to run in the background")
+                detail: notAllowed
             )
         }
         if !automation.isEmpty {
@@ -675,6 +709,15 @@ private extension AutomationHealthIssue {
         scheduleStoreUnreadable: "schedules.json ist größer, als die App liest, und wurde "
             + "deshalb nicht gelesen. Stellen Sie eine Kopie der Datei wieder her.",
         onOpenAutomation: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Another copy that can start the runs") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [], isRemediating: false,
+        otherCopy: .startsRuns, onOpenAutomation: {})
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)

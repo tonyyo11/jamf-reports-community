@@ -233,6 +233,24 @@ final class RenameUpgradeTests: XCTestCase {
         XCTAssertTrue(linkExists)
     }
 
+    /// The link is read again before it is removed: the item is made again in between.
+    func testALinkChangedWhileTheItemWasMadeAgainIsLeft() throws {
+        try leaveLink()
+        let link: URL = old
+        let registrar = SwappingRegistrar {
+            try? FileManager.default.removeItem(at: link)
+            try? FileManager.default.createSymbolicLink(
+                atPath: link.path, withDestinationPath: "/usr/bin")
+        }
+        let running = new.resolvingSymlinksInPath()
+        RenameUpgrade.moveTickerRecord(
+            running: running,
+            launchedFrom: running.appendingPathComponent("Contents/MacOS/x").path,
+            oldApp: old, registrar: registrar, defaults: defaults, lock: lock)
+        XCTAssertEqual(
+            try FileManager.default.destinationOfSymbolicLink(atPath: old.path), "/usr/bin")
+    }
+
     func testAProcessStartedByTheOldPathDoesNothing() throws {
         try leaveLink()
         let registrar = StubTickerRegistrar(status: .enabled)
@@ -346,17 +364,19 @@ final class RenameUpgradeTests: XCTestCase {
         var calls = 0
         let result = try await RenameUpgrade.remove(
             old, teamID: "T", lock: lock, verify: { _, _ in true },
-            recycle: { _ in calls += 1 }, afterRemoval: { calls += 1 })
+            recycle: { _ in calls += 1 }, afterRemoval: { calls += 1; return true })
         XCTAssertEqual(result, .busy)
         XCTAssertEqual(calls, 0)
     }
 
     /// A Login Items call that never answers must not keep every tick out.
     func testTheLockForARegistrationIsGivenBack() async throws {
-        _ = RenameUpgrade.claimForRegistration(lock, limit: 0.05)
+        // Held on to: a claim let go frees the lock by itself, timer or no timer.
+        let claim = RenameUpgrade.claimForRegistration(lock, limit: 0.05)
         try await Task.sleep(for: .milliseconds(500))
         guard case .acquired(let next) = lock.claim() else { return XCTFail("still held") }
         next.release()
+        withExtendedLifetime(claim) {}
     }
 
     @MainActor
@@ -366,7 +386,7 @@ final class RenameUpgradeTests: XCTestCase {
         var after = 0
         let changed = try await RenameUpgrade.remove(
             old, teamID: "T", lock: lock, verify: { _, _ in false },
-            recycle: { _ in recycled += 1 }, afterRemoval: { after += 1 })
+            recycle: { _ in recycled += 1 }, afterRemoval: { after += 1; return true })
         XCTAssertEqual(changed, .changed)
         XCTAssertEqual([recycled, after], [0, 0])
 
@@ -374,7 +394,7 @@ final class RenameUpgradeTests: XCTestCase {
             _ = try await RenameUpgrade.remove(
                 old, teamID: "T", lock: lock, verify: { _, _ in true },
                 recycle: { _ in throw CocoaError(.fileWriteNoPermission) },
-                afterRemoval: { after += 1 })
+                afterRemoval: { after += 1; return true })
             XCTFail("the failure is thrown")
         } catch {}
         XCTAssertEqual(after, 0)
@@ -382,9 +402,94 @@ final class RenameUpgradeTests: XCTestCase {
         try FileManager.default.removeItem(at: old)
         let gone = try await RenameUpgrade.remove(
             old, teamID: "T", lock: lock, recycle: { _ in recycled += 1 },
-            afterRemoval: { after += 1 })
+            afterRemoval: { after += 1; return true })
         XCTAssertEqual(gone, .removed)
         XCTAssertEqual([recycled, after], [0, 1])
+    }
+
+    /// Trashed or not, the item is made again while no tick can start: the lock is this
+    /// removal's from before the Trash until after the registration.
+    @MainActor
+    func testTheLockIsHeldAcrossTheTrashAndTheRegistration() async throws {
+        try makeApp(old)
+        let lock = try XCTUnwrap(self.lock)
+        func held(_ step: String) {
+            guard case .heldElsewhere = lock.claim() else { return XCTFail("free at \(step)") }
+        }
+        let result = try await RenameUpgrade.remove(
+            old, teamID: "T", lock: lock, verify: { _, _ in true },
+            recycle: { _ in held("the Trash") },
+            afterRemoval: { held("the registration"); return true })
+        XCTAssertEqual(result, .removed)
+        guard case .acquired(let next) = lock.claim() else { return XCTFail("still held") }
+        next.release()
+    }
+
+    @MainActor
+    func testARemovalWhoseItemCannotBeMadeAgainSaysSo() async throws {
+        let gone = try await RenameUpgrade.remove(
+            old, teamID: "T", lock: lock, afterRemoval: { false })
+        XCTAssertEqual(gone, .removedNotRegistered)
+
+        let registrar = StubTickerRegistrar(status: .enabled)
+        registrar.registerError = NSError(domain: "SMAppService", code: 1)
+        defaults.set("/Applications/Junco.app", forKey: RenameUpgrade.recordPathKey)
+        XCTAssertFalse(RenameUpgrade.registerAfterRemoval(
+            running: new, registrar: registrar, defaults: defaults))
+        XCTAssertNil(storedPath, "the next launch tries again")
+        XCTAssertTrue(defaults.bool(forKey: RenameUpgrade.pendingKey))
+
+        registrar.registerError = nil
+        XCTAssertTrue(RenameUpgrade.registerAfterRemoval(
+            running: new, registrar: registrar, defaults: defaults))
+        XCTAssertEqual(storedPath, new.path)
+    }
+
+    /// Retry registers and nothing else: a copy put at the path since is not touched.
+    @MainActor
+    func testMovingTheItemAfterTheTrashTouchesNoFile() async throws {
+        try makeApp(old)
+        var after = 0
+        let lock = try XCTUnwrap(self.lock)
+        guard case .acquired(let run) = lock.claim() else { return XCTFail("the lock") }
+        let busy = await RenameUpgrade.moveAfterTrash(
+            lock: lock, afterRemoval: { after += 1; return true })
+        XCTAssertEqual(busy, .busy)
+        XCTAssertEqual(after, 0)
+        run.release()
+
+        let moved = await RenameUpgrade.moveAfterTrash(lock: lock, afterRemoval: {
+            guard case .heldElsewhere = lock.claim() else { XCTFail("free"); return false }
+            after += 1
+            return true
+        })
+        let notMoved = await RenameUpgrade.moveAfterTrash(lock: lock, afterRemoval: { false })
+        XCTAssertEqual([moved, notMoved], [.removed, .removedNotRegistered])
+        XCTAssertEqual(after, 1)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: old.path))
+    }
+
+    /// It would record the old name, so it says it could not and leaves the move for later.
+    @MainActor
+    func testAProcessStartedByTheOldNameCannotMoveTheItem() async {
+        defaults.set(new.path, forKey: RenameUpgrade.recordPathKey)
+        let made = await RenameUpgrade.registerFromRunningBundle(
+            executable: RenameUpgrade.oldApp.appendingPathComponent("Contents/MacOS/JamfReports"),
+            defaults: defaults)
+        XCTAssertFalse(made)
+        XCTAssertNil(storedPath)
+    }
+
+    func testAProcessStartedByTheOldNameIsKnown() throws {
+        for (path, old) in [
+            ("/Applications/JamfReports.app/Contents/MacOS/JamfReports", true),
+            ("/Applications/Junco.app/Contents/MacOS/JamfReports", false),
+            ("/Applications/JamfReports.appx/Contents/MacOS/JamfReports", false),
+        ] {
+            XCTAssertEqual(RenameUpgrade.startedFromOldName(
+                executable: URL(fileURLWithPath: path)), old, path)
+        }
+        XCTAssertFalse(RenameUpgrade.startedFromOldName(executable: nil))
     }
 
     // MARK: - What it is wired to
@@ -395,10 +500,17 @@ final class RenameUpgradeTests: XCTestCase {
         return try String(contentsOf: app.appendingPathComponent(path), encoding: .utf8)
     }
 
+    /// The source without its comment lines: a call that was commented out is not a call.
+    private func code(_ path: String) throws -> String {
+        try projectFile(path).components(separatedBy: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+    }
+
     /// Nothing else notices a launch that stopped moving the record, or a scheduled run that
     /// started to.
     func testOnlyALaunchAPersonMadeMovesTheRecord() throws {
-        let source = try projectFile("Sources/JamfReports/App/HeadlessRun.swift")
+        let source = try code("Sources/JamfReports/App/HeadlessRun.swift")
         let call = "RenameUpgrade.finishAtLaunch()"
         XCTAssertEqual(source.components(separatedBy: call).count - 1, 2)
         let unattended = try XCTUnwrap(source.range(of: #"cliArgs[1] == "--tick" {"#))
@@ -406,12 +518,35 @@ final class RenameUpgradeTests: XCTestCase {
                                              options: .backwards))
         XCTAssertFalse(source[unattended.upperBound..<cli.lowerBound].contains(call))
         // A harness run reaches no Login Items, from either way in.
-        let service = try projectFile("Sources/JamfReports/Services/RenameUpgrade.swift")
-        for marker in ["func finishAtLaunch()", "func registerFromRunningBundle()"] {
+        let service = try code("Sources/JamfReports/Services/RenameUpgrade.swift")
+        for marker in ["func finishAtLaunch()", "func registerFromRunningBundle("] {
             let start = try XCTUnwrap(service.range(of: marker), marker)
-            XCTAssertTrue(service[start.upperBound...].prefix(400)
-                .contains("isIsolatedTestRun()"), marker)
+            XCTAssertTrue(service[start.upperBound...].prefix(600)
+                .contains("!WorkspaceRootStore.isIsolatedTestRun()"), marker)
         }
+    }
+
+    /// What no test runs: the real Login Items call, the search and the registrar's guard.
+    func testTheDefaultsDoTheRealWork() throws {
+        let service = try code("Sources/JamfReports/Services/RenameUpgrade.swift")
+        for line in [
+            "afterRemoval: @MainActor () async -> Bool = { await registerFromRunningBundle() }",
+            "moveTickerRecord(running: running, launchedFrom: launchedFrom)",
+            "LoginItemsCall.run { registerAfterRemoval(running: running) } ?? false",
+            "guard !startedFromOldName(executable: executable) else {",
+            "executable: URL? = Bundle.main.executableURL, "
+                + "defaults: UserDefaults = AppSupport.defaults",
+            "return (otherCopies(running: running, teamID: teamID, among: candidates()), teamID)",
+            "[oldApp] + NSWorkspace.shared.urlsForApplications("
+                + "withBundleIdentifier: identifier)",
+        ] {
+            XCTAssertTrue(service.contains(line), line)
+        }
+        let registrar = try code("Sources/JamfReports/Services/TickerRegistrar.swift")
+        let guarded = try XCTUnwrap(registrar.range(
+            of: "guard !RenameUpgrade.startedFromOldName(executable: Bundle.main.executableURL)"))
+        let call = try XCTUnwrap(registrar.range(of: "try service.register()"))
+        XCTAssertLessThan(guarded.lowerBound, call.lowerBound)
     }
 
     func testThePackageRenamesThePathsTheAppKnows() throws {
@@ -435,4 +570,13 @@ final class RenameUpgradeTests: XCTestCase {
         XCTAssertFalse(RenameUpgrade.isOurCopy(old, teamID: "T", verify: { _, _ in true }))
         XCTAssertTrue(RenameUpgrade.isOurCopy(new, teamID: "T", verify: { _, _ in true }))
     }
+}
+
+/// Runs `whileRegistering` where Login Items would take its time.
+private struct SwappingRegistrar: TickerRegistrar {
+    let whileRegistering: @Sendable () -> Void
+    var status: TickerStatus { .enabled }
+    func register() throws { whileRegistering() }
+    func unregister() throws {}
+    func openLoginItems() {}
 }

@@ -43917,6 +43917,46 @@
         }
       }
     },
+    "Another copy of this app is on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac befindet sich eine weitere Kopie dieser App"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay otra copia de esta app en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une autre copie de cette app se trouve sur ce Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su questo Mac è presente un’altra copia di questa app"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacにはこのアプリの別のコピーがあります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Há outra cópia deste app neste Mac"
+          }
+        }
+      }
+    },
     "Another line makes the same profile name. Pick another label." : {
       "localizations" : {
         "de" : {
@@ -50581,6 +50621,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Token de bootstrap em custódia"
+          }
+        }
+      }
+    },
+    "Both use one workspace and one background item" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beide verwenden denselben Arbeitsbereich und dasselbe Hintergrundobjekt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambas usan el mismo espacio de trabajo y el mismo elemento en segundo plano"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les deux utilisent le même espace de travail et le même élément en arrière-plan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrambe usano lo stesso spazio di lavoro e lo stesso elemento in background"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "両方が同じワークスペースと同じバックグラウンド項目を使用します"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As duas usam o mesmo espaço de trabalho e o mesmo item em segundo plano"
           }
         }
       }
@@ -64350,42 +64430,42 @@
         }
       }
     },
-    "Could not move it to the Trash: %@ If this account cannot change the app, ask an administrator to remove it." : {
+    "Could not move it to the Trash: %@ An app installed by a package needs an administrator to remove it, for example with your management tool." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sie konnte nicht in den Papierkorb gelegt werden: %@ Wenn dieser Account die App nicht ändern darf, bitten Sie einen Administrator, sie zu entfernen."
+            "value" : "Sie konnte nicht in den Papierkorb gelegt werden: %@ Eine per Paket installierte App muss ein Administrator entfernen, zum Beispiel mit Ihrem Verwaltungswerkzeug."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido mover a la Papelera: %@ Si esta cuenta no puede modificar la app, pida a un administrador que la elimine."
+            "value" : "No se ha podido mover a la Papelera: %@ Una app instalada mediante un paquete debe eliminarla un administrador, por ejemplo con su herramienta de gestión."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de la placer dans la Corbeille : %@ Si ce compte ne peut pas modifier l’app, demandez à un administrateur de la supprimer."
+            "value" : "Impossible de la placer dans la Corbeille : %@ Une app installée par un paquet doit être supprimée par un administrateur, par exemple avec votre outil de gestion."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile spostarla nel Cestino: %@ Se questo account non può modificare l’app, chiedere a un amministratore di rimuoverla."
+            "value" : "Impossibile spostarla nel Cestino: %@ Un’app installata da un pacchetto deve essere rimossa da un amministratore, ad esempio con lo strumento di gestione."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ゴミ箱に移動できませんでした: %@ このアカウントでアプリを変更できない場合は、管理者に削除を依頼してください。"
+            "value" : "ゴミ箱に移動できませんでした: %@ パッケージでインストールされたアプリは、管理ツールなどを使って管理者が削除する必要があります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível movê-la para a Lixeira: %@ Se esta conta não pode alterar o app, peça a um administrador que o remova."
+            "value" : "Não foi possível movê-la para a Lixeira: %@ Um app instalado por um pacote precisa ser removido por um administrador, por exemplo, com sua ferramenta de gerenciamento."
           }
         }
       }
@@ -151965,42 +152045,82 @@
         }
       }
     },
-    "Scheduled runs can still be started by that copy. Remove it with Move to Trash to move them to this app." : {
+    "Scheduled runs can still be started by that copy" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geplante Läufe können noch von dieser Kopie gestartet werden. Entfernen Sie sie mit „In den Papierkorb legen“, damit sie auf diese App übergehen."
+            "value" : "Geplante Läufe können noch von dieser Kopie gestartet werden"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esa copia todavía puede iniciar las ejecuciones programadas. Elimínela con «Mover a la Papelera» para que pasen a esta app."
+            "value" : "Esa copia aún puede iniciar las ejecuciones programadas"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les exécutions planifiées peuvent encore être lancées par cette copie. Supprimez-la avec « Placer dans la Corbeille » pour les transférer à cette app."
+            "value" : "Cette copie peut encore lancer les exécutions planifiées"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le esecuzioni pianificate possono ancora essere avviate da quella copia. Rimuoverla con “Sposta nel Cestino” per trasferirle a questa app."
+            "value" : "Le esecuzioni pianificate possono ancora essere avviate da quella copia"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "スケジュール実行は、まだそのコピーから開始される可能性があります。「ゴミ箱に入れる」で削除すると、このアプリに移ります。"
+            "value" : "そのコピーからスケジュール実行が開始される可能性があります"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As execuções agendadas ainda podem ser iniciadas por essa cópia. Remova-a com “Mover para a Lixeira” para passá-las para este app."
+            "value" : "Essa cópia ainda pode iniciar as execuções agendadas"
+          }
+        }
+      }
+    },
+    "Scheduled runs can still be started by that copy. Remove it to move them to this app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplante Läufe können noch von dieser Kopie gestartet werden. Entfernen Sie sie, damit sie auf diese App übergehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa copia todavía puede iniciar las ejecuciones programadas. Elimínela para que pasen a esta app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les exécutions planifiées peuvent encore être lancées par cette copie. Supprimez-la pour les transférer à cette app."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le esecuzioni pianificate possono ancora essere avviate da quella copia. Rimuovila per trasferirle a questa app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュール実行は、まだそのコピーから開始される可能性があります。そのコピーを削除すると、このアプリに移ります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As execuções agendadas ainda podem ser iniciadas por essa cópia. Remova-a para passá-las para este app."
           }
         }
       }
@@ -172373,6 +172493,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O próximo %@ o remove."
+          }
+        }
+      }
+    },
+    "The other copy is in the Trash, but the background item could not be moved to this app, so scheduled runs may not start. Check that it is on in Login Items and choose Retry, or quit this app and open it from Applications." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die andere Kopie liegt im Papierkorb, aber das Hintergrundobjekt konnte nicht auf diese App umgestellt werden, sodass geplante Läufe möglicherweise nicht starten. Prüfen Sie, ob es in den Anmeldeobjekten aktiviert ist, und wählen Sie „Erneut versuchen“, oder beenden Sie diese App und öffnen Sie sie aus dem Ordner „Programme“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La otra copia está en la Papelera, pero no se ha podido trasladar el elemento en segundo plano a esta app, por lo que es posible que las ejecuciones programadas no se inicien. Compruebe que esté activado en Ítems de inicio y seleccione Reintentar, o salga de esta app y ábrala desde Aplicaciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’autre copie est dans la Corbeille, mais l’élément en arrière-plan n’a pas pu être transféré à cette app : les exécutions planifiées risquent de ne pas démarrer. Vérifiez qu’il est activé dans Ouverture et choisissez Réessayer, ou quittez cette app et ouvrez-la depuis Applications."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’altra copia è nel Cestino, ma non è stato possibile spostare l’elemento in background su questa app, quindi le esecuzioni pianificate potrebbero non avviarsi. Verificare che sia attivo in Elementi login e scegliere Riprova, oppure chiudere questa app e aprirla da Applicazioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一方のコピーはゴミ箱にありますが、バックグラウンド項目をこのアプリに移せなかったため、スケジュール実行が開始されない可能性があります。ログイン項目でオンになっていることを確認して「再試行」を選ぶか、このアプリを終了して「アプリケーション」から開き直してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A outra cópia está na Lixeira, mas não foi possível transferir o item em segundo plano para este app, portanto as execuções agendadas podem não iniciar. Verifique se ele está ativado em Itens de Início e escolha Tentar Novamente, ou encerre este app e abra-o pela pasta Aplicativos."
           }
         }
       }

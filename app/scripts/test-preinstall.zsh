@@ -6,6 +6,8 @@ setopt no_unset
 
 readonly HERE=${0:A:h}
 source "${HERE}/pkg-scripts/rename-lib.zsh" || exit 1
+# Kept under another name, so the stand-ins below still run the real one.
+functions -c jr_stage jr_stage_real
 
 readonly TEAM=TEAMABCDEF
 failures=0
@@ -14,6 +16,7 @@ take_old_name=0
 take_new_name=""
 swap_for_link=0
 take_old_after_rename=0
+asked_requirement=""
 
 # A bundle "verifies" when its identifier and team match what the requirement text asks for,
 # the text parses and asks for Apple's chain, and the whole bundle is checked.
@@ -23,6 +26,7 @@ jr_codesign() {
   [[ $take_new_name == link ]] && ln -s "$root/elsewhere" "$new"
   local bundle=${argv[-1]} requirement=${argv[(r)-R=*]}
   requirement=${requirement#-R=}
+  asked_requirement=$requirement
   [[ "$*" == "--verify --deep --strict "* ]] || return 2
   [[ $requirement == *"anchor apple generic"* ]] || return 2
   /usr/bin/csreq -r="$requirement" -t > /dev/null || return 2
@@ -34,7 +38,7 @@ jr_codesign() {
 # Stands for the moment between the look at the old app and its move.
 jr_stage() {
   (( swap_for_link )) && mv "$old" "$root/real.app" && ln -s "$root/real.app" "$old"
-  mktemp -d "$1/junco.XXXXXX"
+  jr_stage_real "$1"
 }
 
 jr_log() {
@@ -93,6 +97,35 @@ check "nothing is left in the holding folder" holding_is_empty
 run
 check "a second run changes nothing" is_link_to "$old" Junco.app
 check "a second run says why" logged "no app folder"
+
+# The whole text: by its parts, an "or" in place of an "and" would pass.
+fresh_root
+make_app "$old"
+run
+expected="identifier \"com.tonyyo.jamfreports\" and anchor apple generic"
+expected+=" and certificate leaf[subject.OU] = \"${TEAM}\""
+check "the old app is asked for all three at once" test "$asked_requirement" = "$expected"
+
+fresh_root
+stage=$(jr_stage_real "$root/holding")
+check "the holding folder is where it was asked for" test "${stage:h}" = "$root/holding"
+
+fresh_root
+make_app "$old"
+jr_rename_old / "$old" "$new" "$link" "$root/absent" "$TEAM" > "$root/log" 2>&1
+check "no holding folder: the app stays" is_app "$old"
+check "no holding folder: nothing new" absent "$new"
+check "no holding folder is the reason" logged "no holding folder"
+
+fresh_root
+make_app "$old"
+chmod a-w "$root/Applications"
+run
+chmod u+w "$root/Applications"
+check "a move that fails: the app stays" is_app "$old"
+check "a move that fails: nothing new" absent "$new"
+check "a move that fails is logged" logged "could not move"
+check "a move that fails: nothing is left in the holding folder" holding_is_empty
 
 fresh_root
 make_app "$old"

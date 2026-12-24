@@ -1140,6 +1140,9 @@ versions in this repository map to git tags.
 - Security Posture no longer says no Mac is behind a fix for an actively exploited vulnerability when the SOFA feed is empty or judged no Mac, and says how many Macs it could not judge when it judged only some, counting the Macs Jamf reports no macOS version for. Where some were not judged, the Macs behind a fix are counted out of the Macs judged.
 - Security Posture says when the cached SOFA feed could not be read, instead of that none is cached.
 - On Re-authenticate, a second save that fails no longer shows the earlier attempt's connection check beside the new error.
+- While another copy of the app is on the Mac, the health strip on every screen says so, and whether
+  that copy can still start the scheduled runs. If **Move to Trash** removes the copy but the
+  background item cannot be moved to this app, the warning stays and offers **Retry**.
 
 ## [2.12.0] - 2026-11-23
 

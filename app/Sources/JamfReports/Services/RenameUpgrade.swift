@@ -23,6 +23,14 @@ enum RenameUpgrade {
             .appendingPathComponent("Applications", isDirectory: true),
     ]
 
+    /// The other copies found, and the Team ID they were checked against.
+    typealias Found = (copies: [URL], teamID: String)
+
+    /// A process started by the old app name would record that name, which goes with the link.
+    static func startedFromOldName(executable: URL?) -> Bool {
+        executable?.path.hasPrefix(oldApp.path + "/") == true
+    }
+
     /// The `.app` an executable sits in, nil for a bare binary (`swift run`, tests).
     static func bundle(holding executable: URL?) -> URL? {
         guard let executable else { return nil }
@@ -65,7 +73,8 @@ enum RenameUpgrade {
               !launchedFrom.hasPrefix(old + "/")
         else { return }
 
-        let isLink = (try? FileManager.default.destinationOfSymbolicLink(atPath: old)) != nil
+        let link = try? FileManager.default.destinationOfSymbolicLink(atPath: old)
+        let isLink = link != nil
         let linkIsOurs = isLink
             && oldApp.resolvingSymlinksInPath().path == running.resolvingSymlinksInPath().path
         let attributes = try? FileManager.default.attributesOfItem(atPath: old)
@@ -84,7 +93,9 @@ enum RenameUpgrade {
             defaults.set(running.path, forKey: recordPathKey)
             if let linkDate { defaults.set(linkDate, forKey: recordLinkKey) }
         }
-        if linkIsOurs, unlink(old) != 0 {
+        // Read again: the registration above can take as long as the Login Items limit.
+        if linkIsOurs, (try? FileManager.default.destinationOfSymbolicLink(atPath: old)) == link,
+           unlink(old) != 0 {
             // A standard account: the link stays and scheduled runs go on through it.
             let code = errno
             AppLogger.schedule.notice("the link at the old app name stays: errno \(code)")
@@ -142,6 +153,8 @@ enum RenameUpgrade {
 
     enum Removal: Equatable {
         case removed
+        /// Removed, but the background item could not be made again from this app.
+        case removedNotRegistered
         /// It is no longer the copy that was checked.
         case changed
         /// A run holds the tick lock, so the background item could not be made again.
@@ -159,9 +172,11 @@ enum RenameUpgrade {
         recycle: @MainActor (URL) async throws -> Void = {
             _ = try await NSWorkspace.shared.recycle([$0])
         },
-        afterRemoval: @MainActor () async -> Void = { await registerFromRunningBundle() }
+        afterRemoval: @MainActor () async -> Bool = { await registerFromRunningBundle() }
     ) async throws -> Removal {
-        let claim = claimForRegistration(lock)
+        // Held until this returns, with no time limit: the signature check and the Trash can be
+        // slow, and the Login Items call after them has a limit of its own.
+        let claim = lock.claim()
         if case .heldElsewhere = claim { return .busy }
         defer { if case .acquired(let hold) = claim { hold.release() } }
         if FileManager.default.fileExists(atPath: copy.path) {
@@ -170,18 +185,24 @@ enum RenameUpgrade {
             guard ours else { return .changed }
             try await recycle(copy)
         }
-        await afterRemoval()
-        return .removed
+        return await afterRemoval() ? .removed : .removedNotRegistered
     }
 
-    static func registerFromRunningBundle() async {
-        let executable = Bundle.main.executableURL
-        // Registering from a process started by the old path would record the old path.
-        guard !WorkspaceRootStore.isIsolatedTestRun(),
-              executable?.path.hasPrefix(oldApp.path + "/") == false,
-              let running = bundle(holding: executable) else { return }
-        await Task.detached {
-            _ = LoginItemsCall.run { registerAfterRemoval(running: running) }
+    /// False when the background item could not be made again from this app.
+    @MainActor
+    static func registerFromRunningBundle(
+        executable: URL? = Bundle.main.executableURL, defaults: UserDefaults = AppSupport.defaults
+    ) async -> Bool {
+        guard let running = bundle(holding: executable) else { return true }
+        guard !startedFromOldName(executable: executable) else {
+            // The next launch of this app by its own name moves it.
+            defaults.removeObject(forKey: recordPathKey)
+            return false
+        }
+        guard !WorkspaceRootStore.isIsolatedTestRun() else { return true }
+        return await Task.detached {
+            // No answer within the limit counts as not made.
+            LoginItemsCall.run { registerAfterRemoval(running: running) } ?? false
         }.value
     }
 
@@ -190,12 +211,27 @@ enum RenameUpgrade {
     static func registerAfterRemoval(
         running: URL, registrar: any TickerRegistrar = SMAppServiceRegistrar(),
         defaults: UserDefaults = AppSupport.defaults
-    ) {
-        if registerAgain(registrar, defaults: defaults, lock: nil) {
+    ) -> Bool {
+        let made = registerAgain(registrar, defaults: defaults, lock: nil)
+        if made {
             defaults.set(running.path, forKey: recordPathKey)
         } else {
             defaults.removeObject(forKey: recordPathKey)
         }
+        return made
+    }
+
+    /// Makes the background item again for a copy already in the Trash. What is at its path now
+    /// is not looked at: a copy put there since is offered on its own.
+    @MainActor
+    static func moveAfterTrash(
+        lock: TickLock = TickLock(url: TickLock.defaultURL),
+        afterRemoval: @MainActor () async -> Bool = { await registerFromRunningBundle() }
+    ) async -> Removal {
+        let claim = lock.claim()
+        if case .heldElsewhere = claim { return .busy }
+        defer { if case .acquired(let hold) = claim { hold.release() } }
+        return await afterRemoval() ? .removed : .removedNotRegistered
     }
 
     /// What LaunchServices lists for this app, and the fixed old path.
@@ -258,7 +294,8 @@ enum RenameUpgrade {
     /// cannot read that record, so this is the rule it moves it by, and `recordPathKey` once
     /// it has. Only a status known to be off says no run starts.
     static func mayStartScheduledRuns(
-        _ copy: URL, running: URL?, status: TickerStatus, defaults: UserDefaults = AppSupport.defaults
+        _ copy: URL, running: URL?, status: TickerStatus,
+        defaults: UserDefaults = AppSupport.defaults
     ) -> Bool {
         guard status != .notRegistered, status != .requiresApproval,
               copy.lastPathComponent == oldApp.lastPathComponent
@@ -267,9 +304,14 @@ enum RenameUpgrade {
         return recorded == nil || recorded != running?.path
     }
 
+    /// Whether other copies are on the Mac, and whether one can still start the scheduled runs.
+    enum OtherCopyState: Equatable {
+        case present, startsRuns
+    }
+
     /// The running app's other copies and the Team ID they were checked against, off the main
     /// actor: the signature check reads the whole bundle.
-    static func findOtherCopies() async -> (copies: [URL], teamID: String) {
+    static func findOtherCopies() async -> Found {
         await Task.detached(priority: .utility) {
             guard let running = bundle(holding: Bundle.main.executableURL),
                   let teamID = CodeSignVerifier.teamID(of: running)

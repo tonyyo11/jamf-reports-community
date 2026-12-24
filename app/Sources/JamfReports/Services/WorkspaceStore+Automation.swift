@@ -604,6 +604,10 @@ extension WorkspaceStore {
                     // registered over, whoever asks (as `bootstrapTickerHeadless`).
                     if registrar.status != .requiresApproval { try registrar.register() }
                 } else if mode == .apply {
+                    // First: the call throws for an item that is not registered. Left set, a
+                    // later command-line run would take it for an unfinished move and register
+                    // the item again.
+                    AppSupport.defaults.removeObject(forKey: RenameUpgrade.pendingKey)
                     try registrar.unregister()
                 }
             } catch {

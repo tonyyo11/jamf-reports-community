@@ -111,6 +111,10 @@ final class WorkspaceStore {
     private let discoverProfiles: @MainActor () -> [JamfCLIProfile]
     private let jamfCLIInstallation: @MainActor () -> JamfCLIInstaller.Installation?
     var tickerStatus: TickerStatus = .unavailable
+    /// Other copies of the app on this Mac (`refreshOtherCopies`); empty in demo mode.
+    var otherCopies: RenameUpgrade.Found = ([], "")
+    /// A copy moved to the Trash whose background item is still to be moved to this app.
+    var copyAwaitingTickerMove: URL?
     /// The active workspace's collects being continued today (`SplitCollectCard`); refreshed
     /// with automation health, empty in demo mode and until the new profile's pass after a switch.
     var splitCollectRows: [SplitCollectRow] = []

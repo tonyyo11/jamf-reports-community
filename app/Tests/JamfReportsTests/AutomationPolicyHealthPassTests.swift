@@ -146,6 +146,36 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertNotNil(stampedDay)
     }
 
+    /// Left set, the next command-line run would take it for a move still to finish and
+    /// register the item the user had just turned off.
+    func testTurningAutomationOffForgetsAnUnfinishedRegistration() async throws {
+        for record in try ScheduleStore().read() {
+            _ = try ScheduleStore().remove(label: record.label)
+        }
+        AppSupport.defaults.set(true, forKey: RenameUpgrade.pendingKey)
+        addTeardownBlock { AppSupport.defaults.removeObject(forKey: RenameUpgrade.pendingKey) }
+        let registrar = StubTickerRegistrar(status: .enabled)
+
+        await makeStore(registrar: registrar).applyAutomationPolicy()
+
+        XCTAssertEqual(registrar.unregisterCalls, 1)
+        XCTAssertFalse(AppSupport.defaults.bool(forKey: RenameUpgrade.pendingKey))
+    }
+
+    /// macOS refuses to unregister an item that is not registered, which is the state an
+    /// unfinished move leaves.
+    func testTurningAutomationOffForgetsItWhenThereIsNothingToUnregister() async throws {
+        for record in try ScheduleStore().read() {
+            _ = try ScheduleStore().remove(label: record.label)
+        }
+        AppSupport.defaults.set(true, forKey: RenameUpgrade.pendingKey)
+        addTeardownBlock { AppSupport.defaults.removeObject(forKey: RenameUpgrade.pendingKey) }
+
+        await makeStore(registrar: UnregisteredRegistrar()).applyAutomationPolicy()
+
+        XCTAssertFalse(AppSupport.defaults.bool(forKey: RenameUpgrade.pendingKey))
+    }
+
     /// The apply is a registration step like the hand-over: an item the user turned off in
     /// Login Items is not registered over, at launch or on any policy change, and the pass the
     /// call ends with reports it.
@@ -1269,5 +1299,12 @@ private final class FirstStatusReadHangsRegistrar: TickerRegistrar, @unchecked S
 
     func register() throws {}
     func unregister() throws {}
+    func openLoginItems() {}
+}
+
+private struct UnregisteredRegistrar: TickerRegistrar {
+    var status: TickerStatus { .notRegistered }
+    func register() throws {}
+    func unregister() throws { throw NSError(domain: "SMAppService", code: 6) }
     func openLoginItems() {}
 }
