@@ -147,8 +147,9 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin.path)
     }
 
-    /// UNCAPTURED fixture: jamf-cli's text for a rejected School key is not captured; the
-    /// contract is exit 3 (`CLIBridge.exitCodeUnauthorized`), the same for a Protect login.
+    /// UNCAPTURED fixture for the app's exit-3 rule (`CLIBridge.exitCodeUnauthorized`). By
+    /// jamf-cli 1.40.0's source a refused School key or Protect password exits 1, not 3, and
+    /// the overview exits 0 (see the unread-overview tests below); neither is captured.
     private func installRejectedSignInStub(stderr: String? = nil) throws {
         let line = stderr.map { "echo '\($0)' >&2\n" } ?? ""
         try "#!/bin/sh\n\(line)exit 3\n".write(to: bin, atomically: true, encoding: .utf8)
