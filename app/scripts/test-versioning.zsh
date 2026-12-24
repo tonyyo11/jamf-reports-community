@@ -69,9 +69,9 @@ expect "RELEASE_CHANNEL=beta builds as a beta" beta \
 expect "RELEASE_CHANNEL=release builds as a release" release \
   "$(jr_release_channel "$(jr_release_flag release)")"
 expect "RELEASE_CHANNEL=beta names the DMG X.Y.Z-beta<build>" \
-  /tmp/app/build/JamfReports-3.0.0-beta812.dmg \
+  /tmp/app/build/Junco-3.0.0-beta812.dmg \
   "$(jr_artifact_path /tmp/app/build 3.0.0 812 "$(jr_release_channel "$(jr_release_flag beta)")" dmg)"
-expect "RELEASE_CHANNEL=release names the DMG X.Y.Z" /tmp/app/build/JamfReports-3.0.0.dmg \
+expect "RELEASE_CHANNEL=release names the DMG X.Y.Z" /tmp/app/build/Junco-3.0.0.dmg \
   "$(jr_artifact_path /tmp/app/build 3.0.0 812 "$(jr_release_channel "$(jr_release_flag release)")" dmg)"
 
 # --- Build number: BUILD_NUMBER, else the git commit count, else 0 -------------
@@ -181,20 +181,20 @@ version_row 2.8.0-beta812 2.8.0 812 ""
 name_row() {
   expect "jr_artifact_name $2 $3 '$4' $5" "$1" "$(jr_artifact_name "$2" "$3" "$4" "$5")"
 }
-name_row JamfReports-2.8.0-beta812.pkg 2.8.0 812 beta pkg
-name_row JamfReports-2.8.0-beta812.dmg 2.8.0 812 beta dmg
-name_row JamfReports-2.8.0.pkg 2.8.0 812 release pkg
-name_row JamfReports-2.8.0.dmg 2.8.0 812 release dmg
+name_row Junco-2.8.0-beta812.pkg 2.8.0 812 beta pkg
+name_row Junco-2.8.0-beta812.dmg 2.8.0 812 beta dmg
+name_row Junco-2.8.0.pkg 2.8.0 812 release pkg
+name_row Junco-2.8.0.dmg 2.8.0 812 release dmg
 # An .app without JRReleaseChannel reads back as "beta". An empty or unknown
 # value is never a release either: only exactly "release" drops the suffix.
-name_row JamfReports-2.8.0-beta812.pkg 2.8.0 812 "" pkg
-name_row JamfReports-2.8.0-beta812.dmg 2.8.0 812 "" dmg
-name_row JamfReports-2.8.0-beta812.pkg 2.8.0 812 Release pkg
-name_row JamfReports-2.8.0-beta812.pkg 2.8.0 812 releases pkg
+name_row Junco-2.8.0-beta812.pkg 2.8.0 812 "" pkg
+name_row Junco-2.8.0-beta812.dmg 2.8.0 812 "" dmg
+name_row Junco-2.8.0-beta812.pkg 2.8.0 812 Release pkg
+name_row Junco-2.8.0-beta812.pkg 2.8.0 812 releases pkg
 
-expect "jr_artifact_path build/" build/JamfReports-2.8.0-beta812.pkg \
+expect "jr_artifact_path build/" build/Junco-2.8.0-beta812.pkg \
   "$(jr_artifact_path build 2.8.0 812 beta pkg)"
-expect "jr_artifact_path strips a trailing slash" /tmp/app/build/JamfReports-2.8.0.dmg \
+expect "jr_artifact_path strips a trailing slash" /tmp/app/build/Junco-2.8.0.dmg \
   "$(jr_artifact_path /tmp/app/build/ 2.8.0 812 release dmg)"
 expect "jr_artifact_version with 2 args fails" reject "$(verdict jr_artifact_version 2.8.0 812)"
 expect "jr_artifact_name with 3 args fails" reject "$(verdict jr_artifact_name 2.8.0 812 beta)"
@@ -217,16 +217,16 @@ package_row beta release ""
 package_row beta release Release
 expect "jr_package_channel with 1 arg fails" reject "$(verdict jr_package_channel release)"
 expect "debug packaging of a release-channel app is named as a beta" \
-  JamfReports-2.8.0-beta812.pkg \
+  Junco-2.8.0-beta812.pkg \
   "$(jr_artifact_name 2.8.0 812 "$(jr_package_channel debug release)" pkg)"
 expect "release packaging of a release-channel app is named as a release" \
-  JamfReports-2.8.0.pkg \
+  Junco-2.8.0.pkg \
   "$(jr_artifact_name 2.8.0 812 "$(jr_package_channel release release)" pkg)"
 
 # The whole chain: RELEASE at build time, JRReleaseChannel read back at packaging.
-expect "RELEASE=1 build packages as a release" JamfReports-2.8.0.pkg \
+expect "RELEASE=1 build packages as a release" Junco-2.8.0.pkg \
   "$(jr_artifact_name 2.8.0 812 "$(jr_release_channel 1)" pkg)"
-expect "RELEASE unset build packages as a beta" JamfReports-2.8.0-beta812.dmg \
+expect "RELEASE unset build packages as a beta" Junco-2.8.0-beta812.dmg \
   "$(jr_artifact_name 2.8.0 812 "$(jr_release_channel 0)" dmg)"
 
 # --- Swift toolchain -----------------------------------------------------------

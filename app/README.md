@@ -41,8 +41,8 @@ build an app bundle:
 
 ```bash
 cd app
-./build-app.sh release             # -> app/build/JamfReports.app
-open build/JamfReports.app
+./build-app.sh release             # -> app/build/Junco.app
+open build/Junco.app
 ```
 
 An unbundled `swift run` build cannot register the background item, because

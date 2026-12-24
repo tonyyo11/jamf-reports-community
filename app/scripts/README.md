@@ -1,4 +1,4 @@
-# JamfReports Release Pipeline
+# Junco Release Pipeline
 
 Scripts for producing signed, notarized, and packaged macOS app releases.
 
@@ -32,7 +32,7 @@ Exit code 0 = success. Exit code 1 = failure (see stderr for details).
 
 A beta is built, signed and notarized by the same pipeline with `RELEASE_CHANNEL=beta`. It
 leaves out `RELEASE=1`, so the app is stamped `JRReleaseChannel` = `beta` and the artifacts are
-named `JamfReports-X.Y.Z-beta<build>.dmg` (and `.pkg`), where `<build>` is the git commit
+named `Junco-X.Y.Z-beta<build>.dmg` (and `.pkg`), where `<build>` is the git commit
 count. The app's own version stays `X.Y.Z`; the sidebar footer, About and diagnostic bundle
 add `beta` and the build number. `RELEASE_CHANNEL` takes `release` (the default) or `beta`;
 anything else stops the script before it builds.
@@ -66,12 +66,12 @@ After a successful release:
 
 ```
 app/build/
-├── JamfReports.app           # Signed, notarized app bundle
-└── JamfReports-X.Y.Z.dmg     # Distribution DMG (signed, notarized, stapled)
+├── Junco.app           # Signed, notarized app bundle
+└── Junco-X.Y.Z.dmg     # Distribution DMG (signed, notarized, stapled)
 ```
 
 The installer package is a separate step, run from `app/` after the app is built and
-signed (see `build-pkg.sh` below). It writes `app/build/JamfReports-X.Y.Z.pkg`.
+signed (see `build-pkg.sh` below). It writes `app/build/Junco-X.Y.Z.pkg`.
 
 Upload the `.dmg` (and the `.pkg`, if you built one) to GitHub Releases. The app has no built-in auto-updater —
 the "Check for Updates…" menu item opens the GitHub Releases page so users can
@@ -160,19 +160,23 @@ Packages the notarized app into a distributable DMG.
 
 ### `build-pkg.sh` (in `app/`, not `app/scripts/`)
 
-Builds the installer package from an already-built, signed `build/JamfReports.app`.
+Builds the installer package from an already-built, signed `build/Junco.app`.
 It is not part of `release.sh`.
 
 **Arguments:** `$1` = `debug` (default) or `release`. Only `release` verifies the app
 signature, notarizes and staples the package, and names it as a release
-(`JamfReports-X.Y.Z.pkg`); a `debug` package is named as a beta and is not notarized.
+(`Junco-X.Y.Z.pkg`); a `debug` package is named as a beta and is not notarized.
 
 **Environment variables:** `TEAM_ID` (required, picks the Developer ID Installer
 identity), `INSTALLER_IDENTITY` (optional override), `NOTARY_PROFILE` (default
 `JamfReports-Notary`), `SKIP_NOTARIZE`.
 
-The package installs `JamfReports.app` to `/Applications` and carries no pre- or
-post-install scripts.
+The package installs `Junco.app` to `/Applications`. Its one script, `preinstall`
+(`scripts/pkg-scripts/`, tested by `scripts/test-preinstall.zsh`), renames an installed
+2.x `JamfReports.app` to `Junco.app` first, after checking it is intact and signed by
+`TEAM_ID`, leaves a link at the old name so that scheduled runs go on, and re-points
+`/usr/local/bin/jamf-reports` when it names the old copy. It deletes nothing and never
+fails the install; its outcome is one `junco-rename:` line in the installer log.
 
 ## What CI does
 
@@ -183,15 +187,20 @@ adds the written notes and the signed `.pkg` and `.dmg` and publishes the draft.
 
 The `SHA256SUMS` that CI attaches has only the zip's line. Add the installers' lines before
 publishing, from the folder that holds the signed files (a beta's names carry
-`-beta<build>`; leave out the `.pkg` if none was built). The command keeps the zip's line and
-replaces any installer lines, so it can be run again after a rebuild, and it uploads nothing if
-a step before the upload fails:
+`-beta<build>`). `files` names only the installers this run uploads: the command replaces their
+lines and keeps every other, so it can be run again after a rebuild, and it uploads nothing if
+a step before the upload fails.
+
+`release.sh` builds a `.dmg` and no `.pkg`. With no new `.pkg`, take it out of `files`; the line
+of a `.pkg` already on the release then stays. If that `.pkg` is from an earlier build than the
+new `.dmg`, build it again or delete it from the release.
 
 ```bash
+files=(Junco-X.Y.Z.dmg Junco-X.Y.Z.pkg) &&
 gh release download vX.Y.Z --pattern SHA256SUMS --clobber &&
-{ grep '\.zip$' SHA256SUMS && shasum -a 256 JamfReports-X.Y.Z.dmg JamfReports-X.Y.Z.pkg; } > SUMS.new &&
+{ grep -v -F -f <(printf '%s\n' "${files[@]}") SHA256SUMS && shasum -a 256 "${files[@]}"; } > SUMS.new &&
 mv SUMS.new SHA256SUMS &&
-gh release upload vX.Y.Z JamfReports-X.Y.Z.dmg JamfReports-X.Y.Z.pkg SHA256SUMS --clobber
+gh release upload vX.Y.Z "${files[@]}" SHA256SUMS --clobber
 ```
 
 ## Troubleshooting
@@ -228,7 +237,7 @@ xcrun notarytool log <submission-id> --keychain-profile <profile> jamfreports.js
 
 Ensure app bundle exists and is readable:
 ```bash
-ls -la app/build/JamfReports.app
+ls -la app/build/Junco.app
 ```
 
 ## Development Notes

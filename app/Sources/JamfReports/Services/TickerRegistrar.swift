@@ -61,7 +61,7 @@ struct SMAppServiceRegistrar: TickerRegistrar {
         let bundle = executableURL
             .deletingLastPathComponent()   // Contents/MacOS
             .deletingLastPathComponent()   // Contents
-            .deletingLastPathComponent()   // JamfReports.app
+            .deletingLastPathComponent()   // Junco.app
         return isBundled(bundleURL: bundle, fileManager: fileManager)
     }
 

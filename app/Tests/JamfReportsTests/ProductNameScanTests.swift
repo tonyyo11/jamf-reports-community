@@ -41,21 +41,29 @@ final class ProductNameScanTests: XCTestCase {
         return try NSRegularExpression(pattern: alternatives.joined(separator: "|"))
     }
 
-    func testNoCodeNamesTheProductWithALiteral() throws {
-        let pattern = try Self.pattern()
-        var found: [String: Int] = [:]
+    /// Every line of the app's sources that is not a comment, with its file's name.
+    private static func codeLines() throws -> [(file: String, line: String)] {
         let files = try XCTUnwrap(FileManager.default.enumerator(
-            at: Self.sources, includingPropertiesForKeys: nil))
-        for case let url as URL in files
-        where url.pathExtension == "swift" && url.lastPathComponent != "ProductName.swift" {
+            at: sources, includingPropertiesForKeys: nil))
+        var found: [(String, String)] = []
+        for case let url as URL in files where url.pathExtension == "swift" {
             let text = try String(contentsOf: url, encoding: .utf8)
             for line in text.components(separatedBy: "\n") {
                 let code = line.trimmingCharacters(in: .whitespaces)
                 if code.hasPrefix("//") || code.hasPrefix("*") { continue }
-                let range = NSRange(location: 0, length: line.utf16.count)
-                if pattern.firstMatch(in: line, range: range) != nil {
-                    found[url.lastPathComponent, default: 0] += 1
-                }
+                found.append((url.lastPathComponent, line))
+            }
+        }
+        return found
+    }
+
+    func testNoCodeNamesTheProductWithALiteral() throws {
+        let pattern = try Self.pattern()
+        var found: [String: Int] = [:]
+        for (file, line) in try Self.codeLines() where file != "ProductName.swift" {
+            let range = NSRange(location: 0, length: line.utf16.count)
+            if pattern.firstMatch(in: line, range: range) != nil {
+                found[file, default: 0] += 1
             }
         }
         XCTAssertEqual(
@@ -72,6 +80,21 @@ final class ProductNameScanTests: XCTestCase {
     /// The User-Agent is an identifier on the wire and does not follow the display name.
     func testTheUserAgentIsFixedThroughThree() {
         XCTAssertEqual(ProductName.userAgent, "JamfReports")
+    }
+
+    /// Exact per file, so a header that is dropped or given another value fails here: the two
+    /// jamf-cli installer requests are private network calls that no other test reaches.
+    func testEveryRequestSendsTheFixedUserAgent() throws {
+        var sends: [String: Int] = [:]
+        for (file, line) in try Self.codeLines()
+        where line.localizedCaseInsensitiveContains("\"User-Agent\"") {
+            XCTAssertTrue(line.contains("ProductName.userAgent"), "\(file): \(line)")
+            sends[file, default: 0] += 1
+        }
+        XCTAssertEqual(sends, [
+            "AppUpdateCheck.swift": 1, "JamfCLIInstaller.swift": 2,
+            "ReportEngine+RunManifest.swift": 1,
+        ])
     }
 
     /// The build scripts write the names the Finder, the menu bar and the installer show; CI

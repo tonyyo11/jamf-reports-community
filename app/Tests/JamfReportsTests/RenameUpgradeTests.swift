@@ -1,0 +1,413 @@
+import XCTest
+@testable import JamfReports
+
+/// The upgrade from the old app name, against a temp folder standing in for /Applications.
+final class RenameUpgradeTests: XCTestCase {
+    private var apps: URL!
+    private var old: URL!
+    private var new: URL!
+    private var defaults: UserDefaults!
+    private var lock: TickLock!
+
+    override func setUpWithError() throws {
+        apps = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("rename-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: apps, withIntermediateDirectories: true)
+        old = apps.appendingPathComponent("JamfReports.app", isDirectory: true)
+        new = apps.appendingPathComponent("Junco.app", isDirectory: true)
+        try makeApp(new)
+        defaults = try XCTUnwrap(InMemoryDefaults(suiteName: "rename-\(UUID().uuidString)"))
+        lock = TickLock(url: apps.appendingPathComponent("tick.lock"))
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: apps)
+    }
+
+    private func makeApp(_ app: URL, identifier: String = "com.tonyyo.jamfreports") throws {
+        let macOS = app.appendingPathComponent("Contents/MacOS", isDirectory: true)
+        try FileManager.default.createDirectory(at: macOS, withIntermediateDirectories: true)
+        try (["CFBundleIdentifier": identifier] as NSDictionary)
+            .write(to: app.appendingPathComponent("Contents/Info.plist"))
+    }
+
+    private func leaveLink() throws {
+        try FileManager.default.createSymbolicLink(
+            atPath: old.path, withDestinationPath: new.lastPathComponent)
+    }
+
+    private var linkExists: Bool {
+        (try? FileManager.default.destinationOfSymbolicLink(atPath: old.path)) != nil
+    }
+
+    private func move(_ registrar: StubTickerRegistrar, from executable: URL? = nil) {
+        let running = new.resolvingSymlinksInPath()
+        RenameUpgrade.moveTickerRecord(
+            running: running,
+            launchedFrom: (executable ?? running.appendingPathComponent("Contents/MacOS/x")).path,
+            oldApp: old, registrar: registrar, defaults: defaults, lock: lock)
+    }
+
+    private var storedPath: String? { defaults.string(forKey: RenameUpgrade.recordPathKey) }
+
+    func testAnEnabledItemIsRegisteredAgainAndTheLinkRemoved() throws {
+        try leaveLink()
+        let registrar = StubTickerRegistrar(status: .enabled)
+        move(registrar)
+        XCTAssertEqual(registrar.unregisterCalls, 1)
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertFalse(linkExists)
+        XCTAssertEqual(storedPath, new.resolvingSymlinksInPath().path)
+
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 1, "once per account")
+    }
+
+    func testASwitchedOffItemIsLeftWithItsLink() throws {
+        try leaveLink()
+        let registrar = StubTickerRegistrar(status: .requiresApproval)
+        move(registrar)
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+        XCTAssertEqual(registrar.registerCalls, 0)
+        XCTAssertTrue(linkExists)
+        XCTAssertNil(storedPath)
+    }
+
+    func testWithNoRegisteredItemOnlyTheLinkGoes() throws {
+        try leaveLink()
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 0)
+        XCTAssertFalse(linkExists)
+    }
+
+    func testAFailedRegistrationKeepsTheLinkForTheNextLaunch() throws {
+        try leaveLink()
+        let registrar = StubTickerRegistrar(status: .enabled)
+        registrar.registerError = CocoaError(.fileWriteNoPermission)
+        move(registrar)
+        XCTAssertTrue(linkExists)
+        XCTAssertNil(storedPath)
+    }
+
+    func testAFailedRegistrationIsTriedAgainAtTheNextLaunch() throws {
+        try leaveLink()
+        let registrar = StubTickerRegistrar(status: .enabled)
+        registrar.registerError = CocoaError(.fileWriteNoPermission)
+        move(registrar)
+
+        // The item now reads as not registered, which must not count as moved.
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 2)
+        XCTAssertTrue(linkExists)
+        XCTAssertNil(storedPath)
+
+        registrar.registerError = nil
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 3)
+        XCTAssertEqual(registrar.unregisterCalls, 1, "nothing is left to unregister")
+        XCTAssertFalse(linkExists)
+        XCTAssertEqual(storedPath, new.resolvingSymlinksInPath().path)
+
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 3)
+
+        // Switched off since: a package run again must not turn it back on.
+        registrar.status = .notRegistered
+        try leaveLink()
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 3)
+    }
+
+    /// Unregistering kills a tick that is running.
+    func testARunUnderWayKeepsTheBackgroundItem() throws {
+        try leaveLink()
+        let registrar = StubTickerRegistrar(status: .enabled)
+        guard case .acquired(let run) = lock.claim() else { return XCTFail("the lock") }
+        move(registrar)
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+        XCTAssertTrue(linkExists)
+        XCTAssertNil(storedPath)
+
+        run.release()
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertFalse(linkExists)
+    }
+
+    func testAnItemThatCannotBeReadIsNotCountedAsMoved() throws {
+        try leaveLink()
+        let registrar = StubTickerRegistrar(status: .unavailable)
+        move(registrar)
+        XCTAssertTrue(linkExists)
+        XCTAssertNil(storedPath)
+    }
+
+    /// The link is gone once one account removes it; another account's record still holds the
+    /// old path until it is registered again.
+    func testASecondAccountIsMovedAfterTheLinkIsGone() {
+        let registrar = StubTickerRegistrar(status: .enabled)
+        move(registrar)
+        XCTAssertEqual(registrar.unregisterCalls, 1)
+        XCTAssertEqual(registrar.registerCalls, 1)
+    }
+
+    /// The old app put back and renamed again leaves a new link: the old app registered the
+    /// item from the old path in between.
+    func testAPackageRunAgainMovesTheRecordAgain() throws {
+        try leaveLink()
+        let registrar = StubTickerRegistrar(status: .enabled)
+        move(registrar)
+        try leaveLink()
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 2)
+        XCTAssertFalse(linkExists)
+    }
+
+    /// A standard account cannot remove the link, and must not register at every launch.
+    func testALinkThatStaysIsNotRegisteredAgainAtEveryLaunch() throws {
+        try leaveLink()
+        let folder = apps.path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: folder)
+        }
+        let registrar = StubTickerRegistrar(status: .enabled)
+        move(registrar)
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertTrue(linkExists)
+    }
+
+    func testACopyBackAtTheOldNameMakesTheMoveDueAgain() throws {
+        let registrar = StubTickerRegistrar(status: .enabled)
+        move(registrar)
+        try makeApp(old)
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 1)
+        try FileManager.default.removeItem(at: old)
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 2)
+    }
+
+    func testACopyStillAtTheOldNameKeepsTheRecord() throws {
+        try makeApp(old)
+        let registrar = StubTickerRegistrar(status: .enabled)
+        move(registrar)
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+        XCTAssertNil(storedPath)
+    }
+
+    func testALinkAtTheOldNameToSomethingElseIsLeft() throws {
+        try FileManager.default.createSymbolicLink(
+            atPath: old.path, withDestinationPath: "/usr/bin")
+        let registrar = StubTickerRegistrar(status: .enabled)
+        move(registrar)
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+        XCTAssertTrue(linkExists)
+    }
+
+    func testAProcessStartedByTheOldPathDoesNothing() throws {
+        try leaveLink()
+        let registrar = StubTickerRegistrar(status: .enabled)
+        move(registrar, from: old.appendingPathComponent("Contents/MacOS/JamfReports"))
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+        XCTAssertTrue(linkExists)
+    }
+
+    func testACopyRunningFromAnotherFolderDoesNothing() throws {
+        let elsewhere = apps.appendingPathComponent("Downloads/Junco.app", isDirectory: true)
+        try makeApp(elsewhere)
+        let registrar = StubTickerRegistrar(status: .enabled)
+        RenameUpgrade.moveTickerRecord(
+            running: elsewhere, launchedFrom: elsewhere.path, oldApp: old,
+            registrar: registrar, defaults: defaults, lock: lock)
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+    }
+
+    func testTheBundleOfAnExecutable() {
+        XCTAssertEqual(
+            RenameUpgrade.bundle(holding: new.appendingPathComponent("Contents/MacOS/x"))?
+                .lastPathComponent, "Junco.app")
+        XCTAssertNil(RenameUpgrade.bundle(holding: URL(fileURLWithPath: "/usr/bin/true")))
+        XCTAssertNil(RenameUpgrade.bundle(holding: nil))
+    }
+
+    // MARK: - A second copy
+
+    func testOnlyAnotherCopySignedAsThisOneIsReported() throws {
+        try makeApp(old)
+        let other = apps.appendingPathComponent("Other.app", isDirectory: true)
+        try makeApp(other, identifier: "com.example.other")
+        let unsigned = apps.appendingPathComponent("Unsigned.app", isDirectory: true)
+        try makeApp(unsigned)
+        let gone = apps.appendingPathComponent("Gone.app", isDirectory: true)
+        let alias = apps.appendingPathComponent("Alias.app")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: new)
+
+        let trashed = apps.appendingPathComponent(".Trash/JamfReports.app", isDirectory: true)
+        try makeApp(trashed)
+        // The same folder on a case-insensitive disk, which is the usual one.
+        let spelled = apps.appendingPathComponent("JUNCO.APP", isDirectory: true)
+
+        let found = RenameUpgrade.otherCopies(
+            running: new, teamID: "TEAMABCDEF",
+            among: [old, new, alias, spelled, other, unsigned, trashed, gone, old],
+            installFolders: [apps],
+            verify: { url, team in
+                team == "TEAMABCDEF" && url.lastPathComponent != "Unsigned.app"
+            })
+        XCTAssertEqual(found, [old])
+    }
+
+    /// The package's copy is every account's, so a copy run from elsewhere never offers it.
+    func testTheCopyThePackageInstallsIsNeverOfferedForRemoval() throws {
+        try makeApp(old)
+        let own = apps.appendingPathComponent("User/Junco.app", isDirectory: true)
+        try makeApp(own)
+        XCTAssertEqual(RenameUpgrade.otherCopies(
+            running: own, teamID: "T", among: [old, new], packaged: new,
+            installFolders: [apps], verify: { _, _ in true }), [old])
+    }
+
+    /// One run from a disk image or Downloads would offer the installed app for removal.
+    func testACopyThatIsNotInstalledReportsNothing() throws {
+        try makeApp(old)
+        let folder = apps.appendingPathComponent("Applications", isDirectory: true)
+        XCTAssertEqual(RenameUpgrade.otherCopies(
+            running: new, teamID: "T", among: [old], installFolders: [folder],
+            verify: { _, _ in true }), [])
+    }
+
+    func testAMountedImageAndTheTrashAreNotCopies() {
+        for path in ["/Volumes/Junco/Junco.app", "/Users/a/.Trash/JamfReports.app"] {
+            XCTAssertTrue(RenameUpgrade.isPassing(URL(fileURLWithPath: path)), path)
+        }
+        XCTAssertFalse(RenameUpgrade.isPassing(RenameUpgrade.oldApp))
+    }
+
+    // MARK: - Removing it
+
+    @MainActor
+    func testRemovingTheOldCopyMovesTheBackgroundItem() async throws {
+        try makeApp(old)
+        let registrar = StubTickerRegistrar(status: .enabled)
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 0, "the old copy owns the record")
+        let running = new.resolvingSymlinksInPath()
+        let store: UserDefaults = defaults
+        let removed = try await RenameUpgrade.remove(
+            old, teamID: "T", lock: lock, verify: { _, _ in true },
+            recycle: { try FileManager.default.removeItem(at: $0) },
+            afterRemoval: {
+                RenameUpgrade.registerAfterRemoval(
+                    running: running, registrar: registrar, defaults: store)
+            })
+        XCTAssertEqual(removed, .removed)
+        XCTAssertEqual(registrar.unregisterCalls, 1)
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(storedPath, running.path)
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 1, "once")
+    }
+
+    /// Trashed while a run holds the lock, the item could not be made again from this copy.
+    @MainActor
+    func testARunUnderWayKeepsTheOtherCopy() async throws {
+        try makeApp(old)
+        guard case .acquired(let run) = lock.claim() else { return XCTFail("the lock") }
+        defer { run.release() }
+        var calls = 0
+        let result = try await RenameUpgrade.remove(
+            old, teamID: "T", lock: lock, verify: { _, _ in true },
+            recycle: { _ in calls += 1 }, afterRemoval: { calls += 1 })
+        XCTAssertEqual(result, .busy)
+        XCTAssertEqual(calls, 0)
+    }
+
+    /// A Login Items call that never answers must not keep every tick out.
+    func testTheLockForARegistrationIsGivenBack() async throws {
+        _ = RenameUpgrade.claimForRegistration(lock, limit: 0.05)
+        try await Task.sleep(for: .milliseconds(500))
+        guard case .acquired(let next) = lock.claim() else { return XCTFail("still held") }
+        next.release()
+    }
+
+    @MainActor
+    func testOnlyTheCheckedCopyIsRemovedAndOneAlreadyGoneStillCounts() async throws {
+        try makeApp(old)
+        var recycled = 0
+        var after = 0
+        let changed = try await RenameUpgrade.remove(
+            old, teamID: "T", lock: lock, verify: { _, _ in false },
+            recycle: { _ in recycled += 1 }, afterRemoval: { after += 1 })
+        XCTAssertEqual(changed, .changed)
+        XCTAssertEqual([recycled, after], [0, 0])
+
+        do {
+            _ = try await RenameUpgrade.remove(
+                old, teamID: "T", lock: lock, verify: { _, _ in true },
+                recycle: { _ in throw CocoaError(.fileWriteNoPermission) },
+                afterRemoval: { after += 1 })
+            XCTFail("the failure is thrown")
+        } catch {}
+        XCTAssertEqual(after, 0)
+
+        try FileManager.default.removeItem(at: old)
+        let gone = try await RenameUpgrade.remove(
+            old, teamID: "T", lock: lock, recycle: { _ in recycled += 1 },
+            afterRemoval: { after += 1 })
+        XCTAssertEqual(gone, .removed)
+        XCTAssertEqual([recycled, after], [0, 1])
+    }
+
+    // MARK: - What it is wired to
+
+    private func projectFile(_ path: String) throws -> String {
+        let app = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return try String(contentsOf: app.appendingPathComponent(path), encoding: .utf8)
+    }
+
+    /// Nothing else notices a launch that stopped moving the record, or a scheduled run that
+    /// started to.
+    func testOnlyALaunchAPersonMadeMovesTheRecord() throws {
+        let source = try projectFile("Sources/JamfReports/App/HeadlessRun.swift")
+        let call = "RenameUpgrade.finishAtLaunch()"
+        XCTAssertEqual(source.components(separatedBy: call).count - 1, 2)
+        let unattended = try XCTUnwrap(source.range(of: #"cliArgs[1] == "--tick" {"#))
+        let cli = try XCTUnwrap(source.range(of: "JamfReportsCLI.routesToCLI(cliArgs[1]) {",
+                                             options: .backwards))
+        XCTAssertFalse(source[unattended.upperBound..<cli.lowerBound].contains(call))
+        // A harness run reaches no Login Items, from either way in.
+        let service = try projectFile("Sources/JamfReports/Services/RenameUpgrade.swift")
+        for marker in ["func finishAtLaunch()", "func registerFromRunningBundle()"] {
+            let start = try XCTUnwrap(service.range(of: marker), marker)
+            XCTAssertTrue(service[start.upperBound...].prefix(400)
+                .contains("isIsolatedTestRun()"), marker)
+        }
+    }
+
+    func testThePackageRenamesThePathsTheAppKnows() throws {
+        let script = try projectFile("scripts/pkg-scripts/preinstall")
+        XCTAssertTrue(script.contains(
+            "\(RenameUpgrade.oldApp.path) \(RenameUpgrade.packagedApp.path) "))
+    }
+
+    func testABuildWithNoTeamIDReportsNothing() throws {
+        try makeApp(old)
+        XCTAssertEqual(RenameUpgrade.otherCopies(
+            running: new, teamID: nil, among: [old], installFolders: [apps],
+            verify: { _, _ in true }), [])
+    }
+
+    func testALinkOrAnotherIdentifierIsNeverOurCopy() throws {
+        let link = apps.appendingPathComponent("Link.app")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: new)
+        XCTAssertFalse(RenameUpgrade.isOurCopy(link, teamID: "T", verify: { _, _ in true }))
+        try makeApp(old, identifier: "com.example.other")
+        XCTAssertFalse(RenameUpgrade.isOurCopy(old, teamID: "T", verify: { _, _ in true }))
+        XCTAssertTrue(RenameUpgrade.isOurCopy(new, teamID: "T", verify: { _, _ in true }))
+    }
+}

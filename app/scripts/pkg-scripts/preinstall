@@ -1,0 +1,12 @@
+#!/bin/zsh -f
+# Renames an installed 2.x JamfReports.app to Junco.app before the payload is written, so an
+# upgrade leaves one app. Reads only the target volume and never fails the install: a failed
+# script would mark the whole install failed for the management server's policy.
+# build-pkg.sh replaces the team identifier below when it stages this folder.
+
+source "${0:A:h}/rename-lib.zsh" || { print -r -- "junco-rename: library missing"; exit 0; }
+
+jr_rename_old "$3" /Applications/JamfReports.app /Applications/Junco.app \
+  /usr/local/bin/jamf-reports /private/var/root "@TEAM_ID@"
+
+exit 0

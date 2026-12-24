@@ -110,8 +110,8 @@ jr_artifact_version() {
 }
 
 # jr_artifact_name <marketing-version> <build> <channel> <extension>
-# Prints the artifact file name, e.g. JamfReports-2.8.0-beta812.pkg or
-# JamfReports-2.8.0.dmg.
+# Prints the artifact file name, e.g. Junco-2.8.0-beta812.pkg or
+# Junco-2.8.0.dmg.
 jr_artifact_name() {
   if (( $# != 4 )); then
     printf 'jr_artifact_name: want 4 args (version build channel ext), got %d\n' "$#" >&2
@@ -119,11 +119,11 @@ jr_artifact_name() {
   fi
   local version
   version="$(jr_artifact_version "$1" "$2" "$3")" || return
-  printf 'JamfReports-%s.%s\n' "$version" "$4"
+  printf 'Junco-%s.%s\n' "$version" "$4"
 }
 
 # jr_artifact_path <directory> <marketing-version> <build> <channel> <extension>
-# Prints <directory>/<artifact name>, e.g. build/JamfReports-2.8.0.pkg.
+# Prints <directory>/<artifact name>, e.g. build/Junco-2.8.0.pkg.
 jr_artifact_path() {
   if (( $# != 5 )); then
     printf 'jr_artifact_path: want 5 args (dir version build channel ext), got %d\n' "$#" >&2

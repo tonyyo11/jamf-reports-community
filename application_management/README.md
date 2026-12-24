@@ -140,7 +140,7 @@ Each managed key's control in the app also says when a profile sets it.
 
 Verbose logging is a separate profile, for the `com.apple.system.logging` payload, not this
 preference domain. The app bundles one:
-`JamfReports.app/Contents/Resources/JamfReports-Debug-Logging.mobileconfig` (Settings ›
+`Junco.app/Contents/Resources/JamfReports-Debug-Logging.mobileconfig` (Settings ›
 Logging › Reveal MDM profile shows it). It sets the `Level` dictionary's `Enable` and `Persist` to `Debug`
 under `DEFAULT-OPTIONS` for the subsystem `com.github.tonyyo11.jamf-reports-community`, the
 layout `man 5 os_log` documents, so debug and info messages are

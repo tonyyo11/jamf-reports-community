@@ -244,7 +244,7 @@ on an Intel Mac, build from source instead.
 - [ ] macOS 15 or later
 - [ ] `jamf-cli` installed (`brew install Jamf-Concepts/tap/jamf-cli`)
 - [ ] Jamf Pro URL, API client ID, and secret on hand
-- [ ] `JamfReports.app` in `/Applications`, first launch past Gatekeeper
+- [ ] `Junco.app` in `/Applications`, first launch past Gatekeeper
 - [ ] Profile created through **Add connection** → New workspace → onboarding
 - [ ] Authentication succeeded (Validate step passed)
 - [ ] First report generated and opened cleanly

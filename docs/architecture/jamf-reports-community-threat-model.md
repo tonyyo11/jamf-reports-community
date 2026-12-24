@@ -134,7 +134,7 @@ When the app is shipped to external organizations via notarized DMG or PKG insta
 
 | Entry point | Component | Notes |
 |---|---|---|
-| GUI invocation (`JamfReports.app`) | App | Trusted; same-user only |
+| GUI invocation (`Junco.app`) | App | Trusted; same-user only |
 | CLI subcommand invocation (`jamf-reports <cmd>`) | `HeadlessRun.swift` → `JamfReportsCLI` (`CLI/`) | Same-user, same trust as GUI; thin shells over existing engine entry points, args parsed by `swift-argument-parser`. Profile slugs validated via `ProfileService.isValid`; user-supplied `--output`/`--out` paths run through the same `WorkspacePaths.isSensitiveAbsolutePath` deny-list the GUI uses (`CLIRun.requireSafeOutput`), so a CLI write can't clobber `~/.ssh`/`~/Library`. No new privileged operation |
 | Headless invocation by the bundled background item or an external scheduler | `HeadlessRun.swift`, `App/Tick.swift` | `--tick` (the background item) and `--scheduled-run` (an external scheduler); `--tick --now <label>` is how the GUI and `jamf-reports schedules run` start a schedule immediately |
 | `config.yaml` parsing | `YAMLCodec` (Swift) | Untrusted-ish: user-edited, but could be replaced by A1 |
@@ -797,13 +797,13 @@ Per user confirmation (2026-05-17), external distribution includes the two forma
 ### T-17. PKG installer root-script abuse
 - **Goal:** Run attacker code as root on the recipient's Mac via a tampered PKG.
 - **Path:** A8 swaps the PKG in transit or A9 ships a malicious one. If the PKG runs pre/post-install scripts as root (default for `productbuild` when scripts directory is provided), those scripts execute with root privileges. A PKG is one of the distribution formats.
-- **Existing mitigations:** `app/build-pkg.sh` builds a component package that installs `JamfReports.app` to `/Applications` with no pre- or post-install scripts (`pkgbuild --root`, no `--scripts`; the distribution file sets `require-scripts="false"`), signs it with `productsign --timestamp`, and notarizes and staples it for a release build. Since 2.10.0 it passes `pkgbuild --component-plist`
- with `BundleIsRelocatable` false and fails the build when the expanded `PackageInfo` lacks an empty `<relocate/>`, so the install always lands in `/Applications`; that plist adds no scripts. A design-time guard, not a runtime one: adding a scripts directory would change this.
+- **Existing mitigations:** `app/build-pkg.sh` builds a component package that installs `Junco.app` to `/Applications` with one pre-install script (`pkgbuild --root --scripts app/scripts/pkg-scripts`; the distribution file sets `require-scripts="false"`). The script acts only on the boot volume, at fixed paths: it renames an installed `JamfReports.app` to the new name after checking that the copy is intact and signed by the same team, and leaves it in place otherwise (tested by `app/scripts/test-preinstall.zsh`). The build signs it with `productsign --timestamp`, and notarizes and staples it for a release build. Since 2.10.0 it passes `pkgbuild --component-plist`
+ with `BundleIsRelocatable` false and fails the build when the expanded `PackageInfo` lacks an empty `<relocate/>`, so the install always lands in `/Applications`; that plist adds no scripts. A design-time guard, not a runtime one: another script would change this.
 - **Likelihood:** Depends entirely on PKG design at build time.
 - **Impact:** Critical (root code execution on recipient host).
 - **Priority: HIGH if the PKG runs scripts as root.** **LOW otherwise.**
 - **Recommended mitigations (design-time):**
-  - **Strongly prefer a drag-install DMG.** If a PKG is required, design it to install to `/Applications/JamfReports.app` with no pre/post-install scripts (component-only `pkgbuild` + `productbuild` with no `--scripts` arg).
+  - **Strongly prefer a drag-install DMG.** If a PKG is required, design it to install to `/Applications/Junco.app` with no script beyond the one that renames the 2.x bundle (component-only `pkgbuild` + `productbuild`).
   - If scripts are unavoidable: keep them to filesystem-only operations; never `curl | bash`, never write to `/Library/LaunchDaemons`, never request `setuid` binaries. Audit every line.
   - Sign the PKG with the same Developer ID Installer certificate; notarize the PKG; document the SHA-256 in release notes.
   - In CI / release docs, forbid `--scripts` (and any component-plist key beyond relocation and version checking) unless a security review approves it.

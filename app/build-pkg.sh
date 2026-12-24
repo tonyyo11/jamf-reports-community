@@ -1,16 +1,18 @@
 #!/bin/zsh
-# Build a distributable JamfReports.pkg (distribution-style) from an
+# Build a distributable Junco-<version>.pkg (distribution-style) from an
 # already-built .app bundle. Produces a signed, notarized, stapled .pkg
 # suitable for upload to a Jamf Pro package repo, distribution via Self
 # Service, or hosting on GitHub Releases.
 #
-# The .app is installed to /Applications/JamfReports.app on the target.
+# The .app is installed to /Applications/Junco.app on the target. Its preinstall
+# (scripts/pkg-scripts, tested by scripts/test-preinstall.zsh) renames an installed
+# 2.x JamfReports.app to Junco.app first, so an upgrade leaves one app.
 #
 # Usage:
 #   ./build-pkg.sh [debug|release]         (default: debug)
 #
 # Only `release` verifies the app's signature and notarizes the package, and
-# only `release` may name it like a release (JamfReports-2.8.0.pkg). `debug`
+# only `release` may name it like a release (Junco-2.8.0.pkg). `debug`
 # always names it as a beta, even when the app carries the release channel.
 #
 # Environment:
@@ -21,7 +23,7 @@
 #   NOTARY_PROFILE       xcrun notarytool keychain profile name
 #                        (default: JamfReports-Notary)
 #
-# The .app must already exist at build/JamfReports.app and must already be
+# The .app must already exist at build/Junco.app and must already be
 # signed with a Developer ID Application certificate. Run build-app.sh first.
 
 set -euo pipefail
@@ -34,12 +36,13 @@ cd "$(dirname "$0")"
 source "${PWD}/scripts/lib/versioning.zsh"
 
 CONFIG="${1:-debug}"
-APP_PATH="build/JamfReports.app"
+APP_PATH="build/Junco.app"
 PKG_STAGING="build/pkg-staging"
-COMPONENT_PKG="build/JamfReports-component.pkg"
-COMPONENT_PLIST="build/JamfReports-component.plist"
+COMPONENT_PKG="build/Junco-component.pkg"
+COMPONENT_PLIST="build/Junco-component.plist"
 DISTRIBUTION_XML="build/Distribution.xml"
-PKG_UNSIGNED="build/JamfReports-unsigned.pkg"
+PKG_UNSIGNED="build/Junco-unsigned.pkg"
+PKG_SCRIPTS="build/pkg-scripts"
 
 # Bundle identifier — must match the .app's CFBundleIdentifier so MDM
 # inventory aligns. ".pkg" suffix distinguishes the installer package
@@ -91,15 +94,22 @@ if ! jr_is_valid_build_number "$APP_BUILD"; then
 fi
 
 # Any channel but exactly "release" (a missing key included) gets the -betaN
-# suffix: JamfReports-2.8.0-beta812.pkg, or JamfReports-2.8.0.pkg on release.
+# suffix: Junco-2.8.0-beta812.pkg, or Junco-2.8.0.pkg on release.
 PKG_OUT="$(jr_artifact_path build "$APP_VERSION" "$APP_BUILD" "$PKG_CHANNEL" pkg)"
 # productbuild's `--version` flag is a string — pkg receipts store it as-is.
 PKG_VERSION="$(jr_artifact_version "$APP_VERSION" "$APP_BUILD" "$PKG_CHANNEL")"
 
+TEAM_ID="${TEAM_ID:?set TEAM_ID to your Apple Developer Team ID}"
+# It is written into a script that runs as root, so only the shape Apple issues is accepted.
+if [[ ! "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+  echo "✗ TEAM_ID must be ten capital letters and digits, got: '$TEAM_ID'" >&2
+  exit 1
+fi
+
 echo "→ staging .app for pkgbuild"
 rm -rf "$PKG_STAGING"
 mkdir -p "$PKG_STAGING"
-cp -R "$APP_PATH" "$PKG_STAGING/JamfReports.app"
+cp -R "$APP_PATH" "$PKG_STAGING/Junco.app"
 
 # Strip extended attributes that productbuild may otherwise complain about
 # (com.apple.quarantine from the original .app download, com.apple.provenance).
@@ -114,7 +124,7 @@ cat > "$COMPONENT_PLIST" <<'PLIST'
 <array>
     <dict>
         <key>RootRelativeBundlePath</key>
-        <string>JamfReports.app</string>
+        <string>Junco.app</string>
         <key>BundleIsRelocatable</key>
         <false/>
         <key>BundleIsVersionChecked</key>
@@ -128,6 +138,16 @@ cat > "$COMPONENT_PLIST" <<'PLIST'
 </plist>
 PLIST
 
+echo "→ staging the preinstall"
+rm -rf "$PKG_SCRIPTS"
+cp -R scripts/pkg-scripts "$PKG_SCRIPTS"
+sed "s/@TEAM_ID@/${TEAM_ID}/" scripts/pkg-scripts/preinstall > "$PKG_SCRIPTS/preinstall"
+chmod 755 "$PKG_SCRIPTS/preinstall"
+if ! grep -q "\"${TEAM_ID}\"" "$PKG_SCRIPTS/preinstall"; then
+  echo "✗ the team identifier was not written into the preinstall" >&2
+  exit 1
+fi
+
 echo "→ building component pkg"
 rm -f "$COMPONENT_PKG"
 pkgbuild \
@@ -137,6 +157,7 @@ pkgbuild \
   --version "$PKG_VERSION" \
   --install-location "/Applications" \
   --ownership recommended \
+  --scripts "$PKG_SCRIPTS" \
   "$COMPONENT_PKG"
 
 # An empty <relocate/> means no bundle may be moved by the installer.
@@ -144,6 +165,11 @@ RELOCATE_CHECK="$(mktemp -d)/expanded"
 pkgutil --expand "$COMPONENT_PKG" "$RELOCATE_CHECK"
 if ! grep -q '<relocate/>' "$RELOCATE_CHECK/PackageInfo"; then
   echo "✗ component pkg would relocate the bundle (BundleIsRelocatable not applied)" >&2
+  exit 1
+fi
+PKG_HAS="$RELOCATE_CHECK/Scripts"
+if [[ ! -x "$PKG_HAS/preinstall" || ! -f "$PKG_HAS/rename-lib.zsh" ]]; then
+  echo "✗ component pkg does not carry the preinstall and its library" >&2
   exit 1
 fi
 rm -rf "$(dirname "$RELOCATE_CHECK")"
@@ -177,7 +203,7 @@ cat > "$DISTRIBUTION_XML" <<DIST
     <choice id="${PKG_BUNDLE_ID}" visible="false">
         <pkg-ref id="${PKG_BUNDLE_ID}"/>
     </choice>
-    <pkg-ref id="${PKG_BUNDLE_ID}" version="${PKG_VERSION}" onConclusion="none">JamfReports-component.pkg</pkg-ref>
+    <pkg-ref id="${PKG_BUNDLE_ID}" version="${PKG_VERSION}" onConclusion="none">Junco-component.pkg</pkg-ref>
 </installer-gui-script>
 DIST
 
@@ -191,7 +217,6 @@ productbuild \
 # Resolve Developer ID Installer identity.
 # Match by team ID inside the cert name — stable across cert renewals.
 # Set TEAM_ID in the environment; e.g.: export TEAM_ID=XXXXXXXXXX
-TEAM_ID="${TEAM_ID:?set TEAM_ID to your Apple Developer Team ID}"
 if [[ -z "${INSTALLER_IDENTITY:-}" ]]; then
   INSTALLER_IDENTITY=$(security find-identity -v 2>/dev/null \
     | awk -v team="(${TEAM_ID})" '
@@ -218,7 +243,7 @@ if ! pkgutil --check-signature "$PKG_OUT" >/dev/null 2>&1; then
 fi
 
 rm -f "$PKG_UNSIGNED" "$COMPONENT_PKG" "$COMPONENT_PLIST" "$DISTRIBUTION_XML"
-rm -rf "$PKG_STAGING"
+rm -rf "$PKG_STAGING" "$PKG_SCRIPTS"
 
 # Notarize when: release mode, real identity, SKIP_NOTARIZE not set.
 # Auth: NOTARY_KEY_PATH/NOTARY_KEY_ID/NOTARY_ISSUER (API key) or keychain profile.

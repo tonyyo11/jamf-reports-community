@@ -8,7 +8,7 @@ detail — this page is the one path through them in order.
 
 Get the latest notarized `.dmg` or `.pkg` from the
 [Releases page](https://github.com/tonyyo11/jamf-reports-community/releases). Either
-installs `JamfReports.app` — no Xcode or source build required.
+installs `Junco.app` — no Xcode or source build required.
 
 ## 2. Install jamf-cli
 
@@ -52,7 +52,7 @@ for the exact privilege table.
 
 ## 4. Launch the app and start onboarding
 
-Open `JamfReports.app`. On first launch you'll see a **Welcome chooser** with four
+Open `Junco.app`. On first launch you'll see a **Welcome chooser** with four
 cards: **Connect with Jamf Account** (recommended for Jamf Cloud), **Connect a Jamf Pro
 server**, **Connect Jamf School**, and **Try the demo first**.
 Choose **Connect with Jamf Account** or **Connect a Jamf Pro server** to start the guided

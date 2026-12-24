@@ -1,0 +1,239 @@
+#!/usr/bin/env zsh
+# Tests for the package's preinstall (scripts/pkg-scripts). Runs its functions against a fake
+# root; codesign is the one tool replaced. macOS only: the script uses BSD `mv` and `ln` flags.
+emulate -L zsh
+setopt no_unset
+
+readonly HERE=${0:A:h}
+source "${HERE}/pkg-scripts/rename-lib.zsh" || exit 1
+
+readonly TEAM=TEAMABCDEF
+failures=0
+root=""
+take_old_name=0
+take_new_name=""
+swap_for_link=0
+take_old_after_rename=0
+
+# A bundle "verifies" when its identifier and team match what the requirement text asks for,
+# the text parses and asks for Apple's chain, and the whole bundle is checked.
+jr_codesign() {
+  (( take_old_name )) && mkdir -p "$old"
+  [[ $take_new_name == folder ]] && mkdir -p "$new"
+  [[ $take_new_name == link ]] && ln -s "$root/elsewhere" "$new"
+  local bundle=${argv[-1]} requirement=${argv[(r)-R=*]}
+  requirement=${requirement#-R=}
+  [[ "$*" == "--verify --deep --strict "* ]] || return 2
+  [[ $requirement == *"anchor apple generic"* ]] || return 2
+  /usr/bin/csreq -r="$requirement" -t > /dev/null || return 2
+  local identifier=$(<"$bundle/identifier") team=$(<"$bundle/team")
+  [[ $requirement == *"identifier \"${identifier}\""* ]] || return 3
+  [[ -n $team && $requirement == *"subject.OU] = \"${team}\""* ]] || return 3
+}
+
+# Stands for the moment between the look at the old app and its move.
+jr_stage() {
+  (( swap_for_link )) && mv "$old" "$root/real.app" && ln -s "$root/real.app" "$old"
+  mktemp -d "$1/junco.XXXXXX"
+}
+
+jr_log() {
+  print -r -- "junco-rename: $*"
+  # Stands for something taking the old name once the app has left it.
+  (( take_old_after_rename )) && [[ $1 == renamed* ]] && mkdir "$old"
+  return 0
+}
+
+make_app() {  # <path> [identifier] [team]
+  mkdir -p "$1/Contents/MacOS"
+  print -r -- "${2-com.tonyyo.jamfreports}" > "$1/identifier"
+  print -rn -- "${3-$TEAM}" > "$1/team"
+  print -r -- app > "$1/Contents/MacOS/JamfReports"
+}
+
+fresh_root() {
+  root=$(mktemp -d "${TMPDIR:-/tmp}/preinstall.XXXXXX") || exit 1
+  mkdir -p "$root/Applications" "$root/bin" "$root/holding"
+  old="$root/Applications/JamfReports.app"
+  new="$root/Applications/Junco.app"
+  link="$root/bin/jamf-reports"
+}
+
+run() {  # [target volume]
+  jr_rename_old "${1:-/}" "$old" "$new" "$link" "$root/holding" "$TEAM" > "$root/log" 2>&1
+}
+
+check() {  # <description> <command...>
+  local name=$1; shift
+  if ! "$@"; then
+    print -r -- "FAIL: ${name}"
+    print -r -- "  log: $(<"$root/log")"
+    (( failures++ ))
+  fi
+}
+
+is_link_to() { [[ -L $1 && $(readlink "$1") == "$2" ]]; }
+is_app() { [[ -d $1 && ! -L $1 && -f $1/Contents/MacOS/JamfReports ]]; }
+absent() { [[ ! -e $1 && ! -L $1 ]]; }
+holding_is_empty() { [[ -z "$(ls -A "$root/holding")" ]]; }
+logged() { grep -q -- "$1" "$root/log"; }
+held_app() {
+  [[ -n "$(find "$root/holding" -path '*/junco.*/app/Contents/MacOS/JamfReports')" ]]
+}
+
+fresh_root
+make_app "$old"
+ln -s "$old/Contents/MacOS/JamfReports" "$link"
+run
+check "the old app is renamed" is_app "$new"
+check "a link is left at the old name" is_link_to "$old" Junco.app
+check "the command link follows the app" is_link_to "$link" "$new/Contents/MacOS/JamfReports"
+check "nothing is left in the holding folder" holding_is_empty
+# A second install of the same package finds a link at the old name.
+run
+check "a second run changes nothing" is_link_to "$old" Junco.app
+check "a second run says why" logged "no app folder"
+
+fresh_root
+make_app "$old"
+run /Volumes/Other
+check "another volume: the app stays" is_app "$old"
+check "another volume: nothing new" absent "$new"
+check "another volume says why" logged "not the startup volume"
+
+fresh_root
+make_app "$root/elsewhere.app"
+ln -s "$root/elsewhere.app" "$old"
+run
+check "a link at the old name stays" is_link_to "$old" "$root/elsewhere.app"
+check "a link at the old name: nothing new" absent "$new"
+
+fresh_root
+make_app "$old"
+make_app "$new"
+print -r -- newer > "$new/marker"
+run
+check "something at the new name: the old app stays" is_app "$old"
+check "something at the new name: it is untouched" test "$(<"$new/marker")" = newer
+check "something at the new name is the reason" logged "something is already at"
+
+fresh_root
+make_app "$old"
+ln -s "$root/nowhere" "$new"
+run
+check "a dangling link at the new name: the old app stays" is_app "$old"
+check "a dangling link at the new name is untouched" is_link_to "$new" "$root/nowhere"
+check "a dangling link at the new name is the reason" logged "something is already at"
+
+refused() {  # <case> <identifier> <team>
+  fresh_root
+  make_app "$old" "$2" "$3"
+  ln -s "$old/Contents/MacOS/JamfReports" "$link"
+  run
+  check "$1: the app is moved back" is_app "$old"
+  check "$1: nothing new" absent "$new"
+  check "$1: the command link is untouched" is_link_to "$link" "$old/Contents/MacOS/JamfReports"
+  check "$1: nothing is left in the holding folder" holding_is_empty
+  check "$1: the log gives codesign's exit" logged "codesign exit 3"
+}
+refused "another identifier" com.example.other "$TEAM"
+refused "no team" com.tonyyo.jamfreports ""
+refused "another team" com.tonyyo.jamfreports OTHERTEAM0
+
+fresh_root
+make_app "$old"
+ln -s /usr/bin/true "$link"
+run
+check "a command link to another program stays" is_link_to "$link" /usr/bin/true
+
+fresh_root
+make_app "$old"
+run
+check "no command link: none is made" absent "$link"
+
+fresh_root
+make_app "$old"
+ln -s "$root/Other.app/Contents/MacOS/JamfReports" "$link"
+run
+check "a command link into another bundle stays" \
+  is_link_to "$link" "$root/Other.app/Contents/MacOS/JamfReports"
+
+# Something takes the old name while the app is held: it is left where it is, never deleted.
+fresh_root
+make_app "$old" com.example.other
+take_old_name=1
+run
+take_old_name=0
+check "an old name taken again: the app is kept in the holding folder" held_app
+check "an old name taken again is logged" logged "left in"
+
+# A link swapped in for the app must not become the new name: the package would then install
+# through it.
+fresh_root
+make_app "$old"
+swap_for_link=1
+run
+swap_for_link=0
+check "a link swapped in: it is moved back" is_link_to "$old" "$root/real.app"
+check "a link swapped in: nothing new" absent "$new"
+check "a link swapped in is logged" logged "not an app folder"
+
+# `mv` moves into a folder that appeared at the new name, and renames over a link unless told
+# not to follow it.
+fresh_root
+make_app "$old"
+ln -s "$old/Contents/MacOS/JamfReports" "$link"
+take_new_name=folder
+run
+take_new_name=""
+check "a folder appearing at the new name: the app is back" is_app "$old"
+check "a folder appearing at the new name: the command link stays" \
+  is_link_to "$link" "$old/Contents/MacOS/JamfReports"
+check "a folder appearing at the new name is logged" logged "appeared at"
+
+fresh_root
+make_app "$old"
+mkdir "$root/elsewhere"
+take_new_name=link
+run
+take_new_name=""
+check "a link appearing at the new name: the app is back" is_app "$old"
+check "a link appearing at the new name is not followed" absent "$root/elsewhere/app"
+check "a link appearing at the new name is logged" logged "could not rename"
+
+fresh_root
+make_app "$old"
+take_old_after_rename=1
+run
+take_old_after_rename=0
+check "an old name taken after the rename: the app is renamed" is_app "$new"
+check "an old name taken after the rename: no link is put inside it" absent "$old/Junco.app"
+check "an old name taken after the rename is logged" logged "no link left"
+
+fresh_root
+run
+check "nothing installed: nothing appears" absent "$new"
+
+# The script itself, beside a library that only prints what it is given: the target volume
+# is Installer's third argument, and the paths are the ones the app knows.
+fresh_root
+cp "${HERE}/pkg-scripts/preinstall" "$root/preinstall"
+print -r -- 'jr_rename_old() { print -rl -- "$@" }' > "$root/rename-lib.zsh"
+zsh -f "$root/preinstall" pkg /Applications /Volumes/Other > "$root/log" 2>&1
+check "the script exits 0" test $? -eq 0
+expected=(/Volumes/Other /Applications/JamfReports.app /Applications/Junco.app
+  /usr/local/bin/jamf-reports /private/var/root @TEAM_ID@)
+check "the script passes the volume and the paths" test "$(<"$root/log")" = "$(print -rl -- "${expected[@]}")"
+
+# A script that failed would mark the whole install failed.
+fresh_root
+cp "${HERE}/pkg-scripts/preinstall" "$root/preinstall"
+zsh -f "$root/preinstall" pkg /Applications / > "$root/log" 2>&1
+check "a missing library: the script exits 0" test $? -eq 0
+check "a missing library is logged" logged "library missing"
+
+if (( failures )); then
+  print -r -- "test-preinstall: ${failures} failed"
+  exit 1
+fi
+print -r -- "test-preinstall: ok"

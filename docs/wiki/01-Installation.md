@@ -18,7 +18,7 @@ it the app can only show demo mode, or build reports from snapshots already in a
 
 The macOS app is the recommended way to use this project.
 
-**Download a build.** Get the latest `JamfReports-<version>.pkg` or `.dmg` from the
+**Download a build.** Get the latest `Junco-<version>.pkg` or `.dmg` from the
 [Releases page](https://github.com/tonyyo11/jamf-reports-community/releases). Release
 builds are signed with a Developer ID and notarized by Apple: the `.pkg` installs to
 `/Applications` and suits deployment through Jamf Pro, and the `.dmg` is for dragging the app in
@@ -40,7 +40,7 @@ new beta over the old one by hand.
 
 ```bash
 cd app
-./build-app.sh release      # → app/build/JamfReports.app
+./build-app.sh release      # → app/build/Junco.app
 ```
 
 Full build instructions — including Developer ID signing

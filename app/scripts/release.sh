@@ -35,7 +35,7 @@ export DEVELOPER_ID_APP NOTARY_KEYCHAIN_PROFILE RELEASE_VERSION
 export NOTARY_PROFILE="${NOTARY_KEYCHAIN_PROFILE}"
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "JamfReports Release Pipeline"
+echo "Junco Release Pipeline"
 echo "Version: ${RELEASE_VERSION} ($(jr_release_channel "${RELEASE_FLAG}"))"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo
@@ -92,7 +92,7 @@ echo "✓ DMG packaged"
 echo
 
 # Summary
-APP_PATH="$(pwd)/build/JamfReports.app"
+APP_PATH="$(pwd)/build/Junco.app"
 # package-dmg.sh named the DMG from the channel step 1 stamped.
 DMG_PATH="$(jr_artifact_path "$(pwd)/build" "${RELEASE_VERSION}" "$(jr_build_number)" \
   "$(jr_release_channel "${RELEASE_FLAG}")" dmg)"

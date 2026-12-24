@@ -28,7 +28,7 @@ reached the same way, through its own jamf-cli command family.
 
 ```
 +--------+      +-------------------+      +------------+      +-----------+
-|  You   | ---> |  JamfReports.app  | ---> |  jamf-cli  | ---> | Jamf Pro  |
+|  You   | ---> |     Junco.app     | ---> |  jamf-cli  | ---> | Jamf Pro  |
 +--------+      +-------------------+      +------------+      +-----------+
                        |   |   ^                  |
                        |   |   |                  v

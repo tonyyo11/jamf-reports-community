@@ -1582,6 +1582,7 @@ func runIncludedCLI(_ arguments: [String]) async {
     // or register the background item, so a subcommand does both. Both steps are idempotent.
     // `verify`, help, `--version` and a mistyped word are read-only: they register nothing.
     if JamfReportsCLI.registersBackgroundItem(arguments.first) {
+        RenameUpgrade.finishAtLaunch()
         JamfReportsCLI.bootstrapTicker()
     }
     // `main`'s own body, with the error printed through `CLIRun.end`: ArgumentParser would print
@@ -1660,6 +1661,7 @@ package func runJamfReports() async {
     } else {
         // No arguments, or a launch argument starting with `-` (double-click) → the GUI.
         Localization.useAppLanguage()
+        RenameUpgrade.finishAtLaunch()
         JamfReportsApp.main()
     }
 }

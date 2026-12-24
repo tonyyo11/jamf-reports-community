@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Build a runnable JamfReports.app bundle from the SwiftPM executable target.
+# Build a runnable Junco.app bundle from the SwiftPM executable target.
 # Usage: ./build-app.sh [debug|release]   (default: release)
 
 set -euo pipefail
@@ -86,7 +86,7 @@ if [[ ! -x "$BIN" ]]; then
   exit 1
 fi
 
-APP_OUT="build/JamfReports.app"
+APP_OUT="build/Junco.app"
 echo "→ packaging $APP_OUT"
 rm -rf "$APP_OUT"
 mkdir -p "$APP_OUT/Contents/MacOS"
@@ -330,7 +330,7 @@ fi
 if [[ "$CONFIG" == "release" \
       && "$SIGNING_IDENTITY" != "-" \
       && -z "${SKIP_NOTARIZE:-}" ]]; then
-  ZIP_OUT="build/JamfReports-notarize.zip"
+  ZIP_OUT="build/Junco-notarize.zip"
   echo "→ packing for notarization: $ZIP_OUT"
   rm -f "$ZIP_OUT"
   /usr/bin/ditto -c -k --keepParent "$APP_OUT" "$ZIP_OUT"
