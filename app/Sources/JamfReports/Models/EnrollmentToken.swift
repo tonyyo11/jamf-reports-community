@@ -44,6 +44,8 @@ struct EnrollmentTokenSnapshot: Sendable, Equatable {
     let isDetected: Bool
     /// True when a snapshot file exists but could not be read or decoded.
     let readFailed: Bool
+    /// The date of the file the tokens were read from; nil when none was read or it has none.
+    var asOf: Date? = nil
 
     static let empty = EnrollmentTokenSnapshot(tokens: [], isDetected: false, readFailed: false)
     static let unreadable = EnrollmentTokenSnapshot(tokens: [], isDetected: false, readFailed: true)
@@ -85,6 +87,8 @@ struct EnrollmentTokenSnapshot: Sendable, Equatable {
         let tokens = rows.map {
             EnrollmentToken(row: $0, warningDays: warningDays, now: now, calendar: calendar)
         }
-        return EnrollmentTokenSnapshot(tokens: tokens, isDetected: true, readFailed: false)
+        return EnrollmentTokenSnapshot(
+            tokens: tokens, isDetected: true, readFailed: false,
+            asOf: FileManager.snapshotDate(of: url, now: now).map { min($0, now) })
     }
 }

@@ -1,0 +1,116 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// A date stands beside the values of the file it names: each site picks once. Another Mac's or a
+/// sync service's newer file arriving after the read neither replaces the rows nor dates them.
+@MainActor
+final class PickOnceTests: XCTestCase {
+
+    private nonisolated(unsafe) var dataDir: URL!
+
+    override func setUpWithError() throws {
+        dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PickOnce_\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: dataDir) }
+
+    /// `flat` puts the file beside the kind folder, the layout the folder-only readers skip.
+    @discardableResult
+    private func put(_ json: String, kind: String, stamp: String, flat: Bool = false) throws -> URL {
+        let folder = flat ? dataDir! : dataDir.appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("\(kind)_\(stamp).json")
+        try Data(json.utf8).write(to: url)
+        return url
+    }
+
+    private func dashboard(_ workbook: Workbook = Workbook()) -> CoreDashboard {
+        CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+    }
+
+    // MARK: - Workbook
+
+    func testProtectAgentsAreJudgedByTheTimeOfTheFileTheirRowsCameFrom() throws {
+        // Six hours before the older file: not over a day at its time, years over at the newer's.
+        try put(#"[{"connectionStatus":"Disconnected","#
+                    + #""lastDisconnection":"2019-12-31T18:00:00Z"}]"#,
+                kind: "protect-computers", stamp: "20200101T000000")
+        let dash = dashboard()
+        _ = try dash.loadLatestJSON(names: ["protect-computers"])
+        try put("[]", kind: "protect-computers", stamp: "20260305T060000")
+        let health = try XCTUnwrap(dash.protectAgentHealth()).health
+        XCTAssertEqual(health.disconnected.share, .init(met: 0, of: 1))
+    }
+
+    func testDDMScannedTimeIsOfTheFileItsRowsCameFrom() throws {
+        try assertScanned(
+            kind: "ddm-device-status", sheet: "DDM Device Status",
+            json: #"[{"deviceId":"1","name":"Mac-1","declarations":[],"softwareUpdate":{}}]"#,
+            write: { try $0.writeDDMDeviceStatus() })
+    }
+
+    func testMDMScannedTimeIsOfTheFileItsRowsCameFrom() throws {
+        try assertScanned(
+            kind: "mdm-command-health", sheet: "MDM Command Health",
+            json: #"[{"deviceId":"1","name":"Mac-1","failedCommands":[]}]"#,
+            write: { try $0.writeMDMCommandHealth() })
+    }
+
+    private func assertScanned(
+        kind: String, sheet: String, json: String, write: (CoreDashboard) throws -> Void,
+        file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        let older = try put(json, kind: kind, stamp: "20200101T000000")
+        let workbook = Workbook()
+        let dash = dashboard(workbook)
+        _ = try dash.loadLatestJSON(names: [kind])
+        try put("[]", kind: kind, stamp: "20260305T060000")
+        try write(dash)
+        let expected = ISO8601Time.string(
+            try XCTUnwrap(CloudStorage.snapshotTimestamp(of: older)))
+        let texts = (workbook.sheet(named: sheet)?.dedupedCells ?? []).compactMap {
+            if case let .string(text) = $0.value { return text } else { return nil }
+        }
+        XCTAssertTrue(texts.contains(expected), "\(sheet): \(texts)", file: file, line: line)
+    }
+
+    // MARK: - Daily summary
+
+    private func figures(maxCacheAgeHours: Int = 0, day: String) throws
+        -> ServerHealthSummaryFigures? {
+        ReportEngine.serverHealthSummaryFigures(
+            dataDir: dataDir, landed: [], maxCacheAgeHours: maxCacheAgeHours,
+            now: try XCTUnwrap(ISO8601Time.parse("\(day)T12:00:00Z")))
+    }
+
+    func testServerCredentialAsOfIsTheDayOfTheFileItsValueCameFrom() throws {
+        let kinds = [
+            (ServerHealth.caKind, #"{"notAfter":"2030-01-01T00:00:00Z"}"#),
+            (ServerHealth.ssoKind, #"{"expiration":"2030-01-01T00:00:00Z"}"#),
+            (ServerHealth.vppKind,
+             #"[{"id":"1","tokenExpiration":"2030-01-01T00:00:00Z"}]"#),
+        ]
+        for (kind, json) in kinds {
+            try put(json, kind: kind, stamp: "20260801T120000")
+            try put(json, kind: kind, stamp: "20260820T120000", flat: true)
+        }
+        let expiries = try XCTUnwrap(figures(day: "2026-08-25")?.expiries)
+        for key in ["ca", "sso", "vpp:1"] {
+            XCTAssertEqual(expiries[key]?.asOf, "2026-08-01", key)
+        }
+        // The age limit is judged on the file read: the newer one does not keep it current.
+        XCTAssertNil(try figures(maxCacheAgeHours: 48, day: "2026-08-21")?.expiries)
+    }
+
+    func testADEExpiryAsOfIsTheDayOfTheFileItsValueCameFrom() throws {
+        let kind = "device-enrollment-instances"
+        let json = #"[{"id":"1","tokenExpirationDate":"2030-01-01"}]"#
+        try put(json, kind: kind, stamp: "20260801T120000")
+        try put(json, kind: kind, stamp: "20260820T120000", flat: true)
+        XCTAssertEqual(try figures(day: "2026-08-25")?.expiries?["ade:1"]?.asOf, "2026-08-01")
+        XCTAssertNil(try figures(maxCacheAgeHours: 48, day: "2026-08-21")?.expiries)
+    }
+}
