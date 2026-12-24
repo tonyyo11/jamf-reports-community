@@ -134,6 +134,9 @@ jr_finish_earlier() {
   for stage in "$holding"/junco.*(N/); do
     stage=$stage/gone
     [[ -d $stage && ! -L $stage ]] || continue
+    # `mktemp -d` makes these closed and owned by whoever runs this; anything else is left.
+    [[ $(/usr/bin/stat -f '%Lp %u' "${stage:h}") == "700 $EUID" ]] \
+      || { jr_log "${stage:h} is not a folder this script made, left"; continue; }
     if /bin/rm -rfx "$stage"; then
       jr_log "removed an old app left in ${stage:h}"
       [[ ! -e $old && ! -L $old ]] || /bin/rmdir "${stage:h}" 2>/dev/null

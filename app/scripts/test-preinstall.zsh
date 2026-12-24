@@ -361,6 +361,7 @@ cut_short() {
   fresh_root
   make_app "$new"
   mkdir -p "$root/holding/junco.left/gone/Contents"
+  chmod 700 "$root/holding/junco.left"  # as `mktemp -d` leaves it
   ln -s "$old/Contents/MacOS/JamfReports" "$link"
 }
 cut_short
@@ -375,6 +376,27 @@ ln -s Junco.app "$old"
 run
 check "a delete cut short after the links is finished" holding_is_empty
 check "a delete cut short after the links: the link stays" is_link_to "$old" Junco.app
+
+# The retry finds its target under the holding folder only, and only in one made as above.
+cut_short
+chmod 755 "$root/holding/junco.left"
+run
+check "a holding folder open to others is not deleted from" test -d "$root/holding/junco.left/gone"
+check "it is logged as not the script's" logged "is not a folder this script made"
+
+cut_short
+mkdir "$root/outside"; print -r -- keep > "$root/outside/marker"
+rm -r "$root/holding/junco.left/gone"
+ln -s "$root/outside" "$root/holding/junco.left/gone"
+run
+check "a link in the holding folder is not deleted through" test -f "$root/outside/marker"
+
+cut_short
+rm -r "$root/holding/junco.left"
+mkdir -p "$root/outside/gone"
+ln -s "$root/outside" "$root/holding/junco.left"
+run
+check "a linked holding folder is not deleted from" test -d "$root/outside/gone"
 
 fresh_root
 make_app "$old"
