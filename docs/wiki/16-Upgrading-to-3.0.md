@@ -458,12 +458,14 @@ and any proxy before you change a secret.
 
 **Names that could not be hidden.** The app hides names, such as those of your other
 workspaces, in text that is made to be shared. It now tells you when something that lists such
-names cannot be read, and in some places leaves the text out. More than 200 workspaces counts as
-a list that cannot be read in full.
+names cannot be read, or when there are more than 200 workspaces, and in some places leaves the
+text out. With more than 200 workspaces the app gives that as the reason, also when a list could
+not be read as well.
 
 - In **Needs attention** items and in **Explain this run**, you see "Not shown: something that
-  lists names to hide could not be read." in place of the text. Items in the app's own fixed words
-  still read in full.
+  lists names to hide could not be read." in place of the text, or, with more than 200 workspaces,
+  "Not shown: more than 200 workspaces, too many to hide every name." Items in the app's own
+  fixed words still read in full. A stored item keeps the sentence it was written with.
 - When a list of a workspace's logins cannot be read, each line of a run's log in Run History
   reads that sentence after its marker. The run's result does not change.
 - With `notify.detail: full`, the failure card and the "No recent backup" card say "Not sent" in

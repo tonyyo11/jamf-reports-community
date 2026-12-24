@@ -89,8 +89,9 @@ jamf-reports check --profile prod --json > check.json || echo "config needs atte
 The document carries `profile`, `passed`, a `counts` object
 (`pass`, `suggest`, `warn`, `fail`), and a `findings` array whose entries have
 `id`, `severity`, `title`, `detail`, and the same `fix` text a human sees.
-When something that lists names to hide (a workspaces folder or a file) could not be read,
-the document also carries `notes`, saying that some names may not be hidden; the text output of `check`,
+When something that lists names to hide (a workspaces folder or a file) could not be read, or
+there are more than 200 workspaces, the document also carries `notes`, saying why some names
+may not be hidden; the text output of `check`,
 `school-check` and `treat-as-shared` prints the same as a `[warn]` line.
 A Mac user name, a host or an address that the app knows to hide is hidden in that text, as in
 the text output: the Jamf hosts and logins it holds, the other workspaces' names and the shapes of
