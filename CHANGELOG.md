@@ -1039,7 +1039,7 @@ versions in this repository map to git tags.
 - A report run no longer reports, in its log or as a Needs attention item, a file that a screen read while it ran.
 - Config Doctor no longer says that a custom EA has no collected values, or drops the baseline checks, when the newest extension-attribute results file could not be read; one row says so, and "EA coverage stable" is not shown beside it.
 - The HTML report's Trends heading no longer calls an older day the latest when the newest daily summary could not be read.
-- A warning read back from a workspace's status file no longer repeats a web address or a path stored in it as a data source name.
+- A warning read back from a workspace's status file no longer repeats a web link or a path stored in it as a data source name.
 
 ## [2.12.0] - 2026-11-23
 

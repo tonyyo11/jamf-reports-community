@@ -3587,7 +3587,7 @@ struct ReportEngine: Sendable {
     }
 
     /// What this app could have named a refused file with, at most 100 of them: a file or folder
-    /// name as `displayText` leaves it. An address or a path a status file carries is not one.
+    /// name as `displayText` leaves it. A link or a path a status file carries is not one.
     private static func kindNames(_ names: [String]) -> [String] {
         Array(names.lazy.filter { name in
             !name.isEmpty && !name.contains("/") && !name.contains(":")
