@@ -286,7 +286,8 @@ final class KeyboardNavigationTests: XCTestCase {
                 .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("Sources/JamfReports/App/ContentView.swift"),
             encoding: .utf8)
-        let wired = #"onChange\(of: workspace\.profile\)[^}]*configDoctorHold\.requested\(settling:"#
+        // Settling, not only dropping the hold: nothing else moves the tab off Audit then.
+        let wired = #"onChange\(of: workspace\.profile\)[^}]*settleOnVisibleTab\(\)"#
         XCTAssertNotNil(content.range(of: wired, options: .regularExpression))
     }
 

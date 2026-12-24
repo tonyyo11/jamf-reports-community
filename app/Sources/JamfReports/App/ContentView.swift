@@ -220,10 +220,9 @@ struct ContentView: View {
             // Switching to a Jamf School workspace removes the Jamf Pro tabs, and disconnecting
             // Protect there removes the Protect tab; do not leave the detail pane on one.
             .onChange(of: workspace.environmentProducts) { _, _ in settleOnVisibleTab() }
-            // Two workspaces can have the same products, and then nothing settles the switch.
-            .onChange(of: workspace.profile) { _, profile in
-                _ = configDoctorHold.requested(settling: profile)
-            }
+            // Two workspaces can have the same products, and then nothing else settles the switch:
+            // Audit, kept for one, stayed selected in the other.
+            .onChange(of: workspace.profile) { _, _ in settleOnVisibleTab() }
             // A managed `hiddenTabs` can change under the open window; Settings, where a person
             // edits it, is a core tab and never hides itself.
             .onChange(of: hiddenTabsRaw) { _, _ in settleOnVisibleTab() }
