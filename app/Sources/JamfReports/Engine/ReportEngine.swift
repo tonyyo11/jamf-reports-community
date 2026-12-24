@@ -602,10 +602,17 @@ struct ReportEngine: Sendable {
                ).map({ var summary = $0; summary.attach(changes, under: config); return summary }),
                let existing = try? SummaryJSONParser.decode(existingData),
                Self.freshSummaryIsBetter(existing: existing, fresh: built) {
-                var fresh = built.filling(
-                    from: existing,
-                    keepingOlderScore: built.securityScoreBasis != existing.securityScoreBasis
-                        && Self.scoreLostASource())
+                let unmeasured = Self.unmeasuredScoreFactors(
+                    day: existing.securityScoreBasis, run: built.securityScoreBasis,
+                    listed: config.resolvedScoreFactors)
+                var fresh = built.filling(from: existing, keepingOlderScore: !unmeasured.isEmpty)
+                if !unmeasured.isEmpty, fresh.securityScoreBasis == existing.securityScoreBasis {
+                    let kept = "[warn] this run could not measure "
+                        + "\(unmeasured.joined(separator: ", ")) for the security score; the "
+                        + "day's earlier score is kept"
+                    AppLogger.collect.warning("\(kept, privacy: .private)")
+                    onLine?(.init(timestamp: Date(), level: .warn, text: kept))
+                }
                 fresh.collectionSources = Self.mergedSources(
                     existing: existing.collectionSources, fresh: built.collectionSources)
                 let upgradeMsg = "[info] summary_\(today).json rebuilt with fresher data"
@@ -732,14 +739,17 @@ struct ReportEngine: Sendable {
         return false
     }
 
-    /// A source the score reads was cut off or refused in this run, so a score that changed
-    /// its factors is short of one and is not the day's.
-    private static func scoreLostASource() -> Bool {
-        let kinds = [
-            "computers", "device-compliance", "ea-results", "patch-status", "security", "sofa",
-        ]
-        return BoundedFile.refusalSentence(forAnyOf: kinds) != nil
-            || kinds.contains { BoundedFile.partialSentence(kind: $0) != nil }
+    /// The factors the config still lists that the day's score counted and this run's does not,
+    /// by basis id. A score without them is short of the day's, whatever kept it from them.
+    private static func unmeasuredScoreFactors(
+        day: String?, run: String?, listed: [SecurityScoreFactor]
+    ) -> [String] {
+        func ids(_ basis: String?) -> Set<String> {
+            Set(SecurityScoreFactor.withoutDefinitionMarks(basis ?? "")
+                .split(separator: ",").map { String($0.prefix { $0 != "=" }) })
+        }
+        return ids(day).subtracting(ids(run))
+            .intersection(ids(SecurityScoreFactor.basis(listed))).sorted()
     }
 
     /// P9 fields: true when `fresh` measures one `existing` lacks (upgrade only).

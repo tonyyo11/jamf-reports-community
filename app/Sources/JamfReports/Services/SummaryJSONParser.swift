@@ -475,7 +475,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
     /// (`RecordedFleetScope.sameDevicesLeftOut`, which compares counts, not which devices):
     /// finalize may withhold a new match, and the share it keeps was counted over as many
     /// left-out devices as the marker beside it names.
-    /// `keepingOlderScore`: this run's score is short of a source, so `older`'s stands.
+    /// `keepingOlderScore`: this run could not measure a factor `older`'s score counted.
     func filling(
         from older: DailySummary, keepingOlderScore: Bool = false
     ) -> DailySummary {

@@ -1035,6 +1035,7 @@ versions in this repository map to git tags.
 - VoiceOver now reads the results and failures that appear on a screen, such as a saved or tested connection, a generated or exported report, a setup or sign-in error, and data that could not be read. The Backups label field has a clearer edge, the automation time field has a spoken name, and the reminder that a server address must use https:// is translated.
 - A notice at the bottom of the window no longer stays over another workspace's screens after you switch workspaces or turn demo mode on. A warning or error waiting to be dismissed is no longer replaced by a success message, which is still read out; a message saying why a click did nothing covers it and gives it back. The notice that some names may not be hidden is shown as a warning, not an error. The notice's close button is also easier to hit.
 - A later run on the same day no longer replaces that day's Security Score with one worked out without a source it could not read whole.
+- A later run on the same day no longer replaces that day's Security Score with one that leaves out a factor it could not measure.
 - A report run no longer reports, in its log or as a Needs attention item, a file that a screen read while it ran.
 - Config Doctor no longer says that a custom EA has no collected values, or drops the baseline checks, when the newest extension-attribute results file could not be read; one row says so.
 - The HTML report's Trends heading no longer calls an older day the latest when the newest daily summary could not be read.
