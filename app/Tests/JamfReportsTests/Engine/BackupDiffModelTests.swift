@@ -884,6 +884,28 @@ extension BackupDiffModelTests {
         }
     }
 
+    /// An answer that is not JSON goes through the rules for logs afterwards. They find a value on
+    /// the line after its name, and what is hidden on the first line takes no name from them. Nor
+    /// does a mark stand where one of them counts on the word another has written.
+    func testTextThatIsNotJSONKeepsHiddenWhatTheRulesForLogsHide() {
+        for text in [
+            "mysql --password x; echo password:\nhunter2", "curl -u a:b # password:\nhunter2",
+            "Authorization: Basic\nhunter2hunter2hunter2", "x --password =\nhunter2",
+            "Authorization: api_key\n=hunter2hunter2",
+            "mysql --password x; echo token:\nhunter2hunter2",
+            "mysql --password x --notify\nhttps://h.example.com/hunter2",
+            "mysql --password x\nBearer abcdefghijklmnopqrst hunter2hunter2hunter2",
+            "Bearer hunter2Pw=abcdefghijklmnopqrst",
+            // One part hidden for these rules takes a name from the next of them.
+            "x --password =client_id</pw>access_token \n=--notify client_secret{hunter2hunter2",
+            "curl -u a:b password:\ntoken:\npassword:\ntoken:\npassword:\nhunter2hunter2",
+        ] {
+            let copied = BackupDiffModel.redactedRawText("Error\n\(text)\nend", profile: nil)
+            XCTAssertFalse(copied.contains("hunter2"), copied)
+            XCTAssertTrue(copied.hasPrefix("Error\n") && copied.hasSuffix("\nend"), copied)
+        }
+    }
+
     /// However long a name is, its last word says that a password follows.
     func testALongNameIsReadToItsEnd() throws {
         for count in [99, 100, 101, 201, 1000] {
@@ -923,8 +945,7 @@ extension BackupDiffModelTests {
         }
     }
 
-    /// The regular expression engine gives up on a run of a few hundred thousand characters, and
-    /// a rule that met one left everything after it readable.
+    /// A long run does not change what is hidden after it.
     func testALongRunDoesNotEndTheMaskingOfWhatFollows() throws {
         for (unit, line) in [
             (",", "password: hunter2"), ("a", "if x; then export PASSWORD=hunter2"),
@@ -938,7 +959,7 @@ extension BackupDiffModelTests {
         }
     }
 
-    /// A regular expression over a whole key gave up on a long one, which stayed readable.
+    /// A key is found by its lines, however many there are.
     func testAPrivateKeyOfAnyLengthIsHidden() throws {
         let body = String(repeating: "hunter2A", count: 1 << 17)
         for text in [

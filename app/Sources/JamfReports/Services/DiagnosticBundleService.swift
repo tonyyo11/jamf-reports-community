@@ -757,7 +757,7 @@ final class DiagnosticRedactor {
         return mutable as String
     }
 
-    private static func buildSecretPatterns() -> [(NSRegularExpression, String)] {
+    static func buildSecretPatterns() -> [(NSRegularExpression, String)] {
         var patterns: [(NSRegularExpression, String)] = []
         func add(_ pattern: String, _ template: String, ci: Bool = true) {
             patterns.append((mustCompile(pattern, ci ? [.caseInsensitive] : []), template))
