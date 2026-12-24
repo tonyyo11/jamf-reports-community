@@ -61,7 +61,7 @@ enum RenameUpgrade {
     /// item failing to start. With a second copy installed, `register()` does move the record to
     /// the copy that calls it (`applyAutomationPolicy`, `bootstrapTickerHeadless`).
     /// The stored path is per account, so a second person on the Mac is handled when they open
-    /// the app, after the link is gone too.
+    /// the app. Until then the link stays for them where `otherAccountsMayUseTheApp` sees them.
     static func moveTickerRecord(
         running: URL, launchedFrom: String, oldApp: URL = oldApp, homes: URL = homesFolder,
         registrar: any TickerRegistrar = SMAppServiceRegistrar(),
