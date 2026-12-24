@@ -122,6 +122,26 @@ final class FleetDeviceStoreTests: XCTestCase {
                                    warnings: facts.readWarnings).unreadable, lines)
     }
 
+    /// The unreadable line shows one reason, the computers list's or else the compliance
+    /// list's: every other refused file keeps its own line.
+    func testEachUnreadInventoryFileKeepsItsReason() {
+        let source = FleetDeviceStore.Source(
+            workspace: "t", demoMode: false, school: false, protect: false)
+        var facts = FleetDeviceStore.Facts(source: source, stamps: [:])
+        let reasons = ["computers": "Could not parse computers.json",
+                       "device-compliance": "Could not parse compliance.json",
+                       "patch-device-failures": "Could not parse failures.json"]
+        var inventory = DeviceInventorySnapshot(
+            devices: [], patchTitles: [], sourceFiles: [], warnings: reasons.values.sorted(),
+            generatedDate: nil, isDemo: false)
+        inventory.unreadable = reasons
+        FleetDeviceStore.jamfProFacts(
+            into: &facts, inventory: inventory, patchCollected: true, mobile: .empty, sites: [:],
+            protect: .empty)
+        XCTAssertEqual(facts.readWarnings,
+                       ["Could not parse compliance.json", "Could not parse failures.json"])
+    }
+
     /// The names file is read for the sites, the one name the Mac section needs, so an unreadable
     /// one is said once: by the load that reads it when there are no computers, and by the
     /// inventory's own load, not again, when there are.

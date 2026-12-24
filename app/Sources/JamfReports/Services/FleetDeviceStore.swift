@@ -535,9 +535,10 @@ final class FleetDeviceStore {
         if let why = inventory.computersUnreadable ?? macs["device-compliance"] {
             facts.unreadable[.jamfProComputer] = why
         }
-        // The refusal is also the inventory's last warning; the unreadable line already says it.
-        let refusals = Set(macs.values)
-        facts.readWarnings = inventory.warnings.filter { !refusals.contains($0) }
+        // A refusal is also one of the inventory's warnings: the one the unreadable line shows
+        // is dropped here, every other file's stays.
+        let shown = facts.unreadable[.jamfProComputer]
+        facts.readWarnings = inventory.warnings.filter { $0 != shown }
         if let why = inventory.unreadable["patch-device-failures"] {
             facts.notCollected[.patchFailures] = .unreadable(why)
         }
