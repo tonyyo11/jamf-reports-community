@@ -217,18 +217,102 @@ final class DiagnosticRedactor {
             .anchorsMatchLines)
     }()
 
-    /// Also run before any pass that hides names, which could rewrite the marker.
-    static func cutSystemSentences(_ text: String) -> String {
-        systemSentence.stringByReplacingMatches(
-            in: text, range: NSRange(location: 0, length: (text as NSString).length),
-            withTemplate: "$1$2")
+    /// The quoted names of the folder warnings, whose closing words a cut can take. The app's
+    /// closers are read to the last one; macOS quotes in its sentences too, so a curly quote is
+    /// read to the first.
+    private static let quotedNames: [NSRegularExpression] = [
+        #"(?:output_dir|archive_dir) "([^\n]*)" is not used"#,
+        #"Path '([^\n]*)' escapes workspace root"#,
+        #"in the folder “([^\n]*?)”"#,
+        #"could not be written in the folder “([^\n]*?)”: "#,
+        #"The folder “([^\n]*?)” doesn’t exist"#,
+        #"[Tt]he file “([^\n“]*?)”(?: couldn’t be saved)? in the folder"#,
+        #"“([^\n“]*?)” could not be written in the folder"#,
+    ].map { mustCompile($0) }
+
+    /// The system-sentence cut, run before any pass that hides names, which could rewrite the
+    /// marker. Where it would split a chosen name or folder, the text ends there instead.
+    /// `names` are further names the caller knows are in the text.
+    func cutSystemSentences(_ text: String, names: [String] = []) -> String {
+        let full = NSRange(location: 0, length: (text as NSString).length)
+        let cuts = Self.systemSentence.matches(in: text, range: full)
+        guard !cuts.isEmpty else { return text }
+        func ranges(_ expression: NSRegularExpression, group: Int = 0) -> [NSRange] {
+            expression.matches(in: text, range: full).map { $0.range(at: group) }
+        }
+        var expressions = loginRules.flatMap(\.expressions)
+        expressions += [workspaceNameRegex, Self.boundedLiteralRegex(names, minLength: 2)]
+            .compactMap { $0 }
+        for category in Self.seededCategories where piiEnabled(category) {
+            expressions += seededRegexes[category] ?? []
+        }
+        var chosen = expressions.flatMap { ranges($0) }
+        // These find a name by the words around it, which a cut would take.
+        chosen += Self.quotedNames.flatMap { ranges($0, group: 1) }
+        chosen += ranges(Self.planProfileRE, group: 2) + ranges(Self.planPlatformRE, group: 2)
+        // A synced folder's name runs on through capitalised and bracketed words, the marker
+        // among them, so it counts only when a cut ends inside it.
+        let ends = cuts.map { NSMaxRange($0.range) }
+        chosen += ranges(syncFolderRE, group: 3).filter { name in
+            ends.contains { name.location < $0 && $0 < NSMaxRange(name) }
+        }
+        return Self.replacing(cuts, in: text, splitting: chosen)
+    }
+
+    /// Replaces each sentence. Where that would split one of `chosen`, the text ends at that
+    /// line, with its level, the marker and the codes: what follows may be the rest of the name,
+    /// or a value a later rule finds only by what stood on the line.
+    private static func replacing(
+        _ cuts: [NSTextCheckingResult], in text: String, splitting chosen: [NSRange]
+    ) -> String {
+        let string = text as NSString
+        func kept(_ cut: NSTextCheckingResult) -> String {
+            systemSentence.replacementString(for: cut, in: text, offset: 0, template: "$1$2")
+        }
+        var sentences = IndexSet()
+        for range in cuts.compactMap({ Range($0.range) }) { sentences.insert(integersIn: range) }
+        let split = chosen.compactMap { Range($0) }.filter {
+            sentences.intersects(integersIn: $0) && !sentences.contains(integersIn: $0)
+        }.map(\.lowerBound).min()
+        // Lines are the log's own, ended by "\n": a sentence can hold other kinds of break.
+        func lineStart(_ from: Int) -> Int {
+            let before = string.range(
+                of: "\n", options: [.backwards, .literal],
+                range: NSRange(location: 0, length: from))
+            return before.location == NSNotFound ? 0 : NSMaxRange(before)
+        }
+        var start = split.map(lineStart) ?? string.length
+        // A name that runs over a line break into the dropped text takes its own line too.
+        while let from = chosen.compactMap({ Range($0) })
+            .filter({ $0.lowerBound < start && $0.upperBound > start }).map(\.lowerBound).min() {
+            start = lineStart(from)
+        }
+        let out = NSMutableString(string: text)
+        // The line's first cut runs to its last codes.
+        if let first = cuts.first(where: { $0.range.location >= start }) {
+            let line = NSRange(location: start, length: string.length - start)
+            let level = string.range(
+                of: "^\\[(?:\(leadingMarkers))\\] ", options: .regularExpression, range: line)
+            let lead = level.location == NSNotFound ? "" : string.substring(with: level)
+            let after = NSMaxRange(first.range)
+            let next = string.range(
+                of: "\n", options: .literal,
+                range: NSRange(location: after, length: string.length - after))
+            var rest = next.location == NSNotFound ? "" : string.substring(from: next.location)
+            if !rest.allSatisfy(\.isNewline) { rest = "\nREDACTED_REST" }
+            out.replaceCharacters(in: line, with: lead + kept(first) + rest)
+        }
+        for cut in cuts.reversed() where cut.range.location < start {
+            out.replaceCharacters(in: cut.range, with: kept(cut))
+        }
+        return out as String
     }
 
     /// Redact free text: credential patterns (always), then the seeded scope IDs,
     /// then enabled PII regexes, then any literals seeded from `jamf-cli-data/`.
     func redactText(_ text: String) -> String {
         // First, so no other pattern breaks the marker or runs on into the sentence.
-        var out = Self.cutSystemSentences(text)
+        var out = cutSystemSentences(text)
         for (re, template) in secretPatterns {
             out = re.stringByReplacingMatches(
                 in: out, range: NSRange(location: 0, length: (out as NSString).length),

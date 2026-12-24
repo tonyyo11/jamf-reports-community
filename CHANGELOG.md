@@ -392,6 +392,7 @@ versions in this repository map to git tags.
 - The Backups screen no longer says that scheduled backups stop while nobody has chosen whether Jamf Pro may be backed up to shared storage. After the first three they go on without their Jamf Pro part and read as Partial.
 - A backup schedule for all workspaces that leaves a workspace out no longer counts as a sign that this workspace relied on scheduled backups. Its Jamf Pro part is held back from shared storage at once, until someone chooses, instead of after three more backups from the command line or a schedule of its own.
 - When the second try of a failed backup cannot be saved, it no longer runs after Run History said that it would not.
+- Shared logs and diagnostic bundles hide a folder or device name in more cases, and write `REDACTED_REST` where they leave the rest of a log out.
 - Needs attention items kept in a workspace are read more carefully. A list dated far ahead, from a Mac whose clock is wrong, is shown and then saved with the right date, so it cannot replace newer items later. A message is cleaned and cut when it is read as well as when it is written.
 - An item you dismissed in Needs attention, about a workspace nothing can run for, is listed again when what it is about changes or comes back.
 - A backup schedule whose time the app cannot read never runs, and nothing said that backups had stopped. Needs attention now lists it and the `notify:` webhook gets one card, both saying that the schedule has to be deleted and added again.
