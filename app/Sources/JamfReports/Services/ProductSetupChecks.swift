@@ -47,14 +47,16 @@ enum ProductSetupChecks {
         case CLIBridge.exitCodeRateLimited:
             return .note(L("The \(product.name) credentials were not checked: the server is throttling requests."))
         default:
-            // A certificate or DNS failure says nothing about the key: do not send them to it.
-            // It records nothing either: a mistyped URL must not read as connected.
-            if ConnectionSignals().reading(attempt.stdout).isOutage {
-                return .failed(L("\(product.name) failed: \(FailureCause.unreachableLabel)"))
-            }
             let detail = JamfCLIErrorEnvelope.parse(attempt.stdout)?.message
                 .map { L("exit \(attempt.exitCode): \(String(LogRedactor.redact($0).prefix(200)))") }
                 ?? L("exit \(attempt.exitCode)")
+            // A certificate or DNS failure says nothing about the key: do not send them to it.
+            // jamf-cli's own words stay: they name the host or certificate to fix.
+            // It records nothing either: a mistyped URL must not read as connected.
+            if ConnectionSignals().reading(attempt.stdout).isOutage {
+                let unreached = L("\(product.name) failed: \(FailureCause.unreachableLabel)")
+                return .failed("\(unreached): \(detail)")
+            }
             // School and Protect answer a rejected login with exit 1, so a failure is not
             // proof the credentials are wrong; the profile stays and connecting again replaces it.
             return .failed(L("jamf-cli saved the profile, but reading \(product.name) with it failed (\(detail)). Check the \(product.credentials) and connect again."))

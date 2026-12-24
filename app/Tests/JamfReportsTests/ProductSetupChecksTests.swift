@@ -48,6 +48,7 @@ final class ProductSetupChecksTests: XCTestCase {
 
         guard case .failed(let text) = verdict else { return XCTFail("\(verdict)") }
         XCTAssertTrue(text.contains("could not reach the server"), text)
+        XCTAssertTrue(text.contains("lookup x.example.com: no such host"), text)
         XCTAssertFalse(text.contains("client ID"), text)
     }
 

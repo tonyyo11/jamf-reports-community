@@ -238,7 +238,7 @@ struct FailureCause: Codable, Equatable, Sendable {
         let lower = text.lowercased()
         return lower.contains("invalid client") || lower.contains("invalid_client")
             || lower.contains(/\b(http|status)[ :]*401\b/)
-            || lower.contains("cannot fetch token: 401")  // x/oauth2's, with no code
+            || lower.contains(/\b401 unauthorized\b/)  // Go's status text, x/oauth2's too
     }
 
     /// `exit`, or 1 when exit 3 came from a server that could not be reached: jamf-cli also
