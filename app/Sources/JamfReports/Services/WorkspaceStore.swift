@@ -8,7 +8,12 @@ final class WorkspaceStore {
 
     var org: Org
     var profile: String {
-        didSet { if profile != oldValue { clearPlatformLens() } }
+        didSet {
+            guard profile != oldValue else { return }
+            clearPlatformLens()
+            // A screen logs a folder it cannot use once; the next workspace gets its own line.
+            BoundedFile.resetSizeRefusals()
+        }
     }
     var profiles: [JamfCLIProfile]
     /// This Mac's Platform API connections (`ConnectionStore`), loaded at launch and on every

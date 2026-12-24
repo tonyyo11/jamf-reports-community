@@ -4458,9 +4458,10 @@ struct CoreDashboard: Sendable {
     /// was collected. The exception is a stray entry at an old spelling (`snapshotListing`'s
     /// `passedOver`): the pick skips it, and the log names it once.
     ///
-    /// The refusals and the skipped names are one record per process, which a report run clears,
-    /// reads and prints. A screen that says itself what it could not read passes
-    /// `recording: false`, or a run for another workspace would print the screen's refusal.
+    /// A recorded report run keeps its own refusals and skipped names, which it reads and
+    /// prints (`BoundedFile.recordingRun`). Every other read shares one record, so a folder is
+    /// logged once until a workspace switch clears it. A screen that says itself what it could
+    /// not read passes `recording: false`.
     static func newestSnapshot(
         names: [String], dataDir: URL, recording: Bool = true
     ) -> URL? {

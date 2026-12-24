@@ -797,4 +797,32 @@ final class UnreadSnapshotItemTests: XCTestCase {
         XCTAssertEqual(
             BoundedFile.allOtherRefusals.map(\.kind), [MobileFleetService.deviceKind])
     }
+
+    /// A screen logs an unusable folder once; after a workspace switch the next workspace's
+    /// same problem gets its own line.
+    @MainActor
+    func testTheNextWorkspacesUnusableFolderIsLoggedAfterASwitch() throws {
+        let kind = "switch\(UUID().uuidString.prefix(8))".lowercased()
+        let line = "\(kind): the snapshot folder is a link, a plain file or cannot be listed, "
+            + "so no snapshot of it is read"
+        func unusableData(_ name: String) throws -> URL {
+            let folder = root.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data().write(to: folder.appendingPathComponent(kind))
+            return folder
+        }
+        func logged() -> Int {
+            LogBuffer.shared.snapshot(minLevel: .error, limit: 2000)
+                .filter { $0.message == line }.count
+        }
+        let first = try unusableData("first")
+        let second = try unusableData("second")
+        let store = WorkspaceStore(demoMode: true)
+        XCTAssertNil(CoreDashboard.newestSnapshot(names: [kind], dataDir: first))
+        XCTAssertNil(CoreDashboard.newestSnapshot(names: [kind], dataDir: second))
+        XCTAssertEqual(logged(), 1, "set up: one line for the process")
+        store.profile = "another-workspace"
+        XCTAssertNil(CoreDashboard.newestSnapshot(names: [kind], dataDir: second))
+        XCTAssertEqual(logged(), 2)
+    }
 }

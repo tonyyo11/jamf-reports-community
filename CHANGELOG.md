@@ -1117,6 +1117,7 @@ versions in this repository map to git tags.
 - A SOFA feed that cannot answer a currency factor, including one whose releases are all dated in the future, is now said in the run log.
 - The line a failed consolidated report leaves in the fleet reports log now hides the report group's name too.
 - The period report sheet's note that no extension attribute is offered, because the newest results file could not be read, now stays after Generate.
+- After you switch workspaces, the log names a snapshot folder it cannot use for the new workspace too.
 
 ## [2.12.0] - 2026-11-23
 
