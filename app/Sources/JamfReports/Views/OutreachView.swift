@@ -206,17 +206,20 @@ struct OutreachView: View {
     /// Why the screen has no table: no inventory collected, the computers snapshot could not be
     /// read (the loader's own sentence), every Mac in it is left out by the unmanaged scope (a
     /// Mac left out is still a Mac, so collecting again would change nothing), or no Mac was read
-    /// and another list could not be.
+    /// and another list could not be. The read-failed and left-out states name the other unread
+    /// lists too.
     enum EmptyKind: Equatable {
-        case noInventory, everyMacLeftOut, notRead(String), filesNotRead([String])
+        case noInventory, everyMacLeftOut([String]), notRead(String), filesNotRead([String])
     }
 
     nonisolated static func emptyKind(_ snapshot: StaleDeviceService.Snapshot) -> EmptyKind? {
         guard snapshot.totalDevices == 0, snapshot.binaryMissingCount == 0,
               snapshot.undatedCount == 0 else { return nil }
-        if let why = snapshot.notRead { return .notRead(why) }
+        if let why = snapshot.notRead {
+            return .notRead(([why] + snapshot.otherUnreadLines).joined(separator: "\n"))
+        }
         if EnvironmentComposition.hasMacs(kept: 0, leftOut: snapshot.macsLeftOut) {
-            return .everyMacLeftOut
+            return .everyMacLeftOut(snapshot.otherUnreadLines)
         }
         let unread = snapshot.otherUnreadLines
         return unread.isEmpty ? .noInventory : .filesNotRead(unread)
@@ -622,11 +625,12 @@ struct OutreachEmptyState: View {
                     message: lines.joined(separator: "\n"),
                     primaryAction: collectAction)
                 .announced()
-            case .everyMacLeftOut:
+            case .everyMacLeftOut(let unread):
                 EmptyStateView(
                     systemImage: "envelope",
                     title: L("Every Mac is left out"),
-                    message: L("Every Mac in the inventory is unmanaged, and unmanaged devices are left out of this screen. The Devices list can show them."),
+                    message: ([L("Every Mac in the inventory is unmanaged, and unmanaged devices are left out of this screen. The Devices list can show them.")]
+                        + unread).joined(separator: "\n"),
                     primaryAction: opensDeviceList ? EmptyStateAction(
                         label: L("Open Devices"), icon: "desktopcomputer"
                     ) { OutreachView.everyMacQuery(macsLeftOut).open() } : nil
@@ -667,7 +671,7 @@ struct OutreachEmptyState: View {
 
 #Preview("Outreach: computers snapshot not read") {
     pagePreview(OutreachEmptyState(
-        kind: .notRead("The newest computers snapshot holds null instead of a list"),
+        kind: .notRead("The newest computers snapshot holds null instead of a list\ndevice-compliance could not be read: Could not parse device-compliance.json"),
         demoMode: false, isCollecting: false, opensDeviceList: true,
         macsLeftOut: 0, collect: {}).padding(24))
 }
@@ -685,7 +689,7 @@ struct OutreachEmptyState: View {
 
 #Preview("Outreach: every Mac left out") {
     pagePreview(OutreachEmptyState(
-        kind: .everyMacLeftOut, demoMode: true, isCollecting: false, opensDeviceList: true,
+        kind: .everyMacLeftOut(["device-compliance could not be read: Could not parse device-compliance.json"]), demoMode: true, isCollecting: false, opensDeviceList: true,
         macsLeftOut: 4, collect: {}).padding(24))
 }
 
