@@ -518,16 +518,10 @@ struct AuditView: View {
         ) {
             VStack(alignment: .trailing, spacing: 6) {
                 if selectedTab != 2 {
-                    Mono(
-                        text: isLoading ? L("Loading…") : selectedTab == 0
-                            ? lastRunLabel(
-                                lastAuditDate, empty: auditNotRead
-                                    ? L("Last audit: not read") : L("Last audit: Never"))
-                            : lastRunLabel(
-                                lastHygieneDate, empty: hygieneNotRead
-                                    ? L("Last analysis: not read") : L("Last analysis: Never")),
-                        size: 10.5
-                    )
+                    Self.runLine(
+                        tab: selectedTab, loading: isLoading,
+                        audit: lastAuditDate, auditNotRead: auditNotRead,
+                        hygiene: lastHygieneDate, hygieneNotRead: hygieneNotRead)
                 }
                 HStack(spacing: 8) {
                     if selectedTab == 0 {
@@ -1569,7 +1563,25 @@ struct AuditView: View {
         return Pill(text: pill.text, tone: pill.tone)
     }
 
-    private func lastRunLabel(_ date: Date?, empty: String) -> String {
+    /// The header's run line. It takes what it draws, so a preview can draw the "not read"
+    /// form, which demo data never reaches.
+    fileprivate static func runLine(
+        tab: Int, loading: Bool, audit: Date?, auditNotRead: Bool,
+        hygiene: Date?, hygieneNotRead: Bool
+    ) -> Mono {
+        Mono(
+            text: loading ? L("Loading…") : tab == 0
+                ? lastRunLabel(
+                    audit, empty: auditNotRead
+                        ? L("Last audit: not read") : L("Last audit: Never"))
+                : lastRunLabel(
+                    hygiene, empty: hygieneNotRead
+                        ? L("Last analysis: not read") : L("Last analysis: Never")),
+            size: 10.5
+        )
+    }
+
+    private static func lastRunLabel(_ date: Date?, empty: String) -> String {
         guard let date else { return empty }
         return L("Last run: \(FileDisplay.date(date))")
     }
@@ -2672,6 +2684,27 @@ struct AccountNameReduceProgress: View {
 
 #if DEBUG
 #Preview("Instance Health Audit") { sortedPagePreview(AuditView(), sorts: [:]) }
+
+/// Both tabs' header with a saved file that could not be read.
+#Preview("Header, last run not read") {
+    VStack(spacing: 24) {
+        ForEach(0..<2, id: \.self) { tab in
+            PageHeader(
+                kicker: L("Health & Hygiene"),
+                title: tab == 0 ? L("Instance Health Audit") : L("Computer Group Hygiene"),
+                wrapsTrailing: true
+            ) {
+                AuditView.runLine(
+                    tab: tab, loading: false, audit: nil, auditNotRead: true,
+                    hygiene: nil, hygieneNotRead: true)
+            }
+        }
+    }
+    .padding(24)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
 
 #Preview("Group hygiene") { sortedPagePreview(AuditView(selectedTab: 1), sorts: [:]) }
 
