@@ -182,7 +182,7 @@ enum RenameUpgrade {
         let claim = lock.claim()
         if case .heldElsewhere = claim { return .busy }
         defer { if case .acquired(let hold) = claim { hold.release() } }
-        if FileManager.default.fileExists(atPath: copy.path) {
+        if !isGone(copy) {
             // The check takes time and the Trash goes by path: what is moved has to be what was
             // there when the check started.
             var checked = stat(), now = stat()
@@ -244,11 +244,17 @@ enum RenameUpgrade {
         return await afterRemoval() ? .removed : .removedNotRegistered
     }
 
+    /// Nothing is at the path. A copy that cannot be looked at is not gone.
+    static func isGone(_ copy: URL) -> Bool {
+        var entry = stat()
+        return lstat(copy.path, &entry) != 0 && errno == ENOENT
+    }
+
     /// Whether this account can move `copy` to the Trash: the move writes the folder the copy is
     /// in and the bundle's own `..` entry, and a copy a package installed is root's.
     static func canTrash(_ copy: URL, account: uid_t = getuid()) -> Bool {
         // One already gone keeps its button: `remove` then only makes the background item.
-        guard FileManager.default.fileExists(atPath: copy.path) else { return true }
+        guard !isGone(copy) else { return true }
         return isReachedThroughOurFolders(copy, account: account)
             && FileManager.default.isWritableFile(atPath: copy.path)
             && FileManager.default.isWritableFile(atPath: copy.deletingLastPathComponent().path)

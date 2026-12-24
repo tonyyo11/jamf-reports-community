@@ -472,6 +472,25 @@ final class RenameUpgradeTests: XCTestCase {
         XCTAssertEqual(run.terminationStatus, 0, "chmod \(arguments)")
     }
 
+    /// A copy that cannot be looked at is not one that is gone.
+    @MainActor
+    func testACopyThatCannotBeLookedAtIsNotCalledRemoved() async throws {
+        try useRealFolders()
+        let held = apps.appendingPathComponent("held", isDirectory: true)
+        let copy = held.appendingPathComponent("Copy.app", isDirectory: true)
+        try makeApp(copy)
+        let manager = FileManager.default
+        try manager.setAttributes([.posixPermissions: 0o000], ofItemAtPath: held.path)
+        defer { try? manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: held.path) }
+        XCTAssertFalse(RenameUpgrade.canTrash(copy))
+        var recycled = 0
+        let result = try await RenameUpgrade.remove(
+            copy, teamID: "T", lock: lock, verify: { _, _ in true },
+            recycle: { _ in recycled += 1 }, afterRemoval: { true })
+        XCTAssertEqual(result, .changed)
+        XCTAssertEqual(recycled, 0)
+    }
+
     /// The signature check takes time and the Trash goes by path.
     @MainActor
     func testACopySwappedDuringTheSignatureCheckStays() async throws {
