@@ -124,6 +124,31 @@ final class MobileListUnreadableSurfacesTests: XCTestCase {
         }
     }
 
+    /// The pick drops a link that leaves its folder, so the report has to ask for one by name,
+    /// whichever file the device rows come from.
+    func testANewestLinkOutOfItsFolderIsNamedAsLeftOut() async throws {
+        let list = MobileFleetService.deviceKind
+        let legacy = MobileFleetService.legacyInventoryKind
+        let rows = #"[{"general": {"udid": "u1", "displayName": "Pad", "managed": true}}]"#
+        for (planted, supplier) in [([list, "classic-ios-profiles"], legacy), ([legacy], list)] {
+            try? FileManager.default.removeItem(at: dataDir)
+            BoundedFile.resetSizeRefusals()
+            try install(supplier, rows, stamp: "20261103T060000")
+            for kind in planted {
+                try install(kind, "[]")
+                let outside = dataDir.appendingPathComponent("outside-\(kind).json")
+                try Data("[]".utf8).write(to: outside)
+                try FileManager.default.createSymbolicLink(
+                    at: dataDir.appendingPathComponent("\(kind)/\(kind)_20261102T060000.json"),
+                    withDestinationURL: outside)
+            }
+            let report = try await wholeReport()
+            for kind in planted {
+                XCTAssertTrue(report.contains("\(kind) data — "), "rows from \(supplier): \(kind)")
+            }
+        }
+    }
+
     // MARK: Workbook
 
     private func dashboard(_ lines: LineBox = LineBox()) -> CoreDashboard {

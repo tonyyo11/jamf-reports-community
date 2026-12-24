@@ -492,6 +492,11 @@ struct MobileFleetService: Sendable {
         func newest(_ kind: String) -> URL? {
             FileManager.newestJSONFile(in: dir.appendingPathComponent(kind, isDirectory: true))
         }
+        // The pick drops a link that leaves its folder and says nothing; this records one for
+        // the report's "Left out" list, whichever file the rows come from.
+        for kind in [deviceKind, legacyInventoryKind, "classic-ios-profiles"] {
+            _ = ServerHealth.newestIsPlanted(dataDir: dir, kind: kind)
+        }
         let listURL = newest(deviceKind)
         let candidates = [listURL, newest(legacyInventoryKind)].compactMap { $0 }
         let source = inventorySource(among: candidates, inside: dir)
