@@ -58,6 +58,14 @@ final class DataFolderRefusalTests: XCTestCase {
         XCTAssertTrue(SourcesView.newestSnapshots(kinds: ["computers"], profile: profile).isEmpty)
     }
 
+    /// Outreach has its own empty state: a refused folder is not "none collected".
+    func testARefusedFolderIsNotNoInventoryOnOutreach() throws {
+        _ = try workspace(dataDir: "/etc")
+        let snapshot = StaleDeviceService.snapshot(profile: profile, demoMode: false)
+        XCTAssertTrue(snapshot.notRead?.hasPrefix("jamf_cli.data_dir is not used: ") ?? false,
+                      "\(snapshot.unreadable)")
+    }
+
     /// A refused data folder is a read that did not happen: the three loaders that own an
     /// unreadable state say so, instead of "nothing detected", and the fleet DDM count is
     /// unknown, not zero. A profile with no workspace has collected nothing.
