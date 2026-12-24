@@ -43595,7 +43595,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine weitere Kopie dieser App befindet sich unter %@. Beide verwenden einen Arbeitsbereich und ein Hintergrundobjekt."
+            "value" : "Eine weitere Kopie dieser App befindet sich unter %@. Beide verwenden denselben Arbeitsbereich und dasselbe Hintergrundobjekt."
           }
         },
         "es" : {
@@ -151108,6 +151108,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "As execuções agendadas ficam em pausa até que \"Permitir em segundo plano\" seja ativado para o JamfReports em Itens de Início."
+          }
+        }
+      }
+    },
+    "Scheduled runs can still be started by that copy. Remove it with Move to Trash to move them to this app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplante Läufe können noch von dieser Kopie gestartet werden. Entfernen Sie sie mit „In den Papierkorb legen“, damit sie auf diese App übergehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa copia todavía puede iniciar las ejecuciones programadas. Elimínela con «Mover a la Papelera» para que pasen a esta app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les exécutions planifiées peuvent encore être lancées par cette copie. Supprimez-la avec « Placer dans la Corbeille » pour les transférer à cette app."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le esecuzioni pianificate possono ancora essere avviate da quella copia. Rimuovila con “Sposta nel Cestino” per trasferirle a questa app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュール実行は、まだそのコピーから開始される可能性があります。「ゴミ箱に入れる」で削除すると、このアプリに移ります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As execuções agendadas ainda podem ser iniciadas por essa cópia. Remova-a com “Mover para a Lixeira” para passá-las para este app."
           }
         }
       }

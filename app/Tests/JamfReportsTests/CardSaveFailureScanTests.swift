@@ -43,8 +43,6 @@ final class CardSaveFailureScanTests: XCTestCase {
             "A sheet over one walkthrough; closing it drops the message.",
         "ExistingCLISetupView.swift:existingRootMessage":
             "Set-up for the workspaces folder, before any workspace is chosen.",
-        "OtherCopyBanner.swift:trashFailure":
-            "About a second copy of the app on this Mac, not a workspace.",
         "SettingsView.swift:cliInstallMessage":
             "About this Mac's command-line tool, not a workspace.",
         "SettingsView.swift:workspaceRootMessage":

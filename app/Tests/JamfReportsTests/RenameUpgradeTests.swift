@@ -191,6 +191,31 @@ final class RenameUpgradeTests: XCTestCase {
         XCTAssertEqual(registrar.registerCalls, 2)
     }
 
+    func testACopyAtTheOldNameCanStillStartTheRunsUntilTheRecordIsThisApps() {
+        let other = URL(fileURLWithPath: "/Applications/JamfReports.app")
+        let running = URL(fileURLWithPath: "/Applications/Junco.app")
+        func says(_ copy: URL, _ status: TickerStatus = .enabled) -> Bool {
+            RenameUpgrade.mayStartScheduledRuns(
+                copy, running: running, status: status, defaults: defaults)
+        }
+        XCTAssertTrue(says(other))
+        XCTAssertFalse(says(other, .notRegistered), "nothing starts a run")
+        XCTAssertFalse(says(other, .requiresApproval), "nothing starts a run")
+        XCTAssertFalse(says(URL(fileURLWithPath: "/Applications/JamfReports 2.app")))
+        XCTAssertTrue(says(other, .unavailable), "a status not read yet is not known to be off")
+        XCTAssertTrue(
+            says(URL(fileURLWithPath: "/tmp/elsewhere/JamfReports.app")),
+            "any copy at the old name")
+        XCTAssertTrue(
+            RenameUpgrade.mayStartScheduledRuns(
+                other, running: nil, status: .enabled, defaults: defaults),
+            "this app's own path is unknown")
+        defaults.set("/Applications/Elsewhere.app", forKey: RenameUpgrade.recordPathKey)
+        XCTAssertTrue(says(other), "the record was made for another path")
+        defaults.set(running.path, forKey: RenameUpgrade.recordPathKey)
+        XCTAssertFalse(says(other), "the record is this app's")
+    }
+
     func testACopyStillAtTheOldNameKeepsTheRecord() throws {
         try makeApp(old)
         let registrar = StubTickerRegistrar(status: .enabled)

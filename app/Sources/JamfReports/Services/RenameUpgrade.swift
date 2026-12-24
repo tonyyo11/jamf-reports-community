@@ -253,6 +253,20 @@ enum RenameUpgrade {
         return verify(copy, teamID)
     }
 
+    /// Whether `copy` can still be the one that starts the scheduled runs: one at the old name
+    /// keeps the background item's record until it is removed (`moveTickerRecord`). The app
+    /// cannot read that record, so this is the rule it moves it by, and `recordPathKey` once
+    /// it has. Only a status known to be off says no run starts.
+    static func mayStartScheduledRuns(
+        _ copy: URL, running: URL?, status: TickerStatus, defaults: UserDefaults = AppSupport.defaults
+    ) -> Bool {
+        guard status != .notRegistered, status != .requiresApproval,
+              copy.lastPathComponent == oldApp.lastPathComponent
+        else { return false }
+        let recorded = defaults.string(forKey: recordPathKey)
+        return recorded == nil || recorded != running?.path
+    }
+
     /// The running app's other copies and the Team ID they were checked against, off the main
     /// actor: the signature check reads the whole bundle.
     static func findOtherCopies() async -> (copies: [URL], teamID: String) {
