@@ -54,8 +54,8 @@ enum ProductSetupChecks {
             // jamf-cli's own words stay: they name the host or certificate to fix.
             // It records nothing either: a mistyped URL must not read as connected.
             if ConnectionSignals().reading(attempt.stdout).isOutage {
-                let unreached = L("\(product.name) failed: \(FailureCause.unreachableLabel)")
-                return .failed("\(unreached): \(detail)")
+                return .failed(
+                    L("\(product.name) failed: \(FailureCause.unreachableLabel): \(detail)"))
             }
             // School and Protect answer a rejected login with exit 1, so a failure is not
             // proof the credentials are wrong; the profile stays and connecting again replaces it.
