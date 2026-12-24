@@ -783,7 +783,8 @@ private func scheduledRunSingleBody(
             if honesty.producedFreshSnapshot, postsCard {
                 await ScheduledRunSignals.notifyScheduledRun(
                     config: routingConfig, profile: profile, mode: mode,
-                    artifact: nil, recorder: recorder, now: runStart
+                    artifact: nil, partial: outcome == .partial, recorder: recorder,
+                    now: runStart
                 )
             }
             // The alert rules ask the full run's question, not the card's: a write that failed
@@ -933,7 +934,7 @@ private func scheduledRunSingleBody(
                 config: config, profile: profile, mode: mode,
                 artifact: outputURL.lastPathComponent,
                 sheetFailures: failures.count, unreadSources: html.unreadSources,
-                recorder: recorder, now: runStart
+                partial: outcome == .partial, recorder: recorder, now: runStart
             )
         }
         // jamf-cli-only generates from cache without a fresh collect, so its

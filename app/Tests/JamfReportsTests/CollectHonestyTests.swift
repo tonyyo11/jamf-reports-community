@@ -934,6 +934,19 @@ final class CollectHonestyTests: XCTestCase {
             "the definition and the CLI collect's hold")
     }
 
+    /// The scheduled run has no seam to run, so its two success cards are read from its source.
+    func testBothScheduledSuccessCardsSayWhetherTheRunWasPartial() throws {
+        let headless = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/App/HeadlessRun.swift"),
+            encoding: .utf8)
+        XCTAssertEqual(
+            try RunActivityCallerScanTests.calls(
+                #"notifyScheduledRun\([^)]*partial: outcome == \.partial"#, in: headless), 2)
+    }
+
     // MARK: - I1: the included CLI answers to the same gate
 
     /// `wiki/07-Command-Line` presents `jamf-reports collect` as a supported way

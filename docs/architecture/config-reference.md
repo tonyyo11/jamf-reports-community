@@ -34,7 +34,8 @@ never a device count or name, and `minimal` drops the date. In `full` detail a J
 backup would hold back adds a `Jamf Pro backup` fact in fixed English (`ProBackup.cardValue`: no choice made
 yet, waiting for confirmation on this Mac, or config.yaml could not be read; the operator's no adds
 nothing); the success card (`successFacts`, sent after a collect, generate or snapshot run and after an Ok CLI
-`backup`, never for a Partial backup) carries the same fact. It sends only for a usable webhook that
+`backup`, never for a Partial backup) carries the same fact, and reads Status `Partial` in a warning
+tone when the run's outcome is Partial. It sends only for a usable webhook that
 `SharedConfigPin.effectiveNotify` allows, with the pinned heartbeat setting standing when the key
 drifted (`notify.heartbeat` joins `notify.url` and `notify.detail` in the pin). The card is the plain
 digest card from `WebhookNotifier.send`, through `DayMarker.sendOnce` with the stamp under
