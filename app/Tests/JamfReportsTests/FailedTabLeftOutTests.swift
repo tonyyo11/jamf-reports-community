@@ -505,6 +505,12 @@ final class FailedTabRunTests: AuditRunTestCase {
             XCTAssertEqual(
                 message(short),
                 "Generated XLSX. \(Self.folderMissing) \(CLIBridge.reportPartialNote)")
+
+            // The folder asked for alone: no written format is left to carry the sheets' note.
+            let shortAlone = await run([.csvFolder])
+            XCTAssertEqual(shortAlone.partial, [])
+            XCTAssertEqual(
+                message(shortAlone), "\(Self.folderMissing) \(CLIBridge.reportPartialNote)")
         }
     }
 
