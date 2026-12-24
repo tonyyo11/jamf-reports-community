@@ -234,17 +234,23 @@ nobody opening it. Without the link they do not start again until each person op
 once: the next scheduled start fails, and after a restart the background item is not loaded.
 Opening the app brings them back, sometimes only after a restart (seen on macOS 26).
 
-To remove the old copy, run this from a policy scoped to those Macs. It acts only where
-`Junco.app` is installed as a folder:
+To remove the old copy, run this from a policy scoped to the Macs that had it, such as a static
+group of those that reported `old copy`, not to every Mac. It acts only where `Junco.app` is
+installed as a folder, and it makes the link wherever nothing is at the old name:
 
 ```zsh
 #!/bin/zsh
 app=/Applications/JamfReports.app
 new=/Applications/Junco.app
-if [[ -d $app && ! -L $app && -d $new && ! -L $new ]]; then
-  rm -rf "$app" && ln -s Junco.app "$app"
+if [[ -d $new && ! -L $new ]]; then
+  if [[ -d $app && ! -L $app ]]; then rm -rf "$app" || exit 1; fi
+  if [[ ! -e $app && ! -L $app ]]; then ln -s Junco.app "$app"; fi
 fi
 ```
+
+If the removal or the link fails, the policy shows as failed; run it again. A static group keeps
+the Mac in scope for that, where a smart group on this attribute drops it once the folder is gone.
+A link made by a second run has not been tried on a Mac.
 
 Do not run the `ln` line on its own where the old name is still there: it then puts a link inside
 the app.
