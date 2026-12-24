@@ -577,7 +577,8 @@ The **Customize** screen holds the report options that are not in Config:
   writes that one HTML report, not a second. If the HTML report cannot be written, the
   workbook is kept and the run log gets one `[warn] HTML report not written` line; the run
   is not marked Partial. An HTML report that is written without a damaged computers list,
-  the audit or its Platform API checks, the patch or update device failure scan or, in a Jamf
+  the audit or, in a report with the **Audit findings** section,
+  its Platform API checks, the patch or update device failure scan or, in a Jamf
   Protect only workspace, a
   Protect file does mark the run Partial (exit 7). Another file it cannot read, such as the newest
   daily summary, does not. When older runs are archived (`output.keep_latest_runs`), a

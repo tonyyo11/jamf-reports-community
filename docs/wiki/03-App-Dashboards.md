@@ -35,8 +35,8 @@ logged, such as a webhook that rejected a card (button: Open Automation), a Jamf
 backup that was skipped or incomplete (Open Backups), a Jamf School collect that returned
 no devices, saved data a report could not read, a large Fleet Drift change or a mobile
 device list that could not be saved (each Open Run History). The app finds three more when
-it refreshes: a scheduled Jamf Pro backup that has stopped (Open Backups), a backup schedule
-where no backup schedule has a time it can read (Open Automation), and a scheduled workspace that nothing can run for
+it refreshes: a scheduled Jamf Pro backup that has stopped (Open Backups), a workspace that backup
+schedules cover, none of them with a time it can read (Open Automation), and a scheduled workspace that nothing can run for
 (Open Config Doctor). An item clears itself when the
 next run's check passes, or, for those three, when there is a newer backup, the
 schedule is added again or `config.yaml` is put right. One about data that could not be read clears only when a later report reads
@@ -419,7 +419,8 @@ Patch & OS Updates (Patch, OS Updates), DDM Blueprints, Policies & Profiles, Ext
   `--scan-failures` (tier 1); title release dates from `pro patch-software-title-configurations
   definitions` (tier 2).
 - **OS Updates** — managed software-update plan state, failed plans, and devices in an
-  error state. Freshness chips show the age of the underlying data sources.
+  error state. **Update Statuses** and **Total Plans** show a dash when the newest summary counts
+  fewer than the failures listed. Freshness chips show the age of the underlying data sources.
   Data source: `pro report update-status` plan summaries (tier 2); per-device failures
   from `--scan-failures` (tier 1).
 - **DDM Blueprints** — Declarative Device Management status. On any Jamf Pro
@@ -433,7 +434,7 @@ Patch & OS Updates (Patch, OS Updates), DDM Blueprints, Policies & Profiles, Ext
   before jamf-cli 1.29) (tier 1); Jamf Platform API
   blueprint definitions where available (tier 2).
 - **Policies & Profiles** — a two-tab screen: policy configuration findings, and
-  configuration-profile deployment status.
+  configuration-profile deployment status. A count that cannot be read shows a dash, not 0.
   Data source: `pro report policy-status` (tier 2) and `pro report profile-status` (tier
   2).
 - **Extension Attributes** — a neutral per-EA browser: how many devices report each EA

@@ -127,12 +127,15 @@ A few behaviors worth knowing:
   sections. The HTML report's own log lines print before the workbook path, which stays the
   last line on stdout. If the HTML report cannot be written, that alone does not change the
   exit code: the workbook is kept and a `[warn] HTML report not written: …` line goes to stderr. An HTML report
-  that is written without a damaged computers list, the audit or its Platform API checks, the
+  that is written without a damaged computers list, the audit or,
+  in a report with the **Audit findings** section, its Platform API checks, the
   patch or update device failure scan or, in a Jamf Protect only workspace, a
   Protect file makes `generate` exit `7`, even when
   every tab of the workbook is whole; another file it cannot read, such as the
-  newest daily summary, does not. `html` is a
-  separate command and always writes one HTML report.
+  newest daily summary, does not. The `[partial]` line says that the lines above name what is
+  missing. The Full Instance, Compliance and Security Posture templates have the **Audit
+  findings** section, and so does Custom with the Audit Summary tab; Executive does not. A
+  workbook's Audit Summary tab counts the Platform API checks in any template. `html` is a separate command and always writes one HTML report.
 - `generate --csv-folder` (or `output.csv_folder: true` in `config.yaml`, which scheduled runs
   follow) also writes one CSV per workbook tab into a folder beside the workbook, named like
   it with `_csv` added. It holds the rows the workbook tabs hold, honours `sheets.only`,
