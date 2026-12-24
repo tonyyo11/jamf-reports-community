@@ -62,6 +62,17 @@ final class ShortYearDateTests: XCTestCase {
         return html
     }
 
+    /// A time zone's four digits are not the year: a one-digit day after a two-digit year
+    /// read as the year 26.
+    func testAOneDigitDayDoesNotLetATwoDigitYearThrough() {
+        for text in ["26-01-2T10:00:00+0000", "26/01/2T10:00:00+0000", "1/2/26", "1/12/26"] {
+            XCTAssertNil(DateParser().parse(text), text)
+            XCTAssertNil(DeviceInventoryService.parseDate(text), text)
+        }
+        XCTAssertNotNil(DeviceInventoryService.parseDate("01/13/2026 10:00"))
+        XCTAssertNotNil(DateParser().parse("2026-01-2T10:00:00+0000"))
+    }
+
     /// The day an exception expires is its last day in force.
     func testAnExceptionExpiringTodayIsStillInForce() throws {
         // Late in the day: an expiry is read at noon, so only the day itself may count.
