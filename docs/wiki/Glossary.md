@@ -532,8 +532,12 @@ logged, such as a rejected webhook or a skipped Protect backup, and also a sched
 backup that has stopped, a workspace where no backup schedule has a time that can be read or a
 workspace that nothing can run for. Most clear when the next
 run's check passes; one about data that could not be read clears only when a later report
-reads that data or finds no file. **Dismiss** hides the items the strip names, three at most, on this Mac until
+reads that data or finds no file. The one about the extension attribute files is an exception: with no custom extension
+attributes left in `config.yaml`, the next Jamf Pro workbook clears it without reading them.
+**Dismiss** hides the items the strip names, three at most, on this Mac until
 each one clears and happens again; the last two also return when what they are about changes.
+A stopped backup's item does not return with each failed run: while the same backup is the newest
+one kept, on the same schedule, it stays hidden.
 In Devices, **Needs
 attention** is a filter: the devices with at least one attention reason (stale, no Jamf
 binary, jailbroken, a management finding and so on), which you can narrow to one reason.

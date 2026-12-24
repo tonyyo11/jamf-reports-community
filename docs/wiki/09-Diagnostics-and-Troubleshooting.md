@@ -254,10 +254,16 @@ backup that has stopped, a workspace where no backup schedule has a time it can 
 the schedule and add it again), and a scheduled workspace that nothing can run for. Its button
 opens Automation, Backups, Run History or Config Doctor, whichever holds the fix. It
 clears once the next run's check passes or the cause is put right; one about unread data
-clears only when a later report reads that data or finds no file. **Dismiss** hides the items the strip names, three at most, on this Mac; the others
+clears only when a later report reads that data or finds no file. The one about the extension attribute files is an exception: with no custom extension
+attributes left in `config.yaml`, the next Jamf Pro workbook clears it without reading them.
+**Dismiss** hides the items the strip names, three at most, on this Mac; the others
 are named next. A hidden item comes back
 when it clears and returns. The unreadable schedule time and the workspace that nothing can run
-for also come back when what they are about changes. See
+for also come back when what they are about changes.
+A stopped backup's item stays hidden while the same backup is still the
+newest one kept and the schedule runs as often: more failed runs do not bring it back. It
+returns after a newer backup has been kept and the backups stop again. With none kept at all, it
+returns four hours after the schedule's next start, if that run keeps none either. See
 [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
 
 **A run says `[partial]`.** The run completed but did not refresh everything: at least one

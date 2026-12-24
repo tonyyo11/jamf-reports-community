@@ -40,10 +40,16 @@ where no backup schedule has a time it can read (Open Automation), and a schedul
 (Open Config Doctor). An item clears itself when the
 next run's check passes, or, for those three, when there is a newer backup, the
 schedule is added again or `config.yaml` is put right. One about data that could not be read clears only when a later report reads
-that data and finds it readable, or finds no file. **Dismiss** hides the items the strip names, three at most, on this Mac; the others
+that data and finds it readable, or finds no file. The one about the extension attribute files is an exception: with no custom extension
+attributes left in `config.yaml`, the next Jamf Pro workbook clears it without reading them.
+**Dismiss** hides the items the strip names, three at most, on this Mac; the others
 are named next. A hidden item
 comes back when it clears and happens again. The unreadable schedule time and the workspace
-that nothing can run for also come back when what they are about changes. See
+that nothing can run for also come back when what they are about changes.
+A stopped backup's item stays hidden while the same backup is still the
+newest one kept and the schedule runs as often: more failed runs do not bring it back. It
+returns after a newer backup has been kept and the backups stop again. With none kept at all, it
+returns four hours after the schedule's next start, if that run keeps none either. See
 [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
 
 Every screen on this page reads jamf-cli data. With no jamf-cli connection, or no collect
