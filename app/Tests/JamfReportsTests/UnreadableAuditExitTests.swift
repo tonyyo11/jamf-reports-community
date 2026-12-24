@@ -203,7 +203,7 @@ final class UnreadableAuditExitTests: AuditRunTestCase {
                 if partial {
                     XCTAssertEqual(
                         GenerateSheetState.summarize(result).message,
-                        "Generated CSV folder, XLSX. \(UnreadSource.auditSnapshot.sentence)")
+                        "Generated CSV folder and XLSX. \(UnreadSource.auditSnapshot.sentence)")
                     let bridge = CLIBridge()
                     _ = try await bridge.generate(
                         profile: Self.profile, htmlWithWorkbook: true, onLine: Lines().add)
