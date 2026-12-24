@@ -271,6 +271,12 @@ A workspace is shared when another Mac or a sync provider can reach it.
   [Exit codes](#exit-codes) for the Jamf Pro backups that still run while you decide.
 - The app does not save settings when the workspaces folder is a link into shared or synced
   storage.
+- A **Needs attention** list saved by a Mac whose clock is more than a day ahead is still shown.
+  The next run that raises or clears an item saves the list with the right date, so it cannot
+  replace newer items later. A Mac that is days fast and was offline still replaces, when it
+  syncs, what was raised meanwhile, until the checks run again. A Mac that is days slow writes
+  the list into other Macs' run records too, and through a sync client that can put back an
+  older version of one.
 
 The app makes a best effort at security, informed consent and alerting for a team. A
 compromised Mac or a badly set up repository is outside what it can handle, so limit who can
