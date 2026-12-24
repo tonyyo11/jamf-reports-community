@@ -87,6 +87,22 @@ final class ScreenTextRegionTests: XCTestCase {
         XCTAssertTrue("VISION_PRO".containsValue("vision"))
     }
 
+    /// A configured connected value met in the data: the four i's count as one, so the match a
+    /// Turkish Mac had in 2.12 holds, and holds on every other Mac too.
+    func testAConnectedValueMatchesBothTurkishFormsOfI() {
+        func connected(_ value: String, _ expected: String) -> Bool? {
+            RiskScoringService.SecurityAgentCheck(value: value, connectedValue: expected)
+                .isConnected
+        }
+        XCTAssertEqual(connected("BAĞLI", "bağlı"), true)
+        XCTAssertEqual(connected("bağlı", "BAĞLI"), true)
+        XCTAssertEqual(connected("Bağlı", "bağlı"), true)
+        XCTAssertEqual(connected("AKT\u{130}F", "aktif"), true)
+        XCTAssertEqual(connected("RUNNING", "running"), true)
+        XCTAssertEqual(connected("Stopped", "Running"), false)
+        XCTAssertEqual(connected("Disconnected", "Connected"), false)
+    }
+
     func testFormFactorDoesNotDependOnTheRegion() {
         XCTAssertEqual(MobileFleetService.classifyFormFactor(
             model: nil, modelIdentifier: nil, deviceType: "VISION_PRO"), .visionPro)

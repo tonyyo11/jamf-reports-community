@@ -399,10 +399,12 @@ versions in this repository map to git tags.
   lists on screen use the app language's own separator.
 - In demo mode the Extension Attributes screen keeps its sample names and values in English in
   every language, so its list, value breakdown and definitions table agree.
-- A date with a two-digit year and a one-digit day, followed by a time zone, is no longer read as
-  a year in the first century.
+- A time-zone offset such as +0000 no longer passes for the year, which read a date with a
+  two-digit year and a one-digit day as a wrong year in the first century.
 - In German, Italian and Spanish the Weekdays schedule now reads as Monday to Friday; the earlier
   words can include Saturday.
+- A security agent's connected value now treats i, I, ı and İ as one letter on every Mac, so
+  "bağlı" matches "BAĞLI".
 - The Schedules list no longer shows an OK status for a schedule that has not run yet.
 - The free-space check before a backup and the "Latest" tile in Backups no longer count folders that are not finished backups. They and the clean-up of old scheduled backups no longer count one whose date is still to come.
 - A server whose certificate cannot be verified is now reported as one that could not be reached, not as a rejected sign-in, so it does not send you to change credentials that are fine.

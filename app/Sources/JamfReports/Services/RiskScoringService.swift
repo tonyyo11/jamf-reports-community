@@ -74,7 +74,7 @@ struct RiskScoringService: Sendable {
             let trimmedExpected = connectedValue.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmedValue.isEmpty else { return nil }
             guard !trimmedExpected.isEmpty else { return true }
-            guard trimmedValue.containsValue(trimmedExpected) else {
+            guard trimmedValue.containsConfiguredValue(trimmedExpected) else {
                 return false
             }
             let negated = SecurityControlPolicy.reading(trimmedValue) == false
