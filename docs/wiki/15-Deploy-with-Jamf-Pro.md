@@ -228,8 +228,12 @@ if [[ -d $app && ! -L $app ]]; then echo "<result>old copy</result>"
 else echo "<result>none</result>"; fi
 ```
 
-To remove the old copy, run this from a policy scoped to those Macs. Then each person who uses
-the app opens `Junco.app` once:
+**Removing the old copy stops scheduled runs.** For each account they do not start again before
+that person opens `Junco.app`: until then the next scheduled start fails, and after a restart the
+background item is not loaded (seen on macOS 26). Plan for that, and tell the people who use the
+app to open it once after the removal.
+
+To remove the old copy, run this from a policy scoped to those Macs:
 
 ```zsh
 #!/bin/zsh
