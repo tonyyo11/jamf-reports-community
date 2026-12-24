@@ -374,6 +374,7 @@ versions in this repository map to git tags.
 - The app no longer closes when it reads a damaged file and saves it again.
 - A damaged run record in a workspace no longer stops the runs after it.
 - Shared logs and diagnostic bundles now hide a long workspace or login name where a message shortens it.
+- The Summary of a backup diff, and what Copy takes from it or from Raw, hide the values of passwords, keys and tokens wherever a changed object holds them. A hidden change still shows which field changed. This is best effort: read a copy before you share it.
 - Needs attention items kept in a workspace are read more carefully. A list dated far ahead, from a Mac whose clock is wrong, is shown and then saved with the right date, so it cannot replace newer items later. A message is cleaned and cut when it is read as well as when it is written.
 - An item you dismissed in Needs attention, about a workspace nothing can run for, is listed again when what it is about changes or comes back.
 - A backup schedule whose time the app cannot read never runs, and nothing said that backups had stopped. Needs attention now lists it and the `notify:` webhook gets one card, both saying that the schedule has to be deleted and added again.

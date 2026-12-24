@@ -506,6 +506,331 @@ extension BackupDiffModelTests {
         XCTAssertTrue(masked.contains("smtp:"), masked)
     }
 
+    /// Text that starts as JSON and does not parse, inside a value and as the whole payload.
+    func testRawRedactionNeverPassesOnACredentialInJSONThatDoesNotParse() throws {
+        let broken = [
+            #"{"password":"hunter2 x","n":1e999}"#, #"{"token":"hunter2 x","n":"#,
+            #"{"a":"\ud800","wifi_psk":"hunter2 x"}"#, #"[{"secret":{"a":"b","c":"hunter2 x"}"#,
+            #"{password: 'hunter2 x'"#, #"{"field":"client_secret","new_value":"hunter2 x""#,
+            #"{"inner":"{\"api_key\":\"hunter2 x\"}""#, #"{"pass\u0077ord":"hunter2 x""#,
+            #"{"n":1,","Wi-Fi Password":"hunter2 x""#,
+            #"[{"v":"<key>Password</key>\n\t<string>hunter2 x</string>""#,
+            #"{"s":"x\nAuthorization: Basic hunter2","n":"#,
+        ]
+        for text in broken {
+            let raw = try String(decoding: JSONSerialization.data(withJSONObject: [[
+                "name": "Account", "new_value": text,
+            ]]), as: UTF8.self)
+            let out = BackupDiffModel.redactedRawText(raw, profile: nil)
+            XCTAssertFalse(out.contains("hunter2"), "\(text)\n\(out)")
+            XCTAssertTrue(out.contains("Account"), out)
+            let whole = BackupDiffModel.redactedRawText(text, profile: nil)
+            XCTAssertFalse(whole.contains("hunter2"), "\(text)\n\(whole)")
+        }
+        // The parse keeps one of two equal keys, whichever it is.
+        for pair in [#""token":"hunter2","token":null"#, #""token":null,"token":"hunter2""#] {
+            for text in ["{\(pair)}", #"[{"name":"A","x":{\#(pair)}}]"#] {
+                let out = BackupDiffModel.redactedRawText(text, profile: nil)
+                XCTAssertFalse(out.contains("hunter2"), "\(text)\n\(out)")
+            }
+        }
+    }
+
+    /// Text that holds a key and no JSON of its own: masked from the value on, whichever key
+    /// comes first on the line.
+    func testRawRedactionMasksAKeyAnywhereInALineOfText() throws {
+        for text in [
+            #"payload {"token":"hunter2 x","b":1}"#, #"payload {"user":"a","password":"hunter2 x"}"#,
+            #"payload config = {'user': 'a', 'password': 'hunter2 x'}"#,
+            #"payload="{\"user\":\"a\",\"client_secret\":\"hunter2 x\"}""#,
+            "payload {\"password\":\n  \"hunter2 x\"}",
+            "payload {\n \"token\": {\n  \"value\": \"hunter2 x\"\n }",
+            "payload: a\npassword: null, psk: hunter2 x", "payload: a\npassword: null-hunter2 x",
+        ] {
+            let raw = try String(decoding: JSONSerialization.data(withJSONObject: [["v": text]]),
+                                 as: UTF8.self)
+            let out = BackupDiffModel.redactedRawText(raw, profile: nil)
+            XCTAssertFalse(out.contains("hunter2"), "\(text)\n\(out)")
+            XCTAssertTrue(out.contains("payload"), out)
+        }
+    }
+
+    /// A long run with no break in it, and a line of many keys, are read once: these took
+    /// minutes when each character or key started a search of its own.
+    func testRawRedactionReadsALongLineOnce() {
+        for (start, unit, count) in [
+            (#"{\"data\":\""#, "0123456789abcdef", 1 << 14), ("x ", #"\"token\":\"b\","#, 40_000),
+            (#"{\"a\":\""#, #"\\"#, 24_000), ("", " ", 60_000),
+        ] {
+            assertReadOnce(start, unit, count: count, within: .seconds(10)) {
+                _ = BackupDiffModel.redactedRawText(#"[{"v":"\#($0)"}]"#, profile: nil)
+            }
+        }
+    }
+
+    // MARK: - The Summary, which Copy takes unless Raw is shown
+
+    /// The default copy goes through the rules of the raw one, for values of every form.
+    func testTheSummaryAndItsCopyHideWhatTheRawCopyHides() throws {
+        func plist(_ value: String) -> String { "<key>Password</key><string>\(value)</string>" }
+        let cases: [(field: String, old: String, new: String)] = [
+            ("client_secret", "hunter2-a", "hunter2-b"),
+            ("payload", plist("hunter2-a"), plist("hunter2-b")),
+            ("s", #"{"password":"hunter2-a","#, #"{"password":"hunter2-b","#),
+            ("s", #"{"a":[]}"#, #"{"a":[{"password":"hunter2-b"}]}"#),
+            ("s", #"{"x":"\#(plist("hunter2-a"))"}"#, #"{"x":"\#(plist("hunter2-b"))"}"#),
+            ("s", #"{"token":{"v":"hunter2-a"}}"#, #"{"token":{"v":"hunter2-b"}}"#),
+            ("s", #"{"p":{"key":"wifi_password","value":"hunter2-a"}}"#,
+             #"{"p":{"key":"wifi_password","value":"hunter2-b"}}"#),
+            ("s", #"{"p":{"name":"api_key","values":["hunter2-a"]}}"#,
+             #"{"p":{"name":"api_key","values":["hunter2-b"]}}"#),
+            ("s", #"{"p":[]}"#, #"{"p":[{"key":"password","value":"hunter2-b"}]}"#),
+            ("s", #"{"personalRecoveryKey":"hunter2-a"}"#, #"{"personalRecoveryKey":"hunter2-b"}"#),
+            ("s", #"{"passphrase":"hunter2-a"}"#, #"{"passphrase":"hunter2-b"}"#),
+            ("s", #"{"sharedKey":"hunter2-a"}"#, #"{"sharedKey":"hunter2-b"}"#),
+            ("s", #"{"x_password_sha256":"hunter2-a"}"#, #"{"x_password_sha256":"hunter2-b"}"#),
+            ("s", #"{"API Key":"hunter2-a"}"#, #"{"API Key":"hunter2-b"}"#),
+            ("s", #"{"p":{"Type":"password","Value":"hunter2-a"}}"#,
+             #"{"p":{"Type":"password","Value":"hunter2-b"}}"#),
+            ("x", "<password>hunter2-a</password>", "<password>hunter2-b</password>"),
+            ("x", "# password: hunter2-a", "# password: hunter2-b"),
+        ]
+        for (field, old, new) in cases {
+            let data = payload([("modified", field, "Object", old, new)])
+            let items = try XCTUnwrap(BackupDiffModel.parse(data))
+            XCTAssertEqual(items.first?.changes.isEmpty, false, "still a change: \(new)")
+            let groups = BackupDiffModel.group(items)
+            for summary in [true, false] {
+                let copied = BackupDiffModel.copyText(
+                    summary: summary, groups: groups, raw: String(decoding: data, as: UTF8.self),
+                    profile: nil).text
+                XCTAssertFalse(copied.contains("hunter2"), "summary \(summary)\n\(copied)")
+                XCTAssertTrue(copied.contains("<redacted>"), copied)
+                XCTAssertTrue(copied.contains("Object"), copied)
+            }
+        }
+    }
+
+    /// Whatever development hid by a key's plain spelling stays hidden, and a name that is
+    /// ordinary for a yes or no, or for a group of settings, is not for anything else.
+    func testAnOrdinaryNameHidesAValueThatIsNot() throws {
+        let names = [
+            "PassWord", "userPassWord", "open_firmware_efi_password", "is_private_key",
+            "has_api_key", "rotateRecoveryLockPassword",
+        ]
+        for name in names {
+            let object = #"{"\#(name)":"hunter2-%"}"#
+            for (field, value) in [("s", object), (name, "hunter2-%")] {
+                let data = payload([(
+                    "modified", field, "Object", value.replacingOccurrences(of: "%", with: "a"),
+                    value.replacingOccurrences(of: "%", with: "b"))])
+                let groups = BackupDiffModel.group(try XCTUnwrap(BackupDiffModel.parse(data)))
+                for summary in [true, false] {
+                    let copied = BackupDiffModel.copyText(
+                        summary: summary, groups: groups,
+                        raw: String(decoding: data, as: UTF8.self), profile: nil).text
+                    XCTAssertFalse(copied.contains("hunter2"), "\(field) \(name)\n\(copied)")
+                    XCTAssertTrue(copied.contains("<redacted>"), copied)
+                }
+            }
+        }
+        for line in names.map({ "\($0) = hunter2" }) + [
+            #""is_private_key": "hunter2""#, #"password: null, "hunter2""#,
+            #"password: null, "note": "psk=hunter2""#,
+            "\"password\": \"a\", \"token\": {\n \"value\": \"hunter2\"\n}",
+            "password: null\u{2028}hunter2", "password: null }\u{85}hunter2",
+            "password: null\u{B}hunter2", "\"password\":\n\"password\" = \"a\u{2028}hunter2\"",
+        ] {
+            let raw = try String(decoding: JSONSerialization.data(
+                withJSONObject: [["v": "payload\n" + line]]), as: UTF8.self)
+            let out = BackupDiffModel.redactedRawText(raw, profile: nil)
+            XCTAssertFalse(out.contains("hunter2"), "\(line)\n\(out)")
+            XCTAssertTrue(out.contains("payload"), out)
+        }
+        let twice = #"{"p":"x","p":"<key>Password</key><string>hunter2</string>"}"#
+        XCTAssertFalse(BackupDiffModel.redactedRawText(twice, profile: nil).contains("hunter2"))
+        for json in [#"{"hasRecoveryKey":false,"os":15}"#, #"{"has_api_key": "No", "os":15}"#,
+                     #"{"has_api_key":" no ","os":15}"#,
+                     #"{"open_firmware_efi_password":{"of_mode":"command"},"os":15}"#] {
+            let raw = try String(decoding: JSONSerialization.data(
+                withJSONObject: [["old_value": json]]), as: UTF8.self)
+            XCTAssertEqual(BackupDiffModel.redactedRawText(raw, profile: nil), raw)
+            XCTAssertEqual(BackupDiffModel.redactedRawText(json, profile: nil), json)
+        }
+        for line in ["has_api_key: true", #""rotateRecoveryLockPassword": false,"#] {
+            let raw = try String(decoding: JSONSerialization.data(
+                withJSONObject: [["v": "payload\n" + line]]), as: UTF8.self)
+            XCTAssertEqual(BackupDiffModel.redactedRawText(raw, profile: nil), raw)
+        }
+    }
+
+    /// Spellings the raw copy hid before its rules were rewritten, in each form a changed value
+    /// takes. A later rewrite must keep every one hidden, in the Summary too: take a name out only
+    /// when it is shown on purpose.
+    func testEverySpellingHiddenSoFarStaysHidden() throws {
+        let names = [
+            "password", "PassWord", "passWord", "userPassWord", "wifi_password", "SECRET",
+            "client-secret", "client_secret", "is_secret", "token", "authToken", "access_token",
+            "hasToken", "network_psk", "pat", "API_KEY", "api_key", "apikey", "encryption_key",
+            "private_key", "is_private_key", "has_api_key", "password_sha256", "authorization",
+            "rotate_recovery_lock_password", "rotateRecoveryLockPassword",
+            "open_firmware_efi_password", "openFirmwareEfiPassword",
+        ]
+        let quoted = #""hunter2-%""#
+        let forms: [(field: String, value: String)] = [
+            ("s", #"{"NAME":VALUE}"#), ("s", #"{"a":{"b":[{"NAME":VALUE}]}}"#),
+            ("s", "payload\nNAME: VALUE"), ("s", "payload\nNAME = VALUE"),
+            ("s", "payload\n  - NAME : VALUE"), ("s", "payload\n\"NAME\": VALUE,\n\"z\": 1"),
+            ("s", "<key>NAME</key><string>hunter2-%</string>"), ("NAME", "hunter2-%"),
+            // A word for yes or no, or nothing, that more follows.
+            ("s", "payload\nNAME: true, VALUE"), ("s", "payload\nNAME: null, VALUE"),
+            ("s", "payload\n\"NAME\": \"no\" VALUE"), ("s", #"{"NAME":"no, hunter2-%"}"#),
+            ("s", "payload\nNAME: yes" + String(repeating: " ", count: 60) + "VALUE"),
+            ("s", "<key>NAME</key><string>no, hunter2-%</string>"), ("NAME", "no, hunter2-%"),
+            ("s", "payload\nNAME: {\"a\":1}" + String(repeating: " ", count: 60) + "VALUE"),
+            ("s", #"{"NAME":["hunter2-%"]}"#), ("s", #"{"NAME":471100%}"#),
+        ]
+        for name in names {
+            for form in forms {
+                let value = form.value.replacingOccurrences(of: "NAME", with: name)
+                    .replacingOccurrences(of: "VALUE", with: quoted)
+                let data = payload([(
+                    "modified", form.field == "NAME" ? name : form.field, "Object",
+                    value.replacingOccurrences(of: "%", with: "1"),
+                    value.replacingOccurrences(of: "%", with: "2"))])
+                let items = try XCTUnwrap(BackupDiffModel.parse(data))
+                XCTAssertEqual(items.first?.changes.isEmpty, false, "\(name) in \(form.value)")
+                let groups = BackupDiffModel.group(items)
+                for summary in [true, false] {
+                    let copied = BackupDiffModel.copyText(
+                        summary: summary, groups: groups,
+                        raw: String(decoding: data, as: UTF8.self), profile: nil).text
+                    XCTAssertFalse(
+                        copied.contains("hunter2") || copied.contains("4711"),
+                        "\(name) in \(form.value)\n\(copied)")
+                    XCTAssertTrue(copied.contains("Object"), copied)
+                }
+            }
+        }
+    }
+
+    /// Values that read as JSON on their own, and lists, are named by their field as well.
+    func testHiddenNumbersAndListsKeepTheirFields() throws {
+        let data = payload([
+            ("modified", "client_secret", "A", "1234", "5678"),
+            ("modified", "bind_password", "B", "1111", "2222"),
+            ("modified", "psk", "C", "[]", "[1]"),
+            ("modified", "api_key", "D", "[]", "[2]"),
+        ])
+        let groups = BackupDiffModel.group(try XCTUnwrap(BackupDiffModel.parse(data)))
+        XCTAssertEqual(groups.count, 4)
+        let text = BackupDiffModel.plainText(groups)
+        XCTAssertTrue(text.contains("client_secret: <redacted> → <redacted>"), text)
+        XCTAssertTrue(text.contains("bind_password: <redacted> → <redacted>"), text)
+        XCTAssertTrue(text.contains("psk added: — → <redacted>"), text)
+        XCTAssertTrue(text.contains("api_key added: — → <redacted>"), text)
+    }
+
+    /// The raw copy masks an object's name by the same rules.
+    func testTheSummaryMasksASettingWrittenAsAName() throws {
+        let data = payload([("modified", "s", "Password: hunter2", #"{"a":1}"#, #"{"a":2}"#)])
+        let text = BackupDiffModel.plainText(
+            BackupDiffModel.group(try XCTUnwrap(BackupDiffModel.parse(data))))
+        XCTAssertFalse(text.contains("hunter2"), text)
+        XCTAssertTrue(text.contains("Password: <redacted>"), text)
+    }
+
+    /// Two hidden values of different fields stay two changes, each named; a change inside the
+    /// hidden part is one, and does not read as "nothing changed".
+    func testHiddenChangesKeepTheirFields() throws {
+        let data = payload([
+            ("modified", "client_secret", "A", "hunter2-a", "hunter2-b"),
+            ("modified", "bind_password", "B", "hunter2-c", "hunter2-d"),
+            ("modified", "script", "C", "x \"token\": {\none", "x \"token\": {\ntwo"),
+        ])
+        let groups = BackupDiffModel.group(try XCTUnwrap(BackupDiffModel.parse(data)))
+        XCTAssertEqual(groups.count, 3)
+        let text = BackupDiffModel.plainText(groups)
+        for field in ["client_secret", "bind_password", "script"] {
+            XCTAssertTrue(text.contains("\(field): <redacted> → <redacted>"), text)
+        }
+    }
+
+    /// Names in the committed fixtures, the documented jamf-cli shapes and Jamf Pro objects that
+    /// hold a word of a credential and are none: an admin reads these in a diff.
+    func testOrdinarySettingsWithACredentialsWordInTheirNameAreShown() {
+        for name in [
+            "tokenExpirationDate", "tokenExpiration", "tokenExpirationDisabled",
+            "accessTokenLifetimeSeconds", "bootstrapTokenAllowed", "bootstrapTokenEscrowedStatus",
+            "passwordMinLength", "passwordMaxAge", "passwordHistoryDepth", "lastPasswordChange",
+            "passwordRequireAlphanumeric", "recoveryLockPasswordType", "keyUsage", "key_type",
+            "keystoreFileName", "productKey", "groupRdnKey", "passcodePresent", "secretExists",
+            "force_password_change",
+        ] {
+            let change = BackupDiffModel.leafChanges(
+                old: #"{"\#(name)":"one"}"#, new: #"{"\#(name)":"two"}"#).changes.first
+            XCTAssertEqual(change?.old, "one", name)
+            XCTAssertEqual(change?.new, "two", name)
+        }
+        for name in ["rotateRecoveryLockPassword", "hasRecoveryKey", "has_api_key"] {
+            for (old, new) in [("false", "true"), (#""No""#, #""Yes""#)] {
+                let change = BackupDiffModel.leafChanges(
+                    old: #"{"\#(name)":\#(old)}"#, new: #"{"\#(name)":\#(new)}"#).changes.first
+                XCTAssertEqual(change?.new, new.replacingOccurrences(of: "\"", with: ""), name)
+            }
+        }
+        let firmware = BackupDiffModel.leafChanges(
+            old: #"{"open_firmware_efi_password":{"of_mode":"none","of_password":"a"}}"#,
+            new: #"{"open_firmware_efi_password":{"of_mode":"command","of_password":"b"}}"#
+        ).changes
+        XCTAssertEqual(firmware.map(\.new), ["command", "<redacted>"])
+    }
+
+    /// A title that ends in "Token" names no value, and an ordinary pair is shown.
+    func testTheSummaryShowsOrdinaryValues() throws {
+        let data = payload([(
+            "modified", "s", "Rotate API token",
+            #"{"p":{"name":"Bootstrap Token","value":"No"},"key":"a","hasRecoveryKey":false}"#,
+            #"{"p":{"name":"Bootstrap Token","value":"Yes"},"key":"b","hasRecoveryKey":true}"#)])
+        let text = BackupDiffModel.plainText(
+            BackupDiffModel.group(try XCTUnwrap(BackupDiffModel.parse(data))))
+        XCTAssertTrue(text.contains("p.value: No → Yes"), text)
+        XCTAssertTrue(text.contains("key: a → b"), text)
+        XCTAssertTrue(text.contains("hasRecoveryKey: false → true"), text)
+        XCTAssertFalse(text.contains("<redacted>"), text)
+    }
+
+    /// Where the line runs: a quoted name before a colon is how a setting is written, so what
+    /// follows is hidden, in a sentence too. The word unquoted in a title is shown, below: an
+    /// admin must be able to read which object changed.
+    func testAQuotedNameBeforeAColonIsASettingInASentenceToo() throws {
+        for text in [#"Enter "Password": hunter2"#, #"{"note":"Enter \"Password\": hunter2"}"#] {
+            let raw = try String(decoding: JSONSerialization.data(
+                withJSONObject: [["name": "Object", "new_value": text]]), as: UTF8.self)
+            let out = BackupDiffModel.redactedRawText(raw, profile: nil)
+            XCTAssertFalse(out.contains("hunter2"), out)
+            XCTAssertTrue(out.contains("Password"), out)
+            XCTAssertTrue(out.contains("Object"), out)
+        }
+    }
+
+    /// A name in brackets and broken JSON with no credential in it read as they did.
+    func testRawRedactionKeepsOrdinaryTextThatOnlyStartsAsJSON() {
+        for text in ["[IT] Reset password", "[IT] Token: phase 2", "[2025] Token: phase 2",
+                     "[Security] Reset password: lab Macs", #"[IT] "Password" policy"#,
+                     "{draft} Token rollout", #"{'version': '5.3', "#, #"[Lab] C:\users"#,
+                     #"{\rtf1 \u8217 a}"#, "<key>Password</key><string></string><key>A</key>",
+                     #"{"password":null,"user":"a"} x"#, #"Enter your "Password":"#,
+                     "a script with {\"token\": null\n}",
+                     "{\n  \"a\": 1,\n  \"password\": null\n}"] {
+            let raw = String(decoding: (try? JSONSerialization.data(
+                withJSONObject: [["name": text], ["name": "SECOND"]])) ?? Data(), as: UTF8.self)
+            XCTAssertEqual(BackupDiffModel.redactedRawText(raw, profile: nil), raw)
+        }
+        let none = "[{\n  \"name\" : \"A\",\n  \"password\" : null\n}]"
+        XCTAssertEqual(BackupDiffModel.redactedRawText(none, profile: nil), none)
+    }
+
     func testRawRedactionFallsBackToTextRedactionForNonJSON() {
         let out = BackupDiffModel.redactedRawText(
             "jamf-cli failed: Authorization: Bearer abcdef1234567890abcdef1234567890",

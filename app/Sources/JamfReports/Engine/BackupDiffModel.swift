@@ -128,10 +128,19 @@ enum BackupDiffModel {
             let old = entry.oldValue?.text
             let new = entry.newValue?.text
             let verb = entry.change ?? "modified"
-            let (changes, truncated, opaque) = leafChanges(old: old, new: new, change: verb)
+            // A value changed as a whole is named by its field, so that two hidden ones of
+            // different fields do not read as one change.
+            var (changes, truncated, opaque) = leafChanges(
+                old: old, new: new, change: verb, field: entry.field ?? "")
+            if let field = entry.field, isSensitiveLeafKey(field, holding: [old, new]) {
+                changes = changes.map {
+                    Change(path: $0.path, old: $0.old.map { _ in redactedPlaceholder },
+                           new: $0.new.map { _ in redactedPlaceholder })
+                }
+            }
             return Item(
                 resource: entry.resource ?? "unknown",
-                name: entry.name ?? "(unnamed)",
+                name: entry.name.map(masked) ?? "(unnamed)",
                 field: entry.field ?? "",
                 change: entry.change ?? "modified",
                 changes: changes,
@@ -148,7 +157,8 @@ enum BackupDiffModel {
     static func leafChanges(
         old: String?,
         new: String?,
-        change: String = "modified"
+        change: String = "modified",
+        field: String = ""
     ) -> (changes: [Change], truncated: Bool, opaque: Bool) {
         // For an added or removed object there is no before/after to diff — the
         // object's existence IS the change, and its name (rendered by the caller)
@@ -163,10 +173,11 @@ enum BackupDiffModel {
             // rather than inventing a structural diff.
             if old == new { return ([], false, false) }
             let longest = max(old?.count ?? 0, new?.count ?? 0)
-            return ([Change(path: "", old: old, new: new)], false, longest > opaqueValueLength)
+            return ([shownChange(path: field, old: old.map(masked), new: new.map(masked))], false,
+                    longest > opaqueValueLength)
         }
         var collected: [Change] = []
-        diff(oldObject, newObject, path: "", into: &collected)
+        diff(oldObject, newObject, path: "", field: field, into: &collected)
         collected.sort { $0.path < $1.path }
         let truncated = collected.count > maxChangesPerItem
         return (Array(collected.prefix(maxChangesPerItem)), truncated, false)
@@ -184,23 +195,36 @@ enum BackupDiffModel {
     /// every index below it — an index-wise diff reported one added version as
     /// four hundred modified ones. Comparing membership reports the one real
     /// change and says nothing about the rest.
-    private static func diff(_ old: Any, _ new: Any, path: String, into out: inout [Change]) {
+    /// `field` names the value itself, where there is no path into it yet.
+    private static func diff(
+        _ old: Any, _ new: Any, path: String, field: String, into out: inout [Change]
+    ) {
         switch (old, new) {
         case let (oldDict as [String: Any], newDict as [String: Any]):
             let keys = Set(oldDict.keys).union(newDict.keys).sorted()
             for key in keys {
                 let childPath = path.isEmpty ? key : "\(path).\(key)"
+                let named = isSensitiveLeafKey(childPath, holding: [oldDict[key], newDict[key]])
+                let sensitive = named
+                    || isCredentialValue(key, in: oldDict) || isCredentialValue(key, in: newDict)
                 switch (oldDict[key], newDict[key]) {
                 case let (.some(o), .some(n)):
-                    diff(o, n, path: childPath, into: &out)
+                    // Two lists under a sensitive name say what was added, masked by that name.
+                    let lists = o is [Any] && n is [Any] && named
+                    guard sensitive, !lists else {
+                        diff(o, n, path: childPath, field: field, into: &out)
+                        continue
+                    }
+                    if canonical(o) != canonical(n) {
+                        out.append(Change(
+                            path: childPath, old: redactedPlaceholder, new: redactedPlaceholder))
+                    }
                 case let (.some(o), .none):
-                    let sensitive = isSensitiveLeafKey(childPath)
                     out.append(Change(
                         path: "\(childPath) removed",
                         old: sensitive ? redactedPlaceholder : label(o), new: nil
                     ))
                 case let (.none, .some(n)):
-                    let sensitive = isSensitiveLeafKey(childPath)
                     out.append(Change(
                         path: "\(childPath) added",
                         old: nil, new: sensitive ? redactedPlaceholder : label(n)
@@ -219,8 +243,8 @@ enum BackupDiffModel {
             // opaque blobs to `summarize`/`label`, which falls back to a raw
             // JSON snippet for a dict with no name/version/id, so a redacted
             // field must never reach `summarize` at all.
-            let sensitive = isSensitiveLeafKey(path)
-            let itemsPath = path.isEmpty ? "items" : path
+            let sensitive = isSensitiveLeafKey(path, holding: [oldArray, newArray])
+            let itemsPath = !path.isEmpty ? path : field.isEmpty ? "items" : field
             if !added.isEmpty {
                 let value = sensitive
                     ? redactedPlaceholder : summarize(added, from: newArray, canon: newCanon)
@@ -233,16 +257,15 @@ enum BackupDiffModel {
             }
 
         default:
-            let o = label(old)
-            let n = label(new)
-            if o != n {
-                let renderedPath = path.isEmpty ? "(value)" : path
-                if isSensitiveLeafKey(path) {
+            // Compared before they are masked: a secret that changed is still a change.
+            if rawLabel(old) != rawLabel(new) {
+                let renderedPath = !path.isEmpty ? path : field.isEmpty ? "(value)" : field
+                if isSensitiveLeafKey(path, holding: [old, new]) {
                     out.append(Change(
                         path: renderedPath, old: redactedPlaceholder, new: redactedPlaceholder
                     ))
                 } else {
-                    out.append(Change(path: renderedPath, old: o, new: n))
+                    out.append(shownChange(path: renderedPath, old: label(old), new: label(new)))
                 }
             }
         }
@@ -256,25 +279,97 @@ enum BackupDiffModel {
     /// diagnostic bundle already redacts, plus a suffix catch-all for
     /// compound names (`wifi_password`, `vpn-secret`, `auth_token`,
     /// `network_psk`) that would not otherwise be listed.
-    private static let sensitiveKeySuffixes = ["password", "secret", "token", "psk"]
+    private static let sensitiveKeySuffixes = [
+        "password", "passwd", "password_sha256", "passphrase", "secret", "token", "psk",
+    ]
 
-    /// A leaf whose normalised name ends in "key" but is a real, non-secret
-    /// field — `product_key` is a genuine `update-status --scan-failures`
-    /// column, and a bare `key` is too ambiguous to redact on its own.
-    private static let keySuffixExclusions: Set<String> = ["key", "product_key"]
+    /// Names that end like a credential and hold none: `product_key` is a genuine
+    /// `update-status --scan-failures` column, `groupRdnKey` an LDAP attribute's name, and a bare
+    /// `key` is too ambiguous on its own.
+    private static let ordinaryNames: Set<String> = ["key", "product_key", "group_rdn_key"]
 
-    /// True when the last dot-separated component of `path` looks like it
-    /// holds a secret, matched case-insensitively with `-`/`_` normalised.
-    /// A trailing "key" only counts as a compound, credential-shaped form
-    /// (`api_key`, `encryption_key`) — never a bare `key` leaf, and never one
-    /// of `keySuffixExclusions`.
-    private static func isSensitiveLeafKey(_ path: String) -> Bool {
+    /// True when the last dot-separated component of `path` looks like it holds a secret, in any
+    /// spelling: as written (`PassWord`) or in words (`snakeCased`).
+    /// A trailing "key" only counts as a compound, credential-shaped form (`api_key`,
+    /// `encryption_key`), never one of `ordinaryNames`.
+    /// `values` is what the name holds. A yes or no under `hasPersonalRecoveryKey` or
+    /// `rotateRecoveryLockPassword`, and a policy's group of settings under
+    /// `open_firmware_efi_password` (its hash has a name of its own), are no secret; with no value
+    /// to look at, they count as one.
+    private static func isSensitiveLeafKey(_ path: String, holding values: [Any?] = []) -> Bool {
         guard let last = path.split(separator: ".").last else { return false }
-        let normalized = last.lowercased().replacingOccurrences(of: "-", with: "_")
-        if DiagnosticRedactor.sensitiveJSONKeys.contains(normalized) { return true }
-        if sensitiveKeySuffixes.contains(where: { normalized.hasSuffix($0) }) { return true }
-        guard !keySuffixExclusions.contains(normalized) else { return false }
-        return normalized.hasSuffix("_key")
+        let words = snakeCased(last)
+        let written = last.lowercased().replacingOccurrences(of: "-", with: "_")
+        guard isCredentialName(words) || isCredentialName(written) else { return false }
+        guard !values.isEmpty else { return true }
+        if words == "open_firmware_efi_password" { return !values.allSatisfy(isGroupOfSettings) }
+        let asksYesOrNo = words == "rotate_recovery_lock_password"
+            || (words.hasSuffix("_key") && (words.hasPrefix("has_") || words.hasPrefix("is_")))
+        return !(asksYesOrNo && values.allSatisfy(isYesOrNo))
+    }
+
+    private static func isCredentialName(_ name: String) -> Bool {
+        guard !ordinaryNames.contains(name) else { return false }
+        return DiagnosticRedactor.sensitiveJSONKeys.contains(name) || name.hasSuffix("_key")
+            || sensitiveKeySuffixes.contains { name.hasSuffix($0) }
+    }
+
+    /// Nothing, a boolean, or the word for one and no more than the punctuation after it.
+    private static func isYesOrNo(_ value: Any?) -> Bool {
+        guard let value, !(value is NSNull) else { return true }
+        if let number = value as? NSNumber { return CFGetTypeID(number) == CFBooleanGetTypeID() }
+        return (value as? String)?.range(
+            of: #"^\s*["']?(?:true|false|yes|no)["']?[\s,}\]]*$"#,
+            options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// Nothing, or an object, as it is or as JSON: the names in it are judged on their own.
+    private static func isGroupOfSettings(_ value: Any?) -> Bool {
+        guard let value, !(value is NSNull) else { return true }
+        return value is [String: Any]
+            || (value as? String).flatMap(jsonObject) is [String: Any]
+    }
+
+    /// `sharedKey`, `Shared Key` and `shared-key` as `shared_key`.
+    private static func snakeCased(_ name: Substring) -> String {
+        var out = ""
+        var previous: Character = "_"
+        for character in name {
+            if character.isUppercase, previous.isLowercase || previous.isNumber { out += "_" }
+            out += character == "-" || character == " " ? "_" : character.lowercased()
+            previous = character
+        }
+        return out
+    }
+
+    /// Whether `key` holds the secret that another field of `dict` names: a changed field's two
+    /// values, or the value of a `{"key": "wifi_password", "value": …}` pair. A name with a space
+    /// in it is a title ("Bootstrap Token"), not a key.
+    private static func isCredentialValue(_ key: String, in dict: [String: Any]) -> Bool {
+        func names(_ field: String) -> String? {
+            dict.first { $0.key.lowercased() == field }?.value as? String
+        }
+        switch key.lowercased() {
+        case "old_value", "new_value":
+            return names("field").map { isSensitiveLeafKey($0, holding: [dict[key]]) } ?? false
+        case "value", "values":
+            return ["key", "name", "field", "setting", "label", "type"].compactMap(names)
+                .contains { !$0.contains(" ") && isSensitiveLeafKey($0, holding: [dict[key]]) }
+        default:
+            return false
+        }
+    }
+
+    /// A change whose two sides read the same once masked is hidden whole: what differs is in the
+    /// hidden part.
+    private static func shownChange(path: String, old: String?, new: String?) -> Change {
+        guard let old, let new, old == new else { return Change(path: path, old: old, new: new) }
+        return Change(path: path, old: redactedPlaceholder, new: redactedPlaceholder)
+    }
+
+    /// `text` for the Summary, with the rules of the raw copy.
+    private static func masked(_ text: String) -> String {
+        redactingSecrets(in: text)?.0 as? String ?? text
     }
 
     // MARK: - Raw text redaction
@@ -308,10 +403,11 @@ enum BackupDiffModel {
               let root = try? JSONSerialization.jsonObject(with: data),
               let (redacted, changed) = redactingSecrets(in: root)
         else {
+            if isBrokenJSON(text), namesACredential(text) { return redactedPlaceholder }
             return LogRedactor.redactedForSharing(
                 maskingCredentialText(text) ?? text, profile: profile, scopeIDs: scopeIDs)
         }
-        guard changed else { return text }
+        guard changed else { return maskingRepeatedKeys(text) ?? text }
         // Failing to re-encode must not fall back to the unmasked text.
         guard let out = try? JSONSerialization.checkedData(
                 withJSONObject: redacted,
@@ -324,12 +420,11 @@ enum BackupDiffModel {
     private static func redactingSecrets(in value: Any) -> (Any, Bool)? {
         switch value {
         case let dict as [String: Any]:
-            let maskValues = (dict["field"] as? String).map(isSensitiveLeafKey) ?? false
             var out: [String: Any] = [:]
             var changed = false
             for (key, child) in dict {
-                let mask = isSensitiveLeafKey(key)
-                    || (maskValues && (key == "old_value" || key == "new_value"))
+                let mask = isSensitiveLeafKey(key, holding: [child])
+                    || isCredentialValue(key, in: dict)
                 if mask, !(child is NSNull) {
                     out[key] = redactedPlaceholder
                     changed = true
@@ -351,41 +446,152 @@ enum BackupDiffModel {
         }
     }
 
-    /// A string that holds a JSON object or array, with its secrets masked and re-encoded;
-    /// the string itself when it holds none or is not JSON.
+    /// A string that holds a JSON object or array, with its secrets masked and re-encoded; nil
+    /// when there is nothing to mask or it is ordinary text. Broken JSON is replaced whole when
+    /// it names a credential: where the value ends is a guess.
     private static func redactingEmbeddedJSON(_ string: String) -> (Any, Bool)? {
         let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.hasPrefix("{") || trimmed.hasPrefix("["),
-              let object = jsonObject(trimmed),
-              let (inner, changed) = redactingSecrets(in: object), changed,
-              let data = try? JSONSerialization.checkedData(
+        guard trimmed.hasPrefix("{") || trimmed.hasPrefix("[") else { return nil }
+        guard let object = jsonObject(trimmed) else {
+            return isBrokenJSON(string) && namesACredential(string)
+                ? (redactedPlaceholder, true) : nil
+        }
+        guard let (inner, changed) = redactingSecrets(in: object), changed else {
+            return maskingRepeatedKeys(string).map { ($0, true) } ?? (string, false)
+        }
+        guard let data = try? JSONSerialization.checkedData(
                 withJSONObject: inner, options: [.sortedKeys, .withoutEscapingSlashes]),
               let text = String(data: data, encoding: .utf8)
-        else { return nil }
+        else { return (redactedPlaceholder, true) }
         return (text, true)
     }
 
-    /// `key: value` / `key = value` lines and plist `<key>…</key><string>…</string>` pairs in
-    /// text that is not JSON (a profile payload, a script setting), with the value of a
-    /// credential-shaped key masked by the same key rule; nil when nothing was masked.
-    private static func maskingCredentialText(_ text: String) -> String? {
+    /// For text that does not parse: whether it starts as JSON. A name in brackets
+    /// (`[2025] …`), a shell test (`[[ …`) and RTF (`{\rtf1`) do not; their lines are masked
+    /// by key.
+    private static func isBrokenJSON(_ text: String) -> Bool {
+        text.range(of: #"^\s*(?:\{(?!\\)|\[(?!\w|\[ ))"#, options: .regularExpression) != nil
+    }
+
+    /// Whether `text` has a credential-shaped key: quoted, before a `:` or `=`, or in a plist. An
+    /// escaped character (`\\u0070`) can spell one, so it counts; an escaped line break ends one.
+    private static func namesACredential(_ text: String) -> Bool {
+        guard !text.contains(#"\u"#), let pattern = credentialNamePattern else { return true }
+        let text = text.replacingOccurrences(
+            of: #"(?<!\\)\\++[nrt]"#, with: "\n", options: .regularExpression)
+        let ns = text as NSString
+        let matches = pattern.matches(in: text, range: NSRange(location: 0, length: ns.length))
+        return matches.contains { match in
+            let quoted = match.range(at: 1)
+            let name = quoted.location == NSNotFound ? match.range(at: 2) : quoted
+            return isSensitiveLeafKey(ns.substring(with: name))
+        }
+    }
+
+    /// Looks ahead at each quote, since broken text need not have them in pairs. A bare name is
+    /// taken whole or not at all, so a long run is read once.
+    private static let credentialNamePattern = try? NSRegularExpression(
+        pattern: #"(?=["']([^"'\\\r\n]{1,80})\\*["'](?!\s*:\s*null\s*[,}\]]))"#
+            + #"|(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]++)\s*+(?:[:=]|</key>)"#)
+
+    /// Text that is not JSON (a profile payload, a script setting) with the value of each
+    /// credential-shaped key masked, by the same key rule: `key: value` and `key = value` lines, a
+    /// quoted key and what follows it, XML elements and plist `<key>…</key><string>…</string>`
+    /// pairs. `null` stays; nil when nothing was masked.
+    private static func maskingCredentialText(
+        _ text: String, by patterns: [NSRegularExpression] = credentialTextPatterns,
+        isJSON: Bool = false
+    ) -> String? {
         var out = text
         var changed = false
-        for pattern in credentialTextPatterns {
+        for pattern in patterns {
             let ns = out as NSString
-            for match in pattern.matches(in: out, range: NSRange(location: 0, length: ns.length))
-                .reversed() where isSensitiveLeafKey(ns.substring(with: match.range(at: 1))) {
-                out = (out as NSString).replacingCharacters(
-                    in: match.range(at: 2), with: redactedPlaceholder)
-                changed = true
+            var values: [NSRange] = []
+            for match in pattern.matches(in: out, range: NSRange(location: 0, length: ns.length)) {
+                let found = match.range(at: 2)
+                let start = valueStart(found, in: ns)
+                guard isSensitiveLeafKey(
+                    ns.substring(with: match.range(at: 1)),
+                    holding: [isJSON ? jsonValue(start) : start]) else { continue }
+                if let last = values.last, found.location < NSMaxRange(last) {
+                    // On a line already masked to its end: only an object or a list goes further.
+                    if NSMaxRange(last) < ns.length, start.hasPrefix("{") || start.hasPrefix("[") {
+                        values[values.count - 1].length = ns.length - last.location
+                    }
+                    continue
+                }
+                values.append(
+                    found.length > 0 ? found : openEndedValue(at: found.location, in: ns))
             }
+            guard !values.isEmpty else { continue }
+            let masked = NSMutableString(string: out)
+            for value in values.reversed() {
+                masked.replaceCharacters(in: value, with: redactedPlaceholder)
+            }
+            out = masked as String
+            changed = true
         }
         return changed ? out : nil
     }
 
+    /// For JSON in which the parse found nothing to mask: it keeps one of two equal keys, and the
+    /// text as it came holds both. Only a key counts, whose quotes are not escaped, never words
+    /// inside a string.
+    private static func maskingRepeatedKeys(_ text: String) -> String? {
+        maskingCredentialText(text, by: repeatedKeyPatterns, isJSON: true)
+    }
+
+    /// Enough of a value in text to tell a yes or no: the match, or the rest of its line for a
+    /// quoted key. One that is longer ends in a mark, so that it is not taken for its start.
+    private static func valueStart(_ found: NSRange, in text: NSString) -> String {
+        let limit = 40
+        let length = found.length > 0 ? found.length : text.length - found.location
+        let start = text.substring(
+            with: NSRange(location: found.location, length: min(limit, length)))
+        if found.length == 0, let end = start.rangeOfCharacter(from: lineEnds) {
+            return String(start[..<end.lowerBound])
+        }
+        return length > limit ? start + "…" : start
+    }
+
+    /// The same where the text around it parses, so that a comma or a brace does end the value
+    /// and the names in an object are judged on their own.
+    private static func jsonValue(_ start: String) -> Any {
+        if start.hasPrefix("{") { return [String: Any]() }
+        return start.range(
+            of: #"^(?:true|false|"\s*(?:true|false|yes|no)\s*")\s*[,}\]]"#,
+            options: [.regularExpression, .caseInsensitive]) != nil ? true : start
+    }
+
+    private static let repeatedKeyPatterns = [
+        #"<key>\s*([A-Za-z0-9_.-]+)\s*</key>\s*<string>([^<]+)</string>"#,
+        #"(?<!\\)"([^"\\\r\n]{1,80})"\s*:\s*(?!null\s*[,}\]])()(?=\S)"#,
+    ].compactMap { try? NSRegularExpression(pattern: $0) }
+
+    /// The value of a quoted key that starts at `location`: the rest of its line, or of the text
+    /// when it opens an object or a list, whose end is a guess.
+    private static func openEndedValue(at location: Int, in text: NSString) -> NSRange {
+        let rest = NSRange(location: location, length: text.length - location)
+        let first = text.substring(with: NSRange(location: location, length: 1))
+        guard first != "{", first != "[" else { return rest }
+        let stop = text.rangeOfCharacter(from: lineEnds, options: [], range: rest)
+        return stop.location == NSNotFound
+            ? rest : NSRange(location: location, length: stop.location - location)
+    }
+
+    /// Only these end a value. The other line separators, which `.newlines` and `$` know as well,
+    /// can stand inside one.
+    private static let lineEnds = CharacterSet(charactersIn: "\r\n")
+
     private static let credentialTextPatterns: [NSRegularExpression] = [
-        #"<key>\s*([A-Za-z0-9_.-]+)\s*</key>\s*<string>([^<]*)</string>"#,
-        #"(?m)^[ \t]*[-*]?[ \t]*["']?([A-Za-z0-9_.-]+)["']?[ \t]*[:=][ \t]*(\S[^\r\n]*)$"#,
+        #"<key>\s*([A-Za-z0-9_.-]+)\s*</key>\s*<string>([^<]+)</string>"#,
+        #"<([A-Za-z0-9_.-]+)>([^<]+)</"#,
+        // A quoted key anywhere, before the line rule takes a `{` for its value. The value is left
+        // to `openEndedValue`, so that the next key on the line is seen too.
+        #"["']([^"'\\\r\n]{1,80})\\*["']\s*:\s*(?!null\s*(?:[,}\]]|$))()(?=\S)"#,
+        // `null` is no secret, but what follows it on the line may be.
+        #"(?m)^[ \t]*+(?:[-*#$+>][ \t]*+)?["']?([A-Za-z0-9_.-]+)["']?[ \t]*[:=][ \t]*"#
+            + #"(?!null[ \t]*(?:[,}\]][ \t]*)*(?:[\r\n]|\z))(\S[^\r\n]*)$"#,
     ].compactMap { try? NSRegularExpression(pattern: $0, options: [.caseInsensitive]) }
 
     /// Elements of `lhs` not matched by `rhs`, preserving duplicates.
@@ -430,15 +636,18 @@ enum BackupDiffModel {
     /// Short human label for a value: prefer an identifying scalar field when
     /// the value is an object, so an added array element reads as a version or
     /// a name rather than a wall of JSON.
-    private static func label(_ value: Any) -> String {
+    private static func label(_ value: Any) -> String { masked(rawLabel(value)) }
+
+    private static func rawLabel(_ value: Any) -> String {
         if value is NSNull { return "null" }
         if let dict = value as? [String: Any] {
             for key in ["software_version", "version", "name", "displayName", "id"] {
                 if let found = dict[key], !(found is [String: Any]), !(found is [Any]) {
-                    return label(found)
+                    return rawLabel(found)
                 }
             }
-            return String(canonical(value).prefix(60))
+            // Masked before it is cut: the rest of it may name what a value is.
+            return String(canonical(redactingSecrets(in: dict)?.0 ?? dict).prefix(60))
         }
         if let array = value as? [Any] { return "\(array.count) item(s)" }
         if let number = value as? NSNumber {
