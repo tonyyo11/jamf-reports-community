@@ -59,6 +59,17 @@ final class SourceTimingFittingTests: XCTestCase {
         XCTAssertEqual(try record.fitting(limit: BoundedFile.documentLimit), record)
     }
 
+    /// A retry wait hid this call's time, so it has none to rank by. Cut like a fast one, the
+    /// "slowest response" above it would lose its "at least".
+    func testACallWhoseTimeIsUnknownSurvivesTheCut() {
+        var unknown = call("/api/v1/unknown", ms: 1)
+        unknown.retryWaitUnknown = true
+        let all = [call("/api/v1/slow", ms: 900), unknown, call("/api/v1/fast", ms: 2)]
+        XCTAssertEqual(
+            SourceTiming.slowest(all, keeping: 2).map(\.path),
+            ["/api/v1/slow", "/api/v1/unknown"])
+    }
+
     func testASavedSaturatedRunReadsBackAsAResult() async throws {
         _ = useTemporaryTickLock()
         let diagnostics = try timingTempFolder().appendingPathComponent("lab")

@@ -8,6 +8,7 @@ final class StubTimingExecutor: CLIExecutor, @unchecked Sendable {
     struct Ask: Equatable {
         let kind: String
         let profile: String
+        let argv: [String]
         let timeout: TimeInterval
         let holdPurpose: CLIBridge.HoldPurpose?
     }
@@ -40,7 +41,9 @@ final class StubTimingExecutor: CLIExecutor, @unchecked Sendable {
         }
         let purpose = await MainActor.run { CLIBridge.holdPurpose }
         lock.withLock {
-            recorded.append(Ask(kind: kind, profile: profile, timeout: timeout, holdPurpose: purpose))
+            recorded.append(Ask(
+                kind: kind, profile: profile, argv: command.argv, timeout: timeout,
+                holdPurpose: purpose))
         }
         await beforeAnswer?(kind)
         if failing.contains(kind) { throw CLIExecutorError.binaryNotFound("jamf-cli") }
