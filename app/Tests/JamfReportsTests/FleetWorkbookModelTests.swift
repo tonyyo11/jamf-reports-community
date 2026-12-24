@@ -83,6 +83,19 @@ final class FleetWorkbookModelTests: XCTestCase {
         XCTAssertEqual(m.perProfile.map(\.devices), [nil])
     }
 
+    /// Its older days hold bands from before it dropped Jamf Pro.
+    func testTheBandGroupsLeaveAProtectOnlyWorkspaceOut() {
+        let m = FleetWorkbookModel.build(
+            groupName: "g",
+            summariesByProfile: [
+                ("pro", [s("2026-06-01", devices: 10, bands: ["NIST": band(pass: 8, low: 2)])]),
+                ("protect", [s("2026-06-01", devices: 7, bands: ["NIST": band(high: 7)])]),
+            ],
+            lookbackDays: 7, timestamp: "t", protectOnly: ["protect"])!
+        XCTAssertEqual(m.bandGroups.map(\.profiles), [["pro"]])
+        XCTAssertEqual(m.bandGroups.first?.bands.high, 0)
+    }
+
     func testTrendUnionOfDates() {
         let m = FleetWorkbookModel.build(
             groupName: "g",
