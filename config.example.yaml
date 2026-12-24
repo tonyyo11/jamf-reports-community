@@ -945,7 +945,8 @@ output:
   # folder is written from the same tabs as the workbook, so sheets.only / skip /
   # order apply to it, and it moves to archive_dir with its workbook. Off by default.
   # The Generate sheet's "CSV folder" format and `jamf-reports generate --csv-folder`
-  # write it for one run.
+  # write it for one run. With this setting a folder that cannot be written is one [warn]
+  # line in the run log; with --csv-folder the run also exits 7 (partial).
   csv_folder: false
 
   # After a run's files are written, also copy each one the app named (the workbook, its

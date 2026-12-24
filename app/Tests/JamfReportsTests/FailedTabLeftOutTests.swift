@@ -512,23 +512,40 @@ final class FailedTabRunTests: AuditRunTestCase {
     /// (exit 7) with the workbook in place, in its record and on its card, and no sheet is said to
     /// have failed. The same command following `output.csv_folder` stays a clean run.
     func testTheCSVFolderFlagEndsPartialWhenTheFolderIsNotWritten() async throws {
+        try await checkCSVFolderFlag(
+            config: Self.config(only: "\"Inventory Summary\""), report: "jamf_report_",
+            kind: "inventory-summary", rows: #"[{"model": "Mac", "count": 1}]"#)
+    }
+
+    /// The Jamf School workbook is written by its own call, which is told of the flag as well.
+    func testTheCSVFolderFlagEndsPartialOnASchoolWorkspaceToo() async throws {
+        try await checkCSVFolderFlag(
+            config: Self.config(only: "\"User Groups\"")
+                + "profiles:\n  jamf_school: \(Self.profile)\n",
+            report: "jamf_school_report_",
+            kind: SchoolFleetService.userGroupsKind, rows: #"[{"id": 1, "name": "Year 7"}]"#)
+    }
+
+    private func checkCSVFolderFlag(
+        config base: String, report prefix: String, kind: String, rows: String
+    ) async throws {
         WebhookCapture.start()
         addTeardownBlock { WebhookCapture.stop() }
-        let config = Self.config(only: "\"Inventory Summary\"")
-            + "output:\n  timestamp_outputs: false\n  csv_folder: true\n"
+        let config = base
             + "notify:\n  enabled: true\n  provider: teams\n"
             + "  url: \"\(WebhookCapture.webhookURL)\"\n"
         try await withWorkspace(config: config) { fixture in
-            try fixture.save("inventory-summary", #"[{"model": "Mac", "count": 1}]"#)
-            func run(_ flags: [String]) async throws -> RunOutcome {
+            try fixture.save(kind, rows)
+            func run(_ flags: [String], setting: String = "") async throws -> RunOutcome {
                 try await Generate.parse(["--profile", Self.profile] + flags).write(
-                    config: try ConfigLoader.loadFromString(config), dataDir: fixture.data,
-                    template: FullInstanceTemplate())
+                    config: try ConfigLoader.loadFromString(config + setting),
+                    dataDir: fixture.data, template: FullInstanceTemplate())
             }
             let written = try await run(["--csv-folder"])
             XCTAssertEqual(written, .ok, "the folder was written")
 
             let workbook = try XCTUnwrap(fixture.workbooks.first)
+            XCTAssertTrue(workbook.hasPrefix(prefix), workbook)
             let reports = fixture.workspace.appendingPathComponent("Generated Reports")
             let book = reports.appendingPathComponent(workbook)
             try Data("mine".utf8).write(to: ReportEngine.csvFolderURL(besideWorkbook: book)
@@ -547,12 +564,18 @@ final class FailedTabRunTests: AuditRunTestCase {
                 JSONSerialization.jsonObject(with: Data(contentsOf: record)) as? [String: Any])
             XCTAssertEqual(json["outcome"] as? String, "partial")
             XCTAssertEqual(json["sheet_failures"] as? Int, 0)
+            let logs = try FileManager.default.contentsOfDirectory(
+                at: record.deletingLastPathComponent().appendingPathComponent("logs"),
+                includingPropertiesForKeys: nil).map { try String(contentsOf: $0, encoding: .utf8) }
+            XCTAssertEqual(
+                logs.filter { $0.contains("[partial] CSV folder not written") }.count, 1, "\(logs)")
             let card = try XCTUnwrap(WebhookCapture.posted.last, "\(WebhookCapture.posted)")
             XCTAssertTrue(card.contains("Partial"), card)
             XCTAssertFalse(card.contains("Sheets failed"), card)
 
-            let bySetting = try await run([])
-            XCTAssertEqual(bySetting, .ok)
+            let bySetting = try await run(
+                [], setting: "output:\n  timestamp_outputs: false\n  csv_folder: true\n")
+            XCTAssertEqual(bySetting, .ok, "by the setting alone")
         }
     }
 

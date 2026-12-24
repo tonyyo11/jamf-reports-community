@@ -22,7 +22,9 @@ struct Generate: AsyncParsableCommand {
     @Option(help: "Workspace profile slug.") var profile: String
     @Option(help: "Output .xlsx path (default: the workspace's Generated Reports dir).") var output: String?
     @Option(help: "Report template id (default: full-instance).") var template: String?
-    @Flag(help: "Also write one CSV per workbook tab into a folder beside the workbook.")
+    @Flag(help: ArgumentHelp(
+        "Also write one CSV per workbook tab into a folder beside the workbook. The run exits 7 "
+            + "(partial) when that folder cannot be written."))
     var csvFolder = false
 
     func run() async throws {
@@ -110,11 +112,14 @@ struct Generate: AsyncParsableCommand {
                 // CLI generate the same way it does a scheduled one.
                 signals.recorder?.record(partialRunMarker(sheetFailures: failures.count))
             }
+            // Only when the flag asked: `output.csv_folder` alone keeps its `[warn]` line.
+            let csvFolderMissing = csvFolder && generated.csvFolder == nil
+            if csvFolderMissing {
+                signals.recorder?.record("[partial] CSV folder not written — see lines above")
+            }
             return await signals.finishSuccess(
                 artifact: outputURL, sheetFailures: failures.count,
-                unreadSources: html.unreadSources,
-                // Only when the flag asked: `output.csv_folder` alone keeps its `[warn]` line.
-                csvFolderMissing: csvFolder && generated.csvFolder == nil)
+                unreadSources: html.unreadSources, csvFolderMissing: csvFolderMissing)
         } catch {
             await signals.finishFailure(error)
             throw error
