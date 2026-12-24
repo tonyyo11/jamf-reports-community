@@ -72,6 +72,7 @@ struct NotificationsCard: View {
                         .font(.body.monospaced())
                         .frame(maxWidth: 420, alignment: .leading)
                         .onSubmit { flushNotifySave() }
+                        .accessibilityLabel("Webhook URL")
 
                     if NotifyConfigWriter.showsMissingURLWarning(enabled: notifyEnabled, url: notifyURL) {
                         Text("Add the webhook URL. Nothing is sent until then, the heartbeat included.")

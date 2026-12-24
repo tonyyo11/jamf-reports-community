@@ -68,7 +68,7 @@ struct PlatformSlotConnectForm: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 5) {
                 FieldLabel(label: L("Profile name"))
-                PNPTextField(value: $model.profileName, mono: true)
+                PNPTextField(value: $model.profileName, label: L("Profile name"), mono: true)
                 if let problem = model.nameProblem {
                     Text(problem).font(.caption).foregroundStyle(Theme.Colors.danger)
                 }
@@ -91,20 +91,22 @@ struct PlatformSlotConnectForm: View {
                     .font(.caption).foregroundStyle(Theme.Colors.fg2)
                 FieldLabel(label: model.scope.idFieldLabel)
                 PNPTextField(
-                    value: $model.scopeID,
+                    value: $model.scopeID, label: model.scope.idFieldLabel,
                     placeholder: model.scope == .environment
                         ? "your-environment-id" : "your-tenant-id", mono: true)
             }
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) {
                     FieldLabel(label: L("Client ID"))
-                    PNPTextField(value: $model.clientID, mono: true)
+                    PNPTextField(value: $model.clientID, label: L("Client ID"), mono: true)
                 }
                 .frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 5) {
                     FieldLabel(label: L("Client Secret"))
                     SecureSecretField(
+                        label: L("Client Secret"),
                         placeholder: L("Platform client secret"),
+                        holdsSecret: model.secretFieldHasText,
                         onTextChange: { model.secretFieldHasText = $0 },
                         onFinalize: { model.setSecret($0) }
                     )

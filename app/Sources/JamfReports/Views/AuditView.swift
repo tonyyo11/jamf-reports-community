@@ -404,7 +404,7 @@ struct AuditView: View {
                     .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
                     .overlay(
                         RoundedRectangle(cornerRadius: 6)
-                            .strokeBorder(Theme.Colors.hairlineStrong, lineWidth: 0.5)
+                            .strokeBorder(Theme.Colors.fieldBorder, lineWidth: 0.5)
                     )
                 }
 
@@ -1988,7 +1988,7 @@ private struct CompactMetricTile: View {
             VStack(alignment: .leading, spacing: 4) {
                 // One word ("KATEGORIEN") wider than a quarter-width tile broke mid-word;
                 // it shrinks to fit instead.
-                Kicker(text: label)
+                Kicker(text: label, isHeading: false)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 Text(value)

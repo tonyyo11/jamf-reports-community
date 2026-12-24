@@ -147,7 +147,8 @@ struct GlobalHealthBanner: View {
         action: InlineBannerAction?,
         onDismiss: (() -> Void)? = nil
     ) -> some View {
-        InlineBanner(icon: icon, tone: tone, action: action, onDismiss: onDismiss) {
+        InlineBanner(icon: icon, tone: tone, action: action, onDismiss: onDismiss,
+                     announcement: text) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(text)
                     .font(.callout)

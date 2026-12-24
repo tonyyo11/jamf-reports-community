@@ -1,5 +1,6 @@
 import AppKit
 import OSLog
+import SwiftUI
 
 /// Thin wrapper around `NSWorkspace` for the "Reveal in Finder", "Open file",
 /// and "Copy to clipboard" actions wired throughout the UI.
@@ -136,11 +137,12 @@ enum SystemActions {
         notify(L("Something that lists names to hide could not be read, so some names may not be hidden."))
     }
 
-    /// Copy a string to the general pasteboard.
-    static func copyToClipboard(_ text: String) {
+    /// Copy a string to the general pasteboard, and say so to VoiceOver.
+    @MainActor static func copyToClipboard(_ text: String) {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(text, forType: .string)
+        AccessibilityNotification.Announcement(L("Copied")).post()
     }
 
     /// Resolve `~`, follow symlinks, and confirm the final path lives inside

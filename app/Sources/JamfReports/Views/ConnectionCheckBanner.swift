@@ -11,7 +11,8 @@ struct ConnectionCheckBanner: View {
 
     var body: some View {
         InlineBanner(
-            icon: Self.icon(for: verdict), tone: Self.tone(for: verdict), action: schoolAction
+            icon: Self.icon(for: verdict), tone: Self.tone(for: verdict), action: schoolAction,
+            announcement: verdict.message(tenantLevel: tenantLevel)
         ) {
             Text(verbatim: verdict.message(tenantLevel: tenantLevel))
                 .font(.footnote)

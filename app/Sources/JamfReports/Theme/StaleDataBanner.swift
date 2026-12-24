@@ -36,6 +36,16 @@ enum InlineBannerTone {
     }
 }
 
+extension View {
+    /// Speaks `text` when this view appears with it and when it changes: a result or a state
+    /// that arrives away from the reader's focus (WCAG 4.1.3).
+    func announces(_ text: String?) -> some View {
+        onChange(of: text, initial: true) { _, new in
+            if let new, !new.isEmpty { AccessibilityNotification.Announcement(new).post() }
+        }
+    }
+}
+
 struct InlineBanner<Content: View>: View {
     typealias Action = InlineBannerAction
     typealias Tone = InlineBannerTone
@@ -45,6 +55,8 @@ struct InlineBanner<Content: View>: View {
     var action: Action?
     /// A trailing close button, for an entry the user may hide until it happens again.
     var onDismiss: (() -> Void)?
+    /// Spoken when the banner appears and when it changes; nil for a note that is just there.
+    var announcement: String?
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -71,6 +83,7 @@ struct InlineBanner<Content: View>: View {
                 .accessibilityLabel("Dismiss")
             }
         }
+        .announces(announcement)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(
@@ -132,7 +145,8 @@ struct StaleDataBanner: View {
                 ) {
                     guard !isCollecting else { return }
                     onCollect?()
-                } : nil
+                } : nil,
+                announcement: message
             ) {
                 Text(message)
                     .font(.footnote)

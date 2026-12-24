@@ -158,7 +158,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 10) {
             Kicker(
                 text: L("Step \(flow.stepPosition) of \(flow.stepCount) - \(flow.currentStep.label)"),
-                tone: .gold
+                tone: .gold, isHeading: false
             )
             Text(headerTitle)
                 .font(Theme.Fonts.serif(36, weight: .bold))
@@ -386,7 +386,9 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 5) {
                     FieldLabel(label: L("Profile name"), trailing: "required")
-                    PNPTextField(value: binding(\.profileName), placeholder: "my-tenant", mono: true)
+                    PNPTextField(
+                        value: binding(\.profileName), label: L("Profile name"),
+                        placeholder: "my-tenant", mono: true)
                     HStack(spacing: 6) {
                         switch OnboardingFlow.feedback(
                             for: flow.profileName, isValid: flow.isProfileNameValid
@@ -461,7 +463,9 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 5) {
                     FieldLabel(label: L("Jamf Pro URL"))
-                    PNPTextField(value: binding(\.jamfURL), placeholder: "https://example.jamfcloud.com")
+                    PNPTextField(
+                        value: binding(\.jamfURL), label: L("Jamf Pro URL"),
+                        placeholder: "https://example.jamfcloud.com")
                     validationLine(
                         value: flow.jamfURL, ok: flow.isJamfURLValid,
                         text: L("Must use https:// and include a host")
@@ -472,14 +476,17 @@ struct OnboardingView: View {
                     VStack(alignment: .leading, spacing: 5) {
                         FieldLabel(label: L("Client ID"))
                         PNPTextField(
-                            value: binding(\.clientID), placeholder: L("OAuth client ID"), mono: true)
+                            value: binding(\.clientID), label: L("Client ID"),
+                            placeholder: L("OAuth client ID"), mono: true)
                     }
                     .frame(maxWidth: .infinity)
 
                     VStack(alignment: .leading, spacing: 5) {
                         FieldLabel(label: L("Client Secret"))
                         SecureSecretField(
+                            label: L("Client Secret"),
                             placeholder: L("OAuth client secret"),
+                            holdsSecret: flow.secretFieldHasText,
                             onTextChange: { flow.secretFieldHasText = $0 }
                         ) { data in
                             flow.setClientSecret(data)
@@ -552,6 +559,7 @@ struct OnboardingView: View {
                         FieldLabel(label: flow.platformScope.idFieldLabel)
                         PNPTextField(
                             value: binding(\.platformScopeID),
+                            label: flow.platformScope.idFieldLabel,
                             placeholder: flow.platformScope == .environment
                                 ? "your-environment-id" : "your-tenant-id",
                             mono: true
@@ -567,7 +575,7 @@ struct OnboardingView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             FieldLabel(label: L("Client ID"))
                             PNPTextField(
-                                value: binding(\.platformClientID),
+                                value: binding(\.platformClientID), label: L("Client ID"),
                                 placeholder: L("Platform client ID"), mono: true)
                         }
                         .frame(maxWidth: .infinity)
@@ -575,7 +583,9 @@ struct OnboardingView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             FieldLabel(label: L("Client Secret"))
                             SecureSecretField(
+                                label: L("Client Secret"),
                                 placeholder: L("Platform client secret"),
+                                holdsSecret: flow.platformSecretFieldHasText,
                                 onTextChange: { flow.platformSecretFieldHasText = $0 }
                             ) { data in
                                 flow.setPlatformClientSecret(data)
@@ -657,28 +667,34 @@ struct OnboardingView: View {
                     VStack(alignment: .leading, spacing: 5) {
                         FieldLabel(label: L("Protect URL"))
                         PNPTextField(
-                            value: binding(\.protectURL),
+                            value: binding(\.protectURL), label: L("Protect URL"),
                             placeholder: "https://yourorg.protect.jamfcloud.com"
                         )
                     }
 
                     VStack(alignment: .leading, spacing: 5) {
                         FieldLabel(label: L("Profile name"))
-                        PNPTextField(value: binding(\.protectProfileName), placeholder: "protect", mono: true)
+                        PNPTextField(
+                            value: binding(\.protectProfileName), label: L("Profile name"),
+                            placeholder: "protect", mono: true)
                         FieldHelp(text: L("Any name without line breaks or spaces at either end."))
                     }
 
                     HStack(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 5) {
                             FieldLabel(label: L("Client ID"))
-                            PNPTextField(value: binding(\.protectClientID), mono: true)
+                            PNPTextField(
+                                value: binding(\.protectClientID), label: L("Client ID"),
+                                mono: true)
                         }
                         .frame(maxWidth: .infinity)
 
                         VStack(alignment: .leading, spacing: 5) {
                             FieldLabel(label: L("Client Secret"))
                             SecureSecretField(
+                                label: L("Client Secret"),
                                 placeholder: L("Protect client secret"),
+                                holdsSecret: flow.protectSecretFieldHasText,
                                 onTextChange: { flow.protectSecretFieldHasText = $0 }
                             ) { data in
                                 flow.setProtectClientSecret(data)
@@ -774,7 +790,7 @@ struct OnboardingView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             FieldLabel(label: L("School URL"))
                             PNPTextField(
-                                value: binding(\.schoolURL),
+                                value: binding(\.schoolURL), label: L("School URL"),
                                 placeholder: "https://yourorg.jamfcloud.com"
                             )
                             validationLine(
@@ -787,7 +803,8 @@ struct OnboardingView: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 FieldLabel(label: L("Network ID"))
                                 PNPTextField(
-                                    value: binding(\.schoolNetworkID), placeholder: L("Network ID"),
+                                    value: binding(\.schoolNetworkID), label: L("Network ID"),
+                                    placeholder: L("Network ID"),
                                     mono: true)
                             }
                             .frame(maxWidth: .infinity)
@@ -795,7 +812,9 @@ struct OnboardingView: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 FieldLabel(label: L("API Key"))
                                 SecureSecretField(
+                                    label: L("API Key"),
                                     placeholder: L("School API key"),
+                                    holdsSecret: flow.schoolAPIKeyFieldHasText,
                                     onTextChange: { flow.schoolAPIKeyFieldHasText = $0 }
                                 ) { data in
                                     flow.setSchoolAPIKey(data)

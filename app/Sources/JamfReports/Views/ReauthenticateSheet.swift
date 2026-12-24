@@ -229,21 +229,25 @@ struct ReauthenticateSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 5) {
                     FieldLabel(label: L("Jamf Pro URL"))
-                    PNPTextField(value: binding(\.jamfURL), placeholder: "https://example.jamfcloud.com")
+                    PNPTextField(
+                        value: binding(\.jamfURL), label: L("Jamf Pro URL"),
+                        placeholder: "https://example.jamfcloud.com")
                     validationLine(ok: flow.isJamfURLValid, text: "Must use https:// and include a host")
                 }
 
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 5) {
                         FieldLabel(label: L("Client ID"))
-                        PNPTextField(value: binding(\.clientID), mono: true)
+                        PNPTextField(value: binding(\.clientID), label: L("Client ID"), mono: true)
                     }
                     .frame(maxWidth: .infinity)
 
                     VStack(alignment: .leading, spacing: 5) {
                         FieldLabel(label: L("Client Secret"))
                         SecureSecretField(
+                            label: L("Client Secret"),
                             placeholder: L("OAuth client secret"),
+                            holdsSecret: flow.secretFieldHasText,
                             onTextChange: { flow.secretFieldHasText = $0 }
                         ) { data in
                             flow.setClientSecret(data)
@@ -280,7 +284,7 @@ struct ReauthenticateSheet: View {
                     .foregroundStyle(Theme.Colors.fg2)
                     FieldLabel(label: flow.platformScope.idFieldLabel)
                     PNPTextField(
-                        value: binding(\.platformScopeID),
+                        value: binding(\.platformScopeID), label: flow.platformScope.idFieldLabel,
                         placeholder: flow.platformScope == .environment
                             ? "your-environment-id" : "your-tenant-id",
                         mono: true
@@ -295,14 +299,17 @@ struct ReauthenticateSheet: View {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 5) {
                         FieldLabel(label: L("Client ID"))
-                        PNPTextField(value: binding(\.platformClientID), mono: true)
+                        PNPTextField(
+                            value: binding(\.platformClientID), label: L("Client ID"), mono: true)
                     }
                     .frame(maxWidth: .infinity)
 
                     VStack(alignment: .leading, spacing: 5) {
                         FieldLabel(label: L("Client Secret"))
                         SecureSecretField(
+                            label: L("Client Secret"),
                             placeholder: L("Platform client secret"),
+                            holdsSecret: flow.platformSecretFieldHasText,
                             onTextChange: { flow.platformSecretFieldHasText = $0 }
                         ) { data in
                             flow.setPlatformClientSecret(data)
@@ -328,7 +335,8 @@ struct ReauthenticateSheet: View {
                 VStack(alignment: .leading, spacing: 5) {
                     FieldLabel(label: L("Jamf School URL"))
                     PNPTextField(
-                        value: binding(\.schoolURL), placeholder: "https://yourorg.jamfcloud.com")
+                        value: binding(\.schoolURL), label: L("Jamf School URL"),
+                        placeholder: "https://yourorg.jamfcloud.com")
                     validationLine(
                         ok: flow.isSchoolURLValid,
                         text: L("An https:// address with a host; a trailing /api is removed"))
@@ -338,7 +346,8 @@ struct ReauthenticateSheet: View {
                     VStack(alignment: .leading, spacing: 5) {
                         FieldLabel(label: L("Network ID"))
                         PNPTextField(
-                            value: binding(\.schoolNetworkID), placeholder: L("Network ID"),
+                            value: binding(\.schoolNetworkID), label: L("Network ID"),
+                            placeholder: L("Network ID"),
                             mono: true)
                     }
                     .frame(maxWidth: .infinity)
@@ -346,7 +355,9 @@ struct ReauthenticateSheet: View {
                     VStack(alignment: .leading, spacing: 5) {
                         FieldLabel(label: L("API Key"))
                         SecureSecretField(
+                            label: L("API Key"),
                             placeholder: L("School API key"),
+                            holdsSecret: flow.schoolAPIKeyFieldHasText,
                             onTextChange: { flow.schoolAPIKeyFieldHasText = $0 }
                         ) { data in
                             flow.setSchoolAPIKey(data)

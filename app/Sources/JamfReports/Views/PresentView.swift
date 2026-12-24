@@ -69,6 +69,7 @@ struct PresentSessionView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text("Presenting").font(.largeTitle.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
                     if session.settings.demoProfile != nil {
                         Pill(text: L("Demo"), tone: .gold)
                     }
@@ -158,6 +159,7 @@ struct PresentNotShownList: View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Not shown here").fontWeight(.semibold)
+                    .accessibilityAddTraits(.isHeader)
                 ForEach(items) { item in
                     Text(L("\(item.name): \(item.wording.text). \(item.detail)"))
                 }

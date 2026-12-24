@@ -18,14 +18,19 @@ import SwiftUI
 ///
 /// Usage in `OnboardingView`:
 /// ```swift
-/// SecureSecretField(placeholder: "Client Secret",
+/// SecureSecretField(label: "Client Secret", placeholder: "OAuth client secret",
+///                  holdsSecret: flow.secretFieldHasText,
 ///                  onTextChange: { flow.secretFieldHasText = $0 }) { data in
 ///     flow.setClientSecret(data)
 /// }
 /// ```
 struct SecureSecretField: View {
 
+    /// The visible label, which names the field.
+    let label: String
     var placeholder: String = ""
+    /// A secret is typed or held. The field empties when it loses focus, so it says so.
+    let holdsSecret: Bool
     /// Called on every keystroke with `true` if the field is non-empty.
     /// The Bool is the ENTIRE payload — the string itself is never passed.
     var onTextChange: ((Bool) -> Void)?
@@ -34,7 +39,9 @@ struct SecureSecretField: View {
     /// Drawn with `PNPTextField`'s chrome rather than the native bezel, which is
     /// shorter and styled differently from the Client ID field it sits beside.
     var body: some View {
-        NativeField(placeholder: placeholder, onTextChange: onTextChange, onFinalize: onFinalize)
+        NativeField(
+            label: label, placeholder: holdsSecret ? L("Secret entered") : placeholder,
+            onTextChange: onTextChange, onFinalize: onFinalize)
             .padding(.horizontal, 10)
             .frame(height: 28)
             .background(
@@ -43,11 +50,12 @@ struct SecureSecretField: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius, style: .continuous)
-                    .strokeBorder(Theme.Colors.hairlineStrong, lineWidth: 0.5)
+                    .strokeBorder(Theme.Colors.fieldBorder, lineWidth: 0.5)
             )
     }
 
     struct NativeField: NSViewRepresentable {
+        var label: String
         var placeholder: String
         var onTextChange: ((Bool) -> Void)?
         var onFinalize: (Data) -> Void
@@ -62,13 +70,14 @@ struct SecureSecretField: View {
             field.delegate = context.coordinator
             field.target = context.coordinator
             field.action = #selector(Coordinator.fieldAction(_:))
-            field.setAccessibilityLabel(L("Client Secret"))
-            field.setAccessibilityPlaceholderValue(placeholder)
+            // The cell is the element VoiceOver meets; a label set on the control alone is lost.
+            field.cell?.setAccessibilityLabel(label)
             return field
         }
 
         func updateNSView(_ nsView: NSSecureTextField, context: Context) {
             nsView.placeholderString = placeholder
+            nsView.cell?.setAccessibilityLabel(label)
             context.coordinator.onFinalize = onFinalize
             context.coordinator.onTextChange = onTextChange
         }

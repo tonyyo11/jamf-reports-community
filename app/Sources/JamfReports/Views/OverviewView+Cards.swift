@@ -125,7 +125,7 @@ extension OverviewView {
                 Text(centre)
                     .font(Theme.Fonts.serif(deviceCountSize, weight: .bold))
                     .foregroundStyle(Theme.Colors.fg)
-                Kicker(text: share == nil ? L("Macs") : L("On Current"))
+                Kicker(text: share == nil ? L("Macs") : L("On Current"), isHeading: false)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     // The hole is about 99 pt across and narrower below its centre, where this
@@ -197,7 +197,7 @@ extension OverviewView {
                 HStack {
                     SectionHeader(title: L("Security Agents"))
                     Spacer()
-                    Kicker(text: L("\(agents.count) tracked"))
+                    Kicker(text: L("\(agents.count) tracked"), isHeading: false)
                 }
                 EqualHeightTileGrid(minTileWidth: 160, spacing: 10) {
                     ForEach(agents) { a in

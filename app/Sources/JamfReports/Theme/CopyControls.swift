@@ -54,6 +54,7 @@ struct CommandText: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             CopyButton(text: command, what: L("command"), title: L("Copy"))
+                .accessibilityValue(command)
         }
         .padding(8)
         .background(Theme.Colors.winBG2, in: RoundedRectangle(cornerRadius: 6, style: .continuous))

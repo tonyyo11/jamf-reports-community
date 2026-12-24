@@ -160,6 +160,7 @@ struct Sidebar: View {
                     .padding(.horizontal, 22)
                     .padding(.top, 8)
                     .padding(.bottom, 4)
+                    .accessibilityAddTraits(.isHeader)
             } else {
                 Spacer().frame(height: 6)
             }
@@ -198,7 +199,8 @@ struct Sidebar: View {
                     if let badge = badge(for: item) {
                         Text(badge)
                             .font(Theme.Fonts.mono(10, weight: .semibold))
-                            .foregroundStyle(item.badgeIsGold ? Theme.Colors.goldBright : Theme.Text.tertiary(contrast))
+                            .foregroundStyle(
+                                item.badgeIsGold ? Theme.Colors.goldBright : Theme.Colors.fg2)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1)
                             .background(
@@ -221,6 +223,15 @@ struct Sidebar: View {
                     )
                     .padding(.horizontal, mode == .compact ? 4 : 0)
             )
+            .overlay(alignment: .leading) {
+                if isActive {
+                    Capsule()
+                        .fill(Theme.Colors.gold)
+                        .frame(width: 3)
+                        .padding(.vertical, 6)
+                        .padding(.leading, mode == .compact ? 4 : 0)
+                }
+            }
             .padding(.horizontal, 8)
             .contentShape(Rectangle())
         }
@@ -294,7 +305,7 @@ struct Sidebar: View {
         Text(text)
             .font(Theme.Fonts.mono(10))
             .tracking(0.4)
-            .foregroundStyle(Theme.Text.tertiary(contrast))
+            .foregroundStyle(Theme.Text.secondary)
     }
 
     private func loadBadgeCounts() async {
@@ -417,17 +428,15 @@ struct Sidebar: View {
     }
 
     private func workspaceMenuButton(_ p: JamfCLIProfile, title: String) -> some View {
-        Button {
-            workspace.setProfile(p.name)
-        } label: {
+        Toggle(isOn: Binding(
+            get: { p.name == workspace.profile },
+            set: { _ in workspace.setProfile(p.name) })
+        ) {
             let count = workspace.deviceCount(for: p.name)
             HStack {
                 Text(title)
                 if let count, count > 0 {
                     Text(count == 1 ? L("· 1 device") : L("· \(count) devices")).foregroundStyle(.secondary)
-                }
-                if p.name == workspace.profile {
-                    Image(systemName: "checkmark").accessibilityHidden(true)
                 }
             }
         }
@@ -460,8 +469,8 @@ struct Sidebar: View {
             RoundedRectangle(cornerRadius: 5, style: .continuous)
                 .fill(LinearGradient(
                     colors: [
-                        Color(hue: hue, saturation: 0.55, brightness: 0.78),
-                        Color(hue: hue, saturation: 0.70, brightness: 0.42),
+                        Color(hue: hue, saturation: 0.55, brightness: 0.55),
+                        Color(hue: hue, saturation: 0.70, brightness: 0.38),
                     ],
                     startPoint: .topLeading, endPoint: .bottomTrailing
                 ))

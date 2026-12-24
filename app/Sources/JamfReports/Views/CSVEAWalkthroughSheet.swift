@@ -110,7 +110,7 @@ struct CSVEAWalkthroughSheet: View {
             Kicker(
                 text: importedCSVName == nil
                     ? L("Collected data · Extension Attributes") : L("CSV import · Extension Attributes"),
-                tone: .teal)
+                tone: .teal, isHeading: false)
             Text(importedCSVName == nil ? L("Adopt EAs") : L("Set up EA tracking"))
                 .font(Theme.Fonts.serif(22, weight: .bold))
                 .foregroundStyle(Theme.Text.primary)
@@ -246,9 +246,9 @@ struct CSVEAWalkthroughSheet: View {
                                     .font(.caption2)
                                     .foregroundStyle(Theme.Text.tertiary(contrast))
                                 PNPTextField(
-                                    value: connectedBinding(ea), placeholder: L("e.g. Installed"),
-                                    mono: true)
-                                    .accessibilityLabel("Connected value")
+                                    value: connectedBinding(ea),
+                                    label: L("Connected value for \(ea.name)"),
+                                    placeholder: L("e.g. Installed"), mono: true)
                                     .frame(maxWidth: 220)
                                 Spacer()
                             }

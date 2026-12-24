@@ -41,6 +41,7 @@ struct ErrorStateView: View {
             },
             secondaryAction: remedyAction
         )
+        .announces("\(title). \(message)")
     }
 
     /// The button beside Retry: the one `body` draws, so a test that fires it tests the card.

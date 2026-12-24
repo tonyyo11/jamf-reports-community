@@ -734,8 +734,7 @@ struct BackupsView: View {
         let (text, listed) = BackupDiffModel.copyText(
             summary: diffMode == .summary && !diffParseFailed, groups: diffGroups,
             raw: diffRawText, profile: workspace.profile)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        SystemActions.copyToClipboard(text)
         SystemActions.warnOfSharingGap(isListed: listed)
     }
 

@@ -57,7 +57,7 @@ struct FreshnessChipRow: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .background(Capsule().fill(Color.white.opacity(0.06)))
-        .help(display.help)
+        .detailPopover(display.help)
         .accessibilityLabel(display.accessibilityLabel)
     }
 
@@ -110,17 +110,18 @@ struct FreshnessChipRow: View {
                 .shouldDisplayBanner
             let relative = relativeLabel(for: date, now: now)
             return ChipDisplay(
-                icon: "clock",
+                icon: stale ? "clock.badge.exclamationmark" : "clock",
                 label: "\(model.kind) · \(relative)",
-                tone: stale ? Theme.Colors.warn : Theme.Colors.fgMuted,
+                tone: stale ? Theme.Colors.warn : Theme.Colors.fg2,
                 help: L("\(model.kind): last collected \(absoluteLabel(for: date))"),
-                accessibilityLabel: "\(model.kind), \(relative)"
+                accessibilityLabel: "\(model.kind), "
+                    + (stale ? L("Stale, \(relative)") : relative)
             )
         case .absent:
             return ChipDisplay(
                 icon: "exclamationmark.triangle",
                 label: L("\(model.kind) · never"),
-                tone: Theme.Colors.danger,
+                tone: Theme.Colors.dangerSoft,
                 help: L("\(model.kind): never collected"),
                 accessibilityLabel: L("\(model.kind), never collected")
             )

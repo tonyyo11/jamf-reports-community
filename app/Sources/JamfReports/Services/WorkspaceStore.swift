@@ -2315,14 +2315,28 @@ struct Toast: Identifiable, Sendable {
     enum Style: Sendable { case info, success, warning, danger }
     /// How long a toast stays up before it clears itself.
     static let displaySeconds: Double = 4
-    /// Long enough to read the message and reach the button.
-    static let actionDisplaySeconds: Double = 10
     let id: UUID = UUID()
     let message: String
     let style: Style
     var action: ToastAction? = nil
 
-    var displaySeconds: Double { action == nil ? Self.displaySeconds : Self.actionDisplaySeconds }
+    /// Nil: the toast stays until it is dismissed. A warning, a failure or a button must not be
+    /// gone before it is read or reached.
+    var displaySeconds: Double? {
+        action != nil || style == .warning || style == .danger ? nil : Self.displaySeconds
+    }
+
+    /// "Warning" or "Error", for the icon that says it by shape and colour; nil otherwise.
+    var severityWord: String? {
+        switch style {
+        case .warning: StatusMark.word(for: .warn)
+        case .danger: StatusMark.word(for: .danger)
+        case .info, .success: nil
+        }
+    }
+
+    /// What VoiceOver is told when the toast appears.
+    var spoken: String { [severityWord, message].compactMap(\.self).joined(separator: ", ") }
 }
 
 extension Toast {

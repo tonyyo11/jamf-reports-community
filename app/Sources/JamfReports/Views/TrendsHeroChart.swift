@@ -114,7 +114,7 @@ struct TrendsHeroChart: View {
 
     private var stats: some View {
         VStack(alignment: .trailing, spacing: 6) {
-            Kicker(text: L("Min · Max · Avg"))
+            Kicker(text: L("Min · Max · Avg"), isHeading: false)
             // Over the days measured as the newest day was, as the takeaway reads.
             let run = model.statsRun
             let stats = model.statsReadout

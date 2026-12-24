@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// jamf-cli connection status chip: a status dot (breathing when jamf-cli is
-/// missing) + a version/mode label, with a hover popover showing the resolved
+/// missing) + a version/mode label. A click opens a popover with the resolved
 /// jamf-cli path. Extracted from `Titlebar` so it can sit as a system toolbar
 /// item in the Liquid Glass shell (macOS 26) while staying a plain view on the
 /// current chrome. Behavior is unchanged from the prior inline `Titlebar.statusChip`.
@@ -10,7 +10,7 @@ struct CLIStatusChip: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     @State private var breathing = false
-    @State private var hoveringChip = false
+    @State private var showingPath = false
 
     var body: some View {
         // Demo mode never runs jamf-cli, so this Mac's copy (or its absence,
@@ -18,11 +18,16 @@ struct CLIStatusChip: View {
         let isWarn = !workspace.demoMode && workspace.jamfCLIPath == nil
         let dotColor = workspace.demoMode
             ? Theme.Colors.fgMuted : (isWarn ? Theme.Colors.warn : Theme.Colors.ok)
-        return chipContent(isWarn: isWarn, dotColor: dotColor)
-            .onHover { hoveringChip = $0 }
-            .popover(isPresented: $hoveringChip, arrowEdge: .bottom) {
-                chipPopover
-            }
+        return Button {
+            showingPath.toggle()
+        } label: {
+            chipContent(isWarn: isWarn, dotColor: dotColor)
+        }
+        .buttonStyle(.plain)
+        .help("Show the jamf-cli path")
+        .popover(isPresented: $showingPath, arrowEdge: .bottom) {
+            chipPopover
+        }
     }
 
     /// The dot + label. On macOS 26 the system Liquid Glass toolbar already

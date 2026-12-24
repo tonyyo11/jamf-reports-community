@@ -93,7 +93,7 @@ struct ConnectionCredentialsSheet: View {
                 .padding(6)
                 .frame(minHeight: 90, maxHeight: 140)
                 .background(Color.white.opacity(0.05), in: editorShape)
-                .overlay(editorShape.strokeBorder(Theme.Colors.hairlineStrong, lineWidth: 0.5))
+                .overlay(editorShape.strokeBorder(Theme.Colors.fieldBorder, lineWidth: 0.5))
                 .accessibilityLabel("Environment IDs, one per line")
             Text("One per line: the ID, then an optional label (for example \"<id> Production\"). The label names the profile and the sidebar entry.")
                 .font(.caption)
@@ -138,13 +138,15 @@ struct ConnectionCredentialsSheet: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
                 FieldLabel(label: L("Client ID"))
-                PNPTextField(value: $model.clientID, mono: true)
+                PNPTextField(value: $model.clientID, label: L("Client ID"), mono: true)
             }
             .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 5) {
                 FieldLabel(label: L("Client Secret"))
                 SecureSecretField(
+                    label: L("Client Secret"),
                     placeholder: L("Platform client secret"),
+                    holdsSecret: model.secretFieldHasText,
                     onTextChange: { model.secretFieldHasText = $0 },
                     onFinalize: { model.setSecret($0) }
                 )

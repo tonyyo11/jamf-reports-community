@@ -51,7 +51,7 @@ struct FirstLaunchChooserView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Kicker(text: L("First launch"), tone: .gold)
+            Kicker(text: L("First launch"), tone: .gold, isHeading: false)
             Text("Welcome to \(ProductName.display).")
                 .font(Theme.Fonts.serif(36, weight: .bold))
                 .foregroundStyle(Theme.Colors.fg)
@@ -162,11 +162,13 @@ struct FirstLaunchChooserView: View {
                     .foregroundStyle(Theme.Colors.goldBright)
                     .frame(width: 56, height: 56)
                     .background(Theme.Colors.gold.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text(title)
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(Theme.Colors.fg)
+                        .accessibilityAddTraits(.isHeader)
                     Text(body)
                         .font(.body)
                         .foregroundStyle(Theme.Colors.fg2)
@@ -193,6 +195,7 @@ struct FirstLaunchChooserView: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "questionmark.circle")
                 .foregroundStyle(Theme.Colors.fgMuted)
+                .accessibilityHidden(true)
             Text("Only Jamf Protect or Jamf Security Cloud? Jamf Protect can be its own environment, or be added to a Jamf Pro or Jamf School one. Jamf Security Cloud can be added to a Jamf Pro or Jamf School environment for its risk counts; it is not a workspace of its own.")
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
@@ -204,6 +207,7 @@ struct FirstLaunchChooserView: View {
         HStack(spacing: 6) {
             Image(systemName: "info.circle")
                 .foregroundStyle(Theme.Colors.fgMuted)
+                .accessibilityHidden(true)
             Text("You can switch between demo data and a real connection anytime from Settings → jamf-cli → Demo mode.")
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.tertiary(contrast))

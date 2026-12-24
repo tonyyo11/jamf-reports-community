@@ -32,6 +32,18 @@ final class ToastDismissTests: XCTestCase {
     }
 
     func testAToastStaysUpForFourSeconds() {
-        XCTAssertEqual(Toast.displaySeconds, 4)
+        XCTAssertEqual(Toast(message: "m", style: .success).displaySeconds, 4)
+        XCTAssertEqual(Toast(message: "m", style: .info).displaySeconds, 4)
+    }
+
+    func testAWarningOrAFailureStaysUntilItIsDismissed() {
+        XCTAssertNil(Toast(message: "m", style: .warning).displaySeconds)
+        XCTAssertNil(Toast(message: "m", style: .danger).displaySeconds)
+    }
+
+    func testAToastIsAnnouncedWithItsSeverity() {
+        XCTAssertEqual(Toast(message: "Saved.", style: .success).spoken, "Saved.")
+        XCTAssertEqual(Toast(message: "No room.", style: .warning).spoken, "Warning, No room.")
+        XCTAssertEqual(Toast(message: "No room.", style: .danger).spoken, "Error, No room.")
     }
 }

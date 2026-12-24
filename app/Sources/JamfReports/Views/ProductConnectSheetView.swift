@@ -104,28 +104,33 @@ struct ProductConnectSheetView: View {
                     VStack(alignment: .leading, spacing: 5) {
                         FieldLabel(label: L("Protect URL"))
                         PNPTextField(
-                            value: protectURLBinding,
+                            value: protectURLBinding, label: L("Protect URL"),
                             placeholder: "https://yourorg.protect.jamfcloud.com"
                         )
                     }
 
                     VStack(alignment: .leading, spacing: 5) {
                         FieldLabel(label: L("Profile name"))
-                        PNPTextField(value: protectProfileNameBinding, placeholder: "protect", mono: true)
+                        PNPTextField(
+                            value: protectProfileNameBinding, label: L("Profile name"),
+                            placeholder: "protect", mono: true)
                         FieldHelp(text: L("Any name without line breaks or spaces at either end."))
                     }
 
                     HStack(alignment: .top, spacing: 12) {
                         VStack(alignment: .leading, spacing: 5) {
                             FieldLabel(label: L("Client ID"))
-                            PNPTextField(value: protectClientIDBinding, mono: true)
+                            PNPTextField(
+                                value: protectClientIDBinding, label: L("Client ID"), mono: true)
                         }
                         .frame(maxWidth: .infinity)
 
                         VStack(alignment: .leading, spacing: 5) {
                             FieldLabel(label: L("Client Secret"))
                             SecureSecretField(
+                                label: L("Client Secret"),
                                 placeholder: L("Protect client secret"),
+                                holdsSecret: flow.protectSecretFieldHasText,
                                 onTextChange: { flow.protectSecretFieldHasText = $0 }
                             ) { data in
                                 flow.setProtectClientSecret(data)

@@ -141,6 +141,10 @@ struct CollectingLineRow: View {
                 actions
             }
         }
+        // Only a change of state: the line's facts carry times that move by themselves.
+        .onChange(of: status.lead) {
+            AccessibilityNotification.Announcement(status.leadText).post()
+        }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(
@@ -160,9 +164,9 @@ struct CollectingLineRow: View {
                 .accessibilityHidden(true)
             Text(line)
                 .fixedSize(horizontal: false, vertical: true)
-                .help(help ?? "")
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(status.sentence)
+                .detailPopover(help)
         }
     }
 

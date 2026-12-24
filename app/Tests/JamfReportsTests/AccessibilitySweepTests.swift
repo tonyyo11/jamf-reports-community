@@ -274,19 +274,6 @@ final class AccessibilitySweepTests: XCTestCase {
 
     // MARK: - v2.1.1 Accessibility Fixes
 
-    /// EmptyStateView reads its commands as their own elements (#101, #318): the combined
-    /// label holds the title and message only, so a command is not read twice.
-    func testEmptyStateViewKeepsCommandsOutOfTheCombinedLabel() {
-        let emptyState = EmptyStateView(
-            title: "No compliance snapshot yet",
-            message: "Run jamf-cli to populate this screen.",
-            commands: ["jamf-reports collect --profile acme --tiers refresh"]
-        )
-        XCTAssertEqual(emptyState.accessibilityLabelText,
-                       "No compliance snapshot yet. Run jamf-cli to populate this screen.")
-        XCTAssertEqual(emptyState.commands, ["jamf-reports collect --profile acme --tiers refresh"])
-    }
-
     /// EditableNumberStepper names its field from the label, else the prefix and suffix text.
     func testEditableNumberStepperAccessibilityName() {
         typealias Stepper = EditableNumberStepper

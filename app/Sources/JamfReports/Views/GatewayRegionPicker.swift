@@ -19,8 +19,9 @@ struct GatewayRegionPicker: View {
             .pickerStyle(.menu)
             .accessibilityLabel("Platform API region")
             if flow.gatewayPickerSelection == nil {
-                PNPTextField(value: hostBinding, placeholder: "gateway.example.org", mono: true)
-                    .accessibilityLabel("Platform API gateway host")
+                PNPTextField(
+                    value: hostBinding, label: L("Platform API gateway host"),
+                    placeholder: "gateway.example.org", mono: true)
             }
             Text(caption)
                 .font(.caption)

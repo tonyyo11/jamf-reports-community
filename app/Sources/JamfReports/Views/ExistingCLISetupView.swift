@@ -113,7 +113,7 @@ struct ExistingCLISetupView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Kicker(text: L("First launch"), tone: .gold)
+            Kicker(text: L("First launch"), tone: .gold, isHeading: false)
             Text("jamf-cli is already set up.")
                 .font(Theme.Fonts.serif(36, weight: .bold))
                 .foregroundStyle(Theme.Colors.fg)
@@ -227,7 +227,7 @@ struct ExistingCLISetupView: View {
             + removed.map { ($0, L("Removed from its environment.")) }
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Kicker(text: L("Not set up"), tone: .gold)
+                Kicker(text: L("Not set up"), tone: .gold, isHeading: false)
                 ForEach(rows, id: \.0) { profileNote("\($0.0): \($0.1)") }
             }
         }
