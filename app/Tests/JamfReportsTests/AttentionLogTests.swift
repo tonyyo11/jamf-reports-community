@@ -193,8 +193,11 @@ final class AttentionLogTests: XCTestCase {
 
     /// A peer's status file, with keys of its own beside the attention ones.
     private func writePeer(ahead: Double, _ items: [String]) throws {
-        try Data((#"{"label":"peer","exit_code":3,"attention_at":"#
-            + "\(Date().timeIntervalSince1970 + ahead)"
+        try writePeer(stamp: "\(Date().timeIntervalSince1970 + ahead)", items)
+    }
+
+    private func writePeer(stamp: String, _ items: [String]) throws {
+        try Data((#"{"label":"peer","exit_code":3,"attention_at":"# + stamp
             + #","attention":["# + items.joined(separator: ",") + "]}").utf8)
             .write(to: try automation().appendingPathComponent("peer_status.json"))
     }
@@ -253,6 +256,117 @@ final class AttentionLogTests: XCTestCase {
                 AttentionLog.openItems(profile: profile).map(\.code), [.schoolZeroDevices], what)
             try FileManager.default.removeItem(
                 at: try automation().appendingPathComponent("a_status.json"))
+        }
+    }
+
+    /// A stamp no clock writes is taken over like any other ahead.
+    func testAStampNoClockWritesIsTakenOverByTheNextCommit() throws {
+        let largest = Double.greatestFiniteMagnitude
+        let stamps = [
+            "1e12", "2e12", "1e300", "\(largest.nextDown)", "\(largest)", "18446744073709551615",
+            "999999999999.99999999999999999999", "0", "-1", "-1e300",
+        ]
+        for stamp in stamps {
+            try writePeer(stamp: stamp, [planted(.schoolZeroDevices)])
+            XCTAssertEqual(
+                AttentionLog.openItems(profile: profile).map(\.code), [.schoolZeroDevices], stamp)
+            try run(into: "a", now: Date()) { AttentionLog.raise(.webhookRejected, "HTTP 404") }
+            XCTAssertEqual(
+                Set(AttentionLog.openItems(profile: profile).map(\.code)),
+                [.schoolZeroDevices, .webhookRejected], stamp)
+            for name in ["a", "peer"] {
+                XCTAssertLessThan(
+                    try XCTUnwrap(try status(name)["attention_at"] as? Double),
+                    Date().timeIntervalSince1970 + 60, "\(name), \(stamp)")
+            }
+            try run(into: "a", now: Date()) { AttentionLog.clear(.schoolZeroDevices) }
+            XCTAssertEqual(
+                AttentionLog.openItems(profile: profile).map(\.code), [.webhookRejected], stamp)
+            try FileManager.default.removeItem(
+                at: try automation().appendingPathComponent("a_status.json"))
+        }
+    }
+
+    /// A value that cannot be written back goes from the file, and the rest of the record stays.
+    func testAValueThatCannotBeWrittenBackStopsNoCommit() throws {
+        let file = try automation().appendingPathComponent("a_status.json")
+        try Data(#"{"label":"a","exit_code":3,"odd":-1e999,"attention_at":-1e999}"#.utf8)
+            .write(to: file)
+        XCTAssertTrue(AttentionLog.storedKeys(in: file).isEmpty)
+        try run(into: "a", now: Date()) { AttentionLog.raise(.webhookRejected, "HTTP 404") }
+        XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.code), [.webhookRejected])
+        let written = try status("a")
+        XCTAssertEqual(written["exit_code"] as? Int, 3)
+        XCTAssertNil(written["odd"])
+    }
+
+    /// A set more than a year ahead stands behind the others and none of its items is lost.
+    func testASetPastTheLimitBesideANewerOneKeepsItsItems() throws {
+        try run(into: "a", now: Date()) { AttentionLog.raise(.webhookRejected, "HTTP 404") }
+        try writePeer(ahead: 400 * 86_400, [planted(.schoolZeroDevices)])
+        XCTAssertEqual(
+            Set(AttentionLog.openItems(profile: profile).map(\.code)),
+            [.schoolZeroDevices, .webhookRejected])
+        try run(into: "b", now: Date()) { AttentionLog.clear(.webhookRejected) }
+        XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.code), [.schoolZeroDevices])
+        try run(into: "a", now: Date()) { AttentionLog.clear(.schoolZeroDevices) }
+        XCTAssertTrue(AttentionLog.openItems(profile: profile).isEmpty)
+    }
+
+    /// To a clock years behind every set is past the limit: its commit carries the newest over and
+    /// brings back nothing that an older file still holds.
+    func testAMacWithAClockYearsBehindCarriesOnlyTheNewestSet() throws {
+        try writePeer(ahead: -3600, [planted(.webhookRejected)])
+        try FileManager.default.moveItem(
+            at: try automation().appendingPathComponent("peer_status.json"),
+            to: try automation().appendingPathComponent("older_status.json"))
+        try writePeer(ahead: -60, [planted(.schoolZeroDevices)])
+        try run(into: "behind", now: Date(timeIntervalSince1970: 1_000_000_000)) {
+            AttentionLog.raise(.runLogNotWritten, "x")
+        }
+        XCTAssertEqual(
+            Set(AttentionLog.openItems(profile: profile).map(\.code)),
+            [.schoolZeroDevices, .runLogNotWritten])
+    }
+
+    /// A file with a stamp ahead that this Mac may not rewrite stays as it is, and what a later
+    /// commit raised or cleared of its own still counts.
+    func testAFileAheadThatCannotBeRewrittenHidesNoLaterCommit() throws {
+        let peer = try automation().appendingPathComponent("peer_status.json").path
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: peer) }
+        let now = Date().timeIntervalSince1970
+        let day: Double = 86_400
+        let stamps: [Double] = [now + 3 * day, now + 366 * day - 1, 1e12, 1e300]
+        let twoDays: Double = now + 2 * day
+        for stamp in stamps {
+            try writePeer(stamp: "\(stamp)", [planted(.schoolZeroDevices)])
+            let before = try Data(contentsOf: URL(fileURLWithPath: peer))
+            try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: peer)
+            for name in ["a", "b", "c", "d", "e", "f"] {
+                try run(into: name, now: Date()) { AttentionLog.raise(.webhookRejected, name) }
+                let open = AttentionLog.openItems(profile: profile)
+                XCTAssertEqual(
+                    Set(open.map(\.code)), [.schoolZeroDevices, .webhookRejected], "\(stamp)")
+                XCTAssertEqual(
+                    open.first { $0.code == .webhookRejected }?.message, name, "\(stamp)")
+            }
+            XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: peer)), before)
+            // Nor does it keep another one from being put right, before or after it by date.
+            for other in ["\(twoDays)", "2e300"] {
+                let second = try automation().appendingPathComponent("second_status.json")
+                try Data(#"{"label":"second","attention_at":\#(other),"attention":[]}"#.utf8)
+                    .write(to: second)
+                try run(into: "a", now: Date()) { AttentionLog.raise(.webhookRejected, "a") }
+                XCTAssertLessThan(
+                    try XCTUnwrap(try status("second")["attention_at"] as? Double), now + 3600,
+                    "\(other) beside \(stamp)")
+                try FileManager.default.removeItem(at: second)
+            }
+            try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: peer)
+            for name in ["a", "b", "c", "d", "e", "f"] {
+                try FileManager.default.removeItem(
+                    at: try automation().appendingPathComponent("\(name)_status.json"))
+            }
         }
     }
 
