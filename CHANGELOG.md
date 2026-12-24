@@ -1116,6 +1116,7 @@ versions in this repository map to git tags.
 - The fleet report no longer calls a workspace's newest daily summary unreadable when that summary arrived while the report was being made.
 - A SOFA feed that cannot answer a currency factor, including one whose releases are all dated in the future, is now said in the run log.
 - The line a failed consolidated report leaves in the fleet reports log now hides the report group's name too.
+- The period report sheet's note that no extension attribute is offered, because the newest results file could not be read, now stays after Generate.
 
 ## [2.12.0] - 2026-11-23
 
