@@ -773,11 +773,17 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         try #"[{"computerName": "Ridge [macOS error] Mac"}]"#.write(
             to: sources.dataDir.appendingPathComponent("computers.json"),
             atomically: true, encoding: .utf8)
-        try ("[warn] Cedar [macOS error] Ops: not collected\n"
-            + "[warn] Ridge [macOS error] Mac: not collected\n"
-            + #"[warn] output_dir "/opt/Larch [macOS error] Share" is not used: a link."#)
-            .write(to: sources.logsDir.appendingPathComponent("collect.log"),
-                   atomically: true, encoding: .utf8)
+        // One log each: the first line cut short ends its log.
+        let logs = [
+            "collect.log": "[warn] Cedar [macOS error] Ops: not collected",
+            "device.log": "[warn] Ridge [macOS error] Mac: not collected",
+            "folder.log":
+                #"[warn] output_dir "/opt/Larch [macOS error] Share" is not used: a link."#,
+        ]
+        for (name, line) in logs {
+            try line.write(to: sources.logsDir.appendingPathComponent(name),
+                           atomically: true, encoding: .utf8)
+        }
         let outputDir = try makeTempDir()
         defer { try? FileManager.default.removeItem(at: outputDir) }
 
@@ -788,11 +794,13 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: extracted) }
         try unzip(zip, into: extracted)
 
-        let log = try String(
-            contentsOf: extracted.appendingPathComponent("logs/collect.log"), encoding: .utf8)
-        XCTAssertTrue(log.contains("[macOS error]"), log)
-        for part in ["Cedar", "Ops", "Ridge", "/opt/Larch", "Share"] {
-            XCTAssertFalse(log.contains(part), "\(part): \(log)")
+        for name in logs.keys.sorted() {
+            let log = try String(
+                contentsOf: extracted.appendingPathComponent("logs/\(name)"), encoding: .utf8)
+            XCTAssertTrue(log.contains("[macOS error]"), "\(name): \(log)")
+            for part in ["Cedar", "Ops", "Ridge", "/opt/Larch", "Share"] {
+                XCTAssertFalse(log.contains(part), "\(name) \(part): \(log)")
+            }
         }
     }
 

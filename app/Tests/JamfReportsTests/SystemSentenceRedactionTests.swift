@@ -212,7 +212,9 @@ final class SystemSentenceRedactionTests: XCTestCase {
             "[warn] x: \(error) while writing \(coded)",
             "[plan] profile \(marked) — collecting protect",
         ]
-        assertHidden(["Cedar", "Ops"], in: lines[2]) { DiagnosticRedactor().redactText($0) }
+        for plan in [lines[2], "\(ReportEngine.platformRunsAsPlanPrefix)\(marked)"] {
+            assertHidden(["Cedar", "Ops"], in: plan) { DiagnosticRedactor().redactText($0) }
+        }
         XCTAssertEqual(
             LogRedactor.redactedForSharing(
                 lines[1], profiles: [], otherNames: [coded], localWorkspaces: { [] }),
@@ -249,6 +251,7 @@ final class SystemSentenceRedactionTests: XCTestCase {
             "[warn] The folder “/opt/Larch [macOS error] Share” doesn’t exist.",
             "[warn] The file “/opt/Larch [macOS error] Share” couldn’t be saved in the folder “x”.",
             #"[warn] archive_dir "x" is not used: /opt/Larch [macOS error] Share" is not used"#,
+            "[warn] The file “a” couldn’t be saved in the folder “/opt/Larch [macOS error] Share”.",
             "[warn] “r.xlsx” could not be written in the folder “/opt/Larch” Share [macOS error] "
                 + "x”: [macOS error] full (NSCocoaErrorDomain 640)",
             "[warn] x: \(error); kept in "
@@ -265,10 +268,10 @@ final class SystemSentenceRedactionTests: XCTestCase {
     /// Taking a name whole never gives up the cut itself, or another name it touches.
     func testHidingAChosenNameWholeKeepsTheErrorCut() {
         let sentence = "[warn] x: [macOS error] The file “Plan.xlsx” (NSCocoaErrorDomain 513)"
-        assertHidden(["Plan.xlsx"], in: sentence) {
+        XCTAssertEqual(
             LogRedactor.redactedForSharing(
-                $0, profiles: [], namesFirst: ["[macOS error] The"], localWorkspaces: { [] })
-        }
+                sentence, profiles: [], namesFirst: ["[macOS error] The"], localWorkspaces: { [] }),
+            "[warn] x: [macOS error] (NSCocoaErrorDomain 513)")
         XCTAssertEqual(
             LogRedactor.redactedForSharing(
                 "Mac 01 Acme [macOS error] x (NSCocoaErrorDomain 4)", profiles: [],
@@ -302,6 +305,29 @@ final class SystemSentenceRedactionTests: XCTestCase {
                 lines, profiles: [], namesFirst: ["Ridge [macOS error] Mac"],
                 localWorkspaces: { [] }),
             "[warn] [macOS error] (NSCocoaErrorDomain 4)\nREDACTED_REST")
+        // A line with no level takes none from the line under it.
+        XCTAssertEqual(
+            LogRedactor.redactedForSharing(
+                "Ridge [macOS error] Mac (NSCocoaErrorDomain 4)\n[warn] later", profiles: [],
+                namesFirst: ["Ridge [macOS error] Mac"], localWorkspaces: { [] }),
+            "[macOS error] (NSCocoaErrorDomain 4)\nREDACTED_REST")
+    }
+
+    /// A kind of name the user left readable ends no text.
+    func testADeviceNameLeftReadableEndsNoText() throws {
+        let data = FileManager.default.temporaryDirectory
+            .appendingPathComponent("sentence-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: data) }
+        try #"[{"computerName": "Ridge [macOS error] Mac"}]"#.write(
+            to: data.appendingPathComponent("computers.json"), atomically: true, encoding: .utf8)
+        let redactor = DiagnosticRedactor(redactDeviceNames: false)
+        redactor.seedFromWorkspace(data)
+
+        let out = redactor.redactText(
+            "[warn] Ridge [macOS error] Mac (NSCocoaErrorDomain 4)\n[info] next")
+
+        XCTAssertTrue(out.hasSuffix("\n[info] next"), out)
     }
 
     /// What stands above the line that ends the text is shared as usual.
