@@ -256,13 +256,13 @@ enum RenameUpgrade {
     /// Whether `copy` can still be the one that starts the scheduled runs: one at the old name
     /// keeps the background item's record until it is removed (`moveTickerRecord`). The app
     /// cannot read that record, so this is the rule it moves it by, and `recordPathKey` once
-    /// it has.
+    /// it has. Only a status known to be off says no run starts.
     static func mayStartScheduledRuns(
         _ copy: URL, running: URL?, status: TickerStatus, defaults: UserDefaults = AppSupport.defaults
     ) -> Bool {
-        guard status == .enabled, copy.lastPathComponent == oldApp.lastPathComponent else {
-            return false
-        }
+        guard status != .notRegistered, status != .requiresApproval,
+              copy.lastPathComponent == oldApp.lastPathComponent
+        else { return false }
         let recorded = defaults.string(forKey: recordPathKey)
         return recorded == nil || recorded != running?.path
     }

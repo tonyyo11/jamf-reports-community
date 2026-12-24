@@ -87,14 +87,16 @@ struct OtherCopyBanner: View {
         return lines
     }
 
-    /// Nil when the copy is gone.
+    /// Nil when the copy is gone, and then `onRemoved` has run.
     static func attempt(
         _ copy: URL, teamID: String,
-        remove: @MainActor (URL, String) async throws -> RenameUpgrade.Removal
+        remove: @MainActor (URL, String) async throws -> RenameUpgrade.Removal,
+        onRemoved: () -> Void
     ) async -> Failure? {
         do {
             switch try await remove(copy, teamID) {
             case .removed:
+                onRemoved()
                 return nil
             case .changed:
                 return Failure(message: L(
@@ -122,6 +124,7 @@ struct OtherCopyBanner: View {
                 label: L("Move to Trash"), isDisabled: isMoving,
                 help: copy.path
             ) {
+                failure = nil
                 isMoving = true
                 Task {
                     await moveToTrash()
@@ -152,10 +155,9 @@ struct OtherCopyBanner: View {
     }
 
     private func moveToTrash() async {
-        guard let failed = await Self.attempt(copy, teamID: teamID, remove: remove) else {
-            onRemoved()
-            return
-        }
+        let failed = await Self.attempt(
+            copy, teamID: teamID, remove: remove, onRemoved: onRemoved)
+        guard let failed else { return }
         failure = failed
         // Posted at each attempt: a second identical result changes nothing on screen.
         AccessibilityNotification.Announcement(failed.message).post()

@@ -9,9 +9,11 @@ final class AppCopyNoticesTests: XCTestCase {
 
     func testBothAutomationScreensShowTheAppCopyNotices() throws {
         let sources = try Self.sources()
+        // On the header itself: not commented out, and in no condition of its own.
+        let onHeader = #"\n *(header|\))\n *\.modifier\(AppCopyNotices\(\)\)\n"#
         for screen in ["AutomationView.swift", "SchedulesView.swift"] {
-            XCTAssertTrue(
-                sources[screen]?.contains(".modifier(AppCopyNotices())") == true, screen)
+            XCTAssertNotNil(
+                sources[screen]?.range(of: onHeader, options: .regularExpression), screen)
         }
     }
 
@@ -44,8 +46,19 @@ final class AppCopyNoticesTests: XCTestCase {
     func testTheNoticesLookGateAndSayWhatTheyShould() throws {
         let text = try XCTUnwrap(Self.sources()["OtherCopyBanner.swift"])
         for line in [
+            "content.task(id: workspace.demoMode) {",
             "searched = await Self.search(demoMode: workspace.demoMode)",
-            "if !workspace.demoMode {",
+            "if !workspace.demoMode {\n            "
+                + "if let warning = ManagedAutomation.bundleLocationWarning() {",
+            "let found = pinned ?? searched",
+            "let running = RenameUpgrade.bundle(holding: Bundle.main.executableURL)",
+            "copy: copy, teamID: found.teamID,",
+            "searched.copies.removeAll { $0 == copy }",
+            "try await RenameUpgrade.remove($0, teamID: $1)",
+            "copy, teamID: teamID, remove: remove, onRemoved: onRemoved)",
+            "failure = nil\n                isMoving = true",
+            "failure = failed",
+            "if failure.offersFinder {",
             "startsRuns: RenameUpgrade.mayStartScheduledRuns(",
             "copy, running: running, status: workspace.tickerStatus)",
             "Self.sentences(copy: copy, startsRuns: startsRuns)",
@@ -74,17 +87,26 @@ final class AppCopyNoticesTests: XCTestCase {
 
     func testOnlyACleanRemovalTakesTheBannerAway() async {
         let copy = URL(fileURLWithPath: "/Applications/JamfReports.app")
+        var removals = 0
         func attempt(
             _ result: Result<RenameUpgrade.Removal, any Error>
         ) async -> OtherCopyBanner.Failure? {
-            await OtherCopyBanner.attempt(copy, teamID: "T") { _, _ in try result.get() }
+            await OtherCopyBanner.attempt(
+                copy, teamID: "T",
+                remove: { asked, team in
+                    XCTAssertEqual(asked, copy)
+                    XCTAssertEqual(team, "T")
+                    return try result.get()
+                },
+                onRemoved: { removals += 1 })
         }
-        let removed = await attempt(.success(.removed))
-        XCTAssertNil(removed)
-
         let changed = await attempt(.success(.changed))
         let busy = await attempt(.success(.busy))
         let failed = await attempt(.failure(CocoaError(.fileWriteNoPermission)))
+        XCTAssertEqual(removals, 0, "the banner stays")
+        let removed = await attempt(.success(.removed))
+        XCTAssertNil(removed)
+        XCTAssertEqual(removals, 1)
         XCTAssertEqual(changed?.offersFinder, true)
         XCTAssertEqual(busy?.offersFinder, false, "a run holds the lock")
         XCTAssertEqual(failed?.offersFinder, true)
