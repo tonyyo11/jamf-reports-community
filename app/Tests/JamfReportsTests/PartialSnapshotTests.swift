@@ -224,6 +224,15 @@ final class PartialSnapshotTests: XCTestCase {
         let removed = try narrow.run(liveKinds: ["security"], onLine: { lines.add($0) })
         XCTAssertFalse(lines.all.contains { $0.contains("earlier score") }, "\(lines.all)")
         XCTAssertEqual(removed.securityScoreBasis, "filevault=15", "a factor removed")
+
+        // Weight 0 switches a factor off, which is not losing it.
+        _ = try wide.run(liveKinds: ["security"])
+        let zero = try scoreRuns(
+            yaml: two.replacingOccurrences(of: "weight: 10", with: "weight: 0"))
+        let off = Lines()
+        let zeroed = try zero.run(liveKinds: ["security"], onLine: { off.add($0) })
+        XCTAssertFalse(off.all.contains { $0.contains("earlier score") }, "\(off.all)")
+        XCTAssertEqual(zeroed.securityScoreBasis, "filevault=15", "a factor switched off")
     }
 
     /// A weight edited between the day's runs does not hide that a factor went unmeasured.

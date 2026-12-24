@@ -742,7 +742,7 @@ struct ReportEngine: Sendable {
         return false
     }
 
-    /// The factors the config still lists that the day's score counted and this run's does not,
+    /// The factors the config still scores that the day's score counted and this run's does not,
     /// by basis id. A score without them is short of the day's, whatever kept it from them.
     private static func unmeasuredScoreFactors(
         day: String?, run: String?, listed: [SecurityScoreFactor]
@@ -752,7 +752,9 @@ struct ReportEngine: Sendable {
                 .split(separator: ",").map { String($0.prefix { $0 != "=" }) })
         }
         return ids(day).subtracting(ids(run))
-            .intersection(ids(SecurityScoreFactor.basis(listed))).sorted()
+            // Weight 0 switches a factor off (`SecurityScoreCalculator`): not one lost.
+            .intersection(ids(SecurityScoreFactor.basis(listed.filter { $0.weight > 0 })))
+            .sorted()
     }
 
     /// P9 fields: true when `fresh` measures one `existing` lacks (upgrade only).
