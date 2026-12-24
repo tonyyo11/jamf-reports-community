@@ -439,6 +439,92 @@ final class FailedTabRunTests: AuditRunTestCase {
         }
     }
 
+    private static let folderMissing =
+        "The workbook was written, but its CSV folder was not. This run's log says why."
+
+    /// A CSV folder ticked as a format and not written failed, whatever the workbook did. The
+    /// run cannot replace a folder of its name that holds a person's own file.
+    @MainActor
+    func testACSVFolderThatWasNotWrittenIsNotSaidToBeGenerated() async throws {
+        let config = Self.config(only: "\"Inventory Summary\", \"Check-in Health\"")
+            + "output:\n  timestamp_outputs: false\n  csv_folder: true\n"
+        try await withWorkspace(config: config) { fixture in
+            try fixture.save("inventory-summary", #"[{"model": "Mac", "count": 1}]"#)
+            try fixture.save(
+                "device-compliance",
+                #"[{"id": "1", "name": "Mac-1", "serial": "S1", "managed": true}]"#)
+            let bridge = CLIBridge()
+            func run(
+                _ types: Set<GenerateOutputType>, _ lines: Lines = Lines()
+            ) async -> GenerateAllResult {
+                await bridge.generateAll(
+                    types: types, outputDir: nil, profile: Self.profile, onLine: lines.add)
+            }
+            func message(_ result: GenerateAllResult) -> String? {
+                GenerateSheetState.summarize(result).message
+            }
+            let first = await run([.xlsx, .csvFolder])
+            XCTAssertEqual(first.exitCode, 0)
+            XCTAssertEqual(Set(first.succeeded), [.xlsx, .csvFolder])
+            let reports = fixture.workspace.appendingPathComponent("Generated Reports")
+            let folder = try XCTUnwrap(try FileManager.default.contentsOfDirectory(
+                at: reports, includingPropertiesForKeys: nil)
+                .first { ReportEngine.isCSVFolderName($0.lastPathComponent) })
+            try Data("mine".utf8).write(to: folder.appendingPathComponent("notes.txt"))
+
+            let second = await run([.xlsx, .csvFolder])
+            XCTAssertEqual(second.succeeded, [.xlsx])
+            XCTAssertEqual(second.failed.map(\.type), [.csvFolder])
+            XCTAssertEqual(second.exitCode, 1)
+            XCTAssertEqual(message(second), "Generated XLSX. \(Self.folderMissing)")
+
+            // Asked for alone: the workbook written for it is still a file to show.
+            let alone = await run([.csvFolder])
+            XCTAssertEqual(alone.succeeded, [])
+            XCTAssertEqual(alone.exitCode, 1)
+            XCTAssertEqual(message(alone), Self.folderMissing)
+            XCTAssertEqual(GenerateSheetState.summarize(alone).count, 1)
+
+            // Not asked for as a format, by the setting or the flag: one warning in the log and
+            // a clean run, as before.
+            let lines = Lines()
+            let unasked = await run([.xlsx], lines)
+            XCTAssertEqual(unasked.exitCode, 0)
+            XCTAssertEqual(unasked.succeeded, [.xlsx])
+            let marker = ReportEngine.csvFolderFailureMarker
+            XCTAssertEqual(lines.all.filter { $0.contains(marker) }.count, 1, "\(lines.all)")
+            let command = try Generate.parse(["--profile", Self.profile, "--csv-folder"])
+            let outcome = try await command.write(
+                config: try ConfigLoader.loadFromString(config), dataDir: fixture.data,
+                template: FullInstanceTemplate())
+            XCTAssertEqual(outcome, .ok)
+
+            // With a sheet that failed as well, the folder is in one list only.
+            try fixture.save("inventory-summary", "not json")
+            let short = await run([.xlsx, .csvFolder])
+            XCTAssertEqual(short.partial, [.xlsx])
+            XCTAssertEqual(short.failed.map(\.type), [.csvFolder])
+            XCTAssertEqual(
+                message(short),
+                "Generated XLSX. \(Self.folderMissing) \(CLIBridge.reportPartialNote)")
+        }
+    }
+
+    /// The Jamf School workbook writes its own folder, which is generated as well.
+    @MainActor
+    func testASchoolRunSaysItsCSVFolderWasWritten() async throws {
+        let config = Self.config(only: "\"User Groups\"") + "school_cli:\n  enabled: true\n"
+        try await withWorkspace(config: config) { fixture in
+            try fixture.save(SchoolFleetService.userGroupsKind, #"[{"id": 1, "name": "Year 7"}]"#)
+            let lines = Lines()
+            let result = await CLIBridge().generateAll(
+                types: [.xlsx, .csvFolder], outputDir: nil, profile: Self.profile,
+                schoolMode: true, onLine: lines.add)
+            XCTAssertEqual(Set(result.succeeded), [.xlsx, .csvFolder], "\(lines.all)")
+            XCTAssertEqual(result.exitCode, 0, "\(lines.all)")
+        }
+    }
+
     /// The sheet keeps one bridge: a run with no workbook step has no workbook failure to show.
     @MainActor
     func testAnHTMLOnlyRunDoesNotShowTheWorkbookFailureOfTheRunBefore() async throws {

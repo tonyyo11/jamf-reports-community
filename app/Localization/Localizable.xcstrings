@@ -172822,6 +172822,46 @@
         }
       }
     },
+    "The workbook was written, but its CSV folder was not. This run's log says why." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Arbeitsmappe wurde geschrieben, ihr CSV-Ordner jedoch nicht. Das Protokoll dieses Laufs nennt den Grund."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se escribió el libro, pero no su carpeta de CSV. El registro de esta ejecución indica por qué."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le classeur a été écrit, mais pas son dossier CSV. Le journal de cette exécution indique pourquoi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella di lavoro è stata scritta, ma la sua cartella CSV no. Il log di questa esecuzione indica il motivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークブックは書き込まれましたが、CSVフォルダは書き込まれませんでした。理由はこの実行のログに記録されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta de trabalho foi gravada, mas a pasta de CSV não. O log desta execução diz por quê."
+          }
+        }
+      }
+    },
     "The workspace could not be created: %@" : {
       "localizations" : {
         "de" : {

@@ -343,7 +343,7 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
 
             let measured = TrendStore.snapshotStaleAges(
                 days: ["2026-12-01"], rule: StaleRule(days: 30), dataDir: dir)["2026-12-01"]
-            XCTAssertEqual(measured?.total, 3, "flat: \(flat)")
+            XCTAssertEqual(measured?.total, 3, "version \(version ?? 0), flat: \(flat)")
             XCTAssertEqual(
                 try storedKeys(for: dir),
                 [StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn], in: dir)])

@@ -400,25 +400,33 @@ final class GenerateSheetState {
         _ result: GenerateAllResult
     ) -> (count: Int, message: String?, isPartialNote: Bool) {
         guard !result.failed.isEmpty else {
-            guard !result.partial.isEmpty else { return (result.succeeded.count, nil, false) }
+            guard result.onlyPartial else { return (result.succeeded.count, nil, false) }
             let written = Localization.joined(result.succeeded.map(\.rawValue).sorted().map(LShown))
             return (result.succeeded.count,
                     L("Generated \(written). \(partialNote(result))"), true)
         }
-        // The workbook step says why it saved nothing; its formats need no exit code beside that.
-        let coded = result.workbookFailure == nil
+        // The workbook step says why it saved nothing, or no folder; its formats need no exit code
+        // beside that.
+        let coded = result.workbookFailure == nil && !result.onlyCSVFolderMissing
             ? result.failed : result.failed.filter { $0.type != .xlsx && $0.type != .csvFolder }
+        let folder = result.onlyCSVFolderMissing
+            ? L("The workbook was written, but its CSV folder was not. This run's log says why.")
+            : nil
         var codes: [Int32] = []
         for failure in coded where !codes.contains(failure.exitCode) {
             codes.append(failure.exitCode)
         }
-        var causes = ([result.workbookFailure].compactMap { $0 } + codes.map { code in
+        var causes = ([result.workbookFailure, folder].compactMap { $0 } + codes.map { code in
             let formats = Localization.joined(coded.filter { $0.exitCode == code }
                 .map { LShown($0.type.rawValue) })
             return CLIBridge.explainExit(code, operation: L("\(formats) generation"))
         }).joined(separator: " ")
-        if !result.partial.isEmpty { causes += " " + partialNote(result) }
-        guard !result.succeeded.isEmpty else { return (0, causes, false) }
+        let note = partialNote(result)
+        if !note.isEmpty { causes += " " + note }
+        // A workbook written for its folder alone is a file to show, though not asked for.
+        guard !result.succeeded.isEmpty else {
+            return (result.onlyCSVFolderMissing ? 1 : 0, causes, false)
+        }
         let written = Localization.joined(result.succeeded.map(\.rawValue).sorted().map(LShown))
         return (result.succeeded.count, L("Generated \(written). \(causes)"), false)
     }

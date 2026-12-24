@@ -279,6 +279,33 @@ final class UnreadableAuditExitTests: AuditRunTestCase {
         }
     }
 
+    /// The CSV folder alone: its files are whole, but the HTML written with the workbook lacks a
+    /// source, so the run is partial and names it.
+    @MainActor
+    func testACSVFolderRunIsPartialWhenTheHTMLBesideItLacksASource() async throws {
+        let config = Self.proConfig + "html:\n  with_workbook: true\n"
+            + "sheets:\n  skip: [\"Audit Summary\"]\n"
+        for (text, exit) in [("null", CLIBridge.exitCodePartialFailure), ("[]", 0)] {
+            try await withWorkspace(config: config) { fixture in
+                try fixture.save("audit", text)
+                try fixture.save("packages", "[]")
+                let lines = Lines()
+                let result = await CLIBridge().generateAll(
+                    types: [.csvFolder], outputDir: nil, profile: Self.profile,
+                    onLine: lines.add)
+                XCTAssertEqual(result.succeeded, [.csvFolder], "\(text): \(lines.all)")
+                XCTAssertEqual(result.partial, [], "\(text): the CSV files are whole")
+                XCTAssertEqual(result.exitCode, exit, text)
+                let shown = GenerateSheetState.summarize(result)
+                XCTAssertEqual(shown.isPartialNote, exit != 0, text)
+                XCTAssertEqual(
+                    shown.message,
+                    exit == 0 ? nil
+                        : "Generated CSV folder. \(UnreadSource.auditSnapshot.sentence)", text)
+            }
+        }
+    }
+
     /// The `html` command's run record is partial, and says no sheet failed: an HTML report has
     /// none, and the stored count is read as sheets.
     func testTheHtmlCommandRecordsNoFailedSheetsForAnUnreadSource() async throws {
