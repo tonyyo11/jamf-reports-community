@@ -1054,6 +1054,7 @@ versions in this repository map to git tags.
 - Messages no longer send you to a log that does not exist: a report started from the Overview or Trends names the sheets that failed, a Needs attention item from such a run says what to check, and a refresh that waits for a run in another workspace says so.
 - When one month of the change log cannot be read, or would grow past what the app reads, no month is changed. The months before it were changed and its own new lines were left waiting.
 - Two messages are now translated: that no saved data could be read, and that a workspace merge did not start because its list of files is too long.
+- A Jamf School or Jamf Protect overview that read nothing (a refused key or password, or no connection) is no longer saved over yesterday's figures or dates the screen today. A run that read nothing at all now fails instead of reading as partial.
 
 ## [2.12.0] - 2026-11-23
 

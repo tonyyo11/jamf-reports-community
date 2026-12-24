@@ -1266,7 +1266,10 @@ the collect step logged `[partial]` (open finding).
 summary's one object becomes a one-row array; its URLs and `has*` flags are dropped); `null` or
 `[]` lands an empty snapshot; any other shape is not saved (`[warn] <kind> not saved: unexpected
 shape`, a failed attempt with the permanent `FailureCause.unexpectedOutput`, which every
-"output is not JSON" site records too, not landed). A Protect-only run is dead, and writes no
+"output is not JSON" site records too, not landed). `school overview` and `protect overview`
+exit 0 with `N/A` for every figure when nothing they call answers, so such a file is not saved
+(`ReportEngine.isUnreadOverview`; School's "Platform" rows are not counted) and is recorded as a
+failed attempt that a retry may fetch. A Protect-only run is dead, and writes no
 summary, unless one of `protectReportKinds` landed; the Environment card dates the Protect row
 from those four. They are optional Protect kinds like the
 others (`DataFreshnessHealth.protectKinds` derives from the matrix) and are not in
