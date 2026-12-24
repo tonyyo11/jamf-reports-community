@@ -9,6 +9,7 @@ final class ProtectBackupTests: XCTestCase {
 
     private enum ProtectMode {
         case ok, partial, partialExit1, failed, hang, empty, keychain, offline, refused
+        case unanswered
     }
 
     private let connectedConfig = """
@@ -1046,6 +1047,15 @@ final class ProtectBackupTests: XCTestCase {
         XCTAssertEqual(run.cause, .serverUnreachable)
     }
 
+    /// The line that is no outage for a collect still earns a backup its second try.
+    func test_backup_aProtectServerThatNeverAnswersIsAnOutage() async throws {
+        let ctx = try makeContext(config: schoolConfig, protect: .unanswered)
+
+        let run = try await failedRun(ctx)
+
+        XCTAssertEqual(run.cause, .serverUnreachable)
+    }
+
     func test_backup_anOutageBesideAKeptProtectPartIsNamedInTheLog() async throws {
         let ctx = try makeContext(
             config: connectedConfig, protect: .ok, proExit: 3, proStderr: Self.offlineLine)
@@ -1066,6 +1076,23 @@ final class ProtectBackupTests: XCTestCase {
     /// request returned <status>") is not matched yet.
     func test_backup_aRefusedProtectSignInIsNamed() async throws {
         let ctx = try makeContext(config: schoolConfig, protect: .refused)
+        let lines = Lines()
+
+        let run = try await CLIBridge().backupRun(
+            profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub
+        ) { lines.append($0) }
+
+        XCTAssertEqual(run.cause, .signInRejected)
+        XCTAssertTrue(
+            lines.texts.contains {
+                $0.hasPrefix("[error] Protect backup") && $0.contains("sign-in was rejected")
+            }, "\(lines.texts)")
+    }
+
+    func test_backup_aRefusedSignInBesideAKeptProtectPartIsNamed() async throws {
+        let ctx = try makeContext(
+            config: connectedConfig, protect: .ok, proExit: 1,
+            proStderr: "Error: authentication failed (HTTP 401)")
 
         let run = try await failedRun(ctx)
 
@@ -1186,6 +1213,8 @@ final class ProtectBackupTests: XCTestCase {
             protectBody = "echo 'Error: authentication failed (HTTP 401)' >&2\nexit 1"
         case .offline:
             protectBody = "echo '\(Self.offlineLine)' >&2\nexit 3"
+        case .unanswered:
+            protectBody = "echo '\(RejectedSignInPrecedenceTests.unanswered[0])' >&2\nexit 1"
         }
         let script = """
         #!/bin/sh
