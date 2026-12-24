@@ -134,7 +134,9 @@ enum SystemActions {
     /// (`LogRedactor.noticingGaps`, around the redaction).
     static func warnOfSharingGap(isListed: Bool) {
         guard !isListed else { return }
-        notify(L("Something that lists names to hide could not be read, so some names may not be hidden."))
+        notify(LogRedactor.tooManyWorkspaces
+            ? L("There are more than 200 workspaces, so some names may not be hidden.")
+            : L("Something that lists names to hide could not be read, so some names may not be hidden."))
     }
 
     /// Copy a string to the general pasteboard, and say so to VoiceOver.

@@ -78,8 +78,7 @@ func failureFacts(
     facts.append(.init(
         label: "Error",
         value: listed ? scrubbed
-            : "Not sent: something that lists names to hide could not be read, so names in "
-                + "the error could not be hidden."))
+            : "Not sent: \(LogRedactor.gapCause), so names in the error could not be hidden."))
     return facts
 }
 
@@ -403,7 +402,7 @@ enum ScheduledRunSignals {
         }
         if held, outcome == .sent {
             let message = "[warn] failure card for '\(profile)' sent without the error text: "
-                + "something that lists names to hide could not be read"
+                + LogRedactor.gapCause
             fputs(message + "\n", stderr)
             recorder?.record(message)
             AppLogger.webhook.warning("\(message, privacy: .private)")

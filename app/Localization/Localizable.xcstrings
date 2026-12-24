@@ -172656,6 +172656,46 @@
         }
       }
     },
+    "There are more than 200 workspaces, so some names may not be hidden." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt mehr als 200 Arbeitsbereiche, daher sind manche Namen möglicherweise nicht ausgeblendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay más de 200 espacios de trabajo, por lo que puede que no se oculten algunos nombres."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il y a plus de 200 espaces de travail : certains noms peuvent ne pas être masqués."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ci sono più di 200 spazi di lavoro: alcuni nomi potrebbero non essere nascosti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースが200を超えるため、一部の名前が隠されていない可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Há mais de 200 espaços de trabalho; alguns nomes podem não ser ocultados."
+          }
+        }
+      }
+    },
     "There is no unfinished merge to resume." : {
       "localizations" : {
         "de" : {

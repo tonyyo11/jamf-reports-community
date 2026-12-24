@@ -645,7 +645,7 @@ final class MSCPChartTests: XCTestCase {
 
         let titles = workbook.worksheets.flatMap(\.imageEmbeds).map(\.description)
             .filter { $0.contains("CIS Level 1") }
-        XCTAssertFalse(titles.isEmpty)
+        XCTAssertEqual(titles.count, 2, "\(titles)")
         XCTAssertTrue(titles.allSatisfy { $0.contains(" (2)") }, "\(titles)")
     }
 

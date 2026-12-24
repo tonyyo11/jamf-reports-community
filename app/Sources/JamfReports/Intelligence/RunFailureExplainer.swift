@@ -38,6 +38,12 @@ struct RunFailureInput: Sendable {
 
     static let maxExcerptLines = 200
 
+    /// The sentence standing for text this input could not safely carry, or nil. A stored run
+    /// record may hold either one, whatever holds now.
+    var withheldSentence: String? {
+        AttentionItem.withheldTexts.first { redactedLogExcerpt.contains($0) }
+    }
+
     static let dateFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -184,8 +190,8 @@ struct FoundationModelsRunFailureExplainer: RunFailureExplaining {
 
     func explain(_ input: RunFailureInput) async throws -> RunFailureExplanation {
         // A model's account of a withheld log would read as one of the run.
-        guard !input.redactedLogExcerpt.contains(AttentionItem.withheldText) else {
-            throw FleetInsightError.generationFailed(LShown(AttentionItem.withheldText))
+        if let sentence = input.withheldSentence {
+            throw FleetInsightError.generationFailed(LShown(sentence))
         }
         let tier = config.resolvedTier.rawValue
         AppLogger.platform.notice(

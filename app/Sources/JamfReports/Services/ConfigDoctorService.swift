@@ -414,7 +414,7 @@ enum ConfigDoctorService {
         guard !eaCoverageNames.isEmpty else { return [] }
         let seen = Set(eaCoverageNames.map { $0.lowercased() })
         let baselines = config.compliance?.resolvedBaselines ?? []
-        let labels = MetricLabelInputs.agentLabels(agentNames: baselines.map(\.name))
+        let labels = MetricLabelInputs.baselineLabels(names: baselines.map(\.name))
         return baselines.compactMap { baseline -> DoctorRow? in
             let title = L("Baseline: \(labels[baseline.name] ?? ConfigSchema.displayText(baseline.name))")
             let column = baseline.failuresCountColumn.trimmingCharacters(in: .whitespaces)
@@ -1119,7 +1119,7 @@ extension ConfigDoctorService {
         let baselines = config.compliance?.resolvedBaselines ?? []
         let results = MSCPComplianceService.crossCheck(rows: eaRows, baselines: baselines)
         guard !results.isEmpty else { return [] }  // no list columns configured → skip
-        let labels = MetricLabelInputs.agentLabels(agentNames: baselines.map(\.name))
+        let labels = MetricLabelInputs.baselineLabels(names: baselines.map(\.name))
 
         return results.compactMap { result in
             let shown = labels[result.baselineName]

@@ -49,6 +49,18 @@ final class NameNumberingTests: XCTestCase {
             ["mSCP: \(cut)", "mSCP: \(cut) (2)", "\(cut) connected"])
     }
 
+    /// Two baselines that differ only by case are two cards, each with the name as written.
+    func testBaselinesThatDifferOnlyByCaseStayApart() {
+        let row = EAResultRow(
+            computerId: nil, computerName: nil, serial: nil, eaId: nil, eaName: "Col",
+            device: "d1", value: AnyCodable(0))
+        let baselines = ["Tahoe", "tahoe"].map {
+            ComplianceBaselineConfig(name: $0, failuresCountColumn: "Col", ruleCount: nil)
+        }
+        let results = MSCPComplianceService.evaluate(rows: [row], baselines: baselines)
+        XCTAssertEqual(results.map(\.displayName), ["Tahoe", "tahoe"])
+    }
+
     /// With no agent configured the two bases of one caption still number a name alike.
     func testTheTrendNoteNumbersOneNameAlikeInBothBases() throws {
         func day(_ date: String, _ basis: String) -> DailySummary {
@@ -65,6 +77,14 @@ final class NameNumberingTests: XCTestCase {
             edrAgentName: nil))
         XCTAssertTrue(note.contains("now weighs \(cut) connected, \(cut) (2) connected."), note)
         XCTAssertTrue(note.contains("Before, it weighed \(cut) (2) connected."), note)
+
+        let baselines = try XCTUnwrap(TrendStore.securityScoreDefinitionNote(
+            in: [
+                day("2026-10-01", "mscp:\(second)=5"),
+                day("2026-10-02", "mscp:\(first)=5,mscp:\(second)=5"),
+            ],
+            edrAgentName: nil))
+        XCTAssertTrue(baselines.contains("Before, it weighed mSCP: \(cut) (2)."), baselines)
 
         let legacy = try XCTUnwrap(TrendStore.securityScoreDefinitionNote(
             in: [
@@ -324,6 +344,16 @@ final class ExtensionAttributesViewNameScanTests: XCTestCase {
 /// The report and workbook callers (`HtmlReport+Appendix`, `CoreDashboard`) are English
 /// contract outputs and are not screens.
 final class FactorLabelCallScanTests: XCTestCase {
+    /// The device page's two risk line calls hand on the names the line is numbered from.
+    func testTheDevicePageNumbersItsRiskLine() throws {
+        let file = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/DevicePageView+Guidance.swift")
+        let text = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertEqual(
+            text.components(separatedBy: "agentName: agentName, agentNames: agentNames").count, 3)
+    }
+
     func testEveryScreenThatLabelsAFactorPassesTheNumbering() throws {
         let views = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -421,6 +451,38 @@ final class NameNumberingScreenTests: XCTestCase {
         XCTAssertEqual(live.agentsWithoutValues, ["\(cut) (2)"])
     }
 
+    /// Trends numbers look-alikes as config.yaml orders them, whichever of them have history:
+    /// here only the second has bands.
+    func testTheTrendStoreNumbersBaselinesInTheConfiguredOrder() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JRC-Numbering-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let workspace = root.appendingPathComponent("acme", isDirectory: true)
+        let dir = workspace.appendingPathComponent("snapshots/summaries", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("""
+            compliance:
+              baselines:
+                - name: "\(baselines[0])"
+                  failures_count_column: "A"
+                - name: "\(baselines[1])"
+                  failures_count_column: "B"
+            """.utf8).write(to: workspace.appendingPathComponent("config.yaml"))
+        let bands = ["pass": 1, "low": 0, "medLow": 0, "medium": 0, "high": 0, "noData": 0]
+        try JSONSerialization.data(withJSONObject: [
+            "date": "2026-10-01", "totalDevices": 1, "source": "jamf-cli",
+            "mscpBands": [baselines[1]: bands],
+        ]).write(to: dir.appendingPathComponent("summary_2026-10-01.json"))
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+
+        let snapshot = TrendStore.computeSnapshot(profile: "acme")
+
+        XCTAssertEqual(snapshot.baselineNames, [baselines[1]], "the history must lack the first")
+        let labels = MetricLabelInputs.baselineLabels(names: snapshot.configuredBaselineNames)
+        XCTAssertEqual(labels[baselines[1]], "\(baselineCut) (2)")
+    }
+
     /// The Trends caption under a changed score definition, from the store and the view's inputs.
     func testTheTrendsCaptionNumbersAgentsAndBaselines() throws {
         func day(_ date: String, _ basis: String) -> DailySummary {
@@ -479,7 +541,7 @@ final class NameNumberingScreenTests: XCTestCase {
             ("ConfigScoreFactorsCard.swift", "options: options, targets: targets,"),
             ("ConfigScoreFactorsCard.swift", "option.label(targetLabels: targets)"),
             ("OverviewView+Layout.swift", "return Self.agentCards("),
-            ("TrendsHeroChart.swift", "MetricLabelInputs.agentLabels(agentNames: numberedFrom)"),
+            ("TrendsHeroChart.swift", "MetricLabelInputs.baselineLabels(names: numberedFrom)"),
             ("TrendsSupport.swift", "agentNames: agentNames"),
             ("TrendsView.swift", "configuredBaselineNames: trendStore.configuredBaselineNames"),
         ] {

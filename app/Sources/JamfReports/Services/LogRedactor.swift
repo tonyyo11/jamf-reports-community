@@ -319,6 +319,20 @@ enum LogRedactor {
     /// every folder read, so the note in place of the text says which it was.
     static var tooManyWorkspaces: Bool { overNameLimit.withLock { $0 } }
 
+    /// Why names went unhidden, as the words after a colon. English, as what is stored and
+    /// printed is.
+    static var gapCause: String {
+        tooManyWorkspaces ? "there are more than 200 workspaces"
+            : "something that lists names to hide could not be read"
+    }
+
+    /// The warning beside output that may still name something.
+    static var gapWarning: String {
+        let cause = gapCause
+        return cause.prefix(1).uppercased() + cause.dropFirst()
+            + ", so some names may not be hidden."
+    }
+
     /// `root`'s entries, nil when it cannot be listed.
     private static func listedEntries(
         of root: URL, options: FileManager.DirectoryEnumerationOptions = []

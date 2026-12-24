@@ -528,6 +528,16 @@ final class ConfigDoctorServiceTests: XCTestCase {
         XCTAssertEqual(titles.count, 2, "\(titles)")
         XCTAssertEqual(Set(titles).count, 2, "\(titles)")
         XCTAssertEqual(titles.filter { $0.contains("(2)") }.count, 1, "\(titles)")
+
+        let off = ConfigDoctorService.AccuracyInputs(
+            computersCount: nil,
+            eaRows: [EAResultRow(device: "d1", eaName: "Count", value: 3),
+                     EAResultRow(device: "d1", eaName: "List", stringValue: "a|b")],
+            coverageDrift: nil)
+        let disagreeing = ConfigDoctorService.evaluateAccuracy(config: config, inputs: off)
+            .filter { $0.id.hasPrefix("accuracy.cross_check.") }.map(\.title)
+        XCTAssertNotEqual(disagreeing, titles)
+        XCTAssertEqual(disagreeing.filter { $0.contains("(2)") }.count, 1, "\(disagreeing)")
     }
 
     func testCrossCheckPassesWhenCountsAgree() throws {
