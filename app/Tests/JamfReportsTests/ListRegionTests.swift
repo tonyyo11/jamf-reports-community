@@ -32,6 +32,9 @@ final class ListRegionTests: XCTestCase {
             Localization.joinedNarrow(["a", "b"], locale: Locale(identifier: id))
         }
         XCTAssertEqual(joined("en"), "a, b")
+        XCTAssertEqual(
+            Localization.joinedNarrow(["a", "b", "c"], locale: Locale(identifier: "en")),
+            "a, b, c")
         XCTAssertEqual(joined("ja"), "a、b")
     }
 

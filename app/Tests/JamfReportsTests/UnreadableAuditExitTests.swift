@@ -253,7 +253,7 @@ final class UnreadableAuditExitTests: AuditRunTestCase {
             try fixture.save("audit", "null")
             // Each format alone too: beside the other, one that lost its note would not show.
             for (types, names) in [
-                ([GenerateOutputType.html, .pdf], "HTML, PDF"), ([.html], "HTML"), ([.pdf], "PDF"),
+                ([GenerateOutputType.html, .pdf], "HTML and PDF"), ([.html], "HTML"), ([.pdf], "PDF"),
             ] {
                 let lines = Lines()
                 let result = await CLIBridge().generateAll(
