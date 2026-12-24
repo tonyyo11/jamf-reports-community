@@ -305,7 +305,12 @@ final class UnreadFileDatesTests: XCTestCase {
             #"auditSnapshots.first != nil || Self.holdsSnapshot(loadProfile, kind: "audit")"#,
             #"|| Self.holdsSnapshot(loadProfile, kind: "group-tools-analyze")"#,
             // With no audit at all, an unread Platform checks file still gets its notice.
-            "Self.holdsSnapshot(loadProfile, kind: ReportEngine.platformAuditKind)",
+            // With no audit at all the Platform findings still show, and an unread file of
+            // theirs still gets its notice.
+            "findings = AuditRows.merged([], platform: platformNow ?? []) platformStamp = stamp "
+                + "platformChecksNotRead = [.snapshot, .unknown].contains(platformSource) "
+                + "&& platformNow == nil "
+                + "&& Self.holdsSnapshot(loadProfile, kind: ReportEngine.platformAuditKind) }",
         ] {
             XCTAssertTrue(source.contains(wiring), wiring)
         }
