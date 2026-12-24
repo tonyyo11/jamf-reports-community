@@ -104,14 +104,14 @@ extension Workbook {
     /// whole (`AtomicInstall`): the files are staged in a hidden sibling first, so a failure
     /// leaves the old folder and no half-written one, and a link at the folder's name is
     /// replaced, never written through. A folder holding a file this run writes no name for goes
-    /// to the Trash first (`onTrashed` gets those names), and stays where it is when that fails:
+    /// to the Trash first, which `note` gets a log line for, and stays where it is when that fails:
     /// it is never deleted. Returns how many files were written; a workbook whose
     /// tabs hold no cells writes nothing and leaves `folder` alone. Two tabs whose names differ
     /// only by case or accents get `_2`, `_3`, ... as tab names do, since the volume would
     /// otherwise make them one file.
     @discardableResult
     func writeCSVFolder(
-        to folder: URL, now: Date = Date(), onTrashed: ([String]) -> Void = { _ in }
+        to folder: URL, now: Date = Date(), note: (CLIBridge.LogLine) -> Void = { _ in }
     ) throws -> Int {
         let fm = FileManager.default
         let parent = folder.deletingLastPathComponent()
@@ -148,13 +148,14 @@ extension Workbook {
         // False for no folder and for a link, which the swap replaces as a link.
         if Self.holdsOnlyCSVFiles(folder) {
             let lost = try Self.trashIfLosing(folder, to: staging)
-            if !lost.isEmpty { onTrashed(lost) }
+            if !lost.isEmpty { note(Self.trashedLine(folder.lastPathComponent, holding: lost)) }
         }
         do {
             // Asked again at the swap: a file that came in since is not lost with the folder.
-            try AtomicInstall.install(staging, at: folder) {
+            let kept = try AtomicInstall.install(staging, at: folder) {
                 Self.holdsOnlyCSVFiles($0) && Self.losesNothing($0, to: $1)
             }
+            if let kept { note(Self.keptLine(folder.lastPathComponent, as: kept)) }
         } catch let error as POSIXError where error.code == .ENOTEMPTY {
             throw CSVFolderError.folderNotReplaced(folder.lastPathComponent)
         }
@@ -177,9 +178,10 @@ extension Workbook {
         return lost
     }
 
-    /// Whether `new` has a file for everything in `old`, so that removing `old` loses nothing.
+    /// Whether `new` has a file for everything in `old`, so that removing `old` loses nothing. A
+    /// link has none: it would answer for the files of the folder it points to.
     static func losesNothing(_ old: URL, to new: URL) -> Bool {
-        files(in: old, missingFrom: new) == []
+        AtomicInstall.isRealFolder(new) && files(in: old, missingFrom: new) == []
     }
 
     /// The entries of `old` that are not a file `new` has one for, Finder's `.DS_Store` aside.
@@ -195,6 +197,12 @@ extension Workbook {
     static func trashedLine(_ name: String, holding lost: [String]) -> CLIBridge.LogLine {
         .init(timestamp: Date(), level: .info,
               text: "[info] moved the earlier \(name) to the Trash. " + onlyItHolds(lost))
+    }
+
+    static func keptLine(_ name: String, as kept: URL) -> CLIBridge.LogLine {
+        .init(timestamp: Date(), level: .warn,
+              text: "[warn] the earlier \(name) got a file while it was being replaced and was "
+                  + "kept as \(kept.lastPathComponent)")
     }
 
     /// Ends a log line with up to five names. Anyone who can write to the folder chose them, and
@@ -283,9 +291,7 @@ extension ReportEngine {
         let folder = csvFolderURL(besideWorkbook: workbookURL)
         do {
             let count = try ReportWriteFailure.naming(folder) {
-                try workbook.writeCSVFolder(to: folder) { lost in
-                    onLine?(Workbook.trashedLine(folder.lastPathComponent, holding: lost))
-                }
+                try workbook.writeCSVFolder(to: folder) { onLine?($0) }
             }
             guard count > 0 else {
                 onLine?(.init(timestamp: Date(), level: .warn,

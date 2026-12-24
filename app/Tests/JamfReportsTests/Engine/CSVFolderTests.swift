@@ -422,17 +422,34 @@ final class CSVFolderTests: XCTestCase {
             folder, archiveDir: held.deletingLastPathComponent(), onLine: lines.add)
     }
 
-    /// A link at the run's name to the archive's own folder "has" every file of it.
+    /// A link at the run's name to the archive's own folder "has" every file of it; one to an
+    /// empty folder has none, and would send the archive's folder to the Trash for a link.
     func testALinkInTheReportsFolderDoesNotCostTheArchiveItsFolder() throws {
-        try withArchive(holding: ["Data.csv", "mine.csv"]) { folder, held, trash in
-            try FileManager.default.removeItem(at: folder)
-            try FileManager.default.createSymbolicLink(at: folder, withDestinationURL: held)
-            let lines = Lines()
-            XCTAssertFalse(archive(folder, to: held, lines))
-            XCTAssertTrue(AtomicInstall.isRealFolder(held))
-            XCTAssertEqual(try names(in: held), ["Data.csv", "mine.csv"])
-            XCTAssertEqual(try names(in: trash), [])
-            XCTAssertEqual(lines.all.count, 1, "\(lines.all)")
+        for ownFolder in [true, false] {
+            try withArchive(holding: ["Data.csv", "mine.csv"]) { folder, held, trash in
+                let empty = trash.deletingLastPathComponent().appendingPathComponent("empty")
+                try FileManager.default.createDirectory(
+                    at: empty, withIntermediateDirectories: true)
+                try FileManager.default.removeItem(at: folder)
+                try FileManager.default.createSymbolicLink(
+                    at: folder, withDestinationURL: ownFolder ? held : empty)
+                let lines = Lines()
+                XCTAssertFalse(archive(folder, to: held, lines))
+                XCTAssertTrue(AtomicInstall.isRealFolder(held))
+                XCTAssertEqual(try names(in: held), ["Data.csv", "mine.csv"])
+                XCTAssertEqual(try names(in: trash), [])
+                XCTAssertEqual(lines.all.count, 1, "\(lines.all)")
+            }
+        }
+    }
+
+    /// After the swap a link at the new folder's place answers for no file.
+    func testALinkHasNoneOfTheFilesOfAFolder() throws {
+        try withArchive(holding: ["Data.csv"]) { folder, held, trash in
+            XCTAssertTrue(Workbook.losesNothing(held, to: folder))
+            let link = trash.appendingPathComponent("link")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
+            XCTAssertFalse(Workbook.losesNothing(held, to: link))
         }
     }
 
@@ -485,7 +502,8 @@ final class CSVFolderTests: XCTestCase {
     /// error's code hides more of the line, never less.
     func testSharedTextDoesNotNameTheFilesOfAReplacedFolder() throws {
         let plain = "sam lee laptops.csv"
-        for (files, says) in [([plain], true), ([plain, "x (NSCocoaErrorDomain 5) kim.csv"], false)] {
+        let coded = "x (NSCocoaErrorDomain 5) kim.csv"
+        for (files, says) in [([plain], true), ([plain, coded], false)] {
             try withTrash { report, _ in
                 let folder = try XCTUnwrap(rerun(["Data"], at: report))
                 for name in files {
@@ -502,6 +520,7 @@ final class CSVFolderTests: XCTestCase {
                 for line in told {
                     let shared = DiagnosticRedactor().redactText(line)
                     XCTAssertFalse(shared.contains("sam") || shared.contains("kim"), shared)
+                    XCTAssertTrue(shared.hasPrefix(String(line.prefix { $0 != " " })), shared)
                     if says { XCTAssertTrue(shared.contains("Trash"), shared) }
                 }
             }
@@ -517,7 +536,7 @@ final class CSVFolderTests: XCTestCase {
             try FileManager.default.createDirectory(at: staged, withIntermediateDirectories: true)
             try "new".write(
                 to: staged.appendingPathComponent("Data.csv"), atomically: true, encoding: .utf8)
-            try AtomicInstall.install(staged, at: final) { old, new in
+            let place = try AtomicInstall.install(staged, at: final) { old, new in
                 guard old == final else { return Workbook.losesNothing(old, to: new) }
                 try? "late".write(
                     to: final.appendingPathComponent("late.csv"), atomically: true, encoding: .utf8)
@@ -526,7 +545,10 @@ final class CSVFolderTests: XCTestCase {
             XCTAssertEqual(try names(in: final), ["Data.csv"])
             let reports = final.deletingLastPathComponent()
             let kept = try names(in: reports).filter { $0.hasPrefix("report_csv.recovered-") }
-            XCTAssertEqual(kept.count, 1)
+            XCTAssertEqual(kept, [try XCTUnwrap(place).lastPathComponent], "and says where")
+            XCTAssertTrue(
+                Workbook.keptLine("report_csv", as: try XCTUnwrap(place)).text
+                    .hasSuffix("kept as \(kept[0])"))
             XCTAssertEqual(
                 try names(in: reports.appendingPathComponent(kept.first ?? "")),
                 ["Data.csv", "late.csv"])
@@ -623,6 +645,7 @@ final class CSVFolderTests: XCTestCase {
             }
             XCTAssertEqual(try names(in: held), ["Data.csv", "mine.csv"])
             XCTAssertEqual(try names(in: folder), ["Data.csv"])
+            XCTAssertEqual(try names(in: archive), ["report_csv"], "nothing left half way")
             XCTAssertEqual(refused.all.count, 1, "\(refused.all)")
 
             let lines = Lines()

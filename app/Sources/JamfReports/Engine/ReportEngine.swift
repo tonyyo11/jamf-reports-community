@@ -543,9 +543,8 @@ struct ReportEngine: Sendable {
                 try replaceArchivedFolder(at: dest, with: file, onLine: onLine)
                 return true
             }
-            if fm.fileExists(atPath: dest.path) {
-                try fm.removeItem(at: dest)
-            }
+            // Never a folder: one that came in since stops the move.
+            unlink(dest.path)
             try fm.moveItem(at: file, to: dest)
             return true
         } catch {
@@ -561,27 +560,29 @@ struct ReportEngine: Sendable {
         }
     }
 
-    /// Moves the CSV folder `folder` to `dest`, where the archive has one of that name. As when a
-    /// run replaces its folder, the old one goes to the Trash when it holds a file the new one does
-    /// not have, and is removed only once the new one is in its place.
+    /// Moves the CSV folder `folder` to `dest`, where the archive has one of that name, by the rule
+    /// for a run that replaces its folder. The move, a slow copy when the archive is on another
+    /// volume, ends on a hidden name, so the archive's folder keeps its place until the swap.
     private static func replaceArchivedFolder(
         at dest: URL, with folder: URL, onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) throws {
-        // A link would answer for the files of the folder it points to.
         guard AtomicInstall.isRealFolder(folder) else { throw POSIXError(.ENOTDIR) }
         let fm = FileManager.default
-        let lost = try Workbook.trashIfLosing(dest, to: folder)
-        guard lost.isEmpty else {
-            onLine?(Workbook.trashedLine(dest.lastPathComponent, holding: lost))
-            return try fm.moveItem(at: folder, to: dest)
-        }
-        let aside = AtomicInstall.stagedURL(for: dest, isDirectory: true)
-        try fm.moveItem(at: dest, to: aside)
-        do { try fm.moveItem(at: folder, to: dest) } catch {
-            if rename(aside.path, dest.path) != 0 { AtomicInstall.recover(aside, of: dest) }
+        let name = dest.lastPathComponent
+        let arriving = AtomicInstall.stagedURL(for: dest, isDirectory: true)
+        try fm.moveItem(at: folder, to: arriving)
+        do {
+            let lost = try Workbook.trashIfLosing(dest, to: arriving)
+            if !lost.isEmpty { onLine?(Workbook.trashedLine(name, holding: lost)) }
+            let kept = try AtomicInstall.install(
+                arriving, at: dest, replacingFolderIf: Workbook.losesNothing)
+            if let kept { onLine?(Workbook.keptLine(name, as: kept)) }
+        } catch {
+            do { try fm.moveItem(at: arriving, to: folder) } catch {
+                AtomicInstall.recover(arriving, of: dest)
+            }
             throw error
         }
-        AtomicInstall.discardReplaced(aside, by: dest, Workbook.losesNothing)
     }
 
     // MARK: - Summary JSON emission (mirrors Python _build_summary_from_bridge)

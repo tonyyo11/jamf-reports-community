@@ -13,11 +13,13 @@ enum AtomicInstall {
     /// entry at the final name but still never follows a link.
     /// A real folder at `final` is replaced only by a folder, and only when `replacingFolderIf`
     /// says of the old folder and the new one that nothing is lost: the swap removes the old one
-    /// and its contents with no Trash. By default no real folder is ever replaced.
+    /// and its contents with no Trash. By default no real folder is ever replaced. Returns where
+    /// the old folder is when it had to be kept (`discardReplaced`), else nil.
+    @discardableResult
     static func install(
         _ staged: URL, at final: URL,
         replacingFolderIf replaceable: (_ old: URL, _ new: URL) -> Bool = { _, _ in false }
-    ) throws {
+    ) throws -> URL? {
         var lastError: Int32 = EEXIST
         for _ in 0..<2 {
             let exists = isEntry(final)
@@ -25,8 +27,7 @@ enum AtomicInstall {
             if exists { try checkFolderSwap(staged, at: final, replaceable) }
             let flags = UInt32(exists ? RENAME_SWAP : RENAME_EXCL)
             if renamex_np(staged.path, final.path, flags) == 0 {
-                if exists { discardReplaced(staged, by: final, replaceable) }
-                return
+                return exists ? discardReplaced(staged, by: final, replaceable) : nil
             }
             lastError = errno
             switch lastError {
@@ -155,21 +156,21 @@ enum AtomicInstall {
 
     /// Removes the entry `final` took the place of, now under a hidden name. A real folder is
     /// judged once more: with a file that came in after the first look it is kept, as
-    /// `<name>.recovered-<stamp>`.
-    static func discardReplaced(_ old: URL, by final: URL, _ replaceable: (URL, URL) -> Bool) {
-        if isRealFolder(old), !replaceable(old, final) {
-            recover(old, of: final)
-        } else {
-            discard(old)
-        }
+    /// `<name>.recovered-<stamp>`, and that place is returned.
+    private static func discardReplaced(
+        _ old: URL, by final: URL, _ replaceable: (URL, URL) -> Bool
+    ) -> URL? {
+        if isRealFolder(old), !replaceable(old, final) { return recover(old, of: final) }
+        discard(old)
+        return nil
     }
 
     private static func installByRename(
         _ staged: URL, at final: URL, _ replaceable: (URL, URL) -> Bool
-    ) throws {
+    ) throws -> URL? {
         guard isEntry(final) else {
             guard rename(staged.path, final.path) == 0 else { throw posixError() }
-            return
+            return nil
         }
         try checkFolderSwap(staged, at: final, replaceable)
         let aside = stagedURL(for: final, isDirectory: false)
@@ -181,7 +182,7 @@ enum AtomicInstall {
             if rename(aside.path, final.path) != 0 { recover(aside, of: final) }
             throw failure
         }
-        discardReplaced(aside, by: final, replaceable)
+        return discardReplaced(aside, by: final, replaceable)
     }
 
     /// The old entry renamed aside could not go back, or holds a file that came in late: give it a
