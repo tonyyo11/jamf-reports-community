@@ -335,7 +335,7 @@ struct BackupsView: View {
         case .configUnreadable:
             return L("config.yaml could not be read; Jamf Pro is not backed up here (\(choice.screenPlace)). Fix the file in Config Doctor, then choose.")
         case .notChosen:
-            return L("Choose whether Jamf Pro is backed up in this folder, which is \(choice.screenPlace). \(secrets) Where a backup schedule already ran here, up to \(BackupMaintenance.graceRunsBeforeAsking) scheduled or command-line backups still run while you decide, then they stop. A new workspace asks before its first backup.")
+            return L("Choose whether Jamf Pro is backed up in this folder, which is \(choice.screenPlace). \(secrets) Where a backup schedule already ran here, up to \(BackupMaintenance.graceRunsBeforeAsking) scheduled or command-line backups still include Jamf Pro while you decide. After that, backups skip Jamf Pro and read as Partial. A new workspace asks before its first backup.")
         }
     }
 

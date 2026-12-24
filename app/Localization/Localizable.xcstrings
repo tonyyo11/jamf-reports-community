@@ -54407,48 +54407,48 @@
         }
       }
     },
-    "Choose whether Jamf Pro is backed up in this folder, which is %@. %@ Where a backup schedule already ran here, up to %lld scheduled or command-line backups still run while you decide, then they stop. A new workspace asks before its first backup." : {
+    "Choose whether Jamf Pro is backed up in this folder, which is %@. %@ Where a backup schedule already ran here, up to %lld scheduled or command-line backups still include Jamf Pro while you decide. After that, backups skip Jamf Pro and read as Partial. A new workspace asks before its first backup." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Legen Sie fest, ob Jamf Pro in diesem Ordner per Backup gesichert wird, nämlich %@. %@ Wenn hier bereits ein Backup-Zeitplan gelaufen ist, laufen noch höchstens %lld geplante oder über die Befehlszeile gestartete Backups, während Sie entscheiden, und stoppen dann. Ein neuer Arbeitsbereich fragt vor seinem ersten Backup nach."
+            "value" : "Legen Sie fest, ob Jamf Pro in diesem Ordner per Backup gesichert wird, nämlich %@. %@ Wenn hier bereits ein Backup-Zeitplan gelaufen ist, enthalten noch höchstens %lld geplante oder über die Befehlszeile gestartete Backups Jamf Pro, während Sie entscheiden. Danach überspringen Backups Jamf Pro und gelten als Teilweise. Ein neuer Arbeitsbereich fragt vor seinem ersten Backup nach."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Choose whether Jamf Pro is backed up in this folder, which is %1$@. %2$@ Where a backup schedule already ran here, up to %3$lld scheduled or command-line backups still run while you decide, then they stop. A new workspace asks before its first backup."
+            "value" : "Choose whether Jamf Pro is backed up in this folder, which is %1$@. %2$@ Where a backup schedule already ran here, up to %3$lld scheduled or command-line backups still include Jamf Pro while you decide. After that, backups skip Jamf Pro and read as Partial. A new workspace asks before its first backup."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elija si se hace copia de seguridad de Jamf Pro en esta carpeta, que está %@. %@ Si aquí ya se ejecutó una programación de copias de seguridad, se ejecutan todavía como máximo %lld copias programadas o iniciadas desde la línea de comandos mientras usted decide y después se detienen. Un espacio de trabajo nuevo pregunta antes de su primera copia de seguridad."
+            "value" : "Elija si se hace copia de seguridad de Jamf Pro en esta carpeta, que está %@. %@ Si aquí ya se ejecutó una programación de copias de seguridad, como máximo %lld copias programadas o iniciadas desde la línea de comandos incluyen todavía Jamf Pro mientras usted decide. Después, las copias omiten Jamf Pro y se muestran como Parcial. Un espacio de trabajo nuevo pregunta antes de su primera copia de seguridad."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez si Jamf Pro est sauvegardé dans ce dossier, qui est %@. %@ Si une planification de sauvegarde a déjà été exécutée ici, au plus %lld sauvegardes planifiées ou lancées en ligne de commande s’exécutent encore le temps de décider, puis elles s’arrêtent. Un nouvel espace de travail demande avant sa première sauvegarde."
+            "value" : "Choisissez si Jamf Pro est sauvegardé dans ce dossier, qui est %@. %@ Si une planification de sauvegarde a déjà été exécutée ici, au plus %lld sauvegardes planifiées ou lancées en ligne de commande incluent encore Jamf Pro le temps de décider. Ensuite, les sauvegardes ignorent Jamf Pro et sont signalées comme partielles. Un nouvel espace de travail demande avant sa première sauvegarde."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scegliere se Jamf Pro viene incluso nel backup in questa cartella, che è %@. %@ Se qui è già stata eseguita una pianificazione di backup, vengono ancora eseguiti al massimo %lld backup pianificati o avviati dalla riga di comando durante la scelta, poi si interrompono. Un nuovo spazio di lavoro chiede conferma prima del primo backup."
+            "value" : "Scegliere se Jamf Pro viene incluso nel backup in questa cartella, che è %@. %@ Se qui è già stata eseguita una pianificazione di backup, al massimo %lld backup pianificati o avviati dalla riga di comando includono ancora Jamf Pro durante la scelta. Poi i backup saltano Jamf Pro e risultano Parziali. Un nuovo spazio di lavoro chiede conferma prima del primo backup."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このフォルダ（%@）でJamf Proをバックアップするかどうかを選択します。%@ここでバックアップのスケジュールがすでに実行されている場合、選択するまでの間、スケジュールまたはコマンドラインによるバックアップがあと最大%lld回実行され、その後停止します。新しいワークスペースでは、最初のバックアップの前に確認します。"
+            "value" : "このフォルダ（%@）でJamf Proをバックアップするかどうかを選択します。%@ここでバックアップのスケジュールがすでに実行されている場合、選択するまでの間、スケジュールまたはコマンドラインによるバックアップには、あと最大%lld回までJamf Proが含まれます。その後のバックアップはJamf Proをスキップし、一部成功として扱われます。新しいワークスペースでは、最初のバックアップの前に確認します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escolha se o Jamf Pro recebe backup nesta pasta, que é %@. %@ Quando um agendamento de backup já foi executado aqui, ainda são executados no máximo %lld backups agendados ou iniciados pela linha de comando enquanto você decide e depois são interrompidos. Um novo espaço de trabalho pergunta antes do primeiro backup."
+            "value" : "Escolha se o Jamf Pro recebe backup nesta pasta, que é %@. %@ Quando um agendamento de backup já foi executado aqui, no máximo %lld backups agendados ou iniciados pela linha de comando ainda incluem o Jamf Pro enquanto você decide. Depois, os backups ignoram o Jamf Pro e são considerados Parciais. Um novo espaço de trabalho pergunta antes do primeiro backup."
           }
         }
       }
@@ -75949,7 +75949,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ogni chiave qui sotto attende una conferma: config.yaml è stato modificato su un Mac che condivide questo spazio di lavoro o qui, oppure un’esecuzione su questo Mac ha visto la chiave per prima. Finché non confermi, ogni schermata, report ed esecuzione su questo Mac usa il valore sicuro per ogni chiave (cartella Generated Reports dello spazio di lavoro, archiviazione invece di eliminazione, nessun invio webhook, nessuna raccolta Protect, nessuna raccolta Platform API, nessun logo, il file cronologia accanto al report, nessun timestamp nel report, nomi account rimossi dagli snapshot salvati, il prodotto fissato da questo Mac)."
+            "value" : "Ogni chiave qui sotto attende una conferma: config.yaml è stato modificato su un Mac che condivide questo spazio di lavoro o qui, oppure un’esecuzione su questo Mac ha visto la chiave per prima. Finché non si conferma, ogni schermata, report ed esecuzione su questo Mac usa il valore sicuro per ogni chiave (cartella Generated Reports dello spazio di lavoro, archiviazione invece di eliminazione, nessun invio webhook, nessuna raccolta Protect, nessuna raccolta Platform API, nessun logo, il file cronologia accanto al report, nessun timestamp nel report, nomi account rimossi dagli snapshot salvati, il prodotto fissato da questo Mac)."
           }
         },
         "ja" : {
@@ -90389,7 +90389,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nascondi i pannelli che non usi. Le schede principali (%@) non possono essere nascoste."
+            "value" : "Nascondi i pannelli inutilizzati. Le schede principali (%@) non possono essere nascoste."
           }
         },
         "ja" : {
@@ -106175,7 +106175,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unisci '%1$@' in '%2$@' da Origini dati › Ambiente › Unisci un altro spazio di lavoro in questo. '%3$@' continua a eseguire i comandi di Jamf Pro e '%4$@' diventa il suo profilo Platform API. Non viene modificato nulla finché non esegui l'unione."
+            "value" : "Unisci '%1$@' in '%2$@' da Origini dati › Ambiente › Unisci un altro spazio di lavoro in questo. '%3$@' continua a eseguire i comandi di Jamf Pro e '%4$@' diventa il suo profilo Platform API. Non viene modificato nulla finché non si esegue l'unione."
           }
         },
         "ja" : {
@@ -123892,7 +123892,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non risulta alcuna modifica. Finché non confermi, le impostazioni che un file condiviso potrebbe reindirizzare mantengono i valori sicuri su questo Mac, e il prodotto segue config.yaml. Controlla i valori che config.yaml contiene ora, poi conferma: questo sostituisce il registro."
+            "value" : "Non risulta alcuna modifica. Finché non si conferma, le impostazioni che un file condiviso potrebbe reindirizzare mantengono i valori sicuri su questo Mac, e il prodotto segue config.yaml. Controlla i valori che config.yaml contiene ora, poi conferma: questo sostituisce il registro."
           }
         },
         "ja" : {
@@ -130236,7 +130236,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Facoltativo, solo se attivi l’igiene amministrativa"
+            "value" : "Facoltativo, solo se si attiva l’igiene amministrativa"
           }
         },
         "ja" : {
@@ -189954,7 +189954,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disponibile: %@. Leggi le novità, quindi aggiorna quando preferisci."
+            "value" : "Disponibile: %@. Leggi le novità, quindi aggiorna quando è opportuno."
           }
         },
         "ja" : {
