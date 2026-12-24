@@ -40,7 +40,7 @@ final class ListRegionTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports", isDirectory: true)
         for file in ["Views/GenerateSheet.swift", "Views/ConfigScoringTab.swift",
-                     "Theme/GlobalHealthBanner.swift"] {
+                     "Theme/GlobalHealthBanner.swift", "Services/TrendStore.swift"] {
             let text = try String(
                 contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
             XCTAssertFalse(text.contains(#"joined(separator: ", ")"#), file)
