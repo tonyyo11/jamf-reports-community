@@ -426,9 +426,16 @@ it or make sense of it. It is not the same as "not collected yet".
   figure in its place.
 - For the exit 7 cases of an HTML or PDF report made on its own, the Generate sheet names each
   missing source, and so does the webhook card of `jamf-reports html` with `notify.detail: full`.
-- With `html.with_workbook` on, the HTML written beside a workbook counts too. When it has to
-  leave out a source for one of those reasons, the run is Partial (exit 7). An HTML that could not
-  be written at all only adds a `[warn]` line to the run log.
+- With `html.with_workbook` on, the HTML written beside a workbook counts too. There are three
+  cases:
+  - The HTML is written and leaves no such source out. It does not change the run's result.
+  - The HTML has to leave out a source for one of those reasons. The run is Partial (exit 7),
+    even when every tab of the workbook is whole, and the workbook is still written. A script
+    that reads exit 7 as "no report" will reject it. With `notify.detail: full`, the success
+    card of a scheduled run or of `jamf-reports generate` names the source under "Sources not
+    read".
+  - The HTML cannot be written at all. That alone does not change the run's result; the run
+    log gets one `[warn] HTML report not written` line.
 - **A cut-off extension attribute results file** is not left out whole: the rows before the cut
   are still shown. The HTML report and the workbook's custom extension attribute, **EA Coverage**,
   **mSCP Compliance**, **Charts** and **Compliance Trend** tabs say that the file was cut off. The
