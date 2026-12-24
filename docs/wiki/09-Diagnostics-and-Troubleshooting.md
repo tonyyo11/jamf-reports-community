@@ -407,7 +407,7 @@ The `jamf-reports` command-line tool also returns its own exit codes:
 |---|---|
 | 0 | ok, or a scheduled run skipped on purpose |
 | 1 | failed, a collect where no source landed included |
-| 7 | partial: some sources, sheets or a scheduled backup's Protect part did not land; what landed is written |
+| 7 | partial: some sources, sheets, the CSV folder that `--csv-folder` asked for or a scheduled backup's Protect part did not land; what landed is written |
 | 75 | Not run — a collect, a report or a scheduled run on this Mac holds the lock. Run it again when that finishes. |
 
 The full table, `backup`'s pass-through codes included, is in

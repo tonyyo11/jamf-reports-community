@@ -131,7 +131,12 @@ finished, and a workspace it refuses or skips is not counted), it retires
   background item runs from, links resolved. A file from the Python tool, or one that runs an
   app copy somewhere else, is left alone;
 - the file has no `LimitLoadToSessionType`, or only `Aqua` (launchd is asked about your login
-  session only, so a file for another session type is kept and logged).
+  session only, so a file for another session type is kept and logged);
+- the file runs at the times the app's schedule does and is started by nothing else, such as a
+  watched folder or an interval. A file at other times is kept, so no run time is lost.
+
+Of the runs, only the background item's own retires a file: **Run now** never does, and neither
+does a run while the item is off in Login Items.
 
 A run cut short by a refresh in the app does not count as finished. A workspace the run stood
 down for, because another Mac sharing it was collecting or reporting, counts as skipped, like
@@ -151,10 +156,17 @@ run.
 
 The Automation screen's **consolidation card**, "Schedules now run by JamfReports," lists a
 legacy file the background item has not retired yet, when it is at `<label>.plist` (the one
-name the retire reads; Config Doctor names a file under another name). Select it and confirm to retire it now,
-under the same rules; while a collect, a report or a scheduled run is running it is refused
-with a notice, so try again when that finishes. Config Doctor names any legacy file still there with the command to stop it. To
-restore a retired file, copy it back from `archived-launchagents` to `~/Library/LaunchAgents`.
+name the retire reads; Config Doctor names a file under another name), its schedule is on in the
+app and it runs at the same times. Select it and confirm to retire it now. While the background
+item is off, the card says to turn it on first; while a collect, a report or a scheduled run is
+running, the retire is refused with a notice, so try again when that finishes. A retired file no
+longer starts a run at login: the background item catches up a missed run instead.
+
+Config Doctor names each legacy file still there and says why. It gives a command to remove one
+only where that is safe: while the background item is off it gives none, unless you turned that
+schedule off in the app. For a file it cannot import or read, it says to build the schedule again
+first. To restore a retired file, copy it back from `archived-launchagents` to
+`~/Library/LaunchAgents`.
 
 ## The per-schedule builder (unmanaged mode)
 
