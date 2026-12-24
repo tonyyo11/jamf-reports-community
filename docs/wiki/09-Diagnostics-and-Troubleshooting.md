@@ -212,7 +212,9 @@ months; an expired one needs a replacement in Jamf Account first.
 **"could not reach the server (network, VPN or DNS)".** The **Generate** sheet and the token
 line in **Settings** show this when the server did not answer: a DNS, connection or certificate
 failure, or a sign-in request with no reply. The setup check for Jamf School and Jamf Protect
-shows it for a DNS, connection or certificate failure. Your credentials were not checked, so do
+shows it for a DNS, connection or certificate failure. **Add connection** and a connection's ID
+check name this cause too, or say instead that the login keychain is locked. Your credentials were
+not checked, so do
 not replace them first. Check the network, VPN, proxy, server URL and certificates, then try
 again. A setup check that gets no answer in 60 seconds says instead that the credentials were
 not checked, and carries on.
