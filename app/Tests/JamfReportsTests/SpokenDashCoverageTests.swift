@@ -15,7 +15,7 @@ final class SpokenDashCoverageTests: XCTestCase {
         ("ReportsView.swift", "ReportsView.swift", 6),
         ("GroupsView.swift", "GroupsView.swift", 8),
         ("SchedulesView.swift", "SchedulesView.swift", 3),
-        ("PolicyProfileView.swift", "PolicyProfileView.swift", 6),
+        ("PolicyProfileView.swift", "PolicyProfileView.swift", 7),
         ("SchoolADECard.swift", "SchoolADECard.swift", 2),
         ("AuditView.swift", "AuditView.swift", 7),
         ("DuplicateSerialsTable.swift", "DuplicateSerialsTable.swift", 3),

@@ -483,10 +483,12 @@ struct PolicyProfileView: View {
                     .width(min: errors.min, ideal: errors.ideal)
 
                     TableColumn("Devices", sortUsing: profileToken(.devices, order: .reverse)) { profile in
-                        Text(Self.countText(profile.devices))
+                        let shown = Self.countText(profile.devices)
+                        Text(shown)
                             .font(.caption.monospaced())
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .monospacedDigit()
+                            .tableCellText(shown)
                     }
                     .width(min: devices.min, ideal: devices.ideal)
 
@@ -631,6 +633,17 @@ extension PolicyProfileView {
 }
 #Preview("Profile failures") {
     sortedPagePreview(PolicyProfileView(selectedTab: .profiles), sorts: [:])
+}
+/// One profile's counts did not read: dashes in its row, and in the total that needs them.
+#Preview("Profile failures, a count that does not read") {
+    let unread = PolicyHealthService.ProfileFailure(
+        id: "unread", name: "Wi-Fi Office", deviceType: "Computer", errors: nil, devices: nil,
+        lastError: "", topError: "")
+    pagePreview(PolicyProfileView(
+        demoSnapshot: PolicyHealthService.Snapshot(
+            summary: nil, findings: [], profiles: DemoData.policyHealth.profiles + [unread],
+            profileSummary: nil, sourceFile: nil, snapshotDate: nil, loadError: nil),
+        selectedTab: .profiles))
 }
 #Preview("Profile failures, sorted by errors") {
     sortedPagePreview(
