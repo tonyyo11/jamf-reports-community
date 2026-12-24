@@ -93,7 +93,7 @@ final class MetricAlertRunDayTests: XCTestCase {
         let digest = try await log("\(Self.labelPrefix).digest") {
             await ScheduledRunSignals.notifyScheduledRun(
                 config: config, profile: profile, mode: .jamfCLIFull, artifact: nil,
-                recorder: $0, now: .testNoon)
+                partial: false, recorder: $0, now: .testNoon)
         }
         XCTAssertTrue(digest.contains("dated \(tomorrow)"), digest)
         XCTAssertTrue(digest.contains("the success digest leaves it out"), digest)
@@ -127,7 +127,7 @@ final class MetricAlertRunDayTests: XCTestCase {
         let digest = try await log("\(Self.labelPrefix).farDigest") {
             await ScheduledRunSignals.notifyScheduledRun(
                 config: config, profile: profile, mode: .jamfCLIFull, artifact: nil,
-                recorder: $0, now: .testNoon)
+                partial: false, recorder: $0, now: .testNoon)
         }
         XCTAssertTrue(digest.contains("dated \(far)"), digest)
         let startDay = SummaryJSONParser.dateFormatter.string(from: .testNoon)

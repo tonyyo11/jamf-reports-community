@@ -147,8 +147,9 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin.path)
     }
 
-    /// UNCAPTURED fixture: jamf-cli's text for a rejected School key is not captured; the
-    /// contract is exit 3 (`CLIBridge.exitCodeUnauthorized`), the same for a Protect login.
+    /// UNCAPTURED fixture for the app's exit-3 rule (`CLIBridge.exitCodeUnauthorized`). By
+    /// jamf-cli 1.40.0's source a refused School key or Protect password exits 1, not 3, and
+    /// the overview exits 0 (see the unread-overview tests below); neither is captured.
     private func installRejectedSignInStub(stderr: String? = nil) throws {
         let line = stderr.map { "echo '\($0)' >&2\n" } ?? ""
         try "#!/bin/sh\n\(line)exit 3\n".write(to: bin, atomically: true, encoding: .utf8)
@@ -462,6 +463,168 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
                 }, onLine: { _ in })
         }
         XCTAssertEqual(asked.texts, [])
+    }
+
+    // MARK: - An overview that read nothing
+
+    /// Derived from jamf-cli 1.40.0's source, not captured: `school overview` and `protect
+    /// overview` exit 0 when every call they make fails, a refused credential or an unreachable
+    /// server alike, with "N/A" for each figure; the other commands exit 1 and say why on stderr.
+    private static let refusalsAndOutage = [
+        "Error: jamfschool: authentication failed: ",
+        "Error: jamfprotect: authentication failed: token request returned 401: ",
+        "Error: Get \"https://school.example/api/devices\": dial tcp: lookup school.example: "
+            + "no such host",
+    ]
+
+    /// `platform` is the Blueprints row `school overview` adds under "Platform" for a profile
+    /// with Platform API fields, read with that separate credential.
+    private static func overview(_ values: [String], platform: String? = nil) -> String {
+        var rows = values.enumerated().map { index, value in
+            #"{"section":"Devices","resource":"Row \#(index)","value":"\#(value)"}"#
+        }
+        if let platform {
+            rows.append(#"{"section":"Platform","resource":"Blueprints","value":"\#(platform)"}"#)
+        }
+        return "[" + rows.joined(separator: ",") + "]"
+    }
+
+    /// `rest` is what every other command does; by default it exits 1 with `stderr`.
+    private func installOverviewStub(
+        overview: String, stderr: String = "", rest: String? = nil
+    ) throws {
+        let body = """
+            #!/bin/sh
+            case "$*" in
+              *" overview "*) printf '%s' '\(overview)' ;;
+              # An empty profile list would read as a profile jamf-cli does not have.
+              *"config list"*) exit 1 ;;
+              *) \(rest ?? "echo '\(stderr)' >&2; exit 1") ;;
+            esac
+            """
+        try body.write(to: bin, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin.path)
+    }
+
+    /// Yesterday's overview, which a run that reads nothing must leave as the newest.
+    private func seedOverview(_ kind: String) throws -> URL {
+        let dir = try WorkspacePaths.dataDir(for: profile).appendingPathComponent(kind)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Self.overview(["41"]).write(
+            to: dir.appendingPathComponent("\(kind)_2026-11-01_120000.json"),
+            atomically: true, encoding: .utf8)
+        return dir
+    }
+
+    private func files(in dir: URL) -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
+            .filter { $0.hasSuffix(".json") && $0 != "manifest.json" }.sorted()
+    }
+
+    /// `.other` is not a permanent cause: a new key or a returned network fetches it.
+    private func assertRecordedAsUnread(_ kind: String) throws {
+        let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        XCTAssertEqual(try XCTUnwrap(store.cause(for: kind)).kind, .other)
+    }
+
+    func testASchoolOverviewThatReadNothingIsNotSavedAndTheRunFails() async throws {
+        let dir = try seedOverview("school-overview")
+        let before = files(in: dir)
+        for stderr in Self.refusalsAndOutage {
+            try installOverviewStub(
+                overview: Self.overview(["N/A", "N/A", "N/A"]), stderr: stderr)
+            let error = try await schoolDeadRun()
+            XCTAssertEqual(deadCause(error), .outage, stderr)
+            XCTAssertEqual(files(in: dir), before, stderr)
+        }
+        try assertRecordedAsUnread("school-overview")
+    }
+
+    /// jamf-cli's enveloped list shape is read like a bare one.
+    func testAnEnvelopedOverviewThatReadNothingIsNotSaved() async throws {
+        let dir = try seedOverview("school-overview")
+        let before = files(in: dir)
+        try installOverviewStub(
+            overview: #"{"results":"# + Self.overview(["N/A", "N/A"]) + "}",
+            stderr: Self.refusalsAndOutage[0])
+        let error = try await schoolDeadRun()
+        XCTAssertEqual(deadCause(error), .outage)
+        XCTAssertEqual(files(in: dir), before)
+    }
+
+    func testASchoolOverviewReadOnlyFromThePlatformIsNotSaved() async throws {
+        let dir = try seedOverview("school-overview")
+        let before = files(in: dir)
+        try installOverviewStub(
+            overview: Self.overview(["N/A", "N/A"], platform: "3"),
+            stderr: Self.refusalsAndOutage[0])
+        let error = try await schoolDeadRun()
+        XCTAssertEqual(deadCause(error), .outage)
+        XCTAssertEqual(files(in: dir), before)
+    }
+
+    /// The other lists still land: the run reads as Partial and names the overview.
+    func testAnUnreadSchoolOverviewBesideLandedListsMakesTheRunPartial() async throws {
+        let dir = try seedOverview("school-overview")
+        let before = files(in: dir)
+        try installOverviewStub(overview: Self.overview(["N/A", "N/A"]), rest: "printf '[]'")
+        let stub: URL = bin
+        let seen = LineBox()
+        try await ReportEngine.schoolCollect(
+            workspace: WorkspaceID(validating: profile),
+            profile: profile, workspacePaths: WorkspacePaths.self, force: true,
+            locateJamfCLI: { stub }, onLine: seen.append)
+        XCTAssertEqual(files(in: dir), before)
+        XCTAssertTrue(
+            seen.texts.contains { $0.hasPrefix("[partial]") && $0.contains("school-overview") },
+            "\(seen.texts)")
+    }
+
+    /// A tenant can lack a privilege or a product for some rows.
+    func testASchoolOverviewWithOneFigureReadIsKept() async throws {
+        let dir = try seedOverview("school-overview")
+        try installOverviewStub(
+            overview: Self.overview(["N/A", "12", "N/A"], platform: "N/A"),
+            stderr: Self.refusalsAndOutage[0])
+        let stub: URL = bin
+        let seen = LineBox()
+        try await ReportEngine.schoolCollect(
+            workspace: WorkspaceID(validating: profile),
+            profile: profile, workspacePaths: WorkspacePaths.self, force: true,
+            locateJamfCLI: { stub }, onLine: seen.append)
+        XCTAssertEqual(files(in: dir).count, 2, "\(seen.texts)")
+    }
+
+    func testAProtectOverviewThatReadNothingIsNotSaved() async throws {
+        let dir = try seedOverview("protect-overview")
+        let before = files(in: dir)
+        let data = try WorkspacePaths.dataDir(for: profile)
+        let stub: URL = bin
+        for stderr in Self.refusalsAndOutage {
+            try installOverviewStub(overview: Self.overview(["N/A", "N/A"]), stderr: stderr)
+            let landed = try await ReportEngine.$addOnCollectForced.withValue(true) {
+                try await ReportEngine.protectCollect(
+                    profile: profile, dataDir: data, locateJamfCLI: { stub },
+                    readVersion: { _ in "1.38.0" }, onLine: { _ in })
+            }
+            XCTAssertEqual(landed, [], stderr)
+            XCTAssertEqual(files(in: dir), before, stderr)
+        }
+        try assertRecordedAsUnread("protect-overview")
+    }
+
+    func testAProtectOverviewWithOneFigureReadIsKept() async throws {
+        let data = try WorkspacePaths.dataDir(for: profile)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        try installOverviewStub(
+            overview: Self.overview(["N/A", "enabled"]), stderr: Self.refusalsAndOutage[1])
+        let stub: URL = bin
+        let landed = try await ReportEngine.$addOnCollectForced.withValue(true) {
+            try await ReportEngine.protectCollect(
+                profile: profile, dataDir: data, locateJamfCLI: { stub },
+                readVersion: { _ in "1.38.0" }, onLine: { _ in })
+        }
+        XCTAssertEqual(landed, ["protect-overview"])
     }
 
     /// On a jamf-cli too old for them the new sources are skipped: no command, nothing

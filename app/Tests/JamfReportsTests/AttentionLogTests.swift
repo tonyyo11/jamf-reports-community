@@ -628,7 +628,7 @@ final class AttentionLogTests: XCTestCase {
             AttentionLog.current?.record(into: status, runLog: "run.log")
             await ScheduledRunSignals.notifyScheduledRun(
                 config: config, profile: profile, mode: .snapshotOnly, artifact: nil,
-                recorder: nil)
+                partial: false, recorder: nil)
         }
         let open = AttentionLog.openItems(profile: profile)
         XCTAssertEqual(open.map(\.code), [.webhookRejected])

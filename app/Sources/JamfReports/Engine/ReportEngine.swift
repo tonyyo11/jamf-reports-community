@@ -4375,6 +4375,21 @@ struct ReportEngine: Sendable {
             && SiteScope.fleetTotal(rows, resource: "Managed Devices") == nil
     }
 
+    /// `school overview` and `protect overview` exit 0 when every call they make fails, a
+    /// refused credential and a dead network alike, and print "N/A" for each figure; saved, that
+    /// file replaces yesterday's figures and dates the screen today. One figure read keeps it,
+    /// since a tenant can lack a privilege or a product for some rows. Rows under "Platform"
+    /// (School's Blueprints, read with the Platform API credential) say nothing about School and
+    /// are not counted; were jamf-cli to rename that section, every row would count again.
+    static func isUnreadOverview(kind: String, _ payload: Data) -> Bool {
+        guard kind == "school-overview" || kind == "protect-overview",
+              let rows = try? JSONSerialization.jsonObject(with: payload.unwrappingResults)
+                  as? [[String: Any]]
+        else { return false }
+        let own = rows.filter { $0["section"] as? String != "Platform" }
+        return !own.isEmpty && own.allSatisfy { $0["value"] as? String == "N/A" }
+    }
+
     static func saveCollectedPayload(
         kind: String,
         data: Data,
@@ -5426,6 +5441,17 @@ struct ReportEngine: Sendable {
                 cause: .unexpectedOutput)
                     continue
                 }
+                if isUnreadOverview(kind: kind, payload) {
+                    onLine(.init(timestamp: Date(), level: .warn,
+                        text: "[warn] \(kind): every figure is N/A, so nothing was read — "
+                            + "snapshot not saved"))
+                    unlanded.append(kind)
+                    stateStore?.record(
+                        .failed(exitCode: exitCode), report: kind, at: collectStart,
+                        cause: FailureCause(
+                            kind: .other, names: [], hint: nil, exitCode: exitCode))
+                    continue
+                }
                 try saveRecordingFailure(
                     payload, kind: kind, dataDir: dataDir, exitCode: exitCode,
                     stateStore: stateStore, at: collectStart, onLine: onLine)
@@ -5666,6 +5692,18 @@ struct ReportEngine: Sendable {
                     saw(kind, exitCode, .unexpectedOutput)
                     stateStore?.record(.failed(exitCode: exitCode), report: kind,
                                        at: collectStart, cause: .unexpectedOutput)
+                    continue
+                }
+                if isUnreadOverview(kind: kind, payload) {
+                    onLine(.init(timestamp: Date(), level: .warn,
+                        text: "[warn] \(kind): every figure is N/A, so nothing was read — "
+                            + "snapshot not saved"))
+                    unlanded.append(kind)
+                    saw(kind, exitCode, .other)
+                    stateStore?.record(
+                        .failed(exitCode: exitCode), report: kind, at: collectStart,
+                        cause: FailureCause(
+                            kind: .other, names: [], hint: nil, exitCode: exitCode))
                     continue
                 }
                 // A reduced kind saves only its keep-list; a payload that cannot be reduced is

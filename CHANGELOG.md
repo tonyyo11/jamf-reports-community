@@ -361,6 +361,7 @@ versions in this repository map to git tags.
 - A period report says when an extension-attribute results file could not be read whole: the Period report sheet says why no attribute is offered, and the workbook's About sheet names the date of the file whose values are left blank.
 - A count that cannot be read shows a dash, not 0, in the Hardware Models sheet and on the Policy & Profile Health screen, and a total that needs it does too.
 - The Cover's "Not in this workbook" row also names a sheet whose saved data holds `null` and that has no tab of its own to say so, such as Compliance Devices or MDM Command Health.
+- The webhook card for a scheduled or command-line run that ends Partial (exit 7), such as one where a source did not land, now says Status: Partial in a warning colour instead of Success. If something matches on the card's status, expect Partial for these runs.
 
 ### Removed
 
@@ -1054,6 +1055,7 @@ versions in this repository map to git tags.
 - Messages no longer send you to a log that does not exist: a report started from the Overview or Trends names the sheets that failed, a Needs attention item from such a run says what to check, and a refresh that waits for a run in another workspace says so.
 - When one month of the change log cannot be read, or would grow past what the app reads, no month is changed. The months before it were changed and its own new lines were left waiting.
 - Two messages are now translated: that no saved data could be read, and that a workspace merge did not start because its list of files is too long.
+- A Jamf School or Jamf Protect overview that read nothing (a refused key or password, or no connection) is no longer saved over yesterday's figures or dates the screen today. A run that read nothing at all now fails instead of reading as partial.
 
 ## [2.12.0] - 2026-11-23
 

@@ -24,9 +24,11 @@ func successFacts(
     scope: String? = nil,
     changes: FleetChangeSummary? = nil,
     proBackup: String? = nil,
-    unreadSources: [UnreadSource] = []
+    unreadSources: [UnreadSource] = [],
+    partial: Bool = false
 ) -> [WebhookNotifier.Fact] {
-    let statusValue = sheetFailures > 0 || !unreadSources.isEmpty ? "Partial" : "Success"
+    let statusValue = partial || sheetFailures > 0 || !unreadSources.isEmpty
+        ? "Partial" : "Success"
     var facts: [WebhookNotifier.Fact] = [
         .init(label: "Profile", value: profile),
         .init(label: "Run", value: mode.displayTitle),
@@ -294,6 +296,7 @@ enum ScheduledRunSignals {
         artifact: String?,
         sheetFailures: Int = 0,
         unreadSources: [UnreadSource] = [],
+        partial: Bool,
         recorder: ScheduledRunRecorder?,
         now: Date = Date()
     ) async {
@@ -316,12 +319,12 @@ enum ScheduledRunSignals {
             scope: SiteScope.persisted(profile: profile).summary,
             changes: changes,
             proBackup: notify.resolvedDetail == .full ? ProBackup.cardValue(profile: profile) : nil,
-            unreadSources: unreadSources
+            unreadSources: unreadSources, partial: partial
         )
         let failure = WebhookNotifier.DeliveryFailure()
         let sent = await WebhookNotifier.send(
             config: notify, title: "Scheduled run finished — \(profile)", facts: facts,
-            tone: sheetFailures > 0 || !unreadSources.isEmpty ? .warning : .good,
+            tone: partial || sheetFailures > 0 || !unreadSources.isEmpty ? .warning : .good,
             organization: WebhookNotifier.organization(from: config), failure: failure
         )
         if !sent {
@@ -1259,7 +1262,8 @@ struct CLIRunSignals: Sendable {
             await ScheduledRunSignals.notifyScheduledRun(
                 config: config, profile: profile, mode: mode,
                 artifact: artifact?.lastPathComponent, sheetFailures: sheetFailures,
-                unreadSources: unreadSources, recorder: recorder, now: startedAt
+                unreadSources: unreadSources, partial: outcome == .partial,
+                recorder: recorder, now: startedAt
             )
         }
         // The alert rules ask their own question, as the scheduled runs' do: a collect whose
@@ -1334,8 +1338,8 @@ struct CLIRunSignals: Sendable {
         recorder?.record(line)
         if outcome == .ok, announcesSuccess {
             await ScheduledRunSignals.notifyScheduledRun(
-                config: config, profile: profile, mode: mode, artifact: nil, recorder: recorder,
-                now: startedAt)
+                config: config, profile: profile, mode: mode, artifact: nil, partial: false,
+                recorder: recorder, now: startedAt)
         }
         recorder?.finish(outcome: outcome, exitCode: code, failureCause: failureCause)
         if outcome == .failed {

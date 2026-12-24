@@ -192,7 +192,7 @@ final class HeldBackupCardTests: XCTestCase {
                 .appendingPathComponent("config.yaml")
             await ScheduledRunSignals.notifyScheduledRun(
                 config: try ConfigLoader.load(from: url), profile: profile, mode: .jamfCLIFull,
-                artifact: "r.xlsx", recorder: nil, now: .testNoon)
+                artifact: "r.xlsx", partial: false, recorder: nil, now: .testNoon)
             return try XCTUnwrap(WebhookCapture.posted.last, "no card for \(profile)")
         }
         for kind in [ProBackup.SkipKind.asking, .awaitingConfirmation] {

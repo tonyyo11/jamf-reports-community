@@ -77,6 +77,22 @@ final class AlertsEveryRunTests: XCTestCase {
         XCTAssertFalse(try log(of: recorder).contains("metric alerts not evaluated"))
     }
 
+    /// A run Run History shows as Partial must not post a card that says Success.
+    func testAPartialCliCollectPostsAPartialCard() async throws {
+        let (signals, _) = try cliCollect(observing: [
+            ReportEngine.earlySummaryWrittenLine,
+            ReportEngine.unlandedSourcesLine(["scripts"], attempted: 3),
+        ], label: "\(Self.labelPrefix).partial")
+        let outcome = await signals.finishSuccess()
+        XCTAssertEqual(outcome, .partial)
+        let card = try XCTUnwrap(
+            WebhookCapture.posted.first { $0.contains("Scheduled run finished") },
+            "\(WebhookCapture.posted)")
+        XCTAssertTrue(card.contains("Partial"), card)
+        XCTAssertFalse(card.contains("Success"), card)
+        XCTAssertTrue(card.contains(#""style":"warning""#), card)
+    }
+
     /// The MDM summary was not written, and the environment overlay then rewrote the day's file
     /// that was already there: the file on disk carries this run's fields, so the rules are
     /// judged. The overlay prints no `[ok] wrote` line and is not the run writing the day's
