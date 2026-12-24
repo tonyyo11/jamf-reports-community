@@ -232,23 +232,27 @@ if [[ -d $app && ! -L $app ]]; then echo "<result>old copy</result>"
 else echo "<result>none</result>"; fi
 ```
 
-The link stays on a Mac where another account has used the app (its home holds a `Jamf-Reports`
-folder), where a home folder cannot be looked into, or where a configuration profile sets the
-workspace folder and there is a second account. An account left over from someone who has gone
-counts too. Once everyone on that Mac has opened `Junco.app`, an administrator may remove the link.
-It also stays where scheduled runs were never set up, which does no harm.
-
 **Removing the old copy stops scheduled runs unless a link is left at the old name.** The script
 below leaves one, and scheduled runs then go on from `Junco.app`, before and after a restart, with
 nobody opening it. Without the link they do not start again until each person opens `Junco.app`
 once: the next scheduled start fails, and after a restart the background item is not loaded.
 Opening the app brings them back, sometimes only after a restart (seen on macOS 26).
 
-On a Mac that several people use, the link may not stay for good. Opening `Junco.app` moves
-only that account's background item. Once an administrator who has had scheduled runs set up has
-opened it, the app can remove the link at the old name. Another person's scheduled runs then stop
-until that person opens `Junco.app` once: the next scheduled start fails, and after a restart the
-background item is not loaded.
+The app removes the link when an administrator who has had scheduled runs set up opens it, but
+opening it moves only that account's background item. So it keeps the link where another account
+has used the app (its home holds a `Jamf-Reports` folder), where a home folder cannot be looked
+into, or where a configuration profile sets the workspace folder and there is a second account. An
+account left over from someone who has gone counts too. Once everyone on that Mac has opened
+`Junco.app`, an administrator may remove the link:
+
+```zsh
+[[ -L /Applications/JamfReports.app ]] && rm /Applications/JamfReports.app
+```
+
+The app cannot tell about an account that keeps its workspaces in a folder of its own choosing, or
+whose home is outside `/Users`. There the link goes, and that account's scheduled runs stop until
+it opens `Junco.app`: the next scheduled start fails, and after a restart the background item is
+not loaded.
 
 To remove the old copy, run this from a policy scoped to the Macs that had it, such as a static
 group of those that reported `old copy`, not to every Mac. It acts only where `Junco.app` is

@@ -67,11 +67,11 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   at the Mac. The first time an administrator
   who has had scheduled runs set up opens the app, or runs a `jamf-reports` command other than
   `verify`, help and `--version` from the new path,
-  the app can register the background item again and then removes the link.
+  the app can register the background item again and then removes the link, unless another
+  account on the Mac has used the app.
   This waits for a later launch while a run is under way, while the background item is switched
   off in Login Items, or when the registration fails. On a Mac with several accounts,
-  open the app once in each account after the upgrade, or that account's scheduled runs stop
-  when the link goes.
+  open the app once in each account after the upgrade; then an administrator may remove the link.
 - **Permissions.** Workspace folders become readable only by you. So does the default
   `Jamf-Reports` folder. A folder you chose yourself keeps its permissions. A workspace that
   links into shared storage is left alone. Another account, or a job that reads a workspace
@@ -119,10 +119,10 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
    unless tabs had failed. Change a rule that matches on Success. (A run that stood down for
    another Mac reads Partial in Run History, and its card can still say Success.)
 6. A script or policy that names `/Applications/JamfReports.app` needs
-   `/Applications/Junco.app`. The link at the old name does not last: opening Junco removes it
-   once scheduled runs have been set up in that account. It stays on a Mac where another account
-   has used the app, or where the app cannot tell, until an administrator removes it, which is
-   safe once everyone on that Mac has opened Junco.
+   `/Applications/Junco.app`. The link at the old name does not last: it goes when an
+   administrator who has had scheduled runs set up opens Junco. It stays on a Mac where another
+   account has used the app, or where the app cannot tell, until an administrator removes it,
+   which is safe once everyone on that Mac has opened Junco.
 
 ### The app no longer runs as root
 
