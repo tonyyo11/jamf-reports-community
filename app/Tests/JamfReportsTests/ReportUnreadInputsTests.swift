@@ -132,6 +132,7 @@ final class ReportUnreadInputsTests: XCTestCase {
         let page = try await html()
         for figure in summaryFigures { XCTAssertTrue(page.contains(figure), figure) }
         XCTAssertFalse(page.contains("daily-summaries data"))
+        XCTAssertTrue(page.contains("latest \(day(0))"), "the Trends heading's control")
     }
 
     func testAnUnreadableNewestSummaryStatesNoOlderDaysFigures() async throws {
@@ -141,6 +142,8 @@ final class ReportUnreadInputsTests: XCTestCase {
         assertNamed("daily-summaries", in: page)
         assertStatesNoSummaryFigure(page)
         XCTAssertTrue(page.contains("the newest daily summary could not be read"))
+        XCTAssertFalse(page.contains("latest \(day(2))"), "an older day is not the latest")
+        XCTAssertTrue(page.contains("newest that could be read \(day(2))"))
         XCTAssertFalse(page.contains("a collect writes one"))
     }
 
