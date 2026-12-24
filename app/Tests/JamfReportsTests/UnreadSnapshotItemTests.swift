@@ -605,6 +605,28 @@ final class UnreadSnapshotItemTests: XCTestCase {
         XCTAssertEqual(storedKinds(), ["groups"])
     }
 
+    func testStoredNamesThatAreNotKindNamesGoEvenWhenNothingElseChanges() async throws {
+        try plantItem(
+            "Not read, so left out of reports: computers.",
+            kinds: ["see https://example.test", "groups"])
+        await runReading([])
+        XCTAssertEqual(storedKinds(), ["groups"])
+    }
+
+    /// What the app itself names a refused file with stays listed: a hand-named file's name can
+    /// hold a space, and a long one is cut.
+    func testANameTheAppItselfStoresStaysListed() async throws {
+        let cut = String(repeating: "k", count: 59) + "…"
+        await AttentionLog.recording(profile: profile) {
+            for kind in ["ea results", cut] {
+                BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
+            }
+            ReportEngine.reportSizeRefusals(artifact: "tabs") { _ in }
+        }
+        await runReading([])
+        XCTAssertEqual(storedKinds(), ["ea results", cut])
+    }
+
     func testStoredNamesAreCapped() async throws {
         let many = (1...150).map { String(format: "kind-%03d", $0) }
         try plantItem("Not read, so left out of reports: kind-001.", kinds: many)

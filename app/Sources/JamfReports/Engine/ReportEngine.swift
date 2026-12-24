@@ -3567,7 +3567,7 @@ struct ReportEngine: Sendable {
         let all = Set(own).union(kept).sorted()
         if all.isEmpty {
             if open != nil { AttentionLog.clear(code) }
-        } else if !own.isEmpty || kept != listed {
+        } else if !own.isEmpty || kept != (open?.kinds ?? listed) {
             AttentionLog.raise(code, lead + all.joined(separator: ", ") + tail, kinds: all)
         }
     }
@@ -3586,12 +3586,12 @@ struct ReportEngine: Sendable {
         return kindNames(names.map { $0.trimmingCharacters(in: .whitespaces) })
     }
 
-    /// What reads as a kind name, at most 100 of them: they are listed again in a message and
-    /// kept in the status file.
+    /// What this app could have named a refused file with, at most 100 of them: a file or folder
+    /// name as `displayText` leaves it. An address or a path a status file carries is not one.
     private static func kindNames(_ names: [String]) -> [String] {
         Array(names.lazy.filter { name in
-            !name.isEmpty && name.count <= 64
-                && name.allSatisfy { $0.isLetter || $0.isNumber || "-_".contains($0) }
+            !name.isEmpty && !name.contains("/") && !name.contains(":")
+                && ConfigSchema.displayText(name) == name
         }.prefix(100))
     }
 
