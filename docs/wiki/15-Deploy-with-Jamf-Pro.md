@@ -243,16 +243,18 @@ opening it moves only that account's background item. So it keeps the link where
 has used the app (its home holds a `Jamf-Reports` folder), where a home folder cannot be looked
 into, or where a configuration profile sets the workspace folder and there is a second account. An
 account left over from someone who has gone counts too. Once everyone on that Mac has opened
-`Junco.app`, an administrator may remove the link:
+`Junco.app`, with its background item on in Login Items, an administrator may remove the link:
 
 ```zsh
-[[ -L /Applications/JamfReports.app ]] && rm /Applications/JamfReports.app
+app=/Applications/JamfReports.app
+if [[ -L $app && $(/usr/bin/readlink $app) == Junco.app ]]; then /bin/rm $app; fi
 ```
 
-The app cannot tell about an account that keeps its workspaces in a folder of its own choosing, or
-whose home is outside `/Users`. There the link goes, and that account's scheduled runs stop until
-it opens `Junco.app`: the next scheduled start fails, and after a restart the background item is
-not loaded.
+The app does not see an account that keeps its workspaces in a folder of its own choosing (from
+Settings, `JRC_WORKSPACES_ROOT` or a configuration profile scoped to that user alone), that has
+moved or deleted its `Jamf-Reports` folder, or whose home is outside `/Users`. There the link goes,
+and that account's scheduled runs stop until it opens `Junco.app`: the next scheduled start fails,
+and after a restart the background item is not loaded.
 
 To remove the old copy, run this from a policy scoped to the Macs that had it, such as a static
 group of those that reported `old copy`, not to every Mac. It acts only where `Junco.app` is

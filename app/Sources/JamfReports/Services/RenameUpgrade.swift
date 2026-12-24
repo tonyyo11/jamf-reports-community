@@ -98,7 +98,7 @@ enum RenameUpgrade {
         // Read again: the registration above can take as long as the Login Items limit.
         if linkIsOurs, (try? FileManager.default.destinationOfSymbolicLink(atPath: old)) == link {
             if otherAccountsMayUseTheApp(homes: homes) {
-                AppLogger.schedule.notice("the link at the old app name stays for other accounts")
+                AppLogger.schedule.notice("old-name link kept: another account may use the app")
             } else if unlink(old) != 0 {
                 // A standard account: the link stays and scheduled runs go on through it.
                 let code = errno
@@ -123,7 +123,7 @@ enum RenameUpgrade {
         let own = identity(ownHome)
         let folder = WorkspaceRootStore.defaultRoot.lastPathComponent
         return names.contains { name in
-            guard !name.hasPrefix("."), name != "Shared", name != "Guest" else { return false }
+            guard name != "Shared", name != "Guest" else { return false }
             let home = homes.appendingPathComponent(name)
             var entry = stat()
             // Followed: a home may be a link to another volume, which may not be mounted.

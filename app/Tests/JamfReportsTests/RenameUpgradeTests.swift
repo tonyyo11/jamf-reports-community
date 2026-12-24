@@ -105,11 +105,15 @@ final class RenameUpgradeTests: XCTestCase {
             try manager.createSymbolicLink(
                 atPath: homes.appendingPathComponent(name).path, withDestinationPath: target)
         }
-        for name in ["me", "Shared", "Guest", ".hidden"] { try makeHome(name, usedTheApp: true) }
+        for name in ["me", "Shared", "Guest"] { try makeHome(name, usedTheApp: true) }
         try link("alias", to: "me")
         try Data().write(to: homes.appendingPathComponent("notes"))
         XCTAssertFalse(answer(), "this account by either name, the shared folders and a file")
         XCTAssertFalse(answer(managed: true), "no other account")
+        // A home with a dot name is an account too: a hidden administrator.
+        try makeHome(".admin", usedTheApp: true)
+        XCTAssertTrue(answer())
+        try manager.removeItem(at: homes.appendingPathComponent(".admin"))
 
         try makeHome("unused", usedTheApp: false)
         XCTAssertFalse(answer(), "an account that never used the app")
@@ -775,6 +779,7 @@ final class RenameUpgradeTests: XCTestCase {
             "afterRemoval: @MainActor () async -> Bool = { await registerFromRunningBundle() }",
             "moveTickerRecord(running: running, launchedFrom: launchedFrom)",
             "oldApp: URL = oldApp, homes: URL = homesFolder,",
+            "rootIsManaged: Bool = ManagedPreference.isForced(WorkspaceRootStore.defaultsKey)",
             "LoginItemsCall.run { registerAfterRemoval(running: running) } ?? false",
             "guard !startedFromOldName(executable: executable) else {",
             "executable: URL? = Bundle.main.executableURL, "

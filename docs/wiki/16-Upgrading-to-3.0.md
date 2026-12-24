@@ -67,11 +67,13 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   at the Mac. The first time an administrator
   who has had scheduled runs set up opens the app, or runs a `jamf-reports` command other than
   `verify`, help and `--version` from the new path,
-  the app can register the background item again and then removes the link, unless another
-  account on the Mac has used the app.
+  the app can register the background item again and then removes the link, unless it sees
+  that another account on the Mac has used the app.
   This waits for a later launch while a run is under way, while the background item is switched
   off in Login Items, or when the registration fails. On a Mac with several accounts,
   open the app once in each account after the upgrade; then an administrator may remove the link.
+  An account with a workspace folder of its own, or a home outside `/Users`, is not seen, and its
+  scheduled runs stop when the link goes until it opens the app.
 - **Permissions.** Workspace folders become readable only by you. So does the default
   `Jamf-Reports` folder. A folder you chose yourself keeps its permissions. A workspace that
   links into shared storage is left alone. Another account, or a job that reads a workspace
@@ -89,7 +91,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   workspaces folder, unless that folder is on shared storage. After the background item
   has run a schedule from before 2.8 to the end, it removes the old file, so that the schedule
   does not run twice. A file that runs at other times than the app's schedule is kept, as are a
-  few others; Config Doctor names each and says why.
+  few others; Config Doctor names each and says why. Once the link at the old app name is
+  removed, an old file that names the old app cannot start, so a schedule the app says it will
+  not run does not run from that file.
 - **Stale device history.** Upgrading does not move the stale counts of past days. After the
   first collect, the app writes the stale rule into older daily summaries, so a later change
   of the rule can recount them. See [What to expect](#what-to-expect).
@@ -120,9 +124,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
    another Mac reads Partial in Run History, and its card can still say Success.)
 6. A script or policy that names `/Applications/JamfReports.app` needs
    `/Applications/Junco.app`. The link at the old name does not last: it goes when an
-   administrator who has had scheduled runs set up opens Junco. It stays on a Mac where another
-   account has used the app, or where the app cannot tell, until an administrator removes it,
-   which is safe once everyone on that Mac has opened Junco.
+   administrator who has had scheduled runs set up opens Junco. It stays on a Mac where the app
+   sees that another account has used it, or cannot look into a home folder, until an
+   administrator removes it, which is safe once everyone on that Mac has opened Junco.
 
 ### The app no longer runs as root
 
