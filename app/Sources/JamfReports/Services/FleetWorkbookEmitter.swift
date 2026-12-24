@@ -35,8 +35,12 @@ enum FleetWorkbookEmitter {
         let dir = try outputDir ?? FleetReportEmitter.consolidatedDir()
         let url = dir.appendingPathComponent(
             "fleet-\(ExportNaming.sanitize(group.name))-\(timestamp).xlsx")
+        let unread = FleetReportEmitter.unreadDayNotes(
+            byProfile.filter { !protectOnly.contains($0.profile) })
         try workbook(
-            for: model, notes: FleetReportEmitter.siteScopeNotes(profiles: group.workspaces)
+            for: model,
+            notes: FleetReportEmitter.siteScopeNotes(profiles: group.workspaces)
+                + unread.map { "Note: " + $0 }
         ).write(to: url)
         return url
     }

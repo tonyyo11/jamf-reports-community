@@ -1,0 +1,94 @@
+import XCTest
+import ZIPFoundation
+@testable import JamfReports
+
+/// A workspace whose newest daily summary cannot be read gives the fleet report an older day, or
+/// none, so both files say so.
+final class FleetUnreadDayNoteTests: XCTestCase {
+
+    private let group = ReportGroup(name: "Prod Fleet", workspaces: ["alpha", "beta"])
+
+    private func makeRoot() throws -> URL {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-fleet-unread-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let before = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            if let before { setenv("JRC_TEST_WORKSPACES_ROOT", before, 1) } else {
+                unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            }
+            try? FileManager.default.removeItem(at: root)
+        }
+        return root
+    }
+
+    /// Writes `summary_<date>.json`; `body` nil writes a readable day.
+    private func summary(
+        _ date: String, profile: String, root: URL, body: String? = nil
+    ) throws {
+        let dir = root.appendingPathComponent("\(profile)/snapshots/summaries", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let day = DailySummary(
+            date: date, totalDevices: 10, fileVaultPct: 90, compliancePct: nil, staleCount: nil,
+            osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil, source: "jamf-cli")
+        let data = try body.map { Data($0.utf8) } ?? JSONEncoder().encode(day)
+        try data.write(to: dir.appendingPathComponent("summary_\(date).json"))
+    }
+
+    private func csv(_ root: URL) throws -> String {
+        let url = try XCTUnwrap(FleetReportEmitter.emit(
+            group: group, lookbackDays: 7, timestamp: "t",
+            outputDir: root.appendingPathComponent("out", isDirectory: true)))
+        return try String(contentsOf: url, encoding: .utf8)
+    }
+
+    private func workbookText(_ root: URL) throws -> String {
+        let url = try XCTUnwrap(FleetWorkbookEmitter.emit(
+            group: group, lookbackDays: 7, timestamp: "t",
+            outputDir: root.appendingPathComponent("out", isDirectory: true)))
+        let archive = try Archive(url: url, accessMode: .read)
+        var text = ""
+        for entry in archive where entry.path.hasSuffix(".xml") {
+            _ = try archive.extract(entry) { text += String(decoding: $0, as: UTF8.self) }
+        }
+        return text
+    }
+
+    func testBothFleetFilesSayWhichDayAnUnreadableNewestSummaryLeft() throws {
+        let root = try makeRoot()
+        try summary("2026-12-20", profile: "alpha", root: root)
+        try summary("2026-12-21", profile: "alpha", root: root, body: "{")
+        try summary("2026-12-21", profile: "beta", root: root)
+
+        let note = "alpha: the newest daily summary could not be read, "
+            + "so its figures are from 2026-12-20"
+        let text = try csv(root)
+        XCTAssertTrue(text.contains("Note: " + note), text)
+        XCTAssertFalse(text.contains("beta:"), text)
+        XCTAssertTrue(try workbookText(root).contains("Note: " + note))
+    }
+
+    func testAWorkspaceWithNoReadableSummaryIsNamedAsLeftOut() throws {
+        let root = try makeRoot()
+        try summary("2026-12-21", profile: "alpha", root: root, body: "{")
+        try summary("2026-12-21", profile: "beta", root: root)
+
+        let note = "Note: alpha: no daily summary could be read, so it is left out"
+        let text = try csv(root)
+        XCTAssertTrue(text.contains(note), text)
+        XCTAssertTrue(try workbookText(root).contains(note))
+    }
+
+    /// A day dated too far ahead is left out on purpose, and a workspace never collected has no
+    /// file: neither is a day that could not be read.
+    func testNoNoteWhenEveryEligibleNewestDayWasRead() throws {
+        let root = try makeRoot()
+        try summary("2026-12-21", profile: "alpha", root: root)
+        try summary("2099-01-01", profile: "alpha", root: root)
+
+        let text = try csv(root)
+        XCTAssertFalse(text.contains("daily summary"), text)
+        XCTAssertFalse(try workbookText(root).contains("daily summary"))
+    }
+}

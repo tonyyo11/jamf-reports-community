@@ -1132,6 +1132,17 @@ struct SummaryJSONParser {
         parseDirectoryNoting(dir, now: now, inside: root).days
     }
 
+    /// The newest day's file in a summaries folder listing, which holds it whether or not it can
+    /// be read: the names sort by day, and one dated past tomorrow is left out on purpose.
+    static func newestSummaryFile(in files: [URL], now: Date) -> URL? {
+        let limit = dateFormatter.string(
+            from: now.addingTimeInterval(CloudStorage.futureStampLimit))
+        return files.filter {
+            CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent)
+                && $0.lastPathComponent <= "summary_\(limit).json"
+        }.max { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
     /// `parseDirectory`, plus the newest date among the days it left out for being dated past the
     /// limit (nil when none was), so a consumer that writes a run log can say it left a day out.
     static func parseDirectoryNoting(
