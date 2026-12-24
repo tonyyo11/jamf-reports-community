@@ -100,7 +100,7 @@ final class AttentionLog: Sendable {
         case .raised(let text): return (text, kinds)
         case .cleared: return nil
         case nil:
-            return openItems(profile: log.profile).first { $0.code == code }
+            return openItems(profile: log.profile, code: code).first
                 .map { ($0.message, $0.kinds) }
         }
     }
@@ -162,53 +162,97 @@ final class AttentionLog: Sendable {
         guard let target = record?.statusURL ?? (usesAppRecord
             ? folder.appendingPathComponent("\(WorkspaceStore.appCollectRunLabel)_status.json")
             : nil) else { return }
-        let newest = Self.newestRecord(inFolder: folder)
+        let records = Self.records(inFolder: folder)
+        let newest = Self.newest(of: records)
         let merged = AttentionItem.merging(
-            newest?.items ?? [], changes, kinds: kinds, profile: profile,
-            runLog: record?.runLog, now: now)
+            Self.kept(newest?.items ?? [], of: profile, now: now), changes, kinds: kinds,
+            profile: profile, runLog: record?.runLog, now: now)
         // Stamped after the set it merged, so a peer whose clock runs ahead cannot make this
         // commit read as older and lose it.
-        let at = max(now.timeIntervalSince1970, (newest?.at ?? 0) + 0.001)
-        Self.write(merged, at: at, into: target)
+        guard Self.write(
+            merged, at: max(now.timeIntervalSince1970, Self.after(newest?.at)), into: target),
+              let merges = newest?.at, Self.isAhead(merges, now: now) else { return }
+        // A set stamped by a clock that is wrong is in this one now. Left there, it would be the
+        // newest again once its day had come, over all that was raised and cleared since. Its
+        // file gets the merged set too, so whichever a sync brings first holds all of it.
+        let left = records.map(\.at).filter { !Self.isAhead($0, now: now) }.max()
+        let real = max(now.timeIntervalSince1970, Self.after(left))
+        // The newest last: until then it stands before the older ones ahead.
+        let ahead = records.filter { Self.isAhead($0.at, now: now) && $0.url != target }
+            .sorted { $0.at < $1.at }
+        guard ahead.allSatisfy({ Self.write(merged, at: real, into: $0.url, over: $0.at) })
+        else { return }
+        Self.write(merged, at: Self.after(real), into: target)
+    }
+
+    /// The next stamp after `at`; a millisecond is lost in a very large one.
+    private static func after(_ at: Double?) -> Double {
+        at.map { max($0 + 0.001, $0.nextUp) } ?? 0
+    }
+
+    private static func isAhead(_ at: Double, now: Date) -> Bool {
+        BackupMaintenance.isDatedAhead(Date(timeIntervalSince1970: at), now: now)
     }
 
     // MARK: - Reading
 
-    /// `profile`'s open items, as the status file that recorded attention last holds them.
-    static func openItems(profile: String) -> [AttentionItem] {
+    /// `profile`'s open items, as the status file that recorded attention last holds them; only
+    /// those of `code` when one is given.
+    static func openItems(profile: String, code: AttentionCode? = nil) -> [AttentionItem] {
         guard let workspace = ProfileService.workspaceURL(for: profile),
               let folder = existingAutomationFolder(in: workspace) else { return [] }
-        return openItems(inFolder: folder).filter { $0.profile == profile }
+        let items = newest(of: records(inFolder: folder))?.items ?? []
+        let now = Date()
+        // Picked first: cleaning one message reads several files.
+        return onePerCode(items.filter { $0.profile == profile && code ?? $0.code == $0.code })
+            .map { item in
+                var clean = item
+                clean.message = AttentionItem.cleaned(item.message, profile: profile)
+                // The next commit stores it so, and it ages from then on.
+                clean.lastSeen = min(item.lastSeen, now)
+                return clean
+            }
     }
 
-    static func openItems(inFolder folder: URL) -> [AttentionItem] {
-        newestRecord(inFolder: folder)?.items ?? []
+    private struct StoredRecord {
+        let url: URL
+        let at: Double
+        let items: [AttentionItem]
     }
 
-    private static func newestRecord(
-        inFolder folder: URL
-    ) -> (at: Double, items: [AttentionItem])? {
+    private static func newest(of records: [StoredRecord]) -> StoredRecord? {
+        records.max { $0.at < $1.at }
+    }
+
+    private static func records(inFolder folder: URL) -> [StoredRecord] {
         let files = (try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
         return files.filter { $0.lastPathComponent.hasSuffix("_status.json") }
             .compactMap(stored(in:))
-            .max { $0.at < $1.at }
-            .map { ($0.at, cleaned($0.items)) }
     }
 
-    /// More than a workspace can have; cleaning one reads several files.
-    static let maxItems = 100
+    /// What a commit carries over from `items`: all of `profile`'s, and of others what a
+    /// workspace can have. The file may be another Mac's, so the length is held here too, and a
+    /// sighting still to come is one of now.
+    private static func kept(
+        _ items: [AttentionItem], of profile: String, now: Date
+    ) -> [AttentionItem] {
+        let own = onePerCode(items.filter { $0.profile == profile })
+        let others = onePerCode(items.filter { $0.profile != profile }).prefix(maxOtherItems)
+        return (own + others).map { item in
+            var item = item
+            item.message = String(item.message.prefix(AttentionItem.maxMessageLength))
+            item.lastSeen = min(item.lastSeen, now)
+            return item
+        }
+    }
 
-    /// `items` as a commit writes them, since the file is the workspace's and not only this Mac's:
-    /// one for each workspace and code, the message redacted and cut.
-    private static func cleaned(_ items: [AttentionItem]) -> [AttentionItem] {
+    static let maxOtherItems = 100
+
+    /// A commit writes one item for each workspace and code; of more, the first counts.
+    private static func onePerCode(_ items: [AttentionItem]) -> [AttentionItem] {
         var seen = Set<String>()
         return items.filter { seen.insert("\($0.code.rawValue)|\($0.profile)").inserted }
-            .prefix(maxItems).map { item in
-                var clean = item
-                clean.message = AttentionItem.cleaned(item.message, profile: item.profile)
-                return clean
-            }
     }
 
     /// The `attention` keys of the status file at `url`, for a rewrite to carry over.
@@ -240,29 +284,27 @@ final class AttentionLog: Sendable {
         init(from decoder: any Decoder) throws { item = try? AttentionItem(from: decoder) }
     }
 
-    private static func stored(in url: URL) -> (at: Double, items: [AttentionItem])? {
+    private static func stored(in url: URL) -> StoredRecord? {
         guard let data = try? BoundedFile.read(
                   url, limit: BoundedFile.documentLimit, followSymlinks: false) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard let stored = try? decoder.decode(Stored.self, from: data),
               let at = stored.attentionAt, let items = stored.attention else { return nil }
-        // One from a clock that is wrong would stay the newest until its day had come.
-        guard !BackupMaintenance.isDatedAhead(Date(timeIntervalSince1970: at)) else {
-            AppLogger.schedule.warning("""
-                AttentionLog: \(url.lastPathComponent, privacy: .private) is dated more than a \
-                day ahead, so its items are not read
-                """)
-            return nil
-        }
         // One worked out at each refresh is never written here, whatever a file says.
-        return (at, items.compactMap { $0.item?.clampingCount() }
+        return StoredRecord(url: url, at: at, items: items
+            .compactMap { $0.item?.clampingCount() }
             .filter { !AttentionDismissals.workedOut.contains($0.code) })
     }
 
     // MARK: - Writing
 
-    private static func write(_ items: [AttentionItem], at: Double, into target: URL) {
+    /// Sets the attention keys of `target` and leaves the rest of that run's record as it is.
+    /// With `stamp`, only while the file still has it: false once another Mac has written it.
+    @discardableResult
+    private static func write(
+        _ items: [AttentionItem], at: Double, into target: URL, over stamp: Double? = nil
+    ) -> Bool {
         var payload: [String: Any] = [
             "label": String(target.lastPathComponent.dropLast("_status.json".count)),
         ]
@@ -271,19 +313,25 @@ final class AttentionLog: Sendable {
            let existing = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             payload = existing
         }
+        if let stamp, payload[attentionAtKey] as? Double != stamp { return false }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         do {
             payload[attentionKey] = try JSONSerialization.jsonObject(
                 with: encoder.encode(items))
             payload[attentionAtKey] = at
+            // Nobody could read it back, the run's own record with it.
+            guard try JSONSerialization.data(withJSONObject: payload).count
+                <= BoundedFile.documentLimit else { throw CocoaError(.fileReadTooLarge) }
             try ScheduledRunRecorder.replaceStatusFile(at: target, with: payload)
+            return true
         } catch {
             AppLogger.schedule.error(
                 """
                 AttentionLog: could not write \(target.lastPathComponent, privacy: .private): \
                 \(error.englishDescription, privacy: .private)
                 """)
+            return false
         }
     }
 
