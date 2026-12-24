@@ -218,7 +218,7 @@ final class SystemSentenceRedactionTests: XCTestCase {
         XCTAssertEqual(
             LogRedactor.redactedForSharing(
                 lines[1], profiles: [], otherNames: [coded], localWorkspaces: { [] }),
-            "[warn] [macOS error] (NSPOSIXErrorDomain 2)")
+            "[warn] [macOS error] (NSPOSIXErrorDomain 2)\nREDACTED_REST")
         for line in lines {
             assertHidden(["Cedar", "Ops"], in: line) {
                 LogRedactor.redactedForSharing(
@@ -284,7 +284,7 @@ final class SystemSentenceRedactionTests: XCTestCase {
                 "x: [macOS error] Fehler (NSCocoaErrorDomain 513); "
                     + #"output_dir "/opt/Larch (NSPOSIXErrorDomain 2) [macOS error] Share" "#
                     + "is not used"),
-            "[macOS error] (NSPOSIXErrorDomain 2)")
+            "[macOS error] (NSPOSIXErrorDomain 2)\nREDACTED_REST")
     }
 
     /// A name the sentence holds whole goes with it and costs the line none of its own words.
@@ -322,7 +322,7 @@ final class SystemSentenceRedactionTests: XCTestCase {
         try #"[{"computerName": "Ridge [macOS error] Mac"}]"#.write(
             to: data.appendingPathComponent("computers.json"), atomically: true, encoding: .utf8)
         let redactor = DiagnosticRedactor(redactDeviceNames: false)
-        redactor.seedFromWorkspace(data)
+        XCTAssertEqual(redactor.seedFromWorkspace(data), 1)
 
         let out = redactor.redactText(
             "[warn] Ridge [macOS error] Mac (NSCocoaErrorDomain 4)\n[info] next")
@@ -362,7 +362,18 @@ final class SystemSentenceRedactionTests: XCTestCase {
             LogRedactor.redactedForSharing(
                 lines, profiles: [], otherNames: ["Cedar\n[warn] Ridge"],
                 namesFirst: ["Ridge [macOS error] Mac"], localWorkspaces: { [] }),
-            "[info] first\n[info] [macOS error] (NSCocoaErrorDomain 4)")
+            "[info] first\n[warn] [macOS error] (NSCocoaErrorDomain 4)")
+    }
+
+    /// Each name that runs into the dropped lines moves the cut up, however many there are.
+    func testNamesRunningIntoEachOtherEndTheTextWhereTheFirstStarts() {
+        let lines = "[info] first\n[info] host Larch\nQuill Cedar\n"
+            + "[warn] Ridge [macOS error] Mac (NSCocoaErrorDomain 4)"
+        let out = LogRedactor.redactedForSharing(
+            lines, profiles: [], otherNames: ["Larch\nQuill", "Cedar\n[warn] Ridge"],
+            namesFirst: ["Ridge [macOS error] Mac"], localWorkspaces: { [] })
+        XCTAssertFalse(out.contains("Larch"), out)
+        XCTAssertTrue(out.hasPrefix("[info] first\n"), out)
     }
 
     /// A second write failure on a line does not end the text.
@@ -394,6 +405,110 @@ final class SystemSentenceRedactionTests: XCTestCase {
                 $0, profiles: [], namesFirst: ["is not used: [macOS error]"],
                 localWorkspaces: { [] })
         }
+    }
+
+    /// A secret whose closing quote would be dropped goes with the text that holds it.
+    func testAValueRunningIntoACutShortLineIsNotLeftBehind() {
+        let lines = "[info] first\n\"access_token\": \"\nqzmvbxkplrtwyhgfdsnacjeu\n"
+            + "[warn] Ridge [macOS error] Mac (NSCocoaErrorDomain 4)\n\""
+        let out = LogRedactor.redactedForSharing(
+            lines, profiles: [], namesFirst: ["Ridge [macOS error] Mac"], localWorkspaces: { [] })
+        XCTAssertFalse(out.contains("qzmvbxkplrtwyhgfdsnacjeu"), out)
+        XCTAssertTrue(out.hasPrefix("[info] first\n"), out)
+        XCTAssertTrue(out.hasSuffix("\nREDACTED_REST"), out)
+    }
+
+    /// Punctuation after a sentence's codes is nothing left of a folder's name.
+    func testASyncedFolderClosedBeforeTheCodesKeepsTheFollowingLines() {
+        let folder = "in the folder “OneDrive-Larch”"
+        let out = shared(
+            "[warn] “a.html” could not be written \(folder): [macOS error] You can’t save the "
+                + "file \(folder). (NSCocoaErrorDomain 513); “b.html” could not be written "
+                + "\(folder): the system gave no reason\n[info] next")
+        XCTAssertFalse(out.contains("Larch"), out)
+        XCTAssertTrue(out.hasSuffix("\n[info] next"), out)
+    }
+
+    /// The warnings whose folder runs to the end of their line, after a sentence took the words
+    /// that open them.
+    func testAFolderNamedAfterASentenceOnItsLineIsHiddenWhole() {
+        let sentence = "[warn] x: [macOS error] Fehler. (NSCocoaErrorDomain 513); "
+        for opener in [
+            "Could not create archive dir ", "Disallowed absolute path: ",
+            "World-readable folder: ", "into a sensitive path: ",
+        ] {
+            let line = sentence + opener + "/opt/Larch (NSPOSIXErrorDomain 2) Share"
+            assertHidden(["Larch", "Share"], in: line) { shared($0) }
+        }
+        // One whose own sentence follows its folder costs no other line.
+        let honest = shared(
+            "[warn] Could not create archive dir /opt/Larch: [macOS error] full "
+                + "(NSCocoaErrorDomain 640)\n[info] next")
+        XCTAssertTrue(honest.hasSuffix("\n[info] next"), honest)
+    }
+
+    /// A log of many cut lines that each name a synced folder is read once.
+    func testManyCutLinesNamingASyncedFolderAreReadOnce() {
+        let line = "[warn] x /Users/a/Library/CloudStorage/OneDrive-Larch/r.xlsx: [macOS error] "
+            + "The file couldn’t be opened. (NSCocoaErrorDomain 260)\n"
+        assertReadOnce("", line, count: 20_000, within: .seconds(6)) {
+            _ = DiagnosticRedactor().cutSystemSentences($0)
+        }
+    }
+
+    /// The error's own codes after the cut are not more of a synced folder's name.
+    func testAFileProviderCodeAfterASyncedFolderKeepsTheFollowingLines() {
+        let out = shared(
+            "[warn] r: [macOS error] The file “r.xlsx” couldn’t be saved in the folder "
+                + "“OneDrive - Larch”. (NSCocoaErrorDomain 512) "
+                + "(NSFileProviderErrorDomain -1005)\n[info] next")
+        XCTAssertFalse(out.contains("Larch"), out)
+        XCTAssertTrue(out.hasSuffix("(NSFileProviderErrorDomain -1005)\n[info] next"), out)
+    }
+
+    /// Every line break crossed by a secret: the walk up to where the text ends is one pass.
+    func testSecretsCrossingEveryLineBreakAreReadOnce() {
+        let tail = "abcdefghij Ridge [macOS error] Mac (NSCocoaErrorDomain 4)"
+        assertReadOnce("", "abcdefghij client_secret:\n", count: 20_000, within: .seconds(6)) {
+            _ = DiagnosticRedactor().cutSystemSentences(
+                $0 + tail, names: ["Ridge [macOS error] Mac"])
+        }
+    }
+
+    /// A long log with a sentence on every line is rewritten once, not once for each cut.
+    func testManySentencesAreCutInOnePass() {
+        let line = "[warn] x: [macOS error] y (NSCocoaErrorDomain 4)\n"
+        assertReadOnce("", line, count: 160_000, within: .seconds(6)) {
+            _ = DiagnosticRedactor().cutSystemSentences($0)
+        }
+    }
+
+    /// A host or an ID from a settings file is a name too.
+    func testASeededHostOrIDIsHiddenWholeInSharedText() {
+        let value = "Larch [macOS error] Share.example.org"
+        let line = "[warn] tsa \(value): no reply"
+        assertHidden(["Larch", "Share"], in: line) {
+            LogRedactor.redactedForSharing(
+                $0, profiles: [], otherHosts: [value], localWorkspaces: { [] })
+        }
+        assertHidden(["Larch", "Share"], in: line) {
+            LogRedactor.redactedForSharing(
+                $0, profiles: [], extraScopeIDs: [value], localWorkspaces: { [] })
+        }
+    }
+
+    /// Host names left readable end no text.
+    func testAHostNameLeftReadableEndsNoText() {
+        let value = "Larch [macOS error] Share.example.org"
+        func shared(hidingHosts: Bool) -> String {
+            let redactor = DiagnosticRedactor(redactHostnames: hidingHosts)
+            redactor.seedServerHosts([value])
+            return redactor.redactText(
+                "[warn] tsa \(value) (NSCocoaErrorDomain 4)\n[info] next")
+        }
+
+        XCTAssertTrue(shared(hidingHosts: false).hasSuffix("\n[info] next"))
+        XCTAssertTrue(shared(hidingHosts: true).hasSuffix("\nREDACTED_REST"))
     }
 
     /// The marker is found by its characters' codes, so a mark joined to its bracket is no cover.
