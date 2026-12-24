@@ -233,4 +233,23 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
             XCTAssertEqual(cause.isTimeout, want.timedOut, line)
         }
     }
+
+    /// Why a collect keeps its timeout as the cause: two in a row hold the kind. The list that
+    /// gave up still does; the token exchange with no answer never did.
+    func testTwoUnansweredRunsHoldOnlyTheListThatGaveUp() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-hold-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        for (line, held) in zip(Self.unanswered, [true, false]) {
+            let store = StateFileStore(directory: folder.appendingPathComponent("\(held)"))
+            let cause = FailureCause.classify(
+                exitCode: 1, stdout: try envelope(line),
+                stderrSignals: ConnectionSignals().reading(line))
+            for _ in 1...2 {
+                store.record(.failed(exitCode: 1), report: "scripts", at: Date(), cause: cause)
+            }
+            XCTAssertEqual(store.failures(report: "scripts")?.count, 2, line)
+            XCTAssertEqual(store.timeoutHoldUntil(report: "scripts") != nil, held, line)
+        }
+    }
 }
