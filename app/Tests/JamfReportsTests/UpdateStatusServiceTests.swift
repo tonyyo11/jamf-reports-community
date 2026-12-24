@@ -609,6 +609,20 @@ final class UpdateStatusServiceTests: XCTestCase {
 
         XCTAssertEqual(UpdatesView.totalPlansText(silent), "—", "unreported: a dash, not 0")
         XCTAssertEqual(UpdatesView.totalPlansText(none), "0", "reported as 0: a true 0")
+        XCTAssertEqual(UpdatesView.totalStatusesText(none), "0")
+
+        // The scan is an older file than a summary of none: 0 above the failures it lists
+        // would contradict them.
+        let listed = try load(#"[{"total": 0, "plan_total": 0, "status_summary": [],"#
+            + #" "error_devices": [{"name": "Mac-1", "serial": "S1", "device_type": "COMPUTER","#
+            + #" "os_version": "26.0", "username": "", "status": "ERROR", "product_key": "k","#
+            + #" "updated": ""}], "failed_plans": [{"name": "Mac-1", "serial": "S1","#
+            + #" "device_type": "COMPUTER", "os_version": "26.0", "username": "","#
+            + #" "state": "PlanFailed", "action": "a", "version": "26.1", "error": "e","#
+            + #" "last_event": ""}]}]"#)
+        XCTAssertFalse(listed.failedPlans.isEmpty || listed.errorDevices.isEmpty)
+        XCTAssertEqual(UpdatesView.totalPlansText(listed), "—")
+        XCTAssertEqual(UpdatesView.totalStatusesText(listed), "—")
 
         // The body each file gets: silent about plans is data with dashes, a reported 0 with
         // no statuses is "collected nothing", and no file at all is "never collected".

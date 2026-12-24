@@ -240,7 +240,7 @@ struct UpdatesView: View {
         return EqualHeightTileGrid(minTileWidth: 220) {
             StatTile(
                 label: L("Update Statuses"),
-                value: "\(snapshot.total)",
+                value: Self.totalStatusesText(snapshot),
                 sub: L("One per device and update"),
                 fillsHeight: true
             )
@@ -609,9 +609,16 @@ struct UpdatesView: View {
     }
 
     /// The Total Plans tile's figure: a dash when the file did not report a plan total, where 0
-    /// would claim there are no plans.
+    /// would claim there are no plans. So too for a total below the plans the scan listed: the
+    /// two came from different files.
     nonisolated static func totalPlansText(_ snapshot: UpdateStatusService.Snapshot) -> String {
-        snapshot.planTotalReported ? "\(snapshot.planTotal)" : "—"
+        snapshot.planTotalReported && snapshot.planTotal >= snapshot.failedPlans.count
+            ? "\(snapshot.planTotal)" : "—"
+    }
+
+    /// The Update Statuses tile's figure, a dash for the same reason.
+    nonisolated static func totalStatusesText(_ snapshot: UpdateStatusService.Snapshot) -> String {
+        snapshot.total >= snapshot.errorDevices.count ? "\(snapshot.total)" : "—"
     }
 
     /// The pill for a plan state, read the way the donut and the tiles read it.
