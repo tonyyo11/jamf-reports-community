@@ -31,7 +31,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   a test run on macOS 26, for an administrator account too): an administrator removes
   `/Applications/JamfReports.app`, for example with the management tool that installed it, and
   then you open `Junco.app` once: scheduled runs do not start again before you do (seen on
-  macOS 26). If you use `jamf-reports` in Terminal, install the
+  macOS 26), unless a link is left at the old name, as the script in
+  [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro)
+  does. If you use `jamf-reports` in Terminal, install the
   command-line tool again in **Settings** after the old copy is gone.
 - **Remove an older copy soon.** Runs from a 2.12 copy use the same workspace and can change
   what 3.0 shows. 2.12 does not know the settings 3.0 added, so its figures can include
