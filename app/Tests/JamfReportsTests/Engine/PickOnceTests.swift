@@ -114,6 +114,14 @@ final class PickOnceTests: XCTestCase {
         XCTAssertNil(try figures(maxCacheAgeHours: 48, day: "2026-08-21")?.expiries)
     }
 
+    /// The summary names the compliance file it counted, not the newest at a second listing.
+    func testTheStaleCountNamesTheComplianceFileItWasCountedFrom() throws {
+        let body = try functionBody(
+            "Engine/ReportEngine.swift", "private func buildSummaryFromCLI(")
+        XCTAssertFalse(body.contains("latestSnapshotURL("), body)
+        XCTAssertTrue(body.contains(#"snapshotNames["device-compliance"]"#), body)
+    }
+
     // MARK: - Screen loaders: no test can land a file inside one call, so the call shape is pinned
 
     /// The text of the function that starts with `signature`, up to its closing brace.
@@ -143,7 +151,7 @@ final class PickOnceTests: XCTestCase {
     func testTheDevicesListDatesMobileRowsFromTheMobileLoad() throws {
         let body = try functionBody(
             "Services/FleetDeviceStore.swift", "private nonisolated static func readJamfPro(")
-        XCTAssertFalse(body.contains("snapshotStamp("), body)
+        XCTAssertTrue(body.contains("mobile.inventoryDate"), body)
 
         let read = try put(
             #"[{"mobileDeviceId":"1","general":{"displayName":"iPad"}}]"#,
@@ -155,7 +163,7 @@ final class PickOnceTests: XCTestCase {
     func testTheDevicesListDatesSchoolDevicesFromTheSchoolLoad() throws {
         let body = try functionBody(
             "Services/FleetDeviceStore.swift", "private nonisolated static func readSchool(")
-        XCTAssertFalse(body.contains("snapshotStamp("), body)
+        XCTAssertTrue(body.contains("snapshot.devicesDate { facts.judgedAt"), body)
 
         let read = try put("[]", kind: SchoolFleetService.devicesKind, stamp: "20260101T000000")
         XCTAssertEqual(SchoolFleetService.load(dataDir: dataDir).devicesDate,
@@ -165,7 +173,7 @@ final class PickOnceTests: XCTestCase {
     func testTheSecurityCloudLayerIsDatedFromTheRiskListRead() throws {
         let body = try functionBody(
             "Services/FleetDeviceStore.swift", "nonisolated static func readFacts(")
-        XCTAssertFalse(body.contains("layerStamps(dataDir:"), body)
+        XCTAssertTrue(body.contains("facts.layerStamps[.securityCloud] = risk.date"), body)
 
         let read = try put("[]", kind: ReportEngine.securityRiskKind, stamp: "20260101T000000")
         XCTAssertEqual(SecurityRiskRow.readDated(dataDir: dataDir).date,

@@ -893,8 +893,8 @@ struct DeviceInventorySnapshot: Sendable {
     /// In memory for this load only. Every per-row Mac screen asks them which Macs are left out
     /// (`FleetScope.partition(_:keys:)`), so a count and the summary leave out the same Macs.
     var keys: UnmanagedKeys?
-    /// The date of each file this load read, by kind (`DeviceInventoryService.snapshotKinds`):
-    /// what a Mac is judged at. A kind that was not read, or whose file has no date, is absent.
+    /// What a Mac is judged at: the date of each file read, under `computers`,
+    /// `device-compliance` and `patch-device-failures`. A kind not read or undated is absent.
     var fileDates: [String: Date] = [:]
 
     static let empty = DeviceInventorySnapshot(
