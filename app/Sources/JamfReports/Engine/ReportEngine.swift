@@ -3549,11 +3549,15 @@ struct ReportEngine: Sendable {
     ) {
         let eaItem = code == .snapshotReadInPart
             ? nil : AttentionLog.openItem(.eaSnapshotUnreadable)?.message
+        // A status file can be another Mac's: that item hides only its own two kinds.
         let eaNamed = Set((eaItem ?? "").split(separator: " ").map(String.init))
+            .intersection(["ea-results", "computer-extension-attributes"])
         let own = now.filter { !eaNamed.contains($0) }
         let open = AttentionLog.openItem(code)
         // The stored names, when the item has them: the message can be cut short of one.
-        let listed = open.map { $0.kinds ?? namedKinds(in: $0.message, after: lead) } ?? []
+        let listed = open.map {
+            $0.kinds.map(kindNames) ?? namedKinds(in: $0.message, after: lead)
+        } ?? []
         let failed = AttentionLog.unusable(adding: own, for: code)
         let kept = listed.filter {
             !eaNamed.contains($0)
@@ -3579,9 +3583,16 @@ struct ReportEngine: Sendable {
         } else {
             names = Array(rest.split(separator: ",").dropLast())
         }
-        return names.map { $0.trimmingCharacters(in: .whitespaces) }.filter { name in
-            !name.isEmpty && name.allSatisfy { $0.isLetter || $0.isNumber || "-_".contains($0) }
-        }
+        return kindNames(names.map { $0.trimmingCharacters(in: .whitespaces) })
+    }
+
+    /// What reads as a kind name, at most 100 of them: they are listed again in a message and
+    /// kept in the status file.
+    private static func kindNames(_ names: [String]) -> [String] {
+        Array(names.lazy.filter { name in
+            !name.isEmpty && name.count <= 64
+                && name.allSatisfy { $0.isLetter || $0.isNumber || "-_".contains($0) }
+        }.prefix(100))
     }
 
     /// Fetches the SOFA feeds when the plan lists `sofa`, records the outcome in the state
