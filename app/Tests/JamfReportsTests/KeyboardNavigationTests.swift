@@ -279,6 +279,17 @@ final class KeyboardNavigationTests: XCTestCase {
         XCTAssertNil(hold.requested(settling: "po"), "a later visit is not held")
     }
 
+    /// Two workspaces can have the same products, and then nothing else settles on a switch.
+    func testSwitchingWorkspacesSettlesTheConfigDoctorHold() throws {
+        let content = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/App/ContentView.swift"),
+            encoding: .utf8)
+        let wired = #"onChange\(of: workspace\.profile\)[^}]*configDoctorHold\.requested\(settling:"#
+        XCTAssertNotNil(content.range(of: wired, options: .regularExpression))
+    }
+
     func testAfterVisibilityChangeSendsAHiddenPartWithNoSiblingToOverview() {
         let (visibility, composition) = products(.jamfSchool)
         XCTAssertEqual(Tab.afterVisibilityChange(
