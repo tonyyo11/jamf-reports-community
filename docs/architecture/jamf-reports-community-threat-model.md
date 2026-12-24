@@ -73,7 +73,7 @@ Operator-facing version of the controls below: [Security & Operational Considera
 | TB-11 | **(2.4.0)** App ↔ `/usr/local/bin` (CLI install) | `CLIInstaller` symlinks the in-bundle binary into a PATH dir on user request. No privilege escalation — writes only when the target dir is already user-writable, otherwise returns a `sudo` command for the user to run. Inspects the destination first: replaces a stale symlink, refuses to clobber a real file. |
 | TB-8 | Repo CI workflows ↔ release artifacts and maintainer credentials | `.github/workflows/{ci,release,issue-triage}.yml`. Every third-party action is pinned to a commit SHA. `release.yml` builds a source zip only; it holds no signing material. `issue-triage.yml` is the one workflow that feeds untrusted text (issue title and body from anyone) to a model; what bounds it is in T-27. |
 | TB-9 | **(NEW)** Build host ↔ external recipient | Notarized DMG and PKG installer downloaded by other-org Mac admins via GitHub Releases (the app has no Homebrew cask or tap; only jamf-cli is installed through Homebrew, see T-19). Integrity hint via GitHub-served SHA-256 only; no signed manifest of releases. See "External Distribution Annex" §11. |
-| TB-10 | **(NEW)** PKG installer pre/post-install scripts ↔ recipient root | Only relevant if the PKG runs scripts with root privileges (current default for `productbuild`-style packages). Privilege boundary; currently nothing in scope requires root install. Documented to avoid scope creep. |
+| TB-10 | **(NEW)** PKG installer pre/post-install scripts ↔ recipient root | Privilege boundary. The package runs one `preinstall` as root (T-17). A package script may run as root to install or repair the app's own files at fixed paths; the app itself never asks for elevation and installs no daemon. |
 | TB-12 | **(3.0)** App ↔ files outside the workspace that earlier builds wrote (`~/Library/LaunchAgents`, `~/Library/Logs/JamfReports`, `<root>/_archived-launchagents`) | `LegacyResidueCleanup` (R5, R6, R10), run by the tick and at GUI launch, never by the CLI. Opens folders with `O_DIRECTORY\|O_NOFOLLOW`, judges entries with `fstatat(AT_SYMLINK_NOFOLLOW)` and checks device and inode again before it moves or removes one. Moves folders to the Trash, archives a plist before it removes it, and logs counts (a retire also names the label), never contents or paths. See T-39. |
 | TB-13 | **(3.0)** Present window ↔ a shared screen, projector or recording | `PresentSnapshot` holds aggregate figures only and is built from summaries passed through `forPresenting()`; every main window is replaced by a cover while Present is up. See T-42. |
 
@@ -154,7 +154,7 @@ When the app is shipped to external organizations via notarized DMG or PKG insta
 | GitHub issue text | `issue-triage.yml` | Written by anyone; reaches a model (T-27) |
 | GitHub Actions triggers | `.github/workflows/` | PRs from outside collaborators |
 | **(NEW)** DMG mount + drag-install | macOS Finder + Gatekeeper | Recipient-side; Gatekeeper enforces notarization |
-| **(NEW)** PKG installer execution | `/usr/sbin/installer` | Recipient-side; runs pre/post-install scripts; can request admin auth (we should NOT) |
+| **(NEW)** PKG installer execution | `/usr/sbin/installer` | Recipient-side; installs as an administrator and runs the one `preinstall` as root (T-17) |
 | jamf-cli Homebrew install (dependency, not the app) | `brew install Jamf-Concepts/tap/jamf-cli`, or the app's own updater (`JamfCLIInstaller`) | Recipient-side; the app has no cask or tap. Whatever installed jamf-cli, the app checks its signature before every launch (T-1, T-19) |
 | App update check | `AppUpdateCheck` → `api.github.com` | Reports a newer stable release; downloads and installs nothing (T-18, T-33) |
 
@@ -724,7 +724,7 @@ Material assumptions still in effect:
 - `automation/logs/` is treated as same-trust as the workspace. Verified by `WorkspacePermissionHardener` sweep; not by a permission-regression test. On a shared workspace it is peer-writable (T-12, T-37).
 - The app never downloads or installs its own updates; it only reports a newer release (`AppUpdateCheck`) and can update `jamf-cli`. If a self-update path is added, re-rank T-9 / T-16 / T-18.
 - Reports may be opened by recipients on Windows / non-macOS — relevant for T-4 (Excel-only formula evaluation).
-- The PKG installer requests no admin authorization for scripts (it has none; `require-scripts="false"`). If that changes, model TB-10 explicitly and add a new threat number for script-as-root abuse.
+- The PKG's only script is the `preinstall` modelled in T-17, and it stays within TB-10. If another script is added, or this one touches anything beyond the app's own files at fixed paths, re-rate T-17.
 
 Open questions (not verified at this refresh):
 - Whether branch protection on `main` requires CODEOWNERS review for the paths in §9 item 2 (a GitHub setting, not visible in the repository).
@@ -778,7 +778,7 @@ This annex models threats that arise because the app is shipped to other organiz
 
 Per user confirmation (2026-05-17), external distribution includes the two formats below; the Homebrew note is a code finding of 2026-11-15:
 - **Notarized DMG** delivered via GitHub Releases. Recipient drags `.app` to `/Applications` (no install scripts). Gatekeeper enforces notarization.
-- **PKG installer** delivered via GitHub Releases. Recipient runs `installer -pkg ... -target /` or double-clicks. `app/build-pkg.sh` adds no install scripts (T-17).
+- **PKG installer** delivered via GitHub Releases. Recipient runs `installer -pkg ... -target /` or double-clicks. `app/build-pkg.sh` adds one install script, a `preinstall` that renames a 2.x copy of the app (T-17).
 - There is no Homebrew cask or tap for the app. jamf-cli, a dependency, is installed through Homebrew or its own GitHub release (T-19).
 
 ### T-16. Notarization key / Developer ID certificate compromise
@@ -797,11 +797,11 @@ Per user confirmation (2026-05-17), external distribution includes the two forma
 ### T-17. PKG installer root-script abuse
 - **Goal:** Run attacker code as root on the recipient's Mac via a tampered PKG.
 - **Path:** A8 swaps the PKG in transit or A9 ships a malicious one. If the PKG runs pre/post-install scripts as root (default for `productbuild` when scripts directory is provided), those scripts execute with root privileges. A PKG is one of the distribution formats.
-- **Existing mitigations:** `app/build-pkg.sh` builds a component package that installs `Junco.app` to `/Applications` with one pre-install script (`pkgbuild --root --scripts app/scripts/pkg-scripts`; the distribution file sets `require-scripts="false"`). The script acts only on the boot volume, at fixed paths: it renames an installed `JamfReports.app` to the new name after checking that the copy is intact and signed by the same team, and leaves it in place otherwise; after a rename it leaves a link at the old name and re-points `/usr/local/bin/jamf-reports` when that link names the old copy (tested by `app/scripts/test-preinstall.zsh`). The build signs it with `productsign --timestamp`, and notarizes and staples it for a release build. Since 2.10.0 it passes `pkgbuild --component-plist`
+- **Existing mitigations:** `app/build-pkg.sh` builds a component package that installs `Junco.app` to `/Applications` with one pre-install script (`pkgbuild --root --scripts app/scripts/pkg-scripts`; the distribution file sets `require-scripts="false"`). The script is `app/scripts/pkg-scripts/preinstall` with `rename-lib.zsh`. It acts only on the boot volume and touches `/Applications/JamfReports.app`, `/Applications/Junco.app`, `/usr/local/bin/jamf-reports` and a holding folder it makes in `/private/var/root`. It renames the old app only when that is a folder and nothing is at the new name. It first moves the app into the holding folder, which only root can write, and there checks the signature (Apple's chain, the bundle identifier and the team ID, whose shape `build-pkg.sh` checks before writing it in); an app that fails goes back, unless something has taken the old name, and then it stays in the holding folder. It checks again after each move and moves through no link. After a rename it leaves a link at the old name and re-points the command-line link only when that names the old executable. It deletes nothing (it removes its holding folder only when empty) and always exits 0. `app/scripts/test-preinstall.zsh` runs its functions against a fake root in CI, with `codesign` replaced. The build signs it with `productsign --timestamp`, and notarizes and staples it for a release build. Since 2.10.0 it passes `pkgbuild --component-plist`
  with `BundleIsRelocatable` false and fails the build when the expanded `PackageInfo` lacks an empty `<relocate/>`, so the install always lands in `/Applications`; that plist adds no scripts. A design-time guard, not a runtime one: another script would change this.
-- **Likelihood:** Depends entirely on PKG design at build time.
+- **Likelihood:** Low. A tampered package needs the download replaced or the signing identity stolen (T-16), and would run as root whether or not the real one had a script. The real script reads nothing from the network and acts at fixed paths.
 - **Impact:** Critical (root code execution on recipient host).
-- **Priority: HIGH if the PKG runs scripts as root.** **LOW otherwise.**
+- **Priority: MEDIUM.** One root script, within the rule in TB-10. A second root script, or a wider one, is HIGH.
 - **Recommended mitigations (design-time):**
   - **Strongly prefer a drag-install DMG.** If a PKG is required, design it to install to `/Applications/Junco.app` with no script beyond the one that renames the 2.x bundle (component-only `pkgbuild` + `productbuild`).
   - If scripts are unavoidable: keep them to filesystem-only operations; never `curl | bash`, never write to `/Library/LaunchDaemons`, never request `setuid` binaries. Audit every line.
@@ -847,6 +847,7 @@ Per user confirmation (2026-05-17), external distribution includes the two forma
 - [x] §11 covers DMG and PKG paths per user request.
 - [x] §11 covers post-release supply-chain (notarization key, downgrade, and the Homebrew path, which at 531bafb8 exists for jamf-cli only; the app has no cask).
 - [x] 2026-11-15: T-17 reconciled with `build-pkg.sh` (component plist, no scripts); T-18 describes the update check that exists since 2.10.1 and that it does not prevent a downgrade.
-- [x] §11 explicitly notes T-17 is HIGH **conditional** on PKG design — design-time guidance provided to keep it LOW.
+- [x] §11 rates T-17 by what the package's scripts do (TB-10).
+- [x] 2026-12-24: TB-10, T-17 and §11 reconciled with the 3.0 `preinstall`.
 - [x] §11 explicitly distinguishes recipient-side capabilities (A7) from build-host capabilities (A9) so mitigations land on the right actor.
 - [x] All §11 threats reference the new trust boundaries (TB-9, TB-10) and new attacker capabilities (A7..A10).
