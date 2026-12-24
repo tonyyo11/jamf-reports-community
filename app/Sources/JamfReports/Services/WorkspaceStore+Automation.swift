@@ -589,6 +589,7 @@ extension WorkspaceStore {
     /// unregister would leave an item nothing removes later.
     private func alignTicker(_ mode: RegistrationMode) async {
         let registrar = tickerRegistrar
+        let moves = otherCopyMoves
         // register/unregister and the status read are blocking XPC calls into
         // the Login Items service — never on the main actor.
         let outcome = await Task.detached(priority: .utility) {
@@ -622,15 +623,17 @@ extension WorkspaceStore {
             let after = registrar.status
             // Nothing is owed for a removed copy once the item is made anew from this app:
             // `register()` alone does not move one already registered. With automation off,
-            // once no item is left registered, there is nothing to move.
+            // once the item reads as not registered, there is nothing to move; `.unavailable`
+            // is not that reading (outside its bundle the app does not ask).
             let settled = wants
                 ? before == .notRegistered && after == .enabled
-                : mode == .apply && (after == .notRegistered || after == .unavailable)
+                : mode == .apply && after == .notRegistered
             return (after, wants, wants || mode == .apply, settled)
         }.value
         tickerStatus = outcome.status
         if outcome.acted { appliedWantsTicker = outcome.wants }
-        if outcome.settled { copyAwaitingTickerMove = nil }
+        // A copy removed while this ran is newer than what it read.
+        if outcome.settled, moves == otherCopyMoves { copyAwaitingTickerMove = nil }
     }
 
     /// A pass that finds the item unregistered, wanted, and not acted on by any registration

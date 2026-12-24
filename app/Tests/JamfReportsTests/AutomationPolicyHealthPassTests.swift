@@ -195,6 +195,35 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertEqual(store.copyAwaitingTickerMove, removedCopy)
     }
 
+    /// A copy removed while a registration is under way is newer than what that registration
+    /// read, so its warning stays.
+    func testARegistrationUnderWayKeepsTheWaitForACopyRemovedAfterItBegan() async throws {
+        let gate = RegistrationGate()
+        let store = makeStore(registrar: SettlingRegistrar(gate: gate))
+        let applying = Task { @MainActor in await store.applyAutomationPolicy() }
+        try await waitUntil { gate.hasStarted }
+
+        store.otherCopyTrashed(removedCopy, registered: false)
+        gate.release()
+        await applying.value
+
+        XCTAssertEqual(store.copyAwaitingTickerMove, removedCopy)
+    }
+
+    /// An unreadable status is not "nothing left registered": an app outside its bundle does
+    /// not ask Login Items.
+    func testAnUnreadableStatusKeepsTheWaitForARemovedCopy() async throws {
+        for record in try ScheduleStore().read() {
+            _ = try ScheduleStore().remove(label: record.label)
+        }
+        let store = makeStore(registrar: UnbundledRegistrar())
+        store.otherCopyTrashed(removedCopy, registered: false)
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertEqual(store.copyAwaitingTickerMove, removedCopy)
+    }
+
     private var removedCopy: URL { URL(fileURLWithPath: "/Applications/JamfReports.app") }
 
     /// Left set, the next command-line run would take it for a move still to finish and
@@ -1271,6 +1300,14 @@ private final class FlippingRegistrar: TickerRegistrar, @unchecked Sendable {
     var registerCalls: Int { lock.withLock { registers } }
 
     func register() throws { lock.withLock { registers += 1 } }
+    func unregister() throws {}
+    func openLoginItems() {}
+}
+
+/// What the real registrar answers outside a bundle.
+private struct UnbundledRegistrar: TickerRegistrar {
+    var status: TickerStatus { .unavailable }
+    func register() throws {}
     func unregister() throws {}
     func openLoginItems() {}
 }
