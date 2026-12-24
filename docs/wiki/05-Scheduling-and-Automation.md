@@ -231,9 +231,11 @@ The background item is registered when the app is launched from its bundle. Runn
 included CLI also attempts registration and runs the one-time import; if the CLI was
 installed as a symlink, confirm under **Login Items › Allow in the Background** that
 the app is listed. Registration is idempotent, so an update in place keeps the item, with
-no new notification. The item keeps the path it was registered from, and registering again
-from somewhere else does not move it, so keep the app in `/Applications`. The first launch
-after the 3.0 rename moves it; see
+no new notification. The item runs the app at the
+path it was registered from, so keep one copy, in `/Applications`. After the 3.0 rename,
+opening the app from `/Applications` can move the item to the new path, though not while the item
+is switched off. With an old copy still installed, the item goes with whichever copy was opened
+last (seen on macOS 26). See
 [Upgrading to 3.0](https://github.com/tonyyo11/jamf-reports-community/wiki/16-Upgrading-to-3.0).
 
 If you turn the item off there — or if macOS has not yet approved it — nothing runs until
