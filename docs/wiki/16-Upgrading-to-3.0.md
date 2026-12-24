@@ -360,9 +360,9 @@ not arrive, and what did arrive is written. A collect where nothing arrives is F
 it or make sense of it. It is not the same as "not collected yet".
 
 - **Patch Compliance** and **OS Updates** show a card, "Patch status could not be read" or "Update
-  status could not be read", with the command that collects it again. **OS Updates** still lists
-  the failing plans and devices a scan found, even when its totals are zero or the status summary
-  cannot be read.
+  status could not be read", with the command that collects it again. When a scan listed failing
+  plans or devices, **OS Updates** shows those lists instead of the card, even when its totals are
+  zero.
 - **Devices** says which inventory could not be read, and why. It does not show an older file in its
   place. A collected date comes only from files that were read, so it can be older than before, or
   missing.
@@ -370,7 +370,8 @@ it or make sense of it. It is not the same as "not collected yet".
   nothing collected.
 - In a report, what comes from that file is left out. The report and the run log usually say so,
   but not for every file. Whether the run ends Partial (exit 7) depends on the file. A file is
-  **refused** when it is a link, is larger than 256 MB or has a folder in its place. It is
+  **refused** when it is a link, has a folder in its place or is larger than 64 MB (256 MB for
+  computer, mobile device and extension attribute lists and the per-device scans). It is
   **damaged** when it is cut off or is not a list.
   - **Computers list:** damaged exits 7. Refused exits 0.
   - **Audit, and the patch and update device failure scans:** refused or damaged exits 7, where
@@ -384,9 +385,8 @@ it or make sense of it. It is not the same as "not collected yet".
 - For the exit 7 cases of an HTML or PDF report made on its own, the Generate sheet names each
   missing source, and so does the webhook card of `jamf-reports html` with `notify.detail: full`.
 - With `html.with_workbook` on, the HTML written beside a workbook counts too. When it has to
-  leave out a source for one of those reasons, the run is Partial (exit 7), and the Generate
-  sheet, Run History and the success card (with `notify.detail: full`) name the source. An HTML
-  that could not be written at all only adds a `[warn]` line to the run log.
+  leave out a source for one of those reasons, the run is Partial (exit 7). An HTML that could not
+  be written at all only adds a `[warn]` line to the run log.
 - **A cut-off extension attribute results file** is not left out whole: the rows before the cut
   are still shown. The HTML report and the workbook's custom extension attribute, **EA Coverage**,
   **mSCP Compliance**, **Charts** and **Compliance Trend** tabs say that the file was cut off. The

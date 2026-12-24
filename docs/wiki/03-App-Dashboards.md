@@ -30,12 +30,17 @@ A **health strip** sits above whichever screen you are on. It reports data sourc
 have stopped collecting or fallen far behind their schedule, and any overdue or failing
 schedule, with a **Collect now** action that re-collects just what is behind — so you do
 not have to be on Security Posture to learn that security data stopped landing. It also
-lists **Needs attention** items: a warning a run logged that you have to act on, such as a
-webhook that rejected a card (button: Open Automation), a Jamf Protect backup that was skipped
-or incomplete (Open Backups), a Jamf School collect that returned no devices, an unreadable
-Extension Attribute snapshot, a large Fleet Drift change or a mobile device list that could
-not be saved (each Open Run History). An item clears itself when the next run's check passes;
-**Dismiss** hides it on this Mac until it clears and happens again. See
+lists **Needs attention** items: things you have to act on. Most are warnings a run
+logged, such as a webhook that rejected a card (button: Open Automation), a Jamf Protect
+backup that was skipped or incomplete (Open Backups), a Jamf School collect that returned
+no devices, saved data a report could not read, a large Fleet Drift change or a mobile
+device list that could not be saved (each Open Run History). The app finds two more when
+it refreshes: a scheduled Jamf Pro backup that has stopped (Open Backups), and a scheduled
+workspace that nothing can run for (Open Config Doctor). An item clears itself when the
+next run's check passes, or, for those two, when there is a newer backup or `config.yaml`
+is put right. One about data that could not be read clears only when a later report reads
+that data and finds it readable, or finds no file. **Dismiss** hides it on this Mac until
+it clears and happens again. See
 [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
 
 Every screen on this page reads jamf-cli data. With no jamf-cli connection, or no collect

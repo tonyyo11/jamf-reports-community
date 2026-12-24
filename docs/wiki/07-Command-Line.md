@@ -120,7 +120,8 @@ A few behaviors worth knowing:
   beside the workbook, with the same name and a `.html` extension and the template's HTML
   sections. The HTML report's own log lines print before the workbook path, which stays the
   last line on stdout. If the HTML report cannot be written, `generate` still exits `0` with
-  the workbook and prints a `[warn] HTML report not written: …` line to stderr. `html` is a
+  the workbook and prints a `[warn] HTML report not written: …` line to stderr. An HTML report
+  that is written but had to leave out a source it could not read makes `generate` exit `7`. `html` is a
   separate command and always writes one HTML report.
 - `generate --csv-folder` (or `output.csv_folder: true` in `config.yaml`, which scheduled runs
   follow) also writes one CSV per workbook tab into a folder beside the workbook, named like

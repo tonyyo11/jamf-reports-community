@@ -269,7 +269,8 @@ Clients**, with the **Read Only** role or a custom role; jamf-cli's setup guide 
 **Settings > API Clients**. Connect it with the Protect URL, client ID and client secret. It
 is not covered by your Jamf Account integration. **Data Sources > Additional Products >
 Disconnect**, or **Remove** on the Protect row of the Environment card, turns Protect off in the workspace and leaves the jamf-cli profile, which
-`jamf-cli config remove-profile <name>` removes. Protect can be connected to a Jamf Pro or,
+`jamf-cli config remove-profile <name>` removes. A workspace with only Jamf Protect offers
+neither, since that is its only login. Protect can be connected to a Jamf Pro or,
 experimentally, a Jamf School workspace.
 
 **Jamf School.** Generate an API key at **Organization > Settings > API**, and find the

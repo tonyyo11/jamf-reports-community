@@ -342,13 +342,18 @@ token), so a peer's edit in between is not confirmed. The Protect writers
 through it when the raw YAML has a `profiles:` mapping (`ProfilesConfigWriter.hasProfilesBlock`,
 read from the raw YAML, not the decoder, so an old-shape file that does not decode stays editable
 by the old-key writers); otherwise they write `protect.enabled` and `protect.profile` as before.
-Config Doctor (`ConfigDoctorService+Environment`) adds five rows, all silent without a block:
-`environment.two_mdms` (fail: `jamf_pro` and `jamf_school` both set, which collect refuses),
-`environment.old_keys` (suggest: old profile keys left beside the block), `environment.unknown_profile`
-(warn: a `platform` or `protect` profile jamf-cli does not list; no row when jamf-cli cannot be
-asked), `environment.profile_shared` (fail: another local workspace names the same add-on profile,
-so rollups count the tenant twice) and `environment.platform_host` (warn: a separate Platform
-profile reaches another Jamf Pro than `jamf_pro`, with both hosts shown in the Doctor only). The
+Config Doctor (`ConfigDoctorService+Environment`) adds these rows, all silent without a
+block: `environment.two_mdms` (fail: `jamf_pro` and `jamf_school` both set, which collect
+refuses), `environment.no_login` and `environment.other_login` (fail: the other blocks a run
+refuses, naming no login or one that is not the workspace's own), `environment.old_keys`
+(suggest: old profile keys left beside the block), `environment.unknown_profile` (warn: a
+`platform` or `protect` profile jamf-cli does not list; no row when jamf-cli cannot be
+asked), `environment.profile_shared` (fail: another local workspace names the same add-on
+profile, so rollups count the tenant twice), `environment.profile_shared_unchecked` (warn:
+the workspaces folder or another workspace's config.yaml could not be read, or there are
+more than 200, so they were not compared) and `environment.platform_host` (warn: a separate
+Platform profile reaches another Jamf Pro than `jamf_pro`, with both hosts shown in the
+Doctor only). The
 unknown-profile and host rows run jamf-cli, so they run only when `includeProbes` is true; the
 headless `recordConfigHealth` passes false, which also leaves out the EA and accuracy rows and the
 folder, product and twin rows. `platform.twin`'s hint (D21, P7) points to the merge
@@ -840,9 +845,10 @@ plain words, not "unexpected error", so the run is `[partial]` and exits 7. Wher
 failed on the same file with the same sentence (the default template's Device Security State tab),
 that tab's `[fail]` line stands, "unexpected error" wording included, and the run does not print a
 second one; the Asset and Executive templates have no such tab, so the `Computers snapshot` line is
-the only one (journey rows B13 and B14; B15 is the default template). When `sheets.only` leaves no
-tab that can be written (every listed tab fails or is dropped), the run does not end partial: after
-the `[fail]` line it stops with `No cached jamf-cli data found` and exits 1. A file the logged
+the only one (journey rows B13 and B14; B15 is the default template). When `sheets.only` leaves no tab that can be written, the run does not end partial but exits
+1 after the `[fail]` line: with `No sheet of this report could be written: <names>` when
+listed tabs failed (`Workbook.arrange(by:leavingOut:)`), and with `No cached jamf-cli data
+found` when no tab failed and none had data. A file the logged
 reader refused (past the size limit, a link, a folder) or a kind folder the picker cannot use is not
 this failure: it has its own log lines and the run stays clean (journey rows B1 to B3, B17 and B18).
 A refused file also raises a Needs attention item: `snapshotTooLarge` for one past the size

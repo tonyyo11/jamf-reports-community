@@ -391,8 +391,9 @@ block the old keys work as before. On a shared workspace, `profiles.platform`,
 `profiles.protect` and `profiles.security_cloud` are held until you **Confirm** them on each
 Mac (see
 [Security & Operational Considerations](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations)).
-The Data Sources **Environment card** edits the slots; Config Doctor checks them
-(two MDMs, an unknown profile, a profile shared by two workspaces).
+The Data Sources **Environment card** edits the slots; Config Doctor checks them (two MDMs,
+no login, a login other than the workspace's own, an unknown profile, a profile shared by
+two workspaces).
 
 ### Backups (`backup`, `protect.backup_on_synced_storage`)
 
@@ -570,7 +571,8 @@ The **Customize** screen holds the report options that are not in Config:
   School workbooks, which have no HTML report. Choosing HTML as a format in **Generate…**
   writes that one HTML report, not a second. If the HTML report cannot be written, the
   workbook is kept and the run log gets one `[warn] HTML report not written` line; the run
-  is not marked Partial. When older runs are archived (`output.keep_latest_runs`), a
+  is not marked Partial. An HTML report that is written but had to leave out a source it
+  could not read does mark the run Partial (exit 7). When older runs are archived (`output.keep_latest_runs`), a
   workbook's HTML report moves to the archive with it and does not count as a run of its own;
   an HTML report with no workbook of the same name, such as the one **Generate…** writes
   when you choose HTML as a format, or `jamf-reports html` output, stays where it is. It is

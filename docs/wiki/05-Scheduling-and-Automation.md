@@ -191,7 +191,8 @@ With `html.with_workbook: true` in the profile's `config.yaml` (the Customize sc
 **Write the HTML report with every workbook**), the three modes that generate also write the
 profile's HTML report beside the workbook, and the schedule's artifacts list both. If only the HTML
 report fails, the run still succeeds and is not marked Partial; its log has one
-`[warn] HTML report not written` line.
+`[warn] HTML report not written` line. An HTML report that is written but had to leave out a
+source it could not read does make the run Partial (exit 7).
 
 With `output.latest_copy: true` the modes that generate also copy each file the run made into the
 `Latest` folder inside the reports folder, named without the date. The schedule's artifacts list
