@@ -126,6 +126,22 @@ final class ScheduleLastRunStatusTests: XCTestCase {
             WorkspaceStore.nextScheduledRun([input("on"), input("off", enabled: false)]), fire)
     }
 
+    /// A schedule that has never run has no outcome to show; the stored placeholder is "ok".
+    func testNoStatusIsShownBeforeARun() {
+        var row = Schedule(
+            name: "f", profile: profile, schedule: "Daily 06:00", cadence: "daily",
+            mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true)
+        XCTAssertNil(SchedulesView.shownStatus(of: row))
+        row.lastStatus = .inProgress
+        XCTAssertEqual(SchedulesView.shownStatus(of: row), .inProgress)
+        row.lastStatus = .fail
+        row.lastDate = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(SchedulesView.shownStatus(of: row), .fail)
+        row.lastStatus = .ok
+        XCTAssertEqual(SchedulesView.shownStatus(of: row), .ok)
+    }
+
     func testSchedulesListPrintsTheStatusInEnglish() throws {
         let record = try XCTUnwrap(ScheduleRecord(schedule: Schedule(
             name: "nightly", profile: "ws", schedule: "Daily 06:00", cadence: "daily",

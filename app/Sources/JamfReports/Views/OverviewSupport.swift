@@ -214,6 +214,15 @@ func failingRulesSubtitle(baseline: String, macsWithResults: Int) -> String {
     return L("\(baseline) · across \(macs) with results")
 }
 
+/// Whether the stored list holds a schedule of `profile` that will run: switched on, with a
+/// time that can be read.
+func hasRunnableSchedule(_ records: [ScheduleRecord]?, profile: String) -> Bool {
+    (records ?? []).map { $0.toSchedule() }.contains {
+        $0.profile == profile && $0.enabled
+            && (try? LaunchAgentWriter.calendarIntervals(for: $0.schedule)) != nil
+    }
+}
+
 /// Pure "set up a schedule" coverage rule for `reloadChecklist`. A profile is
 /// covered by a per-profile agent, or by managed automation (which discovers
 /// profiles dynamically) as long as it hasn't been excluded.

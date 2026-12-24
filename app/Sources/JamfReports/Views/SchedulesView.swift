@@ -564,7 +564,7 @@ struct SchedulesView: View {
                 TableColumn("Last Run", sortUsing: token(.lastRun, order: .reverse)) { s in
                     VStack(alignment: .leading, spacing: 4) {
                         Mono(text: s.last).spokenDash(s.last)
-                        statusPill(for: s.lastStatus)
+                        if let status = Self.shownStatus(of: s) { statusPill(for: status) }
                     }
                 }
                 .width(min: lastRun, ideal: lastRun)
@@ -763,6 +763,12 @@ struct SchedulesView: View {
 
     private func statusPill(for s: Schedule.LastStatus) -> some View {
         Self.statusPill(s).accessibilityLabel(s.accessibilityLabel)
+    }
+
+    /// Nil before a run: a row built from the schedule file or the policy holds "ok" only as a
+    /// placeholder.
+    nonisolated static func shownStatus(of schedule: Schedule) -> Schedule.LastStatus? {
+        schedule.lastDate == nil && schedule.lastStatus != .inProgress ? nil : schedule.lastStatus
     }
 
     static func statusPill(_ s: Schedule.LastStatus) -> Pill {
@@ -1283,6 +1289,17 @@ private func longestPreviewForm() -> ScheduleFormState {
     return form
 }
 
+/// The demo list with its first schedule not yet run: a dash for the date and no status.
+@MainActor
+private func neverRunPreviewWorkspace() -> WorkspaceStore {
+    let workspace = WorkspaceStore(demoMode: true)
+    if !workspace.schedules.isEmpty {
+        workspace.schedules[0].last = "—"
+        workspace.schedules[0].lastDate = nil
+    }
+    return workspace
+}
+
 #Preview("Automation schedules") { sortedPagePreview(SchedulesView(), sorts: [:]) }
 #Preview("New schedule sheet, longest preview line") {
     NewScheduleSheet(
@@ -1298,6 +1315,9 @@ private func longestPreviewForm() -> ScheduleFormState {
 #Preview("Automation schedules, hand-built list unreadable") {
     sortedPagePreview(
         SchedulesView(), sorts: [:], workspace: unreadableScheduleListPreviewWorkspace())
+}
+#Preview("Automation schedules, one not yet run") {
+    sortedPagePreview(SchedulesView(), sorts: [:], workspace: neverRunPreviewWorkspace())
 }
 #Preview("Automation schedules, sorted by next run") {
     sortedPagePreview(SchedulesView(), sorts: ["tableSort.schedules": "nextRun:asc"])

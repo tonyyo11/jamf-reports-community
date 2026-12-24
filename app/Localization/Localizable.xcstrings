@@ -166914,6 +166914,46 @@
         }
       }
     },
+    "The app cannot read this schedule's time, “%@”, so it will not run it on schedule. Delete it and add it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen und führt ihn deshalb nicht nach Zeitplan aus. Löschen Sie ihn und fügen Sie ihn erneut hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no la ejecutará según lo programado. Elimínela y vuelva a añadirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », et ne l’exécutera donc pas à l’heure prévue. Supprimez-la et ajoutez-la de nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non la eseguirà come previsto. Eliminarla e aggiungerla di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、スケジュールどおりには実行されません。削除して、もう一度追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, portanto não o executará no horário programado. Exclua-o e adicione-o novamente."
+          }
+        }
+      }
+    },
     "The app detects jamf-cli locally. Installation stays under your control; copy the Homebrew command if it is missing." : {
       "localizations" : {
         "de" : {

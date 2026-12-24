@@ -705,8 +705,7 @@ extension WorkspaceStore {
                     nextRun: Self.nextScheduledRun(inputs),
                     nextFires: Self.nextFires(every),
                     covered: scheduleCovered(
-                        hasAgent: stored.map { $0.toSchedule() }
-                            .contains { $0.profile == profile && $0.enabled },
+                        hasAgent: hasRunnableSchedule(stored, profile: profile),
                         policyIsManaged: policy.isManaged,
                         excluded: policy.excludedWorkspaces.contains(profile)),
                     wantsTicker: wantsTicker, storeUnreadable: storeUnreadable)

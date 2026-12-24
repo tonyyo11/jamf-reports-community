@@ -474,8 +474,8 @@ enum LaunchAgentService {
     /// keeps the 2.6 rule: a multi schedule's status is read from THAT
     /// profile's own record, never a different profile's later success — and
     /// that same profile's workspace is the one whose age bounds "overdue". A schedule whose
-    /// profile the product guard refuses (`refusal`) carries the reason, so it reads as failing,
-    /// not overdue. Off the main actor: it can spawn `jamf-cli config list`.
+    /// profile the product guard refuses (`refusal`) or whose stored time cannot be parsed
+    /// carries the reason, so it reads as failing, not overdue. Off the main actor: it can spawn `jamf-cli config list`.
     static func healthInputs(
         schedules: [Schedule], statusProfile: String?, now: Date = Date(),
         tickState: TickState = TickState(),
@@ -484,8 +484,13 @@ enum LaunchAgentService {
     ) -> [ScheduleHealthInput] {
         schedules.compactMap { schedule in
             guard let label = schedule.launchAgentLabel else { return nil }
-            let entries = (try? LaunchAgentWriter.calendarIntervals(for: schedule.schedule)) ?? []
+            let parsed = try? LaunchAgentWriter.calendarIntervals(for: schedule.schedule)
+            let entries = parsed ?? []
             let expected = entries.isEmpty ? nil : lastScheduledFireDate(from: entries, before: now)
+            // A stored time nothing can parse never comes due: a fault to say, not to skip.
+            let shown = ConfigSchema.displayText(schedule.schedule)
+            let unreadable = parsed != nil ? nil
+                : L("The app cannot read this schedule's time, “\(shown)”, so it will not run it on schedule. Delete it and add it again.")
             let status: ParsedRunStatus?
             if schedule.isMulti {
                 status = multiRunStatus(label: label, args: [], statusProfile: statusProfile)
@@ -504,7 +509,7 @@ enum LaunchAgentService {
                 lastRunFinishedAt: ran?.finishedAt, lastRunSuccess: ran?.success,
                 lastRunExitCode: ran?.exitCode, lastRunCause: ran?.failureCause,
                 activeSince: owner.flatMap(workspaceCreationDate(profile:)),
-                refusal: refusal(schedule),
+                refusal: refusal(schedule) ?? unreadable,
                 warning: warning(schedule),
                 answeredFrom: expected.map {
                     // Read in addition to the status file, so it can only clear an overdue.
