@@ -36,13 +36,14 @@ backup that was skipped or incomplete (Open Backups), a Jamf School collect that
 no devices, saved data a report could not read, a large Fleet Drift change or a mobile
 device list that could not be saved (each Open Run History). The app finds three more when
 it refreshes: a scheduled Jamf Pro backup that has stopped (Open Backups), a backup schedule
-whose time it cannot read (Open Automation), and a scheduled workspace that nothing can run for
+where no backup schedule has a time it can read (Open Automation), and a scheduled workspace that nothing can run for
 (Open Config Doctor). An item clears itself when the
 next run's check passes, or, for those three, when there is a newer backup, the
 schedule is added again or `config.yaml` is put right. One about data that could not be read clears only when a later report reads
 that data and finds it readable, or finds no file. **Dismiss** hides the items the strip names, three at most, on this Mac; the others
 are named next. A hidden item
-comes back when it clears and happens again, or when what it is about changes. See
+comes back when it clears and happens again. The unreadable schedule time and the workspace
+that nothing can run for also come back when what they are about changes. See
 [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
 
 Every screen on this page reads jamf-cli data. With no jamf-cli connection, or no collect

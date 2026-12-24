@@ -122,8 +122,9 @@ A few behaviors worth knowing:
   sections. The HTML report's own log lines print before the workbook path, which stays the
   last line on stdout. If the HTML report cannot be written, that alone does not change the
   exit code: the workbook is kept and a `[warn] HTML report not written: …` line goes to stderr. An HTML report
-  that is written without a damaged computers list, the audit, the patch or update device failure
-  scan or, in a Jamf Protect only workspace, a Protect file makes `generate` exit `7`, even when
+  that is written without a damaged computers list, the audit or its Platform API checks, the
+  patch or update device failure scan or, in a Jamf Protect only workspace, a
+  Protect file makes `generate` exit `7`, even when
   every tab of the workbook is whole; another file it cannot read does not. `html` is a
   separate command and always writes one HTML report.
 - `generate --csv-folder` (or `output.csv_folder: true` in `config.yaml`, which scheduled runs

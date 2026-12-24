@@ -476,7 +476,8 @@ panel.
   run log says so, and the data freshness strip does not wait for it. On a shared workspace a
   change made on another Mac does not apply here until you confirm it in Config Doctor. Skipping
   SOFA leaves the cached feed in use; without cache, the macOS currency score factors have no
-  data. A cached feed that cannot give the macOS or XProtect figure is named by a report run.
+  data. A cached feed that cannot give the macOS or XProtect figure is named by
+  a run that writes a workbook with an **Executive Summary** tab.
 - **`keep_account_names`** (default `false`) — whether new snapshots keep the account names
   and contact details that no screen or report reads. Leave it off unless your own tools read
   those fields from the saved snapshots. On a shared folder, `true` applies on a Mac only after
@@ -572,7 +573,8 @@ The **Customize** screen holds the report options that are not in Config:
   writes that one HTML report, not a second. If the HTML report cannot be written, the
   workbook is kept and the run log gets one `[warn] HTML report not written` line; the run
   is not marked Partial. An HTML report that is written without a damaged computers list,
-  the audit, the patch or update device failure scan or, in a Jamf Protect only workspace, a
+  the audit or its Platform API checks, the patch or update device failure scan or, in a Jamf
+  Protect only workspace, a
   Protect file does mark the run Partial (exit 7). Another file it cannot read does not. When older runs are archived (`output.keep_latest_runs`), a
   workbook's HTML report moves to the archive with it and does not count as a run of its own;
   an HTML report with no workbook of the same name, such as the one **Generate…** writes

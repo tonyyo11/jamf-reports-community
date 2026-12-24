@@ -192,7 +192,7 @@ record stamped more than a day ahead is read, and the next commit writes the mer
 is held to 1...`AttentionItem.maxCount`, and counting up stops there instead of overflowing. The banner entry ranks below failing
 collects and the Doctor-driven entries, above stale data ("2 things need attention: …"); its
 button follows the newest item's code (`AttentionCode.destination`: Automation for the webhook,
-Backups for Protect, Config Doctor for a `profiles:` block nothing can run for, Run History on that run's log, `openRunLogRequested`, for the rest), and
+a missing jamf-cli profile and a backup schedule time that cannot be read, Backups for Protect, the Jamf Pro backup choice and a stopped backup, Config Doctor for a `profiles:` block nothing can run for, Run History on that run's log, `openRunLogRequested`, for the rest), and
 its Dismiss hides the items it names (three at most; the "+N more" stay) on this Mac until each one
 clears and opens again, keyed by profile, code and `first_seen`, so an hourly or daily repeat stays
 hidden (`AttentionDismissals`, UserDefaults). Items worked out at each refresh
