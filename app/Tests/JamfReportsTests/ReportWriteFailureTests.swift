@@ -15,10 +15,12 @@ final class ReportWriteFailureTests: XCTestCase {
         var all: [String] { lock.withLock { stored } }
     }
 
-    /// The system's words for a refused write, whatever this Mac's language, and their code.
+    /// The system's words for a refused write, whatever this Mac's language, marked as
+    /// macOS's, and their code.
     private let refusedReason: String = {
         let refused = CocoaError(.fileWriteNoPermission) as NSError
-        return "\(refused.localizedFailureReason ?? "") (\(refused.domain) \(refused.code))"
+        return "[macOS error] \(refused.localizedFailureReason ?? "") "
+            + "(\(refused.domain) \(refused.code))"
     }()
 
     override func setUp() async throws {
@@ -199,7 +201,8 @@ final class ReportWriteFailureTests: XCTestCase {
         XCTAssertTrue(bare.hasSuffix(
             ": the system gave no reason (NSCocoaErrorDomain 512)"), bare)
         let under = text([NSFilePathErrorKey: staged, NSUnderlyingErrorKey: stale])
-        XCTAssertTrue(under.contains(": \(stale.localizedFailureReason ?? "-") ("), under)
+        let reason = stale.localizedFailureReason ?? "-"
+        XCTAssertTrue(under.contains(": [macOS error] \(reason) ("), under)
         for text in [bare, under] { XCTAssertFalse(text.contains(".tmp-"), text) }
     }
 

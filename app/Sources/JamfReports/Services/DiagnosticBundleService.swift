@@ -201,10 +201,30 @@ final class DiagnosticRedactor {
         #"(Path ')[^\n]*(' escapes workspace root)"#,
     ].map { mustCompile($0) }
 
+    /// A file error's sentence is macOS's, in the Mac's language, and can name folders in any
+    /// words. Shared text keeps the error's domain and code; the screen and the run log keep the
+    /// sentence. The cut runs to the line's last codes, since a file name can spell one, and a
+    /// line cut before its code loses the rest of itself.
+    private static let systemSentence: NSRegularExpression = {
+        let code = #" \((?:NSCocoaErrorDomain|NSPOSIXErrorDomain) -?\d+\)"#
+        let marker = NSRegularExpression.escapedPattern(for: Localization.systemSentenceMarker)
+        return mustCompile(
+            "(\(marker)) (?:[^\\n]*?((?:\(code))+)(?![^\\n]*\(code))|[^\\n]*$)",
+            .anchorsMatchLines)
+    }()
+
+    /// Also run before any pass that hides names, which could rewrite the marker.
+    static func cutSystemSentences(_ text: String) -> String {
+        systemSentence.stringByReplacingMatches(
+            in: text, range: NSRange(location: 0, length: (text as NSString).length),
+            withTemplate: "$1$2")
+    }
+
     /// Redact free text: credential patterns (always), then the seeded scope IDs,
     /// then enabled PII regexes, then any literals seeded from `jamf-cli-data/`.
     func redactText(_ text: String) -> String {
-        var out = text
+        // First, so no other pattern breaks the marker or runs on into the sentence.
+        var out = Self.cutSystemSentences(text)
         for (re, template) in secretPatterns {
             out = re.stringByReplacingMatches(
                 in: out, range: NSRange(location: 0, length: (out as NSString).length),

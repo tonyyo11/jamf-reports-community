@@ -154,7 +154,7 @@ final class ScheduledRunRecorder: Sendable {
             // descriptor, so a link that takes a name after the look above is refused.
             try WorkspacePaths.makeOwnerOnlySubfolder(["automation", "logs"], under: workspace)
         } catch {
-            Self.warnUnrecorded("the logs folder could not be created: \(error)")
+            Self.warnUnrecorded("the logs folder could not be created: \(error.englishDescription)")
             return nil
         }
 

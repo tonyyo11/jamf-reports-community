@@ -19,10 +19,15 @@ struct ReportWriteFailure: Error, LocalizedError {
         let system = underlying as NSError
         // A plain "could not be saved" (Cocoa 512) has none; the error under it does.
         let underneath: [NSError] = system.underlyingErrors.map { $0 as NSError }
-        var reason = system.localizedFailureReason
+        let given = system.localizedFailureReason
             ?? underneath.compactMap(\.localizedFailureReason).first
-            ?? L("the system gave no reason")
-        if Localization.isEnglishOnly { reason += " (\(system.domain) \(system.code))" }
+        var reason = given.map(Localization.oneLine) ?? L("the system gave no reason")
+        if Localization.isEnglishOnly {
+            reason += " " + Localization.codes(of: system)
+            if given != nil, Localization.fileErrorDomains.contains(system.domain) {
+                reason = "\(Localization.systemSentenceMarker) \(reason)"
+            }
+        }
         let file = ConfigSchema.fullDisplayText(file).text
         let folder = ConfigSchema.fullDisplayText(folder).text
         return L("“\(file)” could not be written in the folder “\(folder)”: \(reason)")

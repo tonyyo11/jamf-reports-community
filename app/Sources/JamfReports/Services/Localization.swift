@@ -74,12 +74,15 @@ extension Error {
     /// `localizedDescription` in English for the app's own errors, for a log line, a stored file
     /// or a webhook card. Foundation writes the text of its own errors in the process language,
     /// which no call can change, so those also carry `(domain code)`, which reads the same in
-    /// every language and can be searched.
+    /// every language and can be searched. A file error's sentence can name folders, so it
+    /// follows `systemSentenceMarker`, where `DiagnosticRedactor` cuts it from shared text.
     var englishDescription: String {
         let text = Localization.english { localizedDescription }
         let error = self as NSError
         guard Localization.foundationErrorDomains.contains(error.domain) else { return text }
-        return "\(text) (\(error.domain) \(error.code))"
+        let code = Localization.codes(of: error)
+        guard Localization.fileErrorDomains.contains(error.domain) else { return "\(text) \(code)" }
+        return "\(Localization.systemSentenceMarker) \(Localization.oneLine(text)) \(code)"
     }
 }
 
@@ -91,6 +94,28 @@ enum Localization {
         NSCocoaErrorDomain, NSPOSIXErrorDomain, NSURLErrorDomain, NSOSStatusErrorDomain,
         NSMachErrorDomain, "WKErrorDomain",
     ]
+
+    /// The domains whose sentences are macOS's words about a file.
+    static let fileErrorDomains: Set<String> = [NSCocoaErrorDomain, NSPOSIXErrorDomain]
+    /// Stands before such a sentence in English text. Not "[macOS] ", which Jamf names start with.
+    static let systemSentenceMarker = "[macOS error]"
+
+    /// "(domain code)". Cocoa's plain "could not be read" and "could not be saved" say nothing
+    /// more, so the error under one adds its own, which outlasts a sentence cut from shared text.
+    static func codes(of error: NSError) -> String {
+        var codes = "(\(error.domain) \(error.code))"
+        if error.domain == NSCocoaErrorDomain,
+           [NSFileReadUnknownError, NSFileWriteUnknownError].contains(error.code),
+           let under = error.underlyingErrors.first.map({ $0 as NSError }) {
+            codes += " (\(under.domain) \(under.code))"
+        }
+        return codes
+    }
+
+    /// `text` with its line breaks as spaces, so a rule that reads one line sees all of it.
+    static func oneLine(_ text: String) -> String {
+        text.components(separatedBy: .newlines).joined(separator: " ")
+    }
 
     /// Set once by the GUI entry point, before any `L` call.
     nonisolated(unsafe) private static var appTable = englishTable
