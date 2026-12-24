@@ -642,10 +642,12 @@ extension WorkspaceStore {
             }?.jamfCli?.collectSkip
             guard !SharedConfigPin.collectSkip(configured: typed, profile: activeProfile)
                 .contains("audit") else { return nil }
+            // A refused data folder saves no audit, and would read as one never run.
+            guard let dataDir = WorkspacePaths.dataDirOrLog(for: activeProfile, category: .collect)
+            else { return nil }
             // A newest audit that cannot be read is not fresh whatever its date: the screen and
             // the report say "not read", and only a replacement ends that.
-            if let dataDir = try? WorkspacePaths.dataDir(for: activeProfile),
-               FileManager.newestSnapshotIsNotAList(kinds: ["audit"], in: dataDir) {
+            if FileManager.newestSnapshotIsNotAList(kinds: ["audit"], in: dataDir) {
                 return "cannot be read"
             }
             let old = Self.newestSnapshotAge(profile: activeProfile, kind: "audit")

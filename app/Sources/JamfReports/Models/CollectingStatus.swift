@@ -85,12 +85,17 @@ struct CollectingStatus: Equatable, Sendable {
         // A linked-folder note is neither a late run nor a failed one.
         let issues = (inputs.issues ?? []).filter { $0.kind != .warning }
         let faultText = issues.isEmpty ? nil : scheduleFaultText(issues, now: inputs.now)
+        let faultKeys = issues.map {
+            [$0.label, $0.kind.rawValue, $0.reason ?? "", $0.lastRunCause?.rawValue ?? "",
+             $0.lastRunExitCode.map(String.init) ?? ""].joined(separator: "|")
+        }.sorted()
         // A collect would refuse the same folder, so none is offered and no date is claimed.
         if let why = inputs.folderNotUsed {
             return CollectingStatus(
                 lead: .folderNotUsed, leadText: why, fault: faultText, facts: [],
                 actions: actions(.folderNotUsed, hasFault: faultText != nil)
-                    .filter { $0 != .openAutomation || inputs.canOpenAutomation })
+                    .filter { $0 != .openAutomation || inputs.canOpenAutomation },
+                faultKeys: [why] + faultKeys)
         }
         let lead: Lead
         if inputs.collecting {
@@ -111,10 +116,7 @@ struct CollectingStatus: Equatable, Sendable {
             facts: facts(inputs, tickerOff: issues.contains { $0.kind == .tickerDisabled }),
             actions: actions(lead, hasFault: faultText != nil)
                 .filter { $0 != .openAutomation || inputs.canOpenAutomation },
-            faultKeys: issues.map {
-                [$0.label, $0.kind.rawValue, $0.reason ?? "", $0.lastRunCause?.rawValue ?? "",
-                 $0.lastRunExitCode.map(String.init) ?? ""].joined(separator: "|")
-            }.sorted())
+            faultKeys: faultKeys)
     }
 
     private static func settledLead(

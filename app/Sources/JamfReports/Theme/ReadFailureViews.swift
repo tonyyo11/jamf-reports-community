@@ -43,11 +43,13 @@ extension ReadFailureCard {
     /// refuse the same folder, so this names the setting and offers Retry alone.
     init(
         refusedFolder refusal: WorkspacePaths.DataDirRefusal,
+        doctorAvailable: Bool = true,
         retry: @escaping @MainActor () -> Void
     ) {
         self.init(
             title: L("Data folder not read"),
-            text: SourcesView.dataFolderNotUsedText(refusal), retry: retry)
+            text: SourcesView.dataFolderNotUsedText(refusal, doctorAvailable: doctorAvailable),
+            remedy: doctorAvailable ? nil : .sources, retry: retry)
     }
 }
 

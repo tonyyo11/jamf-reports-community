@@ -49,6 +49,7 @@ struct OverviewView: View {
     /// root, silently swallowing tab-switch actions fired from inside it).
     @State var drill: OverviewDrillDown?
     @State private var checklist: GettingStartedChecklist?
+    @AppStorage("hiddenTabs") private var hiddenTabsRaw: String = ""
     @State var pendingSharedRoot: URL?
     var defaultTrendRange: TrendRange {
         TrendRange(rawValue: defaultTrendRangeRaw) ?? .w4
@@ -96,6 +97,8 @@ struct OverviewView: View {
         .tint(Theme.Colors.goldBright)
         .loadsOverviewHealth(into: $health)
         .tracksCollecting(into: $collecting)
+        // A folder mended or refused while the screen is open changes the collect step.
+        .onChange(of: collecting.folderRefusal) { _, _ in Task { await reloadChecklist() } }
         .onAppear {
             // Kick the summaries + ea-results scan OFF the main thread so
             // navigating to Overview never freezes; cached data stays on screen
@@ -265,6 +268,7 @@ struct OverviewView: View {
 
         // A read for a profile the sidebar has left must not become this one's checklist.
         guard !Task.isCancelled, profile == workspace.profile, !workspace.demoMode else { return }
+        let doctor = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw).isVisible(.audit)
         checklist = .build(
             connected: connected,
             collected: collected,
@@ -272,7 +276,10 @@ struct OverviewView: View {
             scheduled: scheduled,
             scheduleUnknown: scheduleUnknown,
             reported: reported,
-            folderNotUsed: refusal.map { SourcesView.dataFolderNotUsedText($0) }
+            folderNotUsed: refusal.map {
+                SourcesView.dataFolderNotUsedText($0, doctorAvailable: doctor)
+            },
+            doctorAvailable: doctor
         )
     }
 
@@ -284,11 +291,12 @@ struct OverviewView: View {
         case .report:
             guard !isRunning else { return }
             Task { await runGenerate() }
-        case .collect where step.blockedByFolder:
+        case .collect where !step.blockedByFolder:
+            runFirstCollect()
+        // Refused: Config Doctor when it is reachable, else `default` goes to Data Sources.
+        case .collect where step.destinationTab == Tab.audit.rawValue:
             AutomationHealthModel.shared.openConfigDoctorRequested = true
             navigate(to: .audit)
-        case .collect:
-            runFirstCollect()
         default:
             navigate(to: Tab.resolving(step.destinationTab) ?? .sources)
         }

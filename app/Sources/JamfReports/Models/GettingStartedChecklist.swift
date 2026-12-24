@@ -51,7 +51,8 @@ struct GettingStartedChecklist: Sendable, Equatable {
         scheduled: Bool,
         scheduleUnknown: Bool = false,
         reported: Bool,
-        folderNotUsed: String? = nil
+        folderNotUsed: String? = nil,
+        doctorAvailable: Bool = true
     ) -> GettingStartedChecklist {
         let steps: [GettingStartedStep] = [
             GettingStartedStep(
@@ -67,8 +68,10 @@ struct GettingStartedChecklist: Sendable, Equatable {
                 title: L("Run your first collect"),
                 detail: folderNotUsed ?? L("Pull a snapshot from Jamf Pro to populate dashboards."),
                 done: collected,
-                actionLabel: folderNotUsed == nil ? L("Collect now") : L("Config Doctor"),
-                destinationTab: (folderNotUsed == nil ? Tab.sources : Tab.audit).rawValue,
+                actionLabel: folderNotUsed == nil ? L("Collect now")
+                    : doctorAvailable ? L("Config Doctor") : L("Go to Sources"),
+                destinationTab: (folderNotUsed == nil || !doctorAvailable
+                    ? Tab.sources : Tab.audit).rawValue,
                 blockedByFolder: folderNotUsed != nil
             ),
             GettingStartedStep(
@@ -109,18 +112,16 @@ struct GettingStartedChecklist: Sendable, Equatable {
     ) -> GettingStartedChecklist {
         let pro = build(connected: connected, collected: collected, customized: false,
                         scheduled: scheduled, scheduleUnknown: scheduleUnknown,
-                        reported: reported, folderNotUsed: folderNotUsed)
+                        reported: reported, folderNotUsed: folderNotUsed,
+                        doctorAvailable: false)  // School has no Health Audit
         let steps = pro.steps.compactMap { step -> GettingStartedStep? in
             switch step.kind {
             case .customize: return nil
             case .connect:
                 return step.with(detail: L("Authenticate jamf-cli with your Jamf School API key."))
-            case .collect where step.blockedByFolder:
-                // A School workspace has no Health Audit; Data Sources shows the reason.
-                return step.with(actionLabel: L("Go to Sources"), destinationTab: Tab.sources)
-            case .collect:
+            case .collect where !step.blockedByFolder:
                 return step.with(detail: L("Pull a snapshot from Jamf School to list its devices."))
-            case .schedule, .report: return step
+            case .collect, .schedule, .report: return step
             }
         }
         return GettingStartedChecklist(steps: steps)

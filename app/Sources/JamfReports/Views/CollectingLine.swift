@@ -121,7 +121,7 @@ struct CollectingLine: View {
             scheduleCovered: model.scheduleCoveredIfKnown, nextDue: model.nextScheduledRun,
             canOpenAutomation: IssuesBlockText.reachable(
                 .schedules, visibility: visibility, omit: []),
-            doctorAvailable: visibility.isAvailable(.audit))
+            doctorAvailable: visibility.isVisible(.audit))
     }
 
     /// Schedule health is another workspace's until it has been evaluated for this one; a

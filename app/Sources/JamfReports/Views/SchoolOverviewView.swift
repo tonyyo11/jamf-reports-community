@@ -77,6 +77,7 @@ struct SchoolOverviewView: View {
         .tint(Theme.Colors.goldBright)
         .loadsOverviewHealth(into: $health)
         .tracksCollecting(into: $collecting)
+        .onChange(of: collecting.folderRefusal) { _, _ in reloads += 1 }
         .task(id: "\(dataSource)|\(reloads)|\(scopeKey)") {
             await load()
         }

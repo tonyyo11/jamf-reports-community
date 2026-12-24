@@ -133,6 +133,10 @@ struct SourcesView: View {
         .onChange(of: workspace.profile) { _, _ in sourceChanged() }
         // The same profile name can be the demo workspace or a real one.
         .onChange(of: workspace.demoMode) { _, _ in sourceChanged() }
+        // A data folder mended while the screen is open is read again here.
+        .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
+            reload()
+        }
         .confirmationDialog(
             "Elevate \"\(pendingScopeProfile ?? "")\" to Full Admin?",
             isPresented: $showElevateScopeConfirm,

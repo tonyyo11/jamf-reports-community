@@ -126,7 +126,12 @@ struct DeviceListView: View {
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.top, 40)
         } else if store.devices.isEmpty {
-            if store.unreadable.isEmpty {
+            if let refused = store.folderRefusal {
+                ReadFailureCard(refusedFolder: refused,
+                                doctorAvailable: workspace.hasHealthAudit) {
+                    Task { await workspace.loadFleetDevices() }
+                }
+            } else if store.unreadable.isEmpty {
                 Card(padding: 32) {
                     EmptyStateView(
                         systemImage: "desktopcomputer",

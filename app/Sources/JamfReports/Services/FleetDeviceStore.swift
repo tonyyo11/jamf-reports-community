@@ -20,6 +20,8 @@ final class FleetDeviceStore {
     /// Sources whose snapshot exists but could not be read, with why; the list says so and
     /// lists the other sources.
     private(set) var unreadable: [DeviceSource: String] = [:]
+    /// Why `jamf_cli.data_dir` is not used, when it is not: the list then has no source to name.
+    private(set) var folderRefusal: WorkspacePaths.DataDirRefusal?
     /// What reading the Mac inventory skipped or could not parse, as the inventory reports it.
     private(set) var readWarnings: [String] = []
     /// The Jamf Protect match behind the devices' Protect layer; nil when the workspace has no
@@ -104,6 +106,7 @@ final class FleetDeviceStore {
         var collected: [DeviceSource: Date] = [:]
         var notCollected: [DeviceFact: NotCollectedReason] = [:]
         var unreadable: [DeviceSource: String] = [:]
+        var folderRefusal: WorkspacePaths.DataDirRefusal?
         var readWarnings: [String] = []
         var protect: ProtectProCorrelation?
         var protectHealth: ProtectAgentHealth?
@@ -197,6 +200,7 @@ final class FleetDeviceStore {
         collected = outcome.facts.collected
         notCollected = outcome.facts.notCollected
         unreadable = outcome.facts.unreadable
+        folderRefusal = outcome.facts.folderRefusal
         readWarnings = outcome.facts.readWarnings
         if outcome.facts.agentResultsUnread {
             readWarnings.append(L("The newest extension-attribute results file could not be read, so risk scores leave out the security agent."))
@@ -228,6 +232,7 @@ final class FleetDeviceStore {
         collected = [:]
         notCollected = [:]
         unreadable = [:]
+        folderRefusal = nil
         readWarnings = []
         protectCorrelation = nil
         securityCloudCorrelation = nil
@@ -441,7 +446,11 @@ final class FleetDeviceStore {
     nonisolated static func readFacts(source: Source, stamps: [String: Date]) -> Facts {
         var facts = Facts(source: source, stamps: stamps)
         if source.demoMode { return DemoData.fleetDeviceFacts(school: source.school, into: facts) }
-        guard let dataDir = try? WorkspacePaths.dataDir(for: source.workspace) else {
+        let dataDir: URL
+        do {
+            dataDir = try WorkspacePaths.dataDir(for: source.workspace)
+        } catch {
+            facts.folderRefusal = WorkspacePaths.dataDirRefusalKind(error)
             let why = L("The workspace's data folder could not be read")
             for fact in DeviceFact.allCases { facts.notCollected[fact] = .unreadable(why) }
             // Only the layers the workspace has: another product's layer has no entry.

@@ -205,6 +205,9 @@ struct ContentView: View {
                 if let raw = note.userInfo?["tab"] as? String, let newTab = Tab.resolving(raw) {
                     let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
                     if let refusal = visibility.navigationRefusal(to: newTab) {
+                        if newTab == .audit {
+                            AutomationHealthModel.shared.openConfigDoctorRequested = false
+                        }
                         workspace.toast = Toast(
                             message: refusal, style: .info,
                             action: visibility.isAvailable(newTab) ? .settings : nil)

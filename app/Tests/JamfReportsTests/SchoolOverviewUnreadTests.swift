@@ -80,6 +80,10 @@ final class SchoolOverviewUnreadTests: XCTestCase {
         XCTAssertTrue(
             text.contains { $0.contains("incomplete. jamf_cli.data_dir is not used") }, "\(text)")
         XCTAssertTrue(text.contains("Go to Sources"), "\(text)")
+        // The collecting line's own sentence, as one element.
+        XCTAssertTrue(
+            text.contains(SourcesView.dataFolderNotUsedText(
+                .folderNotUsed, doctorAvailable: false)), "\(text)")
         XCTAssertFalse(text.contains { $0.contains("Config Doctor") }, "\(text)")
         XCTAssertFalse(text.contains("Collect now"), "\(text)")
     }

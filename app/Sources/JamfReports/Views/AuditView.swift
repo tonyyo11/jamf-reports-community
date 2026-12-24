@@ -439,8 +439,9 @@ struct AuditView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             switch selectedTab {
-            case 0: runAudit()
-            case 1: runHygiene()
+            // The load reads config.yaml again, so a mended data folder unblocks the run.
+            case 0: Task { await loadCached(); runAudit() }
+            case 1: Task { await loadCached(); runHygiene() }
             default: loadDoctorReport()
             }
         }
@@ -559,7 +560,7 @@ struct AuditView: View {
                         ) {
                             runHygiene()
                         }
-                        .disabled(isRunningHygiene || workspace.demoMode)
+                        .disabled(isRunningHygiene || workspace.demoMode || dataFolderRefusal != nil)
                         .help("Find computer groups not referenced by any policy or profile.")
                     } else {
                         PNPButton(title: L("Re-check"), icon: "arrow.clockwise", style: .gold) {
@@ -2017,7 +2018,7 @@ struct AuditView: View {
     }
 
     private func runHygiene() {
-        guard !workspace.demoMode else { return }
+        guard !workspace.demoMode, dataFolderRefusal == nil else { return }
         isRunningHygiene = true
         workspace.globalStatus = "group-tools analyze · \(workspace.profile)"
         Task {
