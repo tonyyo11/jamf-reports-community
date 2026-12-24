@@ -30,12 +30,17 @@ A **health strip** sits above whichever screen you are on. It reports data sourc
 have stopped collecting or fallen far behind their schedule, and any overdue or failing
 schedule, with a **Collect now** action that re-collects just what is behind — so you do
 not have to be on Security Posture to learn that security data stopped landing. It also
-lists **Needs attention** items: a warning a run logged that you have to act on, such as a
-webhook that rejected a card (button: Open Automation), a Jamf Protect backup that was skipped
-or incomplete (Open Backups), a Jamf School collect that returned no devices, an unreadable
-Extension Attribute snapshot, a large Fleet Drift change or a mobile device list that could
-not be saved (each Open Run History). An item clears itself when the next run's check passes;
-**Dismiss** hides it on this Mac until it clears and happens again. See
+lists **Needs attention** items: things you have to act on. Most are warnings a run
+logged, such as a webhook that rejected a card (button: Open Automation), a Jamf Protect
+backup that was skipped or incomplete (Open Backups), a Jamf School collect that returned
+no devices, saved data a report could not read, a large Fleet Drift change or a mobile
+device list that could not be saved (each Open Run History). The app finds two more when
+it refreshes: a scheduled Jamf Pro backup that has stopped (Open Backups), and a scheduled
+workspace that nothing can run for (Open Config Doctor). An item clears itself when the
+next run's check passes, or, for those two, when there is a newer backup or `config.yaml`
+is put right. One about data that could not be read clears only when a later report reads
+that data and finds it readable, or finds no file. **Dismiss** hides it on this Mac until
+it clears and happens again. See
 [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
 
 Every screen on this page reads jamf-cli data. With no jamf-cli connection, or no collect
@@ -454,6 +459,8 @@ Report History (Generated, Run History) and Automation.
   export, and a **Period report** button that builds a
   start/end/change workbook for a rolling or calendar window — see
   [Period Reports](https://github.com/tonyyo11/jamf-reports-community/wiki/06c-Period-Reports).
+  In a Protect only workspace (Jamf Protect, with no Jamf Pro or Jamf School) reports hold
+  Jamf Protect data only, and the inventory CSV and the Period report cannot be made.
   Data source: generated report catalog (no single tier; see [Data Provenance](https://github.com/tonyyo11/jamf-reports-community/wiki/11-Data-Provenance) for report composition).
 
 ![Run History on a test server](images/live/run-history.png)
@@ -525,7 +532,7 @@ Config, Customize, Data Sources, Backups and Settings.
   policy allows it (`protect.backup_on_synced_storage`). The Jamf Pro part is a choice on
   shared storage too: the same banner holds **Back up Jamf Pro in this folder**
   (`backup.pro_on_synced_storage`). A workspace that already ran scheduled backups there
-  keeps backing up for three more scheduled runs while Needs attention asks, then skips Jamf
+  keeps backing up for three more scheduled runs that write files there, while Needs attention asks, then skips Jamf
   Pro until you choose; a new workspace asks before its first backup. Setting it to false
   skips Jamf Pro without marking the run Partial. A backup whose Jamf Pro part was skipped is
   marked in the table and has no diff. Diff

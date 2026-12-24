@@ -68,7 +68,7 @@ the excluded-profiles list), the Automation screen carries three operational sec
 
 - **Automation Health** — a dead-man switch. It lists any managed or hand-built schedule
   that is **overdue** (should have fired and produced nothing) or **failing** (its last
-  run reported failure), or reports "All scheduled runs on time." If the background item
+  run reported failure, or it cannot run at all), or reports "All scheduled runs on time." If the background item
   itself is turned off, this collapses to one **Background item disabled** issue instead —
   see [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust) for the exact rules.
   The same wording leads the Overview's collecting line, which also says when the next run is
@@ -158,6 +158,8 @@ managed mode.
 
 ![The per-schedule builder (unmanaged mode)](images/schedules.png)
 
+A schedule that has not run yet shows a dash and no status.
+
 Each schedule has:
 
 - **Name** — a human-readable label.
@@ -191,7 +193,8 @@ With `html.with_workbook: true` in the profile's `config.yaml` (the Customize sc
 **Write the HTML report with every workbook**), the three modes that generate also write the
 profile's HTML report beside the workbook, and the schedule's artifacts list both. If only the HTML
 report fails, the run still succeeds and is not marked Partial; its log has one
-`[warn] HTML report not written` line.
+`[warn] HTML report not written` line. An HTML report that is written but had to leave out a
+source it could not read does make the run Partial (exit 7).
 
 With `output.latest_copy: true` the modes that generate also copy each file the run made into the
 `Latest` folder inside the reports folder, named without the date. The schedule's artifacts list

@@ -90,7 +90,8 @@ next collect fetches it.
   the afternoon still gets its day; it stops sooner when every source failed in a way another
   try repeats (see the next item). Report-from-cache schedules
   are not retried. A backup is tried once more the same day, at least an hour later, when it timed
-  out, the login keychain was locked or the server could not be reached; the failure card says so.
+  out, the login keychain was locked or the server could not be reached; the failure card says so, except for
+  a schedule that covers several workspaces.
 - **A Mac that is on only part of the day.** A daily collect runs at its scheduled time or,
   after the Mac was off or asleep, at its first background check after waking; that run is
   the day's run, so the scheduled time does not repeat it. **Run now** never moves or
@@ -159,7 +160,9 @@ conditions:
 - **Overdue** — the schedule is enabled, it should have fired at some past time, that
   expected fire plus a **60-minute grace window** has elapsed, and no run has recorded a
   finish at or after the expected fire. In short: it should have run and produced nothing.
-- **Failing** — a run did record, and its most recent result reported failure.
+- **Failing** — a run did record, and its most recent result reported failure. A schedule
+  the app will not run at all, because it refuses the workspace or cannot read the
+  schedule's time, is listed as failing too, with the reason.
 
 A schedule can be both; overdue takes precedence, so you see the more urgent "nothing ran"
 state first. Disabled schedules never raise an issue. The grace window absorbs a slow wake,
