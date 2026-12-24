@@ -408,6 +408,20 @@ struct BackupRecord: Identifiable, Sendable, Hashable {
     var proSkipped = false
     /// A Jamf School workspace's backup: Jamf Protect alone, as there is no Jamf Pro part.
     var noJamfPro = false
+    /// A finished backup whose date has come. A folder a run did not finish, or one dated ahead by
+    /// a clock that was wrong, is listed and is never the latest one.
+    var isCurrent = true
+
+    /// The newest finished backup of `backups`, which come newest first; nil when none is.
+    static func latest(of backups: [BackupRecord]) -> BackupRecord? {
+        backups.first { $0.isCurrent }
+    }
+
+    /// What "Diff Latest" compares with: the newest finished backup that has files. An empty one
+    /// would make every diff meaningless.
+    static func diffTarget(of backups: [BackupRecord]) -> BackupRecord? {
+        backups.first { $0.isCurrent && !$0.isEmpty }
+    }
 
     var createdLabel: String { FileDisplay.shortDate(created) }
     var sizeLabel: String { FileDisplay.size(sizeBytes) }

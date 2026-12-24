@@ -453,6 +453,8 @@ enum PlatformUnavailable: Equatable, Sendable {
     /// A peer changed `profiles.platform` in the shared config.yaml and this Mac has not
     /// confirmed it.
     case held
+    /// This Mac cannot read its record of the shared settings it accepted, so it cannot tell.
+    case recordUnreadable
 
     /// The `[skip]` and `[plan]` sentence; English, it is logged.
     var reason: String {
@@ -460,6 +462,8 @@ enum PlatformUnavailable: Equatable, Sendable {
         case .noProfile: EnvironmentProfiles.noPlatformReason
         case .invalidName: EnvironmentProfiles.invalidPlatformReason
         case .held: EnvironmentProfiles.heldPlatformReason
+        case .recordUnreadable:
+            SharedConfigPin.notConfirmedText("profiles.platform", recordUnreadable: true)
         }
     }
 }
@@ -470,7 +474,7 @@ extension EnvironmentProfiles {
     static let organizationLevelPlatformReason =
         "profiles.platform names an organization-level profile"
     static let heldPlatformReason =
-        "profiles.platform changed in the shared config.yaml and is not confirmed on this Mac"
+        SharedConfigPin.notConfirmedText("profiles.platform", recordUnreadable: false)
 
     /// The auth method that judges the Platform kinds, and why they do not run, for a route:
     /// the one answer `collect`'s screens (freshness strip, Data Sources) share. `resolve` is
@@ -495,14 +499,16 @@ extension EnvironmentProfiles {
     /// and only for another profile than the workspace's own (D18): the writer's seed names the
     /// workspace, which cannot point this Mac at another tenant. Compared with the workspace, not
     /// the Jamf Pro slot, which the same file could set to match.
-    func platformRoute(workspace: String, platformPinAllows: Bool) -> PlatformRoute {
+    func platformRoute(
+        workspace: String, platformPinAllows: Bool, recordUnreadable: Bool = false
+    ) -> PlatformRoute {
         guard source == .profilesBlock else { return .workspaceProfile }
         guard let platform else { return .unavailable(.noProfile) }
         guard ProfileService.isValid(platform) else {
             return .unavailable(.invalidName)
         }
         guard platformPinAllows || platform == workspace else {
-            return .unavailable(.held)
+            return .unavailable(recordUnreadable ? .recordUnreadable : .held)
         }
         return .profile(platform)
     }

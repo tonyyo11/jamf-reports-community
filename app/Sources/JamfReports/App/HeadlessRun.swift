@@ -535,9 +535,9 @@ private func scheduledRunSingleBody(
         let environment = EnvironmentProfiles.resolve(config: routingConfig, workspace: profile)
         let protectOnly = environment.isConfirmedProtectOnly(workspace: profile)
         if environment.isProtectOnly, !protectOnly {
-            let warning = "[warn] profiles.protect for '\(profile)' was changed in the shared "
-                + "config.yaml and is not confirmed on this Mac (Config Doctor); the backup is "
-                + "refused until it is"
+            let warning = "[warn] '\(profile)': "
+                + CollectRouter.protectNotConfirmedReason(environment, profile: profile)
+                + "; the backup is refused until it is"
             print(warning)
             recorder?.record(warning)
         }
@@ -566,6 +566,22 @@ private func scheduledRunSingleBody(
                   RunFailureCause.backupRetryCouldHelp(cause, exit: exit) else { return }
             progress.backupRetryAt = BackupRetry.time(
                 failedAt: Date(), startedAt: progress.scheduleStart)
+        }
+        // A card names the later try only once that is saved, which the tick does after this run.
+        func sendCard(_ error: String) async {
+            let started = progress.scheduleStart
+            let send: RetryCard = { retrySaved in
+                await ScheduledRunSignals.notifyScheduledRunFailure(
+                    config: routingConfig, profile: profile, mode: mode,
+                    errorDescription: error, recorder: nil, fallbackNotify: routingNotify,
+                    scheduleKey: cardKey, isTriedAgain: retrySaved, cardDay: started)
+            }
+            guard progress.backupRetryAt != nil else { return await send(false) }
+            let log = AttentionLog.current?.following()
+            progress.retryCard = { saved in
+                await AttentionLog.$current.withValue(log) { await send(saved) }
+                log?.commit()
+            }
         }
         do {
             let bridge = CLIBridge()
@@ -618,12 +634,7 @@ private func scheduledRunSingleBody(
                 noteRetry(run.cause, exit: exit)
             }
             if let failureDetail = failureDetail ?? run.nothingKeptReason {
-                await ScheduledRunSignals.notifyScheduledRunFailure(
-                    config: routingConfig, profile: profile, mode: mode,
-                    errorDescription: failureDetail, recorder: nil, fallbackNotify: routingNotify,
-                    scheduleKey: cardKey, isTriedAgain: progress.backupRetryAt != nil,
-                    cardDay: progress.scheduleStart
-                )
+                await sendCard(failureDetail)
             }
             return exit
         } catch {
@@ -635,12 +646,7 @@ private func scheduledRunSingleBody(
             let cause = RunFailureCause(error: error)
             finish(.failed, exitCode: 1, failureCause: cause)
             noteRetry(cause, exit: nil)
-            await ScheduledRunSignals.notifyScheduledRunFailure(
-                config: routingConfig, profile: profile, mode: mode,
-                errorDescription: errorDesc, recorder: nil, fallbackNotify: routingNotify,
-                scheduleKey: cardKey, isTriedAgain: progress.backupRetryAt != nil,
-                cardDay: progress.scheduleStart
-            )
+            await sendCard(errorDesc)
             return 1
         }
     }
@@ -1059,6 +1065,7 @@ func runSchedule(
         outcome.backupRetry = progress.backupRetryAt.map {
             BackupRetry(at: $0, profiles: [schedule.profile])
         }
+        outcome.retryCard = progress.retryCard
         return outcome
     }
     let excluded = Set(schedule.excludedProfiles ?? [])
@@ -1113,6 +1120,9 @@ func runSchedule(
             continuing: continuing?.profiles[name], triesBackupAgain: triesBackupAgain)
         ends.append((name, progress.runEnd))
         retries[name] = progress.backupRetryAt
+        // Sent now, promising nothing: the try is saved once every workspace has run, hours later
+        // maybe, and a run that ends before that would take the card with it.
+        await progress.retryCard?(false)
         return ProfileOutcome(
             profile: name, exitCode: code, incomplete: honesty.incomplete,
             retryCouldHelp: honesty.retryCouldHelp(profile: name, exitCode: code, since: start),

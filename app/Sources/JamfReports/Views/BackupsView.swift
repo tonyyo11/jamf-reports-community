@@ -5,6 +5,8 @@ struct BackupsView: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var bridge = CLIBridge()
+    /// What demo mode lists.
+    var demoBackups = DemoData.backups
     @State private var backups: [BackupRecord] = []
     /// The `dataSource` `backups` was listed for; the list and its Delete and Diff wait for it.
     @State private var loadedSource: String?
@@ -67,15 +69,9 @@ struct BackupsView: View {
         SystemActions.reveal(backup.url)
     }
 
-    private var latestBackup: BackupRecord? {
-        backups.first
-    }
+    private var latestBackup: BackupRecord? { BackupRecord.latest(of: backups) }
 
-    /// What "Diff Latest" compares against: the newest backup that has files. An empty newest
-    /// backup would make every diff meaningless.
-    private var diffTarget: BackupRecord? {
-        backups.first { !$0.isEmpty }
-    }
+    private var diffTarget: BackupRecord? { BackupRecord.diffTarget(of: backups) }
 
     private var selectionIncludesEmptyBackup: Bool {
         backups.contains { selectedBackups.contains($0.id) && $0.isEmpty }
@@ -406,7 +402,7 @@ struct BackupsView: View {
     }
 
     /// The table reads this copy. `backups` keeps the library's order, newest first, which
-    /// "latest" (`backups.first`), Diff and the totals read.
+    /// "latest", Diff and the totals read.
     private var sortedBackups: [BackupRecord] {
         AppLogger.signpost("table-sort") {
             TableSort.sorted(backups, by: sort.wrappedValue.first, value: Self.sortValue)
@@ -557,7 +553,8 @@ struct BackupsView: View {
                      sub: L("JSON backup files"), fillsHeight: true)
             StatTile(
                 label: L("Latest"), value: latestBackup.map { FileDisplay.day($0.created) } ?? L("None"),
-                sub: latestBackup?.name ?? L("No backup"),
+                sub: latestBackup?.name
+                    ?? (backups.isEmpty ? L("No backup") : L("No finished, current backup")),
                 fillsHeight: true,
                 action: latestBackup.map { latest in { selectedBackups = [latest.id] } },
                 actionHint: L("Selects the latest backup in the list"))
@@ -786,10 +783,10 @@ struct BackupsView: View {
             }
             backupReading = .of(exit: run.exit, honesty: honesty)
             isRunningBackup = false
-            if run.exit == 0 {
-                backupLabel = ""
-                await reload()
-            } else {
+            if run.exit == 0 { backupLabel = "" }
+            // A partial backup is kept too.
+            if run.exit == 0 || run.folder != nil { await reloadAfterChange() }
+            if run.exit != 0 {
                 errorNote = ProfileSaveNote(
                     profile: profile,
                     line: run.failureText(operation: L("Backup for \(profile)")))
@@ -856,7 +853,7 @@ struct BackupsView: View {
         // Walks every backup folder and reads its manifest, which can be slow on a synced share.
         let listed: [BackupRecord]?
         if workspace.demoMode {
-            listed = DemoData.backups
+            listed = demoBackups
         } else {
             listed = await ScreenLoad.paint(
                 stillCurrent: { source == dataSource },
@@ -883,7 +880,13 @@ struct BackupsView: View {
             }
         }.value
         if let failure { errorNote = ProfileSaveNote(profile: profile, line: failure) }
+        await reloadAfterChange()
+    }
+
+    /// The list, and the missing-backup item, which is read from the backups kept.
+    private func reloadAfterChange() async {
         await reload()
+        await workspace.refreshDataFreshness()
     }
 
     private func color(for level: CLIBridge.LogLevel) -> Color {
@@ -953,11 +956,12 @@ extension BackupsView {
     /// The library lists newest first, and the table opens in that order.
     static let defaultSort = TableSort<BackupRecord>(column: Column.created.rawValue, order: .reverse)
 
-    /// The Backup column sorts by what it shows: the label, or the folder name without one.
+    /// The Backup column sorts by what it shows: the label, or the folder name without one. A
+    /// folder that is no current backup has no date to sort by, so it comes last either way.
     nonisolated static func sortValue(_ backup: BackupRecord, _ column: String) -> SortValue? {
         switch Column(rawValue: column) {
         case .backup: SortValue.nonEmpty(backup.displayName)
-        case .created: .date(backup.created)
+        case .created: backup.isCurrent ? .date(backup.created) : nil
         case .files: .number(Double(backup.fileCount))
         case .size: .number(Double(backup.sizeBytes))
         case nil: nil
@@ -981,25 +985,19 @@ struct BackupLibrary {
         }
 
         // In typed steps: one chain that does all of it is more than Swift 6.2 can type-check.
-        let read: [(record: BackupRecord, finished: Bool)] = entries
+        let read: [BackupRecord] = entries
             .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
             .filter { !$0.lastPathComponent.hasPrefix(".") }
-            .compactMap { record(from: $0, root: root) }
-        let newestFirst = read.sorted { $0.record.created > $1.record.created }
-        var current: [BackupRecord] = []
-        var rest: [BackupRecord] = []
-        for (record, finished) in newestFirst {
-            if finished, !BackupMaintenance.isDatedAhead(record.created, now: now) {
-                current.append(record)
-            } else {
-                rest.append(record)
-            }
-        }
+            .compactMap { record(from: $0, root: root, now: now) }
+        let newestFirst = read.sorted { $0.created > $1.created }
+        let current: [BackupRecord] = newestFirst.filter(\.isCurrent)
+        let rest: [BackupRecord] = newestFirst.filter { !$0.isCurrent }
         return current + rest
     }
 
-    /// `finished` when a manifest gives the number of files, 0 for a backup that kept none.
-    private func record(from url: URL, root: URL) -> (record: BackupRecord, finished: Bool)? {
+    /// Finished when a manifest gives the number of files. Unlike `isRecoveryPoint`, 0 counts: a
+    /// backup that kept none is the latest one, and its notes on what failed are read from there.
+    private func record(from url: URL, root: URL, now: Date) -> BackupRecord? {
         guard let dir = WorkspacePathGuard.validate(url, under: root) else { return nil }
         let manifest = readManifest(dir.appendingPathComponent("manifest.json"), root: root)
         let stats = directoryStats(dir, root: root)
@@ -1007,7 +1005,7 @@ struct BackupLibrary {
             .contentModificationDate
         let created = BackupRecord.created(
             manifest: manifest.created, name: dir.lastPathComponent, modified: modified)
-        let record = BackupRecord(
+        return BackupRecord(
             name: dir.lastPathComponent,
             label: manifest.label,
             created: created,
@@ -1017,9 +1015,12 @@ struct BackupLibrary {
             protect: manifest.protect,
             proFailed: manifest.pro?.state == .failed,
             proSkipped: manifest.pro?.state == .skipped,
-            noJamfPro: manifest.pro?.isNoJamfPro == true
+            noJamfPro: manifest.pro?.isNoJamfPro == true,
+            isCurrent: (manifest.fileCount ?? -1) >= 0
+                && !BackupMaintenance.isDatedAhead(created, now: now)
+                && BackupRecord.dateInName(dir.lastPathComponent)
+                    .map { BackupMaintenance.isDatedAhead($0, now: now) } != true
         )
-        return (record, (manifest.fileCount ?? -1) >= 0)
     }
 
     private func readManifest(_ url: URL, root: URL) -> BackupManifest {
@@ -1292,6 +1293,14 @@ private struct DiffValuePair: View {
     .preferredColorScheme(.dark)
 }
 #Preview("Backups") { sortedPagePreview(BackupsView(), sorts: [:]) }
+#Preview("Backups, a folder dated ahead and an unfinished one") {
+    let odd = [("20990101T010101", 4_070_912_461.0), ("20260601T010101", 1_780_300_800)].map {
+        BackupRecord(
+            name: $0.0, label: "", created: Date(timeIntervalSince1970: $0.1), sizeBytes: 90_000,
+            fileCount: 4, url: URL(fileURLWithPath: "/dev/null"), isCurrent: false)
+    }
+    sortedPagePreview(BackupsView(demoBackups: DemoData.backups + odd), sorts: [:])
+}
 #Preview("Backups, sorted by files") {
     sortedPagePreview(BackupsView(), sorts: ["tableSort.backups": "files:asc"])
 }

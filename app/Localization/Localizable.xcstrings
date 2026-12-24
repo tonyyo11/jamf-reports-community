@@ -114754,6 +114754,46 @@
         }
       }
     },
+    "No finished, current backup" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein abgeschlossenes, aktuelles Backup"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin copia de seguridad finalizada y actual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune sauvegarde terminée et actuelle"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun backup completato e attuale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了した現在のバックアップなし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem backup concluído e atual"
+          }
+        }
+      }
+    },
     "No group data detected" : {
       "localizations" : {
         "de" : {
@@ -123223,6 +123263,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada é excluído. As pastas são movidas para uma nova pasta dentro da pasta mesclada ao lado dos seus espaços de trabalho, sem o ponto inicial de cada nome para que o Finder as liste. Uma pasta que não puder ser movida fica onde está e a linha continua a listá-la."
+          }
+        }
+      }
+    },
+    "Nothing is known to have changed. Until you confirm, the settings a shared file could redirect stay at their safe values on this Mac, and the product follows config.yaml. Check the values config.yaml holds now, then confirm: that replaces the record." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es ist keine Änderung bekannt. Bis du bestätigst, behalten die Einstellungen, die eine geteilte Datei umlenken könnte, auf diesem Mac ihre sicheren Werte, und das Produkt folgt config.yaml. Prüfe die Werte, die config.yaml jetzt enthält, und bestätige dann: Das ersetzt die Aufzeichnung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se conoce ningún cambio. Hasta que lo confirme, los ajustes que un archivo compartido podría redirigir conservan sus valores seguros en este Mac, y el producto sigue config.yaml. Revise los valores que config.yaml contiene ahora y luego confirme: eso reemplaza el registro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun changement n’est connu. Tant que vous ne confirmez pas, les réglages qu’un fichier partagé pourrait rediriger gardent leurs valeurs sûres sur ce Mac, et le produit suit config.yaml. Vérifiez les valeurs que config.yaml contient maintenant, puis confirmez : cela remplace l’enregistrement."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non risulta alcuna modifica. Finché non confermi, le impostazioni che un file condiviso potrebbe reindirizzare mantengono i valori sicuri su questo Mac, e il prodotto segue config.yaml. Controlla i valori che config.yaml contiene ora, poi conferma: questo sostituisce il registro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更があったかどうかは分かっていません。確認するまで、共有ファイルが変更できる設定はこの Mac では安全な値のままになり、製品は config.yaml に従います。config.yaml の現在の値を確認してから承認してください。記録が置き換えられます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não se sabe de nenhuma mudança. Até você confirmar, os ajustes que um arquivo compartilhado poderia redirecionar mantêm os valores seguros neste Mac, e o produto segue o config.yaml. Confira os valores que o config.yaml contém agora e depois confirme: isso substitui o registro."
           }
         }
       }
@@ -149657,6 +149737,46 @@
         }
       }
     },
+    "Saved in the workspace's %@ folder: this Mac cannot read its record of the shared settings it accepted. Confirm in Config Doctor." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Ordner „%@“ des Arbeitsbereichs gespeichert: Dieser Mac kann seine Aufzeichnung der akzeptierten geteilten Einstellungen nicht lesen. In Config Doctor bestätigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado en la carpeta “%@” del espacio de trabajo: este Mac no puede leer su registro de la configuración compartida que aceptó. Confirmar en Config Doctor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistré dans le dossier « %@ » de l’espace de travail : ce Mac ne peut pas lire son enregistrement de la config partagée acceptée. Confirmer dans Config Doctor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvato nella cartella '%@' dello spazio di lavoro: questo Mac non riesce a leggere il proprio registro della configurazione condivisa accettata. Conferma in Config Doctor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースの %@ フォルダに保存しました。この Mac は、承認した共有設定の記録を読み取れません。Config Doctor で確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvo na pasta ‘%@’ do espaço de trabalho: este Mac não consegue ler seu registro da configuração compartilhada aceita. Confirme no Config Doctor."
+          }
+        }
+      }
+    },
     "Saved on this Mac for the next diagnostic bundle" : {
       "localizations" : {
         "de" : {
@@ -172966,6 +173086,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este login do Jamf Protect é um ambiente próprio."
+          }
+        }
+      }
+    },
+    "This Mac cannot read its record of the shared settings it accepted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac kann seine Aufzeichnung der akzeptierten geteilten Einstellungen nicht lesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no puede leer su registro de la configuración compartida que aceptó"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac ne peut pas lire son enregistrement de la config partagée acceptée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo Mac non riesce a leggere il proprio registro della configurazione condivisa accettata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac は、承認した共有設定の記録を読み取れません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac não consegue ler seu registro da configuração compartilhada aceita"
           }
         }
       }

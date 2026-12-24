@@ -132,10 +132,10 @@ enum FleetReportEmitter {
             return nil
         }
         let dir = try outputDir ?? consolidatedDir()
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let stem = "fleet-\(ExportNaming.sanitize(group.name))"
         let url = dir.appendingPathComponent("\(stem)-\(timestamp).csv")
         try ReportWriteFailure.naming(url) {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try csv(for: rollup).write(to: url, atomically: true, encoding: .utf8)
         }
         return url

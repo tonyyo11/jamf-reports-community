@@ -178,6 +178,7 @@ enum ProtectBackup {
         config: ReportConfig?,
         workspaceProfile: String,
         pinAllows: (String) -> Bool,
+        recordUnreadable: () -> Bool = { false },
         protectRefusal: (String) -> String? = { _ in nil },
         sharedStorage: () -> String?,
         syncedStorageAllowed: () -> Bool = { false }
@@ -191,7 +192,9 @@ enum ProtectBackup {
               environment.runsProtect else { return .notConnected }
         let key = environment.protectKey
         guard pinAllows(environment.protect ?? "") else {
-            return .skip(reason: "\(key) changed in the shared config.yaml and is not confirmed on this Mac (Config Doctor)")
+            return .skip(
+                reason: SharedConfigPin.notConfirmedText(key, recordUnreadable: recordUnreadable())
+                    + " (Config Doctor)")
         }
         guard let protectProfile = environment.protect else {
             return .skip(reason: "protect.enabled is set but protect.profile is empty")
@@ -352,6 +355,9 @@ extension CLIBridge {
         let plan = ProtectBackup.plan(
             config: config, workspaceProfile: profile,
             pinAllows: { SharedConfigPin.protectAllowed(profile: profile, name: $0) },
+            recordUnreadable: {
+                SharedConfigPin.isUnreadable(profile: profile, appSupport: AppSupport.directory())
+            },
             protectRefusal: { _ in refusal },
             sharedStorage: { syncedPlace = sharedStorage(); return syncedPlace },
             syncedStorageAllowed: {
@@ -406,7 +412,7 @@ extension CLIBridge {
         }
         var result = ProtectBackup.result(exit: exit, directory: validated)
         result.keychainLocked = exit != 0 && stderr.sawKeychainLocked
-        result.outage = exit != 0 && stderr.connection.isOutage
+        result.outage = exit != 0 && stderr.connection.isOutageOrNoAnswer
         result.refusedSignIn = exit != 0 && stderr.connection.reportedRefusal
         // It ran, so a skip is over; what it left decides the other code.
         AttentionLog.clear(.protectBackupSkipped)

@@ -225,6 +225,22 @@ final class BackupFreshnessTests: XCTestCase {
             [schedule()], started: ["com.example.backup": now.addingTimeInterval(-2 * day)]))
     }
 
+    /// A folder that is refused, or a workspace that is not there, is not one that keeps none.
+    func testNoneKeptIsSaidOnlyWhereTheFolderIsKnownToBeAbsent() throws {
+        let started = ["com.example.backup": now.addingTimeInterval(-2 * day)]
+        let folder = workspace.appendingPathComponent("backups")
+        try FileManager.default.removeItem(at: folder)
+        XCTAssertNotNil(item([schedule()], started: started), "no folder: none is kept")
+
+        let elsewhere = root.appendingPathComponent("elsewhere")
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: folder, withDestinationURL: elsewhere)
+        XCTAssertNil(item([schedule()], started: started), "a link is refused, not read")
+
+        try FileManager.default.removeItem(at: workspace)
+        XCTAssertNil(item([schedule()], started: started), "the workspace is not there")
+    }
+
     func testADailyScheduleReadsEveryDay() throws {
         try backup("old", daysAgo: 3)
         let raised = try XCTUnwrap(item([schedule("Daily 02:00")]))
@@ -334,7 +350,7 @@ final class BackupFreshnessTests: XCTestCase {
             let started = state
             let check = BackupFreshness.checker(
                 for: logins, schedules: [schedule], tickState: { started })
-            XCTAssertEqual(logins.compactMap { check($0.name, now)?.item.message }, [])
+            XCTAssertEqual(logins.compactMap { check($0.name, now).item?.message }, [])
         }
     }
 
@@ -375,7 +391,7 @@ final class BackupFreshnessTests: XCTestCase {
             let check = BackupFreshness.checker(
                 for: [listed(workspaceName, product)], schedules: [schedule()],
                 tickState: { started })
-            return check(workspaceName, now) != nil
+            return check(workspaceName, now).item != nil
         }
         for config in [true, false] {
             if !config {
@@ -425,7 +441,29 @@ final class BackupFreshnessTests: XCTestCase {
         let check = BackupFreshness.checker(
             for: [listed(workspaceName)], schedules: [schedule(all: true)],
             tickState: { started })
-        XCTAssertNotNil(check(workspaceName, now), "the card is sent for it too")
+        XCTAssertNotNil(check(workspaceName, now).item, "the card is sent for it too")
+    }
+
+    /// With none kept, a look inside the wait after a run's start says so, and nothing else does.
+    func testALookInsideTheWaitIsTooEarly() throws {
+        func look(hours: Double) -> String {
+            var state = TickState()
+            state.lastStarted = ["com.example.backup": now.addingTimeInterval(-hours * 3600)]
+            let started = state
+            let check = BackupFreshness.checker(
+                for: [listed(workspaceName)], schedules: [schedule("Daily 02:00")],
+                tickState: { started })
+            switch check(workspaceName, now) {
+            case .nothing: return "nothing"
+            case .healthy: return "healthy"
+            case .tooEarly: return "too early"
+            case .stale: return "stale"
+            }
+        }
+        XCTAssertEqual(look(hours: 3.9), "too early")
+        XCTAssertEqual(look(hours: 4), "stale")
+        try backup("fresh", daysAgo: 1)
+        XCTAssertEqual(look(hours: 1), "healthy")
     }
 
     /// A group filter's members are not known here, and a schedule with no label never runs.
@@ -452,5 +490,29 @@ final class BackupFreshnessTests: XCTestCase {
         try backup("old", daysAgo: 30)
         try writeConfig("profiles: [this, is, not, a, mapping\n")
         XCTAssertNil(item([schedule()]))
+    }
+}
+
+extension XCTestCase {
+    /// `profile`, a workspace added long ago, has a daily backup scheduled on this Mac that
+    /// started five hours ago and kept nothing, in the files the app reads by default. With `all`
+    /// the schedule is for every workspace and names none.
+    func scheduleABackupThatKeepsNothing(for profile: String, all: Bool = false) throws {
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("backups"), withIntermediateDirectories: true)
+        try FileManager.default.setAttributes(
+            [.creationDate: Date(timeIntervalSinceNow: -400 * 86_400)], ofItemAtPath: workspace.path)
+        let label = "\(LaunchAgentWriter.labelPrefix).\(profile).backup"
+        var schedule = Schedule(
+            name: "backup", profile: all ? "" : profile, schedule: "Daily 02:00", cadence: "custom",
+            mode: .backup, next: "—", last: "—", lastStatus: .ok, artifacts: [], enabled: true,
+            launchAgentLabel: label)
+        if all { schedule.multiTarget = MultiTarget(scope: .all) }
+        _ = AppSupport.directory()
+        try ScheduleStore().save([try XCTUnwrap(ScheduleRecord(schedule: schedule))])
+        var state = TickState()
+        state.lastStarted[label] = Date(timeIntervalSinceNow: -5 * 3600)
+        try state.save()
     }
 }

@@ -123,6 +123,7 @@ final class BackupRetryTests: XCTestCase {
 
         state.noteStarted(label, at: at(7, 8, 5), reason: .retry)
         try state.save(url: file)
+        XCTAssertEqual(TickState.load(url: file).backupRetriedOn, [label: at(7, 8, 5)])
         XCTAssertTrue(due(TickState.load(url: file), at(7, 9, 30)).isEmpty)
     }
 
@@ -203,6 +204,40 @@ final class BackupRetryTests: XCTestCase {
             recordFailure: { recorded.append($1) }, notifyOverdue: {})
         XCTAssertEqual(code, 1)
         XCTAssertEqual(recorded.filter { $0.contains("will not run") }.count, 1, "\(recorded)")
+    }
+
+    /// The planned try is saved whether or not the run also changed what is known about its
+    /// failure: a backup that fails the same way each week changes nothing there.
+    func testAPlannedRetryIsSavedAlsoWhenNothingElseChanged() async {
+        for known in [Set<String>(), [label]] {
+            var state = TickState()
+            state.retryWouldRepeat = known
+            let (_, saved) = await tick(state, at(7, 7), ends: failed(retryAt: at(7, 8)))
+            XCTAssertEqual(saved.backupRetry[label]?.at, at(7, 8), "\(known)")
+        }
+    }
+
+    /// The card is sent once the tick knows whether the later try is on disk.
+    func testTheCardIsSentAfterTheRetryIsSavedAndSaysWhetherItWas() async {
+        struct Full: Error {}
+        let label = label
+        for fails in [false, true] {
+            nonisolated(unsafe) var saved = TickState()
+            nonisolated(unsafe) var saves = 0
+            nonisolated(unsafe) var told: [Bool] = []
+            nonisolated(unsafe) var onDisk: BackupRetry?
+            var outcome = failed(retryAt: at(7, 8))
+            outcome.retryCard = { told.append($0); onDisk = saved.backupRetry[label] }
+            let ends = outcome
+            _ = await TickLoop.runDue(
+                due(TickState(), at(7, 7)), state: TickState(), runNowLabels: [],
+                clock: { self.at(7, 7) },
+                save: { saves += 1; if fails, saves > 1 { throw Full() }; saved = $0 },
+                clearRunNowMarker: { _ in }, perform: { _ in ends },
+                recordFailure: { _, _ in }, notifyOverdue: {})
+            XCTAssertEqual(told, [!fails])
+            XCTAssertEqual(onDisk != nil, !fails)
+        }
     }
 
     func testAStateFileWithNoRetryOrADamagedOneKeepsItsStamps() throws {
@@ -394,7 +429,7 @@ final class BackupRetryTests: XCTestCase {
     private func run(
         _ schedule: Schedule, says text: String, exits code: Int32, fine: String = "none",
         mayRetry: Bool = true, only: Set<String>? = nil, startedAt: Date = Date(),
-        onStdout: Bool = false
+        onStdout: Bool = false, asTheBackgroundItem: Bool = false, retrySaved: Bool? = true
     ) async throws -> ScheduleRunOutcome {
         let script = root.appendingPathComponent("stand-in-cli")
         let words = root.appendingPathComponent("stand-in-says")
@@ -414,11 +449,18 @@ final class BackupRetryTests: XCTestCase {
         let probe = JamfCLIInstaller.installedVersionProbe
         JamfCLIInstaller.installedVersionProbe = { nil }
         defer { JamfCLIInstaller.installedVersionProbe = probe }
-        return await ExecutableLocator.$standIn.withValue(script) {
-            await runSchedule(
+        let outcome = await ExecutableLocator.$standIn.withValue(script) {
+            if asTheBackgroundItem {
+                return await TickEnvironment().perform(
+                    TickScheduler.DueRun(schedule: schedule, reason: .fire, mayRetryBackup: mayRetry))
+            }
+            return await runSchedule(
                 schedule, verbose: false, only: only, triesBackupAgain: mayRetry,
                 startedAt: startedAt)
         }
+        // As the tick does, once it has saved the retry; nil sends none yet.
+        if let retrySaved { await outcome.retryCard?(retrySaved) }
+        return outcome
     }
 
     /// jamf-cli exits 1 both for a server it could not reach and for a rejected sign-in; its text
@@ -433,7 +475,17 @@ final class BackupRetryTests: XCTestCase {
         XCTAssertEqual(WebhookCapture.posted[0].contains("tried once more"), expected)
     }
 
+    /// Too near midnight no failure plans a retry, so a test that one plans none would prove
+    /// nothing.
+    private func skipNearMidnight() throws {
+        let now = Date()
+        try XCTSkipIf(
+            BackupRetry.time(failedAt: now.addingTimeInterval(120), startedAt: now) == nil,
+            "too close to midnight")
+    }
+
     func testARejectedSignInWithTheSameExitCodeIsNot() async throws {
+        try skipNearMidnight()
         let refused = try await run(backup(), says: Captured.rejectedSignIn, exits: 1)
         XCTAssertEqual(refused.exitCode, 1)
         XCTAssertNil(refused.backupRetry)
@@ -445,11 +497,88 @@ final class BackupRetryTests: XCTestCase {
 
     /// A Mac that wakes: the first requests fail on the network, the rest on the credentials.
     func testARejectedSignInAfterANetworkErrorIsNotTriedAgain() async throws {
+        try skipNearMidnight()
         let outcome = try await run(
             backup(), says: Captured.noSuchHost + "\n" + Captured.rejectedSignIn, exits: 1)
         XCTAssertEqual(outcome.exitCode, 1)
         XCTAssertNil(outcome.backupRetry)
         XCTAssertFalse(WebhookCapture.posted[0].contains("tried once more"))
+    }
+
+    func testASignInRefusedAsUnauthorizedAfterANetworkErrorIsNotTriedAgain() async throws {
+        try skipNearMidnight()
+        let outcome = try await run(
+            backup(),
+            says: Captured.noSuchHost + "\nWARNING: failed to list scripts: HTTP 401 Unauthorized",
+            exits: 1)
+        XCTAssertEqual(outcome.exitCode, 1)
+        XCTAssertNil(outcome.backupRetry)
+        XCTAssertFalse(WebhookCapture.posted[0].contains("tried once more"))
+    }
+
+    /// The card promises the later try only when it was saved, and waits to be told. What the
+    /// webhook answers then still reaches Needs attention.
+    func testACardPromisesNoRetryThatWasNotSaved() async throws {
+        try skipNearMidnight()
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("Jamf-Reports/\(workspaceName)/automation"),
+            withIntermediateDirectories: true)
+        let outcome = try await run(
+            backup(), says: Captured.noSuchHost, exits: 1, retrySaved: nil)
+        XCTAssertNotNil(outcome.backupRetry)
+        XCTAssertEqual(WebhookCapture.posted.count, 0, "not before the retry is saved")
+        WebhookCapture.respond(with: 500)
+        await outcome.retryCard?(false)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertFalse(try XCTUnwrap(WebhookCapture.posted.first).contains("tried once more"))
+        let item = try XCTUnwrap(
+            AttentionLog.openItems(profile: workspaceName).first { $0.code == .webhookRejected })
+        XCTAssertNotNil(item.runLog, "it still opens the run that failed")
+    }
+
+    /// A run of several workspaces saves its one retry at the end, so each card goes out when its
+    /// workspace has failed and names no later try.
+    func testEachWorkspacesCardGoesOutBeforeTheRunEndsAndPromisesNothing() async throws {
+        try skipNearMidnight()
+        for name in ["away-1", "away-2"] {
+            try addWorkspace(name)
+            let config = root.appendingPathComponent("Jamf-Reports/\(name)/config.yaml")
+            let text = try String(contentsOf: config, encoding: .utf8)
+                + "notify:\n  enabled: true\n  provider: teams\n  url: \"\(WebhookCapture.webhookURL)\"\n"
+            try text.write(to: config, atomically: true, encoding: .utf8)
+        }
+        let outcome = try await run(
+            backup(all: true), says: Captured.noSuchHost, exits: 1, retrySaved: nil)
+        XCTAssertEqual(outcome.backupRetry?.profiles, [workspaceName, "away-1", "away-2"])
+        XCTAssertNil(outcome.retryCard)
+        XCTAssertEqual(WebhookCapture.posted.count, 3)
+        XCTAssertFalse(WebhookCapture.posted.contains { $0.contains("tried once more") })
+    }
+
+    /// A server that takes the connection and never answers is tried again like one that is not
+    /// reached.
+    func testAServerThatNeverAnswersIsTriedAgain() async throws {
+        try skipNearMidnight()
+        for line in RejectedSignInPrecedenceTests.unanswered {
+            let outcome = try await run(
+                backup(), says: RejectedSignInPrecedenceTests.smallerPage + "\n" + line, exits: 1)
+            XCTAssertEqual(outcome.backupRetry?.profiles, [workspaceName], line)
+        }
+        let paged = try await run(
+            backup(), says: RejectedSignInPrecedenceTests.smallerPage, exits: 1)
+        XCTAssertNil(paged.backupRetry)
+    }
+
+    /// The background item hands its run the leave to plan a second try, and only that leave.
+    func testTheBackgroundItemsRunPlansTheRetryOnlyWithLeave() async throws {
+        try skipNearMidnight()
+        for may in [true, false] {
+            let outcome = try await run(
+                backup(), says: Captured.noSuchHost, exits: 1, mayRetry: may,
+                asTheBackgroundItem: true)
+            XCTAssertEqual(outcome.exitCode, 1)
+            XCTAssertEqual(outcome.backupRetry != nil, may)
+        }
     }
 
     /// A run of every workspace that passes midnight: a workspace that fails after it has no

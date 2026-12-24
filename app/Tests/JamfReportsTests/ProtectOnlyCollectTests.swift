@@ -511,7 +511,7 @@ final class ProtectOnlyCollectTests: XCTestCase {
         XCTAssertTrue(outcome.endsRetries)
         let input = try XCTUnwrap(LaunchAgentService.healthInputs(
             schedules: [backupSchedule(name)], statusProfile: name).first)
-        XCTAssertTrue(try XCTUnwrap(input.refusal).contains("awaiting confirmation"))
+        XCTAssertTrue(try XCTUnwrap(input.refusal).contains("not confirmed on this Mac"))
     }
 
     /// The refusal comes before the claim and retention: the gate is never
@@ -670,7 +670,7 @@ final class ProtectOnlyCollectTests: XCTestCase {
         let config = try configAt(root, name)
         let reason = try XCTUnwrap(CollectRouter.runRefusal(
             profile: name, operation: "Collect", config: config))
-        XCTAssertTrue(reason.contains("awaiting confirmation"), reason)
+        XCTAssertTrue(reason.contains("not confirmed on this Mac"), reason)
         XCTAssertNotNil(CollectRouter.scheduleRunRefusal(snapshotSchedule(name)))
         let outcome = await runSchedule(snapshotSchedule(name), verbose: false)
         XCTAssertEqual(outcome.exitCode, 0)

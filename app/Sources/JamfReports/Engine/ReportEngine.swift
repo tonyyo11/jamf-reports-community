@@ -2892,11 +2892,13 @@ struct ReportEngine: Sendable {
     static func platformRoute(
         environment: EnvironmentProfiles, workspace: WorkspaceID
     ) -> PlatformRoute {
-        environment.platformRoute(
-            workspace: workspace.name,
-            platformPinAllows: environment.source != .profilesBlock
-                || SharedConfigPin.platformAllowed(
-                    profile: workspace.name, name: environment.platform ?? ""))
+        let allowed = environment.source != .profilesBlock
+            || SharedConfigPin.platformAllowed(
+                profile: workspace.name, name: environment.platform ?? "")
+        return environment.platformRoute(
+            workspace: workspace.name, platformPinAllows: allowed,
+            recordUnreadable: !allowed && SharedConfigPin.isUnreadable(
+                profile: workspace.name, appSupport: AppSupport.directory()))
     }
 
     /// Where the Platform kinds run and what skips them, resolved once per run.
