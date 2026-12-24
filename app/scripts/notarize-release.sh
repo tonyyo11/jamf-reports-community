@@ -9,7 +9,7 @@ set -euo pipefail
 readonly NOTARY_PROFILE="${1:?Keychain profile name required (run: xcrun notarytool store-credentials)}"
 
 # Resolve APP_PATH before declaring readonly so a failed cd is loud.
-APP_PATH_RAW="$(cd -- "$(dirname -- "$0")/../build/JamfReports.app" && pwd -P)"
+APP_PATH_RAW="$(cd -- "$(dirname -- "$0")/../build/Junco.app" && pwd -P)"
 readonly APP_PATH="$APP_PATH_RAW"
 
 if [[ ! -d "$APP_PATH" ]]; then

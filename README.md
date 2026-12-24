@@ -116,7 +116,7 @@ install each new beta over the old one by hand.
 
 ## Install
 
-**1. Install the app.** Download `JamfReports-<version>.pkg` or `JamfReports-<version>.dmg` from
+**1. Install the app.** Download `Junco-<version>.pkg` or `Junco-<version>.dmg` from
 the [latest release](https://github.com/tonyyo11/jamf-reports-community/releases/latest). Both
 are signed with a Developer ID and notarized by Apple. The `.pkg` installs to `/Applications`
 and suits deployment through Jamf Pro; the `.dmg` is for dragging the app in by hand. On an

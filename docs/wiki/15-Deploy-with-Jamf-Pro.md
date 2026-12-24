@@ -12,7 +12,7 @@ Macs of the people who build reports.
 | Component | Requirement |
 |---|---|
 | Mac | macOS Sequoia 15 or later, Apple silicon. The `.pkg` is arm64 only. |
-| Jamf Reports | 2.12.0 (the current release), from [Releases](https://github.com/tonyyo11/jamf-reports-community/releases/latest) |
+| Jamf Reports | 3.0.0 or later, from [Releases](https://github.com/tonyyo11/jamf-reports-community/releases/latest) |
 | jamf-cli | 1.29.0 or later, from [jamf-cli releases](https://github.com/Jamf-Concepts/jamf-cli/releases). 2.12.0 was tested with jamf-cli 1.38.0. |
 | Jamf Pro | Jamf Cloud or on-premises. A direct connection uses an API role and client. The Jamf Platform API is Jamf Cloud only. This guide was tested on Jamf Pro 11.34 (Jamf Cloud), deploying to a Mac running macOS Sequoia 15.7. |
 | Jamf School | Optional, instead of Jamf Pro: an API key with read methods. See [Jamf School](https://github.com/tonyyo11/jamf-reports-community/wiki/08-Jamf-School). |
@@ -46,15 +46,16 @@ to them directly. The app hands it to jamf-cli, which stores it in the keychain.
 
 Download both installers. Both are signed with a Developer ID and notarized by Apple.
 
-- `JamfReports-2.12.0.pkg`, from the Jamf Reports release. It installs `JamfReports.app` to
-  `/Applications`. The package identifier is `com.tonyyo.jamfreports.pkg`.
+- `Junco-3.0.0.pkg`, from the Jamf Reports release. It installs `Junco.app` to
+  `/Applications`, and renames an installed `JamfReports.app` first. The package identifier is
+  `com.tonyyo.jamfreports.pkg`.
 - `jamf-cli-<version>.pkg`, from the jamf-cli release.
 
 Check each download against the release's checksum file (`SHA256SUMS` for Jamf Reports,
 `checksums.txt` for jamf-cli):
 
 ```bash
-shasum -a 256 JamfReports-2.12.0.pkg
+shasum -a 256 Junco-3.0.0.pkg
 ```
 
 In Jamf Pro, go to **Settings › Computer management › Packages**, choose **New**, and upload
@@ -67,7 +68,7 @@ each package. The package's SHA-256 hash in Jamf Pro should match the release's 
 1. Go to **Computers › Policies** and choose **New**.
 2. **General:** name it, for example `Install Jamf Reports`. Choose a trigger: **Recurring
    Check-in** with **Once per computer**, or no trigger and make it available in Self Service.
-3. **Packages:** add `jamf-cli-<version>.pkg` and `JamfReports-2.12.0.pkg`, both with the
+3. **Packages:** add `jamf-cli-<version>.pkg` and `Junco-3.0.0.pkg`, both with the
    **Install** action.
 4. **Scope:** the Macs of the people who build reports.
 5. **Self Service** (optional): turn it on, and give it a display name such as
@@ -166,7 +167,7 @@ covers each screen.
 On a Mac the policy ran on:
 
 ```bash
-ls -d /Applications/JamfReports.app
+ls -d /Applications/Junco.app
 ```
 
 ```bash
@@ -211,10 +212,10 @@ Each person's workspaces, history and credentials are kept across updates.
 
 1. In the app, turn managed automation off and delete any schedules (**Automation**), so the
    background item is unregistered.
-2. Remove the app:
+2. Remove the app. The second path is the old name: a link, or a copy from before 3.0.
 
 ```bash
-sudo rm -rf /Applications/JamfReports.app
+sudo rm -rf /Applications/Junco.app /Applications/JamfReports.app
 ```
 
 ```bash
@@ -226,7 +227,7 @@ tools use it.
 
 3. If someone installed the command-line tool from Settings, remove its link. Check first
    that it is the app's: `ls -l /usr/local/bin/jamf-reports` should point into
-   `JamfReports.app`.
+   `Junco.app`, or `JamfReports.app` for a copy from before 3.0.
 
 ```bash
 sudo rm /usr/local/bin/jamf-reports

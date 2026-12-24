@@ -1,0 +1,266 @@
+import AppKit
+import Foundation
+
+/// The app's part of the upgrade from `JamfReports.app`. The package renames that folder and
+/// leaves a link at the old name; a drag install leaves a whole second copy beside the new one.
+enum RenameUpgrade {
+    static let oldApp = URL(fileURLWithPath: "/Applications/JamfReports.app", isDirectory: true)
+    /// Where the package installs: every account's copy, so no other copy offers to remove it.
+    static let packagedApp = URL(fileURLWithPath: "/Applications/Junco.app", isDirectory: true)
+    static let identifier = "com.tonyyo.jamfreports"
+    static let recordPathKey = "tickerRecordPath"
+    /// The date of the link the record was moved under: a package run again leaves a new one.
+    static let recordLinkKey = "tickerRecordLinkDate"
+    /// Set from `unregister()` until `register()` succeeds. The item reads as not registered in
+    /// between, which must not count as moved.
+    static let pendingKey = "tickerRecordPending"
+
+    /// Where an installed copy lives. One run from a disk image or Downloads offers to remove
+    /// nothing, so it can never offer the installed app.
+    static let installFolders = [
+        URL(fileURLWithPath: "/Applications", isDirectory: true),
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Applications", isDirectory: true),
+    ]
+
+    /// The `.app` an executable sits in, nil for a bare binary (`swift run`, tests).
+    static func bundle(holding executable: URL?) -> URL? {
+        guard let executable else { return nil }
+        let bundle = executable.resolvingSymlinksInPath()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return bundle.pathExtension == "app" ? bundle : nil
+    }
+
+    // MARK: - The background item and the link
+
+    /// Run at a launch a person made; the tick and a scheduled run leave the record alone.
+    static func finishAtLaunch() {
+        // A harness run registers nothing (as `JamfReportsCLI.bootstrapTicker`).
+        guard !WorkspaceRootStore.isIsolatedTestRun() else { return }
+        let executable = Bundle.main.executableURL
+        guard let running = bundle(holding: executable) else { return }
+        let launchedFrom = executable?.path ?? ""
+        let answered: Void? = LoginItemsCall.run {
+            moveTickerRecord(running: running, launchedFrom: launchedFrom)
+        }
+        if answered == nil {
+            AppLogger.schedule.notice("stopped waiting for the background item to move")
+        }
+    }
+
+    /// Moves this account's background item record to where the app now is, then removes the
+    /// link. The record keeps the path it was made from and `register()` alone does not move it.
+    /// The stored path is per account, so a second person on the Mac is handled when they open
+    /// the app, after the link is gone too.
+    static func moveTickerRecord(
+        running: URL, launchedFrom: String, oldApp: URL = oldApp,
+        registrar: any TickerRegistrar = SMAppServiceRegistrar(),
+        defaults: UserDefaults = AppSupport.defaults,
+        lock: TickLock = TickLock(url: TickLock.defaultURL)
+    ) {
+        let old = oldApp.path
+        let folder = { (url: URL) in url.deletingLastPathComponent().resolvingSymlinksInPath().path }
+        // Registering from a process started by the old path would record the old path again.
+        guard folder(running) == folder(oldApp), running.lastPathComponent != oldApp.lastPathComponent,
+              !launchedFrom.hasPrefix(old + "/")
+        else { return }
+
+        let isLink = (try? FileManager.default.destinationOfSymbolicLink(atPath: old)) != nil
+        let linkIsOurs = isLink
+            && oldApp.resolvingSymlinksInPath().path == running.resolvingSymlinksInPath().path
+        let attributes = try? FileManager.default.attributesOfItem(atPath: old)
+        // A copy at the old name takes the record back when it runs: the move is due again.
+        if !isLink, attributes != nil { defaults.removeObject(forKey: recordPathKey) }
+        // The link's own date; nil with no link of ours.
+        let linkDate = linkIsOurs
+            ? (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 : nil
+        let moved = defaults.string(forKey: recordPathKey) == running.path
+            && (linkDate == nil || linkDate == defaults.double(forKey: recordLinkKey))
+        // A copy still at the old name owns the record until it is removed.
+        guard linkIsOurs || (attributes == nil && !moved) else { return }
+
+        if !moved {
+            guard registerAgain(registrar, defaults: defaults, lock: lock) else { return }
+            defaults.set(running.path, forKey: recordPathKey)
+            if let linkDate { defaults.set(linkDate, forKey: recordLinkKey) }
+        }
+        if linkIsOurs, unlink(old) != 0 {
+            // A standard account: the link stays and scheduled runs go on through it.
+            let code = errno
+            AppLogger.schedule.notice("the link at the old app name stays: errno \(code)")
+        }
+    }
+
+    /// The tick lock for one registration: unregistering kills a tick that is running. Given
+    /// back after the Login Items limit even when the call never answers, which would
+    /// otherwise turn every tick away for as long as the app stays open.
+    static func claimForRegistration(
+        _ lock: TickLock, limit: TimeInterval = LoginItemsCall.limit
+    ) -> TickLock.Claim {
+        let claim = lock.claim()
+        if case .acquired(let hold) = claim {
+            DispatchQueue.global().asyncAfter(deadline: .now() + limit) { hold.release() }
+        }
+        return claim
+    }
+
+    /// Makes the record from where the app now is. False when that could not be done, so the
+    /// next launch tries again. `lock` is nil when the caller already holds it.
+    private static func registerAgain(
+        _ registrar: any TickerRegistrar, defaults: UserDefaults, lock: TickLock?
+    ) -> Bool {
+        let status = registrar.status
+        switch status {
+        case .requiresApproval, .unavailable:
+            return false
+        case .notRegistered where !defaults.bool(forKey: pendingKey):
+            return true
+        case .notRegistered, .enabled:
+            let claim = lock.map { claimForRegistration($0) }
+            if case .heldElsewhere? = claim {
+                AppLogger.schedule.notice("a run is under way: the background item moves later")
+                return false
+            }
+            defer { if case .acquired(let hold)? = claim { hold.release() } }
+            defaults.set(true, forKey: pendingKey)
+            do {
+                if status == .enabled { try registrar.unregister() }
+                try registrar.register()
+            } catch {
+                let reason = error.englishDescription
+                fputs("[warn] could not register the background item again: \(reason)\n", stderr)
+                AppLogger.schedule.error(
+                    "could not register the background item again: \(reason, privacy: .private)")
+                return false
+            }
+            defaults.removeObject(forKey: pendingKey)
+            return true
+        }
+    }
+
+    // MARK: - A second copy
+
+    enum Removal: Equatable {
+        case removed
+        /// It is no longer the copy that was checked.
+        case changed
+        /// A run holds the tick lock, so the background item could not be made again.
+        case busy
+    }
+
+    /// Moves a second copy to the Trash, or notes that it is already gone, and then makes the
+    /// background item again. The lock is held across both: a copy trashed while the item
+    /// cannot be made again leaves scheduled runs on the copy in the Trash.
+    @MainActor
+    static func remove(
+        _ copy: URL, teamID: String, lock: TickLock = TickLock(url: TickLock.defaultURL),
+        verify: @escaping @Sendable (URL, String) -> Bool
+            = CodeSignVerifier.verify(url:expectedTeamID:),
+        recycle: @MainActor (URL) async throws -> Void = {
+            _ = try await NSWorkspace.shared.recycle([$0])
+        },
+        afterRemoval: @MainActor () async -> Void = { await registerFromRunningBundle() }
+    ) async throws -> Removal {
+        let claim = claimForRegistration(lock)
+        if case .heldElsewhere = claim { return .busy }
+        defer { if case .acquired(let hold) = claim { hold.release() } }
+        if FileManager.default.fileExists(atPath: copy.path) {
+            // Off the main actor: the signature check reads the whole bundle.
+            let ours = await Task.detached { isOurCopy(copy, teamID: teamID, verify: verify) }.value
+            guard ours else { return .changed }
+            try await recycle(copy)
+        }
+        await afterRemoval()
+        return .removed
+    }
+
+    static func registerFromRunningBundle() async {
+        let executable = Bundle.main.executableURL
+        // Registering from a process started by the old path would record the old path.
+        guard !WorkspaceRootStore.isIsolatedTestRun(),
+              executable?.path.hasPrefix(oldApp.path + "/") == false,
+              let running = bundle(holding: executable) else { return }
+        await Task.detached {
+            _ = LoginItemsCall.run { registerAfterRemoval(running: running) }
+        }.value
+    }
+
+    /// The removed copy may hold the item's record, and nothing else moves it until the next
+    /// launch, or at all for a copy outside /Applications. Called with the tick lock held.
+    static func registerAfterRemoval(
+        running: URL, registrar: any TickerRegistrar = SMAppServiceRegistrar(),
+        defaults: UserDefaults = AppSupport.defaults
+    ) {
+        if registerAgain(registrar, defaults: defaults, lock: nil) {
+            defaults.set(running.path, forKey: recordPathKey)
+        } else {
+            defaults.removeObject(forKey: recordPathKey)
+        }
+    }
+
+    /// What LaunchServices lists for this app, and the fixed old path.
+    static func candidates() -> [URL] {
+        [oldApp] + NSWorkspace.shared.urlsForApplications(withBundleIdentifier: identifier)
+    }
+
+    /// The candidates that are other copies of this app, signed as it is. A build with no Team ID
+    /// (ad-hoc or `swift run`) reports nothing, and nothing that fails a check is named or offered
+    /// for removal.
+    static func otherCopies(
+        running: URL, teamID: String?, among candidates: [URL], packaged: URL = packagedApp,
+        installFolders: [URL] = installFolders,
+        verify: (URL, String) -> Bool = CodeSignVerifier.verify(url:expectedTeamID:)
+    ) -> [URL] {
+        let installed = installFolders.contains {
+            running.resolvingSymlinksInPath().path
+                .hasPrefix($0.resolvingSymlinksInPath().path + "/")
+        }
+        guard let teamID, installed else { return [] }
+        // By file, not by path: another spelling of the running app must not be offered.
+        var seen: Set<String> = [identity(running), identity(packaged)]
+        return candidates.filter { copy in
+            !isPassing(copy) && seen.insert(identity(copy)).inserted
+                && isOurCopy(copy, teamID: teamID, verify: verify)
+        }
+    }
+
+    /// The volume and file number, or the resolved path when the file cannot be read.
+    private static func identity(_ url: URL) -> String {
+        let path = url.resolvingSymlinksInPath().path
+        let attributes = try? FileManager.default.attributesOfItem(atPath: path)
+        guard let volume = attributes?[.systemNumber], let file = attributes?[.systemFileNumber]
+        else { return path }
+        return "\(volume):\(file)"
+    }
+
+    /// A mounted image and a trashed copy are listed too, and neither is installed.
+    static func isPassing(_ copy: URL) -> Bool {
+        copy.path.hasPrefix("/Volumes/") || copy.pathComponents.contains(".Trash")
+    }
+
+    /// A real bundle with this app's identifier and signature. Asked again at the click.
+    static func isOurCopy(
+        _ copy: URL, teamID: String,
+        verify: (URL, String) -> Bool = CodeSignVerifier.verify(url:expectedTeamID:)
+    ) -> Bool {
+        let plist = copy.appendingPathComponent("Contents/Info.plist")
+        guard (try? FileManager.default.destinationOfSymbolicLink(atPath: copy.path)) == nil,
+              let data = try? BoundedFile.read(plist, limit: 1 << 20),
+              let info = try? PropertyListSerialization.propertyList(from: data, format: nil)
+                  as? [String: Any],
+              info["CFBundleIdentifier"] as? String == identifier
+        else { return false }
+        return verify(copy, teamID)
+    }
+
+    /// The running app's other copies and the Team ID they were checked against, off the main
+    /// actor: the signature check reads the whole bundle.
+    static func findOtherCopies() async -> (copies: [URL], teamID: String) {
+        await Task.detached(priority: .utility) {
+            guard let running = bundle(holding: Bundle.main.executableURL),
+                  let teamID = CodeSignVerifier.teamID(of: running)
+            else { return ([], "") }
+            return (otherCopies(running: running, teamID: teamID, among: candidates()), teamID)
+        }.value
+    }
+}

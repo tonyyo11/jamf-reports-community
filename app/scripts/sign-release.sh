@@ -8,7 +8,7 @@
 set -euo pipefail
 
 readonly DEVELOPER_ID_APP="${1:?Developer ID Application identity required (e.g. 'Developer ID Application: Tony Young (XXXXXXXXXX)')}"
-readonly APP_PATH="$(cd -- "$(dirname -- "$0")/../build/JamfReports.app" && pwd -P)"
+readonly APP_PATH="$(cd -- "$(dirname -- "$0")/../build/Junco.app" && pwd -P)"
 
 if [[ ! -d "$APP_PATH" ]]; then
   echo "✗ App bundle not found: $APP_PATH" >&2

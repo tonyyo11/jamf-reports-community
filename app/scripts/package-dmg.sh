@@ -8,7 +8,7 @@
 #
 # The DMG is named from the built app's Info.plist. The version argument is
 # optional and only a check: the script fails when it differs from the app's
-# CFBundleShortVersionString, so a stale build/JamfReports.app is not packaged
+# CFBundleShortVersionString, so a stale build/Junco.app is not packaged
 # under a newer version's name.
 #
 # Required environment variables (when SKIP_NOTARIZE is not set):
@@ -34,7 +34,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 source "${SCRIPT_DIR}/lib/versioning.zsh"
 
 readonly REQUESTED_VERSION="${1:-}"
-APP_PATH_RAW="$(cd -- "$(dirname -- "$0")/../build/JamfReports.app" && pwd -P)"
+APP_PATH_RAW="$(cd -- "$(dirname -- "$0")/../build/Junco.app" && pwd -P)"
 readonly APP_PATH="$APP_PATH_RAW"
 WORK_DIR_RAW="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 readonly WORK_DIR="$WORK_DIR_RAW"
@@ -77,7 +77,7 @@ if [[ -n "$REQUESTED_VERSION" && "$REQUESTED_VERSION" != "$APP_VERSION" ]]; then
   exit 1
 fi
 
-# JamfReports-<version>-beta<build>.dmg, or JamfReports-<version>.dmg on release.
+# Junco-<version>-beta<build>.dmg, or Junco-<version>.dmg on release.
 DMG_PATH="$(jr_artifact_path "${WORK_DIR}/build" "$APP_VERSION" "$APP_BUILD" "$APP_CHANNEL" dmg)"
 
 # Clean up old staging and DMG
@@ -102,7 +102,7 @@ ln -s /Applications "$STAGING_DIR/Applications"
 # Build DMG using hdiutil
 echo "→ Building DMG..."
 if ! hdiutil create \
-  -volname "JamfReports" \
+  -volname "Junco" \
   -srcfolder "$STAGING_DIR" \
   -ov \
   -format UDZO \

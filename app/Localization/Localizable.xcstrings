@@ -43424,6 +43424,46 @@
         }
       }
     },
+    "Another copy of this app is at %@. Both use one workspace and one background item." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine weitere Kopie dieser App befindet sich unter %@. Beide verwenden einen Arbeitsbereich und ein Hintergrundobjekt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay otra copia de esta app en %@. Ambas usan el mismo espacio de trabajo y el mismo elemento en segundo plano."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une autre copie de cette app se trouve à %@. Les deux utilisent le même espace de travail et le même élément en arrière-plan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un’altra copia di questa app si trova in %@. Entrambe usano lo stesso spazio di lavoro e lo stesso elemento in background."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアプリの別のコピーが%@にあります。両方が同じワークスペースとバックグラウンド項目を使用します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Há outra cópia deste app em %@. As duas usam o mesmo espaço de trabalho e o mesmo item em segundo plano."
+          }
+        }
+      }
+    },
     "Another line makes the same profile name. Pick another label." : {
       "localizations" : {
         "de" : {
@@ -63933,6 +63973,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível iniciar o jamf-cli — verifique se ele está instalado e se o executável está íntegro."
+          }
+        }
+      }
+    },
+    "Could not move it to the Trash: %@ If this account cannot change the app, ask an administrator to remove it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie konnte nicht in den Papierkorb gelegt werden: %@ Wenn dieser Account die App nicht ändern darf, bitten Sie einen Administrator, sie zu entfernen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido mover a la Papelera: %@ Si esta cuenta no puede modificar la app, pida a un administrador que la elimine."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de la placer dans la Corbeille : %@ Si ce compte ne peut pas modifier l’app, demandez à un administrateur de la supprimer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile spostarla nel Cestino: %@ Se questo account non può modificare l’app, chiedere a un amministratore di rimuoverla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゴミ箱に移動できませんでした: %@ このアカウントでアプリを変更できない場合は、管理者に削除を依頼してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível movê-la para a Lixeira: %@ Se esta conta não pode alterar o app, peça a um administrador que o remova."
           }
         }
       }
@@ -108277,6 +108357,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mover para a pasta mesclada…"
+          }
+        }
+      }
+    },
+    "Move to Trash" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den Papierkorb legen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover a la Papelera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Placer dans la Corbeille"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta nel Cestino"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゴミ箱に入れる"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover para a Lixeira"
           }
         }
       }
@@ -165442,6 +165562,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Listas de texto"
+          }
+        }
+      }
+    },
+    "That copy changed since it was checked, so it was left where it is." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Kopie wurde seit der Prüfung geändert und blieb daher an ihrem Ort."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa copia ha cambiado desde que se comprobó, así que se ha dejado donde está."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette copie a changé depuis sa vérification ; elle a donc été laissée où elle est."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copia è cambiata dopo il controllo, quindi è stata lasciata dov’è."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認した後でそのコピーが変更されたため、そのままにしました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essa cópia mudou desde a verificação, por isso foi deixada onde está."
           }
         }
       }

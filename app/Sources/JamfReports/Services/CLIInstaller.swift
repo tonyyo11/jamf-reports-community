@@ -29,7 +29,7 @@ enum CLIInstaller {
         case leftAlone(path: String, pointsTo: String)
     }
 
-    /// The binary the symlink points at: `.../JamfReports.app/Contents/MacOS/JamfReports`
+    /// The binary the symlink points at: `.../Junco.app/Contents/MacOS/JamfReports`
     /// in a bundle, or the built executable in dev. Symlinks resolved so the link
     /// target is stable.
     static func sourceBinary() -> URL? {
@@ -66,7 +66,7 @@ enum CLIInstaller {
     /// in /Applications, where this account cannot change it without an administrator.
     static func sudoRefusal(source: URL) -> String? {
         source.path.hasPrefix("/Applications/") ? nil
-            : "Move JamfReports.app to /Applications first, then install the command-line tool."
+            : "Move Junco.app to /Applications first, then install the command-line tool."
     }
 
     /// Create (or verify) the symlink. `source`/`targetDir`/`fileManager` are

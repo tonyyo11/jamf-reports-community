@@ -117,6 +117,13 @@ jobs:
           done
           zsh app/scripts/test-journey-table.zsh
 
+      # The package's one script runs as root on every upgrade and release.yml never builds
+      # it, so its functions are tested here against a fake root. It uses BSD `mv` and `ln`
+      # flags, so it needs a macOS runner.
+      - name: Test the package preinstall
+        timeout-minutes: 5
+        run: zsh app/scripts/test-preinstall.zsh
+
       # The damaged-workspace journey table runs the built CLI on staged workspaces (cached
       # snapshots only: no jamf-cli, no network) and checks each run's exit code, files and log.
       # The binary is the one the build step just made.
@@ -164,6 +171,9 @@ jobs:
             app/scripts/lib/spawn-constraint.zsh \
             app/scripts/test-spawn-constraint.zsh \
             app/scripts/test-versioning.zsh \
+            app/scripts/pkg-scripts/preinstall \
+            app/scripts/pkg-scripts/rename-lib.zsh \
+            app/scripts/test-preinstall.zsh \
             app/scripts/check-test-only-symbols.zsh \
             app/scripts/test-check-test-only-symbols.zsh \
             app/scripts/release.sh \
