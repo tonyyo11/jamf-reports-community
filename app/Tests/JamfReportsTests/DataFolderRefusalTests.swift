@@ -50,6 +50,29 @@ final class DataFolderRefusalTests: XCTestCase {
         return store
     }
 
+    /// A profile with no workspace is not a refused folder.
+    func testNoWorkspaceIsNotARefusedFolder() {
+        let none = AuditView.heldSnapshots("../escape")
+        XCTAssertFalse(none.audit || none.platform || none.hygiene)
+        XCTAssertNil(none.refused)
+    }
+
+    /// The screens send the reader to Config Doctor for why, so it has to say.
+    func testConfigDoctorSaysWhyTheDataFolderIsRefused() throws {
+        func row() -> DoctorRow? {
+            ConfigDoctorService.run(profile: profile, includeProbes: false)
+                .rows.first { $0.id == "config.value.jamf_cli.data_dir" }
+        }
+        _ = try workspace(dataDir: "jamf-cli-data")
+        XCTAssertNil(row())
+        _ = try workspace(dataDir: "/etc")
+        let refused = try XCTUnwrap(row())
+        XCTAssertEqual(refused.severity, .warn)
+        XCTAssertTrue(
+            refused.detail.contains("that folder is reserved by macOS or holds credentials"),
+            refused.detail)
+    }
+
     /// A refused folder is findings nobody could read, not an audit or analysis never run.
     func testTheAuditSaysTheFolderIsRefusedAndNotThatNothingRan() async throws {
         _ = try workspace(dataDir: "/etc")

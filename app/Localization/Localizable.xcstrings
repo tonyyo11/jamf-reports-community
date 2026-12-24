@@ -199088,6 +199088,46 @@
         }
       }
     },
+    "jamf_cli.data_dir is not used on this Mac: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir wird auf diesem Mac nicht verwendet: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir no se usa en este Mac: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir n’est pas utilisé sur ce Mac : %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir non viene usato su questo Mac: %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir はこの Mac では使用されません: %@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir não é usado neste Mac: %@."
+          }
+        }
+      }
+    },
     "jamf_cli.require_manifest — hard-fail on tampered (mismatched or corrupt) snapshots; missing/legacy manifests are tolerated" : {
       "localizations" : {
         "de" : {

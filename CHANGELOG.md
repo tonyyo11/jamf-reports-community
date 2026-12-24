@@ -432,7 +432,7 @@ versions in this repository map to git tags.
 - The HTML report, the server health sheets, the workbook's "Data as of" line, and the Protect, Security Cloud, Groups, Audit, Compliance Benchmarks and DDM Blueprints screens no longer date data by a file that could not be read. With nothing read there is no date: Audit says "not read" instead of "Never", and Audit, Protect, Groups and Outreach no longer say no live data was fetched when the files are there.
 - Outreach now says when a snapshot it reads could not be read, and which. It no longer says "No computer inventory yet" over a file that is there and unread, or over a `jamf_cli.data_dir` it does not use; that message offers Collect now.
 - The Health Audit no longer says "No audit findings yet" or "No unused groups identified" over a saved audit or group analysis it could not read. A warning says it could not be read.
-- With a `jamf_cli.data_dir` the app refuses, the Health Audit no longer says nothing was audited or analyzed. A warning names the folder setting.
+- With a `jamf_cli.data_dir` the app refuses, the Health Audit no longer says nothing was audited or analyzed. A warning names the folder setting, and Config Doctor has a new row that says why the folder is not used.
 - Offline Outreach, OS Updates and Patch Compliance no longer offer Collect now over a refused data folder, which the collect would refuse too. They name the folder setting and offer Retry.
 - Offline Outreach lists each list it could not read in a warning above the table, by its plain name.
 - The HTML and PDF report now lists a mobile configuration profile file it could not read under "Left out of this report", and a mobile device file that links out of its folder even when the rows come from another file.
