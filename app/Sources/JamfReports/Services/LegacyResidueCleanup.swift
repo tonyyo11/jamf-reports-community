@@ -296,7 +296,8 @@ enum LegacyResidueCleanup {
         label: String, enabled: Bool, cadence: String, keptBecause: String? = nil,
         deps: Dependencies
     ) {
-        guard enabled, label != AutomationHealth.tickerLabel, let own = deps.ownExecutable
+        guard enabled, label != AutomationHealth.tickerLabel,
+              LaunchAgentWriter.isValidLabel(label), let own = deps.ownExecutable
         else { return }
         let url = deps.agentsDir.appendingPathComponent("\(label).plist")
         var info = stat()
@@ -340,15 +341,18 @@ enum LegacyResidueCleanup {
         }
     }
 
-    /// The schedule time `cadence` fires at every time `plist` does and at no other. A plist
-    /// with no timed trigger has none to lose; a time that cannot be read reproduces none.
+    /// The schedule time `cadence` fires at every time `plist` does and at no other. A plist with
+    /// no trigger of its own has none to lose; a time that cannot be read reproduces none.
+    /// `RunAtLoad` beside a time is the catch-up releases before 2.8 wrote, which the tick does.
     static func runsAt(_ cadence: String, _ plist: Data) -> Bool {
         guard let dict = try? PropertyListSerialization.propertyList(from: plist, format: nil)
                 as? [String: Any],
-              ["StartInterval", "WatchPaths", "QueueDirectories", "KeepAlive"]
-                .allSatisfy({ dict[$0] == nil })
+              ["StartInterval", "WatchPaths", "QueueDirectories", "KeepAlive", "StartOnMount",
+               "LaunchEvents"].allSatisfy({ dict[$0] == nil })
         else { return false }
-        guard let timed = dict["StartCalendarInterval"] else { return true }
+        guard let timed = dict["StartCalendarInterval"] else {
+            return dict["RunAtLoad"] as? Bool != true
+        }
         guard let entries = (timed as? [[String: Int]]) ?? (timed as? [String: Int]).map({ [$0] }),
               let wanted = try? LaunchAgentWriter.calendarIntervals(for: cadence)
         else { return false }

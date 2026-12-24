@@ -31,8 +31,18 @@ enum ScheduleConsolidation {
                       agentsDir.appendingPathComponent("\(record.label).plist"),
                       limit: BoundedFile.documentLimit, followSymlinks: false, inside: agentsDir)
             else { return false }
-            return LegacyResidueCleanup.runsAt(record.schedule, bytes)
+            return reproduces(bytes, records: records)
         }.map(\.label))
+    }
+
+    /// Whether the app runs this plist's schedule at the plist's times. A schedule that is off
+    /// is not run at all, so its file is all that runs it.
+    static func reproduces(_ plist: Data, records: [ScheduleRecord]) -> Bool {
+        let dict = try? PropertyListSerialization.propertyList(from: plist, format: nil)
+        let label = (dict as? [String: Any])?["Label"] as? String
+        return records.contains {
+            $0.label == label && $0.enabled && LegacyResidueCleanup.runsAt($0.schedule, plist)
+        }
     }
 
     /// Imported hand-built plists that are still loaded by launchd. Until the
@@ -55,11 +65,17 @@ enum ScheduleConsolidation {
     /// while a collect, a report or a scheduled run holds the lock (refused instead).
     static func retire(
         _ labels: [String],
-        remove: @escaping @Sendable ([String]) -> LaunchAgentService.ConsolidationRemovalResult
-            = { LaunchAgentService.archiveAndRemove(labels: $0) }
+        remove: @escaping @Sendable ([String]) throws -> LaunchAgentService.ConsolidationRemovalResult
+            = { labels in
+                // Asked again here: the file or the record may have changed since the listing.
+                // A list that cannot be read removes nothing and says why.
+                let records = try ScheduleStore().read()
+                return LaunchAgentService.archiveAndRemove(
+                    labels: labels, accept: { reproduces($0, records: records) })
+            }
     ) async throws -> LaunchAgentService.ConsolidationRemovalResult {
         try await CLIBridge.holdingTickLock(purpose: .retire) {
-            await Task.detached { remove(labels) }.value
+            try await Task.detached { try remove(labels) }.value
         }
     }
 }

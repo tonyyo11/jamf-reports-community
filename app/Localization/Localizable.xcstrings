@@ -197155,46 +197155,6 @@
         }
       }
     },
-    "its schedule was imported with a time the app cannot read, so this file may be the only thing that runs it on schedule" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sein Zeitplan wurde mit einer Uhrzeit importiert, die die App nicht lesen kann, sodass möglicherweise nur noch diese Datei ihn nach Zeitplan ausführt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "su programación se importó con una hora que la app no puede leer, por lo que este archivo puede ser lo único que la ejecuta según lo programado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sa planification a été importée avec une heure que l’app ne peut pas lire, donc ce fichier est peut-être le seul à l’exécuter à l’heure prévue"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "la sua pianificazione è stata importata con un orario che l’app non riesce a leggere, quindi questo file potrebbe essere l’unico a eseguirla come previsto"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アプリが読み取れない時刻でスケジュールが取り込まれたため、スケジュールどおりに実行しているのはこのファイルだけである可能性があります"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "o agendamento dele foi importado com um horário que o app não consegue ler, então este arquivo pode ser a única coisa que o executa no horário programado"
-          }
-        }
-      }
-    },
     "its schedule was imported, and launchd may still load this file, so the schedule could run twice" : {
       "localizations" : {
         "de" : {
@@ -207733,6 +207693,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "a resposta não era um release do GitHub"
+          }
+        }
+      }
+    },
+    "the app cannot read this schedule's time, so this file may be the only thing that runs it on schedule" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die App kann die Uhrzeit seines Zeitplans nicht lesen, sodass möglicherweise nur noch diese Datei ihn nach Zeitplan ausführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app no puede leer la hora de su programación, por lo que este archivo puede ser lo único que la ejecuta según lo programado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app ne peut pas lire l’heure de sa planification, donc ce fichier est peut-être le seul à l’exécuter à l’heure prévue"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app non riesce a leggere l’orario della sua pianificazione, quindi questo file potrebbe essere l’unico a eseguirla come previsto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリがこのスケジュールの時刻を読み取れないため、スケジュールどおりに実行しているのはこのファイルだけである可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o app não consegue ler o horário do agendamento dele, então este arquivo pode ser a única coisa que o executa no horário programado"
           }
         }
       }

@@ -35,7 +35,9 @@ final class ScheduleConsolidationTests: XCTestCase {
             .appendingPathComponent("consolidate-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: agents) }
-        func record(_ name: String, _ time: String, fires: [String: Int]) throws -> ScheduleRecord {
+        func record(
+            _ name: String, _ time: String, fires: [String: Int], enabled: Bool = true
+        ) throws -> ScheduleRecord {
             let label = "\(LaunchAgentWriter.labelPrefix).alpha.\(name)"
             try PropertyListSerialization.data(
                 fromPropertyList: ["Label": label, "StartCalendarInterval": fires],
@@ -44,21 +46,36 @@ final class ScheduleConsolidationTests: XCTestCase {
             return try XCTUnwrap(ScheduleRecord(schedule: Schedule(
                 name: name, profile: "alpha", schedule: time, cadence: "custom",
                 mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
-                enabled: true, launchAgentLabel: label)))
+                enabled: enabled, launchAgentLabel: label)))
         }
         let six = ["Hour": 6, "Minute": 0]
         let records = try [
             record("two", "2× weekly · Mon 08:00", fires: six),
             record("hourly", "Daily 00:30", fires: ["Minute": 30]),
             record("day", "Daily 06:00", fires: six),
+            record("off", "Daily 06:00", fires: six, enabled: false),
         ]
         XCTAssertEqual(ScheduleConsolidation.reproducedLabels(records, agentsDir: agents),
                        ["\(LaunchAgentWriter.labelPrefix).alpha.day"])
+        // Asked again as the file is removed: one changed since the card listed it is kept.
+        let day = agents.appendingPathComponent("\(LaunchAgentWriter.labelPrefix).alpha.day.plist")
+        XCTAssertTrue(ScheduleConsolidation.reproduces(try Data(contentsOf: day), records: records))
+        try PropertyListSerialization.data(
+            fromPropertyList: ["Label": "\(LaunchAgentWriter.labelPrefix).alpha.day",
+                               "StartCalendarInterval": ["Hour": 7, "Minute": 0]],
+            format: .xml, options: 0).write(to: day)
+        XCTAssertFalse(ScheduleConsolidation.reproduces(try Data(contentsOf: day), records: records))
         let card = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports/Views/AutomationView.swift")
         XCTAssertTrue(try String(contentsOf: card, encoding: .utf8)
             .contains("storeLabels: ScheduleConsolidation.reproducedLabels("))
+        XCTAssertTrue(try String(contentsOf: card, encoding: .utf8)
+            .contains("result.rejected.count + result.declined.count"))
+        let service = card.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Services/ScheduleConsolidation.swift")
+        XCTAssertTrue(try String(contentsOf: service, encoding: .utf8)
+            .contains("accept: { reproduces($0, records: records) }"))
     }
 
     /// The retire reads `<label>.plist` only, so a plist under another name is not offered

@@ -654,6 +654,9 @@ final class LegacyPlistRetireTests: XCTestCase {
             ("Daily 06:00", ["KeepAlive": true]),
             ("Mon 08:00", ["StartCalendarInterval": [at(1), at(4)]]),
             ("Weekdays 08:00", ["StartCalendarInterval": at(1)]),
+            ("Manual", ["RunAtLoad": true]),
+            ("Daily 06:00", ["StartOnMount": true]),
+            ("Daily 06:00", ["LaunchEvents": ["com.apple.iokit.matching": [:]]]),
         ]
         for (cadence, timing) in cases {
             let url = try plist(timing: timing)
@@ -695,7 +698,8 @@ final class LegacyPlistRetireTests: XCTestCase {
 
     func testAPlistTimedAsTheScheduleIsRetired() throws {
         let weekdays = (1...5).map { ["Weekday": $0, "Hour": 6, "Minute": 30] }
-        let url = try plist(timing: ["StartCalendarInterval": weekdays])
+        // Releases before 2.8 also ran the file at login, to catch up a missed run as the tick does.
+        let url = try plist(timing: ["StartCalendarInterval": weekdays, "RunAtLoad": true])
         LegacyResidueCleanup.retireAfterSuccess(
             label: label, enabled: true, cadence: "Weekdays 06:30", deps: deps())
         XCTAssertFalse(exists(url))

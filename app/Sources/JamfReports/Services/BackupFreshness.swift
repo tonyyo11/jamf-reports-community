@@ -169,7 +169,8 @@ enum BackupFreshness {
                 message: timeUnreadMessage(profile: profile, oldFile: oldFile),
                 firstSeen: now, lastSeen: now, count: 1, profile: profile, runLog: nil,
                 dismissKey: AttentionDismissals.key(
-                    of: covering.map { "\($0.launchAgentLabel ?? "") \($0.schedule)" }.sorted()))
+                    of: covering.map { "\($0.launchAgentLabel ?? "") \($0.schedule)" }.sorted()
+                        + (oldFile ? ["old file"] : [])))
             return .stale(item: item, newestKept: nil)
         }
         guard let stale = evaluate(

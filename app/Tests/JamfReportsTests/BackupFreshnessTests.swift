@@ -149,17 +149,20 @@ final class BackupFreshnessTests: XCTestCase {
         try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
         let label = "\(LaunchAgentWriter.labelPrefix).alpha.backup"
         let unread = schedule("3× weekly · Mon 08:00", label: label)
-        func message() -> String? {
+        func raised() -> AttentionItem? {
             BackupFreshness.item(
                 profile: workspaceName, logins: .init([listed(workspaceName)]), now: now,
-                schedules: [unread], tickState: TickState(), agentsDir: agents)?.message
+                schedules: [unread], tickState: TickState(), agentsDir: agents)
         }
+        func message() -> String? { raised()?.message }
+        let without = raised()?.dismissKey
         XCTAssertEqual(message()?.hasPrefix("No scheduled"), true, message() ?? "nil")
         try "x".write(
             to: agents.appendingPathComponent("\(label).plist"), atomically: true, encoding: .utf8)
         XCTAssertEqual(
             message(), "Only an old schedule file may still back up \(workspaceName): the app "
                 + "cannot read the schedule's time. See Config Doctor.")
+        XCTAssertNotEqual(raised()?.dismissKey, without, "dismissing one does not hide the other")
     }
 
     /// The scheduler skips a time it cannot read, so no backup comes from it, however new the ones

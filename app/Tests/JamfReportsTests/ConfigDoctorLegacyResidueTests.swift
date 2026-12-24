@@ -193,6 +193,33 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
         XCTAssertTrue(same.hint?.contains("To stop it for good") == true, same.hint ?? "no hint")
     }
 
+    /// The row speaks for what the app does now, which is its own record, not the file.
+    func testTheRowFollowsTheAppsRecordNotTheFile() throws {
+        let agents = try folder("LaunchAgents")
+        let label = "\(LaunchAgentWriter.labelPrefix).prod.daily"
+        try PropertyListSerialization.data(
+            fromPropertyList: ["Label": label, "ProgramArguments": sampleArgs,
+                               "StartCalendarInterval": ["Hour": 6, "Minute": 0]],
+            format: .xml, options: 0)
+            .write(to: agents.appendingPathComponent("\(label).plist"))
+        func row(_ time: String) throws -> String {
+            let record = try XCTUnwrap(ScheduleRecord(schedule: Schedule(
+                name: "daily", profile: "prod", schedule: time, cadence: "custom",
+                mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+                enabled: true, launchAgentLabel: label)))
+            let rows = ConfigDoctorService.legacyPlistRows(agentsDir: agents, records: [record])
+            let row = try XCTUnwrap(rows.first)
+            return row.detail + " " + (row.hint ?? "")
+        }
+
+        let moved = try row("Daily 09:00")
+        XCTAssertTrue(moved.contains("twice") && moved.contains("Note the times"), moved)
+        let unread = try row("2× weekly · Mon 08:00")
+        XCTAssertTrue(unread.contains("cannot read") && unread.contains("Note the times"), unread)
+        let same = try row("Daily 06:00")
+        XCTAssertTrue(same.contains("To stop it for good"), same)
+    }
+
     func testThePlistCommandNamesTheFileFoundNotTheLabel() throws {
         let agents = try folder("LaunchAgents")
         let prefix = LaunchAgentWriter.labelPrefix

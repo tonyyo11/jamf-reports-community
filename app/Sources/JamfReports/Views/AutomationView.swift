@@ -226,7 +226,7 @@ struct AutomationView: View {
         }
         await refreshConsolidationCandidates()
         let n = result.removed.count
-        let skipped = result.rejected.count
+        let skipped = result.rejected.count + result.declined.count
         let message: String
         switch (n == 1, skipped > 0) {
         case (true, false): message = L("Retired \(n) hand-built schedule — archived under Application Support/JamfReports/archived-launchagents")
@@ -236,7 +236,7 @@ struct AutomationView: View {
         }
         workspace.toast = Toast(
             message: message,
-            style: result.rejected.isEmpty ? .success : .danger
+            style: skipped == 0 ? .success : .danger
         )
     }
 

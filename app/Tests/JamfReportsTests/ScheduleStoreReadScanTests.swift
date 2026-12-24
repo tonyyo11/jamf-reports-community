@@ -77,6 +77,9 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         // The overdue digest's list: an unreadable store leaves hand-built schedules out of it;
         // `overdueDigestListWarning` logs that, and the tick records the failure that wake.
         "App/HeadlessRun.swift": 1,
+        // Config Doctor's rows about pre-2.8 files: with the list unreadable each file is judged
+        // by its own times, and nothing is removed from here.
+        "Services/ConfigDoctorService+LegacyResidue.swift": 1,
         // `schedules run` reads the store first and stops with the reason when it cannot.
         "CLI/ScheduleCommands.swift": 1,
         // The consolidation card's labels: with the list unreadable it offers nothing to retire,
