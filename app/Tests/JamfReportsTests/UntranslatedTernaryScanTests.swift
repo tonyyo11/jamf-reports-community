@@ -4,10 +4,10 @@ import Testing
 /// `.help(shown ? text : "…")` with a `String` on one side types the literal as a `String` too,
 /// and SwiftUI shows a `String` verbatim, so the wording stays English in every language. The
 /// literal needs `L("…")`. Two literals are fine (both stay localizable) and so is an empty one.
-/// The same holds for an accessibility label, hint or value.
+/// The same holds for an accessibility label, hint or value, and for `Text(…)` itself.
 struct UntranslatedTernaryScanTests {
     private static let openers = [
-        ".help(", ".accessibilityLabel(", ".accessibilityHint(", ".accessibilityValue(",
+        ".help(", ".accessibilityLabel(", ".accessibilityHint(", ".accessibilityValue(", "Text(",
     ]
 
     @Test func aTooltipOrSpokenTernaryDoesNotLeaveALiteralArmUntranslated() throws {

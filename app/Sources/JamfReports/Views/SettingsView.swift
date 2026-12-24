@@ -49,8 +49,9 @@ struct SettingsView: View {
     @State private var workspaceRootMessage: String? = nil
     @State private var pendingSharedRoot: URL? = nil
 
-    init(bundleMessage: ProfileSaveNote? = nil) {
+    init(bundleMessage: ProfileSaveNote? = nil, tokenStatuses: [String: TokenStatus] = [:]) {
         _diagnosticBundleMessage = State(initialValue: bundleMessage)
+        _tokenStatuses = State(initialValue: tokenStatuses)
     }
 
     var body: some View {
@@ -546,12 +547,12 @@ struct SettingsView: View {
         if loadingTokenProfiles.contains(profileName) {
             Mono(text: L("Token: checking..."), size: 10).foregroundStyle(Theme.Text.tertiary(contrast))
         } else if let status = tokenStatuses[profileName] {
-            Mono(text: tokenStatusText(status), size: 10)
+            Mono(text: Self.tokenStatusText(status, now: tokenClock), size: 10)
                 .foregroundStyle(tokenStatusColor(status))
         }
     }
 
-    private func tokenStatusText(_ status: TokenStatus) -> String {
+    static func tokenStatusText(_ status: TokenStatus, now: Date) -> String {
         if status.keychainLocked {
             return L("Token: login keychain is locked. \(FailureCause.keychainLockedHint)")
         }
@@ -562,10 +563,10 @@ struct SettingsView: View {
         guard let exp = status.expiresAt else {
             return L("Token: valid (no expiry)")
         }
-        if exp <= tokenClock {
+        if exp <= now {
             return L("Token: expired")
         }
-        return L("Token valid until \(Self.mediumShortFormatter.string(from: exp))")
+        return L("Token valid until \(mediumShortFormatter.string(from: exp))")
     }
 
     private static let mediumShortFormatter: DateFormatter = {
@@ -1344,6 +1345,17 @@ struct SidebarVisibilityCard: View {
     SettingsView(bundleMessage: ProfileSaveNote(
         profile: store.profile,
         line: DiagnosticBundleError.linkedWorkspaceFolder("example").localizedDescription))
+        .environment(store)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 2600)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// The first profile's token line when its server did not answer.
+#Preview("Settings: token line, server not reached") {
+    let store = WorkspaceStore(demoMode: true)
+    let name = store.profiles.first?.name ?? store.profile
+    SettingsView(tokenStatuses: [name: .unreachable(profile: name)])
         .environment(store)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 2600)
         .background(Theme.Colors.winBG)

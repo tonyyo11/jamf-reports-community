@@ -31030,6 +31030,46 @@
         }
       }
     },
+    "(no source)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(keine Quelle)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(sin origen)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(aucune source)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(nessuna origine)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（ソースなし）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(sem origem)"
+          }
+        }
+      }
+    },
     "(not set)" : {
       "localizations" : {
         "de" : {
@@ -56624,6 +56664,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Coletando dados"
+          }
+        }
+      }
+    },
+    "Collecting fresh data will fail. Re-authenticate or disable “Collect fresh data”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Erfassen frischer Daten wird fehlschlagen. Authentifizieren Sie sich erneut oder deaktivieren Sie „Frische Daten erfassen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La recopilación de datos nuevos fallará. Vuelva a autenticarse o desactive «Recopilar datos nuevos»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La collecte de données récentes échouera. Réauthentifiez-vous ou désactivez « Collecter de nouvelles données »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La raccolta di dati aggiornati non riuscirà. Esegui di nuovo l’autenticazione oppure disattiva “Raccogli dati aggiornati”."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新データの収集は失敗します。再認証するか、「最新データの収集」をオフにしてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A coleta de dados atualizados falhará. Autentique-se novamente ou desative “Coletar dados novos”."
           }
         }
       }
@@ -180645,6 +180725,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desbloqueie o keychain de login (abra o Acesso às Chaves ou execute `security unlock-keychain`) e tente novamente"
+          }
+        }
+      }
+    },
+    "Unlock the login keychain (open Keychain Access, or run `security unlock-keychain`), then try again, or disable “Collect fresh data”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entsperren Sie die Anmeldekeychain (öffnen Sie Schlüsselbundverwaltung oder führen Sie `security unlock-keychain` aus) und versuchen Sie es dann erneut, oder deaktivieren Sie „Frische Daten erfassen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquee el llavero de inicio de sesión (abra Acceso a Llaveros o ejecute `security unlock-keychain`) y vuelva a intentarlo, o desactive «Recopilar datos nuevos»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déverrouillez le trousseau de session (ouvrez Trousseaux d’accès, ou exécutez `security unlock-keychain`), puis réessayez, ou désactivez « Collecter de nouvelles données »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sblocca il portachiavi di login (apri Accesso Portachiavi o esegui `security unlock-keychain`), quindi riprova, oppure disattiva “Raccogli dati aggiornati”."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログインキーチェーンのロックを解除し（キーチェーンアクセスを開くか、`security unlock-keychain`を実行）、もう一度やり直すか、「最新データの収集」をオフにしてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloqueie o keychain de login (abra o Acesso às Chaves ou execute `security unlock-keychain`) e tente novamente, ou desative “Coletar dados novos”."
           }
         }
       }

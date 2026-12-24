@@ -1139,7 +1139,7 @@ private struct DiffGroupView: View {
     @ViewBuilder
     private func changeRow(_ change: BackupDiffModel.Change) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Text(change.path.isEmpty ? "(value)" : change.path)
+            Text(change.path.isEmpty ? L("(value)") : change.path)
                 .font(Theme.Fonts.mono(11))
                 .foregroundStyle(Theme.Text.secondary)
                 .fixedSize(horizontal: false, vertical: true)

@@ -74,6 +74,13 @@ final class SettingsTokenProbeTests: XCTestCase {
         XCTAssertEqual(log.recorded, [])
     }
 
+    /// An unreached server must not read as a sign-in that failed.
+    func testAnUnreachedServerIsNotReadAsNotAuthenticated() {
+        XCTAssertEqual(
+            SettingsView.tokenStatusText(.unreachable(profile: "p"), now: .testNoon),
+            FailureCause.unreachableLabel)
+    }
+
     func testCheckingFlagIsSetWhileProbingAndClearedAfterwards() async {
         let log = Log()
         var seenDuringProbe: [Bool] = []

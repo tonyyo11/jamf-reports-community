@@ -441,7 +441,81 @@ struct PartialReportBanner: View {
     }
 }
 
+// MARK: - Sign-in warning
+
+/// What the sheet says when the sign-in check did not pass. An unreached server says nothing
+/// about the sign-in, so nothing then sends anyone to it.
+struct AuthWarning: Equatable {
+    let icon: String
+    let title: String
+    let detail: String?
+    let spoken: String
+
+    init(_ status: TokenStatus?, profile: String) {
+        if status?.serverUnreachable == true {
+            icon = "wifi.slash"
+            title = FailureCause.unreachableLabel
+            detail = nil
+            spoken = FailureCause.unreachableLabel
+        } else if status?.keychainLocked == true {
+            icon = "key.slash"
+            title = L("The login keychain is locked")
+            detail = L("Unlock the login keychain (open Keychain Access, or run `security unlock-keychain`), then try again, or disable \u{201C}Collect fresh data\u{201D}.")
+            spoken = L("Warning: the login keychain is locked. Unlock it or disable collect fresh data.")
+        } else {
+            icon = "key.slash"
+            title = L("Auth may be expired for profile '\(profile)'")
+            detail = L("Collecting fresh data will fail. Re-authenticate or disable \u{201C}Collect fresh data\u{201D}.")
+            spoken = L("Warning: auth may be expired for profile '\(profile)'. Re-authenticate or disable collect fresh data.")
+        }
+    }
+}
+
+struct AuthWarningBanner: View {
+    let warning: AuthWarning
+    let recheck: () -> Void
+
+    var body: some View {
+        InlineBanner(
+            icon: warning.icon,
+            tone: .warn,
+            action: InlineBannerAction(label: L("Re-check"), handler: recheck),
+            announcement: warning.title
+        ) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(warning.title)
+                    .font(Theme.Fonts.label.weight(.medium))
+                    .foregroundStyle(Theme.Text.primary)
+                if let detail = warning.detail {
+                    Text(detail)
+                        .font(Theme.Fonts.label)
+                        .foregroundStyle(Theme.Text.secondary)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(warning.spoken)
+    }
+}
+
 #if DEBUG
+#Preview("Generate: sign-in warning, server not reached") {
+    AuthWarningBanner(
+        warning: AuthWarning(.unreachable(profile: "example"), profile: "example"), recheck: {})
+        .padding(20)
+        .frame(width: 460)
+        .background(Theme.Surface.raised)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Generate: sign-in warning, expired") {
+    AuthWarningBanner(warning: AuthWarning(nil, profile: "example"), recheck: {})
+        .padding(20)
+        .frame(width: 460)
+        .background(Theme.Surface.raised)
+        .preferredColorScheme(.dark)
+}
+
 /// At the sheet's narrowest width (`minWidth` 460 less its 20 pt padding on both sides).
 #Preview("Generate: report written without some sheets") {
     PartialReportBanner(
@@ -977,41 +1051,9 @@ struct GenerateSheet: View {
     }
 
     private var authWarningBanner: some View {
-        let keychainLocked = workspace.authStatus?.keychainLocked == true
-        // Nothing is known about the sign-in then, so nothing sends anyone to it.
-        let unreachable = workspace.authStatus?.serverUnreachable == true
-        let title = unreachable
-            ? FailureCause.unreachableLabel
-            : keychainLocked
-                ? L("The login keychain is locked")
-                : L("Auth may be expired for profile '\(profile)'")
-        return InlineBanner(
-            icon: unreachable ? "wifi.slash" : "key.slash",
-            tone: .warn,
-            action: InlineBannerAction(label: L("Re-check")) {
-                Task { await workspace.refreshAuthStatus() }
-            },
-            announcement: title
-        ) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(Theme.Fonts.label.weight(.medium))
-                    .foregroundStyle(Theme.Text.primary)
-                if !unreachable {
-                    Text(keychainLocked
-                        ? FailureCause.keychainLockedHint + ", or disable \u{201C}Collect fresh data\u{201D}."
-                        : "Collecting fresh data will fail. Re-authenticate or disable \u{201C}Collect fresh data\u{201D}.")
-                        .font(Theme.Fonts.label)
-                        .foregroundStyle(Theme.Text.secondary)
-                }
-            }
+        AuthWarningBanner(warning: AuthWarning(workspace.authStatus, profile: profile)) {
+            Task { await workspace.refreshAuthStatus() }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(unreachable
-            ? FailureCause.unreachableLabel
-            : keychainLocked
-            ? L("Warning: the login keychain is locked. Unlock it or disable collect fresh data.")
-            : L("Warning: auth may be expired for profile '\(profile)'. Re-authenticate or disable collect fresh data."))
     }
 
     @ViewBuilder
