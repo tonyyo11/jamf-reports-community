@@ -623,6 +623,16 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertFalse(listed.failedPlans.isEmpty || listed.errorDevices.isEmpty)
         XCTAssertEqual(UpdatesView.totalPlansText(listed), "—")
         XCTAssertEqual(UpdatesView.totalStatusesText(listed), "—")
+        func device(_ n: Int) -> String {
+            #"{"name": "Mac-\#(n)", "serial": "S\#(n)", "device_type": "COMPUTER","#
+                + #" "os_version": "26.0", "username": "", "status": "ERROR","#
+                + #" "product_key": "k", "updated": ""}"#
+        }
+        let fewer = try load(#"[{"total": 1, "plan_total": 0, "status_summary": [],"#
+            + #" "error_devices": [\#(device(1)), \#(device(2))], "failed_plans": []}]"#)
+        XCTAssertEqual(fewer.errorDevices.count, 2)
+        XCTAssertNil(UpdatesView.subtitle(fewer), "the total the tile shows as a dash")
+        XCTAssertNotNil(UpdatesView.subtitle(total: fewer.total))
 
         // The body each file gets: silent about plans is data with dashes, a reported 0 with
         // no statuses is "collected nothing", and no file at all is "never collected".

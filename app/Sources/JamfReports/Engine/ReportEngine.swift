@@ -4363,9 +4363,8 @@ struct ReportEngine: Sendable {
     /// `pro overview` exits 0 when the server cannot be reached, printing Health Status
     /// `offline` and `N/A` for every figure; saving it would count as a landed source.
     static func isOfflineOverview(_ payload: Data) -> Bool {
-        guard let rows = try? JSONSerialization.jsonObject(with: payload) as? [Any] else {
-            return false
-        }
+        guard let rows = try? JSONSerialization.jsonObject(
+            with: payload.unwrappingResults) as? [Any] else { return false }
         let offline = rows.contains {
             guard let row = $0 as? [String: Any] else { return false }
             return row["resource"] as? String == "Health Status"
@@ -6274,7 +6273,7 @@ struct ReportEngine: Sendable {
             }
             return reduced
         }
-        guard let rows = listRows(of: object), let reduced = reduce(rows) else { return nil }
+        guard let rows = pageRows(of: object), let reduced = reduce(rows) else { return nil }
         var result: Any = reduced
         if var envelope = object as? [String: Any] {
             envelope["results"] = reduced

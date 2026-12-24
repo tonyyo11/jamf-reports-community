@@ -1776,7 +1776,7 @@ struct AuditView: View {
             if let previousSnapshot = auditSnapshots.dropFirst().first {
                 do {
                     let previousAll = try decoder.decode(
-                        [AuditFinding].self, from: previousSnapshot.data)
+                        [AuditFinding].self, from: previousSnapshot.data.unwrappingResults)
                     previous = withoutSupersededRows(
                         previousAll, commandHealthDetected: scanned).shown
                     hasPreviousAudit = true

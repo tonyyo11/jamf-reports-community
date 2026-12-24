@@ -706,19 +706,21 @@ struct MobileFleetService: Sendable {
 
     /// Device count from a raw `mobile-devices-list` snapshot's bytes, for the
     /// "Devices" summary/tile field: the `totalCount` of a
-    /// `{totalCount, results}` envelope, else the rows of the list, bare or
-    /// in its envelope (`loadDeviceList`'s decode). Returns nil when the data
+    /// `{totalCount, results}` envelope, unless its rows are more, else the rows of the list, bare
+    /// or in its envelope (`loadDeviceList`'s decode). Returns nil when the data
     /// decodes as neither — absence is never reported as 0.
     static func deviceCount(fromMobileDevicesListData data: Data) -> Int? {
         // Asked first: a list read out of its envelope has lost the total.
-        if let total = (try? JSONDecoder().decode(MobileDevicesListEnvelope.self, from: data))?
-            .totalCount { return total }
+        if let envelope = try? JSONDecoder().decode(MobileDevicesListEnvelope.self, from: data),
+           let total = envelope.totalCount, total >= envelope.results?.count ?? 0 { return total }
         return (try? JSONDecoder().decode(
             [MobileDeviceListRow].self, from: data.nullAsEmptyList))?.count
     }
 
     private struct MobileDevicesListEnvelope: Decodable, Sendable {
         let totalCount: Int?
+        /// Decoded so that a damaged list fails the envelope, and its count with it.
+        let results: [MobileDeviceListRow]?
     }
 
     // MARK: - Internals

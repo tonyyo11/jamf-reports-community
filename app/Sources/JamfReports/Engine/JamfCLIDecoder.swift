@@ -619,6 +619,8 @@ extension EAResultRow {
         if let rows = try? decoder.decode([EAResultRow].self, from: data.nullAsEmptyList) {
             return (rows, firstNonWhitespaceByte(data) == UInt8(ascii: "{") ? "envelope" : "array")
         }
+        // Before the salvage below, which would call the page a file cut off mid-record.
+        if data.isOnePageOfALongerList { return (nil, "one page of a longer list") }
         struct Envelope: Decodable {
             let results: [EAResultRow]?
             let nodes: [EAResultRow]?
@@ -984,13 +986,6 @@ struct AdvancedMobileSearchRow: Decodable, Sendable, Equatable {
     let criteria: [AdvancedMobileSearchCriterion]?
     let displayFields: [String]?
     let siteId: String?
-}
-
-/// Top-level envelope for `advanced-mobile-device-searches list --output json`.
-/// Unwrap via `.results` before passing rows to consumers.
-struct AdvancedMobileSearchEnvelope: Decodable, Sendable {
-    let totalCount: Int?
-    let results: [AdvancedMobileSearchRow]
 }
 
 // MARK: - Classic computer groups / classic mobile device groups
@@ -1564,10 +1559,11 @@ struct LenientElement<Row: Decodable>: Decodable {
         row = try? Row(from: decoder)
     }
 
-    /// The rows of a JSON array, or nil when the data is not one. `skipped` counts the elements
-    /// that were not rows.
+    /// The rows of a JSON array, bare or in its envelope, or nil when the data is neither.
+    /// `skipped` counts the elements that were not rows.
     static func rows(in data: Data) -> (rows: [Row], skipped: Int)? {
-        guard let elements = try? JSONDecoder().decode([LenientElement<Row>].self, from: data)
+        guard let elements = try? JSONDecoder().decode(
+            [LenientElement<Row>].self, from: data.unwrappingResults)
         else { return nil }
         let rows = elements.compactMap(\.row)
         return (rows, elements.count - rows.count)

@@ -388,7 +388,10 @@ enum BoundedFile {
     @discardableResult
     static func noteOtherRefusal(kind: String, reason: String) -> Bool {
         let name = kind.replacingOccurrences(of: "_", with: "-")
-        let reason = reads.onePageKinds.withLock { $0.contains(name) } ? onePageReason : reason
+        // Any other cause (a link, a folder not used, a file dated ahead) is not about the rows.
+        let aboutTheRows = reason == notAListReason || reason == unexpectedShapeReason
+        let reason = aboutTheRows && reads.onePageKinds.withLock { $0.contains(name) }
+            ? onePageReason : reason
         return reads.otherRefusals.withLock {
             let isNew = $0[name] == nil
             $0[name] = OtherRefusal(kind: name, reason: reason)
@@ -464,8 +467,11 @@ enum BoundedFile {
                 $0[kind] = OtherRefusal(kind: kind, reason: failure.refusalReason)
             }
         }
-        if let kind, case .success(let data) = result, data.isOnePageOfALongerList {
-            _ = reads.onePageKinds.withLock { $0.insert(kind) }
+        if let kind {
+            let onePage = (try? result.get())?.isOnePageOfALongerList ?? false
+            reads.onePageKinds.withLock {
+                if onePage { $0.insert(kind) } else { $0.remove(kind) }
+            }
         }
         return result
     }
