@@ -71,6 +71,10 @@ final class DataFolderRefusalTests: XCTestCase {
         XCTAssertTrue(
             refused.detail.contains("that folder is reserved by macOS or holds credentials"),
             refused.detail)
+        XCTAssertEqual(refused.hint?.contains("allow_absolute_paths"), true)
+        _ = try workspace(dataDir: "../outside")
+        XCTAssertEqual(
+            row()?.detail.contains("a relative path must stay inside the workspace"), true)
     }
 
     /// A refused folder is findings nobody could read, not an audit or analysis never run.
