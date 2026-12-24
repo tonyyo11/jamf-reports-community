@@ -75,7 +75,7 @@ enum CLIInstaller {
     }
 
     /// Create (or verify) the symlink. `source`/`targetDir`/`sharedDir`/`fileManager` are
-    /// injectable for tests; production calls use the defaults. `sharedDir` is the folder every
+    /// injectable for tests; the app uses the defaults. `sharedDir` is the folder every
     /// account shares, injectable so that its rule is tested without touching the real one.
     static func install(
         name: String = linkName,
