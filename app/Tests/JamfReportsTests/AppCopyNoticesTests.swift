@@ -112,6 +112,10 @@ final class AppCopyNoticesTests: XCTestCase {
             return ([self.oldCopy], "TEAMABCDEF")
         }
         XCTAssertEqual(store.otherCopies.copies, [])
+        // The next search is listened to again.
+        let other = URL(fileURLWithPath: "/Users/Shared/Junco.app")
+        await store.refreshOtherCopies { ([other], "TEAMABCDEF") }
+        XCTAssertEqual(store.otherCopies.copies, [other])
     }
 
     func testTheHealthStripNamesAnotherCopyInBothStates() throws {
@@ -269,18 +273,22 @@ final class AppCopyNoticesTests: XCTestCase {
             XCTAssertEqual(pressed(.startsRuns), pressed(nil), name)
         }
 
-        // With stale data too, a late run keeps the button from going to the other copy.
-        let stale = [DataFreshnessIssue(
+        // Data never collected does not block the copy, so the late run has to.
+        let never = [DataFreshnessIssue(
             snapshotKind: "security", tier: .refresh, kind: .stale,
-            lastSuccess: Date(timeIntervalSince1970: 1_700_000_000), consecutiveFailures: 0,
-            lastFailure: nil)]
+            lastSuccess: nil, consecutiveFailures: 0, lastFailure: nil)]
         for copy in [nil, RenameUpgrade.OtherCopyState.startsRuns] {
             XCTAssertEqual(
                 GlobalHealthBanner.primaryAction(
-                    freshness: stale, canCollect: true, automation: [run(.overdue)],
+                    freshness: never, canCollect: true, automation: [run(.overdue)],
                     otherCopy: copy),
                 .collectNow)
         }
+        XCTAssertEqual(GlobalHealthBanner.headline(
+            freshness: never, automation: [], otherCopy: .present)?.text,
+            "Another copy of this app is on this Mac")
+        XCTAssertEqual(GlobalHealthBanner.primaryAction(
+            freshness: never, canCollect: true, otherCopy: .present), .openAutomation)
     }
 
     func testARetryThatMovedNothingSaysSo() {

@@ -326,7 +326,11 @@ final class RenameUpgradeTests: XCTestCase {
                 running: running, teamID: "T", among: [installed, shared],
                 installFolders: [applications], account: account, verify: { _, _ in true })
         }
-        XCTAssertEqual(found(getuid()), [installed, shared], "this account's own, anywhere")
+        // No account given: the one running.
+        XCTAssertEqual(RenameUpgrade.otherCopies(
+            running: running, teamID: "T", among: [installed, shared],
+            installFolders: [applications], verify: { _, _ in true }),
+            [installed, shared], "this account's own, anywhere")
         XCTAssertEqual(found(getuid() + 1), [installed], "another's, only in Applications")
     }
 

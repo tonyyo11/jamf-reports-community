@@ -1144,7 +1144,8 @@ versions in this repository map to git tags.
   that copy can still start the scheduled runs. Anything there that has to be done first, stale data
   included, shows in its place. Opening this app moves the runs to it, but the other copy can take
   them back until it is removed. If **Move to Trash** removes the copy but the background item cannot
-  be moved to this app, the warning stays and offers **Retry**.
+  be moved to this app, the warning stays and offers **Retry**. A copy that another account left
+  outside the Applications folders is not mentioned.
 
 ## [2.12.0] - 2026-11-23
 

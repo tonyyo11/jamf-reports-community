@@ -745,7 +745,7 @@ private extension AutomationHealthIssue {
 #Preview("A source far behind schedule, with another copy") {
     GlobalHealthBanner(
         freshnessIssues: [DataFreshnessIssue(
-            snapshotKind: "security", tier: .refresh, kind: .stale,
+            snapshotKind: "patch-status", tier: .refresh, kind: .stale,
             lastSuccess: Date(timeIntervalSinceNow: -30 * 86_400), consecutiveFailures: 0,
             lastFailure: nil)],
         automationIssues: [], isRemediating: false,
