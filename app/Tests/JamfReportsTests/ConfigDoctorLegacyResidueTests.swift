@@ -246,6 +246,25 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
     }
 
     /// With the background item off the app runs nothing, so no command removes the file.
+    func testAPlistTheAppCannotReadIsNotSimplyStopped() throws {
+        let dir = try folder("Unread")
+        // A dot in the slug: a label releases before 2.8 allowed and the app cannot read now.
+        try plist("\(LaunchAgentWriter.labelPrefix).prod.weekly.report",
+                  args: ["/Applications/JamfReports.app/Contents/MacOS/JamfReports",
+                         "--scheduled-run"],
+                  in: dir)
+        func row(itemOn: Bool) throws -> DoctorRow {
+            try XCTUnwrap(ConfigDoctorService.legacyPlistRows(
+                agentsDir: dir, records: [], itemOn: itemOn).first)
+        }
+        let on = try row(itemOn: true)
+        XCTAssertTrue(on.detail.contains("cannot import it"), on.detail)
+        XCTAssertTrue(on.hint?.hasPrefix("Rebuild the schedule") == true, on.hint ?? "no hint")
+        let off = try row(itemOn: false).hint ?? ""
+        XCTAssertTrue(off.contains("Login Items"), off)
+        XCTAssertFalse(off.contains("launchctl"), off)
+    }
+
     func testWithTheBackgroundItemOffNoRowRemovesAnImportedPlist() throws {
         let agents = try folder("LaunchAgents")
         let label = "\(LaunchAgentWriter.labelPrefix).prod.daily"
@@ -276,12 +295,28 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
             agentsDir: refusedDir, records: [], itemOn: false).first)
         XCTAssertTrue(refused.detail.contains("was not imported"), refused.detail)
         XCTAssertFalse(refused.hint?.contains("launchctl") == true, refused.hint ?? "")
+        // A reserved automation label is held too.
+        let reservedDir = try folder("Reserved")
+        try plist("\(LaunchAgentWriter.labelPrefix).multi.managed-scan",
+                  args: ["/Applications/JamfReports.app/Contents/MacOS/JamfReports",
+                         "--scheduled-run"],
+                  in: reservedDir)
+        let reserved = try XCTUnwrap(ConfigDoctorService.legacyPlistRows(
+            agentsDir: reservedDir, records: [], itemOn: false).first?.hint)
+        XCTAssertTrue(reserved.contains("Login Items"), reserved)
+        // A schedule turned off in the app runs neither way, so its file keeps the command.
+        let turnedOff = try XCTUnwrap(ConfigDoctorService.legacyPlistRows(
+            agentsDir: agents, records: [try sampleRecord(label, "Daily 06:00", enabled: false)],
+            itemOn: false).first?.hint)
+        XCTAssertTrue(turnedOff.contains("launchctl"), turnedOff)
         let source = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent(
                 "Sources/JamfReports/Services/ConfigDoctorService+LegacyResidue.swift")
-        XCTAssertTrue(try String(contentsOf: source, encoding: .utf8)
-            .contains("itemOn: LoginItemsCall.run"))
+        let text = try String(contentsOf: source, encoding: .utf8)
+        XCTAssertTrue(text.contains("records: ScheduleStore().readLogged(),"))
+        XCTAssertTrue(text.contains(
+            "itemOn: LoginItemsCall.run { SMAppServiceRegistrar().status }?.isRunning == true)"))
     }
 
     private func sampleRecord(

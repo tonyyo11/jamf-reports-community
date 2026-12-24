@@ -146,7 +146,8 @@ extension ConfigDoctorService {
             }
             guard let schedule = LaunchAgentService.parse(url), let label = schedule.launchAgentLabel
             else {
-                entries.append((file, L("it could not be read, so the app cannot import it"), false, true))
+                if !itemOn { heldByItem.insert(file) }
+                entries.append((file, L("it could not be read, so the app cannot import it"), true, true))
                 continue
             }
             if label == AutomationHealth.tickerLabel { continue }
