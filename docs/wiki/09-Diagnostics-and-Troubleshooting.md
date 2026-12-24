@@ -209,6 +209,13 @@ A profile on the retired `apigw.jamf.com` host is refused by jamf-cli before any
 re-run setup with your `us`, `eu` or `apac` `api.jamfcloud.com` host. A Jamf Account integration is valid for six
 months; an expired one needs a replacement in Jamf Account first.
 
+**"could not reach the server (network, VPN or DNS)".** The **Generate** sheet, the token line
+in **Settings** and the setup check for Jamf School and Jamf Protect show this when the server
+did not answer: a DNS, connection or certificate failure, or a sign-in request with no reply.
+Your credentials were not checked, so do not replace them first. Check the network, VPN, proxy,
+server URL and certificates, then try again. A setup check that runs out of time says instead
+that the credentials were not checked, and carries on.
+
 **Profile name rejected.** The app uses any name jamf-cli accepts (spaces, dots, accented
 letters and punctuation included) except one with a line break or tab, one that starts or ends
 with a space, or a very long one. jamf-cli has no rename command, so for an existing jamf-cli

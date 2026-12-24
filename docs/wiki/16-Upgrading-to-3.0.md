@@ -468,7 +468,12 @@ name and leaves macOS's reason out. For a CSV folder, a run
 manifest or the Latest folder it is a warning, and the report itself is there. A server that
 cannot be reached is named as such in the run's log and on a backup's Run History row, not as a
 rejected sign-in. A certificate the Mac cannot verify counts as this too, so check certificates
-and any proxy before you change a secret.
+and any proxy before you change a secret. So does a sign-in request that gets no answer. The
+**Generate** sheet and the token line in **Settings** then say that the server could not be
+reached and do not send you to your credentials. So does the setup check for Jamf School and
+Jamf Protect, which then records no connection: run the step again once the server answers. That
+check cannot tell a refused key or password from another failure, and asks you to check the
+credentials for either.
 
 **Names that could not be hidden.** The app hides names, such as those of your other
 workspaces, in text that is made to be shared. It now tells you when something that lists such
