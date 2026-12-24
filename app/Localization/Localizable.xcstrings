@@ -168105,6 +168105,46 @@
         }
       }
     },
+    "The app cannot read this schedule's time, “%@”, so it cannot run on its schedule. Delete the schedule and add it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen; er kann deshalb nicht nach Zeitplan ausgeführt werden. Löschen Sie den Zeitplan und fügen Sie ihn erneut hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no puede ejecutarse según lo programado. Elimine la programación y vuelva a añadirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », qui ne peut donc pas s’exécuter à l’heure prévue. Supprimez la planification et ajoutez-la de nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non può essere eseguita come previsto. Eliminare la pianificazione e aggiungerla di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、スケジュールどおりには実行できません。スケジュールを削除して、もう一度追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, portanto ele não pode ser executado no horário programado. Exclua o agendamento e adicione-o novamente."
+          }
+        }
+      }
+    },
     "The app cannot read this schedule's time, “%@”, so it cannot run on its schedule; Run now still works. Delete the schedule and add it again." : {
       "localizations" : {
         "de" : {
@@ -168141,6 +168181,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O app não consegue ler o horário deste agendamento, “%@”, portanto ele não pode ser executado no horário programado; Executar agora continua funcionando. Exclua o agendamento e adicione-o novamente."
+          }
+        }
+      }
+    },
+    "The app cannot read this schedule's time, “%@”, so it will not run it on schedule, but an older schedule file on this Mac may still run it. Config Doctor shows how to remove that file; note its times first, then delete this schedule and add one for each time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen und führt ihn deshalb nicht nach Zeitplan aus, aber eine ältere Zeitplandatei auf diesem Mac führt ihn möglicherweise noch aus. Config Doctor zeigt, wie Sie diese Datei entfernen; notieren Sie zuerst ihre Uhrzeiten, löschen Sie dann diesen Zeitplan und fügen Sie für jede Uhrzeit einen neuen hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no la ejecuta según lo programado, pero un archivo de programación más antiguo en este Mac puede seguir ejecutándola. Config Doctor indica cómo eliminar ese archivo; anote antes sus horas y, después, elimine esta programación y añada una para cada hora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », et ne l’exécute donc pas à l’heure prévue, mais un ancien fichier de planification sur ce Mac peut encore l’exécuter. Config Doctor indique comment supprimer ce fichier ; notez d’abord ses heures, puis supprimez cette planification et ajoutez-en une pour chaque heure."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non la esegue come previsto, ma un file di pianificazione precedente su questo Mac potrebbe ancora eseguirla. Config Doctor mostra come rimuovere quel file; annotare prima i suoi orari, poi eliminare questa pianificazione e aggiungerne una per ogni orario."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、アプリはスケジュールどおりには実行しませんが、この Mac にある以前のスケジュールファイルがまだ実行する可能性があります。Config Doctor でそのファイルの削除方法を確認してください。先にファイル内の時刻を控えてから、このスケジュールを削除し、時刻ごとに 1 つずつ追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, por isso não o executa no horário programado, mas um arquivo de agendamento antigo neste Mac ainda pode executá-lo. O Config Doctor mostra como remover esse arquivo; antes, anote os horários dele, depois exclua este agendamento e adicione um para cada horário."
           }
         }
       }

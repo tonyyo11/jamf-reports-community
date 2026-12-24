@@ -536,7 +536,8 @@ enum LaunchAgentService {
     /// the health strip and the Schedules screen show; nil for a time that reads. An imported
     /// pre-2.8 plist under the schedule's label stays loaded and may still fire, so they say so.
     static func unreadableTimeReason(
-        _ cadence: String, label: String? = nil, agentsDir: URL = agentsDir
+        _ cadence: String, label: String? = nil, runNowWorks: Bool = true,
+        agentsDir: URL = agentsDir
     ) -> String? {
         if (try? LaunchAgentWriter.calendarIntervals(for: cadence)) != nil { return nil }
         let shown = ConfigSchema.displayText(cadence)
@@ -544,12 +545,39 @@ enum LaunchAgentService {
         if let label, LaunchAgentWriter.isValidLabel(label),
            FileManager.default.fileExists(
                atPath: agentsDir.appendingPathComponent("\(label).plist").path) {
-            return L("The app cannot read this schedule's time, “\(shown)”, so it will not run it on schedule, but an older schedule file on this Mac may still run it. Run now still works. Config Doctor shows how to remove that file; note its times first, then delete this schedule and add one for each time.")
+            return runNowWorks
+                ? L("""
+                    The app cannot read this schedule's time, “\(shown)”, so it will not run it on \
+                    schedule, but an older schedule file on this Mac may still run it. Run now still \
+                    works. Config Doctor shows how to remove that file; note its times first, then \
+                    delete this schedule and add one for each time.
+                    """)
+                : L("""
+                    The app cannot read this schedule's time, “\(shown)”, so it will not run it on \
+                    schedule, but an older schedule file on this Mac may still run it. Config Doctor \
+                    shows how to remove that file; note its times first, then delete this schedule and \
+                    add one for each time.
+                    """)
         }
-        return L("""
-            The app cannot read this schedule's time, “\(shown)”, so it cannot run on its schedule; \
-            Run now still works. Delete the schedule and add it again.
-            """)
+        return runNowWorks
+            ? L("""
+                The app cannot read this schedule's time, “\(shown)”, so it cannot run on its \
+                schedule; Run now still works. Delete the schedule and add it again.
+                """)
+            : L("""
+                The app cannot read this schedule's time, “\(shown)”, so it cannot run on its \
+                schedule. Delete the schedule and add it again.
+                """)
+    }
+
+    /// The unreadable-time schedules the product guard lets Run now start. Off the main actor:
+    /// the guard can spawn `jamf-cli config list`.
+    static func runNowStarts(
+        _ schedules: [Schedule],
+        refusal: (Schedule) -> String? = CollectRouter.scheduleRunRefusal
+    ) -> Set<Schedule.ID> {
+        Set(schedules.filter { unreadableTimeReason($0.schedule) != nil && refusal($0) == nil }
+            .map(\.id))
     }
 
     /// Creation date of a profile's workspace directory; nil when it does not

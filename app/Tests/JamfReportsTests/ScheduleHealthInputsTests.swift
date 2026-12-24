@@ -270,9 +270,41 @@ final class ScheduleHealthInputsTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports/Views/SchedulesView.swift")
         XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
-            .contains("unreadableTimeReason(schedule.schedule, label: schedule.launchAgentLabel)"))
+            .contains("unreadableTimeReason("))
+        XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
+            .contains("runNowWorks: runNowWorks.contains(schedule.id)"))
         XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
             .contains(#"Text(verbatim: "\(schedule.name): \(reason)")"#))
+    }
+
+    /// The product guard refuses Run now too, so the note must not promise it.
+    func testARefusedScheduleIsNotPromisedRunNow() throws {
+        let agents = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: agents) }
+        let label = "\(LaunchAgentWriter.labelPrefix).alpha.x"
+        func note() throws -> String {
+            try XCTUnwrap(LaunchAgentService.unreadableTimeReason(
+                "Fortnightly 06:00", label: label, runNowWorks: false, agentsDir: agents))
+        }
+        let without = try note()
+        try Data().write(to: agents.appendingPathComponent("\(label).plist"))
+        let with = try note()
+        for text in [without, with] {
+            XCTAssertTrue(text.contains("Fortnightly 06:00"), text)
+            XCTAssertFalse(text.contains("Run now"), text)
+        }
+        XCTAssertTrue(with.contains("may still run it"), with)
+
+        let refused = schedule("\(LaunchAgentWriter.labelPrefix).alpha.no", profile: "alpha",
+                               multi: false, cadence: "Fortnightly 06:00")
+        let free = schedule("\(LaunchAgentWriter.labelPrefix).beta.yes", profile: "beta",
+                            multi: false, cadence: "Fortnightly 06:00")
+        XCTAssertEqual(
+            LaunchAgentService.runNowStarts([refused, free]) {
+                $0.profile == "alpha" ? "refused" : nil
+            }, [free.id])
     }
 
     /// A pre-2.8 plist with two calendar entries imports as a time the app cannot run, and the

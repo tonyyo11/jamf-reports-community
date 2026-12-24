@@ -25,6 +25,8 @@ struct SchedulesView: View {
     @State private var showDeleteConfirm = false
     @State private var writeAlert = ScheduleWriteAlert()
     @State private var now = Date()
+    // Empty until checked, so the note never promises a Run now the guard would refuse.
+    @State private var runNowWorks: Set<Schedule.ID> = []
     private let countdownTick = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     // Shared with AutomationView: flipping this on re-routes (via AutomationTab)
@@ -137,8 +139,9 @@ struct SchedulesView: View {
             profileFilterStrip
             // This is the Automation screen while Manage automation is off, so it says why.
             ForEach(workspace.schedules.filter(\.enabled)) { schedule in
-                if let reason = LaunchAgentService
-                    .unreadableTimeReason(schedule.schedule, label: schedule.launchAgentLabel) {
+                if let reason = LaunchAgentService.unreadableTimeReason(
+                    schedule.schedule, label: schedule.launchAgentLabel,
+                    runNowWorks: runNowWorks.contains(schedule.id)) {
                     InlineBanner(
                         icon: "exclamationmark.triangle", tone: .warn,
                         announcement: "\(schedule.name): \(reason)"
@@ -198,6 +201,12 @@ struct SchedulesView: View {
             Text(writeAlert.shown?.message ?? "")
         }
         .onReceive(countdownTick) { now = $0 }
+        .task(id: workspace.schedules.map { "\($0.id) \($0.schedule) \($0.profile)" }) {
+            let schedules = workspace.schedules
+            runNowWorks = await Task.detached(priority: .utility) {
+                LaunchAgentService.runNowStarts(schedules)
+            }.value
+        }
     }
 
     // MARK: - Managed-mode switch
