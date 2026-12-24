@@ -305,4 +305,37 @@ final class OverviewLiveDataTests: XCTestCase {
             XCTAssertEqual(row.fileVault, expected, state)
         }
     }
+
+    /// A results file that cannot be read, or is cut off and so lacks some Macs: the cards
+    /// that count them say so instead of counting, or of saying nothing was collected.
+    func testCardsBuiltFromAResultsFileNotReadInFullSayItCouldNotBeRead() async throws {
+        let files = [
+            """
+            [{"device": "mac-1", "ea_name": "Falcon - Status", "value": "Running"},
+             {"device": "mac-2", "ea_na
+            """,
+            #"[{"device": "mac-1", "ea_na"#,
+            "5",
+        ]
+        for (index, results) in files.enumerated() {
+        let profile = "acme\(index)"
+        try workspace(profile: profile, config: """
+            compliance:
+              enabled: true
+              failures_count_column: "STIG Count"
+              failures_list_column: "STIG List"
+            security_agents:
+              - name: "CrowdStrike Falcon"
+                column: "Falcon - Status"
+                connected_value: "Running"
+            """, eaResults: results)
+        let sections: Set<OverviewSection> = [.securityAgents, .topFailingRules]
+        let data = try await OverviewLiveDataLoader.load(profile: profile, sections: sections)
+        for section in sections {
+            let reason = data.unavailable[section]?.reason ?? ""
+            XCTAssertTrue(reason.contains("could not be read"), "\(index) \(section): \(reason)")
+        }
+        XCTAssertTrue(data.agents.isEmpty)
+        }
+    }
 }

@@ -102,7 +102,7 @@ extension HtmlReport {
             facts.append(("Older data", named.joined(separator: "; ")
                 + (more > 0 ? " and \(HtmlSectionFormatters.plural(more, "more source"))" : "")))
         }
-        let recorded = inputs.summaries.last?.provenance?.jamfCLIVersion
+        let recorded = inputs.latestSummary?.provenance?.jamfCLIVersion
         if let version = (jamfCLIVersion ?? recorded).flatMap(Self.versionNumber(in:)) {
             facts.append(("jamf-cli", version))
         }
@@ -110,7 +110,7 @@ extension HtmlReport {
             facts.append(("Macs", "\(macs)" + (inputs.macCountsDiffer ? " (computers list)" : "")))
         }
         if let templateName, !templateName.isEmpty { facts.append(("Template", templateName)) }
-        if let current = inputs.summaries.last {
+        if let current = inputs.latestSummary {
             let prior = FleetReportEmitter.priorSummary(inputs.summaries, lookbackDays: 7)
             facts.append(("Reporting week", prior.map { "\($0.date) to \(current.date)" }
                 ?? "ending \(current.date)"))

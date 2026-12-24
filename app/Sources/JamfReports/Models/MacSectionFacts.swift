@@ -48,8 +48,12 @@ struct MacSectionFacts: Sendable, Equatable {
                 }
                 return [:]
             }
-            guard FileManager.snapshotDate(of: file, now: now) != nil,
-                  let data = BoundedFile.readNewestSnapshotLogged(
+            guard FileManager.snapshotDate(of: file, now: now) != nil else {
+                BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.undatedReason)
+                unreadable.append(label)
+                return [:]
+            }
+            guard let data = BoundedFile.readNewestSnapshotLogged(
                       file, kind: [kind], inside: dataDir)
             else {
                 unreadable.append(label)

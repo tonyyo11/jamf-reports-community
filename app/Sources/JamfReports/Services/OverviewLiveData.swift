@@ -169,15 +169,17 @@ enum OverviewLiveDataLoader {
             || (wanted.contains(.securityAgents) && !agents.isEmpty)
             || (wanted.contains(.recentActivity) && baseline != nil)
         try Task.checkCancellation()
-        let eaRows = needsEA ? loadEARows(dataDir: dataDir) : nil
+        let results = needsEA ? loadEARows(dataDir: dataDir) : (rows: nil, unread: false)
+        let eaRows = results.rows
         if wanted.contains(.topFailingRules) {
             loadFailingRules(into: &data, benchmarks: benchmarks, baseline: baseline,
-                             eaRows: eaRows)
+                             eaRows: eaRows, unread: results.unread)
         }
         if wanted.contains(.securityAgents) {
             let labels = MetricLabelInputs.agentLabels(
                 agentNames: (config?.securityAgents ?? []).map(\.name))
-            loadAgents(into: &data, agents: agents, labels: labels, eaRows: eaRows)
+            loadAgents(into: &data, agents: agents, labels: labels, eaRows: eaRows,
+                       unread: results.unread)
             if scope.excludesUnmanaged {
                 data.overviewUnmanagedMacs = SiteScope.fleetTotal(
                     SummaryScopeRun.overviewRows(dataDir: dataDir), resource: "Unmanaged Computers")
@@ -206,7 +208,7 @@ enum OverviewLiveDataLoader {
             return
         }
         let counts = Dictionary(rows.map { ($0.osVersion, $0.count) }, uniquingKeysWith: +)
-        let sofa = SOFAFeedService.load(dataDir: dataDir).rows.filter { $0.platform == "macOS" }
+        let sofa = SOFAFeedService.load(dataDir: dataDir, recording: false).rows.filter { $0.platform == "macOS" }
         let built = osDistribution(counts: counts,
                                    latestByMajor: SOFAFeedService.latestByMajor(sofa),
                                    limit: osRowLimit)
@@ -220,7 +222,8 @@ enum OverviewLiveDataLoader {
         into data: inout OverviewLiveData,
         benchmarks: ComplianceBenchmarksService.Snapshot,
         baseline: ComplianceBaselineConfig?,
-        eaRows: [EAResultRow]?
+        eaRows: [EAResultRow]?,
+        unread: Bool = false
     ) {
         if !benchmarks.rules.isEmpty {
             let built = failingRules(benchmarks: benchmarks)
@@ -245,9 +248,7 @@ enum OverviewLiveDataLoader {
             return
         }
         guard let eaRows else {
-            data.unavailable[.topFailingRules] = OverviewUnavailable(
-                reason: L("No extension-attribute results yet. They are collected with the inventory."),
-                remedy: .sources)
+            data.unavailable[.topFailingRules] = noEAResults(unread: unread)
             return
         }
         let built = failingRules(rows: eaRows, listColumn: listColumn, baseline: baseline.name)
@@ -268,7 +269,8 @@ enum OverviewLiveDataLoader {
         into data: inout OverviewLiveData,
         agents: [SecurityAgentConfig],
         labels: [String: String],
-        eaRows: [EAResultRow]?
+        eaRows: [EAResultRow]?,
+        unread: Bool
     ) {
         guard !agents.isEmpty else {
             data.unavailable[.securityAgents] = OverviewUnavailable(
@@ -277,9 +279,7 @@ enum OverviewLiveDataLoader {
             return
         }
         guard let eaRows else {
-            data.unavailable[.securityAgents] = OverviewUnavailable(
-                reason: L("No extension-attribute results yet. They are collected with the inventory."),
-                remedy: .sources)
+            data.unavailable[.securityAgents] = noEAResults(unread: unread)
             return
         }
         let coverage = SecurityAgentCoverage.compute(rows: eaRows, agents: agents)
@@ -543,9 +543,27 @@ enum OverviewLiveDataLoader {
             defaultsEffect: "the Overview names no compliance baseline or security agents")
     }
 
-    private static func loadEARows(dataDir: URL) -> [EAResultRow]? {
-        guard let raw = try? ReportEngine.loadLatestSnapshotData(
-            kind: "ea-results", dataDir: dataDir) else { return nil }
-        return EAResultRow.decodeSnapshot(raw).rows
+    /// A file that cannot be read or was cut off gives no rows: a count would leave Macs out.
+    private static func loadEARows(dataDir: URL) -> (rows: [EAResultRow]?, unread: Bool) {
+        let raw: Data
+        do {
+            raw = try ReportEngine.loadLatestSnapshotData(kind: "ea-results", dataDir: dataDir)
+        } catch {
+            return (nil, ReportEngine.snapshotWasRefused(
+                kind: "ea-results", error: error, dataDir: dataDir))
+        }
+        let decoded = EAResultRow.decodeSnapshot(raw)
+        guard let rows = decoded.rows, !EAResultRow.isSalvageReason(decoded.reason) else {
+            return (nil, true)
+        }
+        return (rows, false)
+    }
+
+    private static func noEAResults(unread: Bool) -> OverviewUnavailable {
+        OverviewUnavailable(
+            reason: unread
+                ? L("The newest extension-attribute results file could not be read, so this is not shown.")
+                : L("No extension-attribute results yet. They are collected with the inventory."),
+            remedy: .sources)
     }
 }

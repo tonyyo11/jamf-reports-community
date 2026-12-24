@@ -121,6 +121,7 @@ final class FleetDeviceStore {
         /// The security agent column the lookup was read for, and the lookup.
         var agentColumn: String?
         var agentLookup: [String: String] = [:]
+        var agentResultsUnread = false
         /// The date each source's devices are judged at: its snapshot's collect date, so a count
         /// taken at collect time and the list opened later agree (spec section 3, "As of when").
         var judgedAt: [DeviceSource: Date] = [:]
@@ -168,9 +169,11 @@ final class FleetDeviceStore {
                 && (reread || facts.agentColumn != agentColumn)
             if reread || facts.agentColumn != agentColumn {
                 facts.agentColumn = agentColumn
-                facts.agentLookup = demoMode || agentColumn == nil ? [:]
+                let lookup = demoMode || agentColumn == nil ? [:]
                     : RiskScoringService.agentStatusLookup(
                         profile: workspace, eaColumn: agentColumn ?? "")
+                facts.agentLookup = lookup ?? [:]
+                facts.agentResultsUnread = lookup == nil
             }
             let unchanged = !reread && previousRules == rules
                 && previous?.agentColumn == agentColumn
@@ -194,6 +197,9 @@ final class FleetDeviceStore {
         notCollected = outcome.facts.notCollected
         unreadable = outcome.facts.unreadable
         readWarnings = outcome.facts.readWarnings
+        if outcome.facts.agentResultsUnread {
+            readWarnings.append(L("The newest extension-attribute results file could not be read, so risk scores leave out the security agent."))
+        }
         protectCorrelation = outcome.facts.protect
         securityCloudCorrelation = outcome.facts.securityCloud
         securityCloudRead = outcome.facts.securityCloudRead
@@ -493,7 +499,7 @@ final class FleetDeviceStore {
         facts.macSections = MacSectionFacts.load(dataDir: dataDir)
         var siteWarnings: [String] = []
         let sites = LocationNames.load(dataDir: dataDir, root: root, warnings: &siteWarnings).sites
-        let mobile = MobileFleetService.load(dataDir: dataDir)
+        let mobile = MobileFleetService.load(dataDir: dataDir, recordingFeed: false)
         // Mobile devices are judged at the file their rows came from, or at a list that read
         // and held none.
         if mobile.inventoryCollected, let date = snapshotStamp(

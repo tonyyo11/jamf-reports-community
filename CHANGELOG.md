@@ -1002,6 +1002,13 @@ versions in this repository map to git tags.
 - A run that sent cards for several hundred expiring credentials at once could leave a record of them too large to read back, so all of them, and any sent before, went out again. The record now keeps the newest 200.
 - When restoring the default config fails on a network share that cannot refuse to replace a file, your old config.yaml stays where it was moved and the message names it. Putting it back there could have replaced a config.yaml another Mac had just written.
 - The app is more careful about names in text it stores or hands on.
+- The HTML report now names a server health, Mac section or patch title file that is dated too far ahead to trust, instead of leaving it out without a word.
+- When the newest daily summary cannot be read, the HTML report now says so and counts from the current snapshots, instead of stating an older day's stale and P0 figures or saying no collect had written a summary.
+- A SOFA feed cache that cannot be read is now named in the HTML report, instead of being reported as not cached.
+- The mSCP Compliance screen no longer counts compliance bands from a cut-off `ea-results` file; it says the results cannot be read.
+- The Extension Attributes screen no longer gives coverage figures from a cut-off `ea-results` file; it says the file is damaged.
+- Risk scores no longer read the security agent from an `ea-results` file that is cut off or cannot be read, and the device lists say they leave it out.
+- The Overview failing rules and security agent cards no longer count from an `ea-results` file that is cut off or cannot be read; they say it could not be read.
 
 ## [2.12.0] - 2026-11-23
 

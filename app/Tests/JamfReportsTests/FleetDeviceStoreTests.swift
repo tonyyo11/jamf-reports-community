@@ -1358,6 +1358,33 @@ final class FleetDeviceStoreTests: XCTestCase {
             store.devices.filter { $0.source == .jamfProMobile }.map(\.key).sorted(),
             [key, key + "#2"])
     }
+
+    /// A results file that cannot be read, or is cut off and so lacks some Macs: no score counts
+    /// the agent from it, and the lists say so; the next whole file brings it back.
+    func testACutOffResultsFileLeavesTheAgentOutOfTheScoreAndSaysSo() async throws {
+        let profile = "fleetstorecut"
+        let write = try makeWorkspace(profile, computers: #"[{"id":"1","general":{"name":"Lab"}}]"#)
+        try write(#"[{"computer_id":"1","ea_name":"EDR","value":"No"},{"computer_id":"2","ea_na"#,
+                  "ea-results", "20261101T060000")
+        let store = FleetDeviceStore()
+        for (index, results) in [nil, #"[{"computer_id":"1","ea_na"#, "5"].enumerated() {
+            if let results {
+                try write(results, "ea-results", "20261101T06000\(index)")
+            }
+            XCTAssertNil(RiskScoringService.agentStatusLookup(profile: profile, eaColumn: "EDR"))
+            await store.load(workspace: profile, rules: rules(agent: "EDR"), demoMode: false,
+                             products: proOnly)
+            XCTAssertEqual(
+                store.readWarnings.filter { $0.contains("could not be read") }.count, 1,
+                "\(index): \(store.readWarnings)")
+        }
+
+        try write(#"[{"computer_id":"1","ea_name":"EDR","value":"No"}]"#, "ea-results",
+                  "20261102T060000")
+        await store.load(workspace: profile, rules: rules(agent: "EDR"), demoMode: false,
+                         products: proOnly)
+        XCTAssertEqual(store.readWarnings.filter { $0.contains("could not be read") }, [])
+    }
 }
 
 /// Holds the first load that reaches it until `release()`; later loads pass straight through.

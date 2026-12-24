@@ -97,7 +97,8 @@ struct MSCPComplianceService: Sendable {
             return ([], FileManager.default.fileExists(atPath: url.path))
         }
         let decoded = EAResultRow.decodeSnapshot(data)
-        guard let rows = decoded.rows else {
+        // A cut-off file is part of the fleet: a band from it would leave the rest out.
+        guard let rows = decoded.rows, !EAResultRow.isSalvageReason(decoded.reason) else {
             AppLogger.platform.notice(
                 "MSCPComplianceService: ea-results \(url.lastPathComponent, privacy: .private) undecodable — \(decoded.reason, privacy: .private)"
             )

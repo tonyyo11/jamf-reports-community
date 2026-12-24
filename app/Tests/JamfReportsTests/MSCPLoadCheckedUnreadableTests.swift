@@ -93,4 +93,24 @@ final class MSCPLoadCheckedUnreadableTests: XCTestCase {
         try Data("x".utf8).write(to: dir.appendingPathComponent("ea-results"))
         XCTAssertFalse(MSCPComplianceService.loadChecked(profile: profile, baselines: []).unreadable)
     }
+
+    /// A cut-off file is part of the fleet: banding it would state figures without the rest.
+    func testACutOffResultsFileIsUnreadable() throws {
+        let dir = try dataDir()
+        let results = dir.appendingPathComponent("ea-results", isDirectory: true)
+        try FileManager.default.createDirectory(at: results, withIntermediateDirectories: true)
+        let file = results.appendingPathComponent(
+            "ea-results_\(GoldenFleetClock.stamp(Date())).json")
+        let row = #"{"computer_id":"1","computer_name":"Device-001","ea_name":"stig","value":"0"}"#
+        try Data("[\(row),\(row)]".utf8).write(to: file)
+        XCTAssertEqual(
+            MSCPComplianceService.loadChecked(profile: profile, baselines: baselines).results.count,
+            1)
+        let cut = Data("[\(row),{\"computer_id\":\"2\",\"ea_na".utf8)
+        XCTAssertTrue(EAResultRow.isSalvageReason(EAResultRow.decodeSnapshot(cut).reason))
+        try cut.write(to: file)
+        let loaded = MSCPComplianceService.loadChecked(profile: profile, baselines: baselines)
+        XCTAssertTrue(loaded.results.isEmpty)
+        XCTAssertTrue(loaded.unreadable)
+    }
 }

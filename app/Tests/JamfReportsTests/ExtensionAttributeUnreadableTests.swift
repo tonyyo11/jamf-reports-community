@@ -205,4 +205,19 @@ final class ExtensionAttributeUnreadableTests: XCTestCase {
             XCTAssertTrue(text.contains("extension attribute snapshot"), text)
         }
     }
+
+    /// A cut-off results file is part of the fleet, so no coverage figure comes from it.
+    func testACutOffResultsFileIsDamagedAndGivesNoCoverage() throws {
+        let made = try fixture()
+        var text = try String(contentsOf: made.results, encoding: .utf8)
+        text.removeLast(20)
+        let cut = Data(text.utf8)
+        XCTAssertTrue(EAResultRow.isSalvageReason(EAResultRow.decodeSnapshot(cut).reason))
+        try cut.write(to: made.results)
+        let snapshot = ExtensionAttributeService.load(profile: profile)
+        XCTAssertEqual(snapshot.loadError, .damaged(made.results.lastPathComponent))
+        XCTAssertEqual(snapshot.unreadableKinds, ["ea-results"])
+        XCTAssertEqual(snapshot.definedEAs, 1)
+        XCTAssertEqual(snapshot.reportingEAs, 0)
+    }
 }
