@@ -77,4 +77,17 @@ final class ConnectedProfileRefusalTests: XCTestCase {
             resolved: { _ in nil }))
         XCTAssertNil(CollectRouter.scheduleRunRefusal(cloudSchedule(.jamfCLIOnly)))
     }
+
+    /// The default refusal is the run's own: a schedule it refuses is not counted as set up.
+    func testAScheduleTheRunRefusesIsNotCountedAsSetUp() throws {
+        try workspace("OnPrem", "profiles:\n  jamf_pro: \"OnPrem\"\n  platform: \"Cloud\"\n")
+        let records = try ["Cloud", "OnPrem"].map { profile in
+            try XCTUnwrap(ScheduleRecord(schedule: Schedule(
+                name: "t", profile: profile, schedule: "Daily 06:00", cadence: "custom",
+                mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+                enabled: true)))
+        }
+        XCTAssertTrue(hasRunnableSchedule(records, profile: "OnPrem"))
+        XCTAssertFalse(hasRunnableSchedule(records, profile: "Cloud"))
+    }
 }

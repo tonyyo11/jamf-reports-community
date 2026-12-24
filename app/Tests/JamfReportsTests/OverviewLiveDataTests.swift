@@ -338,4 +338,23 @@ final class OverviewLiveDataTests: XCTestCase {
         XCTAssertTrue(data.agents.isEmpty)
         }
     }
+
+    /// A results file that cannot be opened is not a fleet with nothing collected.
+    func testAResultsFileThatCannotBeOpenedSaysItCouldNotBeRead() async throws {
+        try workspace(profile: "acme", config: """
+            security_agents:
+              - name: "CrowdStrike Falcon"
+                column: "Falcon - Status"
+                connected_value: "Running"
+            """, eaResults: "[]")
+        let file = try XCTUnwrap(ProfileService.workspaceURL(for: "acme"))
+            .appendingPathComponent("jamf-cli-data/ea-results/ea-results_20260930T120000.json")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+
+        let data = try await OverviewLiveDataLoader.load(
+            profile: "acme", sections: [.securityAgents])
+
+        let reason = data.unavailable[.securityAgents]?.reason ?? ""
+        XCTAssertTrue(reason.contains("could not be read"), reason)
+    }
 }
