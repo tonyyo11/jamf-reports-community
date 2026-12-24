@@ -65,7 +65,7 @@ final class SharedControlsAccessibilityTests: XCTestCase {
             sourceDates: ["computers": Date(timeIntervalSinceNow: -40 * 86_400)])
         let found = try await nodes(of: row, showing: "computers")
         let chip = try XCTUnwrap(found.first { $0.label.hasPrefix("computers,") }, "\(found)")
-        XCTAssertTrue(chip.label.contains("Stale"), chip.label)
+        XCTAssertTrue(chip.label.contains("Old data"), chip.label)
         XCTAssertEqual(chip.role, "AXButton", "\(found)")
     }
 
