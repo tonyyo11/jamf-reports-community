@@ -73,5 +73,10 @@ final class OverviewScheduleCoverageTests: XCTestCase {
         }
         XCTAssertEqual(calls, 3)
         XCTAssertEqual(counted, calls)
+        // The three callers take the default refusal check, which the tests above replace.
+        let support = try String(
+            contentsOf: sources.appendingPathComponent("Views/OverviewSupport.swift"),
+            encoding: .utf8)
+        XCTAssertTrue(support.contains("= CollectRouter.scheduleRunRefusal"))
     }
 }

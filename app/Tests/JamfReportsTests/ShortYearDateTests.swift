@@ -46,7 +46,7 @@ final class ShortYearDateTests: XCTestCase {
         XCTAssertTrue(exception("2099-01-02 05").hasUnreadExpiry)
     }
 
-    private func exceptionRow(_ expires: String?) throws -> String {
+    private func exceptionRow(_ expires: String?, now: Date = Date()) throws -> String {
         let line = expires.map { "\n    expires_date: \"\($0)\"" } ?? ""
         let config = try ConfigLoader.loadFromString("""
         exceptions:
@@ -55,7 +55,8 @@ final class ShortYearDateTests: XCTestCase {
             signed_off_by: "A"
             signed_off_date: "2026-01-01"\(line)
         """)
-        let report = HtmlReport(config: config, dataDir: URL(fileURLWithPath: "/tmp/nonexistent"))
+        var report = HtmlReport(config: config, dataDir: URL(fileURLWithPath: "/tmp/nonexistent"))
+        report.now = now
         let html = report.buildExceptionList().html
         XCTAssertTrue(html.contains("EX-1"), "the row is never dropped")
         return html
@@ -63,8 +64,10 @@ final class ShortYearDateTests: XCTestCase {
 
     /// The day an exception expires is its last day in force.
     func testAnExceptionExpiringTodayIsStillInForce() throws {
-        let today = SummaryJSONParser.dateFormatter.string(from: Date())
-        XCTAssertFalse(try exceptionRow(today).contains("Expired</span>"))
+        // Late in the day: an expiry is read at noon, so only the day itself may count.
+        let late = try XCTUnwrap(Calendar.current.date(
+            from: DateComponents(year: 2030, month: 6, day: 15, hour: 23)))
+        XCTAssertFalse(try exceptionRow("2030-06-15", now: late).contains("Expired</span>"))
         XCTAssertTrue(try exceptionRow("2000-01-01").contains("Expired</span>"))
     }
 

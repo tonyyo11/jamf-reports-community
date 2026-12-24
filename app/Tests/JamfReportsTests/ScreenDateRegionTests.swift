@@ -60,13 +60,16 @@ final class ScreenDateRegionTests: XCTestCase {
     }
 
     /// A backup's row shows the table form, and Protect shows an old date as the region's day.
-    func testBackupAndProtectCellsKeepTheirForms() {
+    func testBackupAndProtectCellsKeepTheirForms() throws {
         let backup = BackupRecord(
             name: "n", label: "l", created: moment, sizeBytes: 1, fileCount: 1,
             url: URL(fileURLWithPath: "/tmp/nonexistent"))
         XCTAssertEqual(backup.createdLabel, FileDisplay.shortDate(moment))
+        // Local noon: the day is shown in the Mac's zone.
+        let noon = try XCTUnwrap(Calendar.current.date(
+            from: DateComponents(year: 2026, month: 12, day: 22, hour: 12)))
         let shown = ProtectView.createdText(
-            moment, now: moment.addingTimeInterval(90 * 86_400),
+            noon, now: noon.addingTimeInterval(90 * 86_400),
             locale: Locale(identifier: "de_DE"))
         XCTAssertEqual(shown, "22.12.2026")
     }

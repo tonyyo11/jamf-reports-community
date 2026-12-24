@@ -45,6 +45,14 @@ final class ListRegionTests: XCTestCase {
                 contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
             XCTAssertFalse(text.contains(#"joined(separator: ", ")"#), file)
         }
+        // These two English outputs read the same either way, so the source says it.
+        let audit = try String(
+            contentsOf: sources.appendingPathComponent("Views/AuditView.swift"), encoding: .utf8)
+        XCTAssertTrue(audit.contains("joinedNarrow(plan.released"))
+        let localization = try String(
+            contentsOf: sources.appendingPathComponent("Services/Localization.swift"),
+            encoding: .utf8)
+        XCTAssertTrue(localization.contains("languageLocale(table: activeTable,"))
     }
 
     func testOtherLanguagesUseTheirOwnSeparatorAndLastWord() {
