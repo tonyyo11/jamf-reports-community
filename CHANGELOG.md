@@ -1088,8 +1088,9 @@ versions in this repository map to git tags.
 - The warning that the app is running from outside `/Applications` now shows on the **Automation**
   screen when **Manage automation** is off as well.
 - While an older copy of the app can still be the one that starts your scheduled runs, the
-  **Automation** screen now says so under the second-copy warning, and that **Move to Trash** there
-  moves them to this app.
+  **Automation** screen now says so under the second-copy warning, which offers to move that copy
+  to the Trash. The app cannot move a copy that a package installed: an administrator has to
+  remove it.
 
 ## [2.12.0] - 2026-11-23
 
