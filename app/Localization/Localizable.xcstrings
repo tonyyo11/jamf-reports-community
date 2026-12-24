@@ -111852,19 +111852,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ejecuta ninguna copia de seguridad de Jamf Pro de %@: hora de programación ilegible. Elimine la programación y vuelva a añadirla."
+            "value" : "No se ejecuta la copia de seguridad de Jamf Pro de %@: hora de programación ilegible. Elimine la programación y vuelva a añadirla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune sauvegarde Jamf Pro de %@ ne s’exécute : heure de planification illisible. Supprimez la planification et ajoutez-la de nouveau."
+            "value" : "Aucune sauvegarde Jamf Pro de %@ ne s’exécute : heure de planification illisible. Supprimez la planification et recréez-la."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non viene eseguito alcun backup Jamf Pro di %@: orario della pianificazione illeggibile. Eliminare la pianificazione e aggiungerla di nuovo."
+            "value" : "Non viene eseguito alcun backup Jamf Pro di %@: orario della pianificazione illeggibile. Eliminare la pianificazione e ricrearla."
           }
         },
         "ja" : {
@@ -127412,7 +127412,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo un archivo de programación antiguo puede seguir copiando %@: la app no puede leer la hora de la programación. Consulte Config Doctor."
+            "value" : "Solo un archivo de programación antiguo puede seguir copiando %@: hora de programación ilegible. Consulte Config Doctor."
           }
         },
         "fr" : {
