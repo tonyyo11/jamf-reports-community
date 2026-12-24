@@ -66,15 +66,23 @@ final class JamfCLIOutputToleranceTests: XCTestCase {
 
     func testMissingOrEmptyMessageYieldsNil() {
         XCTAssertNil(ReportEngine.jamfCLIErrorMessage(in: Data("{\"error\":\"usage\"}".utf8)))
-        XCTAssertNil(ReportEngine.jamfCLIErrorMessage(in: Data("{\"message\":\"   \"}".utf8)))
+        let blank = Data(#"{"error":"usage","message":"   "}"#.utf8)
+        XCTAssertNil(ReportEngine.jamfCLIErrorMessage(in: blank))
         XCTAssertNil(ReportEngine.jamfCLIErrorMessage(in: Data("[{\"id\":1}]".utf8)))
         XCTAssertNil(ReportEngine.jamfCLIErrorMessage(in: Data("not json".utf8)))
+    }
+
+    /// jamf-cli always writes `error` in its failure report, so an object without one is output.
+    func testAnObjectWithoutAnErrorFieldIsNotAFailureReport() {
+        let output = Data(#"{"message":"authentication failed (HTTP 401): bad client"}"#.utf8)
+        XCTAssertNil(JamfCLIErrorEnvelope.parse(output))
+        XCTAssertFalse(ConnectionSignals().reading(output).rejectedSignIn)
     }
 
     /// One bad call must not flood a run log.
     func testLongMessageIsTruncated() {
         let long = String(repeating: "x", count: 900)
-        let raw = Data("{\"message\":\"\(long)\"}".utf8)
+        let raw = Data("{\"error\":\"usage\",\"message\":\"\(long)\"}".utf8)
         let message = ReportEngine.jamfCLIErrorMessage(in: raw, limit: 100)
         XCTAssertEqual(message?.count, 101, "100 characters plus the ellipsis")
     }

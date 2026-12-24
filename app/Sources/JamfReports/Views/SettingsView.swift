@@ -9,6 +9,26 @@ private final class TextLineBuffer: Sendable {
     var lines: [String] { stored.withLock { $0 } }
 }
 
+/// A connection's token line. A view of its own, so a preview can show a state the demo's
+/// tokens never have.
+private struct TokenStatusLine: View {
+    let status: TokenStatus
+    let now: Date
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Mono(text: SettingsView.tokenStatusText(status, now: now), size: 10)
+            .foregroundStyle(color)
+    }
+
+    private var color: Color {
+        if status.keychainLocked { return Theme.Colors.warn }
+        guard status.isValid else { return Theme.Text.tertiary(contrast) }
+        if let exp = status.expiresAt, exp <= now { return Theme.Colors.warn }
+        return Theme.Colors.ok
+    }
+}
+
 struct SettingsView: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
@@ -546,12 +566,11 @@ struct SettingsView: View {
         if loadingTokenProfiles.contains(profileName) {
             Mono(text: L("Token: checking..."), size: 10).foregroundStyle(Theme.Text.tertiary(contrast))
         } else if let status = tokenStatuses[profileName] {
-            Mono(text: tokenStatusText(status), size: 10)
-                .foregroundStyle(tokenStatusColor(status))
+            TokenStatusLine(status: status, now: tokenClock)
         }
     }
 
-    private func tokenStatusText(_ status: TokenStatus) -> String {
+    static func tokenStatusText(_ status: TokenStatus, now: Date) -> String {
         if status.keychainLocked {
             return L("Token: login keychain is locked. \(FailureCause.keychainLockedHint)")
         }
@@ -562,10 +581,10 @@ struct SettingsView: View {
         guard let exp = status.expiresAt else {
             return L("Token: valid (no expiry)")
         }
-        if exp <= tokenClock {
+        if exp <= now {
             return L("Token: expired")
         }
-        return L("Token valid until \(Self.mediumShortFormatter.string(from: exp))")
+        return L("Token valid until \(mediumShortFormatter.string(from: exp))")
     }
 
     private static let mediumShortFormatter: DateFormatter = {
@@ -574,13 +593,6 @@ struct SettingsView: View {
         formatter.timeStyle = .short
         return formatter
     }()
-
-    private func tokenStatusColor(_ status: TokenStatus) -> Color {
-        if status.keychainLocked { return Theme.Colors.warn }
-        guard status.isValid else { return Theme.Text.tertiary(contrast) }
-        if let exp = status.expiresAt, exp <= tokenClock { return Theme.Colors.warn }
-        return Theme.Colors.ok
-    }
 
     /// Demo tokens were issued at the demo's reference time, and read against
     /// the real clock they would all be expired.
@@ -1347,6 +1359,14 @@ struct SidebarVisibilityCard: View {
         .environment(store)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 2600)
         .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Settings: token line, server not reached") {
+    TokenStatusLine(status: .unreachable(profile: "example"), now: Date())
+        .padding(20)
+        .frame(width: 320, alignment: .leading)
+        .background(Theme.Surface.raised)
         .preferredColorScheme(.dark)
 }
 

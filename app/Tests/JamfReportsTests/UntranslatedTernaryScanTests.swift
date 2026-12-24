@@ -4,10 +4,10 @@ import Testing
 /// `.help(shown ? text : "…")` with a `String` on one side types the literal as a `String` too,
 /// and SwiftUI shows a `String` verbatim, so the wording stays English in every language. The
 /// literal needs `L("…")`. Two literals are fine (both stay localizable) and so is an empty one.
-/// The same holds for an accessibility label, hint or value.
+/// The same holds for an accessibility label, hint or value, and for `Text(…)` itself.
 struct UntranslatedTernaryScanTests {
     private static let openers = [
-        ".help(", ".accessibilityLabel(", ".accessibilityHint(", ".accessibilityValue(",
+        ".help(", ".accessibilityLabel(", ".accessibilityHint(", ".accessibilityValue(", "Text(",
     ]
 
     @Test func aTooltipOrSpokenTernaryDoesNotLeaveALiteralArmUntranslated() throws {
@@ -53,6 +53,12 @@ struct UntranslatedTernaryScanTests {
             let flipped = "view\(opener)shown ? name : \"Show the panel\")"
             #expect(Self.offenders(in: flipped, file: "Bad.swift").count == 1, "\(opener)")
         }
+    }
+
+    /// `Text` is an opener of its own; the loop above would not miss it if it were dropped.
+    @Test func theScanFlagsALiteralArmInText() {
+        let bad = "Text(path.isEmpty ? \"(value)\" : path)"
+        #expect(Self.offenders(in: bad, file: "Bad.swift").count == 1)
     }
 
     @Test func theScanPassesKnownGoodTernaries() {

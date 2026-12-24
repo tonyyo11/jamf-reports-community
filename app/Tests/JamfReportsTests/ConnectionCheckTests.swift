@@ -189,6 +189,25 @@ final class ConnectionCheckTests: XCTestCase {
                        .undecided(exitCode: 1))
     }
 
+    /// jamf-cli exits 3 when the token request gets no answer: the ID is not in question.
+    func testAnUnreachedServerIsSaidInsteadOfAnExitCode() {
+        let verdict = ConnectionCheck.verdict(
+            version: failure(3, "getting auth token: token exchange request failed: Post "
+                + "\"https://us.api.jamfcloud.com/auth/token\": dial tcp: lookup "
+                + "us.api.jamfcloud.com: no such host"),
+            probe: nil)
+        XCTAssertTrue(verdict.message.contains(FailureCause.unreachableLabel), verdict.message)
+        XCTAssertFalse(verdict.message.contains("exit 3"), verdict.message)
+    }
+
+    /// The second call can be the one that gets no answer.
+    func testAnUnreachedProbeIsSaidToo() {
+        let verdict = ConnectionCheck.verdict(
+            version: bare404,
+            probe: failure(3, "token exchange request failed: dial tcp: lookup x: no such host"))
+        XCTAssertTrue(verdict.message.contains(FailureCause.unreachableLabel), verdict.message)
+    }
+
     func testOnlyABare404RunsStepTwo() {
         XCTAssertTrue(ConnectionCheck.needsProbe(bare404))
         XCTAssertFalse(ConnectionCheck.needsProbe(unknownEnvironment))

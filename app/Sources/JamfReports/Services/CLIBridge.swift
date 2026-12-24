@@ -1378,9 +1378,15 @@ try await ReportEngine.schoolGenerateReport(
     /// Returns nil for an API-key profile (Jamf School) or one known to be another product,
     /// which has no `pro` bearer token: the probe would fail and read as "not authenticated"
     /// for working credentials.
-    nonisolated func tokenStatus(for profile: String) async -> TokenStatus? {
+    /// `executable` is for tests: the app passes none, so the locator and the codesign gate
+    /// choose jamf-cli.
+    nonisolated func tokenStatus(
+        for profile: String,
+        executable: URL? = nil,
+        timeout: TimeInterval = CLIBridge.tokenProbeTimeout
+    ) async -> TokenStatus? {
         guard !ProfileAuthMethod.skipsProAuthProbe(profile: profile) else { return nil }
-        switch await probeToken(for: profile, executable: nil, timeout: Self.tokenProbeTimeout) {
+        switch await probeToken(for: profile, executable: executable, timeout: timeout) {
         case .status(let status): return status
         case .timedOut, .serverUnreachable:
             return TokenStatus.unreachable(profile: profile)

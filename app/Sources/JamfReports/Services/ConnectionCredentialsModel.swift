@@ -49,7 +49,7 @@ final class ConnectionCredentialsModel {
         case updated(jamfProVersion: String?)
         case notJamfPro
         case rejected(FailureCause.Kind)
-        case notConfirmed(exitCode: Int32?)
+        case notConfirmed(exitCode: Int32?, cause: FailureCause? = nil)
         /// The ID passed the gateway, but the integration lacks Jamf Pro access for it (HTTP 403).
         case missingPermission(names: [String])
         case skipped(String)
@@ -311,7 +311,8 @@ final class ConnectionCredentialsModel {
         case .noJamfPro: return .notJamfPro
         case .rejectedID(let kind): return .rejected(kind)
         case .missingPermission(let names): return .missingPermission(names: names)
-        case .undecided(let exitCode): return .notConfirmed(exitCode: exitCode)
+        case .undecided(let exitCode, let cause):
+            return .notConfirmed(exitCode: exitCode, cause: cause)
         }
     }
 
@@ -352,7 +353,8 @@ final class ConnectionCredentialsModel {
             return .notJamfPro
         case .rejectedID(let kind): return .rejected(kind)
         case .missingPermission(let names): return .missingPermission(names: names)
-        case .undecided(let exitCode): return .notConfirmed(exitCode: exitCode)
+        case .undecided(let exitCode, let cause):
+            return .notConfirmed(exitCode: exitCode, cause: cause)
         }
     }
 
@@ -401,10 +403,14 @@ extension ConnectionCredentialsModel.Row {
                 ? L("Not added to the connection. \(reason)\(removalHint)") : reason + removalHint
         case .rejected(let kind):
             return ConnectionCheck.Verdict.rejectedID(kind).message + " " + removalHint
-        case .notConfirmed(let exitCode):
-            let cause = exitCode == CLIBridge.exitCodeTimedOut
-                ? L("no answer within \(Int(ConnectionCheck.timeout)) seconds")
-                : exitCode.map { L("exit \($0)") } ?? L("jamf-cli did not run")
+        case .notConfirmed(let exitCode, let known):
+            // A server not reached, a locked keychain or no answer says nothing about the secret.
+            let slow = exitCode == CLIBridge.exitCodeTimedOut
+                ? L("no answer within \(Int(ConnectionCheck.timeout)) seconds") : nil
+            if let reason = known?.label ?? slow {
+                return isNew ? L("Not added: \(reason). \(removalHint)") : reason
+            }
+            let cause = exitCode.map { L("exit \($0)") } ?? L("jamf-cli did not run")
             return isNew
                 ? L("Not added: the check could not confirm the ID (\(cause)). Check the client ID, secret and API privileges. \(removalHint)")
                 : L("the check could not confirm the ID (\(cause)). Check the client ID, secret and API privileges. \(removalHint)")

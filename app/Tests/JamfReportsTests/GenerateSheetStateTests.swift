@@ -600,6 +600,32 @@ final class GenerateSheetStateTests: XCTestCase {
     }
 }
 
+// MARK: - Sign-in warning
+
+extension GenerateSheetStateTests {
+    /// An unreached server says nothing about the sign-in, so the banner sends nobody to it.
+    func testTheBannerForAnUnreachedServerNamesTheConnectionAlone() {
+        let warning = AuthWarning(.unreachable(profile: "p"), profile: "p")
+        XCTAssertEqual(warning.title, FailureCause.unreachableLabel)
+        XCTAssertNil(warning.detail)
+        XCTAssertEqual(warning.icon, "wifi.slash")
+        XCTAssertEqual(warning.spoken, FailureCause.unreachableLabel)
+    }
+
+    func testTheBannerForALockedKeychainSaysToUnlockIt() {
+        let warning = AuthWarning(.keychainLocked(profile: "p"), profile: "p")
+        XCTAssertEqual(warning.title, "The login keychain is locked")
+        XCTAssertEqual(warning.detail?.hasPrefix(FailureCause.keychainLockedHint), true)
+        XCTAssertEqual(warning.icon, "key.slash")
+    }
+
+    func testTheBannerForAnExpiredSignInNamesTheProfile() {
+        let warning = AuthWarning(nil, profile: "p")
+        XCTAssertEqual(warning.title, "Auth may be expired for profile 'p'")
+        XCTAssertEqual(warning.detail?.hasPrefix("Collecting fresh data will fail."), true)
+    }
+}
+
 private final class ObservedChange: @unchecked Sendable {
     var seen = false
 }

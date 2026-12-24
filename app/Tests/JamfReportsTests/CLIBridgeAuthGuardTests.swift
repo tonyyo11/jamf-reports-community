@@ -67,6 +67,18 @@ final class CLIBridgeAuthGuardTests: XCTestCase {
                        "a timeout must not read as rejected credentials; got: \(texts)")
         XCTAssertLessThan(Date().timeIntervalSince(started), 20)
     }
+
+    /// The screens' probe: no answer is nothing known, never "not authenticated".
+    func test_tokenStatus_aProbeThatTimesOutIsNotAFailedSignIn() async throws {
+        let dir = try SleepingCLIStub.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let stub = try SleepingCLIStub.make(in: dir)
+
+        let status = await CLIBridge().tokenStatus(
+            for: "timeout-status", executable: stub, timeout: 0.5)
+
+        XCTAssertEqual(status?.serverUnreachable, true)
+    }
 }
 
 extension CLIBridgeAuthGuardTests {

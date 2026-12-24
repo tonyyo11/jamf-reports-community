@@ -749,7 +749,7 @@ struct DDMBlueprintView: View {
         let failColor: Color = failed > 0 ? Theme.Colors.danger : Theme.Colors.fg2
         let pendingColor: Color = pending > 0 ? Theme.Colors.gold : Theme.Colors.fg2
         return HStack(spacing: 12) {
-            Text(blueprint.name.isEmpty ? "(unnamed)" : blueprint.name)
+            Text(blueprint.name.isEmpty ? L("(unnamed)") : blueprint.name)
                 .font(.callout)
                 .foregroundStyle(Theme.Colors.fg)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -816,7 +816,7 @@ struct DDMBlueprintView: View {
         let unsuccessfulColor: Color = entry.unsuccessful > 0
             ? Theme.Colors.danger : Theme.Colors.fg2
         return HStack(spacing: 12) {
-            Text(entry.source.isEmpty ? "(no source)" : entry.source)
+            Text(entry.source.isEmpty ? L("(no source)") : entry.source)
                 .font(.callout)
                 .foregroundStyle(Theme.Colors.fg)
                 .frame(maxWidth: .infinity, alignment: .leading)

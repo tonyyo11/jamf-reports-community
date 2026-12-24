@@ -123,10 +123,11 @@ enum SourceTimingText {
         guard let call = timed.max(by: { ($0.leastElapsedMs ?? 0) < ($1.leastElapsedMs ?? 0) }),
               let milliseconds = call.leastElapsedMs else { return L("slowest response \(dash)") }
         let time = duration(milliseconds: milliseconds)
-        // With one call's wait unknown, the longest known time is only a floor.
+        // With one call's wait unknown, the longest known time is only a floor, and the path is
+        // the request that sets it, not necessarily the slowest.
         if command.calls.contains(where: { $0.retryWaitUnknown == true }) {
             guard let path = call.path else { return L("slowest response at least \(time)") }
-            return L("slowest response at least \(time) on \(LShown(path))")
+            return L("a response took at least \(time): \(LShown(path))")
         }
         guard let path = call.path else {
             return L("slowest response \(time), path unknown (parallel calls)")
