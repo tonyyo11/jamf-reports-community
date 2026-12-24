@@ -8,6 +8,7 @@ readonly HERE=${0:A:h}
 source "${HERE}/pkg-scripts/rename-lib.zsh" || exit 1
 # Kept under another name, so the stand-ins below still run the real one.
 functions -c jr_stage jr_stage_real
+functions -c jr_lsof jr_lsof_real 2>/dev/null
 
 readonly TEAM=TEAMABCDEF
 failures=0
@@ -184,16 +185,63 @@ check "another app at the old name stays" is_app "$old"
 check "another app at the old name: nothing is left held" holding_is_empty
 check "another app at the old name is logged" logged "not our app"
 
-# A run under way keeps its app until the next install. This shell holds the file as one would.
-fresh_root
-make_app "$old"
-make_app "$new"
+# A run under way keeps its app until the next install. This shell holds the file as one would,
+# and nothing is moved.
+beside() { fresh_root; make_app "$old"; make_app "$new"; }
+beside
 exec {in_use}< "$old/Contents/MacOS/JamfReports"
 run
 exec {in_use}<&-
 check "an old copy in use stays" is_app "$old"
+check "an old copy in use is logged" logged "is running, ${old} left"
+check "an old copy in use is not moved" test -z "$(grep 'moved back' "$root/log")"
 check "an old copy in use: nothing is left held" holding_is_empty
-check "an old copy in use is logged" logged "is running"
+
+# A run that starts between the two looks: the second one, at the held app, puts it back.
+beside
+jr_lsof() { [[ ${argv[-1]} == "$root"/holding/* ]] && { print 4242; return 0; }; return 1; }
+run
+check "a run that starts during the move: the app is back" is_app "$old"
+check "a run that starts during the move is logged" logged "is running, moved back"
+check "a run that starts during the move: nothing is left held" holding_is_empty
+
+# No answer that reads as "none" is not "none": lsof exits 1 for an error too.
+cannot_tell() {  # <case> <log text>
+  beside
+  run
+  check "$1: the old app stays" is_app "$old"
+  check "$1: nothing is left held" holding_is_empty
+  check "$1 is logged" logged "$2"
+}
+jr_lsof() { print -u2 "lsof: status error"; return 1; }
+cannot_tell "lsof failing" "cannot tell .* lsof exit 1: lsof: status error"
+jr_lsof() { return 127; }
+cannot_tell "lsof missing" "cannot tell .* lsof exit 127"
+jr_lsof_limit=1
+jr_lsof() { sleep 4; return 1; }
+began=$SECONDS
+cannot_tell "lsof hanging" "lsof did not answer"
+check "lsof hanging is given up on" test $(( SECONDS - began )) -lt 4
+jr_lsof_limit=30
+
+beside
+jr_lsof() { [[ ${argv[-1]} == "$root"/holding/* ]] && { print -u2 "lsof: broken"; return 1; }; return 1; }
+run
+check "lsof failing after the move: the app is back" is_app "$old"
+check "lsof failing after the move is logged" logged "cannot tell .*, moved back"
+
+# The old name is taken while the app is held: it is left held, never deleted.
+beside
+jr_lsof() {
+  [[ ${argv[-1]} == "$root"/holding/* ]] || return 1
+  mkdir "$old"
+  print 4242
+}
+run
+check "a put-back that fails: the app is kept in the holding folder" held_app
+check "a put-back that fails is logged" logged "is running, left in ${root}/holding/"
+check "a put-back that fails: no link is made" test -d "$old" -a ! -L "$old"
+functions -c jr_lsof_real jr_lsof 2>/dev/null
 
 fresh_root
 make_app "$old"
@@ -212,6 +260,8 @@ run
 chflags -R nouchg "$root"
 check "a delete that fails is logged" logged "could not delete"
 check "a delete that fails still leaves the link" is_link_to "$old" Junco.app
+run
+check "a copy left held is named by the next run" logged "an old app is held in ${root}/holding/"
 
 fresh_root
 make_app "$old"
@@ -278,7 +328,7 @@ check "an interrupted rename: a link is left at the old name" is_link_to "$old" 
 check "an interrupted rename: the command link follows" \
   is_link_to "$link" "$new/Contents/MacOS/JamfReports"
 check "an interrupted rename: nothing is left in the holding folder" holding_is_empty
-check "an interrupted rename is logged" logged "interrupted rename"
+check "an interrupted rename is logged" logged "interrupted run"
 
 # Each guard of the finisher by its own case.
 renamed_then_restarted_early() { fresh_root; make_app "$new"; mkdir "$root/holding/junco.left"; }

@@ -8,6 +8,8 @@
 jr_log() { print -r -- "junco-rename: $*"; }
 
 jr_codesign() { /usr/bin/codesign "$@"; }
+jr_lsof() { /usr/sbin/lsof "$@"; }
+jr_lsof_limit=30  # seconds without a line before the answer is given up on
 jr_stage() { /usr/bin/mktemp -d "$1/junco.XXXXXX"; }
 
 # jr_verify_old <bundle> <team id>: intact, signed by Apple's chain for our team, and ours.
@@ -28,6 +30,8 @@ jr_rename_old() {
   if [[ -e $new || -L $new ]]; then
     [[ -d $new && ! -L $new ]] && jr_verify_old "$new" "$team" \
       || { jr_log "something is already at ${new}, ${old} left"; return 0; }
+    # Looked at before anything moves: a run under way loads its files by the old path.
+    jr_unused "$old/Contents/MacOS/JamfReports" || { jr_log "${jr_why}, ${old} left"; return 0; }
     beside=1
   fi
 
@@ -61,13 +65,12 @@ jr_rename_old() {
 }
 
 # jr_remove_old <held app> <old app> <new app> <command link>: an old copy beside the installed
-# app. A run under way keeps it for the next install. The link goes in before the delete, so an
-# interrupted delete still leaves the scheduled runs a way to the new app.
+# app, looked at again for a run that started before it moved. The link goes in before the
+# delete, so an interrupted delete still leaves the scheduled runs a way to the new app.
 jr_remove_old() {
   local held=$1 old=$2 new=$3 link=$4
-  # By the open file, not by name: the scheduled job's arguments do not carry its path.
-  if jr_in_use "$held/Contents/MacOS/JamfReports"; then
-    jr_put_back "$held" "$old" "the old app is running"
+  if ! jr_unused "$held/Contents/MacOS/JamfReports"; then
+    jr_put_back "$held" "$old" "$jr_why"
     return 0
   fi
   jr_repoint "$link" "$old" "$new"
@@ -79,7 +82,29 @@ jr_remove_old() {
   fi
 }
 
-jr_in_use() { /usr/sbin/lsof -t -- "$1" > /dev/null 2>&1; }
+# jr_unused <executable>: true only when lsof says no process has it, else jr_why says why. By
+# the open file, not by name: the scheduled job's arguments do not carry its path. lsof exits 1
+# both for none and for an error, so its output decides. No -b: with it lsof cannot look up a
+# path at all. A call that stops answering is left behind rather than waited for.
+jr_unused() {
+  local line text="" code=""
+  local -i fd
+  exec {fd}< <(jr_lsof -w -t -- "$1" 2>&1; print -r -- "exit $?")
+  while read -r -t $jr_lsof_limit -u $fd line; do
+    [[ $line == "exit "* ]] && { code=${line#exit }; break; }
+    text+=$line$'\n'
+  done
+  exec {fd}<&-
+  [[ -z $text && $code == 1 ]] && return 0
+  if [[ -n $text && -z ${text//[0-9$'\n']/} ]]; then
+    jr_why="the old app is running"
+  elif [[ -z $code ]]; then
+    jr_why="cannot tell whether the old app is running, lsof did not answer"
+  else
+    jr_why="cannot tell whether the old app is running, lsof exit ${code}: ${text%%$'\n'*}"
+  fi
+  return 1
+}
 
 # jr_finish_earlier <old app> <new app> <command link> <holding folder> <team id>: a run that a
 # restart cut short leaves its holding folder behind. One that still holds our app, with nothing
@@ -88,6 +113,10 @@ jr_in_use() { /usr/sbin/lsof -t -- "$1" > /dev/null 2>&1; }
 jr_finish_earlier() {
   local old=$1 new=$2 link=$3 holding=$4 team=$5 stage
   local -a left
+  # A delete cut short or failed is not tried again: say where the copy is.
+  for stage in "$holding"/junco.*/app(N/); do
+    jr_log "an old app is held in ${stage}"
+  done
   if [[ -e $old || -L $old ]]; then
     # An empty one left by a cut-short run would later read as links still owed.
     for stage in "$holding"/junco.*(N/); do
@@ -100,9 +129,9 @@ jr_finish_earlier() {
     if [[ -d $stage/app && ! -L $stage/app ]]; then
       jr_verify_old "$stage/app" "$team" \
         || { jr_log "an earlier run's holding folder is left: ${stage}"; continue; }
-      jr_put_back "$stage/app" "$old" "found the app of an interrupted rename"
+      jr_put_back "$stage/app" "$old" "found the app of an interrupted run"
     elif (( ! ${#left} )) && [[ -d $new && ! -L $new ]] && jr_verify_old "$new" "$team"; then
-      jr_log "finishing an interrupted rename"
+      jr_log "finishing an interrupted run"
       jr_repoint "$link" "$old" "$new"
       jr_leave_link "$old" "$new"
     else
