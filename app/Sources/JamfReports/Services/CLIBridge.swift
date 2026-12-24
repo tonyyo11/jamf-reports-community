@@ -2476,7 +2476,7 @@ try await ReportEngine.inventoryCSV(
             ? ProDecision(skip: ProSkip(reason: BackupProductResult.noJamfProReason, isPartial: false))
             : await decideProBackup(
                 profile: profile, workspace: workspace, backupsRoot: backupsRoot,
-                isScheduled: trimmedLabel?.hasPrefix("scheduled-") == true, onLine: onLine)
+                isScheduled: BackupMaintenance.isScheduledLabel(trimmedLabel), onLine: onLine)
         let proSkip = decision.skip
         let proSkipped = proSkip != nil
         // Only the Jamf Pro part is sized: a run that leaves it out writes little or nothing.

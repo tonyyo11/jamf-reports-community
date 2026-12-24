@@ -394,7 +394,7 @@ struct GlobalHealthBanner: View {
         // stale data.
         if !attention.isEmpty {
             let named = withOverflow(
-                attention.prefix(maxNamedKinds).map { LShown($0.message) }.joined(separator: "; "),
+                oneLine(attention.prefix(maxNamedKinds).map { LShown($0.message) }),
                 extra: attention.count - min(attention.count, maxNamedKinds))
             return Headline(
                 icon: "exclamationmark.bubble",
@@ -502,6 +502,12 @@ struct GlobalHealthBanner: View {
     /// "+2 more".
     nonisolated static let maxNamedKinds = 3
 
+    /// The messages on one line. A sentence before another gives up its full stop to the ";".
+    private nonisolated static func oneLine(_ messages: [String]) -> String {
+        messages.joined(separator: "; ")
+            .replacingOccurrences(of: ".; ", with: "; ").replacingOccurrences(of: "。; ", with: "; ")
+    }
+
     /// Name at most `maxNamedKinds` kinds, then "+N more" — a fleet with twenty
     /// broken kinds must not push the banner into a wall of text.
     nonisolated private static func kindList(_ issues: [DataFreshnessIssue]) -> String {
@@ -520,6 +526,27 @@ struct GlobalHealthBanner: View {
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
+}
+
+/// Five items name three and count two; after one Dismiss the two are named.
+#Preview("Needs attention, five items, and the two after one Dismiss") {
+    let five: [AttentionItem] = [
+        .preview(.backupTimeUnread, BackupFreshness.timeUnreadMessage(profile: "meridian-prod")),
+        .preview(.webhookRejected, "webhook rejected (HTTP 404)"),
+        .preview(.runLogNotWritten, "This run could not write its run log."),
+        .preview(.schoolZeroDevices, "Jamf School returned 0 devices"),
+        .preview(.jamfCLIProfileMissing, "jamf-cli has no profile for this workspace"),
+    ]
+    VStack(spacing: 24) {
+        ForEach([five, Array(five.dropFirst(GlobalHealthBanner.maxNamedKinds))], id: \.count) {
+            GlobalHealthBanner(
+                freshnessIssues: [], automationIssues: [], isRemediating: false,
+                onOpenAutomation: {}, attentionItems: $0, onDismissAttention: { _ in })
+        }
+    }
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
 }
 
 #Preview("Needs attention, Jamf Pro backup held back") {

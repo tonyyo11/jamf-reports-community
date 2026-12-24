@@ -31545,6 +31545,46 @@
         }
       }
     },
+    ", dated in the future" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", Datum in der Zukunft"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", con fecha futura"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", datée dans le futur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", con data futura"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、日付が未来"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", com data futura"
+          }
+        }
+      }
+    },
     ", duration %@" : {
       "localizations" : {
         "de" : {
@@ -31581,6 +31621,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : ", duração %@"
+          }
+        }
+      }
+    },
+    ", its record file could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", die zugehörige Protokolldatei konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", no se pudo leer su archivo de registro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", son fichier d’enregistrement n’a pas pu être lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", impossibile leggere il relativo file di registro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、記録ファイルを読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", não foi possível ler o arquivo de registro dele"
+          }
+        }
+      }
+    },
+    ", not finished" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", nicht abgeschlossen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", sin terminar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", non terminée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", non completato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、未完了"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", não concluído"
           }
         }
       }
@@ -34984,46 +35104,6 @@
         }
       }
     },
-    "A Mac sharing this workspace edited config.yaml, or it was edited here. Until you confirm, every screen, report and run on this Mac uses the safe value for each key (workspace Generated Reports folder, archive instead of delete, no webhook send, no Protect collection, no Platform API collection, no logo, the history file beside the report, no report timestamp, account names removed from saved snapshots, the product this Mac pinned)." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Mac, der diesen Arbeitsbereich teilt, hat config.yaml bearbeitet, oder die Datei wurde hier bearbeitet. Bis du bestätigst, verwenden alle Ansichten, Berichte und Läufe auf diesem Mac für jeden Schlüssel den sicheren Wert (Ordner Generated Reports des Arbeitsbereichs, Archivieren statt Löschen, kein Webhook-Versand, keine Protect-Erfassung, keine Platform-API-Erfassung, kein Logo, die Verlaufsdatei neben dem Bericht, kein Berichtszeitstempel, Accountnamen aus gespeicherten Snapshots entfernt, das Produkt, das dieser Mac fixiert hat)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un Mac que comparte este espacio de trabajo editó config.yaml, o se editó aquí. Hasta que lo confirme, cada pantalla, informe y ejecución en este Mac usa el valor seguro de cada clave (carpeta Generated Reports del espacio de trabajo, archivar en lugar de eliminar, sin envío de webhook, sin recopilación de Protect, sin recopilación de Platform API, sin logotipo, el archivo de historial junto al informe, sin marca de tiempo en el informe, nombres de cuenta eliminados de las instantáneas guardadas, el producto que este Mac fijó)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un Mac partageant cet espace de travail a modifié config.yaml, ou il a été modifié ici. Tant que vous ne confirmez pas, chaque écran, rapport et exécution sur ce Mac utilise la valeur sûre de chaque clé (dossier Generated Reports de l’espace de travail, archivage au lieu de suppression, aucun envoi de webhook, aucune collecte Protect, aucune collecte Platform API, aucun logo, fichier d’historique à côté du rapport, aucun horodatage de rapport, noms de compte retirés des instantanés enregistrés, le produit épinglé par ce Mac)."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un Mac che condivide questo spazio di lavoro ha modificato config.yaml, oppure è stato modificato qui. Finché non confermi, ogni schermata, report ed esecuzione su questo Mac usa il valore sicuro per ogni chiave (cartella Generated Reports dello spazio di lavoro, archiviazione invece di eliminazione, nessun invio webhook, nessuna raccolta Protect, nessuna raccolta Platform API, nessun logo, il file cronologia accanto al report, nessun timestamp nel report, nomi account rimossi dagli snapshot salvati, il prodotto fissato da questo Mac)."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このワークスペースを共有する Mac が config.yaml を編集したか、ここで編集されました。確認するまで、この Mac のすべての画面、レポート、実行は各キーの安全な値を使います(ワークスペースの Generated Reports フォルダ、削除ではなくアーカイブ、Webhook 送信なし、Protect の収集なし、Platform API の収集なし、ロゴなし、レポートの横の履歴ファイル、レポートのタイムスタンプなし、保存済みスナップショットからアカウント名を削除、この Mac が固定した製品)。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Um Mac que compartilha este espaço de trabalho editou o config.yaml, ou ele foi editado aqui. Até você confirmar, todas as telas, relatórios e execuções neste Mac usam o valor seguro de cada chave (pasta Generated Reports do espaço de trabalho, arquivar em vez de excluir, sem envio de webhook, sem coleta do Protect, sem coleta da Platform API, sem logotipo, o arquivo de histórico ao lado do relatório, sem carimbo de data e hora no relatório, nomes de conta removidos dos snapshots salvos, o produto que este Mac fixou)."
-          }
-        }
-      }
-    },
     "A backup without Jamf Pro cannot be diffed" : {
       "localizations" : {
         "de" : {
@@ -35666,6 +35746,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Já existe um perfil do jamf-cli chamado %@ que não foi criado pelo Add environments deste app, ou ele está em uso (está em uma conexão, tem um espaço de trabalho ou não é um perfil da Platform). Registrá-lo sobrescreveria suas credenciais. Escolha outro rótulo."
+          }
+        }
+      }
+    },
+    "A label cannot begin with \"scheduled-\": the clean-up of old scheduled backups would delete this backup too. Type another label." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Bezeichnung darf nicht mit „scheduled-“ beginnen: Die Bereinigung alter geplanter Backups würde auch dieses Backup löschen. Geben Sie eine andere Bezeichnung ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una etiqueta no puede empezar por «scheduled-»: la limpieza de copias programadas antiguas eliminaría también esta copia de seguridad. Escriba otra etiqueta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un libellé ne peut pas commencer par « scheduled- » : le nettoyage des anciennes sauvegardes planifiées supprimerait aussi cette sauvegarde. Saisissez un autre libellé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un’etichetta non può iniziare con «scheduled-»: la pulizia dei vecchi backup pianificati eliminerebbe anche questo backup. Inserire un’altra etichetta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ラベルの先頭に「scheduled-」は使用できません。古いスケジュールバックアップの整理で、このバックアップも削除されるためです。別のラベルを入力してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um rótulo não pode começar com “scheduled-”: a limpeza de backups agendados antigos também excluiria este backup. Digite outro rótulo."
           }
         }
       }
@@ -52033,46 +52153,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alterado nos últimos 7 dias"
-          }
-        }
-      }
-    },
-    "Changed on another Mac; confirm in Config Doctor" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf einem anderen Mac geändert; in Config Doctor bestätigen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiado en otro Mac; confírmelo en Config Doctor"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifié sur un autre Mac ; confirmez dans Config Doctor"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modificato su un altro Mac; conferma in Config Doctor"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "別の Mac で変更されました。Config Doctor で確認してください"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alterado em outro Mac; confirme no Config Doctor"
           }
         }
       }
@@ -70218,6 +70298,46 @@
         }
       }
     },
+    "Dated in the future" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datum in der Zukunft"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con fecha futura"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daté dans le futur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con data futura"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日付が未来です"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com data futura"
+          }
+        }
+      }
+    },
     "Dates from %@; this title did not answer since." : {
       "localizations" : {
         "de" : {
@@ -75716,6 +75836,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os perfis de cada grupo são consolidados em um único relatório de frota; os perfis sem grupo recebem um relatório por perfil. Combine produção/desenvolvimento/sandbox em uma frota ou crie um grupo por cliente."
+          }
+        }
+      }
+    },
+    "Each key below waits for a Confirm: config.yaml was edited on a Mac sharing this workspace or here, or a run on this Mac saw the key first. Until you confirm, every screen, report and run on this Mac uses the safe value for each key (workspace Generated Reports folder, archive instead of delete, no webhook send, no Protect collection, no Platform API collection, no logo, the history file beside the report, no report timestamp, account names removed from saved snapshots, the product this Mac pinned)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder Schlüssel unten wartet auf eine Bestätigung: config.yaml wurde auf einem Mac, der diesen Arbeitsbereich teilt, oder hier bearbeitet, oder ein Lauf auf diesem Mac hat den Schlüssel zuerst gesehen. Bis Sie bestätigen, verwenden alle Ansichten, Berichte und Läufe auf diesem Mac für jeden Schlüssel den sicheren Wert (Ordner Generated Reports des Arbeitsbereichs, Archivieren statt Löschen, kein Webhook-Versand, keine Protect-Erfassung, keine Platform-API-Erfassung, kein Logo, die Verlaufsdatei neben dem Bericht, kein Berichtszeitstempel, Accountnamen aus gespeicherten Snapshots entfernt, das Produkt, das dieser Mac fixiert hat)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada clave de abajo espera una confirmación: config.yaml se editó en un Mac que comparte este espacio de trabajo o aquí, o una ejecución en este Mac vio la clave primero. Hasta que lo confirme, cada pantalla, informe y ejecución en este Mac usa el valor seguro de cada clave (carpeta Generated Reports del espacio de trabajo, archivar en lugar de eliminar, sin envío de webhook, sin recopilación de Protect, sin recopilación de Platform API, sin logotipo, el archivo de historial junto al informe, sin marca de tiempo en el informe, nombres de cuenta eliminados de las instantáneas guardadas, el producto que este Mac fijó)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque clé ci-dessous attend une confirmation : config.yaml a été modifié sur un Mac partageant cet espace de travail ou ici, ou une exécution sur ce Mac a vu la clé en premier. Tant que vous ne confirmez pas, chaque écran, rapport et exécution sur ce Mac utilise la valeur sûre de chaque clé (dossier Generated Reports de l’espace de travail, archivage au lieu de suppression, aucun envoi de webhook, aucune collecte Protect, aucune collecte Platform API, aucun logo, fichier d’historique à côté du rapport, aucun horodatage de rapport, noms de compte retirés des instantanés enregistrés, le produit épinglé par ce Mac)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogni chiave qui sotto attende una conferma: config.yaml è stato modificato su un Mac che condivide questo spazio di lavoro o qui, oppure un’esecuzione su questo Mac ha visto la chiave per prima. Finché non confermi, ogni schermata, report ed esecuzione su questo Mac usa il valore sicuro per ogni chiave (cartella Generated Reports dello spazio di lavoro, archiviazione invece di eliminazione, nessun invio webhook, nessuna raccolta Protect, nessuna raccolta Platform API, nessun logo, il file cronologia accanto al report, nessun timestamp nel report, nomi account rimossi dagli snapshot salvati, il prodotto fissato da questo Mac)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下の各キーは確認待ちです。このワークスペースを共有する Mac またはここで config.yaml が編集されたか、この Mac での実行が先にそのキーを読み取りました。確認するまで、この Mac のすべての画面、レポート、実行は各キーの安全な値を使います(ワークスペースの Generated Reports フォルダ、削除ではなくアーカイブ、Webhook 送信なし、Protect の収集なし、Platform API の収集なし、ロゴなし、レポートの横の履歴ファイル、レポートのタイムスタンプなし、保存済みスナップショットからアカウント名を削除、この Mac が固定した製品)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada chave abaixo aguarda uma confirmação: o config.yaml foi editado em um Mac que compartilha este espaço de trabalho ou aqui, ou uma execução neste Mac viu a chave primeiro. Até você confirmar, todas as telas, relatórios e execuções neste Mac usam o valor seguro de cada chave (pasta Generated Reports do espaço de trabalho, arquivar em vez de excluir, sem envio de webhook, sem coleta do Protect, sem coleta da Platform API, sem logotipo, o arquivo de histórico ao lado do relatório, sem carimbo de data e hora no relatório, nomes de conta removidos dos snapshots salvos, o produto que este Mac fixou)."
           }
         }
       }
@@ -94710,6 +94870,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seu próprio ambiente (somente Jamf Protect)"
+          }
+        }
+      }
+    },
+    "Its record file could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die zugehörige Protokolldatei konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer su archivo de registro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son fichier d’enregistrement n’a pas pu être lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere il relativo file di registro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録ファイルを読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o arquivo de registro dele"
           }
         }
       }
@@ -119969,6 +120169,46 @@
         }
       }
     },
+    "Not confirmed on this Mac; review it in Config Doctor" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac nicht bestätigt; in Config Doctor prüfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin confirmar en este Mac; revíselo en Config Doctor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non confirmé sur ce Mac ; vérifiez dans Config Doctor"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non confermato su questo Mac; verificare in Config Doctor"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacでは確認されていません。Config Doctorで確認してください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não confirmado neste Mac; revise no Config Doctor"
+          }
+        }
+      }
+    },
     "Not confirmed: %@ changed since this row was shown" : {
       "localizations" : {
         "de" : {
@@ -120571,6 +120811,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não avaliado: %@"
+          }
+        }
+      }
+    },
+    "Not finished" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht abgeschlossen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin terminar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non terminée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non completato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未完了"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não concluído"
           }
         }
       }
@@ -123462,7 +123742,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es ist keine Änderung bekannt. Bis du bestätigst, behalten die Einstellungen, die eine geteilte Datei umlenken könnte, auf diesem Mac ihre sicheren Werte, und das Produkt folgt config.yaml. Prüfe die Werte, die config.yaml jetzt enthält, und bestätige dann: Das ersetzt die Aufzeichnung."
+            "value" : "Es ist keine Änderung bekannt. Bis Sie bestätigen, behalten die Einstellungen, die eine geteilte Datei umlenken könnte, auf diesem Mac ihre sicheren Werte, und das Produkt folgt config.yaml. Prüfen Sie die Werte, die config.yaml jetzt enthält, und bestätigen Sie dann: Das ersetzt die Aufzeichnung."
           }
         },
         "es" : {
@@ -149801,48 +150081,48 @@
         }
       }
     },
-    "Saved in the workspace's %@ folder: %@ changed in the shared config.yaml, not confirmed on this Mac (Config Doctor)." : {
+    "Saved in the workspace's %@ folder: %@ in the shared config.yaml is not confirmed on this Mac (Config Doctor)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Im Ordner „%@“ des Arbeitsbereichs gespeichert: %@ wurde in der gemeinsamen config.yaml geändert und auf diesem Mac nicht bestätigt (Config Doctor)."
+            "value" : "Im Ordner „%@“ des Arbeitsbereichs gespeichert: %@ in der gemeinsamen config.yaml ist auf diesem Mac nicht bestätigt (Config Doctor)."
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Saved in the workspace's %1$@ folder: %2$@ changed in the shared config.yaml, not confirmed on this Mac (Config Doctor)."
+            "state" : "translated",
+            "value" : "Saved in the workspace's %1$@ folder: %2$@ in the shared config.yaml is not confirmed on this Mac (Config Doctor)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardado en la carpeta “%@” del espacio de trabajo: %@ cambió en el config.yaml compartido y no se confirmó en este Mac (Config Doctor)."
+            "value" : "Guardado en la carpeta “%@” del espacio de trabajo: %@ del config.yaml compartido no está confirmado en este Mac (Config Doctor)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistré dans le dossier « %@ » de l’espace de travail : %@ a changé dans le config.yaml partagé, sans confirmation sur ce Mac (Config Doctor)."
+            "value" : "Enregistré dans le dossier « %@ » de l’espace de travail : %@ du config.yaml partagé n’est pas confirmé sur ce Mac (Config Doctor)."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvato nella cartella '%@' dello spazio di lavoro: %@ è cambiato nel config.yaml condiviso e non è stato confermato su questo Mac (Config Doctor)."
+            "value" : "Salvato nella cartella '%@' dello spazio di lavoro: %@ nel config.yaml condiviso non è confermato su questo Mac (Config Doctor)."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ワークスペースの %@ フォルダに保存しました。%@ が共有の config.yaml で変更されており、この Mac では確認されていません (Config Doctor)。"
+            "value" : "ワークスペースの %@ フォルダに保存しました。%@ は、共有の config.yaml にありますが、この Mac では確認されていません (Config Doctor)。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvo na pasta ‘%@’ do espaço de trabalho: %@ mudou no config.yaml compartilhado e não foi confirmado neste Mac (Config Doctor)."
+            "value" : "Salvo na pasta ‘%@’ do espaço de trabalho: %@ no config.yaml compartilhado não está confirmado neste Mac (Config Doctor)."
           }
         }
       }
@@ -153891,7 +154171,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setze %@ auf false, sofern die Speicherrichtlinie deiner Organisation es nicht erlaubt."
+            "value" : "Setzen Sie %@ auf false, sofern die Speicherrichtlinie Ihrer Organisation es nicht erlaubt."
           }
         },
         "es" : {
@@ -153931,7 +154211,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setze %@ nur auf true, wenn deine eigenen Tools diese Felder lesen."
+            "value" : "Setzen Sie %@ nur auf true, wenn Ihre eigenen Tools diese Felder lesen."
           }
         },
         "es" : {
@@ -156842,6 +157122,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iPad Compartilhado"
+          }
+        }
+      }
+    },
+    "Shared settings that this Mac has not confirmed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geteilte Einstellungen, die dieser Mac nicht bestätigt hat"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes compartidos que este Mac no ha confirmado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réglages partagés que ce Mac n’a pas confirmés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impostazioni condivise che questo Mac non ha confermato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacで確認されていない共有設定"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes compartilhados que este Mac não confirmou"
           }
         }
       }
@@ -207010,46 +207330,6 @@
         }
       }
     },
-    "the login changed in the shared config.yaml while the run was going and is not confirmed on this Mac" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "der Login hat sich in der gemeinsamen config.yaml geändert, während der Lauf aktiv war, und ist auf diesem Mac nicht bestätigt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "el inicio de sesión cambió en el config.yaml compartido durante la ejecución y no está confirmado en este Mac"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "la connexion a changé dans le config.yaml partagé pendant l'exécution et n'est pas confirmée sur ce Mac"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "l'accesso è cambiato nel config.yaml condiviso durante l'esecuzione e non è confermato su questo Mac"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "実行中に共有の config.yaml でログインが変更され、この Mac では確認されていません"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "o login mudou no config.yaml compartilhado durante a execução e não está confirmado neste Mac"
-          }
-        }
-      }
-    },
     "the login keychain is locked, so jamf-cli could not read this profile's stored credentials" : {
       "localizations" : {
         "de" : {
@@ -208871,6 +209151,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "quais categorias tratar primeiro e o que mudou desde a auditoria anterior."
+          }
+        }
+      }
+    },
+    "while the run was going, the login stopped being one that this Mac has confirmed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "während des Laufs war der Login auf diesem Mac nicht mehr bestätigt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "durante la ejecución, el inicio de sesión dejó de estar confirmado en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pendant l’exécution, la connexion a cessé d’être confirmée sur ce Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "durante l'esecuzione, l'accesso non risultava più confermato su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行中に、このログインはこの Mac で確認済みではなくなりました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "durante a execução, o login deixou de estar confirmado neste Mac"
           }
         }
       }

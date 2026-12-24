@@ -240,6 +240,31 @@ final class BackupRetryTests: XCTestCase {
         }
     }
 
+    /// A second try that could not be saved is said not to run, so the next save of the same wake
+    /// must not bring it to disk.
+    func testARetryThatCouldNotBeSavedIsNotKeptByALaterSave() async {
+        struct Full: Error {}
+        nonisolated(unsafe) var saved = TickState()
+        nonisolated(unsafe) var saves = 0
+        var other = backup()
+        other.launchAgentLabel = label + ".other"
+        let ends = failed(retryAt: at(7, 8)), first = label
+        let runs = [backup(), other].map {
+            TickScheduler.DueRun(schedule: $0, reason: .fire, mayRetryBackup: true)
+        }
+        _ = await TickLoop.runDue(
+            runs, state: TickState(), runNowLabels: [], clock: { self.at(7, 7) },
+            save: { saves += 1; if saves == 2 { throw Full() }; saved = $0 },
+            clearRunNowMarker: { _ in },
+            perform: { run in
+                run.schedule.launchAgentLabel == first
+                    ? ends : ScheduleRunOutcome(exitCode: 0, incomplete: false)
+            },
+            recordFailure: { _, _ in }, notifyOverdue: {})
+        XCTAssertGreaterThan(saves, 2, "the other schedule saved after it")
+        XCTAssertNil(saved.backupRetry[first])
+    }
+
     func testAStateFileWithNoRetryOrADamagedOneKeepsItsStamps() throws {
         for extra in ["", #","backupRetry":"junk","backupRetriedOn":7"#] {
             let text = #"{"lastStarted":{"x":"2026-09-07T07:00:00Z"}\#(extra)}"#
@@ -624,7 +649,9 @@ final class BackupRetryTests: XCTestCase {
             schedule, says: UntrustedCertificate.clientLogin, exits: 3, onStdout: true)
 
         XCTAssertEqual(outcome.exitCode, 1)
+        // The workspace's alias is random hex, which can itself hold "401".
         let card = try XCTUnwrap(WebhookCapture.posted.first)
+            .replacing(/workspace-[0-9a-f]{8}/, with: "workspace")
         XCTAssertTrue(card.contains("server unreachable"), card)
         for wrong in ["sign-in", "401", "credentials", "Re-authenticate"] {
             XCTAssertFalse(card.contains(wrong), "\(wrong): \(card)")

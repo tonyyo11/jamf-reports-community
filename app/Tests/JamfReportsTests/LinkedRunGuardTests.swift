@@ -184,11 +184,20 @@ final class LinkedRunGuardTests: XCTestCase {
         XCTAssertEqual(warnings(lines.value).count, 1, "\(lines.value)")
 
         lines.value = []
-        CLIBridge.saveJSONSnapshot(data: Data("{}".utf8), profile: "ws", type: "computers") {
+        let data = Data(#"[{"id":"7"}]"#.utf8)
+        CLIBridge.saveJSONSnapshot(data: data, profile: "ws", type: "computers") {
             lines.value.append($0.text)
         }
         XCTAssertEqual(warnings(lines.value).count, 1, "\(lines.value)")
-        XCTAssertFalse(try entries(under: target).isEmpty)
+        // The warning comes before the write, so the file itself is what shows that it went on.
+        let saved = try entries(under: target).filter {
+            $0.contains("/computers/") && $0.hasSuffix(".json")
+        }
+        XCTAssertEqual(saved.count, 1, "\(saved)")
+        let file = target.appendingPathComponent(try XCTUnwrap(saved.first))
+        XCTAssertEqual(
+            try JSONDecoder().decode([[String: String]].self, from: Data(contentsOf: file)),
+            [["id": "7"]])
     }
 
     /// State that stops a second alert stays on this Mac, as for a linked `automation`.

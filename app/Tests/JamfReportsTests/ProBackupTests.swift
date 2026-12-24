@@ -377,6 +377,11 @@ final class ProBackupTests: XCTestCase {
             ("a choice during the last run", all - 1, all, { profile, _ in
                 ProBackupGrace.exhaust(profile: profile)
             }),
+            ("a record that cannot be written", 0, 1, { profile, _ in
+                guard let url = ProBackupGrace.url(
+                    profile: profile, appSupport: AppSupport.directory()) else { return }
+                try? FileManager.default.setAttributes([.immutable: true], ofItemAtPath: url.path)
+            }),
             ("another run, then a choice", 0, all, { profile, config in
                 _ = try? ProBackupGrace.record(profile: profile)
                 try? declined.write(to: config, atomically: true, encoding: .utf8)
@@ -388,6 +393,12 @@ final class ProBackupTests: XCTestCase {
             for _ in 0..<before { _ = try ProBackupGrace.record(profile: ctx.profile) }
             let profile = ctx.profile
             let config = ctx.workspace.appendingPathComponent("config.yaml")
+            let record = try XCTUnwrap(
+                ProBackupGrace.url(profile: profile, appSupport: AppSupport.directory()))
+            defer {
+                try? FileManager.default.setAttributes(
+                    [.immutable: false], ofItemAtPath: record.path)
+            }
             let lines = Lines()
             do {
                 _ = try await CLIBridge().backupRun(
@@ -404,6 +415,41 @@ final class ProBackupTests: XCTestCase {
             XCTAssertEqual(ProBackupGrace.used(profile: profile), after, what)
             XCTAssertTrue(lines.texts.contains { $0.contains("still counts") }, what)
             XCTAssertFalse(lines.texts.contains { $0.contains("does not count") }, what)
+        }
+    }
+
+    /// A folder in the staging that cannot be listed may hold what the run wrote: its turn counts.
+    func test_backup_aStagingFolderThatCannotBeListedKeepsTheRunsTurn() async throws {
+        let ctx = try makeContext(config: shared)
+        try addHistory(ctx, "20260101T010101")
+        let backups = ctx.workspace.appendingPathComponent("backups", isDirectory: true)
+        let lines = Lines()
+        do {
+            _ = try await CLIBridge().backupRun(
+                profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub,
+                freeSpace: { _ in
+                    let names = (try? FileManager.default.contentsOfDirectory(
+                        atPath: backups.path)) ?? []
+                    for name in names where name.hasPrefix(".tmp-") {
+                        try? FileManager.default.createDirectory(
+                            at: backups.appendingPathComponent("\(name)/closed"),
+                            withIntermediateDirectories: false,
+                            attributes: [.posixPermissions: 0o000])
+                    }
+                    return 1_000
+                }) { lines.append($0) }
+            XCTFail("the backup ran")
+        } catch {
+            guard case .notEnoughSpace? = error as? CLIBridgeError
+            else { return XCTFail("\(error)") }
+        }
+        XCTAssertEqual(ProBackupGrace.used(profile: ctx.profile), 1)
+        XCTAssertFalse(lines.texts.contains { $0.contains("does not count") }, "\(lines.texts)")
+        for name in try FileManager.default.contentsOfDirectory(atPath: backups.path)
+        where name.hasPrefix(".tmp-") {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700],
+                ofItemAtPath: backups.appendingPathComponent("\(name)/closed").path)
         }
     }
 
@@ -491,7 +537,7 @@ final class ProBackupTests: XCTestCase {
     func test_backup_aManualBackupDuringGraceDoesNotUseItUp() async throws {
         let ctx = try makeContext(config: shared)
         try addHistory(ctx, "20260101T010101")
-        for _ in 0..<2 { _ = try await backup(ctx, label: nil) }
+        for label in [nil, "Scheduled-by hand"] { _ = try await backup(ctx, label: label) }
         XCTAssertEqual(try ctx.calls().count, 2)
         XCTAssertEqual(ProBackupGrace.used(profile: ctx.profile), 0)
     }

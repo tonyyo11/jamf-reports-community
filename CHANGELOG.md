@@ -380,6 +380,10 @@ versions in this repository map to git tags.
 - When a workspace is merged into another, a damaged run record is no longer copied along. It stays in the moved source folder.
 - The HTML report's Mac count history leaves out a day on which a macOS version count could not be read, and the run log names the day. It showed too few Macs for that day.
 - Config Doctor, the Backups screen and Needs attention now say that backups from the command line, not only scheduled ones, use up the three that still run while nobody has chosen whether Jamf Pro may be backed up to shared storage.
+- Config Doctor and Data Sources no longer say that a shared setting was changed on another Mac when it only waits for your Confirm on this one.
+- On the Backups screen, a backup that was not finished, is dated in the future or has a record file that cannot be read says so in its row, for VoiceOver too. Such a backup sorts last, and nothing said why.
+- New Backup on the Backups screen refuses a label that begins with `scheduled-` and says why. The clean-up of old scheduled backups took such a backup for a scheduled one and could delete it. A backup already saved with such a label still counts as scheduled.
+- When the second try of a failed backup cannot be saved, it no longer runs after Run History said that it would not.
 - Needs attention items kept in a workspace are read more carefully. A list dated far ahead, from a Mac whose clock is wrong, is shown and then saved with the right date, so it cannot replace newer items later. A message is cleaned and cut when it is read as well as when it is written.
 - An item you dismissed in Needs attention, about a workspace nothing can run for, is listed again when what it is about changes or comes back.
 - A backup schedule whose time the app cannot read never runs, and nothing said that backups had stopped. Needs attention now lists it and the `notify:` webhook gets one card, both saying that the schedule has to be deleted and added again.

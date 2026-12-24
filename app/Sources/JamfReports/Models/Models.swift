@@ -408,9 +408,24 @@ struct BackupRecord: Identifiable, Sendable, Hashable {
     var proSkipped = false
     /// A Jamf School workspace's backup: Jamf Protect alone, as there is no Jamf Pro part.
     var noJamfPro = false
-    /// A finished backup whose date has come. A folder a run did not finish, or one dated ahead by
-    /// a clock that was wrong, is listed and is never the latest one.
-    var isCurrent = true
+    /// Why a folder is listed and is never the latest backup: a clock that was wrong dated it
+    /// ahead, no run finished it, or its manifest is there and does not read, which does not say
+    /// whether one did.
+    enum NotCurrent: Sendable { case datedAhead, unfinished, recordUnread }
+    var notCurrent: NotCurrent?
+
+    /// A finished backup whose date has come.
+    var isCurrent: Bool { notCurrent == nil }
+
+    /// Why it is not the latest one and sorts last, in words; nil for a current backup.
+    var notCurrentNote: String? {
+        switch notCurrent {
+        case .datedAhead: L("Dated in the future")
+        case .unfinished: L("Not finished")
+        case .recordUnread: L("Its record file could not be read")
+        case nil: nil
+        }
+    }
 
     /// The newest finished backup of `backups`, which come newest first; nil when none is.
     static func latest(of backups: [BackupRecord]) -> BackupRecord? {
@@ -476,8 +491,14 @@ struct BackupRecord: Identifiable, Sendable, Hashable {
 
     /// VoiceOver label for a backup row: display name, file count, size, date.
     var accessibilityLabel: String {
-        let failed = proFailed ? L(", Jamf Pro part failed")
-            : proSkipped && !noJamfPro ? L(", Jamf Pro part skipped") : ""
+        let note = switch notCurrent {
+        case .datedAhead: L(", dated in the future")
+        case .unfinished: L(", not finished")
+        case .recordUnread: L(", its record file could not be read")
+        case nil: ""
+        }
+        let failed = note + (proFailed ? L(", Jamf Pro part failed")
+            : proSkipped && !noJamfPro ? L(", Jamf Pro part skipped") : "")
         return L("\(displayName)\(failed), \(fileCount) files, \(sizeLabel), created \(createdLabel)")
     }
 

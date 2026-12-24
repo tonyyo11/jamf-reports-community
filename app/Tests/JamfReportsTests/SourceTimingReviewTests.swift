@@ -72,7 +72,8 @@ final class SourceTimingReviewTests: XCTestCase {
         XCTAssertEqual(executor.asks.map(\.kind), ["computers"])
         XCTAssertEqual(result.record.commands.map(\.outcome), [.finished, .skipped])
         XCTAssertEqual(
-            result.skipReasons[protectKind]?.contains("changed in the shared config.yaml"), true)
+            result.skipReasons[protectKind], "while the run was going, the login stopped being "
+                + "one that this Mac has confirmed", "nor does it say who or what ended that")
     }
 
     /// A file saved before the field existed has no login: it loads as unknown and is saved

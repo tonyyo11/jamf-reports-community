@@ -170,8 +170,7 @@ enum SourceTimingService {
 
     private static var loginChangedReason: String {
         L("""
-            the login changed in the shared config.yaml while the run was going and is not \
-            confirmed on this Mac
+            while the run was going, the login stopped being one that this Mac has confirmed
             """)
     }
 

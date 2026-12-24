@@ -2343,7 +2343,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         if check.pinUnreadable {
             return L("Saved in the workspace's \(folderName) folder: this Mac cannot read its record of the shared settings it accepted. Confirm in Config Doctor.")
         }
-        return L("Saved in the workspace's \(folderName) folder: \(key) changed in the shared config.yaml, not confirmed on this Mac (Config Doctor).")
+        return L("Saved in the workspace's \(folderName) folder: \(key) in the shared config.yaml is not confirmed on this Mac (Config Doctor).")
     }
 
     /// The safe value `WorkspacePaths` reads in place of config.yaml's, or nil for the file's.

@@ -116,6 +116,13 @@ enum BackupMaintenance {
     /// read: no claim about the disk, which may be local.
     static let unreadableConfigPlace = "treated as shared while config.yaml cannot be read"
 
+    /// Whether a backup with this label counts as a scheduled one: for the clean-up, for the few
+    /// that run while the shared-storage choice is open, and for the label a person may type.
+    /// Upper and lower case differ.
+    static func isScheduledLabel(_ label: String?) -> Bool {
+        label?.hasPrefix("scheduled-") == true
+    }
+
     /// `yyyyMMdd` stamp for scheduled-backup labels.
     static func dateStamp(now: Date = Date()) -> String {
         let formatter = DateFormatter()
@@ -183,7 +190,7 @@ enum BackupMaintenance {
 
         var candidates = entries.filter { url in
             let isDir = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
-            return isDir && manifestLabel(of: url)?.hasPrefix("scheduled-") == true
+            return isDir && isScheduledLabel(manifestLabel(of: url))
         }
 
         if let sharedWhere {
@@ -331,7 +338,7 @@ enum BackupMaintenance {
               let root = backupsRoot(for: profile),
               let folders = finishedFolders(in: root) else { return false }
         return folders.contains { url in
-            manifestLabel(of: url)?.hasPrefix("scheduled-") == true
+            isScheduledLabel(manifestLabel(of: url))
                 && ownerHostID(of: url) == SharedWorkspace.currentHost.id
                 && BackupProductResult.pro(inBackup: url)?.leavesNoJamfProBackup != true
         }
@@ -541,11 +548,6 @@ enum BackupMaintenance {
               let id = String(data: data, encoding: .utf8) else { return nil }
         let trimmed = id.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
-    }
-
-    /// A folder whose manifest label starts with `scheduled-`: what retention counts.
-    static func isScheduledBackup(_ backupDir: URL) -> Bool {
-        manifestLabel(of: backupDir)?.hasPrefix("scheduled-") == true
     }
 
     private static func manifestLabel(of backupDir: URL) -> String? {
