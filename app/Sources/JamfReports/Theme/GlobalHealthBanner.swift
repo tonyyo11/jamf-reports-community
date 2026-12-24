@@ -111,7 +111,7 @@ struct GlobalHealthBanner: View {
             return InlineBannerAction(
                 label: PrimaryAction.openConfigDoctor.label,
                 icon: "stethoscope",
-                help: L("Review what Config Doctor reports about this workspace"),
+                help: L("Review what Config Doctor reports"),
                 handler: {
                     guard let onOpenConfigDoctor else { return onOpenAutomation() }
                     onOpenConfigDoctor(Self.doctorWorkspace(

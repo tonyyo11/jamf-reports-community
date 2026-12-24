@@ -126117,6 +126117,46 @@
         }
       }
     },
+    "One other workspace was not compared, because there are more than %lld." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein anderer Arbeitsbereich wurde nicht verglichen, da es mehr als %lld gibt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha comparado otro espacio de trabajo porque hay más de %lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre espace de travail n’a pas été comparé, car il y en a plus de %lld."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un altro spazio di lavoro non è stato confrontato, perché sono più di %lld."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースが%lld個を超えているため、ほかの1個は比較していません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outro espaço de trabalho não foi comparado, porque há mais de %lld."
+          }
+        }
+      }
+    },
     "One per device and update" : {
       "localizations" : {
         "de" : {
@@ -145916,42 +145956,42 @@
         }
       }
     },
-    "Review what Config Doctor reports about this workspace" : {
+    "Review what Config Doctor reports" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prüfen, was Config Doctor zu diesem Arbeitsbereich meldet"
+            "value" : "Prüfen, was Config Doctor meldet"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revise lo que Config Doctor indica sobre este espacio de trabajo"
+            "value" : "Revise lo que indica Config Doctor"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Examiner ce que Config Doctor signale pour cet espace de travail"
+            "value" : "Examiner ce que Config Doctor signale"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verifica cosa segnala Config Doctor per questo spazio di lavoro"
+            "value" : "Verifica cosa segnala Config Doctor"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このワークスペースについてConfig Doctorが報告している内容を確認"
+            "value" : "Config Doctorが報告している内容を確認"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revise o que o Config Doctor informa sobre este espaço de trabalho"
+            "value" : "Revise o que o Config Doctor informa"
           }
         }
       }
