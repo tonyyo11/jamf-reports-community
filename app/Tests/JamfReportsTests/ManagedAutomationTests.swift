@@ -133,6 +133,13 @@ final class ManagedAutomationTests: XCTestCase {
         p.excludedWorkspaces = ["dummy"]
         let desired = ManagedAutomation.desiredSchedules(for: p, baseProfile: "alpha")
         XCTAssertTrue(desired.allSatisfy { $0.excludedProfiles == ["dummy"] })
+
+        // The backup one is no sign that the workspace left out relied on backups.
+        p.backupsEnabled = true
+        let backup = ManagedAutomation.desiredSchedules(for: p, baseProfile: "alpha")
+            .first { $0.mode == .backup }
+        XCTAssertEqual(backup?.covers("alpha"), true)
+        XCTAssertEqual(backup?.covers("dummy"), false)
     }
 
     func testStaggeredTimeClampsWithinDay() {

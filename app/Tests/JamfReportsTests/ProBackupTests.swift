@@ -564,6 +564,60 @@ final class ProBackupTests: XCTestCase {
         XCTAssertFalse(BackupMaintenance.hasScheduledJamfProBackup(profile: ctx.profile))
     }
 
+    /// Whether backups go on while nobody has chosen hangs on this: a schedule that leaves the
+    /// workspace out, or is another one's, is no sign that this one relied on backups.
+    func test_onlyAScheduleThatCoversTheWorkspaceIsItsHistory() async throws {
+        let ctx = try makeContext(config: shared)
+        try addHistory(ctx, "20260101T010101")
+        let me = ctx.profile
+        for (all, owner, leavingOut, enabled, counts) in [
+            (false, me, [], true, true), (false, me, [], false, true),
+            (false, "other-workspace", [], true, false),
+            (true, me, [], true, true), (true, me, [], false, true),
+            (true, me, ["other-workspace"], true, true), (true, me, [me], true, false),
+        ] as [(Bool, String, [String], Bool, Bool)] {
+            try recordBackupScheduleRanHere(
+                ctx, of: owner, all: all, leavingOut: leavingOut, enabled: enabled)
+            XCTAssertEqual(
+                BackupMaintenance.hasScheduledJamfProBackup(profile: me), counts,
+                "all \(all), of \(owner), without \(leavingOut), on \(enabled)")
+        }
+
+        let run = try await backup(ctx, label: "scheduled-t")
+        XCTAssertEqual(try ctx.calls().count, 0, "nothing goes to shared storage: \(run.lines)")
+        XCTAssertEqual(ProBackupGrace.used(profile: me), 0)
+    }
+
+    /// Also the scopes only an older launchd file has.
+    func testAScheduleCoversWhatItsScopeHolds() {
+        func schedule(_ scope: MultiTarget.Scope?, leavingOut: [String]? = nil) -> Schedule {
+            Schedule(
+                name: "weekly", profile: "me", schedule: "Mon 07:00", cadence: "custom",
+                mode: .backup, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+                enabled: true, launchAgentLabel: "x",
+                multiTarget: scope.map { MultiTarget(scope: $0) }, excludedProfiles: leavingOut)
+        }
+        for (made, covers) in [
+            (schedule(nil), true), (schedule(nil, leavingOut: ["me"]), true),
+            (schedule(.all), true), (schedule(.all, leavingOut: ["me"]), false),
+            (schedule(.list(["other", "me"])), true), (schedule(.list(["other"])), false),
+            (schedule(.list(["me"]), leavingOut: ["me"]), false),
+            (schedule(.filter("a group")), nil),  // its members are not known here
+            (schedule(.filter("a group"), leavingOut: ["me"]), false),
+        ] as [(Schedule, Bool?)] {
+            XCTAssertEqual(made.covers("me"), covers, "\(made)")
+            XCTAssertEqual(made.runs(for: "me"), covers == true, "\(made)")
+            var off = made
+            off.enabled = false
+            XCTAssertEqual(off.covers("me"), covers, "turned off: \(made)")
+            XCTAssertFalse(off.runs(for: "me"), "turned off: \(made)")
+            var unlabelled = made
+            unlabelled.launchAgentLabel = nil
+            XCTAssertFalse(unlabelled.runs(for: "me"), "no label: \(made)")
+        }
+        XCTAssertEqual(schedule(nil).covers("other"), false)
+    }
+
     /// A skipped backup schedule is stamped in `lastSucceeded`, which ends its retries; it leaves
     /// no folder with a Jamf Pro part, so it is still no history (D5).
     func test_aSkippedBackupScheduleOnRecordIsNoHistory() throws {
@@ -1446,13 +1500,18 @@ final class ProBackupTests: XCTestCase {
         try recordBackupScheduleRanHere(ctx)
     }
 
-    /// What this Mac's own state holds after a backup schedule succeeded here.
-    private func recordBackupScheduleRanHere(_ ctx: Context) throws {
+    /// What this Mac's own state holds after a backup schedule succeeded here. A second call for
+    /// the same workspace changes that schedule.
+    private func recordBackupScheduleRanHere(
+        _ ctx: Context, of owner: String? = nil, all: Bool = false, leavingOut: [String] = [],
+        enabled: Bool = true
+    ) throws {
         let label = "\(LaunchAgentWriter.labelPrefix).\(ctx.profile).weekly"
         let schedule = Schedule(
-            name: "weekly", profile: ctx.profile, schedule: "Mon 07:00", cadence: "custom",
-            mode: .backup, next: "—", last: "—", lastStatus: .ok, artifacts: [], enabled: true,
-            launchAgentLabel: label)
+            name: "weekly", profile: owner ?? ctx.profile, schedule: "Mon 07:00",
+            cadence: "custom", mode: .backup, next: "—", last: "—", lastStatus: .ok,
+            artifacts: [], enabled: enabled, launchAgentLabel: label,
+            multiTarget: all ? MultiTarget(scope: .all) : nil, excludedProfiles: leavingOut)
         _ = try ScheduleStore().upsert(try XCTUnwrap(ScheduleRecord(schedule: schedule)))
         var state = TickState.load()
         state.lastSucceeded[label] = Date()
