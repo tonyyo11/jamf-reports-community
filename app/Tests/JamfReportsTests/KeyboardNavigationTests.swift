@@ -250,6 +250,21 @@ final class KeyboardNavigationTests: XCTestCase {
                        .securityPosture)
     }
 
+    /// Review on a refused Protect-only workspace opens Audit's Config Doctor before that
+    /// workspace's products have loaded; loading them must not move it away.
+    func testAfterVisibilityChangeKeepsTheTabAskedFor() {
+        let protectOnly = TabVisibility().limited(
+            to: EnvironmentProducts(products: [.protect], composition: .unknown))
+        func settled(_ current: Tab, _ requested: Tab?) -> Tab {
+            Tab.afterVisibilityChange(
+                current: current, visibility: protectOnly, composition: .unknown,
+                requested: requested)
+        }
+        XCTAssertEqual(settled(.audit, .audit), .audit)
+        XCTAssertEqual(settled(.audit, nil), .overview, "positive control: Audit is hidden here")
+        XCTAssertEqual(settled(.devices, .audit), .overview, "only the tab asked for stays")
+    }
+
     func testAfterVisibilityChangeSendsAHiddenPartWithNoSiblingToOverview() {
         let (visibility, composition) = products(.jamfSchool)
         XCTAssertEqual(Tab.afterVisibilityChange(

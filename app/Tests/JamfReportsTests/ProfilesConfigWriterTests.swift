@@ -71,6 +71,30 @@ final class ProfilesConfigWriterTests: XCTestCase {
 
     // MARK: The only login
 
+    /// A peer can rewrite the block between the check and the write (MDM removed meanwhile):
+    /// the write stands on the block the check read, or does not happen.
+    func testAPeerEditBetweenTheCheckAndTheWriteIsNotOverwritten() throws {
+        try write("""
+            jamf_cli:
+              profile: "\(ws)"
+            protect:
+              enabled: true
+              profile: "\(ws)"
+            """)
+        let peer = protectOnly
+        XCTAssertThrowsError(try ProfilesConfigWriter.save(
+            .protect, to: nil, workspace: ws, appSupport: support,
+            workspaceAuth: { _ in
+                try? self.write(peer)
+                return self.resolved("oauth2")
+            })) { error in
+            guard case ConfigService.ConfigError.changedOnDisk = error else {
+                return XCTFail("\(error)")
+            }
+        }
+        XCTAssertEqual(try readBack(), peer, "the peer's last login is still there")
+    }
+
     private var protectOnly: String { "profiles:\n  protect: \(ws)\n" }
 
     /// Remove and Disconnect on a Protect-only workspace would leave a block nothing runs on.

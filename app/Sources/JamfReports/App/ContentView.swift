@@ -10,6 +10,8 @@ struct ContentView: View {
     /// freshly-onboarded workspace would otherwise land on an empty
     /// "No trend data yet" screen).
     @State private var tab: Tab = .overview
+    /// The workspace Config Doctor was last asked for, whose Audit tab stays selected.
+    @State private var configDoctorWorkspace: String?
     /// Tracks the chooser → OnboardingView handoff on a truly fresh
     /// install (no profiles, no persisted demo preference). Transient
     /// UI state — does not need to survive relaunch. If the user quits
@@ -327,9 +329,12 @@ struct ContentView: View {
     /// row itself.
     /// Moves off a tab that the products or the hidden-tab choice just took out of the sidebar.
     private func settleOnVisibleTab() {
+        // The hold is for the workspace Review asked about, not for a later visit to it.
+        if configDoctorWorkspace != workspace.profile { configDoctorWorkspace = nil }
         tab = Tab.afterVisibilityChange(
             current: tab, visibility: workspace.tabVisibility(hiddenRaw: hiddenTabsRaw),
-            composition: workspace.environmentComposition)
+            composition: workspace.environmentComposition,
+            requested: configDoctorWorkspace == nil ? nil : .audit)
     }
 
     /// The workspace a Needs attention item is about; nil is the open one.
@@ -344,11 +349,15 @@ struct ContentView: View {
 
     private func openConfigDoctor(of owner: String?) {
         openWorkspace(of: owner)
+        // Its products load after this: a refused Protect-only workspace has no Audit tab.
+        configDoctorWorkspace = workspace.profile
         AutomationHealthModel.shared.openConfigDoctorRequested = true
         land(.audit)
     }
 
     private func land(_ target: Tab) {
+        // Leaving Audit ends the hold that Review's request put on it.
+        if target != .audit { configDoctorWorkspace = nil }
         tab = Tab.landing(
             target, current: tab, visibility: workspace.tabVisibility(hiddenRaw: hiddenTabsRaw),
             composition: workspace.environmentComposition)
