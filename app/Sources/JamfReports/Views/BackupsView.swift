@@ -239,9 +239,10 @@ struct BackupsView: View {
     @ViewBuilder
     private var errorBanner: some View {
         if let line = errorNote?.line(for: workspace.profile) {
+            // No "Open Run History": it has no record of what is done on this screen, a backup, a
+            // diff, a delete or a choice.
             InlineBanner(
-                icon: "exclamationmark.triangle.fill", tone: .warn, action: runHistoryAction,
-                announcement: line
+                icon: "exclamationmark.triangle.fill", tone: .warn, announcement: line
             ) {
                 Text(line)
                     .font(.footnote)
@@ -255,22 +256,11 @@ struct BackupsView: View {
     @ViewBuilder
     private var protectBanner: some View {
         if syncedChoice != nil || proChoice != nil { syncedStorageBanner }
-        if latestBackup?.proSkipped == true, latestBackup?.noJamfPro != true, proChoice == nil {
-            let note = L("The latest backup has no Jamf Pro part: it was skipped. Run History has the reason; Diff compares Jamf Pro backups and skips this one.")
+        if let latest = latestBackup, let note = latest.missingProNote,
+           latest.proFailed || proChoice == nil {
             InlineBanner(
-                icon: "exclamationmark.triangle.fill", tone: .warn, action: runHistoryAction,
-                announcement: note
-            ) {
-                Text(note)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.Text.secondary)
-            }
-        }
-        if latestBackup?.proFailed == true {
-            let note = L("The latest backup's Jamf Pro part failed, so it holds only what Jamf Protect exported. Run History has the error; Diff compares Jamf Pro backups and skips this one.")
-            InlineBanner(
-                icon: "exclamationmark.triangle.fill", tone: .warn, action: runHistoryAction,
-                announcement: note
+                icon: "exclamationmark.triangle.fill", tone: .warn,
+                action: latest.isInRunHistory ? runHistoryAction : nil, announcement: note
             ) {
                 Text(note)
                     .font(.footnote)
@@ -281,7 +271,7 @@ struct BackupsView: View {
             InlineBanner(
                 icon: protect.isIncomplete ? "exclamationmark.triangle.fill" : "shield",
                 tone: protect.isIncomplete ? .warn : .info,
-                action: protect.isIncomplete ? runHistoryAction : nil,
+                action: latestBackup?.hasProtectErrorInRunHistory == true ? runHistoryAction : nil,
                 announcement: protect.isIncomplete ? protect.protectSummary : nil
             ) {
                 Text(protect.protectSummary)
@@ -1355,6 +1345,15 @@ private struct BackupNameCell: View {
             notCurrent: $0.0.hasPrefix("2099") ? .datedAhead : .unfinished)
     }
     sortedPagePreview(BackupsView(demoBackups: DemoData.backups + odd), sorts: [:])
+}
+#Preview("Backups, the latest made by hand without its Jamf Pro part") {
+    let latest = BackupRecord(
+        name: "20260426T090000", label: "before the upgrade",
+        created: Date(timeIntervalSince1970: 1_777_194_000), sizeBytes: 90_000, fileCount: 4,
+        url: URL(fileURLWithPath: "/dev/null"),
+        protect: BackupProductResult(state: .partial, exitCode: 7, objectCounts: ["plans": 3]),
+        proFailed: true)
+    sortedPagePreview(BackupsView(demoBackups: [latest] + DemoData.backups), sorts: [:])
 }
 private extension BackupNameCell {
     /// A preview shows English, so the catalog's German notes stand in.

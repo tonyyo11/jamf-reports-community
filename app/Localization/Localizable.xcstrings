@@ -169752,6 +169752,46 @@
         }
       }
     },
+    "The latest backup has no Jamf Pro part: it was skipped. manifest.json in the backup's folder gives the reason; Diff compares Jamf Pro backups and skips this one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das letzte Backup hat keinen Jamf Pro-Teil: Er wurde übersprungen. Den Grund nennt manifest.json im Ordner des Backups; „Diff“ vergleicht Jamf Pro-Backups und überspringt dieses."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La última copia de seguridad no tiene parte de Jamf Pro: se ha omitido. El motivo está en manifest.json, en la carpeta de la copia; Diff compara copias de seguridad de Jamf Pro y omite esta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dernière sauvegarde n’a pas de partie Jamf Pro : elle a été ignorée. manifest.json, dans le dossier de la sauvegarde, en donne la raison ; Diff compare les sauvegardes Jamf Pro et ignore celle-ci."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’ultimo backup non contiene la parte Jamf Pro: è stata saltata. Il motivo è indicato in manifest.json nella cartella del backup; Diff confronta i backup di Jamf Pro e salta questo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のバックアップにはJamf Proの部分がありません。スキップされました。理由はバックアップのフォルダにあるmanifest.jsonを確認してください。差分はJamf Proバックアップを比較するため、このバックアップは対象外です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O backup mais recente não tem a parte do Jamf Pro: ela foi ignorada. O motivo está em manifest.json, na pasta do backup; Diff compara backups do Jamf Pro e ignora este."
+          }
+        }
+      }
+    },
     "The latest backup has no Jamf Protect part: the Protect backup failed (exit %d). It is kept until a later backup's Jamf Protect part completes." : {
       "localizations" : {
         "de" : {
@@ -169948,6 +169988,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A parte do Jamf Pro do backup mais recente falhou, então ele contém apenas o que o Jamf Protect exportou. O Histórico de execuções mostra o erro; Diff compara backups do Jamf Pro e ignora este."
+          }
+        }
+      }
+    },
+    "The latest backup's Jamf Pro part failed, so it holds only what Jamf Protect exported. The error was shown under Backup output; if it is gone, try again with New Backup. Diff compares Jamf Pro backups and skips this one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Jamf Pro-Teil des letzten Backups ist fehlgeschlagen, daher enthält es nur, was Jamf Protect exportiert hat. Der Fehler stand unter „Backup-Ausgabe“; ist er nicht mehr da, versuchen Sie es mit „Neues Backup“ erneut. „Diff“ vergleicht Jamf Pro-Backups und überspringt dieses."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La parte de Jamf Pro de la última copia de seguridad ha fallado, así que solo contiene lo que ha exportado Jamf Protect. El error apareció en «Salida de la copia»; si ya no está, inténtelo otra vez con «Nueva copia de seguridad». Diff compara copias de seguridad de Jamf Pro y omite esta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La partie Jamf Pro de la dernière sauvegarde a échoué ; elle ne contient donc que ce que Jamf Protect a exporté. L’erreur s’est affichée sous « Sortie de la sauvegarde » ; si elle n’y est plus, réessayez avec « Nouvelle sauvegarde ». Diff compare les sauvegardes Jamf Pro et ignore celle-ci."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La parte Jamf Pro dell’ultimo backup non è riuscita, quindi contiene solo ciò che Jamf Protect ha esportato. L’errore è apparso in «Output del backup»; se non c’è più, riprovare con «Nuovo backup». Diff confronta i backup di Jamf Pro e salta questo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のバックアップのJamf Proの部分は失敗したため、Jamf Protectがエクスポートした内容のみを保持しています。エラーは「バックアップの出力」に表示されました。残っていない場合は「新規バックアップ」でもう一度お試しください。差分はJamf Proバックアップを比較するため、このバックアップは対象外です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A parte do Jamf Pro do backup mais recente falhou, então ele contém apenas o que o Jamf Protect exportou. O erro apareceu em “Saída do backup”; se não estiver mais lá, tente de novo com “Novo backup”. Diff compara backups do Jamf Pro e ignora este."
           }
         }
       }
