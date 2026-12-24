@@ -35,7 +35,9 @@ final class ScheduleConsolidationTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports/Views/AutomationView.swift")
         let view = try String(contentsOf: source, encoding: .utf8)
-        XCTAssertTrue(view.contains("retireBlockedReason(workspace.tickerStatus)"))
+        let blocked = #"let reason =\s+ScheduleConsolidation\.retireBlockedReason"#
+            + #"\(workspace\.tickerStatus\) \{\s+RetireBlockedCard\("#
+        XCTAssertNotNil(view.range(of: blocked, options: .regularExpression))
     }
 
     func testNoPlistsNoCandidates() {

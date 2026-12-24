@@ -294,6 +294,14 @@ final class RunTickTests: XCTestCase {
     }
 
     /// A `--tick` run by hand with the item off: nothing would run the schedule again.
+    func testTheTickAsksWhetherTheBackgroundItemRuns() throws {
+        let source = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/App/Tick.swift")
+        XCTAssertTrue(try String(contentsOf: source, encoding: .utf8).contains(
+            "LoginItemsCall.run { SMAppServiceRegistrar().status }?.isRunning == true"))
+    }
+
     func testAnOldPlistIsKeptWhileTheBackgroundItemIsOff() async throws {
         let order = Counter()
         var env = try environment(perform: { _ in

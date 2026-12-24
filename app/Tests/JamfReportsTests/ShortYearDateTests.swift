@@ -76,7 +76,7 @@ final class ShortYearDateTests: XCTestCase {
     /// The day an exception expires is its last day in force.
     func testAnExceptionExpiringTodayIsStillInForce() throws {
         // Late in the day: an expiry is read at noon, so only the day itself may count.
-        let late = try XCTUnwrap(Calendar.current.date(
+        let late = try XCTUnwrap(Calendar(identifier: .gregorian).date(
             from: DateComponents(year: 2020, month: 6, day: 15, hour: 23)))
         XCTAssertFalse(try exceptionRow("2020-06-15", now: late).contains("Expired</span>"))
         XCTAssertTrue(try exceptionRow("2000-01-01").contains("Expired</span>"))

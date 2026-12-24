@@ -274,6 +274,10 @@ final class ScheduleHealthInputsTests: XCTestCase {
         XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
             .contains("runNowWorks: runNowWorks.contains(schedule.id)"))
         XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
+            .contains("LaunchAgentService.runNowStarts(schedules)"))
+        XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
+            .contains("runNowWorks = found"))
+        XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
             .contains(#"Text(verbatim: "\(schedule.name): \(reason)")"#))
     }
 
