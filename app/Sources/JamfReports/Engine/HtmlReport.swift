@@ -831,7 +831,8 @@ struct HtmlReport: Sendable {
               let raw = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
         else { return [] }
 
-        return raw.compactMap { item -> HistoryEntry? in
+        var unread = 0
+        let history = raw.compactMap { item -> HistoryEntry? in
             guard let ts = item["ts"] as? String,
                   let verList = item["versions"] as? [[String: Any]]
             else { return nil }
@@ -840,11 +841,19 @@ struct HtmlReport: Sendable {
                 else { return nil }
                 return (ver, count)
             }
-            // A point written before the guards in `appendHistoryEntry` holds no counts at all, or
-            // one that does not read.
-            guard !versions.isEmpty, versions.count == verList.count else { return nil }
+            guard versions.count == verList.count else {
+                unread += 1
+                return nil
+            }
+            // A point written before the guards in `appendHistoryEntry` holds no counts at all.
+            guard !versions.isEmpty else { return nil }
             return HistoryEntry(timestamp: ts, versions: versions)
         }
+        if unread > 0 {
+            warn("[warn] the Mac count history leaves out \(unread) saved "
+                + (unread == 1 ? "point" : "points") + ": a macOS version count could not be read")
+        }
+        return history
     }
 
     /// Render a small inline SVG line chart from history entries.
