@@ -478,7 +478,8 @@ check "another volume: nothing is recovered" held_app
 check "another volume: nothing at the new name" absent "$new"
 
 renamed_then_restarted_early
-make_app "$old"
+# Another app, which the removal leaves: ours would be removed and re-linked by that step.
+make_app "$old" com.example.other
 ln -s "$old/Contents/MacOS/JamfReports" "$link"
 run
 check "an app at the old name: no links are redone" \
