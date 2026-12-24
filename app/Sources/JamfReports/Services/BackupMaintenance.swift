@@ -345,12 +345,15 @@ enum BackupMaintenance {
     }
 
     /// Whether a backup schedule covering `profile` has succeeded on this Mac (`TickState`, which
-    /// no peer can write). An all-profiles schedule covers every workspace; a workspace added
-    /// after it last ran is the limit of this answer.
+    /// no peer can write). It asks for the scope as it is now, on or off: one that leaves this
+    /// workspace out is no sign that it relied on backups. A group filter counts, since its
+    /// members are not known here and the caller asks for a backup in the folder too. The limit
+    /// of this answer: a success is kept by the schedule's label alone, so it can date from before
+    /// the workspace was added or let back in, or from another mode under the same name.
     static func thisMacRanABackupSchedule(covering profile: String) -> Bool {
         let succeeded = TickState.load().lastSucceeded
         return WorkspaceStore.loadSchedules(baseProfile: profile).contains { schedule in
-            guard schedule.mode == .backup, schedule.isMulti || schedule.profile == profile,
+            guard schedule.mode == .backup, schedule.covers(profile) != false,
                   let label = schedule.launchAgentLabel else { return false }
             return succeeded[label] != nil
         }
