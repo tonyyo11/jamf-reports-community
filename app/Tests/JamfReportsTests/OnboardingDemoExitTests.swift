@@ -84,6 +84,19 @@ final class OnboardingDemoExitTests: XCTestCase {
         XCTAssertEqual(store.toast?.style, .success)
     }
 
+    /// The profile keeps its name, so no switch drops the demo's notes.
+    func testLeavingTheDemoUnderItsOwnNameDropsItsToasts() throws {
+        _ = try makeWorkspace(DemoData.org.profile, withConfig: true)
+        let store = WorkspaceStore(demoMode: true, jamfCLIProfileNames: { [] })
+        store.toast = Toast(message: "about the demo", style: .warning)
+        AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+
+        store.reloadFromDisk(refreshesHealth: false)
+
+        XCTAssertFalse(store.demoMode)
+        XCTAssertNil(store.toast)
+    }
+
     func testANewProfileNamedLikeTheDemoKeepsItsWorkspace() async throws {
         let workspace = try makeWorkspace(DemoData.org.profile, withConfig: true)
         let store = WorkspaceStore(demoMode: true, jamfCLIProfileNames: { [] })

@@ -858,8 +858,10 @@ final class WorkspaceStore {
                 profile = next
                 switched = true
             }
-            if wasDemo || switched { clearWorkspaceState() }
-            if switched { dropToasts() }
+            if wasDemo || switched {
+                clearWorkspaceState()
+                dropToasts()
+            }
             org = Self.org(for: real.first(where: { $0.name == profile }))
             refreshEnvironmentProducts()
             Task { await refreshAuthStatus() }
