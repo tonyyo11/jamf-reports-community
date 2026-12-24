@@ -200,7 +200,7 @@ final class SharedConfigPinUnreadableAlertTests: XCTestCase {
 
     /// A new message about a held setting goes through `SharedConfigPin.notConfirmedText`; the
     /// files here ask whether the record can be read, or speak of a change they saw.
-    func testOnlyKnownFilesSayASettingChanged() throws {
+    func testNoFileSaysASettingChanged() throws {
         let sources = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports")
@@ -216,8 +216,7 @@ final class SharedConfigPinUnreadableAlertTests: XCTestCase {
                 found.insert(file.lastPathComponent)
             }
         }
-        XCTAssertEqual(
-            found, ["SharedConfigPin.swift", "SourceTimingService.swift"])
+        XCTAssertEqual(found, [])
     }
 
     /// One line a run, that says what is true: nothing changed, the record cannot be read.

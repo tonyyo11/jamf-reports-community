@@ -316,7 +316,7 @@ struct SourcesView: View {
     /// a config.yaml this Mac cannot read.
     private var changedOnAnotherMacLine: some View {
         HStack(spacing: 8) {
-            Text("Changed on another Mac; confirm in Config Doctor")
+            Text("Not confirmed on this Mac; review it in Config Doctor")
                 .font(.caption)
                 .foregroundStyle(Theme.Colors.warn)
             Button(L("Review")) {
@@ -366,7 +366,7 @@ struct SourcesView: View {
         if state == .locked {
             return L("This source cannot be turned off: the daily summary and most screens are built from it.")
         }
-        return held ? L("Changed on another Mac; confirm in Config Doctor") : ""
+        return held ? L("Not confirmed on this Mac; review it in Config Doctor") : ""
     }
 
     /// Writes the switch, then reloads the card and the health strip.

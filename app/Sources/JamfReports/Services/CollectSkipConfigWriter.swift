@@ -28,7 +28,7 @@ enum CollectSkipConfigWriter {
             case .unknownSource(let kind): L("\(kind) is not a source this app collects.")
             case .optInSource(let kind):
                 L("\(kind) is collected only when you turn it on in Data Sources.")
-            case .changedOnAnotherMac: L("Changed on another Mac; confirm in Config Doctor")
+            case .changedOnAnotherMac: L("Not confirmed on this Mac; review it in Config Doctor")
             }
         }
     }

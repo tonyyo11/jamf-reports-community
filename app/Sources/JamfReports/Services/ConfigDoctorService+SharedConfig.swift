@@ -172,10 +172,12 @@ extension ConfigDoctorService {
                 ? L("This Mac cannot read its record of the shared settings it accepted")
                 : notSaved
                 ? L("This Mac could not save its first look at the shared config")
-                : L("Shared config changed since this Mac pinned it"),
+                : check.drifts.contains { !$0.pinnedIsNote }
+                ? L("Shared config changed since this Mac pinned it")
+                : L("Shared settings that this Mac has not confirmed"),
             detail: items.map(\.text).joined(separator: "\n\n"),
             hint: check.pinUnreadable ? Self.pinUnreadableHint
-                : notSaved ? Self.pinNotSavedHint : L("A Mac sharing this workspace edited config.yaml, or it was edited here. Until you confirm, every screen, report and run on this Mac uses the safe value for each key (workspace Generated Reports folder, archive instead of delete, no webhook send, no Protect collection, no Platform API collection, no logo, the history file beside the report, no report timestamp, account names removed from saved snapshots, the product this Mac pinned)."),
+                : notSaved ? Self.pinNotSavedHint : L("Each key below waits for a Confirm: config.yaml was edited on a Mac sharing this workspace or here, or a run on this Mac saw the key first. Until you confirm, every screen, report and run on this Mac uses the safe value for each key (workspace Generated Reports folder, archive instead of delete, no webhook send, no Protect collection, no Platform API collection, no logo, the history file beside the report, no report timestamp, account names removed from saved snapshots, the product this Mac pinned)."),
             action: unreadable ? .confirmSharedConfig(check.drifts) : nil,
             items: items
         )]

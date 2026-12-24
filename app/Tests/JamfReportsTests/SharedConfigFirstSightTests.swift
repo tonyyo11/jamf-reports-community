@@ -415,6 +415,16 @@ final class SharedConfigFirstSightTests: XCTestCase {
                        "held keys show as their held rows, not in the review")
     }
 
+    /// Nothing changed since: the rows of an unattended first sight claim no edit.
+    func testTheDoctorsHeldRowOfAFirstSightClaimsNoChange() throws {
+        try firstSight(.unattended)
+        let row = try XCTUnwrap(
+            ConfigDoctorService.sharedConfigRows(profile: profile, appSupport: appSupport)
+                .first { $0.id == "shared_config.drift" })
+        XCTAssertEqual(row.title, "Shared settings that this Mac has not confirmed")
+        XCTAssertTrue(row.hint?.contains("or a run on this Mac saw the key first") == true)
+    }
+
     func testAPersonsFirstSightOfTheSameWorkspaceSendsAndUsesTheLogin() throws {
         try firstSight(.person)
         XCTAssertEqual(webhookInForce?.heartbeat, true)
