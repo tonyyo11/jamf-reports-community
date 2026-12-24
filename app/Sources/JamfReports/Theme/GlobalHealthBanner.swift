@@ -97,7 +97,7 @@ struct GlobalHealthBanner: View {
             sharedConfig: sharedConfigKeys, firstSightReview: firstSightReviewKeys,
             automationFolderRefused: automationFolderRefused,
             scheduleStoreUnreadable: scheduleStoreUnreadable != nil, attention: attentionItems,
-            automation: automationIssues, otherCopy: otherCopy
+            automation: automationIssues
         ) {
         case .openBackups:
             return InlineBannerAction(
@@ -220,8 +220,7 @@ struct GlobalHealthBanner: View {
         automationFolderRefused: Bool = false,
         scheduleStoreUnreadable: Bool = false,
         attention: [AttentionItem] = [],
-        automation: [AutomationHealthIssue] = [],
-        otherCopy: RenameUpgrade.OtherCopyState? = nil
+        automation: [AutomationHealthIssue] = []
     ) -> PrimaryAction {
         // The Doctor-driven entries rank below failing kinds, so the button follows the headline.
         if !sharedConfig.isEmpty || automationFolderRefused,
@@ -244,14 +243,6 @@ struct GlobalHealthBanner: View {
             case .configDoctor: return .openConfigDoctor
             case .runHistory: return .openRunHistory
             }
-        }
-        // The banner with Move to Trash is on Automation. Ranked as the headline ranks it.
-        if otherCopy != nil,
-           !freshness.contains(where: {
-               $0.kind == .failing || ($0.kind == .stale && !$0.neverCollected)
-           }),
-           !hasTroubledRun(automation) {
-            return .openAutomation
         }
         if reviewLeads(
             freshness: freshness, sharedConfig: sharedConfig, firstSightReview: firstSightReview,
@@ -436,23 +427,6 @@ struct GlobalHealthBanner: View {
                 detail: L("\(kindList(stale)) — a re-scan is needed")
             )
         }
-        // A copy this account cannot remove stays for good, so it ranks below everything that has
-        // to be acted on: a run that is late or failed, and stale data.
-        if let otherCopy, !hasTroubledRun(automation) {
-            var detail = otherCopy == .startsRuns
-                ? L("Scheduled runs can still be started by that copy")
-                : L("Both use one workspace and one background item")
-            // Nothing runs while the item is off, whichever copy it would have started.
-            if automation.contains(where: { $0.kind == .tickerDisabled }) {
-                detail = notAllowed
-            }
-            return Headline(
-                icon: "square.on.square",
-                tone: .warn,
-                text: L("Another copy of this app is on this Mac"),
-                detail: detail
-            )
-        }
         if !neverCollected.isEmpty {
             return Headline(
                 icon: "clock",
@@ -504,11 +478,19 @@ struct GlobalHealthBanner: View {
                 detail: L("\(named) — in use now; review them in Config Doctor")
             )
         }
+        // Ranks last: a copy this account cannot remove stays for good, so it never takes the
+        // place of an entry that has something to do.
+        if let otherCopy {
+            return Headline(
+                icon: "square.on.square",
+                tone: .warn,
+                text: L("Another copy of this app is on this Mac"),
+                detail: otherCopy == .startsRuns
+                    ? L("Scheduled runs can still be started by that copy")
+                    : L("Both use one workspace and one background item")
+            )
+        }
         return nil
-    }
-
-    nonisolated private static func hasTroubledRun(_ issues: [AutomationHealthIssue]) -> Bool {
-        issues.contains { $0.kind == .overdue || $0.kind == .failing }
     }
 
     nonisolated private static func withOverflow(_ names: String, extra: Int) -> String {

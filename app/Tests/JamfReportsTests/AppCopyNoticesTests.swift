@@ -128,12 +128,8 @@ final class AppCopyNoticesTests: XCTestCase {
         XCTAssertEqual(plain.detail, "Both use one workspace and one background item")
         XCTAssertEqual(runs.detail, "Scheduled runs can still be started by that copy")
         XCTAssertNil(GlobalHealthBanner.headline(freshness: [], automation: []))
-        for state in [RenameUpgrade.OtherCopyState.present, .startsRuns] {
-            XCTAssertEqual(GlobalHealthBanner.primaryAction(
-                freshness: [], canCollect: true, otherCopy: state), .openAutomation)
-        }
 
-        // Nothing runs while the item is off, whoever would have started it.
+        // With the item off, that leads and the copy waits.
         let off = AutomationHealthIssue(
             label: AutomationHealth.tickerLabel, displayName: "Background item disabled",
             kind: .tickerDisabled, isMulti: true, profile: "",
@@ -142,11 +138,8 @@ final class AppCopyNoticesTests: XCTestCase {
             GlobalHealthBanner.headline(
                 freshness: [], automation: [off], otherCopy: .startsRuns)?.detail,
             "JamfReports is not allowed to run in the background")
-        XCTAssertEqual(GlobalHealthBanner.primaryAction(
-            freshness: [], canCollect: true, firstSightReview: ["notify.url"],
-            otherCopy: .present), .openAutomation)
 
-        // The strip as built: the words and the button both take the copy.
+        // The strip as built: the copy's words, and the button to its screen.
         var opened = 0
         var collected = 0
         let strip = GlobalHealthBanner(
@@ -163,8 +156,6 @@ final class AppCopyNoticesTests: XCTestCase {
             lastSuccess: nil, consecutiveFailures: 2, lastFailure: nil)]
         XCTAssertNotEqual(GlobalHealthBanner.headline(
             freshness: failing, automation: [], otherCopy: .startsRuns)?.text, plain.text)
-        XCTAssertEqual(GlobalHealthBanner.primaryAction(
-            freshness: failing, canCollect: true, otherCopy: .startsRuns), .collectNow)
     }
 
     /// A copy this account cannot remove stays, and would hide stale data for good.
@@ -178,7 +169,7 @@ final class AppCopyNoticesTests: XCTestCase {
                 freshness: stale, automation: [], otherCopy: state)?.text,
                 "1 data source is far behind schedule")
             XCTAssertEqual(GlobalHealthBanner.primaryAction(
-                freshness: stale, canCollect: true, otherCopy: state), .collectNow)
+                freshness: stale, canCollect: true), .collectNow)
         }
     }
 
@@ -261,34 +252,34 @@ final class AppCopyNoticesTests: XCTestCase {
                     automationFolderRefused: refused, scheduleStoreUnreadable: unreadable,
                     attention: attention, otherCopy: copy)
             }
-            func pressed(_ copy: RenameUpgrade.OtherCopyState?) -> GlobalHealthBanner.PrimaryAction {
-                GlobalHealthBanner.primaryAction(
-                    freshness: [], canCollect: true, sharedConfig: config,
-                    automationFolderRefused: refused,
-                    scheduleStoreUnreadable: unreadable != nil, attention: attention,
-                    automation: automation, otherCopy: copy)
-            }
             XCTAssertNotNil(shown(nil), name)
             XCTAssertEqual(shown(.startsRuns)?.text, shown(nil)?.text, name)
-            XCTAssertEqual(pressed(.startsRuns), pressed(nil), name)
         }
 
-        // Data never collected does not block the copy, so the late run has to.
+        // Nothing with something of its own to do gives the strip to a copy that may stay.
         let never = [DataFreshnessIssue(
             snapshotKind: "security", tier: .refresh, kind: .stale,
             lastSuccess: nil, consecutiveFailures: 0, lastFailure: nil)]
-        for copy in [nil, RenameUpgrade.OtherCopyState.startsRuns] {
-            XCTAssertEqual(
-                GlobalHealthBanner.primaryAction(
-                    freshness: never, canCollect: true, automation: [run(.overdue)],
-                    otherCopy: copy),
-                .collectNow)
+        for copy in [RenameUpgrade.OtherCopyState.present, .startsRuns] {
+            XCTAssertEqual(GlobalHealthBanner.headline(
+                freshness: never, automation: [], otherCopy: copy)?.text,
+                "1 data source is not collected yet")
+            XCTAssertEqual(GlobalHealthBanner.headline(
+                freshness: [], automation: [run(.tickerDisabled)], otherCopy: copy)?.text,
+                "Automation is off")
+            XCTAssertEqual(GlobalHealthBanner.headline(
+                freshness: [], automation: [], firstSightReview: ["notify.url"],
+                otherCopy: copy)?.text,
+                "Shared config values to review on this Mac")
         }
-        XCTAssertEqual(GlobalHealthBanner.headline(
-            freshness: never, automation: [], otherCopy: .present)?.text,
-            "Another copy of this app is on this Mac")
-        XCTAssertEqual(GlobalHealthBanner.primaryAction(
-            freshness: never, canCollect: true, otherCopy: .present), .openAutomation)
+        var opened = 0
+        var collected = 0
+        let strip = GlobalHealthBanner(
+            freshnessIssues: never, automationIssues: [], isRemediating: false,
+            otherCopy: .startsRuns, onOpenAutomation: { opened += 1 },
+            onCollectNow: { collected += 1 })
+        strip.bannerAction().handler()
+        XCTAssertEqual([opened, collected], [0, 1], "Collect now stays")
     }
 
     func testARetryThatMovedNothingSaysSo() {
