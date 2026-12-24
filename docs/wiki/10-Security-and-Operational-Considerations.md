@@ -177,8 +177,11 @@ Protect part: turn on **Back up Jamf Pro in this folder** on the Backups screen,
 Config Doctor) before it applies there, and turning it off applies at once. Leave the key out
 to be asked: on a Mac where a backup schedule has already backed this workspace up, the next
 three scheduled or command-line backups that write files there still run, with a Needs attention
-item, then Jamf Pro is skipped until you choose. Each Mac counts its own, **Back up now** does not
-count, and a run stopped hard after it was counted keeps its count. Elsewhere, including a
+item, then Jamf Pro is skipped until you choose. Each Mac counts its own, a `jamf-reports backup` you type
+counts too, **New Backup** does not, and a run stopped hard after it was counted keeps its count.
+A run that writes no file gets its turn back if the app can list the run's
+folder in full. It keeps its count if another backup was counted meanwhile or the
+count cannot be read or saved; its log then says so. Elsewhere, including a
 workspace backed up here only by the command, Jamf Pro waits for your choice from the first run.
  Once this Mac has seen a value, deleting it later
 does not restart those runs. A skip logs one `[warn]` line naming the setting and the backup
@@ -267,9 +270,10 @@ floor keeps the newest N snapshot files in a kind's folder regardless of which
 Mac wrote them. With N Macs collecting daily into the same shared folder, that
 floor protects roughly `keep_count / N` days of any one machine's history.
 
-**Backup diffs: Raw mode is unredacted.** Summary mode and its Copy button
-redact credential-shaped values (password hashes, recovery keys, and similar);
-Raw mode shows the full payload as jamf-cli returned it.
+**Backup diffs: the Raw view is unredacted.** The Summary, and what **Copy** takes
+from either view, hide the common forms of passwords, keys and tokens. This is best
+effort: read a copy before you share it. The Raw view shows the full payload as
+jamf-cli returned it, and text you select there is copied as it is.
 
 ### Check it
 

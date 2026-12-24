@@ -371,8 +371,9 @@ protect:
 # volume, a shared workspace) the operator chooses once per workspace whether
 # Jamf Pro is backed up there. Leave the key out to be asked: on a Mac where a
 # backup schedule has already backed this workspace up, the next 3 scheduled or
-# command-line backups that write files there still run (each Mac counts its own;
-# Back up now does not count), then Jamf Pro is skipped (the run is Partial) until
+# command-line backups that write files there still run (each Mac counts its own; a
+# jamf-reports backup you type counts, New Backup does not; a run that writes no file
+# normally gets its turn back), then Jamf Pro is skipped (the run is Partial) until
 # you choose. Elsewhere, including a workspace backed up here only by the command,
 # it is skipped from the first run.
 # Set true to back up Jamf Pro there (each Mac confirms it once, in
