@@ -71,7 +71,7 @@ enum CLIInstaller {
 
     /// Create (or verify) the symlink. `source`/`targetDir`/`sharedDir`/`fileManager` are
     /// injectable for tests; production calls use the defaults. `sharedDir` is the folder every
-    /// account shares, injectable so that no test writes the real one.
+    /// account shares, injectable so that its rule is tested without touching the real one.
     static func install(
         name: String = linkName,
         ownBundleIdentifier: String? = Bundle.main.bundleIdentifier,
@@ -84,7 +84,8 @@ enum CLIInstaller {
             return .failed(reason: "could not locate the app executable")
         }
         // Asked first, so that an earlier link to such a copy is not reported as installed.
-        if targetDir.path == sharedDir.path, let why = sharedLinkRefusal(source: source) {
+        if targetDir.resolvingSymlinksInPath().path == sharedDir.resolvingSymlinksInPath().path,
+           let why = sharedLinkRefusal(source: source) {
             return .failed(reason: why)
         }
         let dest = targetDir.appendingPathComponent(name)

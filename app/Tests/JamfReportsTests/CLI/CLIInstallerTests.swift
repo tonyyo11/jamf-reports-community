@@ -423,6 +423,15 @@ final class CLIInstallerTests: XCTestCase {
         XCTAssertTrue(reason.contains("/Applications"), reason)
         XCTAssertNil(try? target(of: dest))
 
+        // Another spelling of the folder is the same folder.
+        let alias = tmp.appendingPathComponent("shared-alias")
+        try plant(alias, pointingAt: shared)
+        let throughAlias = CLIInstaller.install(
+            ownBundleIdentifier: Self.ourIdentifier, source: source, targetDir: alias,
+            sharedDir: shared)
+        guard case .failed = throughAlias else { return XCTFail("\(throughAlias)") }
+        XCTAssertNil(try? target(of: dest))
+
         try plant(dest, pointingAt: source)
         guard case .failed = installShared(shared, source: source)
         else { return XCTFail("a copy outside /Applications was reported as installed") }
