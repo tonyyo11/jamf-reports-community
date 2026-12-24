@@ -33,7 +33,8 @@ struct GlobalHealthBanner: View {
     /// caller with no collect context keeps the informational banner.
     var onCollectNow: (() -> Void)?
     /// Opens Audit on its Config Doctor segment, where the Confirm button is.
-    var onOpenConfigDoctor: (() -> Void)?
+    /// Given the workspace to open first, nil for the open one.
+    var onOpenConfigDoctor: ((String?) -> Void)?
     /// Open attention items for the active profile, newest first (`AttentionLog`).
     var attentionItems: [AttentionItem] = []
     /// Opens Backups, where a Protect backup is run and its result shown.
@@ -107,7 +108,16 @@ struct GlobalHealthBanner: View {
                 label: PrimaryAction.openConfigDoctor.label,
                 icon: "stethoscope",
                 help: L("Review what Config Doctor reports about this workspace"),
-                handler: onOpenConfigDoctor ?? onOpenAutomation
+                handler: {
+                    guard let onOpenConfigDoctor else { return onOpenAutomation() }
+                    onOpenConfigDoctor(Self.doctorWorkspace(
+                        attention: attentionItems,
+                        leads: Self.attentionLeads(
+                            freshness: freshnessIssues, sharedConfig: sharedConfigKeys,
+                            automationFolderRefused: automationFolderRefused,
+                            scheduleStoreUnreadable: scheduleStoreUnreadable != nil,
+                            attention: attentionItems)))
+                }
             )
         case .collectNow:
             return InlineBannerAction(
@@ -177,6 +187,14 @@ struct GlobalHealthBanner: View {
     /// which is where the fix for those lives.
     ///
     /// `nonisolated` for the same reason as `headline`.
+    /// Whose Config Doctor the button opens, nil for the open workspace's: a "Needs attention" item
+    /// can be another one's, and its rows are only there.
+    nonisolated static func doctorWorkspace(attention: [AttentionItem], leads: Bool) -> String? {
+        guard leads, let top = attention.first, top.code.destination == .configDoctor
+        else { return nil }
+        return top.profile
+    }
+
     nonisolated static func primaryAction(
         freshness: [DataFreshnessIssue],
         canCollect: Bool,
@@ -205,6 +223,7 @@ struct GlobalHealthBanner: View {
             switch top.code.destination {
             case .automation: return .openAutomation
             case .backups: return .openBackups
+            case .configDoctor: return .openConfigDoctor
             case .runHistory: return .openRunHistory
             }
         }
@@ -486,7 +505,7 @@ struct GlobalHealthBanner: View {
     GlobalHealthBanner(
         freshnessIssues: [], automationIssues: [], isRemediating: false,
         firstSightReviewKeys: ["notify.url", "notify.detail", "branding.logo_path"],
-        onOpenAutomation: {}, onOpenConfigDoctor: {})
+        onOpenAutomation: {}, onOpenConfigDoctor: { _ in })
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
@@ -532,7 +551,7 @@ private extension AttentionItem {
         sharedConfigUnreadable: ConfigLoader.screenText(
             for: ConfigLoader.LoadError.linked(
                 URL(fileURLWithPath: "/workspace/config.yaml"), hard: false)),
-        onOpenAutomation: {}, onOpenConfigDoctor: {})
+        onOpenAutomation: {}, onOpenConfigDoctor: { _ in })
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
@@ -547,7 +566,7 @@ private extension AttentionItem {
             + "nicht lesen; deshalb wurde sie nicht gelesen. Stellen Sie eine Kopie der Datei "
             + "wieder her, oder verwenden Sie in Konfiguration „Standardkonfiguration "
             + "wiederherstellen…“.",
-        onOpenAutomation: {}, onOpenConfigDoctor: {})
+        onOpenAutomation: {}, onOpenConfigDoctor: { _ in })
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
@@ -626,7 +645,7 @@ private extension AutomationHealthIssue {
         freshnessIssues: [], automationIssues: [], isRemediating: false,
         sharedConfigKeys: ["notify.url"],
         firstSightReviewKeys: ["notify.detail", "branding.logo_path"],
-        onOpenAutomation: {}, onOpenConfigDoctor: {})
+        onOpenAutomation: {}, onOpenConfigDoctor: { _ in })
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)

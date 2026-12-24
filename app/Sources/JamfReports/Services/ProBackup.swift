@@ -134,7 +134,7 @@ enum ProBackup {
 
     /// The concern and how to allow it; the organization's storage policy decides, not the app.
     static func syncedStorageReason(place: String) -> String {
-        "this workspace is \(place), and a Jamf Pro backup contains LDAP, SMTP and API-client configuration and scripts that can hold secrets. If your organization's storage policy allows it, turn on Jamf Pro backups for this folder in Backups (\(SharedConfigPin.Key.proBackupOnSyncedStorage.rawValue))"
+        "this workspace is \(place), and a Jamf Pro backup contains LDAP, SMTP and API-client configuration and scripts that can hold secrets. From jamf-cli 1.40 it also holds the action log, with names. If your organization's storage policy allows it, turn on Jamf Pro backups for this folder in Backups (\(SharedConfigPin.Key.proBackupOnSyncedStorage.rawValue))"
     }
 
     /// The `[warn]` line for a skipped Jamf Pro part.

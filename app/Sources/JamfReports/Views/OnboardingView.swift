@@ -21,7 +21,7 @@ struct OnboardingView: View {
     /// One profile holds one environment ID; an integration scoped to several needs one profile
     /// each, with the same client ID and secret.
     static var platformProfileNote: String {
-        L("A profile holds one environment. To report on more environments from the same integration, use Add environments in Data Sources after setup; they reuse this client ID and secret. jamf-cli's Jamf Pro and Classic commands that the gateway refuses need a separate Jamf Pro OAuth profile; Jamf Reports runs none of them.")
+        L("A profile holds one environment. To report on more environments from the same integration, use Add environments in Data Sources after setup; they reuse this client ID and secret. jamf-cli's Jamf Pro and Classic commands that the gateway refuses need a separate Jamf Pro OAuth profile; \(ProductName.display) runs none of them.")
     }
 
     /// The privileges for the commands a collect runs, each labelled with its source; the 1.31.1
@@ -173,7 +173,7 @@ struct OnboardingView: View {
 
     private var headerTitle: String {
         switch flow.currentStep {
-        case .welcome: L("Build your Jamf Reports workspace.")
+        case .welcome: L("Build your \(ProductName.display) workspace.")
         case .installCLI: L("Install the Jamf CLI.")
         case .workspace: L("Name the workspace.")
         case .authenticate:
@@ -201,14 +201,14 @@ struct OnboardingView: View {
         case .authenticate:
             flow.proConnectionType == .platformGateway
                 ? L("Registers a jamf-cli profile with Platform API auth. Secrets are passed over stdin and cleared immediately.")
-                : L("Jamf Reports passes the client secret to jamf-cli over stdin and clears it as soon as jamf-cli has saved the profile.")
+                : L("\(ProductName.display) passes the client secret to jamf-cli over stdin and clears it as soon as jamf-cli has saved the profile.")
         case .validate:
             L("jamf-cli validates the saved profile before report setup continues.")
         case .addProducts:
             L("Optionally connect Jamf Protect. It is skippable — you can add it later from Data Sources. Jamf School uses its own workspace.")
         case .firstReport:
             flow.productPath == .school
-                ? L("The final step runs generate for the new profile and streams output here.")
+                ? L("Collects a snapshot, then generates the first report.")
                 : L("Collects a snapshot, then generates the first report. The per-device scans run later on their schedule, or via Collect now on Overview.")
         case .schoolConnect:
             L("Registers a jamf-cli Jamf School profile with your Network ID and API key over stdin, then sets this workspace to report on Jamf School.")
@@ -941,7 +941,7 @@ struct OnboardingView: View {
 
     nonisolated static func skipFinishText(validated: Bool) -> String {
         validated
-            ? L("Your workspace is fully set up. Skip if the generate output below looks off — you can run reports later from the Reports tab.")
+            ? L("Your workspace is fully set up. Skip if the generate output below looks off — you can run reports later from Report History › Generated.")
             : L("Your workspace is saved, but the profile did not validate, so the first run will probably fail. Skip it, fix the connection from Data Sources, then run reports from the Reports tab.")
     }
 
@@ -960,10 +960,10 @@ struct OnboardingView: View {
     private func startSchoolWorkspace() {
         flow.clearAllSecrets()
         OnboardingFlow.pendingProductPath = .school
-        let written = flow.configsWritten
+        let earlier = flow
         flow = OnboardingFlow()
-        // The Jamf Pro attempt's config.yaml is this setup's, so the School path may reuse it.
-        flow.configsWritten = written
+        // The Jamf Pro attempt's config.yaml and login are this setup's: School may reuse them.
+        flow.takeOver(from: earlier)
         Task { await flow.refreshJamfCLIStatus() }
     }
 

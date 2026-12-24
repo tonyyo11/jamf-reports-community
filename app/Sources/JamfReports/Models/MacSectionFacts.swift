@@ -43,18 +43,27 @@ struct MacSectionFacts: Sendable, Equatable {
             else {
                 if ServerHealth.newestIsPlanted(dataDir: dataDir, kind: kind) {
                     unreadable.append(label)
+                } else {
+                    AttentionLog.noteNone([kind], in: dataDir)
                 }
                 return [:]
             }
             guard FileManager.snapshotDate(of: file, now: now) != nil,
-                  let data = BoundedFile.readSnapshotLogged(file),
-                  let list = (try? JSONSerialization.jsonObject(with: data)) as? [Any]
+                  let data = BoundedFile.readNewestSnapshotLogged(
+                      file, kind: [kind], inside: dataDir)
             else {
                 unreadable.append(label)
                 return [:]
             }
+            let object = try? JSONSerialization.jsonObject(with: data)
+            guard let list = object as? [[String: Any]] else {
+                BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
+                unreadable.append(label)
+                return [:]
+            }
+            AttentionLog.noteReadable([kind])
             var byID: [String: [String: Any]] = [:]
-            for case let row as [String: Any] in list {
+            for row in list {
                 guard let id = MacSectionReduction.computerID(row["id"]) else { continue }
                 byID[id] = row
             }

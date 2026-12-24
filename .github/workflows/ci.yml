@@ -180,7 +180,9 @@ jobs:
             .claude/skills/class-sweep/scripts/test-class-sweep \
             .claude/skills/review-package/scripts/review-package \
             .claude/skills/stack-adopt/scripts/stack-adopt \
-            .claude/skills/tip-test/scripts/tip-test
+            .claude/skills/tip-test/scripts/tip-test \
+            .claude/skills/verify/scripts/verify \
+            .claude/skills/verify/scripts/test-verify
 
       # The release channel, build number and .pkg/.dmg naming that build-app.sh,
       # build-pkg.sh and package-dmg.sh share live in app/scripts/lib/versioning.zsh.
@@ -211,6 +213,7 @@ jobs:
           git config --global user.email ci@example.invalid
           git config --global user.name CI
           (cd .claude/skills/class-sweep/scripts && zsh test-class-sweep)
+          (cd .claude/skills/verify/scripts && zsh test-verify)
           (cd .claude/skills/changelog-union/scripts && python3 test_changelog_union.py)
           (cd .claude/skills/loop-eval/scripts && python3 test_loop_eval.py)
 

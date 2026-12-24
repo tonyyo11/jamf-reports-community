@@ -809,11 +809,11 @@ extension WorkspaceStore {
             guard let label = schedule.launchAgentLabel else { return schedule }
             var updated = schedule
             if let fire = nextFires[label] {
-                updated.next = fire.map(FileDisplay.date) ?? "—"
+                updated.next = fire.map(FileDisplay.shortDate) ?? "—"
                 updated.nextDate = fire
             }
             if let run = runs[label] {
-                updated.last = FileDisplay.date(run.date)
+                updated.last = FileDisplay.shortDate(run.date)
                 updated.lastDate = run.date
                 updated.lastStatus = run.status
             }
@@ -866,11 +866,14 @@ extension WorkspaceStore {
         }.value
         // A workspace with no jamf-cli profile is skipped by every scheduled run, so its item is
         // shown whichever workspace is open, named, since nothing else would point at it.
-        let others = profiles.map(\.name).filter { $0 != profile }
+        let listed = profiles
+        let others = listed.map(\.name).filter { $0 != profile }
         let attention = await Task.detached(priority: .utility) {
             // Read from the backups kept, at each refresh: no run raises this item.
-            let stale = BackupFreshness.items(profiles: [profile] + others)
-            return AttentionLog.openItems(profile: profile) + stale + others.flatMap { other in
+            let stale = BackupFreshness.items(open: profile, profiles: listed)
+            let cannotRun = EnvironmentAttention.items(profiles: [profile] + others)
+            return AttentionLog.openItems(profile: profile) + stale + cannotRun
+                + others.flatMap { other in
                 AttentionLog.openItems(profile: other)
                     .filter { $0.code == .jamfCLIProfileMissing }
                     .map { item in

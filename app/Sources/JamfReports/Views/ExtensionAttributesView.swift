@@ -713,18 +713,17 @@ struct BarChartExportView: View {
 
     private var dateText: String {
         guard let snapshotDate else { return L("No snapshot date") }
-        return L("Snapshot \(Self.dayFormatter.string(from: snapshotDate))")
+        return L("Snapshot \(Self.exportDay(snapshotDate))")
     }
 
-    // Built once, never mutated after creation.
-    nonisolated private static let dayFormatter: DateFormatter = {
+    /// The day inside the exported image: output like a report, so year-month-day in every region.
+    nonisolated static func exportDay(_ date: Date, timeZone: TimeZone = .autoupdatingCurrent) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        // A formatter built per call read the zone at that moment; this one follows changes.
-        formatter.timeZone = .autoupdatingCurrent
-        return formatter
-    }()
+        formatter.timeZone = timeZone
+        return formatter.string(from: date)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {

@@ -137,7 +137,7 @@ enum AppUpdateCheck {
         var request = URLRequest(
             url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: requestTimeout)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("JamfReports", forHTTPHeaderField: "User-Agent")
+        request.setValue(ProductName.userAgent, forHTTPHeaderField: "User-Agent")
         return request
     }
 
@@ -316,9 +316,9 @@ final class AppUpdateModel {
 
     /// The Settings line under the switch.
     var statusText: String {
-        if !isEnabled { return L("Off. Jamf Reports does not contact GitHub for updates.") }
+        if !isEnabled { return L("Off. \(ProductName.display) does not contact GitHub for updates.") }
         if isChecking { return L("Checking GitHub…") }
-        if let latest { return L("Jamf Reports \(latest.version) is available.") }
+        if let latest { return L("\(ProductName.display) \(latest.version) is available.") }
         if let lastError { return L("Last check failed: \(lastError).") }
         guard let lastCheck else { return L("Checks GitHub once a day for a new stable release.") }
         let when = FileDisplay.date(lastCheck)

@@ -78,7 +78,7 @@ func failureFacts(
     facts.append(.init(
         label: "Error",
         value: listed ? scrubbed
-            : "Not sent: a workspaces folder or a config file could not be read, so names in "
+            : "Not sent: something that lists names to hide could not be read, so names in "
                 + "the error could not be hidden."))
     return facts
 }
@@ -402,8 +402,8 @@ enum ScheduledRunSignals {
             AppLogger.webhook.error("\(message, privacy: .private)")
         }
         if held, outcome == .sent {
-            let message = "[warn] failure card for '\(profile)' sent without the error text: a "
-                + "workspaces folder or a config file could not be read"
+            let message = "[warn] failure card for '\(profile)' sent without the error text: "
+                + "something that lists names to hide could not be read"
             fputs(message + "\n", stderr)
             recorder?.record(message)
             AppLogger.webhook.warning("\(message, privacy: .private)")
@@ -485,9 +485,7 @@ enum ScheduledRunSignals {
         stateRoot: URL = AppSupport.directory()
             .appendingPathComponent("stale-backups", isDirectory: true),
         now: Date = Date(),
-        check: (String, Date) -> (item: AttentionItem, newestKept: Date?)? = {
-            BackupFreshness.check(profile: $0, now: $1)
-        }
+        check: (String, Date) -> (item: AttentionItem, newestKept: Date?)?
     ) async {
         let today = SummaryJSONParser.dateFormatter.string(from: now)
         for target in notifyTargets(in: profiles.filter { !excluded.contains($0) }) { _ in false } {
@@ -1288,7 +1286,8 @@ struct CLIRunSignals: Sendable {
         // only the webhook egress below is LogRedactor/DiagnosticRedactor-
         // scrubbed, inside notifyScheduledRunFailure.
         recorder?.record("[error] \(desc)")
-        recorder?.finish(outcome: .failed, exitCode: 1)
+        recorder?.finish(
+            outcome: .failed, exitCode: 1, failureCause: RunFailureCause(error: error))
         await ScheduledRunSignals.notifyScheduledRunFailure(
             config: config, profile: profile, mode: mode,
             errorDescription: desc, recorder: nil, fallbackNotify: fallbackNotify,

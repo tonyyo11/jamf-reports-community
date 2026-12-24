@@ -2,18 +2,34 @@ import Foundation
 
 extension ConfigDoctorService {
 
-    /// `.fail` when the `profiles:` block names two MDMs; collect refuses it
-    /// (`EnvironmentProfiles.refusal`), so the row says why before a run does.
-    static func twoMDMRows(environment: EnvironmentProfiles) -> [DoctorRow] {
-        guard environment.source == .profilesBlock,
-              environment.jamfPro != nil, environment.jamfSchool != nil else { return [] }
+    /// `.fail` for a `profiles:` block nothing can run under (`EnvironmentProfiles.Refusal`), so the
+    /// row says why before a run does.
+    static func cannotRunRows(
+        environment: EnvironmentProfiles, workspace: String
+    ) -> [DoctorRow] {
+        let shown = ConfigSchema.displayText(workspace)
+        let nameALogin = L("If it has only Jamf Protect, connect it in Data Sources under the name \(shown). Otherwise set `profiles.jamf_pro` or `profiles.jamf_school` to \(shown) in config.yaml.")
+        let row: (id: String, title: String, detail: String, hint: String)
+        switch environment.refusalReason(workspace: workspace) {
+        case nil: return []
+        case .twoMDMs:
+            row = (
+                "environment.two_mdms", L("One environment has one MDM"),
+                L("profiles names both jamf_pro and jamf_school, so collect refuses to run. Keep one and add the other as a workspace of its own."),
+                L("Delete `profiles.jamf_pro` or `profiles.jamf_school` in config.yaml."))
+        case .noLogin:
+            row = (
+                "environment.no_login", L("profiles names no login"),
+                L("The profiles block names no Jamf Pro, Jamf School or Jamf Protect login, so nothing runs for this workspace."),
+                nameALogin)
+        case .otherLogin(let key, let name):
+            row = (
+                "environment.other_login", L("\(key) names another login"),
+                L("\(key) is '\(ConfigSchema.displayText(name))' but this workspace is '\(shown)', so nothing runs for it."),
+                environment.mdm == nil ? nameALogin : L("Set `\(key)` to \(shown) in config.yaml."))
+        }
         return [DoctorRow(
-            id: "environment.two_mdms",
-            severity: .fail,
-            title: L("One environment has one MDM"),
-            detail: L("profiles names both jamf_pro and jamf_school, so collect refuses to run. Keep one and add the other as a workspace of its own."),
-            hint: L("Delete `profiles.jamf_pro` or `profiles.jamf_school` in config.yaml.")
-        )]
+            id: row.id, severity: .fail, title: row.title, detail: row.detail, hint: row.hint)]
     }
 
     /// `.suggest` for old profile keys left beside a `profiles:` block, where nothing reads them.
@@ -175,8 +191,10 @@ extension ConfigDoctorService {
         return protectMatchRows(environment: environment, matched: summary.protectMatched)
     }
 
-    static func twoMDMRows(profile: String, config: ReportConfig) -> [DoctorRow] {
-        blockEnvironment(profile, config).map { twoMDMRows(environment: $0) } ?? []
+    static func cannotRunRows(profile: String, config: ReportConfig) -> [DoctorRow] {
+        blockEnvironment(profile, config).map {
+            cannotRunRows(environment: $0, workspace: profile)
+        } ?? []
     }
 
     static func oldKeyRows(profile: String, config: ReportConfig) -> [DoctorRow] {
@@ -199,10 +217,28 @@ extension ConfigDoctorService {
         let root = ProfileService.workspacesRoot()
         let mine = ProfileService.workspaceURL(for: profile)?.resolvingSymlinksInPath()
         let key = ProfileName.folderKey(profile)
-        let folders = (try? ProfileService.rootEntries(of: root, options: [.skipsHiddenFiles])) ?? []
-        let others = folders.prefix(200).compactMap {
-            otherEnvironment(at: $0, mine: mine, myKey: key)
+        let folders: [URL]
+        do { folders = try ProfileService.rootEntries(of: root, options: [.skipsHiddenFiles]) } catch {
+            return [sharedUncheckedRow(L("The workspaces folder could not be read, so the logins of this workspace were not compared with the others'."))]
         }
+        var others: [(workspace: String, environment: EnvironmentProfiles)] = []
+        var notCompared = max(0, folders.count - sharedLoginFolderCap)
+        var unreadable: [String] = []
+        for folder in folders.prefix(sharedLoginFolderCap) {
+            do {
+                if let other = try otherEnvironment(at: folder, mine: mine, myKey: key) {
+                    others.append(other)
+                }
+            } catch {
+                notCompared += 1
+                unreadable.append(ConfigSchema.displayText(folder.lastPathComponent))
+            }
+        }
+        let unchecked = notCompared == 0 ? [] : [sharedUncheckedRow(
+            notCompared == 1 && unreadable.count == 1
+            ? L("'\(unreadable[0])' was not compared, because its config.yaml could not be read.")
+            : L("\(notCompared) other workspaces were not compared, because their config.yaml could not be read or there are more than \(sharedLoginFolderCap)."),
+            names: unreadable)]
         return profileSharedRows(
             profile: profile, environment: environment, others: others,
             // Other workspaces are only looked at: no first pin is written for one nobody on this
@@ -220,20 +256,35 @@ extension ConfigDoctorService {
                     profile: workspace, name: name, appSupport: appSupport,
                     persist: workspace == profile)
                 }
-            })
+            }) + unchecked
+    }
+
+    private static let sharedLoginFolderCap = 200
+
+    /// `.warn`, as the folder checks that cannot be made are: nothing is known to be wrong.
+    private static func sharedUncheckedRow(
+        _ detail: String, names: [String] = []
+    ) -> DoctorRow {
+        DoctorRow(
+            id: "environment.profile_shared_unchecked", severity: .warn,
+            title: L("Not checked whether another workspace collects the same tenant"),
+            detail: detail,
+            hint: L("Check that the workspaces folder is connected and readable, and open Config Doctor for the workspaces whose config.yaml does not load."),
+            names: names)
     }
 
     /// Another workspace's environment, or nil for a folder that is this one (a link or a case
-    /// variant), a link, a file, or a config.yaml that does not decode.
+    /// variant), a link, a file, or one with no config.yaml. Throws when its config.yaml does not
+    /// load.
     private static func otherEnvironment(
         at folder: URL, mine: URL?, myKey: String
-    ) -> (workspace: String, environment: EnvironmentProfiles)? {
+    ) throws -> (workspace: String, environment: EnvironmentProfiles)? {
         let values = try? folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard values?.isDirectory == true, values?.isSymbolicLink != true,
               let name = ProfileName.name(fromPathComponent: folder.lastPathComponent),
               ProfileName.folderKey(name) != myKey,
               folder.resolvingSymlinksInPath() != mine,
-              let other = try? ConfigLoader.load(
+              let other = try ConfigLoader.loadIfPresent(
                   from: folder.appendingPathComponent("config.yaml"))
         else { return nil }
         return (name, EnvironmentProfiles.resolve(config: other, workspace: name))

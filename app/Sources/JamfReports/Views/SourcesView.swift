@@ -829,7 +829,9 @@ struct SourcesView: View {
                         TableColumn("Snapshots") { f in Mono(text: "\(f.snapshotCount)") }
                             .width(min: 64, ideal: 80, max: 96)
                         TableColumn("Latest") { f in
-                            Mono(text: f.latestDate.map(FileDisplay.date) ?? "—")
+                            // The day fits the column; the time is in the tooltip.
+                            Mono(text: f.latestDate.map { FileDisplay.day($0) } ?? "—")
+                                .help(f.latestDate.map(FileDisplay.date) ?? "")
                         }
                         .width(min: 84, ideal: 110, max: 140)
                         TableColumn("Storage") { f in Mono(text: FileDisplay.size(f.totalBytes)) }
@@ -1235,6 +1237,7 @@ struct SourcesView: View {
                         configured: environment.protect,
                         cliProfiles: cliProfileNames),
                     demoMode: workspace.demoMode,
+                    isOnlyLogin: environment.runsOnProtectAlone(workspace: workspace.profile),
                     onConnect: { showingProtectConnect = true },
                     onDisconnected: reloadEnvironment)
 

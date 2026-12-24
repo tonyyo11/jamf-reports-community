@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import JamfReports
 
@@ -18,7 +19,7 @@ struct ScheduleExtensionsTests {
             enabled: true
         )
 
-        #expect(schedule.plainLanguageSummary == "Daily at 08:00 — collects snapshots and builds a workbook")
+        #expect(schedule.plainLanguageSummary(locale: Locale(identifier: "en_GB")) == "Daily at 8:00 — collects snapshots and builds a workbook")
     }
 
     @Test("Plain language summary for weekday schedules")
@@ -36,7 +37,7 @@ struct ScheduleExtensionsTests {
             enabled: true
         )
 
-        #expect(schedule.plainLanguageSummary == "Every weekday at 06:00 — collects snapshots only")
+        #expect(schedule.plainLanguageSummary(locale: Locale(identifier: "en_GB")) == "Every weekday at 6:00 — collects snapshots only")
     }
 
     @Test("Plain language summary for weekly schedules")
@@ -54,7 +55,7 @@ struct ScheduleExtensionsTests {
             enabled: true
         )
 
-        #expect(schedule.plainLanguageSummary == "Weekly at 07:30 — collects snapshots and builds a workbook")
+        #expect(schedule.plainLanguageSummary(locale: Locale(identifier: "en_GB")) == "Every Monday at 7:30 — collects snapshots and builds a workbook")
     }
 
     @Test("Plain language summary for jamf-cli-only mode")
@@ -72,7 +73,7 @@ struct ScheduleExtensionsTests {
             enabled: true
         )
 
-        #expect(schedule.plainLanguageSummary == "Daily at 09:15 — builds a workbook from cached data")
+        #expect(schedule.plainLanguageSummary(locale: Locale(identifier: "en_GB")) == "Daily at 9:15 — builds a workbook from cached data")
     }
 
     @Test("Plain language summary without time component")
@@ -90,7 +91,7 @@ struct ScheduleExtensionsTests {
             enabled: true
         )
 
-        #expect(schedule.plainLanguageSummary == "Manual — collects snapshots only")
+        #expect(schedule.plainLanguageSummary(locale: Locale(identifier: "en_GB")) == "Manual — collects snapshots only")
     }
 
     @Test("Plain language summary for multiple weekly runs")
@@ -108,7 +109,17 @@ struct ScheduleExtensionsTests {
             enabled: true
         )
 
-        #expect(schedule.plainLanguageSummary == "Multiple times per week at 08:00 — collects snapshots and builds a workbook")
+        #expect(schedule.plainLanguageSummary(locale: Locale(identifier: "en_GB")) == "5× weekly · Mon 08:00 — collects snapshots and builds a workbook")
+    }
+
+    @Test("A monthly cadence says the day once, and no suffix")
+    func plainLanguageSummaryMonthly() {
+        let schedule = Schedule(
+            name: "Test", profile: "test", schedule: "1st 06:00", cadence: "monthly",
+            mode: .backup, next: "—", last: "—", lastStatus: .ok, artifacts: [], enabled: true)
+
+        #expect(schedule.plainLanguageSummary(locale: Locale(identifier: "en_GB"))
+            == "Day 1 of each month at 6:00 — backs up Jamf Pro configuration objects")
     }
 
     @Test("Migration nudge for jamfCLIOnly with launchAgentLabel")

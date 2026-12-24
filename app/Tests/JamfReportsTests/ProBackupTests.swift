@@ -217,6 +217,40 @@ final class ProBackupTests: XCTestCase {
         XCTAssertEqual(folders.count, 4, "the history folder and the three grace runs: \(folders)")
     }
 
+    /// What `backup` exits with on shared storage: 7 while nobody has chosen whether Jamf Pro may
+    /// be kept there (at once for a new workspace, after the grace runs for one that was backed
+    /// up before), 0 during the grace runs and once the answer is no.
+    func test_backup_theExitCodeSaysWhetherAJamfProChoiceIsMissing() async throws {
+        func exitCode(_ ctx: Context, keepsNothing: Bool) async throws -> Int32 {
+            // No backups folder yet in a workspace that never made one.
+            let kept = (try? backupFolders(ctx).count) ?? 0
+            let run = try await backup(ctx, label: "scheduled-t")
+            XCTAssertEqual(try backupFolders(ctx).count, keepsNothing ? kept : kept + 1)
+            let watcher = CollectHonestyWatcher()
+            run.lines.forEach(watcher.observe)
+            return RunOutcome.backup(
+                code: run.exit, keptNothing: keepsNothing, incomplete: watcher.incomplete
+            ).exitCode(passthrough: run.exit)
+        }
+        let new = try makeContext(config: shared)
+        let first = try await exitCode(new, keepsNothing: true)
+        XCTAssertEqual(first, 7, "nothing was backed up here before")
+
+        let backedUp = try makeContext(config: shared)
+        try addHistory(backedUp, "20260101T010101")
+        for run in 1...BackupMaintenance.graceRunsBeforeAsking {
+            let code = try await exitCode(backedUp, keepsNothing: false)
+            XCTAssertEqual(code, 0, "grace run \(run)")
+        }
+        let after = try await exitCode(backedUp, keepsNothing: true)
+        XCTAssertEqual(after, 7, "the grace runs are used up")
+
+        let declined = try makeContext(
+            config: shared + "\nbackup:\n  pro_on_synced_storage: false\n")
+        let no = try await exitCode(declined, keepsNothing: true)
+        XCTAssertEqual(no, 0, "no is an answer")
+    }
+
     func test_backup_aManualBackupDuringGraceDoesNotUseItUp() async throws {
         let ctx = try makeContext(config: shared)
         try addHistory(ctx, "20260101T010101")

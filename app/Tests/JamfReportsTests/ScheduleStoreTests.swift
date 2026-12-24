@@ -225,6 +225,33 @@ final class ScheduleStoreTests: XCTestCase {
         XCTAssertEqual(try ScheduleStore(url: url).read(), [])
     }
 
+    /// A link to a file that is not there now (a volume not mounted) is a list nobody can read:
+    /// an empty one would unregister the background item, and a save would drop the link.
+    func testADanglingLinkIsUnreadNotEmptyAndStays() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        XCTAssertEqual(try ScheduleStore(url: url).read(), [], "no file is no schedules")
+        let target = dir.appendingPathComponent("elsewhere.json")
+        try FileManager.default.createSymbolicLink(at: url, withDestinationURL: target)
+        XCTAssertThrowsError(try ScheduleStore(url: url).read())
+        XCTAssertThrowsError(try ScheduleStore(url: url).remove(label: "none"))
+        XCTAssertEqual(
+            try FileManager.default.destinationOfSymbolicLink(atPath: url.path), target.path)
+    }
+
+    /// The copy names schedules and workspaces, so it is owner-only whatever the file it was made
+    /// from allowed.
+    func testTheCopyOfAnInvalidListIsOwnerOnly() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        try Data("not json".utf8).write(to: url)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o644], ofItemAtPath: url.path)
+        let copy = try XCTUnwrap(ScheduleStore(url: url).remove(label: "none"))
+        let attrs = try FileManager.default.attributesOfItem(atPath: copy.path)
+        XCTAssertEqual((attrs[.posixPermissions] as? NSNumber)?.int16Value, 0o600)
+    }
+
     private func brokenCopies(in dir: URL) throws -> [String] {
         try FileManager.default.contentsOfDirectory(atPath: dir.path)
             .filter { $0.hasPrefix("schedules.json.broken-") }
@@ -339,29 +366,25 @@ final class ScheduleStoreTests: XCTestCase {
         XCTAssertEqual(try brokenCopies(in: dir), [])
     }
 
-    /// Two copies in one second do not collide: the stamp has one-second resolution, so the
-    /// second takes a number instead of failing the save.
-    func testACopyNamedLikeAnEarlierOneTakesANumber() throws {
+    /// A copy's name is its own: two made in one second never share one, so a writer whose save
+    /// fails and who removes its copy cannot take the other's. The stamp alone has one-second
+    /// resolution, and a volume without an exclusive rename cannot tell a taken name from a free
+    /// one in one step.
+    func testEachCopyHasANameNoOtherWriterCanReach() throws {
         let dir = try tempDir()
         let url = dir.appendingPathComponent("schedules.json")
-        try Data("not json".utf8).write(to: url)
-        let now = Date()
-        for date in [now, now.addingTimeInterval(1)] {
-            let taken = "schedules.json.broken-\(ScheduledRunRecorder.timestamp(from: date))"
-            try Data("older copy".utf8).write(to: dir.appendingPathComponent(taken))
+        let bytes = Data("not json".utf8)
+        try bytes.write(to: url)
+        let copies = try (0..<20).map { _ in try AtomicInstall.copyAside(bytes, of: url) }
+        XCTAssertEqual(Set(copies.map(\.lastPathComponent)).count, 20)
+        for copy in copies {
+            XCTAssertNotNil(
+                copy.lastPathComponent.wholeMatch(
+                    of: /schedules\.json\.broken-[0-9T-]+-[0-9a-f]{8}/), copy.lastPathComponent)
         }
-
-        let copy = try XCTUnwrap(ScheduleStore(url: url).upsert(
-            try XCTUnwrap(ScheduleRecord(schedule: sample()))))
-
-        XCTAssertTrue(copy.lastPathComponent.hasSuffix("-2"), copy.lastPathComponent)
-        XCTAssertEqual(try Data(contentsOf: copy), Data("not json".utf8))
-        let copies = try brokenCopies(in: dir)
-        XCTAssertEqual(copies.count, 3)
-        for earlier in copies where earlier != copy.lastPathComponent {
-            XCTAssertEqual(try Data(contentsOf: dir.appendingPathComponent(earlier)),
-                           Data("older copy".utf8), "an earlier copy is untouched")
-        }
+        AtomicInstall.discardCopy(copies[0], of: url)
+        XCTAssertEqual(
+            Set(try brokenCopies(in: dir)), Set(copies.dropFirst().map(\.lastPathComponent)))
     }
 
     /// Two writers judged the same invalid file: the second saves after the first made its

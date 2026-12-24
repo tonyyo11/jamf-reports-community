@@ -259,6 +259,9 @@ final class CLIProductGuardTests: XCTestCase {
     /// `html.with_workbook` is on.
     func testGenerateOnAJamfSchoolWorkspaceWritesTheSchoolWorkbookOnly() async throws {
         // The default folder: --output under the temp directory is a refused sensitive path.
+        try TestFixtures.saveEmptyList(
+            "school-ibeacons", in: XCTUnwrap(ProfileService.workspaceURL(for: school))
+                .appendingPathComponent("jamf-cli-data"))
         let cmd = try Generate.parse(["--profile", school, "--template", "executive"])
         try await cmd.run()
         let reports = try XCTUnwrap(ProfileService.workspaceURL(for: school))

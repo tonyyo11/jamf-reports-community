@@ -52,6 +52,9 @@ final class AccentColourTests: XCTestCase {
 
     /// `xl/styles.xml` of the workbook each engine entry writes: generate and school-generate.
     private func stylesParts(_ config: ReportConfig, in scratch: URL) async throws -> [String] {
+        // A run with nothing collected is refused, so one list is there to write; School tabs
+        // read their own.
+        try SchoolRows.write([], kind: "school-ibeacons", into: scratch)
         let pro = scratch.appendingPathComponent("pro-\(UUID().uuidString).xlsx")
         try await ReportEngine(config: config, dataDir: scratch)
             .generate(outputURL: pro, template: ComplianceTemplate(),

@@ -272,6 +272,18 @@ struct Schedule: Identifiable, Sendable {
     var retiredCSVAssisted = false
 
     var isMulti: Bool { multiTarget != nil }
+    /// Whether this Mac runs it for `profile`: its own, or an all-profiles or listed one that does
+    /// not exclude it. False for one scoped by a group filter, whose members are not known here.
+    func runs(for profile: String) -> Bool {
+        guard enabled, launchAgentLabel != nil else { return false }
+        guard let scope = multiTarget?.scope else { return self.profile == profile }
+        if excludedProfiles?.contains(profile) == true { return false }
+        switch scope {
+        case .all: return true
+        case .list(let names): return names.contains(profile)
+        case .filter: return false
+        }
+    }
     var profileDisplayLabel: String { multiTarget?.displayLabel ?? profile }
 }
 
@@ -397,7 +409,7 @@ struct BackupRecord: Identifiable, Sendable, Hashable {
     /// A Jamf School workspace's backup: Jamf Protect alone, as there is no Jamf Pro part.
     var noJamfPro = false
 
-    var createdLabel: String { FileDisplay.date(created) }
+    var createdLabel: String { FileDisplay.shortDate(created) }
     var sizeLabel: String { FileDisplay.size(sizeBytes) }
 
     /// A backup with no files: an interrupted run, or one whose contents were cleared.
@@ -791,7 +803,9 @@ struct DeviceInventorySnapshot: Sendable {
     var patchTitles: [PatchTitleSummary]
     var sourceFiles: [String]
     var warnings: [String]
-    var generatedAt: String
+    /// The `warnings` about something passed over while its kind still read; the rest may be a
+    /// read that failed (`ManagementCard.unreadableInventory`).
+    var advisories: Set<String> = []
     var generatedDate: Date?
     /// The date of the `computers` snapshot the rows came from, which the safety net judges the
     /// inventory's day by; `generatedDate` is the newest of every source and may be another's.
@@ -815,7 +829,7 @@ struct DeviceInventorySnapshot: Sendable {
 
     static let empty = DeviceInventorySnapshot(
         devices: [], patchTitles: [], sourceFiles: [], warnings: [],
-        generatedAt: "", generatedDate: nil, isDemo: false
+        generatedDate: nil, isDemo: false
     )
 
     /// Why the newest computers snapshot could not be read (a `null` file, one cut off, over the
@@ -1542,8 +1556,9 @@ struct TrendSeries: Identifiable, Sendable {
             if case .compliance = self, let b = benchmarkLabel, !b.isEmpty {
                 return ConfigSchema.displayText(b)
             }
+            // An EDR agent the list lacks is numbered after it.
             let agents = MetricLabelInputs.agentLabels(
-                edrAgentName: edrAgentName, agentNames: agentNames)
+                agentNames: agentNames + [edrAgentName].compactMap { $0 })
             if case .edrAgent = self, let e = edrAgentName, !e.isEmpty {
                 return L("\(agents[e] ?? ConfigSchema.displayText(e)) coverage")
             }
@@ -1782,6 +1797,20 @@ enum ActiveDefinition: String, Sendable {
 
 // MARK: - Trend range
 
+/// The agent and baseline names config.yaml lists, in its order: what every screen numbers
+/// look-alike names from.
+struct ConfiguredNames: Sendable, Equatable {
+    var agents: [String] = []
+    var baselines: [String] = []
+}
+
+extension ConfiguredNames {
+    init(config: ReportConfig?) {
+        agents = (config?.securityAgents ?? []).map(\.name)
+        baselines = (config?.compliance?.resolvedBaselines ?? []).map(\.name)
+    }
+}
+
 /// What a metric's name depends on besides the metric (`TrendSeries.Metric.displayLabel(_:)`).
 struct MetricLabelInputs: Equatable, Sendable {
     var benchmarkLabel: String?
@@ -1790,20 +1819,20 @@ struct MetricLabelInputs: Equatable, Sendable {
     var staleDays: Int?
     var agentNames: [String] = []
 
-    /// One label per agent name, the EDR agent numbered first and the others in config order, so
-    /// two long names that read alike once cut stay apart and every place that lists agents
-    /// (the metric labels, the EDR picker) numbers the same agent the same way. A name that is
-    /// another spelling of an agent already listed (a space around it, another case) is that
-    /// agent, as `WorkspaceStore.agentMetrics` counts it: it takes the agent's label and no
-    /// number of its own, whichever list a caller hands over.
-    static func agentLabels(edrAgentName: String?, agentNames: [String]) -> [String: String] {
-        let names = [edrAgentName].compactMap { $0 } + agentNames
-        let agents = distinctAgents(names)
+    /// One label per agent name, numbered in the order of `agentNames` (config.yaml's), so two
+    /// long names that read alike once cut stay apart and every screen gives an agent the same
+    /// number. A name is numbered trimmed, and another spelling of an agent listed before it (a
+    /// space around it, another case) is that agent, as `WorkspaceStore.agentMetrics` counts it:
+    /// it takes the agent's label and no number of its own. Both the spelling in the list and
+    /// its trimmed form are keys, since some callers hold one and some the other.
+    static func agentLabels(agentNames: [String]) -> [String: String] {
+        let agents = distinctAgents(agentNames).map(SecurityScoreInputs.agentKey)
         let numbered = ConfigSchema.distinctDisplayTexts(agents)
         let firstOfKey = Dictionary(
             agents.map { (agentIdentity($0), $0) }, uniquingKeysWith: { first, _ in first })
+        let spellings = agentNames + agentNames.map(SecurityScoreInputs.agentKey)
         return Dictionary(
-            names.compactMap { name in
+            spellings.compactMap { name in
                 firstOfKey[agentIdentity(name)].flatMap { numbered[$0] }.map { (name, $0) }
             }, uniquingKeysWith: { first, _ in first })
     }

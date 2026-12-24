@@ -186,12 +186,6 @@ struct HtmlReport: Sendable {
                 sections: sections ?? FullInstanceTemplate().htmlSections
             )
         }
-        let fm = FileManager.default
-        try fm.createDirectory(
-            at: outputURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-
         // T-13 integrity envelope: the rendered HTML carries
         // HTMLReportSHA256Placeholder in two sites (meta tag + footer).
         // Compute SHA-256 over the placeholder-version bytes, then substitute
@@ -204,7 +198,11 @@ struct HtmlReport: Sendable {
         let finalHTML = html.replacingOccurrences(
             of: HTMLReportSHA256Placeholder, with: digestHex
         )
-        try finalHTML.write(to: outputURL, atomically: true, encoding: .utf8)
+        try ReportWriteFailure.naming(outputURL) {
+            try FileManager.default.createDirectory(
+                at: outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try finalHTML.write(to: outputURL, atomically: true, encoding: .utf8)
+        }
         return Written(digest: digestHex, unreadSources: unreadSources)
     }
 
@@ -942,8 +940,11 @@ struct HtmlReport: Sendable {
             guard let data = loadJSONData(kind: kind) else { continue }
             let object = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
             if let result = object as? [[String: Any]] {
+                AttentionLog.noteReadable([kind])
                 if !result.isEmpty { return result }
-            } else if !(object is NSNull) {
+            } else if object is NSNull {
+                AttentionLog.noteReadable([kind])
+            } else {
                 BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
             }
         }
@@ -981,6 +982,7 @@ struct HtmlReport: Sendable {
               let items = try? JSONDecoder().decode(
                   [SecurityReportItem].self, from: data.nullAsEmptyList)
         else { return (nil, P0Gaps()) }
+        AttentionLog.noteReadable(["security"])
         let policy = config.resolvedSecurityPolicy
         let hardware = HardwareEncryption.index(dataDir: dataDir, for: policy)
         return (

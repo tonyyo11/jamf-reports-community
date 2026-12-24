@@ -13,9 +13,14 @@ struct EnvironmentCardState: Equatable, Sendable {
         let level: PlatformScopeLevel?
         let newestSnapshot: Date?
         let pinNeedsConfirming: Bool
+        /// The one login the workspace runs on, as in a Protect-only workspace.
+        var isOnlyLogin = false
 
-        /// The MDM slot is the workspace itself; only the others can be disconnected.
-        var canRemove: Bool { profile != nil && slot != .jamfPro && slot != .jamfSchool }
+        /// The MDM slot is the workspace itself; only the others can be disconnected, and not the
+        /// only login (`ProfilesConfigWriter.refusal`).
+        var canRemove: Bool {
+            profile != nil && slot != .jamfPro && slot != .jamfSchool && !isOnlyLogin
+        }
         var id: String { slot.rawValue }
     }
 
@@ -61,7 +66,9 @@ struct EnvironmentCardState: Equatable, Sendable {
                 slot: slot, product: product, profile: profile,
                 authMethod: resolved?.authMethod, level: level,
                 newestSnapshot: profile == nil ? nil : newest(slot),
-                pinNeedsConfirming: pin.map(drifted) ?? false)
+                pinNeedsConfirming: pin.map(drifted) ?? false,
+                isOnlyLogin: slot == .protect
+                    && environment.runsOnProtectAlone(workspace: workspace))
         }
         var rows: [Row] = []
         if environment.isSchool {

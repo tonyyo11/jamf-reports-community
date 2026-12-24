@@ -231,7 +231,7 @@ final class OlderFileRefusalTests: XCTestCase {
         try write("ea-results", wednesday, "[]")
         let wed = try XCTUnwrap(CloudStorage.snapshotTimestamp(
             of: file("ea-results", wednesday)))
-        XCTAssertNil(PeriodEAReader.load(dataDir: data, on: wed.addingTimeInterval(-3600)))
+        XCTAssertNil(PeriodEAReader.load(dataDir: data, on: wed.addingTimeInterval(-86_400)))
         XCTAssertEqual(BoundedFile.allSizeRefusals, [], "Tuesday is the period's day, not the newest")
         XCTAssertTrue(skippedDayIsNamed("ea-results", tuesday))
         try oversized("ea-results", "20261126T080000")

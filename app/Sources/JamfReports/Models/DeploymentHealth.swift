@@ -273,21 +273,30 @@ extension DeploymentHealth {
             return .notSetUp
         }
         let kindDir = dataDir.appendingPathComponent(source.kind, isDirectory: true)
-        if FileManager.isUnreadableSnapshotFolder(kindDir) {
+        if ServerHealth.newestIsPlanted(dataDir: dataDir, kind: source.kind) {
             return .unreadable
         }
         guard let url = FileManager.newestJSONFile(in: kindDir) else {
+            AttentionLog.noteNone([source.kind], in: dataDir)
             return failed ? .failed(cause?.label ?? L("unknown cause")) : .notCollected
         }
-        guard let data = BoundedFile.readSnapshotLogged(url),
-              let object = try? JSONSerialization.jsonObject(with: data),
-              let list = object as? [Any] else { return .unreadable }
+        guard let data = BoundedFile.readNewestSnapshotLogged(
+            url, kind: [source.kind], inside: dataDir)
+        else { return .unreadable }
+        func unread() -> SourceState {
+            BoundedFile.noteOtherRefusal(
+                kind: source.kind, reason: BoundedFile.unexpectedShapeReason)
+            return .unreadable
+        }
+        guard let object = try? JSONSerialization.jsonObject(with: data),
+              let list = object as? [Any] else { return unread() }
         var rows: [Row] = []
         var leftOut = 0
         for item in list {
-            guard let dict = item as? [String: Any] else { return .unreadable }
+            guard let dict = item as? [String: Any] else { return unread() }
             if let row = row(source, dict) { rows.append(row) } else { leftOut += 1 }
         }
+        AttentionLog.noteReadable([source.kind])
         let stamp = FileManager.snapshotDate(of: url, now: now)
         if source == .patchPolicy {
             let lookup = titleLookup(titles, policiesStamp: stamp)
@@ -397,19 +406,26 @@ extension DeploymentHealth {
         let kind = ReportEngine.patchTitleConfigurationsKind
         let failed = store.failures(report: kind) != nil
         let kindDir = dataDir.appendingPathComponent(kind, isDirectory: true)
-        if FileManager.isUnreadableSnapshotFolder(kindDir) {
+        if ServerHealth.newestIsPlanted(dataDir: dataDir, kind: kind) {
             return .unreadable
         }
         guard let url = FileManager.newestJSONFile(in: kindDir) else {
+            AttentionLog.noteNone([kind], in: dataDir)
             return failed ? .unreadable : .notCollected
         }
         guard let stamp = FileManager.snapshotDate(of: url, now: now),
-              let data = BoundedFile.readSnapshotLogged(url),
-              let list = (try? JSONSerialization.jsonObject(with: data)) as? [Any]
+              let data = BoundedFile.readNewestSnapshotLogged(
+                  url, kind: [kind], inside: dataDir)
         else { return .unreadable }
+        let object = try? JSONSerialization.jsonObject(with: data)
+        guard let list = object as? [[String: Any]] else {
+            BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.unexpectedShapeReason)
+            return .unreadable
+        }
+        AttentionLog.noteReadable([kind])
         var byId: [String: PatchTitle?] = [:]
         var all: [PatchTitle] = []
-        for case let row as [String: Any] in list {
+        for row in list {
             let title = PatchTitle(
                 name: row["softwareTitleName"] as? String,
                 sourceEnabled: flag(row["patchSourceEnabled"]),
@@ -490,7 +506,10 @@ extension DeploymentHealth {
     /// The enabled policies whose target has no package, in the card's order.
     static func cannotPatch(_ rows: [Row]) -> [Row] {
         rows.filter { $0.targetPackage == .noPackage }
-            .sorted { ($0.name ?? "", $0.id) < ($1.name ?? "", $1.id) }
+            .sorted { lhs, rhs in
+                let names = (lhs.name ?? "").localizedStandardCompare(rhs.name ?? "")
+                return names != .orderedSame ? names == .orderedAscending : lhs.id < rhs.id
+            }
     }
 
     /// The tab's "Target package" cell: English, as the workbook is.

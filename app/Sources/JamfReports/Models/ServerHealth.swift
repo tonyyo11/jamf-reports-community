@@ -434,6 +434,7 @@ struct ServerHealth: Sendable, Equatable {
         // A planted file reads as no snapshot, after a recorded refusal and "not configured".
         let planted = newestIsPlanted(dataDir: dataDir, kind: kind)
         let newest = planted ? nil : FileManager.newestJSONFile(in: kindDir)
+        if newest == nil, !planted { AttentionLog.noteNone([kind], in: dataDir) }
         // A stamp planted far ahead dates nothing; an unstamped file takes its mtime. A zone-skewed
         // stamp is capped at now, as Protect does.
         let asOf = newest.flatMap { FileManager.snapshotDate(of: $0, now: now) }.map { min($0, now) }
@@ -441,13 +442,20 @@ struct ServerHealth: Sendable, Equatable {
         if let url = newest {
             // No trusted date, so no way to say how old the value is: not read as current.
             guard asOf != nil else { return (.unreadable, nil) }
-            guard let data = BoundedFile.readSnapshotLogged(url),
-                  let object = try? JSONSerialization.jsonObject(
+            guard let data = BoundedFile.readNewestSnapshotLogged(
+                url, kind: [kind], inside: dataDir)
+            else { return (.unreadable, asOf) }
+            guard let object = try? JSONSerialization.jsonObject(
                       with: data, options: [.fragmentsAllowed]),
                   let state = decode(object, staleDate(
                       failed: failed, asOf: asOf, store: store, kind: kind, now: now,
                       maxAgeHours: maxAgeHours))
-            else { return (.unreadable, asOf) }
+            else {
+                BoundedFile.noteOtherRefusal(
+                    kind: kind, reason: BoundedFile.unexpectedShapeReason)
+                return (.unreadable, asOf)
+            }
+            AttentionLog.noteReadable([kind])
             return (state, asOf)
         }
         guard failed else { return (planted ? .unreadable : .notCollected, nil) }
@@ -483,12 +491,19 @@ extension ServerHealth {
 
     /// A kind folder that is a link, a plain file, a folder that cannot be listed or leaves
     /// `dataDir`, or a link or non-regular file at the newest stamp: the picker would drop it and
-    /// the kind would read as never collected.
+    /// the kind would read as never collected. A true answer is recorded, as a refused read is,
+    /// so a report opens the kind's Needs attention item.
     static func newestIsPlanted(dataDir: URL, kind: String) -> Bool {
-        guard let dir = try? WorkspacePaths.confinedFolder([kind], under: dataDir) else {
-            return true
+        let dir = try? WorkspacePaths.confinedFolder([kind], under: dataDir)
+        if let dir, !FileManager.isUnreadableSnapshotFolder(dir) { return false }
+        let entry = dir.flatMap {
+            FileManager.plantedNewestSnapshot(in: $0, fileExtension: "json")
         }
-        return FileManager.isUnreadableSnapshotFolder(dir)
+        BoundedFile.noteOtherRefusal(
+            kind: kind,
+            reason: entry == nil ? BoundedFile.folderNotUsedReason
+                : BoundedFile.Failure.notRegular.refusalReason)
+        return true
     }
 
     /// `newestIsPlanted` for a reader that picks across layouts (the kind's own folder and flat

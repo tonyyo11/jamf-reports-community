@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import XCTest
 @testable import JamfReports
 
@@ -24,7 +26,7 @@ final class NameNumberingTests: XCTestCase {
         ]
         let old = factors.map { $0.label() }
         XCTAssertEqual(old[0], old[1], "the old label cannot tell the two agents apart")
-        let targets = SecurityScoreFactor.targetLabels(factors)
+        let targets = SecurityScoreFactor.targetLabels(factors, configured: ConfiguredNames())
         let labels = factors.map { $0.label(targetLabels: targets) }
         XCTAssertEqual(labels[0], "\(cut) connected")
         XCTAssertEqual(labels[1], "\(cut) (2) connected")
@@ -45,8 +47,7 @@ final class NameNumberingTests: XCTestCase {
         let cards = OverviewLiveDataLoader.agents(
             [agent(first), agent(second)], overFleet: 10, edrAgentName: second,
             agentNames: [first, second])
-        let picker = MetricLabelInputs.agentLabels(
-            edrAgentName: second, agentNames: [first, second])
+        let picker = MetricLabelInputs.agentLabels(agentNames: [first, second])
         XCTAssertEqual(cards.map(\.displayName), [picker[first], picker[second]].compactMap { $0 })
         XCTAssertNotEqual(cards[0].displayName, cards[1].displayName)
         XCTAssertEqual(agent(first).displayName, cut, "an agent no list numbered is shown cut")
@@ -66,11 +67,10 @@ final class NameNumberingTests: XCTestCase {
     /// picker, which lists every entry config.yaml has, numbers from the same list: another
     /// spelling of an agent takes that agent's label and no number of its own.
     func testAnotherSpellingOfAnAgentTakesNoNumberInThePicker() {
-        let trends = MetricLabelInputs.agentLabels(edrAgentName: first, agentNames: [second])
+        let trends = MetricLabelInputs.agentLabels(agentNames: [first, second])
         XCTAssertEqual(trends[second], "\(cut) (2)")
         for spelling in ["\(first) ", " \(first)", first.lowercased()] {
-            let picker = MetricLabelInputs.agentLabels(
-                edrAgentName: first, agentNames: [first, spelling, second])
+            let picker = MetricLabelInputs.agentLabels(agentNames: [first, spelling, second])
             XCTAssertEqual(picker[first], trends[first], spelling)
             XCTAssertEqual(picker[spelling], trends[first], "the same agent: \(spelling)")
             XCTAssertEqual(picker[second], trends[second], "\(spelling) took a number")
@@ -94,10 +94,112 @@ final class NameNumberingTests: XCTestCase {
             parts: [SecurityScore.Part(
                 factor: one, measure: SecurityScoreMeasure(passing: 1, evaluated: 2), share: 50)],
             missing: [two])
-        XCTAssertEqual(score.targetLabels[first], cut)
-        XCTAssertEqual(score.targetLabels[second], "\(cut) (2)")
-        XCTAssertEqual(SecurityScoreFactor.targetLabels([two])[second], cut,
+        let labels = score.targetLabels(configured: ConfiguredNames())
+        XCTAssertEqual(labels[first], cut)
+        XCTAssertEqual(labels[second], "\(cut) (2)")
+        let alone = SecurityScoreFactor.targetLabels([two], configured: ConfiguredNames())
+        XCTAssertEqual(alone[second], cut,
                        "set up: numbered alone, the missing one would read as the first")
+    }
+
+    /// A factor list in another order than config.yaml's, or holding one look-alike alone, still
+    /// reads each agent and baseline as the pickers do.
+    func testTheScoreRowsNumberNamesFromTheConfiguredListsNotTheirOwn() {
+        let configured = ConfiguredNames(agents: [first, second], baselines: [first, second])
+        let picker = MetricLabelInputs.agentLabels(agentNames: [first, second])
+        let reversed = [second, first].map { SecurityScoreFactor(.agent, weight: 10, target: $0) }
+        XCTAssertEqual(
+            SecurityScoreFactor.targetLabels(reversed, configured: configured)
+                .filter { picker[$0.key] != nil },
+            picker)
+        for kind in [SecurityScoreFactor.Kind.agent, .mscp] {
+            let alone = SecurityScoreFactor.targetLabels(
+                [SecurityScoreFactor(kind, weight: 10, target: second)], configured: configured)
+            XCTAssertEqual(alone[second], "\(cut) (2)", "\(kind)")
+        }
+    }
+
+    /// A factor holds a name trimmed and config.yaml keeps its spaces: one baseline, not two.
+    func testASpacedBaselineIsNotNumberedAgainstItself() {
+        let spaced = ConfiguredNames(baselines: ["\(first) "])
+        let factor = SecurityScoreFactor(.mscp, weight: 10, target: first)
+        XCTAssertEqual(
+            SecurityScoreFactor.targetLabels([factor], configured: spaced)[first], cut)
+    }
+
+    /// `agentMetrics` trims a name and `config.yaml` keeps its spaces; both number it alike.
+    func testASpacedNameIsNumberedAsItsTrimmedSelf() {
+        let labels = MetricLabelInputs.agentLabels(agentNames: [" \(first)", second])
+        XCTAssertEqual(labels[" \(first)"], cut)
+        XCTAssertEqual(labels[first], cut)
+        XCTAssertEqual(labels[second], "\(cut) (2)")
+    }
+
+    func testTheTrendBasisNoteNumbersAnAgentFromTheConfiguredList() {
+        let configured = ConfiguredNames(agents: [first, second])
+        XCTAssertEqual(
+            SecurityScoreFactor.labels(inBasis: "agent:\(second)=5", configured: configured),
+            ["\(cut) (2) connected"])
+        XCTAssertEqual(
+            SecurityScoreFactor.labels(
+                inBasis: "crowdstrike=5", edrAgentName: second, configured: configured),
+            ["\(cut) (2) connected"], "an earlier build's basis names the EDR agent alone")
+    }
+
+    func testTheDoctorNumbersTwoLookAlikeAgentsAndBaselines() throws {
+        let config = try ConfigLoader.loadFromString("""
+            security_agents:
+              - name: "\(first)"
+                column: ""
+                connected_value: "x"
+              - name: "\(second)"
+                column: ""
+                connected_value: "x"
+            compliance:
+              enabled: true
+              baselines:
+                - name: "\(first)"
+                  failures_count_column: "c"
+                - name: "\(second)"
+                  failures_count_column: "d"
+            """)
+        let rows = ConfigDoctorService.evaluate(
+            config: config, parseError: nil, eaCoverageNames: ["c"], eaDefinitionNames: [])
+        let titles = rows.filter { $0.id.hasPrefix("security_agent.") }.map(\.title)
+        XCTAssertEqual(titles, ["Agent: \(cut)", "Agent: \(cut) (2)"])
+        XCTAssertEqual(
+            rows.filter { $0.id.hasPrefix("compliance.baseline.") }.map(\.title),
+            ["Baseline: \(cut)", "Baseline: \(cut) (2)"])
+    }
+
+    /// The posture screen numbers from what its snapshot was loaded with.
+    func testThePostureSnapshotCarriesTheConfiguredNames() throws {
+        let profile = "namenumbering"
+        let fixture = try FleetScopeWorkspace(profile: profile, test: self)
+        try """
+            security_agents:
+              - name: "\(first)"
+                column: "a"
+                connected_value: "x"
+              - name: "\(second)"
+                column: "b"
+                connected_value: "x"
+            compliance:
+              enabled: true
+              baselines:
+                - name: "\(first)"
+                  failures_count_column: "c"
+                - name: "\(second)"
+                  failures_count_column: "d"
+            """.write(to: fixture.workspace.appendingPathComponent("config.yaml"),
+                      atomically: true, encoding: .utf8)
+        try fixture.install()
+        let snapshot = SecurityPostureService.load(profile: profile)
+        XCTAssertEqual(snapshot.configured.agents, [first, second])
+        XCTAssertEqual(snapshot.configured.baselines, [first, second])
+        let trends = TrendStore.computeBandPoints(profile: profile, summaries: [])
+        XCTAssertEqual(trends.names, [], "set up: neither baseline has history")
+        XCTAssertEqual(trends.configured, [first, second])
     }
 
     func testComplianceBaselinesAreNumbered() {
@@ -190,5 +292,202 @@ final class FactorLabelCallScanTests: XCTestCase {
             }
         }
         XCTAssertGreaterThanOrEqual(calls, 4, "the scan found too few calls to be reading them")
+    }
+}
+
+/// The screens that draw these names, read through the accessibility tree: what a user reads,
+/// not what a helper returns.
+@MainActor
+final class NameNumberingScreenTests: XCTestCase {
+    private let first = String(repeating: "A", count: 80) + "-one"
+    private let second = String(repeating: "A", count: 80) + "-two"
+    private var cut: String { ConfigSchema.displayText(first) }
+    /// Not the agents' names: a name both lists hold takes the agent's number.
+    private let baselines = ["-one", "-two"].map { String(repeating: "B", count: 80) + $0 }
+    private var baselineCut: String { ConfigSchema.displayText(baselines[0]) }
+
+    /// config.yaml lists both look-alikes; the first is the EDR agent.
+    private func makeStore() -> WorkspaceStore {
+        let store = WorkspaceStore(demoMode: false)
+        store.configState.securityAgents = [first, second].map {
+            ConfigSecurityAgent(name: $0, column: "c", connectedValue: "x")
+        }
+        return store
+    }
+
+    private func agentFactor(_ name: String) -> SecurityScoreFactor {
+        SecurityScoreFactor(.agent, weight: 10, target: name)
+    }
+
+    func testTheOverviewCardsNumberAgentsFromTheConfiguredList() {
+        let cards = OverviewView.agentCards(
+            [first, second].map {
+                SecurityAgent(name: $0, installed: 5, pct: 50, column: "c", trend: nil)
+            },
+            overFleet: 10, edrSeries: [], workspace: makeStore())
+        XCTAssertEqual(cards.map(\.displayName), [cut, "\(cut) (2)"],
+                       "the EDR agent has no card metric, so a list without it loses the (2)")
+    }
+
+    /// An unsaved edit in Config can leave the list short of an agent a card still shows.
+    func testACardTheListLacksIsStillToldApart() {
+        let cards = OverviewLiveDataLoader.agents(
+            [first, second].map {
+                SecurityAgent(name: $0, installed: 5, pct: 50, column: "c", trend: nil)
+            },
+            overFleet: 10, agentNames: [second])
+        XCTAssertNotEqual(cards[0].displayName, cards[1].displayName)
+    }
+
+    /// The caption under the cards names the agent whose column to check, not its look-alike.
+    func testTheUncollectedCaptionNumbersTheAgentItMeans() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JRC-Numbering-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let workspace = root.appendingPathComponent("acme", isDirectory: true)
+        let eaDir = workspace.appendingPathComponent("jamf-cli-data/ea-results", isDirectory: true)
+        try FileManager.default.createDirectory(at: eaDir, withIntermediateDirectories: true)
+        try Data("""
+            security_agents:
+              - name: "\(first)"
+                column: "Collected"
+                connected_value: "connected"
+              - name: "\(second)"
+                column: "Mistyped"
+                connected_value: "connected"
+            """.utf8).write(to: workspace.appendingPathComponent("config.yaml"))
+        try JSONSerialization.data(withJSONObject: [
+            ["device": "mac-1", "ea_name": "Collected", "value": "connected"]])
+            .write(to: eaDir.appendingPathComponent("ea-results_20261004T100000.json"))
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        let live = try await OverviewLiveDataLoader.load(
+            profile: "acme", sections: [.securityAgents])
+        XCTAssertEqual(live.agentsWithoutValues, ["\(cut) (2)"])
+    }
+
+    /// The Trends caption under a changed score definition, from the store and the view's inputs.
+    func testTheTrendsCaptionNumbersAgentsAndBaselines() throws {
+        func day(_ date: String, _ basis: String) -> DailySummary {
+            DailySummary(
+                date: date, totalDevices: 10, fileVaultPct: nil, compliancePct: nil,
+                staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+                source: "jamf-cli", securityScore: 50, securityScoreBasis: basis)
+        }
+        let store = TrendStore()
+        store.apply(
+            TrendStore.TrendSnapshot(
+                summaries: [
+                    day("2026-10-01", "agent:\(first)=5"),
+                    day("2026-10-02", "agent:\(second)=5,mscp:\(baselines[1])=5"),
+                ],
+                latestSnapshotDate: nil, hasEverFetchedLive: true, bandSeries: [:],
+                baselineNames: [], configuredBaselineNames: baselines),
+            profile: "p", range: .all, generation: store.beginLoading())
+        let hero = TrendsHeroModel.make(
+            store: store, metric: .securityScore, range: .all, story: .guided,
+            labels: MetricLabelInputs(
+                benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 30,
+                agentNames: [first, second]),
+            alertLevels: [], demoProfile: nil, demoScope: .whole, percentFormat: .standard)
+        let caption = try XCTUnwrap(hero.definitionCaption)
+        XCTAssertTrue(caption.contains("\(cut) (2) connected"), caption)
+        XCTAssertTrue(caption.contains("mSCP: \(baselineCut) (2)"), caption)
+    }
+
+    /// Only the second look-alike is listed: its row and the picker keep their config.yaml number.
+    func testTheScoreCardNumbersItsRowAndPickerFromTheConfiguredList() async throws {
+        let store = makeStore()
+        store.securityPolicy.scoreFactors = [
+            agentFactor(second), SecurityScoreFactor(.mscp, weight: 10, target: baselines[1]),
+        ]
+        store.securityPolicy.edrAgent = second
+        let row = "\(cut) (2) connected"
+        let text = try await screenText(
+            ScoreFactorsCard(pinned: ScoreFactorsSnapshot(baselines: baselines))
+                .environment(store),
+            showing: row)
+        XCTAssertTrue(text.contains(row), "row: \(text)")
+        // The row's remove button names its own row; the closed Add menu lists the other baseline.
+        XCTAssertTrue(text.contains("Remove mSCP: \(baselineCut) (2)"), "baseline row: \(text)")
+        XCTAssertTrue(text.contains("\(cut) (2)"), "picker: \(text)")
+    }
+
+    /// Wiring the hosted tree cannot see: the Add menu's items exist only while it is open, and
+    /// the other screens need a workspace of history to draw their names.
+    func testTheWiringTheTreeCannotReadIsInPlace() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views")
+        for (file, wiring) in [
+            ("ConfigScoreFactorsCard.swift", "rows(factors, targets: targets)"),
+            ("ConfigScoreFactorsCard.swift", "options: options, targets: targets,"),
+            ("ConfigScoreFactorsCard.swift", "option.label(targetLabels: targets)"),
+            ("OverviewView+Layout.swift", "return Self.agentCards("),
+            ("TrendsSupport.swift", "agentNames: agentNames"),
+            ("TrendsView.swift", "configuredBaselineNames: trendStore.configuredBaselineNames"),
+        ] {
+            let text = try String(
+                contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
+            XCTAssertTrue(text.contains(wiring), "\(file): \(wiring)")
+        }
+    }
+
+    func testThePostureScoreRowsAndMissingLineNumberFromTheConfiguredList() async throws {
+        let demo = DemoData.securityPostureSnapshot
+        for scored in [true, false] {
+            var snapshot = demo
+            snapshot.scoreFactors = [SecurityScoreFactor(.sip, weight: 10), agentFactor(second)]
+            var measures = demo.scoreMeasures
+            measures[agentFactor(second).key] =
+                scored ? SecurityScoreMeasure(passing: 1, evaluated: 1) : nil
+            snapshot.scoreMeasures = measures
+            snapshot.configured = ConfiguredNames(agents: [first, second])
+            let wanted = "\(cut) (2) connected"
+            let text = try await screenText(
+                SecurityPostureView(pinned: snapshot).environment(WorkspaceStore(demoMode: false)),
+                showing: wanted)
+            XCTAssertTrue(text.contains { $0.contains(wanted) }, "scored=\(scored): \(text)")
+        }
+    }
+
+    /// The hosted view's accessibility labels, values and titles, once `expected` shows.
+    private func screenText(_ view: some View, showing expected: String) async throws -> [String] {
+        func setEnhanced(_ on: Bool) {
+            // Through the selector: the method is deprecated, and nothing else builds the tree.
+            NSApplication.shared.perform(
+                NSSelectorFromString("accessibilitySetValue:forAttribute:"),
+                with: NSNumber(value: on), with: "AXEnhancedUserInterface")
+        }
+        setEnhanced(true)
+        defer { setEnhanced(false) }
+        let width = PageScaffold<EmptyView>.minSupportedWidth
+        let host = NSHostingView(rootView: view)
+        host.frame = NSRect(x: 0, y: 0, width: width, height: 3000)
+        let window = NSWindow(
+            contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        var found: [String] = []
+        for _ in 0..<50 {
+            host.layoutSubtreeIfNeeded()
+            found = Self.accessibilityText(host)
+            if found.contains(where: { $0.contains(expected) }) { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        return found
+    }
+
+    private static func accessibilityText(_ node: NSObject) -> [String] {
+        func read(_ name: String) -> Any? {
+            let selector = NSSelectorFromString(name)
+            guard node.responds(to: selector) else { return nil }
+            return node.perform(selector)?.takeUnretainedValue()
+        }
+        let own = ["accessibilityLabel", "accessibilityValue", "accessibilityTitle"]
+            .compactMap { read($0) as? String }
+        let children = (read("accessibilityChildren") as? [Any]) ?? []
+        return own + children.compactMap { $0 as? NSObject }.flatMap(accessibilityText)
     }
 }

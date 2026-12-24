@@ -142,7 +142,7 @@ struct RunManifest: Codable, Equatable, Sendable {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
             as? String ?? "dev"
         return RunManifest(
-            generatedAt: ISO8601Time.string(now), generator: "JamfReports \(version)",
+            generatedAt: ISO8601Time.string(now), generator: "\(ProductName.token) \(version)",
             artifacts: entries)
     }
 

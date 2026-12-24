@@ -719,7 +719,7 @@ struct DDMBlueprintView: View {
             let lp = lhs.pending ?? 0
             let rp = rhs.pending ?? 0
             if lp != rp { return lp > rp }
-            return lhs.name.lowercased() < rhs.name.lowercased()
+            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
         }
     }
 
@@ -730,7 +730,7 @@ struct DDMBlueprintView: View {
             if lhs.unsuccessful != rhs.unsuccessful {
                 return lhs.unsuccessful > rhs.unsuccessful
             }
-            return lhs.source.lowercased() < rhs.source.lowercased()
+            return lhs.source.localizedStandardCompare(rhs.source) == .orderedAscending
         }
     }
 

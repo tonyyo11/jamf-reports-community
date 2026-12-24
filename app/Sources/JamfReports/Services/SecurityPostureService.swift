@@ -50,6 +50,8 @@ struct SecurityPostureService: Sendable {
         /// measured (`SecurityScoreInputs.measures`); empty leaves the score with no data.
         var scoreFactors: [SecurityScoreFactor] = []
         var scoreMeasures: [String: SecurityScoreMeasure] = [:]
+        /// The names config.yaml lists, which number the factors' look-alike names.
+        var configured = ConfiguredNames()
         /// `thresholds.stale_device_days` and the basis the factor counted under (`stale_basis`,
         /// or the check-in alone without a `computers` snapshot), for the check-in factor's label.
         var staleDays: Int?
@@ -147,6 +149,7 @@ struct SecurityPostureService: Sendable {
             let factors = config?.resolvedScoreFactors
                 ?? policy.resolvedScoreFactors(agents: [], baselines: [])
             snapshot.scoreFactors = factors
+            snapshot.configured = ConfiguredNames(config: config)
             snapshot.exposure = SOFAScoreFeed.load(dataDir: dir).map { feed in
                 ExploitedExposure.compute(snapshot.osVersions.map { ($0.osVersion, $0.count) },
                                           feed: feed, now: Date())

@@ -61,6 +61,22 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
             [], "the operator allowed Jamf Pro backups here")
     }
 
+    func testTheNewestBackupDateIsNotOneStillToCome() throws {
+        let backups = try folder("backups")
+        for (name, date) in [("a", 1_780_000_000.0), ("ahead", 4_070_908_800)] {
+            try backup(name, in: backups, manifest: #"{"label":"scheduled-1"}"#)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSince1970: date)],
+                ofItemAtPath: backups.appendingPathComponent(name).path)
+        }
+        let detail = ConfigDoctorService.proBackupResidueRows(
+            backupsDir: backups,
+            choice: ProBackup.SyncedStorageChoice(place: "on iCloud Drive", setting: .notChosen)
+        ).first?.detail ?? ""
+        XCTAssertTrue(detail.contains("2026"), detail)
+        XCTAssertFalse(detail.contains("2099") || detail.contains("2098"), detail)
+    }
+
     // MARK: R3 csv exports
 
     func testCSVExportsAreCountedAndSeverityFollowsStorage() throws {

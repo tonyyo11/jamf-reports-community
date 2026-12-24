@@ -229,6 +229,12 @@ final class ProtectAgentHealthTests: XCTestCase {
         XCTAssertEqual(
             ProtectAgentHealthLoader.loadInstaller(dataDir: dir, now: now, unreadable: &unreadable),
             .unavailable(.noInstallerVersion))
+        try write(#"[{"installerVersion":5}]"#, kind: ReportEngine.protectInstallerKind,
+                  at: now.addingTimeInterval(60), in: dir)
+        XCTAssertEqual(
+            ProtectAgentHealthLoader.loadInstaller(dataDir: dir, now: now, unreadable: &unreadable),
+            .unavailable(.unreadable(kind: ReportEngine.protectInstallerKind)),
+            "rows with no version the app can read are a file not read")
     }
 
     func testFirstSeenClampsAFutureStampAndSkipsUnstampedFiles() throws {
@@ -281,6 +287,10 @@ final class ProtectAgentHealthTests: XCTestCase {
             Data(#"[{"id":"1","created":"2026-11-20T10:00:00.123456789Z"}]"#.utf8))?.count, 1,
             "jamf-cli's 27-character timestamps parse")
         XCTAssertNil(ProtectAgentHealthLoader.decodePublished(Data("{}".utf8)))
+        XCTAssertNil(ProtectAgentHealthLoader.decodePublished(
+            Data(#"[{"id":101,"created":1767225600}]"#.utf8)),
+            "no row read is a file not read, never a tenant with no versions")
+        XCTAssertEqual(ProtectAgentHealthLoader.decodePublished(Data("[]".utf8))?.count, 0)
     }
 
     // MARK: - Wiring

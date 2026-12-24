@@ -72,7 +72,7 @@ final class SecurityValueVocabularySurfacesTests: XCTestCase {
                        [.clean, .low, .low, .clean])
         let snapshot = DeviceInventorySnapshot(
             devices: records, patchTitles: [], sourceFiles: [], warnings: [],
-            generatedAt: "", generatedDate: nil, isDemo: false, securityPolicy: policy)
+            generatedDate: nil, isDemo: false, securityPolicy: policy)
         XCTAssertEqual(snapshot.securityGapCount, 2)
     }
 

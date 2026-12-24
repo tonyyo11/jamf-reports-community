@@ -47,23 +47,32 @@ enum ProtectAgentHealthLoader {
             return .unavailable(.unreadable(kind: kind))
         }
         guard let file = FileManager.newestJSONFile(in: folder(dataDir, kind)) else {
+            AttentionLog.noteNone([kind], in: dataDir)
             return .unavailable(.notCollected(kind: kind))
         }
-        guard let data = BoundedFile.readSnapshotLogged(file),
-              let list = decodePublished(data) else {
+        guard let data = BoundedFile.readNewestSnapshotLogged(
+            file, kind: [kind], inside: dataDir)
+        else {
             unreadable.append(kind)
             return .unavailable(.unreadable(kind: kind))
         }
+        guard let list = decodePublished(data) else {
+            BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.unexpectedShapeReason)
+            unreadable.append(kind)
+            return .unavailable(.unreadable(kind: kind))
+        }
+        AttentionLog.noteReadable([kind])
         return .value(list)
     }
 
     /// The saved rows: `id` a digit string or a whole number, `created` an ISO 8601 time; a row
-    /// missing either is skipped. Nil for anything but an array.
+    /// missing either is skipped. Nil for anything but an array, and for one with no row read:
+    /// that is a file not understood, not a tenant that published nothing.
     static func decodePublished(_ data: Data) -> [ProtectAgentHealth.PublishedSignature]? {
         guard let rows = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else {
             return nil
         }
-        return rows.compactMap { item in
+        let published = rows.compactMap { item -> ProtectAgentHealth.PublishedSignature? in
             guard let row = item as? [String: Any],
                   let created = (row["created"] as? String).flatMap(ISO8601Time.parse)
             else { return nil }
@@ -79,6 +88,7 @@ enum ProtectAgentHealthLoader {
             }
             return id.map { ProtectAgentHealth.PublishedSignature(id: $0, created: created) }
         }
+        return published.isEmpty && !rows.isEmpty ? nil : published
     }
 
     static func loadInstaller(
@@ -91,13 +101,21 @@ enum ProtectAgentHealthLoader {
             return .unavailable(.unreadable(kind: kind))
         }
         guard let newest = FileManager.newestJSONFile(in: dir) else {
+            AttentionLog.noteNone([kind], in: dataDir)
             return .unavailable(.notCollected(kind: kind))
         }
-        guard let data = BoundedFile.readSnapshotLogged(newest),
-              let versions = installerVersions(data) else {
+        guard let data = BoundedFile.readNewestSnapshotLogged(
+            newest, kind: [kind], inside: dataDir)
+        else {
             unreadable.append(kind)
             return .unavailable(.unreadable(kind: kind))
         }
+        guard let versions = installerVersions(data) else {
+            BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.unexpectedShapeReason)
+            unreadable.append(kind)
+            return .unavailable(.unreadable(kind: kind))
+        }
+        AttentionLog.noteReadable([kind])
         guard let version = versions.first else { return .unavailable(.noInstallerVersion) }
         guard let parts = ProtectAgentHealth.dottedVersion(version) else {
             return .unavailable(.installerNotAVersion(version))
@@ -108,12 +126,14 @@ enum ProtectAgentHealthLoader {
         return .value(.init(version: version, firstSeen: firstSeen))
     }
 
-    /// The `installerVersion` of each saved row; nil for anything but an array of objects.
+    /// The `installerVersion` of each saved row; nil for anything but an array of objects, and
+    /// for rows of which none holds one.
     static func installerVersions(_ data: Data) -> [String]? {
         guard let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
             return nil
         }
-        return rows.compactMap { $0["installerVersion"] as? String }
+        let versions = rows.compactMap { $0["installerVersion"] as? String }
+        return versions.isEmpty && !rows.isEmpty ? nil : versions
     }
 
     /// The filename stamp of the oldest snapshot holding `version`, a stamp later than `now`

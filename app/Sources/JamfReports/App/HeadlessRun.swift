@@ -561,9 +561,9 @@ private func scheduledRunSingleBody(
             return 0
         }
         // Decided here, where the card is sent, so the card names a retry only when there is one.
-        func noteRetry(_ cause: RunFailureCause?, exit: Int32?, serverUnreachable: Bool = false) {
-            guard triesBackupAgain, RunFailureCause.backupRetryCouldHelp(
-                cause, exit: exit, serverUnreachable: serverUnreachable) else { return }
+        func noteRetry(_ cause: RunFailureCause?, exit: Int32?) {
+            guard triesBackupAgain,
+                  RunFailureCause.backupRetryCouldHelp(cause, exit: exit) else { return }
             progress.backupRetryAt = BackupRetry.time(
                 failedAt: Date(), startedAt: progress.scheduleStart)
         }
@@ -615,7 +615,7 @@ private func scheduledRunSingleBody(
             // never blocks the exit path.
             // A run that kept nothing for want of an answer exits 0, and is told the same way.
             if exit != 0 {
-                noteRetry(run.cause, exit: exit, serverUnreachable: run.serverUnreachable)
+                noteRetry(run.cause, exit: exit)
             }
             if let failureDetail = failureDetail ?? run.nothingKeptReason {
                 await ScheduledRunSignals.notifyScheduledRunFailure(
@@ -768,6 +768,37 @@ private func scheduledRunSingleBody(
         let config = try routingConfig ?? ConfigLoader.load(from: configURL)
         let dataDir = try WorkspacePaths.dataDir(for: profile)
 
+        // A collect that brought nothing to a workspace that holds nothing leaves no report to
+        // make. The run ends with that cause: `generate` would refuse with "Run 'collect' first",
+        // which is what this run just did.
+        if mode != .jamfCLIOnly, ReportEngine.nothingCollected(in: dataDir) {
+            let outcome = honesty.reportOutcome()
+            if outcome == .failed || honesty.stoodDown {
+                let message = honesty.stoodDown
+                    ? "[info] report not generated: another machine in this shared workspace "
+                        + "is collecting or just did, and nothing it saved is here yet"
+                    : "[error] scheduled run for '\(profile)' failed: "
+                        + ReportEngine.noSourceLandedReason
+                if outcome == .failed { fputs(message + "\n", stderr) } else { print(message) }
+                recorder?.record(message)
+                finish(outcome)
+                if outcome == .failed { await notifyNothingLanded(config) }
+                progress.ranToEnd = !honesty.stoodDown
+                progress.refused = honesty.stoodDown
+                return 0
+            }
+            // Stopped before its first source (a refresh asked for in the app): nothing failed, and
+            // what is left is collected by that refresh or a later run, as for a continued day.
+            if progress.stop != nil {
+                let line = "[info] report not generated: the collect stopped before anything was "
+                    + "saved"
+                print(line)
+                recorder?.record(line)
+                finish(.ok)
+                return 0
+            }
+        }
+
         // Shared workspaces: don't render the same report twice. Placed here
         // rather than inside ReportEngine.generate, which derives its profile
         // from config and has many callers — the duplicates come from two
@@ -827,16 +858,17 @@ private func scheduledRunSingleBody(
             let partialMsg = partialRunMarker(sheetFailures: failures.count)
             recorder?.record(partialMsg)
         }
-        // html.with_workbook: a failure is one [warn] line and leaves this run's result alone.
+        // html.with_workbook: a failure is one [warn] line and leaves this run's result alone; an
+        // HTML written without a source it could not read makes the run partial.
         // There is no School HTML report.
-        var htmlURL: URL?
+        var html: (url: URL?, unreadSources: [UnreadSource]) = (nil, [])
         if !isSchool {
-            htmlURL = await engine.writeHTMLWithWorkbook(
+            html = await engine.writeHTMLWithWorkbook(
                 besideWorkbook: outputURL, template: template, now: runStart, onLine: onLine)
         }
         // The run manifest (and its timestamp when configured); a failure is one [warn] line.
         await ReportEngine.sealRun(
-            artifacts: [outputURL, htmlURL, generated.csvFolder].compactMap { $0 },
+            artifacts: [outputURL, html.url, generated.csvFolder].compactMap { $0 },
             config: config, profile: profile, onLine: onLine)
         let message = "[ok] scheduled run complete for '\(profile)': \(outputURL.lastPathComponent)"
         print(message)
@@ -846,12 +878,13 @@ private func scheduledRunSingleBody(
         // Decided before the cards: a collect that landed nothing posts the failure card, not
         // the success card for a report rendered from the cache. A stand-down keeps today's row
         // unless a sheet failed to write.
-        let outcome = honesty.reportOutcome(sheetFailures: failures.count)
+        let outcome = honesty.reportOutcome(
+            sheetFailures: failures.count, reportIncomplete: !html.unreadSources.isEmpty)
         if postsCard, outcome != .failed {
             await ScheduledRunSignals.notifyScheduledRun(
                 config: config, profile: profile, mode: mode,
                 artifact: outputURL.lastPathComponent,
-                sheetFailures: failures.count,
+                sheetFailures: failures.count, unreadSources: html.unreadSources,
                 recorder: recorder, now: runStart
             )
         }
@@ -872,7 +905,7 @@ private func scheduledRunSingleBody(
         ScheduledRunSignals.recordConfigHealth(profile: profile, recorder: recorder)
         finish(
             outcome, sheetFailures: failures.count,
-            artifacts: [outputURL] + (htmlURL.map { [$0] } ?? [])
+            artifacts: [outputURL] + (html.url.map { [$0] } ?? [])
                 + (generated.csvFolder.map { [$0] } ?? []))
         if outcome == .failed { await notifyNothingLanded(config) }
         progress.ranToEnd = true
@@ -1532,10 +1565,9 @@ package func runJamfReports() async {
 
     // Every entry resolves the workspace root and AppSupport for the running user, so root would
     // write under /var/root. After the re-exec so the re-executed process is checked too.
-    if let refusal = JamfReportsCLI.rootRefusal(
+    if let status = JamfReportsCLI.refuseRoot(
         effectiveUID: geteuid(), arguments: CommandLine.arguments) {
-        fputs(refusal + "\n", stderr)
-        exit(1)
+        exit(status)
     }
 
     // Install uncaught-exception handler before any UI or CLI work. Crash logs land at

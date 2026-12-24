@@ -573,34 +573,23 @@ extension HtmlReport {
         }
         let framework = config.compliance?.displayFramework ?? "Not configured"
 
-        // ISO-8601 date parser for expires_date — yyyy-MM-dd only.
-        let isoDF: DateFormatter = {
-            let df = DateFormatter()
-            df.locale = Locale(identifier: "en_US_POSIX")
-            df.dateFormat = "yyyy-MM-dd"
-            return df
-        }()
         let today = Calendar.current.startOfDay(for: now)
 
         let tableRows: [String] = exceptions.map { ex -> String in
-            let isExpired: Bool
-            if let raw = ex.expiresDate, let date = isoDF.date(from: raw) {
-                isExpired = date < today
-            } else {
-                isExpired = false
-            }
+            let isExpired = ex.expiryDay().map { $0 < today } ?? false
+            let typed = f.escapeHTML(ex.expiresDate ?? "")
 
             let expiresCell: String
-            if let raw = ex.expiresDate, !raw.isEmpty {
-                let pill = isExpired
-                    ? "<span class=\"sev-pill sev-error\">Expired</span>"
-                    : f.escapeHTML(raw)
-                expiresCell = "<td>\(pill)</td>"
+            if ex.hasUnreadExpiry {
+                expiresCell = "<td><span class=\"sev-pill sev-error\">Not valid</span> \(typed)</td>"
+            } else if isExpired {
+                expiresCell = "<td><span class=\"sev-pill sev-error\">Expired</span></td>"
             } else {
-                expiresCell = "<td>—</td>"
+                expiresCell = "<td>\(typed.isEmpty ? "—" : typed)</td>"
             }
 
-            let rowClass = isExpired ? " class=\"exception-expired\"" : ""
+            let notInForce = isExpired || ex.hasUnreadExpiry
+            let rowClass = notInForce ? " class=\"exception-expired\"" : ""
             return """
             <tr\(rowClass)>
               <td>\(f.escapeHTML(f.isBlank(ex.id) ? "\u{2014}" : ex.id))</td>
@@ -709,6 +698,9 @@ extension HtmlReport {
 
         guard let dir = protectDataDir else {
             return .omitted("not configured: protect.enabled is off in config.yaml")
+        }
+        if protectAlertsNeverCollected(dataDir: dir) {
+            return .omitted("no protect-alerts snapshot collected")
         }
         guard let alerts = loadProtectJSON(kind: "protect-alerts", dataDir: dir) else {
             return .omitted("the newest protect-alerts file could not be read")
@@ -853,7 +845,12 @@ extension HtmlReport {
                     : "no Mac reports \(agent.column)"
             ))
         }
+        let cutOff = BoundedFile.partialSentence(kind: "ea-results").map { sentence in
+            let shown = sentence.prefix(1).uppercased() + sentence.dropFirst()
+            return "<p class=\"note\">" + f.escapeHTML(shown) + ".</p>"
+        } ?? ""
         return .shown(f.block(id: "agent-health", title: "Security agent health", body: """
+            \(cutOff)
             \(f.renderCardGrid(cards: barCards))
             \(f.renderTable(
                 headers: ["Agent", "Installed", "Missing", "Unknown", "Coverage"],
@@ -891,11 +888,17 @@ extension HtmlReport {
 
     // MARK: - Protect helpers
 
+    /// No alerts file at all, as against one that is there and was refused or cannot be parsed.
+    func protectAlertsNeverCollected(dataDir: URL) -> Bool {
+        CoreDashboard.newestSnapshot(names: ["protect-alerts"], dataDir: dataDir) == nil
+            && BoundedFile.refusalSentence(forAnyOf: ["protect-alerts"]) == nil
+    }
+
     /// Load JSON for a Protect kind (e.g. `protect-alerts`) from `dataDir`.
     /// The shared picker's pick, parameterized for test callers. Empty when there is no
     /// snapshot; nil when the newest file is there but cannot be read or parsed, and when its
     /// kind folder is a link, a plain file or cannot be listed (the picker records that).
-    private func loadProtectJSON(kind: String, dataDir: URL) -> [[String: Any]]? {
+    func loadProtectJSON(kind: String, dataDir: URL) -> [[String: Any]]? {
         guard let newest = CoreDashboard.newestSnapshot(names: [kind], dataDir: dataDir) else {
             return BoundedFile.refusalSentence(forAnyOf: [kind]) == nil ? [] : nil
         }
@@ -909,6 +912,7 @@ extension HtmlReport {
             BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
             return nil
         }
+        AttentionLog.noteReadable([kind])
         return result
     }
 

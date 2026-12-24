@@ -193,13 +193,13 @@ enum ChangeLogFacts {
         }
 
         static func proRows(_ data: Data) -> [[String: Any]]? {
-            DeviceInventoryService.rows(decoding: data, strict: true)
+            DeviceInventoryService.rows(decoding: data)
         }
 
         /// The computers file: jamf-cli prints `[]` for no Macs, so `null` is a damaged file, and
         /// a day built from it would read as every Mac having left.
         static func proComputerRows(_ data: Data) -> [[String: Any]]? {
-            DeviceInventoryService.rows(decoding: data, strict: true, nullIsEmpty: false)
+            DeviceInventoryService.rows(decoding: data, nullIsEmpty: false)
         }
 
         /// A lookup file's rows and whether it could not be read. No file is no rows and not

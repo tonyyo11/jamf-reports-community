@@ -150,6 +150,25 @@ final class SheetsSettingsTests: XCTestCase {
         }
     }
 
+    /// A block that names another profile is refused: nothing runs for it, so it confirms no
+    /// Protect-only workspace either. The report keeps every tab and names the refusal.
+    func testARefusedProtectBlockKeepsTheFullWorkbookAndNamesTheRefusal() async throws {
+        try await withScratch { scratch in
+            let lines = Lines()
+            let out = scratch.appendingPathComponent("out-\(UUID().uuidString)/report.xlsx")
+            try await ReportEngine(
+                config: try ConfigLoader.loadFromString("profiles:\n  protect: other\n"),
+                dataDir: try protectOnlyData(in: scratch), workspace: WorkspaceID("po"))
+                .generate(outputURL: out, locateJamfCLI: { nil }, onLine: { lines.add($0.text) })
+            XCTAssertTrue(try Self.tabs(of: out).contains("Fleet Overview"))
+            XCTAssertTrue(
+                lines.all.contains {
+                    $0.hasPrefix("[warn]") && $0.contains("profiles.protect names 'other'")
+                },
+                "\(lines.all)")
+        }
+    }
+
     /// A computers file that holds `null`, left in a workspace's data folder.
     private func writeDamagedComputers(in dataDir: URL) throws {
         let folder = dataDir.appendingPathComponent("computers", isDirectory: true)
@@ -216,7 +235,8 @@ final class SheetsSettingsTests: XCTestCase {
             let config = try ConfigLoader.loadFromString(
                 Self.protectOnly + "charts: {enabled: true, save_png: false}\n")
             let out = scratch.appendingPathComponent("out-\(UUID().uuidString)/report.xlsx")
-            try await ReportEngine(config: config, dataDir: dataDir, workspace: WorkspaceID("charts"))
+            _ = SharedConfigPin.check(profile: "po", appSupport: AppSupport.directory())
+            try await ReportEngine(config: config, dataDir: dataDir, workspace: WorkspaceID("po"))
                 .generate(outputURL: out, locateJamfCLI: { nil })
             XCTAssertEqual(try Self.tabs(of: out), ["Cover"], "the summaries are Jamf Pro figures")
         }
@@ -290,7 +310,9 @@ final class SheetsSettingsTests: XCTestCase {
     private func chartData(in scratch: URL) throws -> URL {
         try TestFixtures.copyDir("snapshots/computers/summaries",
                                  to: scratch.appendingPathComponent("charts/snapshots/summaries"))
-        return try fixtureData([], in: scratch)
+        let dataDir = try fixtureData([], in: scratch)
+        try TestFixtures.saveEmptyList(in: dataDir)
+        return dataDir
     }
 
     /// generate into a folder that does not exist yet; the tabs and the PNGs beside it.

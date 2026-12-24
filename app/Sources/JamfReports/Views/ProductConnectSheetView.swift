@@ -69,7 +69,7 @@ struct ProductConnectSheetView: View {
         }
         .onAppear {
             if flow.protectProfileName.isEmpty {
-                flow.protectProfileName = "protect"
+                flow.protectProfileName = OnboardingFlow.suggestedProtectLogin(for: profileSlug)
             }
             // Set the main profile so config writes target the right workspace.
             flow.profileName = profileSlug

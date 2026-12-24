@@ -155,6 +155,30 @@ extension CLIBridgeAuthGuardTests {
         guard case .serverUnreachable = probe else { return XCTFail("got \(probe)") }
     }
 
+    /// A refusal beside a network line means the server answered, so the guard stops the run.
+    func test_probeToken_aRefusalBesideANetworkLineIsAnInvalidToken() async throws {
+        let dir = try SleepingCLIStub.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let stub = try failingStub(
+            in: dir, stderr: "Error: 401 unauthorized; dial tcp: lookup x: no such host", exit: 3)
+        let probe = await CLIBridge().probeToken(
+            for: "refused-probe", executable: stub, timeout: Self.patientLimit)
+        guard case .status(let status) = probe else { return XCTFail("got \(probe)") }
+        XCTAssertEqual(status?.isValid, false)
+    }
+
+    /// The sign-in check a collect passes first: a certificate fault is not a refused login.
+    func test_probeToken_anUntrustedCertificateIsAServerNotReached() async throws {
+        let dir = try SleepingCLIStub.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let stub = try failingStub(
+            in: dir, stdout: UntrustedCertificate.clientLogin,
+            stderr: UntrustedCertificate.stderr, exit: 3)
+        let probe = await CLIBridge().probeToken(
+            for: "certificate-probe", executable: stub, timeout: Self.patientLimit)
+        guard case .serverUnreachable = probe else { return XCTFail("got \(probe)") }
+    }
+
     func test_probeToken_otherFailureStaysAnInvalidToken() async throws {
         let dir = try SleepingCLIStub.makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }

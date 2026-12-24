@@ -479,6 +479,8 @@ struct TrendsAIInsightCard: View {
     let edrAgentName: String?
     let staleDays: Int
     let metrics: [TrendSeries.Metric]
+    /// Every configured agent name, which numbers the look-alike ones.
+    let agentNames: [String]
 
     var body: some View {
         AIInsightCard(
@@ -495,7 +497,7 @@ struct TrendsAIInsightCard: View {
                 label: { $0.displayLabel(
                     benchmarkLabel: benchmarkLabel, edrAgentName: edrAgentName,
                     complianceIsProxy: trendStore.latestComplianceIsProxy,
-                    staleDays: staleDays, agentNames: metrics.compactMap(\.agentName)) }) }
+                    staleDays: staleDays, agentNames: agentNames) }) }
         }
     }
 }

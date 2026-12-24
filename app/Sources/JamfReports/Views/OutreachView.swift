@@ -87,12 +87,19 @@ struct OutreachView: View {
         let withMissing = missing == 0 ? bucketed : missing == 1
             ? L("\(bucketed) \(missing) more has no Jamf binary and is listed on Devices under Binary missing.")
             : L("\(bucketed) \(missing) more have no Jamf binary and are listed on Devices under Binary missing.")
+        var parts = [withMissing]
         let undated = snapshot.undatedCount
-        guard undated > 0 else { return withMissing }
-        let inNoTier = undated == 1
-            ? L("\(undated) more has no usable date and is in no tier.")
-            : L("\(undated) more have no usable date and are in no tier.")
-        return "\(withMissing) \(inNoTier)"
+        if undated > 0 {
+            parts.append(undated == 1
+                ? L("\(undated) more has no usable date and is in no tier.")
+                : L("\(undated) more have no usable date and are in no tier."))
+        }
+        // The tiles can be drawn from the other list: say which one was not read.
+        if let why = snapshot.notRead {
+            parts += DeviceListText.problemLines(
+                unreadable: [.jamfProComputer: why], warnings: [])
+        }
+        return parts.joined(separator: " ")
     }
 
     /// The stale rule the tiers follow: the configured window over the dates `stale_basis` lists.

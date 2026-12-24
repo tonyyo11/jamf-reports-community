@@ -25,7 +25,7 @@ struct DateParser: Sendable {
 
     func parse(_ raw: String) -> Date? {
         let s = raw.trimmingCharacters(in: .whitespaces)
-        guard !s.isEmpty else { return nil }
+        guard !s.isEmpty, !DeviceInventoryService.lacksFullYear(s) else { return nil }
         if let date = DeviceInventoryService.parseDate(s) { return date }
         for formatter in Self.formatters {
             if let d = formatter.date(from: s) { return d }

@@ -41,6 +41,8 @@ final class ReportEngineWorkspaceTests: XCTestCase {
         if let namedProfile { yaml += "jamf_cli:\n  profile: \(namedProfile)\n" }
         let config = workspace("shared").appendingPathComponent("config.yaml")
         try yaml.write(to: config, atomically: true, encoding: .utf8)
+        try TestFixtures.saveEmptyList(
+            in: workspace("shared").appendingPathComponent("jamf-cli-data"))
         return ReportEngine(
             config: try ConfigLoader.load(from: config),
             dataDir: workspace("shared").appendingPathComponent("jamf-cli-data"),

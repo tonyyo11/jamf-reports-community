@@ -322,17 +322,17 @@ extension ReportEngine {
     }
 
     enum SchoolScanStop: Sendable {
-        case exit(Int32, Data, keychainLocked: Bool, unreachable: Bool)
+        case exit(Int32, Data, keychainLocked: Bool, connection: ConnectionSignals)
         case budget
         case firstCalls(Int)
 
         /// The exit code to record, the cause and the log reason.
         func describe(failed: Int, total: Int) -> (Int32?, FailureCause?, String) {
             switch self {
-            case .exit(let code, let data, let locked, let unreachable):
+            case .exit(let code, let data, let locked, let connection):
                 let cause = FailureCause.classify(
                     exitCode: code, stdout: data, sawKeychainLockedOnStderr: locked,
-                    sawUnreachableOnStderr: unreachable)
+                    stderrSignals: connection)
                 return (code, cause, "a device call exited \(code) (\(ReportEngine.exitText(code)))")
             case .budget:
                 return (nil, nil,
@@ -345,7 +345,7 @@ extension ReportEngine {
 
     private enum CallResult: Sendable {
         case ok(SchoolDeviceDetailRow)
-        case failed(exit: Int32?, data: Data, keychainLocked: Bool, unreachable: Bool)
+        case failed(exit: Int32?, data: Data, keychainLocked: Bool, connection: ConnectionSignals)
     }
 
     /// Decides, as calls finish, whether the scan goes on. An actor so the in-flight calls agree.
@@ -370,11 +370,11 @@ extension ReportEngine {
         func finish(_ result: CallResult) {
             guard stop == nil else { return }
             completed += 1
-            guard case .failed(let exit, let data, let locked, let unreachable) = result
+            guard case .failed(let exit, let data, let locked, let connection) = result
             else { return }
             failed += 1
             if let exit, [3, 5, 6, 8].contains(exit) {
-                stop = .exit(exit, data, keychainLocked: locked, unreachable: unreachable)
+                stop = .exit(exit, data, keychainLocked: locked, connection: connection)
             } else if DeviceScanBuilders.exceedsFailureBudget(
                 failed: roundFailed + failed, total: roundTotal) {
                 stop = .budget
@@ -438,13 +438,14 @@ extension ReportEngine {
         guard let result = await run(
             bridge, bin, schoolDeviceArguments(profile: profile, udid: target.udid),
             timeout: timeout) else {
-            return .failed(exit: nil, data: Data(), keychainLocked: false, unreachable: false)
+            return .failed(
+                exit: nil, data: Data(), keychainLocked: false, connection: ConnectionSignals())
         }
         if result.exit == 0, let row = reduceSchoolDeviceDetail(result.data, target: target) {
             return .ok(row)
         }
         return .failed(
             exit: result.exit, data: result.data, keychainLocked: result.keychainLocked,
-            unreachable: result.unreachable)
+            connection: result.connection)
     }
 }

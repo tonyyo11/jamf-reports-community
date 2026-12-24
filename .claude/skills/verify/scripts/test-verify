@@ -1,0 +1,56 @@
+#!/bin/zsh
+# Self-check for verify, on a throwaway repo with a stub swift and a stub binary: the binary runs in a
+# home under the run's own root, two written reports pass, and a skipped command fails the run.
+set -uo pipefail
+script="${0:A:h}/verify"
+tmp="$(mktemp -d)" || exit 1
+trap 'rm -rf "${tmp}"' EXIT
+repo="${tmp}/repo"
+mkdir -p "${tmp}/bin" "${repo}/app/.build/debug" "${repo}/app/Tests/JamfReportsTests/Fixtures"
+git -C "${repo}" init -q
+for kind in overview security patch-status policy-status computers-list \
+  computer-extension-attributes ea-results classic-computer-groups mobile-devices-list; do
+  mkdir -p "${repo}/app/Tests/JamfReportsTests/Fixtures/jamf-cli-data/${kind}"
+done
+printf '#!/bin/sh\nexit 0\n' >"${tmp}/bin/swift"
+# The stub writes a report, or exits 75 when a file beside it says to. Exit 9: not isolated.
+cat >"${repo}/app/.build/debug/JamfReports" <<'STUB'
+#!/bin/sh
+[ "$HOME" = "$JRC_TEST_WORKSPACES_ROOT/home" ] || exit 9
+[ "$CFFIXED_USER_HOME" = "$HOME" ] || exit 9
+[ -z "${XDG_CONFIG_HOME+set}" ] || exit 9
+grep -qx "$1" "$(dirname "$0")/skip" 2>/dev/null && exit 75
+ext=xlsx
+[ "$1" = html ] && ext=html
+mkdir -p "$JRC_TEST_WORKSPACES_ROOT/verify-smoke/Generated Reports"
+echo report >"$JRC_TEST_WORKSPACES_ROOT/verify-smoke/Generated Reports/r.$ext"
+STUB
+chmod +x "${tmp}/bin/swift" "${repo}/app/.build/debug/JamfReports"
+
+failed=0
+# expect <label> <expected> <actual>
+expect() {
+  [[ "$3" == "$2" ]] && return
+  failed=1
+  printf 'FAIL  %s\n      expected: [%s]\n      actual:   [%s]\n' "$1" "$2" "$3"
+}
+run() {
+  # A caller's variable that must not reach the binary.
+  out="$(cd "${repo}" && XDG_CONFIG_HOME=/leak PATH="${tmp}/bin:${PATH}" zsh "${script}" 2>&1)"
+  rc=$?
+}
+
+run
+expect "two written reports pass" "0 2" "${rc} $(print -r -- "${out}" | grep -c ': passed (')"
+# shellcheck disable=SC2296 # zsh split and join flags
+for skip in $'generate\nhtml' html; do
+  print -r -- "${skip}" >"${repo}/app/.build/debug/skip"
+  run
+  expect "a run that skips ${(j:+:)${(f)skip}} fails" 1 "${rc}"
+  expect "its last line names ${(j:+:)${(f)skip}}" \
+    "verify did not run: ${(j:, :)${(f)skip}} skipped, another run holds the tick lock" \
+    "${out##*$'\n'}"
+done
+
+((failed)) || print "test-verify: all checks held"
+exit "${failed}"

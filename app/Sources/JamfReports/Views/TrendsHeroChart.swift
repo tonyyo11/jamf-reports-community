@@ -8,6 +8,8 @@ struct TrendsHeroActions {
     let openSummariesFolder: () -> Void
     /// The mSCP baselines to switch between; the picker shows with more than one.
     let baselineNames: [String]
+    /// Every baseline, offered or not, which numbers the look-alike names.
+    let configuredBaselineNames: [String]
     let selectedBaseline: String?
     let selectBaseline: (String) -> Void
 }
@@ -39,7 +41,9 @@ struct TrendsHeroChart: View {
                     HStack {
                         Spacer()
                         Self.mscpBaselinePicker(
-                            names: actions.baselineNames, selected: actions.selectedBaseline,
+                            names: actions.baselineNames,
+                            numberedFrom: actions.configuredBaselineNames,
+                            selected: actions.selectedBaseline,
                             select: actions.selectBaseline)
                     }
                 }
@@ -487,9 +491,10 @@ struct TrendsHeroChart: View {
     /// Compact baseline switcher — visible only when multiple mSCP/STIG
     /// baselines are present. Styled to match the sm/ghost buttons in the Trends tab.
     static func mscpBaselinePicker(
-        names: [String], selected: String?, select: @escaping (String) -> Void
+        names: [String], numberedFrom: [String], selected: String?,
+        select: @escaping (String) -> Void
     ) -> some View {
-        let labels = ConfigSchema.distinctDisplayTexts(names)
+        let labels = ConfigSchema.distinctDisplayTexts(numberedFrom)
         func label(_ name: String) -> String { labels[name] ?? ConfigSchema.displayText(name) }
         return Menu {
             ForEach(names, id: \.self) { name in

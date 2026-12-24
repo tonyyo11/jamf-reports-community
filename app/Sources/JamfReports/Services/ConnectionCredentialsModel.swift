@@ -136,7 +136,7 @@ final class ConnectionCredentialsModel {
     var gatewayProblem: String? {
         guard gatewayURL == nil else { return nil }
         if case .retired = otherHostCheck { return GatewayRegion.retiredRefusal }
-        return L("This connection's gateway host is unknown, so Jamf Reports cannot register profiles against it. Add the profiles from onboarding instead.")
+        return L("This connection's gateway host is unknown, so \(ProductName.display) cannot register profiles against it. Add the profiles from onboarding instead.")
     }
 
     var scope: OnboardingFlow.PlatformScope {
@@ -194,6 +194,12 @@ final class ConnectionCredentialsModel {
             clearSecret()
             isRunning = false
             hasRun = true
+        }
+        // Asked before anything is registered: a login the list cannot record would be left in
+        // jamf-cli under a connection that does not name it.
+        if mode == .addEnvironments, deps.store.read().unreadable {
+            runError = ConnectionStore.WriteFailure.unreadable.errorDescription
+            return
         }
         guard let context = await deps.jamfCLI() else {
             runError = L("Could not find jamf-cli. Install it from the sidebar's setup step.")

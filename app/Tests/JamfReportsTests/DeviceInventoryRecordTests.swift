@@ -160,7 +160,6 @@ final class DeviceInventoryRecordTests: XCTestCase {
             patchTitles: [],
             sourceFiles: [],
             warnings: [],
-            generatedAt: "",
             generatedDate: nil,
             isDemo: false
         )

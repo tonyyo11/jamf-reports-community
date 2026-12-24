@@ -87,6 +87,15 @@ final class CLIRunSignalsKindsTests: XCTestCase {
         return (outcome, try status(.backup))
     }
 
+    func testABackupsCauseIsInItsRunRecord() async throws {
+        let signals = CLIRunSignals.begin(profile: profile, kind: .backup)
+
+        _ = await signals.finishBackup(
+            code: 1, keptNothing: true, failureDetail: "failed", failureCause: .serverUnreachable)
+
+        XCTAssertEqual(try status(.backup)["failure_cause"] as? String, "serverUnreachable")
+    }
+
     func testABackupThatStoodIsOK() async throws {
         let (outcome, json) = try await finishedBackup(code: 0, keptNothing: false)
         XCTAssertEqual(outcome, .ok)

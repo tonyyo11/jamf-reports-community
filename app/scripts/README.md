@@ -181,6 +181,19 @@ draft, with a source zip and `SHA256SUMS` attached and no generated notes. It do
 build, sign or notarize the app; the steps above run on the maintainer's Mac, which then
 adds the written notes and the signed `.pkg` and `.dmg` and publishes the draft.
 
+The `SHA256SUMS` that CI attaches has only the zip's line. Add the installers' lines before
+publishing, from the folder that holds the signed files (a beta's names carry
+`-beta<build>`; leave out the `.pkg` if none was built). The command keeps the zip's line and
+replaces any installer lines, so it can be run again after a rebuild, and it uploads nothing if
+a step before the upload fails:
+
+```bash
+gh release download vX.Y.Z --pattern SHA256SUMS --clobber &&
+{ grep '\.zip$' SHA256SUMS && shasum -a 256 JamfReports-X.Y.Z.dmg JamfReports-X.Y.Z.pkg; } > SUMS.new &&
+mv SUMS.new SHA256SUMS &&
+gh release upload vX.Y.Z JamfReports-X.Y.Z.dmg JamfReports-X.Y.Z.pkg SHA256SUMS --clobber
+```
+
 ## Troubleshooting
 
 ### Identity not found in Keychain

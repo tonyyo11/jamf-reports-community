@@ -182,6 +182,13 @@ struct MSCPChartDataBuilder: Sendable {
                 let counts = bandCountsFromResult(result)
                 // Skip all-noData / empty results (a crater point in prod data).
                 guard bandedTotal(counts) > 0 else { continue }
+                // A later cut-off file never replaces a whole file's figure for the day. A
+                // summary's (it has a source) may come from this very file, as 2.12 recorded
+                // them, so the cut-off point, flagged, stands in for it.
+                if isSalvaged, let kept = byBaseline[result.name]?[dayKey],
+                   !kept.isSalvaged, kept.source == nil {
+                    continue
+                }
                 // ea-results takes precedence over summary.json for the same date.
                 // On its day, as a summary point is: the chart's domain and range filter end
                 // at the newest summary's day, so the snapshot's time of day dropped the

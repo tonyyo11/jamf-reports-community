@@ -290,6 +290,20 @@ extension HtmlReport {
         for text in Self.protectAgentSentences(inputs.protectAgents.health) {
             add(.protectAgents, .security, text)
         }
+        // With no Jamf Pro figure either, silence here would read as "all clear".
+        if inputs.protectOnly {
+            for text in inputs.protectAgents.notCheckedSentences {
+                add(.protectAgents, .security, text)
+            }
+            if let gap = inputs.protectAlertsGap {
+                add(.protectAlerts, .security, gap.sentence)
+            }
+            let open = inputs.openProtectAlerts
+            if open > 0 {
+                add(.protectAlerts, .security, open == 1
+                    ? "1 Protect alert is open." : "\(open) Protect alerts are open.")
+            }
+        }
         let p0 = inputs.p0 ?? 0
         if p0 > 0 {
             // The Macs behind the gaps, when the device rows account for every gap.
@@ -344,8 +358,10 @@ extension HtmlReport {
         let partial = agentCoverage(inputs).filter { $0.pct < 100 }
         if !partial.isEmpty {
             let list = partial.map { "\($0.name) \(config.percentFormat.text($0.pct))" }
+            let cutOff = BoundedFile.partialSentence(kind: "ea-results") == nil
+                ? "" : " (partial snapshot)"
             add(.agentHealth, .security,
-                "Security agents are not on every Mac: \(list.joined(separator: ", ")).")
+                "Security agents are not on every Mac: \(list.joined(separator: ", "))\(cutOff).")
         }
         if let mobile = latest?.mobile {
             for finding in MobileFinding.allCases {

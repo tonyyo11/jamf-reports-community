@@ -362,6 +362,34 @@ final class DeviceScanCollectTests: XCTestCase {
         XCTAssertEqual(store.cause(for: "mdm-command-health")?.kind, .serverUnreachable)
     }
 
+    /// A probe that gives no answer is no proof the credentials are dead.
+    func testAProbeThatGetsNoAnswerDoesNotCallTheScanRejected() async throws {
+        try writeComputers([("1", "A", "m1", false)])
+        try answer("hist-1", "", exit: Int(CLIBridge.exitCodeUnauthorized))
+
+        let lines = try await runScan(probe: { _, _ in .unconfirmed })
+
+        XCTAssertTrue(lines.contains { $0.contains("could not reach the server") }, "\(lines)")
+        XCTAssertFalse(lines.contains { $0.contains("credentials rejected") }, "\(lines)")
+        let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        XCTAssertEqual(store.cause(for: "mdm-command-health")?.kind, .serverUnreachable)
+    }
+
+    /// The call's own 401 is the server's answer: a probe that gets none cannot make it an outage.
+    func testAnUnansweredProbeDoesNotExcuseACallThatWasRefused() async throws {
+        try writeComputers([("1", "A", "m1", false)])
+        try answer("hist-1", "", exit: Int(CLIBridge.exitCodeUnauthorized))
+        try "Error: 401 unauthorized\n".write(
+            to: answers.appendingPathComponent("hist-1.err"), atomically: true, encoding: .utf8)
+
+        let lines = try await runScan(probe: { _, _ in .unconfirmed })
+
+        XCTAssertTrue(lines.contains { $0.contains("credentials rejected") }, "\(lines)")
+        XCTAssertFalse(lines.contains { $0.contains("could not reach the server") }, "\(lines)")
+        let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        XCTAssertNotEqual(store.cause(for: "mdm-command-health")?.kind, .serverUnreachable)
+    }
+
     /// A call type already stopped for another reason keeps its own cause.
     func testAnOutageDoesNotRewriteAnEarlierStopsCause() async throws {
         try writeComputers([("1", "A", "m1", true)])
@@ -373,6 +401,8 @@ final class DeviceScanCollectTests: XCTestCase {
         _ = try await runScan()
 
         let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        XCTAssertEqual(store.lastFailureExitCode(for: "mdm-command-health"),
+                       CLIBridge.exitCodeRefusedByPolicy)
         XCTAssertNotEqual(store.cause(for: "mdm-command-health")?.kind, .serverUnreachable)
         XCTAssertEqual(store.cause(for: "ddm-device-status")?.kind, .serverUnreachable)
     }
@@ -652,6 +682,20 @@ final class DeviceScanCollectTests: XCTestCase {
                 "\(text): \(lines)")
             XCTAssertFalse(lines.contains { $0.contains("no computers snapshot") }, "\(text)")
         }
+    }
+
+    /// A folder where the file should be is refused, not never collected.
+    func testARefusedComputersFileIsNotReportedAsNeverCollected() async throws {
+        let dir = try WorkspacePaths.dataDir(for: profile)
+            .appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: dir.appendingPathComponent("computers_20260904T120000.json"),
+            withIntermediateDirectories: true)
+        let lines = try await runScan()
+        XCTAssertTrue(
+            lines.contains("[warn] device scan: the computers snapshot could not be read"),
+            "\(lines)")
+        XCTAssertFalse(lines.contains { $0.contains("no computers snapshot") }, "\(lines)")
     }
 
     func testSkipExpensiveSkipsTheWholePhase() async throws {

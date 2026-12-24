@@ -1,4 +1,5 @@
 import XCTest
+import os
 @testable import JamfReports
 
 /// jamf-cli can say the server is unreachable on stderr alone, with nothing on stdout and exit 3.
@@ -22,7 +23,8 @@ final class StderrOutageSiteTests: XCTestCase {
     /// call whose arguments hold `listFor`, saying `listSays` on stderr; every other call says
     /// `others` there (the outage) and exits 3.
     private func stub(
-        listFor: String? = nil, list: String = "[]", listSays: String? = nil, others: String? = nil
+        listFor: String? = nil, list: String = "[]", listSays: String? = nil, others: String? = nil,
+        stdout: String = ""
     ) throws -> URL {
         let url = root.appendingPathComponent("stub-cli")
         let said = listSays.map { "echo '\($0)' >&2; " } ?? ""
@@ -33,7 +35,7 @@ final class StderrOutageSiteTests: XCTestCase {
         #!/bin/sh
         case " $* " in
           \(answer)
-          *) echo '\(others ?? outage)' >&2; exit 3 ;;
+          *) printf '%s' '\(stdout)'; echo '\(others ?? outage)' >&2; exit 3 ;;
         esac
         """.write(to: url, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
@@ -58,6 +60,85 @@ final class StderrOutageSiteTests: XCTestCase {
         let answer = await ReportEngine.authConfirmationProbe(timeout: 30)(profile, missing)
 
         XCTAssertEqual(answer, .unconfirmed)
+    }
+
+    func testTheSignInProbeReadsARefusalAsRejected() async throws {
+        let bin = try stub(others: "Error: 401 unauthorized")
+
+        let answer = await ReportEngine.authConfirmationProbe(timeout: 30)(profile, bin)
+
+        XCTAssertEqual(answer, .rejected)
+    }
+
+    func testARefusalBesideAnOutageLineIsStillRejected() async throws {
+        let bin = try stub(others: "Error: 401 unauthorized\n" + outage)
+
+        let answer = await ReportEngine.authConfirmationProbe(timeout: 30)(profile, bin)
+
+        XCTAssertEqual(answer, .rejected)
+    }
+
+    /// The envelope on stdout can name the outage while stderr says nothing of it.
+    private var offlineEnvelope: String {
+        #"{"error":"auth","message":"getting auth token: dial tcp: lookup jamf.example.com: no such host"}"#
+    }
+
+    func testAPatchSummaryOutageSaidOnStdoutIsRecorded() async throws {
+        let bin = try stub(
+            listFor: "classic-patch-titles", list: #"[{"id":"1"}]"#, others: "Error: failed",
+            stdout: offlineEnvelope)
+
+        let cause = try await patchWalkCause(bin: bin)
+
+        XCTAssertEqual(cause, .serverUnreachable)
+    }
+
+    func testTheReleaseDateWalkRecordsAnOutageSaidOnStdout() async throws {
+        let result = await releaseDateWalk(
+            bin: try stub(others: "Error: failed", stdout: offlineEnvelope))
+
+        guard case .failed(_, let cause) = result else {
+            return XCTFail("\(String(describing: result))")
+        }
+        XCTAssertEqual(cause?.kind, .serverUnreachable)
+    }
+
+    /// The audit screens word the code they get back, so an outage must not stay a 3.
+    func testAHealthAuditOutageIsNotReturnedAsARefusedSignIn() async throws {
+        let codes = try await auditCodes(bin: try stub())
+
+        XCTAssertEqual(codes, [1, 1])
+    }
+
+    func testARefusedHealthAuditStaysARefusal() async throws {
+        let bin = try stub(
+            listFor: "token", list: #"{"token":"t"}"#, others: "Error: 401 unauthorized")
+        let said = OSAllocatedUnfairLock(initialState: [String]())
+
+        let codes = try await auditCodes(bin: bin) { line in said.withLock { $0.append(line.text) } }
+
+        XCTAssertEqual(codes, [3, 3])
+        // Both commands ran: a 3 from the sign-in check alone would never print this.
+        let refusals = said.withLock { $0.filter { $0.contains("401 unauthorized") } }
+        XCTAssertEqual(refusals.count, 2, "\(said.withLock { $0 })")
+    }
+
+    func testAHealthAuditOutageSaidOnStdoutIsNotReturnedAsARefusedSignIn() async throws {
+        let codes = try await auditCodes(
+            bin: try stub(others: "Error: failed", stdout: offlineEnvelope))
+
+        XCTAssertEqual(codes, [1, 1])
+    }
+
+    private func auditCodes(
+        bin: URL, onLine: @escaping @Sendable (CLIBridge.LogLine) -> Void = { _ in }
+    ) async throws -> [Int32] {
+        let bridge = await MainActor.run { CLIBridge() }
+        let audit = try await bridge.audit(
+            profile: profile, category: nil, _testExecutable: bin, onLine: onLine)
+        let groups = try await bridge.groupHygiene(
+            profile: profile, _testExecutable: bin, onLine: onLine)
+        return [audit, groups]
     }
 
     func testTheDashboardRecordsAnOutage() async throws {
@@ -117,9 +198,19 @@ final class StderrOutageSiteTests: XCTestCase {
             listFor: "classic-patch-titles", list: #"[{"id":"1"}]"#, listSays: outage,
             others: "Error: 401 unauthorized")
 
-        let cause = try await patchWalkCause(bin: bin)
+        let store = store()
+        let result = try await ReportEngine.collectPatchStatusByTitle(
+            profile: profile, bin: bin, bridge: await MainActor.run { CLIBridge() },
+            dataDir: dataDir, recordManifest: false, stateStore: store, collectStart: Date(),
+            limits: ReportEngine.DeviceCallLimits(timeout: 30), afterReportTimeout: false,
+            onLine: { _ in })
 
-        XCTAssertNotEqual(cause, .serverUnreachable)
+        let outcome = try XCTUnwrap(result).outcome
+        XCTAssertEqual(outcome.exitCode, CLIBridge.exitCodeUnauthorized)
+        XCTAssertTrue(FailureCause.isRejectedSignIn(
+            exitCode: outcome.exitCode, cause: outcome.cause))
+        XCTAssertEqual(store.lastFailureExitCode(for: "patch-status"),
+                       CLIBridge.exitCodeUnauthorized)
     }
 
     private func patchWalkCause(bin: URL) async throws -> FailureCause.Kind? {
@@ -132,18 +223,26 @@ final class StderrOutageSiteTests: XCTestCase {
         return try XCTUnwrap(result).outcome.cause
     }
 
-    func testTheReleaseDateWalkRecordsAnOutage() async throws {
-        let snapshot = dataDir.appendingPathComponent("patch-status", isDirectory: true)
-        try FileManager.default.createDirectory(at: snapshot, withIntermediateDirectories: true)
-        try Data(#"""
-        [{"id":"1","title":"Firefox","on_latest":1,"on_other":0,"total":1,"latest":"1.0",
-          "compliance_pct":"100%"}]
-        """#.utf8).write(
-            to: snapshot.appendingPathComponent("patch-status_20261101T000000.json"))
-
-        let result = await ReportEngine.collectPatchReleaseDates(
-            profile: profile, bin: try stub(), dataDir: dataDir, refreshAfter: 0,
+    private func releaseDateWalk(bin: URL) async -> ReportEngine.PatchReleaseResult? {
+        do {
+            let snapshot = dataDir.appendingPathComponent("patch-status", isDirectory: true)
+            try FileManager.default.createDirectory(
+                at: snapshot, withIntermediateDirectories: true)
+            try Data(#"""
+            [{"id":"1","title":"Firefox","on_latest":1,"on_other":0,"total":1,"latest":"1.0",
+              "compliance_pct":"100%"}]
+            """#.utf8).write(
+                to: snapshot.appendingPathComponent("patch-status_20261101T000000.json"))
+        } catch {
+            XCTFail("\(error)")
+        }
+        return await ReportEngine.collectPatchReleaseDates(
+            profile: profile, bin: bin, dataDir: dataDir, refreshAfter: 0,
             limits: ReportEngine.DeviceCallLimits(timeout: 30), onLine: { _ in })
+    }
+
+    func testTheReleaseDateWalkRecordsAnOutage() async throws {
+        let result = await releaseDateWalk(bin: try stub())
 
         guard case .failed(_, let cause) = result else {
             return XCTFail("\(String(describing: result))")
@@ -161,9 +260,7 @@ final class StderrOutageSiteTests: XCTestCase {
 
         let object = try XCTUnwrap(
             JSONSerialization.jsonObject(with: filled) as? [String: Any])
-        let unreachable = FailureCause.classify(
-            exitCode: 3, stdout: Data(), sawUnreachableOnStderr: true).label
-        XCTAssertEqual(object["historyError"] as? String, unreachable)
+        XCTAssertEqual(object["historyError"] as? String, FailureCause.unreachableLabel)
     }
 
     func testTheTitleByTitlePatchWalkRecordsAnOutage() async throws {

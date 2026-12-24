@@ -104,6 +104,12 @@ final class CLIBridgeConfigErrorTextTests: XCTestCase {
             fileManager.contentsOfDirectory(at: logs, includingPropertiesForKeys: nil)
                 .first { $0.pathExtension == "log" })
         assertNoPath(in: try String(contentsOf: file, encoding: .utf8))
+        // And says why it failed: a record with no cause blames the network.
+        let status = workspace
+            .appendingPathComponent("automation/\(WorkspaceStore.appCollectRunLabel)_status.json")
+        let record = try JSONSerialization.jsonObject(with: Data(contentsOf: status))
+        XCTAssertEqual(
+            (record as? [String: Any])?["failure_cause"] as? String, "configUnreadable")
     }
 
     /// `logText` keeps the file's path for every reason but a link, so no log or run record uses
@@ -127,7 +133,7 @@ final class CLIBridgeConfigErrorTextTests: XCTestCase {
         let callers = [
             "HeadlessRun.swift": 3, "WorkspaceStore+Refresh.swift": 1, "SharedConfigPin.swift": 1,
             "WorkspacePaths.swift": 1, "ProBackup.swift": 1,
-            "ExistingCLISetupFlow.swift": 1, "CLIBridge.swift": 3, "ReportEngine.swift": 1,
+            "CLIBridge.swift": 3, "ReportEngine.swift": 1,
             "ScheduledRunSignals.swift": 1,
         ]
         let short = callers.filter { unreadable[$0.key, default: 0] < $0.value }.keys.sorted()

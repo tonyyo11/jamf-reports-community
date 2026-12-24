@@ -186,6 +186,7 @@ final class NullListSnapshotLoaderTests: NullListSnapshotCase {
                 .contains(AuditRows.auditNotReadNote))
 
         try save("audit", "[]", stamp: "20261202T060000")
+        BoundedFile.resetSizeRefusals()  // as the next report run does
         let clean = report.loadInputs(for: Set(SectionID.allCases))
         XCTAssertFalse(clean.auditNotRead)
     }
@@ -195,7 +196,10 @@ final class NullListSnapshotLoaderTests: NullListSnapshotCase {
     /// `audit` is a clean audit. The newest one unreadable, in either spelling, is still not read.
     func testTheHtmlAuditNotReadIsAskedOfTheNewestFileAcrossBothSpellings() throws {
         let report = HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
-        func notRead() -> Bool { report.loadInputs(for: Set(SectionID.allCases)).auditNotRead }
+        func notRead() -> Bool {
+            BoundedFile.resetSizeRefusals()  // as each report run does
+            return report.loadInputs(for: Set(SectionID.allCases)).auditNotRead
+        }
         try save("audit-findings", "{}", stamp: "20261201T060000")
         try save("audit", "[]", stamp: "20261202T060000")
         XCTAssertFalse(notRead(), "the older audit-findings file is not the newest")
@@ -375,6 +379,23 @@ final class NullListSnapshotReaderTests: NullListSnapshotCase {
         let report = HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
         let net = try XCTUnwrap(report.loadInputs(for: [.needsAttention]).safetyNet)
         XCTAssertNotEqual(net.section, .judged, "an unread newest list is not an empty inventory")
+    }
+
+    /// A `results` envelope is a list, so it is judged; a list that holds no records is not.
+    func testTheSafetyNetReadsAResultsEnvelopeAndNotAListOfNoRecords() throws {
+        let stamp = GoldenFleetClock.stamp(Date())
+        try save(ReportEngine.adeDevicesKind, #"{"instances":1,"rows":[]}"#, stamp: stamp)
+        let stateDir = dataDir.appendingPathComponent("state", isDirectory: true)
+        try FileManager.default.createDirectory(at: stateDir, withIntermediateDirectories: true)
+        try SiteScopeRecord(scope: .whole, collectedAt: Date(), profile: "p", computersCompared: true)
+            .save(stateDir: stateDir)
+        func net(_ computers: String) throws -> EnrollmentSafetyNet {
+            try save("computers", computers, stamp: stamp)
+            let report = HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
+            return try XCTUnwrap(report.loadInputs(for: [.needsAttention]).safetyNet)
+        }
+        XCTAssertEqual(try net(#"{"results":[]}"#).section, .judged)
+        XCTAssertNotEqual(try net("[1]").section, .judged)
     }
 
     func testTheInventoryCSVOfANullComputersFileFailsInsteadOfExportingNoMacs() async throws {
@@ -685,6 +706,19 @@ final class NullListComputersReadersTests: NullListSnapshotCase {
         let empty = StaleDeviceService.snapshot(profile: profile, demoMode: false)
         XCTAssertNil(empty.notRead)
         XCTAssertEqual(OutreachView.emptyKind(empty), .noInventory)
+    }
+
+    /// An error object, `{}` and a list of no records read as no inventory yet, which a collect
+    /// does not explain.
+    func testAnObjectOrAListOfNoRecordsIsNotReadByDevicesOrStaleDevices() throws {
+        for text in ["{}", #"{"error":"not allowed"}"#, "[1]"] {
+            try stage(computers: text)
+            XCTAssertNotNil(
+                DeviceInventoryService.load(profile: profile, demoMode: false).computersUnreadable,
+                text)
+            XCTAssertNotNil(
+                StaleDeviceService.snapshot(profile: profile, demoMode: false).notRead, text)
+        }
     }
 
     /// The Overview's Recent Activity said "No computer inventory yet. A collect writes it."

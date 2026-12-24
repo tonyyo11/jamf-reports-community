@@ -119,22 +119,22 @@ struct MobileFleetService: Sendable {
 
         if let m = model?.trimmingCharacters(in: .whitespacesAndNewlines),
            !m.isEmpty {
-            if m.localizedCaseInsensitiveContains("iPad") { return .iPad }
-            if m.localizedCaseInsensitiveContains("iPhone") { return .iPhone }
-            if m.localizedCaseInsensitiveContains("Apple TV") ||
-               m.localizedCaseInsensitiveContains("AppleTV") { return .appleTV }
-            if m.localizedCaseInsensitiveContains("Vision Pro") { return .visionPro }
+            if m.containsValue("iPad") { return .iPad }
+            if m.containsValue("iPhone") { return .iPhone }
+            if m.containsValue("Apple TV") ||
+               m.containsValue("AppleTV") { return .appleTV }
+            if m.containsValue("Vision Pro") { return .visionPro }
         }
 
         if let t = deviceType?.trimmingCharacters(in: .whitespacesAndNewlines),
            !t.isEmpty {
             // Before the "TV" test; Jamf Pro 11.34 names the device type VISION_PRO.
-            if t.localizedCaseInsensitiveContains("vision") { return .visionPro }
-            if t.localizedCaseInsensitiveContains("tvOS") ||
-               t.localizedCaseInsensitiveContains("AppleTV") ||
-               t.localizedCaseInsensitiveContains("TV") { return .appleTV }
-            if t.localizedCaseInsensitiveContains("iPad") { return .iPad }
-            if t.localizedCaseInsensitiveContains("iPhone") { return .iPhone }
+            if t.containsValue("vision") { return .visionPro }
+            if t.containsValue("tvOS") ||
+               t.containsValue("AppleTV") ||
+               t.containsValue("TV") { return .appleTV }
+            if t.containsValue("iPad") { return .iPad }
+            if t.containsValue("iPhone") { return .iPhone }
         }
         return .other
     }
@@ -256,6 +256,8 @@ struct MobileFleetService: Sendable {
         /// on-disk kind names (`mobile-devices-list`, `classic-ios-profiles`); a
         /// kind absent from disk is absent from the map.
         var sourceDates: [String: Date] = [:]
+        /// The date of the read file the device rows came from: the list, else the inventory.
+        var rowsDate: Date?
         /// A device snapshot was collected and read, whether or not it holds any device.
         var inventoryCollected = false
         /// Each cached mobile feed's newest release per major, for the OS-behind finding.
@@ -458,6 +460,7 @@ struct MobileFleetService: Sendable {
             lhs.profiles.count == rhs.profiles.count &&
             lhs.sourceFile == rhs.sourceFile &&
             lhs.snapshotDate == rhs.snapshotDate &&
+            lhs.rowsDate == rhs.rowsDate &&
             lhs.sourceDates == rhs.sourceDates &&
             lhs.inventoryCollected == rhs.inventoryCollected &&
             lhs.inventoryUnreadable == rhs.inventoryUnreadable &&
@@ -470,8 +473,12 @@ struct MobileFleetService: Sendable {
     /// when no data is available — that's a normal state for tenants that don't
     /// manage mobile devices.
     static func load(profile: String) -> Snapshot {
-        guard let dir = (try? WorkspacePaths.dataDir(for: profile)) else {
-            return .empty
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
+            // A refused data folder is an inventory that could not be read, not one never run.
+            guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
+            var refused = Snapshot.empty
+            refused.inventoryUnreadable = true
+            return refused
         }
         return load(dataDir: dir)
     }
@@ -487,9 +494,16 @@ struct MobileFleetService: Sendable {
         let listURL = newest(deviceKind)
         let candidates = [listURL, newest(legacyInventoryKind)].compactMap { $0 }
         let source = inventorySource(among: candidates, inside: dir)
+        let profilesURL = newest("classic-ios-profiles")
+        for (kind, url) in [
+            (deviceKind, listURL), (legacyInventoryKind, newest(legacyInventoryKind)),
+            ("classic-ios-profiles", profilesURL),
+        ] where url == nil {
+            AttentionLog.noteNone([kind], in: dir)
+        }
         var snapshot = assemble(
             listURL: listURL, inventoryURL: source?.url, inventoryRows: source?.devices,
-            profilesURL: newest("classic-ios-profiles"))
+            profilesURL: profilesURL)
         snapshot.inventoryKind = source?.url.deletingLastPathComponent().lastPathComponent
         // The picker drops a link planted at the newest stamp, which would read as no devices or
         // let an older file of its kind stand in; the other readers ask `newestIsPlanted` first
@@ -582,21 +596,39 @@ struct MobileFleetService: Sendable {
     static func inventorySource(
         among candidates: [URL], inside root: URL? = nil
     ) -> (url: URL, devices: [MobileDeviceInventoryItem], data: Data)? {
-        inventoryChoice(among: candidates) { BoundedFile.readLogged($0, inside: root) }
+        // No root is a test's own files, which no run reports on.
+        guard let root else {
+            return inventoryChoice(among: candidates) { BoundedFile.readLogged($0) }
+        }
+        func kind(of url: URL) -> String {
+            CoreDashboard.spelling(of: url, in: [
+                deviceKind, "mobile_devices_list",
+                legacyInventoryKind, "mobile_device_inventory_details",
+            ]) ?? deviceKind
+        }
+        return inventoryChoice(among: candidates, decoded: { url, ok in
+            if ok { return AttentionLog.noteReadable([kind(of: url)]) }
+            BoundedFile.noteOtherRefusal(kind: kind(of: url), reason: BoundedFile.notAListReason)
+        }) {
+            BoundedFile.readNewestSnapshotLogged($0, kind: [kind(of: $0)], inside: root)
+        }
     }
 
     /// The choice `inventorySource` makes, with the bytes of a candidate supplied by `bytes`
     /// (nil: unreadable). `inventorySource` reads each file only when the walk reaches it; a
     /// caller that already holds the bytes of a day's files returns them from the closure.
     static func inventoryChoice(
-        among candidates: [URL], bytes: (URL) -> Data?
+        among candidates: [URL], decoded: (URL, Bool) -> Void = { _, _ in },
+        bytes: (URL) -> Data?
     ) -> (url: URL, devices: [MobileDeviceInventoryItem], data: Data)? {
         let newestFirst = FileManager.sortedBySnapshotAge(
             candidates.filter(FileManager.isSelectableSnapshot), newestFirst: true) { $0 }
         var readableButEmpty: (url: URL, data: Data)?
         for url in newestFirst {
-            guard let data = bytes(url), let rows = inventoryRows(from: data, file: url)
-            else { continue }
+            guard let data = bytes(url) else { continue }
+            let read = inventoryRows(from: data, file: url)
+            decoded(url, read != nil)
+            guard let rows = read else { continue }
             if !rows.isEmpty { return (url, rows, data) }
             readableButEmpty = readableButEmpty ?? (url, data)
         }
@@ -619,7 +651,9 @@ struct MobileFleetService: Sendable {
         var listRead = false
         let lightDevices = loadDeviceList(from: listURL, success: &listRead)
         readSomething = readSomething || listRead
-        let profiles = loadProfiles(from: profilesURL, success: &readSomething)
+        var profilesRead = false
+        let profiles = loadProfiles(from: profilesURL, success: &profilesRead)
+        readSomething = readSomething || profilesRead
 
         // Determine source file and date from the most recent of the three
         // The date a file stands for is its name's stamp, mtime only without one, so a sync
@@ -629,7 +663,11 @@ struct MobileFleetService: Sendable {
             (FileManager.snapshotDate(of: $0) ?? .distantPast)
                 < (FileManager.snapshotDate(of: $1) ?? .distantPast)
         }
-        let snapshotDate = sourceFile.flatMap(FileManager.snapshotDate(of:))
+        // Only a file that was read dates the snapshot (`inventoryURL` is set for none other).
+        let readFiles = [listRead ? listURL : nil, inventoryURL, profilesRead ? profilesURL : nil]
+        let snapshotDate = readFiles
+            .compactMap { $0.flatMap(FileManager.snapshotDate(of:)) }
+            .max()
 
         // Per-kind freshness for the chip row, from a file that is there — honest even when a
         // kind's own decode failed (see PatchStatusService). A stamp that lies reads as no date.
@@ -652,6 +690,7 @@ struct MobileFleetService: Sendable {
             sourceFile: sourceFile,
             snapshotDate: snapshotDate,
             sourceDates: sourceDates,
+            rowsDate: (listRead ? listURL : inventoryURL).flatMap(FileManager.snapshotDate(of:)),
             inventoryCollected: listRead || inventoryRows != nil
         )
     }
@@ -688,11 +727,13 @@ struct MobileFleetService: Sendable {
         guard let url else { return [] }
         guard let data = BoundedFile.readSnapshotLogged(url) else { return [] }
         guard let devices = try? listRows(decoding: data) else {
+            BoundedFile.noteOtherRefusal(kind: deviceKind, reason: BoundedFile.notAListReason)
             AppLogger.collect.info(
                 "MobileFleetService: failed to decode mobile-devices-list at \(url.lastPathComponent, privacy: .private)"
             )
             return []
         }
+        AttentionLog.noteReadable([deviceKind])
         success = true
         return devices
     }
@@ -704,9 +745,12 @@ struct MobileFleetService: Sendable {
         guard let data = BoundedFile.readSnapshotLogged(url) else { return [] }
         if let profiles = try? JSONDecoder().decode(
             [MobileConfigProfileRow].self, from: data.nullAsEmptyList) {
+            AttentionLog.noteReadable(["classic-ios-profiles"])
             success = true
             return profiles
         }
+        BoundedFile.noteOtherRefusal(
+            kind: "classic-ios-profiles", reason: BoundedFile.notAListReason)
         AppLogger.collect.info(
             "MobileFleetService: failed to decode classic-ios-profiles at \(url.lastPathComponent, privacy: .private)"
         )

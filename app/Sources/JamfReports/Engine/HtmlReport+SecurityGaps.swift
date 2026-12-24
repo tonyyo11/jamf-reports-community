@@ -46,7 +46,7 @@ extension HtmlReport {
             gaps.macs.sort {
                 $0.controls.count != $1.controls.count
                     ? $0.controls.count > $1.controls.count
-                    : $0.name.localizedStandardCompare($1.name) == .orderedAscending
+                    : ReportOrder.natural($0.name, $1.name) == .orderedAscending
             }
             return gaps
         }

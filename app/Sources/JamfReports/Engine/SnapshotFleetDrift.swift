@@ -85,8 +85,7 @@ struct SnapshotFleetDrift {
         unidentified = (current.count - now.count) + (prior.count - before.count)
         let priorIndex = ComputerDateIndex(before), currentIndex = ComputerDateIndex(now)
         func sortedByName(_ macs: [ComputerDates]) -> [ComputerDates] {
-            macs.sorted { ($0.name ?? "").localizedCaseInsensitiveCompare($1.name ?? "")
-                == .orderedAscending }
+            macs.sorted { ReportOrder.precedes($0.name ?? "", $1.name ?? "") }
         }
         func isNew(_ mac: ComputerDates, in index: ComputerDateIndex) -> Bool {
             !index.contains(jamfID: mac.jamfID, serial: mac.serial)

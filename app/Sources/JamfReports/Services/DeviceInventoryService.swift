@@ -26,8 +26,10 @@ enum DeviceInventoryService {
     private static func loadFromDisk(profile: String) -> DeviceInventorySnapshot {
         guard let root = validatedWorkspaceRoot(profile: profile) else {
             return emptySnapshot(
-                warning: "Workspace is missing or not contained in "
-                    + "\(WorkspaceRootStore.displayPath(profile: profile))/"
+                warning: L("""
+                    Workspace is missing or not contained in \
+                    \(WorkspaceRootStore.displayPath(profile: profile))/
+                    """)
             )
         }
 
@@ -35,7 +37,8 @@ enum DeviceInventoryService {
         let now = Date()
         var warnings: [String] = []
         let config = loadConfigHints(root: root, warnings: &warnings)
-        warnings.append(contentsOf: linkedFolderWarnings(config: config, root: root))
+        let folders = linkedFolderWarnings(config: config, root: root)
+        warnings.append(contentsOf: folders.all)
         var sourceFiles: [String] = []
         var newestSourceDate: Date?
         var computersDate: Date?
@@ -66,9 +69,11 @@ enum DeviceInventoryService {
             computersSource = computers.lastPathComponent
             sourceFiles.append(displayPath(computers, root: root))
             let fileDate = FileManager.snapshotDate(of: computers)
-            // Dates the rows only when they read: a file that did not describes none of them.
-            if computerRows != nil { computersDate = fileDate }
-            newestSourceDate = maxDate(newestSourceDate, fileDate)
+            // A file that did not read dates neither its rows nor the inventory.
+            if computerRows != nil {
+                computersDate = fileDate
+                newestSourceDate = maxDate(newestSourceDate, fileDate)
+            }
         } else if let why = unusableFolderReason(
             dataDir: config.jamfCLIDataDir, names: ["computers-list", "computers_list", "computers"]
         ) {
@@ -83,13 +88,13 @@ enum DeviceInventoryService {
             let before = warnings.count
             if let rows = jsonRows(from: compliance, root: root, warnings: &warnings) {
                 complianceRows = rows
+                complianceDate = FileManager.snapshotDate(of: compliance)
+                newestSourceDate = maxDate(newestSourceDate, complianceDate)
             } else {
                 unreadable["device-compliance"] = refusal(warnings, since: before)
             }
             complianceSource = compliance.lastPathComponent
             sourceFiles.append(displayPath(compliance, root: root))
-            complianceDate = FileManager.snapshotDate(of: compliance)
-            newestSourceDate = maxDate(newestSourceDate, complianceDate)
         } else if let why = unusableFolderReason(
             dataDir: config.jamfCLIDataDir, names: ["device-compliance", "device_compliance"]
         ) {
@@ -108,12 +113,13 @@ enum DeviceInventoryService {
             root: root
         ) {
             let before = warnings.count
-            if !loadPatchFailures(patchFailures, root: root, into: &merger, warnings: &warnings) {
+            if loadPatchFailures(patchFailures, root: root, into: &merger, warnings: &warnings) {
+                newestSourceDate = maxDate(
+                    newestSourceDate, FileManager.snapshotDate(of: patchFailures))
+            } else {
                 unreadable["patch-device-failures"] = refusal(warnings, since: before)
             }
             sourceFiles.append(displayPath(patchFailures, root: root))
-            newestSourceDate = maxDate(
-                newestSourceDate, FileManager.snapshotDate(of: patchFailures))
         } else if let why = unusableFolderReason(
             dataDir: config.jamfCLIDataDir, names: ["patch-device-failures", "patch_device_failures"]
         ) {
@@ -155,7 +161,7 @@ enum DeviceInventoryService {
             patchTitles: patchTitles,
             sourceFiles: uniqueSources,
             warnings: warnings,
-            generatedAt: formattedDate(newestSourceDate),
+            advisories: folders.passedOver,
             generatedDate: newestSourceDate,
             computersDate: computersDate,
             isDemo: false,
@@ -210,13 +216,10 @@ enum DeviceInventoryService {
     /// The rows of a snapshot's bytes: the top-level array, or the first list under an envelope
     /// key; `null` is no rows, as it was for every reader before the empty form was ruled per
     /// command, unless `nullIsEmpty` is false: a file the app wrote, whose empty form is `[]`, so
-    /// `null` there is not read. Nil when the bytes are not a list or an object. An object with
-    /// no known key is no rows, or nil when `strict`, so a caller that treats missing rows as
-    /// departures never reads an object as an empty list. The one reader of a snapshot's shape,
-    /// for the newest-file load and a per-day read.
-    static func rows(
-        decoding data: Data, strict: Bool = false, nullIsEmpty: Bool = true
-    ) -> [[String: Any]]? {
+    /// `null` there is not read. Nil for anything else, an object with no known key and a list of
+    /// no records included, so none of them reads as an empty fleet. The one reader of a
+    /// snapshot's shape, for the newest-file load and a per-day read.
+    static func rows(decoding data: Data, nullIsEmpty: Bool = true) -> [[String: Any]]? {
         // A bare number or string parses with fragments allowed and is no list: it stays nil.
         guard let object = try? JSONSerialization.jsonObject(
             with: data, options: .fragmentsAllowed),
@@ -228,7 +231,7 @@ enum DeviceInventoryService {
                 if let rows = dict[key] as? [[String: Any]] { return rows }
             }
         }
-        return strict ? nil : []
+        return nil
     }
 
     /// A merged record's `stale` from the stale rule. The merge keeps the newest source's
@@ -265,15 +268,21 @@ enum DeviceInventoryService {
             patchTitles: [],
             sourceFiles: [],
             warnings: [warning],
-            generatedAt: "No current device data",
             generatedDate: nil,
             isDemo: false
         )
     }
 
-    /// Per-kind newest-file dates for the Devices freshness chip row. Keyed by
-    /// on-disk kind name — computed separately from `load` because
-    /// `DeviceInventorySnapshot` collapses every source to one `generatedDate`.
+    /// `sourceDates` of the kinds `inventory` read: an unread file's name dates no data.
+    static func readDates(
+        profile: String, demoMode: Bool, inventory: DeviceInventorySnapshot
+    ) -> [String: Date] {
+        sourceDates(profile: profile, demoMode: demoMode)
+            .filter { inventory.unreadable[$0.key] == nil }
+    }
+
+    /// Newest file date per on-disk kind name, read or not: what tells a change of files.
+    /// A date shown or judged by comes from `readDates`.
     /// Returns an empty map in demo mode or when the workspace is missing.
     static func sourceDates(profile: String, demoMode: Bool) -> [String: Date] {
         if demoMode { return [:] }
@@ -319,8 +328,9 @@ extension DeviceInventoryService {
         let url = root.appendingPathComponent("config.yaml")
         guard ConfigLoader.isPresent(url) else { return [:] }
         guard let file = validatedFile(url, root: root) else {
-            warnings.append("config.yaml is not a regular file inside the workspace; "
-                + "its settings were not read")
+            warnings.append(L("""
+                config.yaml is not a regular file inside the workspace; its settings were not read
+                """))
             return nil
         }
         let before = warnings.count
@@ -330,14 +340,14 @@ extension DeviceInventoryService {
         else {
             // `readData` names a size or type refusal itself.
             if warnings.count == before {
-                warnings.append("config.yaml could not be read; its settings were not read")
+                warnings.append(L("config.yaml could not be read; its settings were not read"))
             }
             return nil
         }
         do {
             return try ConfigLoader.rawMapping(fromYAML: text)
         } catch {
-            warnings.append("config.yaml is not valid YAML; its settings were not read")
+            warnings.append(L("config.yaml is not valid YAML; its settings were not read"))
             return nil
         }
     }
@@ -371,24 +381,42 @@ fileprivate extension DeviceInventoryService {
     ]
 
     /// One warning per folder Devices reads that is a link: `validatedDirectory` refuses it,
-    /// and without this the screen would go blank with no reason given.
-    static func linkedFolderWarnings(config: ConfigHints, root: URL) -> [String] {
-        guard let dataDir = config.jamfCLIDataDir else { return [] }
-        let folders = snapshotKinds.flatMap(\.names).map {
-            dataDir.appendingPathComponent($0, isDirectory: true)
-        }
-        let linked = folders.filter(isLink).map {
-            "Ignoring \(displayPath($0, root: root)) — it is a symbolic link, and Devices reads "
-                + "only real folders, since another Mac on a shared folder could plant a link. "
-                + "Replace it with the folder itself."
-        }
+    /// and without this the screen would go blank with no reason given. `passedOver` holds the
+    /// ones about a kind that was read all the same: advice, not a failed read.
+    static func linkedFolderWarnings(
+        config: ConfigHints, root: URL
+    ) -> (all: [String], passedOver: Set<String>) {
+        guard let dataDir = config.jamfCLIDataDir else { return ([], []) }
+        var linked: [String] = []
         // A plain file where a folder belongs, or a folder the app cannot list, reads as none.
-        let unusable = folders.filter { !isLink($0) && FileManager.kindFolderProblem($0) != nil }
-            .map {
-                "Ignoring \(displayPath($0, root: root)) — it is not a folder Devices can read "
-                    + "(a plain file, or a folder it cannot list). Replace it with the folder itself."
+        var unusable: [String] = []
+        var passedOver: Set<String> = []
+        for entry in snapshotKinds {
+            let read = latestCachedJSON(dataDir: dataDir, names: entry.names, root: root) != nil
+            for name in entry.names {
+                let folder = dataDir.appendingPathComponent(name, isDirectory: true)
+                let shown = displayPath(folder, root: root)
+                let warning: String
+                if isLink(folder) {
+                    warning = L("""
+                        Ignoring \(shown) — it is a symbolic link, and Devices reads only \
+                        real folders, since another Mac on a shared folder could plant a link. \
+                        Replace it with the folder itself.
+                        """)
+                    linked.append(warning)
+                } else if FileManager.kindFolderProblem(folder) != nil {
+                    warning = L("""
+                        Ignoring \(shown) — it is not a folder Devices can read (a plain \
+                        file, or a folder it cannot list). Replace it with the folder itself.
+                        """)
+                    unusable.append(warning)
+                } else {
+                    continue
+                }
+                if read { passedOver.insert(warning) }
             }
-        return linked + unusable
+        }
+        return (linked + unusable, passedOver)
     }
 
     /// Why a kind whose folders gave no file is not a kind never collected: one of its folders
@@ -397,7 +425,7 @@ fileprivate extension DeviceInventoryService {
         guard let dataDir, names.contains(where: {
             FileManager.kindFolderProblem(dataDir.appendingPathComponent($0, isDirectory: true)) != nil
         }) else { return nil }
-        return "its folder is a link, a plain file or cannot be listed"
+        return L("its folder is a link, a plain file or cannot be listed")
     }
 
     static func validatedDirectory(_ url: URL, root: URL) -> URL? {
@@ -723,11 +751,11 @@ private extension DeviceInventoryService {
             return []
         }
         sourceFiles.append(displayPath(url, root: root))
-        newestSourceDate = maxDate(newestSourceDate, FileManager.snapshotDate(of: url))
-
         // An unreadable file has already added its warning; `patchTitles` has no reader that
-        // could tell it from an empty one.
-        return (jsonRows(from: url, root: root, warnings: &warnings) ?? []).map { item in
+        // could tell it from an empty one. It dates nothing.
+        guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return [] }
+        newestSourceDate = maxDate(newestSourceDate, FileManager.snapshotDate(of: url))
+        return rows.map { item in
             let total = intValue(item["total"]) ?? 0
             let latestCount = intValue(item["on_latest"]) ?? intValue(item["installed"]) ?? 0
             return PatchTitleSummary(
@@ -767,14 +795,14 @@ private extension DeviceInventoryService {
         warnings: inout [String]
     ) -> [[String: Any]]? {
         guard let file = validatedFile(url, root: root) else {
-            warnings.append("Skipped \(shownName(url)); it is not a regular file")
+            warnings.append(L("Skipped \(shownName(url)); it is not a regular file"))
             return nil
         }
         guard let data = readData(
             file, root: root, maxBytes: BoundedFile.limit(for: file), warnings: &warnings)
         else { return nil }
         guard let rows = rows(decoding: data, nullIsEmpty: nullIsEmpty) else {
-            warnings.append("Could not parse \(shownName(url))")
+            warnings.append(L("Could not parse \(shownName(url))"))
             return nil
         }
         return rows
@@ -792,7 +820,7 @@ private extension DeviceInventoryService {
         // UTF-8 only, as `ConfigLoader.readText` reads a config.yaml: a file the loader refuses
         // must not give the screens and the report a scope.
         guard let text = String(data: data, encoding: .utf8) else {
-            warnings.append("Skipped \(shownName(url)); it is not UTF-8 text")
+            warnings.append(L("Skipped \(shownName(url)); it is not UTF-8 text"))
             return nil
         }
         return text
@@ -810,11 +838,12 @@ private extension DeviceInventoryService {
         do {
             return try BoundedFile.read(file, limit: maxBytes, followSymlinks: false, inside: root)
         } catch BoundedFile.Failure.tooLarge {
-            warnings.append("Skipped \(shownName(file)); file is larger than \(maxBytes / 1_048_576) MB")
+            let megabytes = maxBytes / 1_048_576
+            warnings.append(L("Skipped \(shownName(file)); file is larger than \(megabytes) MB"))
         } catch BoundedFile.Failure.notRegular {
-            warnings.append("Skipped \(shownName(file)); it is not a regular file")
+            warnings.append(L("Skipped \(shownName(file)); it is not a regular file"))
         } catch {
-            warnings.append("Could not read \(shownName(file))")
+            warnings.append(L("Could not read \(shownName(file))"))
         }
         return nil
     }
@@ -827,7 +856,7 @@ extension DeviceInventoryService {
     /// The one reader of a device timestamp, shared by Devices and Offline Outreach: ISO 8601
     /// with or without a fraction of any length, then the CSV export forms.
     static func parseDate(_ text: String) -> Date? {
-        guard !text.isEmpty else { return nil }
+        guard !text.isEmpty, !lacksFullYear(text) else { return nil }
         // Jamf Pro timestamps can carry milliseconds (device-compliance's do:
         // "2015-02-17T21:33:23.712Z"); a Mac that failed here had no contact age.
         if let date = ISO8601Time.parse(text) { return date }
@@ -835,6 +864,19 @@ extension DeviceInventoryService {
             if let date = formatter.date(from: text) { return date }
         }
         return nil
+    }
+
+    /// A `yyyy` formatter reads "13/01/26" or "13-Jan-26" literally, as the year 13 or 26. No
+    /// century is guessed, so every reader of typed text refuses a date with no four-digit year.
+    static func lacksFullYear(_ text: String) -> Bool {
+        hasShortYear(text) || !text.contains(#/\d{4}/#)
+    }
+
+    /// The numeric short-year forms ("13/01/26", "01.02.26"), which a sheet leaves blank and the
+    /// run log counts. A version such as "1.2.3" is not one.
+    static func hasShortYear(_ text: String) -> Bool {
+        text.firstMatch(
+            of: #/^\s*\d{1,3}[^\dA-Za-z:]+\d{1,2}[^\dA-Za-z:]+\d{2,3}(?!\d)/#) != nil
     }
 
     // Built once: this runs several times per computer.
@@ -856,7 +898,8 @@ private extension DeviceInventoryService {
 
     static func daysSince(label: String, now: Date) -> Int? {
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let first = trimmed.split(separator: " ").first, let days = Int(first) {
+        // Only a day count: the start of "13 Jan 26" is not one.
+        if let count = trimmed.wholeMatch(of: #/(\d+)( days?( ago)?)?/#), let days = Int(count.1) {
             return days
         }
         guard let date = parseDate(trimmed) else { return nil }
@@ -989,18 +1032,6 @@ fileprivate extension DeviceInventoryService {
         case (.none, .none): nil
         }
     }
-
-    static func formattedDate(_ date: Date?) -> String {
-        guard let date else { return "No current device data" }
-        return mediumShortFormatter.string(from: date)
-    }
-
-    private static let mediumShortFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        return formatter
-    }()
 }
 
 // MARK: - Device identity
@@ -1074,6 +1105,15 @@ extension DeviceInventoryService {
 
     static func readComputerRecordsSplit(
         profile: String, scope: FleetScope = .whole, keys resolved: UnmanagedKeys? = nil
+    ) -> ComputerRecordsRead {
+        // What this read finds wrong goes to the log only, which stays English.
+        Localization.english {
+            computerRecordsSplit(profile: profile, scope: scope, keys: resolved)
+        }
+    }
+
+    private static func computerRecordsSplit(
+        profile: String, scope: FleetScope, keys resolved: UnmanagedKeys?
     ) -> ComputerRecordsRead {
         guard let root = validatedWorkspaceRoot(profile: profile) else { return .absent }
         var warnings: [String] = []
@@ -1155,7 +1195,7 @@ extension DeviceInventoryService {
     ) -> [[String: Any]] {
         guard let url = latestCachedJSON(dataDir: dataDir, names: names, root: root) else {
             if let why = unusableFolderReason(dataDir: dataDir, names: names) {
-                warnings.append("Could not read \(names[0]): \(why)")
+                warnings.append(L("Could not read \(names[0]): \(why)"))
             }
             return []
         }
@@ -1166,9 +1206,16 @@ extension DeviceInventoryService {
     /// warning must not carry a device name.
     static func leftOutWarnings(_ rows: [String: Int]) -> [String] {
         rows.sorted { $0.key < $1.key }.map { source, count in
-            "\(ConfigSchema.displayText(source)): left out \(count) "
-                + "\(count == 1 ? "row" : "rows") that could not be matched to one Mac, because "
-                + "the serial, ID or name they carry fits more than one."
+            let name = ConfigSchema.displayText(source)
+            return count == 1
+                ? L("""
+                    \(name): left out \(count) row that could not be matched to one Mac, because \
+                    the serial, ID or name they carry fits more than one.
+                    """)
+                : L("""
+                    \(name): left out \(count) rows that could not be matched to one Mac, because \
+                    the serial, ID or name they carry fits more than one.
+                    """)
         }
     }
 }

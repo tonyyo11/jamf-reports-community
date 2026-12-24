@@ -172,7 +172,8 @@ struct ScheduleStore: Sendable {
         let data: Data
         do {
             data = try BoundedFile.read(url, limit: Self.readLimit)
-        } catch BoundedFile.Failure.unreadable(ENOENT) {
+        } catch BoundedFile.Failure.unreadable(ENOENT) where !ConfigLoader.isPresent(url) {
+            // A link to a file that is not there now throws below: the list is unknown, not empty.
             return []
         } catch let failure as BoundedFile.Failure {
             throw ReadFailure(failure: failure)
@@ -226,8 +227,8 @@ struct ScheduleStore: Sendable {
 
     /// Writes `records`. Every check that can refuse them (the encoding, the size against
     /// `readLimit`) runs before anything is touched. A file that is not valid schedule data is
-    /// then COPIED to `schedules.json.broken-<stamp>`, never moved: a save that fails leaves the
-    /// old file where it was, and the list still reads as unknown, which keeps the background
+    /// then COPIED to `schedules.json.broken-<stamp>-<id>`, never moved: a save that fails leaves
+    /// the old file where it was, and the list still reads as unknown, which keeps the background
     /// item. A failed write removes the copy while the file still holds what it copied, so a
     /// failure leaves nothing behind; a copy that cannot be made refuses the write. Once the list
     /// is written the save has happened: a permissions step that fails after it is logged, since
@@ -244,11 +245,7 @@ struct ScheduleStore: Sendable {
         do {
             try writeData(data, url)
         } catch {
-            // The copy goes only while the file still holds what it copied: a write that
-            // replaced the file before it failed leaves the copy as the only record of it.
-            if let copy, FileManager.default.contentsEqual(atPath: url.path, andPath: copy.path) {
-                try? FileManager.default.removeItem(at: copy)
-            }
+            if let copy { AtomicInstall.discardCopy(copy, of: url) }
             AppLogger.schedule.error(
                 "schedule write failed: \(error.englishDescription, privacy: .private)")
             throw error
@@ -275,40 +272,21 @@ struct ScheduleStore: Sendable {
     }
 
     /// A copy that cannot be made refuses the write: the file is the operator's only copy of the
-    /// list. The copy holds the bytes the read judged and goes in through
-    /// `AtomicInstall.write(exclusive:)`, which never replaces an entry at the name: one that is
-    /// taken, by a second copy in the same second or by another writer, makes the next number
-    /// try. Nothing already at a copy name is ever removed, and a failed write of the copy
-    /// leaves no partial file.
+    /// list. The copy holds the bytes the read judged (`AtomicInstall.copyAside`).
     private func copyAside(_ invalid: ReadFailure) throws -> URL {
-        let stamp = ScheduledRunRecorder.timestamp(from: Date())
         guard let bytes = invalid.bytes else {
             AppLogger.schedule.error("schedule write refused: the invalid bytes were not held")
             throw WriteFailure.copyFailed
         }
-        for number in 1...Self.copyNameLimit {
-            let copy = url.appendingPathExtension(
-                number == 1 ? "broken-\(stamp)" : "broken-\(stamp)-\(number)")
-            do {
-                try AtomicInstall.write(bytes, to: copy, mode: 0o600, exclusive: true)
-                return copy
-            } catch let error as CocoaError where error.code == .fileWriteFileExists {
-                continue
-            } catch {
-                AppLogger.schedule.error(
-                    """
-                    schedule write refused: the invalid schedules.json could not be copied \
-                    aside: \(error.englishDescription, privacy: .private)
-                    """)
-                throw WriteFailure.copyFailed
-            }
+        do { return try AtomicInstall.copyAside(bytes, of: url) } catch {
+            AppLogger.schedule.error(
+                """
+                schedule write refused: the invalid schedules.json could not be copied \
+                aside: \(error.englishDescription, privacy: .private)
+                """)
+            throw WriteFailure.copyFailed
         }
-        AppLogger.schedule.error("schedule write refused: no free name for the copy aside")
-        throw WriteFailure.copyFailed
     }
-
-    /// Names tried for one copy, `broken-<stamp>` then `-2`, `-3` and so on.
-    private static let copyNameLimit = 100
 
     /// Writes `record`. The result is the copy of an invalid file the write made (see
     /// `commit`): a caller that talks to the user says so with `setAsideNotice`. The compiler

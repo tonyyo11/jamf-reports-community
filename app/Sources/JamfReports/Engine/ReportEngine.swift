@@ -33,6 +33,11 @@ struct ReportEngine: Sendable {
     /// "now" per run).
     let patchHistoryShare = PatchHistoryShare()
 
+    /// The sheet writers a run uses. A test swaps one for a writer that fails part-way, which no
+    /// writer does on data a test can stage.
+    var editPlan: @Sendable ([SheetWriter], Workbook) -> [SheetWriter] = { plan, _ in plan }
+    typealias SheetWriter = (name: String, write: () throws -> Void)
+
     /// The trend-chart tab, the one tab no sheet plan writes.
     static let chartsSheetName = "Charts"
 
@@ -111,6 +116,14 @@ struct ReportEngine: Sendable {
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) async throws -> GeneratedReport {
         let workspaceName = workspace?.name ?? ""
+        // Read-only: a report never writes the pin. A workspace this Mac has not accepted as
+        // Protect-only keeps the full workbook.
+        let protectOnly = EnvironmentProfiles.showsProtectOnlyReport(
+            config: config, workspace: workspaceName)
+        if let note = EnvironmentProfiles.reportRefusalNote(
+            config: config, workspace: workspaceName) {
+            onLine?(.init(timestamp: Date(), level: .warn, text: note))
+        }
 
         // PR-10 / threat-model T-11: strict-mode pre-flight. Abort before any
         // sheet writes if the workspace has tampered or corrupt-manifest
@@ -121,13 +134,15 @@ struct ReportEngine: Sendable {
         let accent = (config.branding ?? BrandingConfig()).sanitizedAccentColor
         let workbook = Workbook(accentColor: accent, percentFormat: config.percentFormat)
         // Read from the collect's verdict, never re-derived: this run may be hours later.
-        workbook.siteScopeNote = SiteScope.persisted(dataDir: dataDir).reportSentence
+        workbook.siteScopeNote = protectOnly
+            ? nil : SiteScope.persisted(dataDir: dataDir).reportSentence
 
         // Capture provenance once per run — jamf-cli version + tenant URL are best-effort.
         let prov = await Provenance.current(
             profile: workspaceName,
             jamfCLIURL: locateJamfCLI(),
-            dataDir: dataDir
+            dataDir: dataDir,
+            readsTenantURL: !protectOnly
         )
 
         // CoreDashboard sheets (jamf-cli JSON)
@@ -135,10 +150,6 @@ struct ReportEngine: Sendable {
         // template order rather than plan order. Unknown SheetID values are skipped
         // with a warning — they are engine-team follow-ups, not fatal errors.
         BoundedFile.resetSizeRefusals()
-        // Read-only: a report never writes the pin. A workspace this Mac has not accepted as
-        // Protect-only keeps the full workbook.
-        let protectOnly = EnvironmentProfiles.resolve(config: config, workspace: workspaceName)
-            .showsProtectOnly(workspace: workspaceName)
         // A Protect-only workbook ignores the template, as the Jamf School one does: every tab a
         // template could name besides these reads Jamf Pro data.
         let sheetTemplate: any ReportTemplate = protectOnly
@@ -152,7 +163,7 @@ struct ReportEngine: Sendable {
                                  includesPlatformAudit: AuditRows.includesPlatform(
                                      config: config, workspace: workspaceName),
                                  protectOnly: protectOnly, now: now)
-        let registry = SheetRegistry(plan: core.sheetPlan)
+        let registry = SheetRegistry(plan: editPlan(core.sheetPlan, workbook))
         for sheetID in sheetTemplate.includedSheets {
             AppLogger.report.debug("sheet \(sheetID.rawValue, privacy: .public)")
         }
@@ -203,20 +214,24 @@ struct ReportEngine: Sendable {
         // After the chart block: it reads snapshots too, and what it refuses is said.
         Self.reportSizeRefusals(artifact: "tabs", onLine: onLine)
         // Nothing to write: no jamf-cli sheet had data, no EA tab, and no Charts tab that stays.
-        // A sheet that failed after its tab was written (a scan it could not read) left a tab
-        // that says so: the workbook is saved, and the run ends partial.
-        let keptFailedTab = coreFailures.contains { workbook.sheet(named: $0.sheet) != nil }
-        if writtenCore.isEmpty, !keptFailedTab, eaWritten.isEmpty,
+        // The Cover, Compliance Posture, Patch Velocity and OS Currency are written with no data
+        // too, so a run where nothing was ever collected is asked for by the folder.
+        // A sheet that failed had data, so that run is not told to collect: `arrange` below ends it
+        // with the sheets by name. A damaged computers file no sheet asked for is no data: this
+        // error names it.
+        if writtenCore.isEmpty || Self.nothingCollected(in: dataDir),
+           sheetFailures.isEmpty, eaWritten.isEmpty,
            workbook.sheet(named: Self.chartsSheetName) == nil
             || !sheets.keeps(Self.chartsSheetName) {
             throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
         }
 
         // The tabs of every writer above, the Charts tab included, as one list.
-        workbook.arrange(by: sheets)
+        try workbook.arrange(by: sheets, leavingOut: coreFailures)
         CoreDashboard.writeCoverManifest(in: workbook, extra: Dictionary(
             (config.customEas ?? []).map { ($0.name, "Custom extension attribute: \($0.column)") },
             uniquingKeysWith: { first, _ in first }))
+        workbook.noteLeftOut(coreFailures)
         if let logo = ReportLogo.load(from: config, profile: workspaceName) {
             workbook.firstSheet?.insertLogo(data: logo, filename: "logo.png")
         }
@@ -229,6 +244,24 @@ struct ReportEngine: Sendable {
                        profile: workspaceName, provenance: prov, day: now, onLine: onLine)
 
         return GeneratedReport(failures: coreFailures, csvFolder: csvFolderURL)
+    }
+
+    /// Whether no source ever landed in `dataDir`: it is absent, or its folders hold nothing. The
+    /// app's own state and the public OS feeds are not data of this server. A folder that cannot
+    /// be listed, and a link or a file at a source's name, is not "nothing": the tabs say why
+    /// they could not read it.
+    static func nothingCollected(in dataDir: URL) -> Bool {
+        guard let entries = FileManager.snapshotFolderEntries(
+            in: dataDir.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)
+        else { return !ConfigLoader.isPresent(dataDir) }
+        return entries.allSatisfy { entry in
+            let name = entry.lastPathComponent
+            if SnapshotRetentionService.nonSnapshotSubdirs.contains(name) || name.hasPrefix("_") {
+                return true
+            }
+            return FileManager.snapshotFolderEntries(
+                in: entry, includingPropertiesForKeys: nil)?.isEmpty == true
+        }
     }
 
     /// This engine's workspace folder; nil for an engine with none (tests).
@@ -529,6 +562,10 @@ struct ReportEngine: Sendable {
         changes: ScopedChanges? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> SummaryEmitOutcome {
+        if let workspace, EnvironmentProfiles.showsProtectOnlyReport(
+            config: config, workspace: workspace.name) {
+            return .protectOnlyWorkspace
+        }
         let fm = FileManager.default
         do {
             try fm.createDirectory(
@@ -795,13 +832,16 @@ struct ReportEngine: Sendable {
         case nothingToSummarize
         /// The summaries directory could not be created.
         case directoryUnavailable
+        /// A confirmed Protect-only workspace: its day's summary is written by the collect's own
+        /// finalize, and a report run has no Jamf Pro snapshot it may read for one.
+        case protectOnlyWorkspace
 
         /// The reason a caller should put behind the `[partial]` marker, or nil
         /// when there is nothing to say — either the summary is on disk, or the
         /// marker has already been emitted by the writer itself.
         var partialReason: String? {
             switch self {
-            case .wrote, .keptExisting, .writeFailed: nil
+            case .wrote, .keptExisting, .writeFailed, .protectOnlyWorkspace: nil
             case .nothingToSummarize: "no jamf-cli snapshots available to summarize"
             case .directoryUnavailable: "the summaries directory could not be created"
             }
@@ -1077,7 +1117,7 @@ struct ReportEngine: Sendable {
             let whole = scopeRun.allMacsLeftOut
                 ? wholeFleetFigures(
                     cachedData: { cachedData(kind: $0) }, wholeMacs: wholeMacs,
-                    complianceProxyPct: nil)
+                    complianceProxyPct: nil, onLine: onLine)
                 : nil
             return Self.mobileOnlySummary(
                 date: date, mobileDeviceCount: mobileDeviceCount, mobile: mobile,
@@ -1188,7 +1228,7 @@ struct ReportEngine: Sendable {
 
         let whole = wholeFleetFigures(
             cachedData: { cachedData(kind: $0) }, wholeMacs: wholeMacs,
-            complianceProxyPct: complianceProxyPct)
+            complianceProxyPct: complianceProxyPct, onLine: onLine)
         let patchRows = whole.patchRows
         let eaRows = whole.eaRows
         let complianceFinalPct = whole.complianceFinalPct
@@ -1341,7 +1381,8 @@ struct ReportEngine: Sendable {
     /// over every Mac. None needs a kept Mac, so a day whose Macs are all left out takes them
     /// too. `complianceProxyPct` is the control-gap proxy, the fallback when no baseline resolves.
     private func wholeFleetFigures(
-        cachedData: (String) -> Data?, wholeMacs: Int, complianceProxyPct: Double?
+        cachedData: (String) -> Data?, wholeMacs: Int, complianceProxyPct: Double?,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> WholeFleetFigures {
         // Patch % — device-weighted (`PatchStatusService.fleetCompliancePct`); nil when
         // patch-status is absent or no title has devices (not the same as 0%).
@@ -1373,8 +1414,16 @@ struct ReportEngine: Sendable {
         let edrAgent = SecurityScoreInputs.edrAgent(in: config)
         var eaRows: [EAResultRow]? = nil
         if !eaBaselines.isEmpty || edrAgent != nil, let eaData = cachedData("ea-results") {
-            let decoded = EAResultRow.decodeSnapshot(eaData)
-            eaRows = decoded.rows
+            let decoded = EAResultRow.decodeNewest(eaData)
+            if let rows = decoded.rows, EAResultRow.isSalvageReason(decoded.reason) {
+                // A part of the fleet: no figure of the day comes from it.
+                let cut = BoundedFile.PartialRead(kind: "ea-results", rows: rows.count)
+                let text = "[warn] \(cut.sentence): today's summary records no figure from it"
+                AppLogger.report.warning("\(text, privacy: .public)")
+                onLine?(.init(timestamp: Date(), level: .warn, text: text))
+            } else {
+                eaRows = decoded.rows
+            }
             if decoded.rows == nil {
                 // `.notice` (not `.debug`) so the shape surfaces without verbose logging;
                 // `reason` is keys-only (PII-safe).
@@ -1705,7 +1754,7 @@ struct ReportEngine: Sendable {
         // Load the mSCP baseline data for the current snapshot — needed even when
         // summaries is empty (first-run case: ea-results exists, summary not yet written).
         let eaSnapshot = try? Self.loadLatestSnapshot(kind: "ea-results", dataDir: dataDir)
-        let eaDecoded = eaSnapshot.map { EAResultRow.decodeSnapshot($0.data) }
+        let eaDecoded = eaSnapshot.map { EAResultRow.decodeNewest($0.data) }
         if let eaDecoded, eaDecoded.rows == nil {
             // `.notice` (not `.debug`) so the shape surfaces without verbose logging;
             // `reason` is keys-only (PII-safe).
@@ -1823,6 +1872,11 @@ struct ReportEngine: Sendable {
             }
         }
 
+        if hasMSCPData, let note = BoundedFile.partialSentence(kind: "ea-results") {
+            ws.write(note, row: embedRow, col: 0, format: .cell)
+            embedRow += 2
+        }
+
         // --- mSCP/STIG compliance charts (appended after existing 5) ---
         embedRow = renderMSCPCharts(
             workbook: workbook, ws: ws, embedRow: embedRow,
@@ -1906,8 +1960,10 @@ struct ReportEngine: Sendable {
             guard slices.contains(where: { $0.count > 0 }) else { continue }
 
             let baseline = idx < baselines.count ? baselines[idx] : nil
-            let footer = ExportText.complianceDonutFooter(
-                total: result.totalDevices, ruleCount: baseline?.ruleCount)
+            let footer = BoundedFile.withPartialNote(
+                ExportText.complianceDonutFooter(
+                    total: result.totalDevices, ruleCount: baseline?.ruleCount),
+                kind: "ea-results")
 
             // Per spec: all six legend rows rendered ("No Data: N (P%)", "Pass (0): N (P%)", …).
             let shownName = ConfigSchema.displayText(result.name)
@@ -1940,7 +1996,10 @@ struct ReportEngine: Sendable {
         // The trend leaves No Data out (no area to stack it in); say how many, so its total
         // is not read against the donut's.
         let noData = points.last?.counts.noData ?? 0
-        let note = ExportText.bandTrendNoDataNote(noData)
+        let cutOff = points.contains(where: \.isSalvaged)
+            ? "Some days are from a cut-off file and count only the rows read." : nil
+        let notes = [ExportText.bandTrendNoDataNote(noData), cutOff].compactMap { $0 }
+        let note = notes.isEmpty ? nil : notes.joined(separator: " ")
         if let png = ChartRenderer.stackedAreaChart(
             series: stackSeries, title: trendTitle, yLabel: "Macs", footnote: note,
             asOf: points.map(\.date).max()) {
@@ -2411,6 +2470,11 @@ struct ReportEngine: Sendable {
     /// The Jamf Pro log of mass actions (jamf-cli 1.40.0+), read as counts. Opt-in, and it keeps the
     /// run's kind limit: `--all` walks a log that only grows.
     static let actionLogsKind = "action-logs"
+    /// The arguments one kind's read runs with, for the collect and for its timing: only the
+    /// action log depends on the run's time.
+    static func runArguments(kind: String, _ base: [String], now: Date) -> [String] {
+        kind == actionLogsKind ? actionLogsArguments(base, now: now) : base
+    }
     /// The action log walk bounded server-side: rows created since the day before the reduction's
     /// window opens, or not in a finished status, so a waiting action of any age is still read.
     /// `out=` lists the finished statuses the server accepts on every release (a filter naming
@@ -2667,8 +2731,7 @@ struct ReportEngine: Sendable {
                 return .unconfirmed
             }
             if exitCode == CLIBridge.exitCodeTimedOut { return .unconfirmed }
-            if exitCode != 0, stderr.sawUnreachableServer || FailureCause.mentionsUnreachableServer(
-                String(decoding: stdout, as: UTF8.self)) { return .unconfirmed }
+            if exitCode != 0, stderr.connection.reading(stdout).isOutage { return .unconfirmed }
             return exitCode == 0 ? .alive : .rejected
         }
     }
@@ -3174,8 +3237,7 @@ struct ReportEngine: Sendable {
                 guard let collected = try await Self.collectOneKind(
                     kind: kind,
                     profile: Self.platformOnlyKinds.contains(kind) ? platformProfile : profile,
-                    arguments: kind == Self.actionLogsKind
-                        ? Self.actionLogsArguments(args, now: collectStart) : args,
+                    arguments: Self.runArguments(kind: kind, args, now: collectStart),
                     supportsQuietFlags: supportsQuietFlags, bin: bin, bridge: bridge,
                     dataDir: dataDir, recordManifest: recordManifest,
                     keepAccountNames: keepAccountNames,
@@ -3419,43 +3481,80 @@ struct ReportEngine: Sendable {
     }
 
     /// One `[warn]` per snapshot this report could not read, for its size or for another reason
-    /// (a folder where the file should be, a link, a read error), and a Needs attention item per
-    /// kind of refusal (`snapshotTooLarge`, `snapshotNotRead`), less what this run's
-    /// `eaSnapshotUnreadable` item already names; clears an item when its kind has
-    /// none. A tab left out is a skip, not a
-    /// `[partial]` run, so the reason is a `[warn]`. `artifact` is what the data was left out of.
+    /// (a folder where the file should be, a link, a read error) or read only up to a cut, and a
+    /// Needs attention item per reason, naming the kinds (`keepUnread` says which and when a
+    /// name goes). A tab left out is a skip, not a `[partial]` run, so the reason is a `[warn]`.
+    /// `artifact` is what the data was left out of.
     static func reportSizeRefusals(
-        artifact: String, clearsWhenNone: Bool = true,
-        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
+        artifact: String, onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) {
         // The data is omitted; a tab that also reads other snapshots may still be written.
         func warn(_ sentence: String) {
-            let text = "[warn] \(sentence): its data is left out of the \(artifact)"
+            let text = "[warn] \(sentence)"
             AppLogger.report.warning("\(text, privacy: .private)")
             onLine?(.init(timestamp: Date(), level: .warn, text: text))
         }
         let others = BoundedFile.allOtherRefusals
         let refusals = BoundedFile.allSizeRefusals
-        for other in others { warn(other.sentence) }
-        for refusal in refusals { warn(refusal.sentence) }
-        // One item per file: the custom EA tabs raise their own, which names the snapshots.
-        var eaItem = ""
-        if case .raised(let text)? = AttentionLog.current?.changes[.eaSnapshotUnreadable] {
-            eaItem = text
+        let partials = BoundedFile.allPartialReads
+        let left = ": its data is left out of the \(artifact)"
+        for other in others { warn(other.sentence + left) }
+        for refusal in refusals { warn(refusal.sentence + left) }
+        for partial in partials { warn(partial.sentence + ": the figures from it are partial") }
+        keepUnread(
+            .snapshotNotRead, now: others.map(\.kind),
+            lead: "Not read, so left out of reports: ", tail: ". See the run log for why.")
+        keepUnread(
+            .snapshotTooLarge, now: refusals.map(\.kind),
+            lead: "Too large to read, so left out of reports: ",
+            tail: ". See the run log for sizes.")
+        keepUnread(
+            .snapshotReadInPart, now: partials.map(\.kind),
+            lead: "Read only in part: ", tail: ". See the run log for why.")
+    }
+
+    /// One rule for every report: it raises `code` for the kinds `now`, and drops a kind the
+    /// open item names only when this report read that kind and found it readable. A kind no
+    /// report of the run read stays, and one a report of the run could not use stays through
+    /// that run. One item per file: a kind the open custom EA item calls unreadable is not
+    /// listed as not read or too large too, whichever report or run found it.
+    private static func keepUnread(
+        _ code: AttentionCode, now: [String], lead: String, tail: String
+    ) {
+        let eaItem = code == .snapshotReadInPart
+            ? nil : AttentionLog.openItem(.eaSnapshotUnreadable)?.message
+        let eaNamed = Set((eaItem ?? "").split(separator: " ").map(String.init))
+        let own = now.filter { !eaNamed.contains($0) }
+        let open = AttentionLog.openItem(code)
+        // The stored names, when the item has them: the message can be cut short of one.
+        let listed = open.map { $0.kinds ?? namedKinds(in: $0.message, after: lead) } ?? []
+        let failed = AttentionLog.unusable(adding: own, for: code)
+        let kept = listed.filter {
+            !eaNamed.contains($0)
+                && (failed.contains($0)
+                    || !AttentionLog.wasReadable(anyOf: CoreDashboard.spellings(of: $0)))
         }
-        func attend(_ code: AttentionCode, kinds: [String], _ message: (String) -> String) {
-            let kinds = kinds.filter { !eaItem.contains($0) }
-            if kinds.isEmpty {
-                if clearsWhenNone { AttentionLog.clear(code) }
-            } else {
-                AttentionLog.raise(code, message(kinds.joined(separator: ", ")))
-            }
+        let all = Set(own).union(kept).sorted()
+        if all.isEmpty {
+            if open != nil { AttentionLog.clear(code) }
+        } else if !own.isEmpty || kept != listed {
+            AttentionLog.raise(code, lead + all.joined(separator: ", ") + tail, kinds: all)
         }
-        attend(.snapshotNotRead, kinds: others.map(\.kind)) {
-            "Not read, so left out of reports: \($0). See the run log for why."
+    }
+
+    /// The kind names a `keepUnread` message lists, for an item written without
+    /// `AttentionItem.kinds`: a cut message gives its whole names only.
+    private static func namedKinds(in message: String, after lead: String) -> [String] {
+        guard message.hasPrefix(lead) else { return [] }
+        let rest = message.dropFirst(lead.count)
+        let names: [Substring]
+        if let end = rest.range(of: ". ") {
+            names = rest[..<end.lowerBound].split(separator: ",")
+        } else {
+            names = Array(rest.split(separator: ",").dropLast())
         }
-        attend(.snapshotTooLarge, kinds: refusals.map(\.kind)) {
-            "Too large to read, so left out of reports: \($0). See the run log for sizes."
+        return names.map { $0.trimmingCharacters(in: .whitespaces) }.filter { name in
+            !name.isEmpty && name.allSatisfy { $0.isLetter || $0.isNumber || "-_".contains($0) }
         }
     }
 
@@ -3998,7 +4097,7 @@ struct ReportEngine: Sendable {
                 sawNoDeclarationData: stderrWatcher.sawNoDeclarationData,
                 sawSoftwareUpdatePlansOff: stderrWatcher.sawSoftwareUpdatePlansOff,
                 sawKeychainLocked: stderrWatcher.sawKeychainLocked,
-                sawUnreachable: stderrWatcher.sawUnreachableServer,
+                stderrSignals: stderrWatcher.connection,
                 useCachedData: useCachedData,
                 dataDir: dataDir, stateStore: stateStore, collectStart: collectStart,
                 onLine: onLine
@@ -4081,7 +4180,7 @@ struct ReportEngine: Sendable {
         sawNoDeclarationData: Bool = false,
         sawSoftwareUpdatePlansOff: Bool = false,
         sawKeychainLocked: Bool = false,
-        sawUnreachable: Bool = false,
+        stderrSignals: ConnectionSignals = ConnectionSignals(),
         exit4MayBeNotSetUp: Bool = true,
         useCachedData: Bool,
         dataDir: URL,
@@ -4103,7 +4202,7 @@ struct ReportEngine: Sendable {
                 sawNoDeclarationDataOnStderr: sawNoDeclarationData,
                 sawSoftwareUpdatePlansOffOnStderr: sawSoftwareUpdatePlansOff,
                 sawKeychainLockedOnStderr: sawKeychainLocked,
-                sawUnreachableOnStderr: sawUnreachable)
+                stderrSignals: stderrSignals)
         var outcome = CollectOutcome(kind: kind, exitCode: exitCode, cause: cause.kind)
         stateStore?.record(.failed(exitCode: exitCode), report: kind, at: collectStart,
                            cause: cause)
@@ -4605,8 +4704,9 @@ struct ReportEngine: Sendable {
         var attempted = 0
         var answered = 0
         var lastFailure: Int32?
-        /// The stderr of the call `lastFailure` came from, which classifies the record.
+        /// The stderr and stdout of the call `lastFailure` came from, which classify the record.
         var lastFailureStderr: StderrSignalWatcher?
+        var lastFailureOutput = Data()
         // Every definition of each title whose body parsed, for `patch-version-dates`.
         var versionRows: [String: [PatchVersionDate]] = [:]
         var currentTitles: [String: String] = [:]
@@ -4639,12 +4739,15 @@ struct ReportEngine: Sendable {
                              text: "[warn] patch-definitions: title \(titleId) \(what) — skipping"))
                 lastFailure = exit ?? launchFailureExitCode
                 lastFailureStderr = stderr
+                lastFailureOutput = captureResult?.1 ?? Data()
                 if let exit, repeatingTitleExits.contains(exit) {
                     onLine(.init(
                         timestamp: Date(), level: .warn,
                         text: "[warn] stopped \(patchReleaseDatesKind): \(exitText(exit)), which "
                             + "every later title would repeat"))
-                    return .failed(exitCode: exit, cause: walkFailureCause(exit, stderr: stderr))
+                    return .failed(
+                        exitCode: exit,
+                        cause: walkFailureCause(exit, stdout: lastFailureOutput, stderr: stderr))
                 }
                 if timeoutStreak >= limits.stopAfterTimeouts {
                     onLine(.init(
@@ -4682,7 +4785,9 @@ struct ReportEngine: Sendable {
                          text: "[warn] \(patchReleaseDatesKind): no title answered — not written"))
             return .failed(
                 exitCode: lastFailure,
-                cause: lastFailure.flatMap { walkFailureCause($0, stderr: lastFailureStderr) })
+                cause: lastFailure.flatMap {
+                    walkFailureCause($0, stdout: lastFailureOutput, stderr: lastFailureStderr)
+                })
         }
         // Write merged snapshot.
         do {
@@ -4806,6 +4911,11 @@ struct ReportEngine: Sendable {
         guard ProfileService.isValid(profile) else {
             throw ReportEngineError.invalidProfile(profile)
         }
+        // The computers and EA snapshots a confirmed Protect-only workspace keeps are from before
+        // it dropped Jamf Pro: no export is built from them.
+        if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) {
+            throw ReportEngineError.noJamfPro(profile: profile, operation: "The inventory CSV")
+        }
         let dataDir = try workspacePaths.dataDir(for: profile)
 
         // Load the latest computers snapshot.
@@ -4863,12 +4973,11 @@ struct ReportEngine: Sendable {
         }
 
         let csv = lines.joined(separator: "\n")
-        let fm = FileManager.default
-        try fm.createDirectory(
-            at: outputURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try csv.write(to: outputURL, atomically: true, encoding: .utf8)
+        try ReportWriteFailure.naming(outputURL) {
+            try FileManager.default.createDirectory(
+                at: outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try csv.write(to: outputURL, atomically: true, encoding: .utf8)
+        }
     }
 
     /// Since 2.8.0 the `computers` rows nest their fields in sections, so a CSV of the
@@ -4929,11 +5038,16 @@ struct ReportEngine: Sendable {
             aiNarrative: aiNarrative, expandAll: false, locateJamfCLI: locateJamfCLI,
             now: now, onLine: onLine)
         let configProfile = workspace?.name ?? ""
+        if let note = EnvironmentProfiles.reportRefusalNote(
+            config: config, workspace: configProfile) {
+            onLine?(.init(timestamp: Date(), level: .warn, text: note))
+        }
         let written = try await report.generate(
-            outputURL: outputURL, profileName: configProfile, sections: template.htmlSections
+            outputURL: outputURL, profileName: configProfile,
+            sections: htmlSections(of: template, config: config, workspace: workspace)
         )
         // Never clears: the workbook of the same run may have raised it for another source.
-        reportSizeRefusals(artifact: "sections", clearsWhenNone: false, onLine: onLine)
+        reportSizeRefusals(artifact: "sections", onLine: onLine)
         // The report says each of these in its own sections; the run says it too, so a log that
         // is read without the file does. The caller decides what that does to the run.
         if !written.unreadSources.isEmpty {
@@ -4947,6 +5061,21 @@ struct ReportEngine: Sendable {
         // stream so the GUI can show it in the "Report ready" toast.
         onLine?(sha256LogLine(hash: written.digest, artifact: outputURL))
         return written
+    }
+
+    /// The sections the HTML report and the PDF render. A confirmed Protect-only workspace keeps
+    /// the template's Protect sections and the ones that read no Jamf Pro file: every other
+    /// section builds from a Jamf Pro snapshot the workspace no longer reports on. A template
+    /// that lists no Protect section gets them all, or its report would hold nothing.
+    static func htmlSections(
+        of template: any ReportTemplate, config: ReportConfig, workspace: WorkspaceID?
+    ) -> [SectionID] {
+        guard let workspace, EnvironmentProfiles.showsProtectOnlyReport(
+            config: config, workspace: workspace.name) else { return template.htmlSections }
+        let kept: Set<SectionID> = [.needsAttention, .protectAlerts, .protectAgents, .auditAppendix]
+        let shown = template.htmlSections.filter(kept.contains)
+        if shown.contains(.protectAlerts) || shown.contains(.protectAgents) { return shown }
+        return FullInstanceTemplate().htmlSections.filter(kept.contains)
     }
 
     /// The HTML report for `template`: its display name for the header, the groups it opens,
@@ -5016,6 +5145,10 @@ struct ReportEngine: Sendable {
         try preflightStrictManifestCheck(config: config, dataDir: dataDir)
         // The HTML appendix lists the refusals of this run, not an earlier one's.
         BoundedFile.resetSizeRefusals()
+        if let note = EnvironmentProfiles.reportRefusalNote(
+            config: config, workspace: workspace?.name ?? "") {
+            onLine?(.init(timestamp: Date(), level: .warn, text: note))
+        }
         // The HTML goes to a temp file first; the PDF is rendered from its text.
         let tmpDir = FileManager.default.temporaryDirectory
         let tmpHTML = tmpDir.appendingPathComponent(
@@ -5030,10 +5163,10 @@ struct ReportEngine: Sendable {
         let written = try await report.generate(
             outputURL: tmpHTML,
             profileName: workspace?.name ?? "",
-            sections: template.htmlSections
+            sections: htmlSections(of: template, config: config, workspace: workspace)
         )
         defer { try? FileManager.default.removeItem(at: tmpHTML) }
-        reportSizeRefusals(artifact: "PDF", clearsWhenNone: false, onLine: onLine)
+        reportSizeRefusals(artifact: "PDF", onLine: onLine)
 
         // Apply pagination strategy by injecting CSS page-break rules into the HTML
         // before passing to PDFExporter. WKWebView honors `page-break-after` in print.
@@ -5253,7 +5386,7 @@ struct ReportEngine: Sendable {
                 let cause = FailureCause.classify(
                     exitCode: exitCode, stdout: data, sawForbiddenOnStderr: stderrWatcher.sawForbidden,
                     sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked,
-                    sawUnreachableOnStderr: stderrWatcher.sawUnreachableServer)
+                    stderrSignals: stderrWatcher.connection)
                 onLine(.init(timestamp: Date(), level: .warn,
                              text: "[warn] \(kind): exit \(exitCode) — skipped"
                                 + causeSuffix(cause)))
@@ -5513,7 +5646,7 @@ struct ReportEngine: Sendable {
                     exitCode: exitCode, stdout: data,
                     sawForbiddenOnStderr: stderrWatcher.sawForbidden,
                     sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked,
-                    sawUnreachableOnStderr: stderrWatcher.sawUnreachableServer)
+                    stderrSignals: stderrWatcher.connection)
                 onLine(.init(timestamp: Date(), level: .warn,
                              text: "[warn] \(kind): exit \(exitCode) — skipped"
                                 + causeSuffix(cause)))
@@ -5584,10 +5717,16 @@ struct ReportEngine: Sendable {
                     configured: config.jamfCli?.collectSkip, profile: $0.name)
             } ?? [])
         let sheets = sheetSettings(config, tabs: core.sheetPlan.map(\.name), onLine: onLine)
-        let (_, schoolFailures) = core.writeAll(sheets: sheets, onLine: onLine)
+        let (written, schoolFailures) = core.writeAll(sheets: sheets, onLine: onLine)
         reportSizeRefusals(artifact: "tabs", onLine: onLine)
+        // Nothing to write, as in the Jamf Pro engine: a workbook with no tab would count as the
+        // newest report.
+        if written.isEmpty, schoolFailures.isEmpty {
+            throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
+        }
 
-        workbook.arrange(by: sheets)
+        try workbook.arrange(by: sheets, leavingOut: schoolFailures)
+        workbook.noteLeftOut(schoolFailures)
         try workbook.write(to: outputURL)
         let folder = writeCSVFolder(
             of: workbook, besideWorkbook: outputURL, requested: csvFolder, config: config,
@@ -6504,7 +6643,7 @@ struct ReportEngine: Sendable {
 
         let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
             as? String ?? "dev"
-        let generatorLabel = "JamfReports \(appVersion)"
+        let generatorLabel = "\(ProductName.token) \(appVersion)"
 
         let manifest = [
             "filename: \(artifactURL.lastPathComponent)",
@@ -6577,6 +6716,9 @@ enum ReportEngineError: Error, LocalizedError {
     /// Nothing in `URL` could be written. `refused` is what the read refused, kept at the moment
     /// the run ended: the shared record belongs to the next report, which clears it as it starts.
     case noCachedData(URL, refused: String?)
+    /// Every sheet failed and none left a note, so no workbook was saved. The sheets in workbook
+    /// order.
+    case noSheetWritten([String])
     /// No report folder for `profile`: its workspace is missing, or `Generated Reports` in it is a
     /// link or otherwise refused.
     case reportFolderUnavailable(String)
@@ -6609,6 +6751,8 @@ enum ReportEngineError: Error, LocalizedError {
     case collectDead(profile: String, failedCount: Int, cause: ReportEngine.DeadRunCause = .outage)
     /// A Protect-only run whose `profiles.protect` is a shared value not yet confirmed here.
     case protectNotConfirmed(String)
+    /// An export that reads Jamf Pro snapshots, asked of a confirmed Protect-only workspace.
+    case noJamfPro(profile: String, operation: String)
     /// PR-10 / threat-model T-11: raised at run start when
     /// `jamf_cli.require_manifest: true` and at least one snapshot directory's
     /// newest JSON fails SHA-256 verification (mismatch or corrupt manifest).
@@ -6634,7 +6778,9 @@ enum ReportEngineError: Error, LocalizedError {
             if let refused {
                 return "No cached jamf-cli data could be read in \(Self.shown(dir)): \(refused)."
             }
-            return "No cached jamf-cli data found in \(Self.shown(dir)). Run 'collect' first."
+            return L("No cached jamf-cli data found in \(Self.shown(dir)). Run 'collect' first.")
+        case .noSheetWritten(let sheets):
+            return L("No sheet of this report could be written: \(sheets.joined(separator: ", ")). The run log says why.")
         case .reportFolderUnavailable(let profile):
             return "No usable report folder for profile '\(ConfigSchema.displayText(profile))': "
                 + "output.output_dir was refused and \(WorkspacePaths.generatedReportsDirName) in "
@@ -6643,7 +6789,7 @@ enum ReportEngineError: Error, LocalizedError {
             return "jamf-cli not found on PATH. Install it via Homebrew or from GitHub."
         case .jamfCLITooOld(let installed):
             return "jamf-cli \(installed) is older than "
-                + "\(JamfCLIInstaller.minimumSupportedVersion), the oldest Jamf Reports can run. "
+                + "\(JamfCLIInstaller.minimumSupportedVersion), the oldest \(ProductName.display) can run. "
                 + "Update jamf-cli in Settings."
         case .invalidProfile(let p):
             return "Invalid profile name '\(ConfigSchema.displayText(p))'."
@@ -6662,6 +6808,9 @@ enum ReportEngineError: Error, LocalizedError {
                 "No snapshot was written."
         case .protectNotConfirmed(let reason):
             return reason
+        case .noJamfPro(let profile, let operation):
+            return "'\(ConfigSchema.displayText(profile))' holds only a Jamf Protect profile; "
+                + "\(operation) needs Jamf Pro."
         case .collectDead(let p, let n, let cause):
             switch cause {
             case .outage:

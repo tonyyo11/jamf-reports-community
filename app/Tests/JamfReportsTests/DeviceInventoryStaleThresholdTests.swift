@@ -98,7 +98,7 @@ final class DeviceInventoryStaleThresholdTests: XCTestCase {
 
         let snapshot = DeviceInventorySnapshot(
             devices: records, patchTitles: [], sourceFiles: [], warnings: [],
-            generatedAt: "", generatedDate: nil, isDemo: false)
+            generatedDate: nil, isDemo: false)
         let rule = StaleRule(days: 30, basis: snapshot.staleBasis)
         XCTAssertEqual(snapshot.devices.filter { $0.isStale(rule, now: Date()) }.count, 2)
 

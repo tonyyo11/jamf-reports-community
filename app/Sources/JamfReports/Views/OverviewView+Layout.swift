@@ -354,10 +354,20 @@ extension OverviewView {
 
     var agents: [SecurityAgent] {
         guard !workspace.demoMode else { return DemoData.securityAgents }
-        return OverviewLiveDataLoader.agents(
-            live.agents, overFleet: overviewWholeFleetCount, edrAgentName: workspace.edrAgentName,
+        return Self.agentCards(
+            live.agents, overFleet: overviewWholeFleetCount,
             edrSeries: trendStore.currentPoints(metric: .edrAgent).map(\.value),
-            agentNames: workspace.agentMetrics.compactMap(\.agentName))
+            workspace: workspace)
+    }
+
+    /// The live agent cards, named from the configured list as the pickers and score rows are.
+    static func agentCards(
+        _ agents: [SecurityAgent], overFleet fleet: Int, edrSeries: [Double],
+        workspace: WorkspaceStore
+    ) -> [SecurityAgent] {
+        OverviewLiveDataLoader.agents(
+            agents, overFleet: fleet, edrAgentName: workspace.edrAgentName, edrSeries: edrSeries,
+            agentNames: workspace.configuredAgentNames)
     }
 
     var recentRows: [RecentDeviceRow] {

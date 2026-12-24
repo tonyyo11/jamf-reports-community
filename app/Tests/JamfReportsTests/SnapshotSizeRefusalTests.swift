@@ -229,9 +229,9 @@ final class SnapshotSizeRefusalTests: XCTestCase {
         AttentionLog.$current.withValue(log) {
             ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: lines.add)
         }
-        guard case .cleared? = log.changes[.snapshotTooLarge] else {
-            return XCTFail("a snapshot that is not a regular file is not \"too large to read\"")
-        }
+        XCTAssertNil(
+            log.changes[.snapshotTooLarge],
+            "a snapshot that is not a regular file is not \"too large to read\"")
         guard case .raised(let message)? = log.changes[.snapshotNotRead] else {
             return XCTFail("\(log.changes)")
         }
@@ -244,8 +244,8 @@ final class SnapshotSizeRefusalTests: XCTestCase {
     }
 
     /// Both kinds of refusal in one run raise both items, the warnings keep their order (other
-    /// refusals first), and a tabs run with neither clears both.
-    func testASizeRefusalAndAnotherRefusalRaiseBothItemsAndANoneRunClearsThem() throws {
+    /// refusals first), and a run with neither and no open item records nothing.
+    func testASizeRefusalAndAnotherRefusalRaiseBothItemsAndANoneRunRecordsNothing() throws {
         let link = data.appendingPathComponent("policy-status/policy-status_20261019T080000.json")
         try FileManager.default.createDirectory(at: link, withIntermediateDirectories: true)
         XCTAssertNil(BoundedFile.readNewestSnapshotLogged(
@@ -271,8 +271,7 @@ final class SnapshotSizeRefusalTests: XCTestCase {
         AttentionLog.$current.withValue(none) {
             ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: lines.add)
         }
-        XCTAssertEqual(none.changes[.snapshotTooLarge], .cleared)
-        XCTAssertEqual(none.changes[.snapshotNotRead], .cleared)
+        XCTAssertTrue(none.changes.isEmpty, "\(none.changes)")
     }
 
     /// An HTML run and a workbook run read the same damaged computers file the same way: the
@@ -303,12 +302,11 @@ final class SnapshotSizeRefusalTests: XCTestCase {
         }
     }
 
-    /// A sections or PDF run reads fewer snapshots than a tabs run, so one with no refusal
-    /// cannot say the tabs' item is gone.
-    func testAnArtifactThatClearsNothingLeavesBothItemsAlone() {
+    /// A run that read nothing and has no open item records nothing.
+    func testARunThatReadNothingRecordsNothing() {
         let log = AttentionLog(profile: "refusal-test", usesAppRecord: false)
         AttentionLog.$current.withValue(log) {
-            ReportEngine.reportSizeRefusals(artifact: "sections", clearsWhenNone: false) { _ in }
+            ReportEngine.reportSizeRefusals(artifact: "sections") { _ in }
         }
         XCTAssertTrue(log.changes.isEmpty, "\(log.changes)")
     }

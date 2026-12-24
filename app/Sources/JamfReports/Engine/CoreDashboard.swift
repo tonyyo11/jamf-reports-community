@@ -45,7 +45,10 @@ struct CoreDashboard: Sendable {
     /// What the fleet scope counts (`CoreDashboard+FleetScope`), decided once per report; nil
     /// with the switch off, so a report with it off reads nothing extra.
     private let scopeRunCache = OnceCache<SummaryScopeRun?>()
-    var scopeRun: SummaryScopeRun? { scopeRunCache.value { makeScopeRun() } }
+    var scopeRun: SummaryScopeRun? {
+        // The unmanaged scope counts Jamf Pro rows; a Protect-only run's would be leftovers.
+        protectOnly ? nil : scopeRunCache.value { makeScopeRun() }
+    }
     private let scopeNoteCache = OnceCache<FleetScopeNote?>()
     /// What the scope left out, for the cells and prompts that say so; nil with the switch off.
     var scopeNote: FleetScopeNote? { scopeNoteCache.value { makeScopeNote() } }
@@ -545,7 +548,7 @@ struct CoreDashboard: Sendable {
     private static func titleThenFirstWindow(
         _ lhs: VersionVelocity, _ rhs: VersionVelocity
     ) -> Bool {
-        let order = lhs.title.localizedCaseInsensitiveCompare(rhs.title)
+        let order = ReportOrder.compare(lhs.title, rhs.title)
         if order != .orderedSame { return order == .orderedAscending }
         let left: Date = lhs.windows.first?.start ?? .distantPast
         let right: Date = rhs.windows.first?.start ?? .distantPast
@@ -661,7 +664,8 @@ struct CoreDashboard: Sendable {
         let names = Self.patchFailureKinds
         // The app writes `[]` for a clean scan, so `null` is a damaged file, as is any other
         // shape.
-        guard let raw = try loadScan(names: names), raw is [[String: Any]] else {
+        guard let raw = try loadScan(names: names, accepts: { $0 is [[String: Any]] }),
+              raw is [[String: Any]] else {
             try failUnreadableScan("Patch Failures", names: names, ncols: 8)
         }
         let ws = workbook.addSheet("Patch Failures")
@@ -772,7 +776,8 @@ struct CoreDashboard: Sendable {
 
     func writeUpdateFailures() throws {
         let names = Self.updateFailureKinds
-        guard let raw = try loadScan(names: names), Self.isUpdateScan(raw) else {
+        guard let raw = try loadScan(names: names, accepts: Self.isUpdateScan),
+              Self.isUpdateScan(raw) else {
             try failUnreadableScan("Update Failures", names: names, ncols: 8)
         }
         let ws = workbook.addSheet("Update Failures")
@@ -838,11 +843,13 @@ struct CoreDashboard: Sendable {
     /// The newest failure scan's tree: nil when the file is there and cannot be used (a read
     /// refused it, as for a link, or it is not JSON, or it holds `null`), which the tab says;
     /// `noCachedData` when there is no file, which leaves the tab out.
-    private func loadScan(names: [String]) throws -> Any? {
+    private func loadScan(names: [String], accepts: @escaping (Any) -> Bool) throws -> Any? {
         // A link or a plain file where the scan folder should be leaves no snapshot to cache, so
         // the load below would say "no data" and leave the tab out.
         if FileManager.hasUnreadableSnapshotFolder(kinds: names, in: dataDir) { return nil }
-        do { return try loadLatestJSON(names: names) } catch CoreDashboardError.noCachedData
+        do {
+            return try loadLatestJSON(names: names, accepts: accepts)
+        } catch CoreDashboardError.noCachedData
             where newestSnapshotUnreadable(names: names) {
             return nil
         } catch let error as CoreDashboardError {
@@ -972,7 +979,10 @@ struct CoreDashboard: Sendable {
     /// sheet ([fail]) instead of skipping it.
     private func loadAllDeviceComplianceRows() throws -> [DeviceComplianceRow] {
         let data = try loadLatestJSONData(names: Self.complianceKinds)
-        return try JSONDecoder().decode([DeviceComplianceRow].self, from: data.nullAsEmptyList)
+        let rows = try JSONDecoder().decode(
+            [DeviceComplianceRow].self, from: data.nullAsEmptyList)
+        AttentionLog.noteReadable(Self.complianceKinds)
+        return rows
     }
 
     /// The rows a Mac figure counts: `loadAllDeviceComplianceRows` less the Macs the fleet scope
@@ -1285,7 +1295,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("EA Coverage")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("EA Coverage"),
-                                      subtitle: "Generated: \(ts)", ncols: 5,
+                                      subtitle: BoundedFile.withPartialNote(
+                                          "Generated: \(ts)", kind: "ea-results"), ncols: 5,
                                       scope: wholeFleetSheetNote(["EA Coverage"]))
         ws.setColumnWidth(0, 0, 28)
         ws.setColumnWidth(1, 1, 20)
@@ -1547,7 +1558,8 @@ struct CoreDashboard: Sendable {
             return (nil, UnreadableScanError(names: names), nil)
         }
         do {
-            guard let rows = try loadLatestJSON(names: names) as? [[String: Any]] else {
+            let tree = try loadLatestJSON(names: names) { $0 is [[String: Any]] }
+            guard let rows = tree as? [[String: Any]] else {
                 return (nil, UnreadableScanError(names: names), nil)
             }
             return (rows, nil, nil)
@@ -1555,8 +1567,11 @@ struct CoreDashboard: Sendable {
             // A newest audit the loader refused is there, not absent.
             return newestSnapshotUnreadable(names: names)
                 ? (nil, UnreadableScanError(names: names), nil) : (nil, nil, skip)
+        } catch let held as SnapshotHoldsNullError {
+            return (nil, held, nil)
         } catch {
-            return (nil, error, nil)
+            // Whatever else stopped the read (a cut-off file), the tab says it was not read.
+            return (nil, UnreadableScanError(names: names), nil)
         }
     }
 
@@ -1831,7 +1846,7 @@ struct CoreDashboard: Sendable {
     // Shape: {policies: N, config_profiles: N, scripts: N, ...}
 
     func writeEnvironmentStats() throws {
-        let raw = try loadLatestJSON(names: ["env-stats", "env_stats"])
+        let raw = try loadLatestJSON(names: ["env-stats", "env_stats"]) { $0 is [String: Any] }
         guard let envelope = raw as? [String: Any], !envelope.isEmpty else {
             throw CoreDashboardError.noCachedData(names: ["env-stats"])
         }
@@ -2674,6 +2689,7 @@ struct CoreDashboard: Sendable {
                         + "protect-computers file could not be read"))
                 return nil
             }
+            AttentionLog.noteReadable(names)
             return ProtectAgentHealthLoader.load(
                 dataDir: dataDir, computers: rows, computersFile: file)
         }
@@ -3769,7 +3785,7 @@ struct CoreDashboard: Sendable {
 
         // Title row (merged across 2 cols via mergeRange)
         ws.mergeRange(firstRow: 0, firstCol: 0, lastRow: 0, lastCol: 1,
-                      value: "Jamf Reports \u{00B7} Fleet Posture Report", format: .title)
+                      value: "\(ProductName.display) \u{00B7} Fleet Posture Report", format: .title)
         ws.freezePane(row: 1, col: 0)
         ws.writeSiteScopeNote(row: 1)
 
@@ -4183,9 +4199,18 @@ struct CoreDashboard: Sendable {
             return nil
         }
         do {
-            return try JSONDecoder().decode(
+            let value = try JSONDecoder().decode(
                 type, from: ReportEngine.listBytes(picked.data, kinds: names))
+            AttentionLog.noteReadable(names)
+            return value
         } catch {
+            // The `{"results": [...]}` form of a list, which the untyped readers accept too.
+            if let rows = ReportEngine.snapshotRows(picked.data, kinds: names),
+               let list = try? JSONSerialization.data(withJSONObject: rows),
+               let value = try? JSONDecoder().decode(type, from: list) {
+                AttentionLog.noteReadable(names)
+                return value
+            }
             AppLogger.report.warning(
                 "CoreDashboard: failed to decode \(names.first ?? "?") as \(String(describing: type)): \(error)"
             )
@@ -4200,7 +4225,7 @@ struct CoreDashboard: Sendable {
     /// there and does not decode, which is recorded as a refusal as `loadLatestTyped` does.
     private func loadEAResultRows(names: [String]) throws -> [EAResultRow]? {
         let picked = try latestSnapshot(names: names)
-        if let rows = EAResultRow.decodeSnapshot(picked.data).rows { return rows }
+        if let rows = EAResultRow.decodeNewest(picked.data).rows { return rows }
         BoundedFile.noteOtherRefusal(
             kind: Self.spelling(of: picked.url, in: names) ?? names.first ?? "?",
             reason: "not in the shape the report reads")
@@ -4341,7 +4366,7 @@ struct CoreDashboard: Sendable {
     /// kind's own directory, and flat `<name>_*.json` files beside it. The one listing the
     /// workbook, the HTML report and the daily summary choose a snapshot from.
     static func snapshotCandidates(names: [String], dataDir: URL) -> [URL] {
-        snapshotListing(names: names, dataDir: dataDir).candidates
+        snapshotListing(names: names, dataDir: dataDir).every
     }
 
     /// The spelling of `names` the app collects into now. The others are folders an earlier version
@@ -4350,8 +4375,10 @@ struct CoreDashboard: Sendable {
         names.first(where: ReportEngine.knownCollectKinds.contains) ?? names.first
     }
 
-    /// `snapshotCandidates`, and the spellings whose folder is there and cannot be used: a link,
-    /// a plain file, or one that cannot be listed. A folder that is not there is not one.
+    /// The files today's pick is made from (`candidates`), every file there is, which the stale
+    /// recount measures earlier days from (`every`), and the spellings whose folder is there and
+    /// cannot be used: a link, a plain file, or one that cannot be listed. A folder that is not
+    /// there is not one.
     /// `passedOver` is the part of `unusable` a pick may skip, with that spelling's own flat files
     /// (a folder it blocks would have been collected beside them): an entry at an old spelling
     /// that is a plain file, which hides no snapshot, or a link while the current spelling has a
@@ -4359,7 +4386,7 @@ struct CoreDashboard: Sendable {
     /// collect can land, so an older file elsewhere is not today's.
     private static func snapshotListing(
         names: [String], dataDir: URL
-    ) -> (candidates: [URL], unusable: [String], passedOver: Set<String>) {
+    ) -> (candidates: [URL], every: [URL], unusable: [String], passedOver: Set<String>) {
         var candidates: [URL] = []
         var unusable: [String] = []
         let fm = FileManager.default
@@ -4382,11 +4409,11 @@ struct CoreDashboard: Sendable {
             candidates.append(contentsOf: flat.filter { $0.lastPathComponent.hasPrefix(name + "_") })
         }
         var seen = Set<URL>()
-        candidates = candidates.filter { seen.insert($0).inserted }
-        guard !unusable.isEmpty else { return (candidates, [], []) }
+        let every = candidates.filter { seen.insert($0).inserted }
+        guard !unusable.isEmpty else { return (every, every, [], []) }
         let current = currentSpelling(of: names)
         let hasCurrent = FileManager.newestSnapshot(
-            among: candidates.filter { spelling(of: $0, in: names) == current }) != nil
+            among: every.filter { spelling(of: $0, in: names) == current }) != nil
         let passedOver = Set(unusable.filter { name in
             guard name != current else { return false }
             let folder = dataDir.appendingPathComponent(name)
@@ -4395,8 +4422,8 @@ struct CoreDashboard: Sendable {
         // `computers_list_<stamp>.json` carries the prefix of `computers_` and of `computers_list_`,
         // so a skipped spelling's own flat files are dropped after every spelling has been listed.
         return (
-            candidates.filter { !passedOver.contains(spelling(of: $0, in: names) ?? "") },
-            unusable, passedOver)
+            every.filter { !passedOver.contains(spelling(of: $0, in: names) ?? "") },
+            every, unusable, passedOver)
     }
 
     /// The newest snapshot of `names` by the one ordering rule (filename stamp first, manifest
@@ -4420,6 +4447,8 @@ struct CoreDashboard: Sendable {
         let pick = listing.unusable.count == listing.passedOver.count
             ? FileManager.newestSnapshot(among: listing.candidates) : nil
         guard recording else { return pick }
+        // "Found none" only where the look was whole: a folder that cannot be used is not none.
+        if pick == nil, listing.unusable.isEmpty { AttentionLog.noteNone(names, in: dataDir) }
         if let pick {
             for name in listing.passedOver.sorted() where BoundedFile.noteSkippedFolder(name) {
                 AppLogger.event(
@@ -4431,7 +4460,7 @@ struct CoreDashboard: Sendable {
         }
         for name in listing.unusable {
             let isNew = BoundedFile.noteOtherRefusal(
-                kind: name, reason: "its folder is a link, a plain file or cannot be listed")
+                kind: name, reason: BoundedFile.folderNotUsedReason)
             if isNew {
                 AppLogger.event(
                     .collect, .error,
@@ -4467,8 +4496,11 @@ struct CoreDashboard: Sendable {
         }.max { $0.count < $1.count }
     }
 
-    /// The parsed newest snapshot, decoded once per file for the whole report.
-    func loadLatestJSON(names: [String]) throws -> Any {
+    /// The parsed newest file of `names`, decoded once per file for the whole report. `accepts`
+    /// is the shape the caller uses; with none it is a list of records, handed back as its rows,
+    /// a `results` envelope too. Any other shape is recorded as not read, though the caller still
+    /// gets the tree.
+    func loadLatestJSON(names: [String], accepts: ((Any) -> Bool)? = nil) throws -> Any {
         let (url, data) = try latestSnapshot(names: names)
         // One lock for the lookup and the parse, so concurrent callers parse a file once.
         let parsed: Any? = snapshotData.parsed.withLock { cache in
@@ -4482,11 +4514,27 @@ struct CoreDashboard: Sendable {
         // Not cached: parse again so the caller gets the parser's own error. A file that read and
         // does not parse as a list is recorded as the HTML report's loader records it, so a run
         // of either artifact says the same file was not read and neither clears the other's item.
+        let kind = Self.spelling(of: url, in: names) ?? names[0]
         do {
-            return try parsed ?? Self.parseSnapshot(data, kinds: names)
+            let object = try parsed ?? Self.parseSnapshot(data, kinds: names)
+            guard let accepts else {
+                guard let rows = ReportEngine.recordRows(of: object) else {
+                    BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
+                    return object
+                }
+                AttentionLog.noteReadable(names)
+                return rows
+            }
+            if accepts(object) {
+                AttentionLog.noteReadable(names)
+            } else {
+                BoundedFile.noteOtherRefusal(
+                    kind: kind, reason: BoundedFile.unexpectedShapeReason)
+            }
+            return object
         } catch {
             BoundedFile.noteOtherRefusal(
-                kind: Self.spelling(of: url, in: names) ?? names[0],
+                kind: kind,
                 reason: error is SnapshotHoldsNullError
                     ? BoundedFile.nullListReason : BoundedFile.notAListReason)
             throw error
@@ -4638,7 +4686,8 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("mSCP Compliance"),
-            subtitle: "Generated: \(ts)", ncols: 3
+            subtitle: BoundedFile.withPartialNote("Generated: \(ts)", kind: "ea-results"),
+            ncols: 3
         )
         ws.setColumnWidth(0, 0, 24)
         ws.setColumnWidth(1, 1, 10)
@@ -4738,9 +4787,12 @@ struct CoreDashboard: Sendable {
 
         let ws = workbook.addSheet("Compliance Trend")
         let ts = ISO8601Time.string(now)
+        // As the Charts tab's footnote: a salvaged day counts only the rows before the cut.
+        let cutOff = points.contains(where: \.isSalvaged)
+            ? "; some days are from a cut-off file and count only the rows read" : ""
         var row = ws.writeSheetHeader(
             title: t("Compliance Trend — \(primary.name)"),
-            subtitle: "Generated: \(ts)", ncols: 7
+            subtitle: "Generated: \(ts)\(cutOff)", ncols: 7
         )
         ws.setColumnWidth(0, 0, 14)
         ws.setColumnWidth(1, 6, 12)
@@ -4804,7 +4856,7 @@ enum CoreDashboardError: Error, LocalizedError, SheetSkippable {
 /// The newest snapshot of a kind whose empty list is `[]` holds `null`: a damaged file. Not a
 /// `CoreDashboardError`, which is `SheetSkippable`: a skipped sheet is an info line, and this
 /// is a failure to say.
-struct SnapshotHoldsNullError: Error, LocalizedError {
+struct SnapshotHoldsNullError: Error, LocalizedError, LeavesNoteTab {
     let names: [String]
     var errorDescription: String? {
         "The newest \(names.first ?? "?") snapshot holds null instead of a list"
@@ -4823,7 +4875,7 @@ struct SnapshotUnreadableError: Error, LocalizedError {
 /// A failure scan whose tab says it could not be read: thrown after the tab is written, so the
 /// sheet counts as failed and the run is partial, as for a School list that is no list
 /// (`SchoolListUnreadable`). Not `SheetSkippable`, which would leave the run clean.
-struct UnreadableScanError: Error, LocalizedError {
+struct UnreadableScanError: Error, LocalizedError, LeavesNoteTab {
     let names: [String]
     var errorDescription: String? {
         "The newest \(names.first ?? "?") scan could not be read"

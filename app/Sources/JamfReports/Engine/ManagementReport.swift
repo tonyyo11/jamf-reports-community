@@ -32,7 +32,11 @@ enum ManagementReport {
         let merger = DeviceInventoryService.records(
             computerRows: computers, complianceRows: compliance, snapshotDate: now,
             complianceDate: complianceDate)
-        for line in DeviceInventoryService.leftOutWarnings(merger.leftOutRows) {
+        // The lines go to the log and the run, which stay English.
+        let leftOut = Localization.english {
+            DeviceInventoryService.leftOutWarnings(merger.leftOutRows)
+        }
+        for line in leftOut {
             AppLogger.event(.report, .notice, "management health: \(line)")
             onLine?(.init(
                 timestamp: Date(), level: .warn, text: "[warn] Management Health: \(line)"))

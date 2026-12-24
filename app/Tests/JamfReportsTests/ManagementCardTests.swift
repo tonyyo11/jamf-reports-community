@@ -316,7 +316,7 @@ final class ManagementCardTests: XCTestCase {
             .save(stateDir: dataDir.appendingPathComponent("state", isDirectory: true))
         let unread = DeviceInventorySnapshot(
             devices: [], patchTitles: [], sourceFiles: [], warnings: ["could not read"],
-            generatedAt: "", generatedDate: nil, isDemo: false)
+            generatedDate: nil, isDemo: false)
         let card = try XCTUnwrap(ManagementCard.load(
             dataDir: dataDir, inventory: unread, warningDays: 90, diskLevels: .defaults,
             hasJamfPro: true, now: now))

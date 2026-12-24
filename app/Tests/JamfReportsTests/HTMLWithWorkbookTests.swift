@@ -51,8 +51,7 @@ private func withHTMLWorkbookFixture(
     let root = FileManager.default.temporaryDirectory
         .appendingPathComponent("jrc-html-wb-\(UUID().uuidString)", isDirectory: true)
     let fixture = HTMLWorkbookFixture(root: root)
-    try FileManager.default.createDirectory(
-        at: fixture.workspace, withIntermediateDirectories: true)
+    try TestFixtures.saveEmptyList(in: fixture.workspace.appendingPathComponent("jamf-cli-data"))
     let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
     setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
     defer {
@@ -90,7 +89,7 @@ final class HTMLWithWorkbookTests: XCTestCase {
             let workbook = try engine.inWorkspace(fixture.profile).resolveOutputURL(stem: "report")
             try await engine.generate(outputURL: workbook, locateJamfCLI: { nil })
             let page = await engine.writeHTMLWithWorkbook(
-                besideWorkbook: workbook, template: FullInstanceTemplate(), onLine: lines.add)
+                besideWorkbook: workbook, template: FullInstanceTemplate(), onLine: lines.add).url
 
             XCTAssertEqual(page, workbook.deletingPathExtension().appendingPathExtension("html"))
             let stems = fixture.stems()
@@ -116,7 +115,7 @@ final class HTMLWithWorkbookTests: XCTestCase {
                     .resolveOutputURL(stem: "report")
                 try await engine.generate(outputURL: workbook, locateJamfCLI: { nil })
                 let page = await engine.writeHTMLWithWorkbook(
-                    besideWorkbook: workbook, template: FullInstanceTemplate())
+                    besideWorkbook: workbook, template: FullInstanceTemplate()).url
 
                 XCTAssertNil(page, yaml)
                 XCTAssertEqual(fixture.files(ending: ".html"), [], yaml)
@@ -139,7 +138,7 @@ final class HTMLWithWorkbookTests: XCTestCase {
             try await engine.generate(outputURL: workbook, locateJamfCLI: { nil })
 
             let page = await engine.writeHTMLWithWorkbook(
-                besideWorkbook: workbook, template: FullInstanceTemplate(), onLine: lines.add)
+                besideWorkbook: workbook, template: FullInstanceTemplate(), onLine: lines.add).url
 
             XCTAssertNil(page)
             XCTAssertTrue(FileManager.default.fileExists(atPath: workbook.path))
@@ -163,7 +162,7 @@ final class HTMLWithWorkbookTests: XCTestCase {
                 let workbook = fixture.reports.appendingPathComponent(
                     "\(template.identifier).xlsx")
                 let page = await engine.writeHTMLWithWorkbook(
-                    besideWorkbook: workbook, template: template)
+                    besideWorkbook: workbook, template: template).url
                 pages[template.identifier] = try String(
                     contentsOf: try XCTUnwrap(page), encoding: .utf8)
             }
@@ -186,7 +185,7 @@ final class HTMLWithWorkbookTests: XCTestCase {
             let engine = try fixture.engine(config: withWorkbookOn)
             let page = await engine.writeHTMLWithWorkbook(
                 besideWorkbook: fixture.reports.appendingPathComponent("n.xlsx"),
-                template: ExecutiveTemplate(), aiNarrative: "Narrative marker 7731.")
+                template: ExecutiveTemplate(), aiNarrative: "Narrative marker 7731.").url
             let html = try String(contentsOf: try XCTUnwrap(page), encoding: .utf8)
             XCTAssertTrue(html.contains("Narrative marker 7731."))
         }
@@ -458,6 +457,54 @@ final class HTMLWithWorkbookHeadlessTests: XCTestCase {
             XCTAssertEqual(fixture.files(ending: ".html"), [])
             XCTAssertNil(try Self.statusPayload(in: fixture.workspace)["html_report_path"])
         }
+    }
+
+    /// The report folder cannot be written: the run fails with the folder's cause, and its log
+    /// names the file. With no cause the row reads "usually a network error".
+    func testAScheduledRunWhoseWorkbookCannotBeWrittenRecordsTheFoldersCause() async throws {
+        try await withHTMLWorkbookFixture { fixture in
+            try fixture.writeConfig("output:\n  timestamp_outputs: false\n")
+            try Self.lock(fixture.reports)
+            defer { chmod(fixture.reports.path, 0o700) }
+            let outcome = await runSchedule(Self.schedule(for: fixture.profile), verbose: false)
+
+            XCTAssertNotEqual(outcome.exitCode, 0)
+            let status = try Self.statusPayload(in: fixture.workspace)
+            XCTAssertEqual(status["failure_cause"] as? String, "folderRefused", "\(status)")
+            let log = try Self.runLog(in: fixture.workspace)
+            XCTAssertTrue(log.contains(
+                ".xlsx” could not be written in the folder “Generated Reports”: "), log)
+        }
+    }
+
+    /// The same for the two report commands, whose records had no cause for any failure.
+    func testTheReportCommandsRecordTheCauseToo() async throws {
+        for command in ["generate", "html"] {
+            try await withHTMLWorkbookFixture { fixture in
+                try fixture.writeConfig("output:\n  timestamp_outputs: false\n")
+                try Self.lock(fixture.reports)
+                defer { chmod(fixture.reports.path, 0o700) }
+                do {
+                    if command == "html" {
+                        try await Html.parse(["--profile", fixture.profile]).run()
+                    } else {
+                        try await Generate.parse(["--profile", fixture.profile]).run()
+                    }
+                    XCTFail("\(command) wrote a report")
+                } catch {
+                    XCTAssertTrue(error is ReportWriteFailure, "\(command): \(error)")
+                }
+                let status = try Self.statusPayload(in: fixture.workspace)
+                XCTAssertEqual(status["failure_cause"] as? String, "folderRefused", command)
+            }
+        }
+    }
+
+    private static func lock(_ folder: URL) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        chmod(folder.path, 0o500)
+        try XCTSkipIf(
+            FileManager.default.isWritableFile(atPath: folder.path), "the folder stayed writable")
     }
 
     /// The run succeeded and is not Partial: the workbook is there and no retry could write the

@@ -239,6 +239,8 @@ final class CheckMaskRoundTwoTests: XCTestCase {
         let shown = CheckMasker.prepared(for: "Fabrikam")
             .mask("Environment 't8f2c01d9b4e' not found")
         XCTAssertFalse(shown.contains("t8f2c01d9b4e"), shown)
+        XCTAssertTrue(shown.hasPrefix("Environment "), shown)
+        XCTAssertTrue(shown.contains("not found"), shown)
     }
 
     func testTheScopeIDsOfTheRunsProfileAreHidden() throws {
@@ -338,7 +340,10 @@ final class CheckMaskRoundTwoTests: XCTestCase {
     func testAProfileTypedAsAPathLeavesNoWordOfItReadable() throws {
         try workspace("Globex", config: "profiles:\n  jamf_pro: Globex\n")
         let masker = CheckMasker.prepared(for: "/srv/someone/Globex")
-        XCTAssertFalse(masker.mask("workspace Globex is listed").contains("Globex"))
+        let shown = masker.mask("workspace Globex is listed")
+        XCTAssertFalse(shown.contains("Globex"), shown)
+        XCTAssertTrue(shown.hasPrefix("workspace "), shown)
+        XCTAssertTrue(shown.hasSuffix(" is listed"), shown)
     }
 
     // MARK: - an id keeps its fixed words

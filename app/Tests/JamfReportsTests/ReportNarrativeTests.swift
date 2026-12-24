@@ -129,7 +129,7 @@ final class ReportNarrativeTests: XCTestCase {
         XCTAssertEqual(bare.scopeNote?.contains(mark), false, "a build with no scope is English")
 
         let input = try XCTUnwrap(Localization.$isPseudo.withValue(true) {
-            ReportNarrative.input(configURL: configURL, dataDir: dataDir)
+            ReportNarrative.input(configURL: configURL, dataDir: dataDir, workspace: "scoped")
         })
         let note = try XCTUnwrap(input.metrics.scopeNote)
         XCTAssertFalse(note.contains(mark), note)
@@ -144,7 +144,9 @@ final class ReportNarrativeTests: XCTestCase {
         let (dataDir, configURL) = try scopedWorkspace()
         let seen = OSAllocatedUnfairLock<Bool?>(initialState: nil)
         _ = await Localization.$isEnglishOnly.withValue(true) {
-            await ReportNarrative.detachedInput(configURL: configURL, dataDir: dataDir) { _, _ in
+            await ReportNarrative.detachedInput(
+                configURL: configURL, dataDir: dataDir, workspace: "scoped"
+            ) { _, _ in
                 seen.withLock { $0 = Localization.isEnglishOnly }
                 return nil
             }
@@ -153,10 +155,10 @@ final class ReportNarrativeTests: XCTestCase {
 
         let mark = "\u{27E6}"
         let built = await ReportNarrative.detachedInput(
-            configURL: configURL, dataDir: dataDir
+            configURL: configURL, dataDir: dataDir, workspace: "scoped"
         ) { config, data in
             Localization.$isPseudo.withValue(true) {
-                ReportNarrative.input(configURL: config, dataDir: data)
+                ReportNarrative.input(configURL: config, dataDir: data, workspace: "scoped")
             }
         }
         let note = try XCTUnwrap(built?.metrics.scopeNote)
@@ -169,7 +171,8 @@ final class ReportNarrativeTests: XCTestCase {
         let (dataDir, configURL) = try scopedWorkspace()
         let mark = "\u{27E6}"
         let built = await Localization.$isPseudo.withValue(true) {
-            await ReportNarrative.detachedInput(configURL: configURL, dataDir: dataDir)
+            await ReportNarrative.detachedInput(
+                configURL: configURL, dataDir: dataDir, workspace: "scoped")
         }
         let note = try XCTUnwrap(built?.metrics.scopeNote)
         XCTAssertFalse(note.contains(mark), note)
@@ -182,7 +185,8 @@ final class ReportNarrativeTests: XCTestCase {
         let (dataDir, configURL) = try scopedWorkspace()
         try "devices: [unclosed\n".write(to: configURL, atomically: true, encoding: .utf8)
         XCTAssertThrowsError(try ConfigLoader.load(from: configURL))
-        let input = try XCTUnwrap(ReportNarrative.input(configURL: configURL, dataDir: dataDir))
+        let input = try XCTUnwrap(
+            ReportNarrative.input(configURL: configURL, dataDir: dataDir, workspace: "scoped"))
         XCTAssertNil(input.metrics.scopeNote, "the unmanaged switch read as off, the default")
     }
 

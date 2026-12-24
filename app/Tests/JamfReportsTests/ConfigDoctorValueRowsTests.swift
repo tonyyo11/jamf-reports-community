@@ -443,7 +443,8 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
 
     func testSheetNamesOnAProtectOnlyWorkspaceAreMatchedAgainstItsTabs() throws {
         let protectOnly = "profiles:\n  protect: po\n"
-        let found = try rows(protectOnly + "sheets:\n  skip: [Fleet Overview, Protect Alerts, cover]\n")
+        let skip = "sheets:\n  skip: [Fleet Overview, Protect Alerts, cover]\n"
+        let found = try rows(protectOnly + skip, profile: "po")
         XCTAssertEqual(titles(found), ["sheets.skip"])
         XCTAssertEqual(detail(found, "sheets.skip"),
                        "\"Fleet Overview\" matches no sheet, so the app ignores it.")
@@ -452,6 +453,8 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
             workbook: Workbook(), protectOnly: true, now: .testNoon)
         XCTAssertEqual(dash.sheetPlan.map(\.name), CoreDashboard.protectOnlySheetNames,
                        "the list the Doctor matches against is the plan")
+        // A refused block (it names another workspace) confirms nothing: the Jamf Pro tabs count.
+        XCTAssertEqual(try rows("profiles:\n  protect: other\n" + skip, profile: "po"), [])
     }
 
     func testAnOnlyListThatMatchesNoSheetIsStatedAsIgnoredWhole() throws {
@@ -476,18 +479,23 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         XCTAssertEqual(sheets.applyTo(plan).map(\.name), ["B"])
     }
 
-    func testAnExpiresDateThatIsNotYYYYMMDDIsNamedBecauseTheReportNeverMarksItExpired() throws {
+    func testAnExpiresDateThatIsNotYYYYMMDDIsNamedWithItsExceptionAndTheReportMarksIt() throws {
         func exception(_ id: String, expires: String) -> String {
             "  - id: \(id)\n    description: d\n    signed_off_by: s\n"
                 + "    signed_off_date: \"2026-01-01\"\n    expires_date: \"\(expires)\"\n"
         }
         let found = try rows("exceptions:\n"
             + exception("E-1", expires: "12/31/2026") + exception("E-2", expires: "2026-13-45")
-            + exception("E-3", expires: "2026-12-31") + exception("E-4", expires: ""))
+            + exception("E-3", expires: "2026-12-31") + exception("E-4", expires: "")
+            + exception("E-5", expires: "26-12-31"))
         XCTAssertEqual(titles(found),
-                       ["exceptions[0].expires_date", "exceptions[1].expires_date"])
-        XCTAssertEqual(found.first?.detail, "\"12/31/2026\" is not a yyyy-MM-dd date. The report "
-                       + "never marks this exception expired.")
+                       ["exceptions[0].expires_date", "exceptions[1].expires_date",
+                        "exceptions[4].expires_date"])
+        XCTAssertEqual(found.map(\.detail), ["E-1\": \"12/31/2026", "E-2\": \"2026-13-45",
+                                              "E-5\": \"26-12-31"].map {
+            "Exception \"\($0)\" is not a yyyy-MM-dd date. The report marks this exception "
+                + "not valid."
+        })
     }
 
     func testThresholdsAtOrBelowZeroAndAWarningAboveItsCriticalAreStated() throws {

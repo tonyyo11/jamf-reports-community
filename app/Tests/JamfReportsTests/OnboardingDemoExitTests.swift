@@ -98,6 +98,67 @@ final class OnboardingDemoExitTests: XCTestCase {
                           "the demo config must not outlive demo mode")
     }
 
+    /// The demo's schedule stays in a list that cannot be written, so the toast says that and
+    /// never that it was removed. The list can be written the next time, and then it goes.
+    func testLeavingDemoSaysWhenTheDemoSchedulesCouldNotBeRemoved() throws {
+        _ = try makeWorkspace(DemoData.org.profile, withConfig: false)
+        let schedules = ScheduleStore()
+        try schedules.save([try XCTUnwrap(ScheduleRecord(schedule: Schedule(
+            name: "nightly", profile: DemoData.org.profile, schedule: "Daily 06:20",
+            cadence: "daily", mode: .jamfCLIFull, next: "—", last: "—", lastStatus: .ok,
+            artifacts: [], enabled: true, tiers: [.refresh])))])
+        func setLocked(_ locked: Bool) throws {
+            try FileManager.default.setAttributes(
+                [.immutable: locked], ofItemAtPath: schedules.url.path)
+        }
+        try setLocked(true)
+        defer { try? setLocked(false) }
+        let store = WorkspaceStore(demoMode: true, jamfCLIProfileNames: { [] })
+        store.setDemoMode(false)
+
+        let toast = try XCTUnwrap(store.toast)
+        XCTAssertTrue(
+            toast.message.contains("Could not remove the demo schedules: "), toast.message)
+        XCTAssertFalse(toast.message.contains("demo schedule."), toast.message)
+        XCTAssertEqual(toast.style, .warning)
+        XCTAssertEqual(schedules.loadOrEmpty().count, 1, "it is still there")
+
+        try setLocked(false)
+        store.setDemoMode(true)
+        store.setDemoMode(false)
+        XCTAssertEqual(schedules.loadOrEmpty().count, 0)
+        XCTAssertEqual(store.toast?.style, .success)
+    }
+
+    /// A list that cannot be read may still hold the demo's schedules: the toast says so.
+    func testLeavingDemoSaysWhenTheScheduleListCouldNotBeRead() throws {
+        _ = try makeWorkspace(DemoData.org.profile, withConfig: false)
+        let schedules = ScheduleStore()
+        try schedules.save([])
+        try Data("not json".utf8).write(to: schedules.url)
+        let store = WorkspaceStore(demoMode: true, jamfCLIProfileNames: { [] })
+        store.setDemoMode(false)
+        XCTAssertTrue(
+            store.toast?.message.contains("Could not remove the demo schedules: ") == true,
+            store.toast?.message ?? "no toast")
+        XCTAssertEqual(store.toast?.style, .warning)
+        XCTAssertEqual(try String(contentsOf: schedules.url, encoding: .utf8), "not json")
+    }
+
+    /// A demo workspace that cannot be removed is a warning, not a success.
+    func testLeavingDemoWarnsWhenTheDemoWorkspaceCouldNotBeRemoved() throws {
+        let folder = try makeWorkspace(DemoData.org.profile, withConfig: false)
+        let file = folder.appendingPathComponent("leftover.log").path
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file)
+        defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file) }
+        let store = WorkspaceStore(demoMode: true, jamfCLIProfileNames: { [] })
+        store.setDemoMode(false)
+        XCTAssertTrue(
+            store.toast?.message.hasPrefix("Could not remove demo workspace") == true,
+            store.toast?.message ?? "no toast")
+        XCTAssertEqual(store.toast?.style, .warning)
+    }
+
     func testLeavingDemoKeepsAWorkspaceJamfCLIListsUnderTheDemoName() throws {
         let workspace = try makeWorkspace(DemoData.org.profile, withConfig: false)
         let store = WorkspaceStore(demoMode: true, jamfCLIProfileNames: { [DemoData.org.profile] })

@@ -106,10 +106,20 @@ struct SecurityScoreFactor: Sendable, Hashable {
     // MARK: Labels
 
     /// The text for each mSCP baseline and agent name among `factors`, keyed by the name, with
-    /// names that read alike once cut told apart by " (2)", " (3)" in list order. A screen that
-    /// lists factors passes it to `label` so two cut names are not two identical rows.
-    static func targetLabels(_ factors: [SecurityScoreFactor]) -> [String: String] {
-        ConfigSchema.distinctDisplayTexts(factors.compactMap(\.target))
+    /// names that read alike once cut told apart by " (2)", " (3)". The numbers come from
+    /// `configured`, so a name carries the number here that it carries in the pickers and cards,
+    /// whichever factors are listed; a name those lists lack is numbered after them. A screen
+    /// that lists factors passes the result to `label`.
+    static func targetLabels(
+        _ factors: [SecurityScoreFactor], configured: ConfiguredNames
+    ) -> [String: String] {
+        let agents = factors.filter { $0.kind == .agent }.compactMap(\.target)
+        let others = factors.filter { $0.kind != .agent }.compactMap(\.target)
+        // A baseline is matched as an agent is, trimmed and in any case.
+        return MetricLabelInputs.agentLabels(agentNames: configured.baselines + others)
+            .merging(
+                MetricLabelInputs.agentLabels(agentNames: configured.agents + agents)
+            ) { _, agent in agent }
     }
 
     /// The factor's name on screens and in reports. `staleDays` names the check-in window and
@@ -191,18 +201,23 @@ struct SecurityScoreFactor: Sendable, Hashable {
     /// EDR agent. An unknown word is dropped.
     static func labels(
         inBasis basis: String, staleDays: Int? = nil, staleBasis: [StaleBasis] = StaleBasis.default,
-        edrAgentName: String? = nil
+        edrAgentName: String? = nil, configured: ConfiguredNames = ConfiguredNames()
     ) -> [String] {
-        basis.split(separator: ",").compactMap { entry in
-            let id = unescaped(String(entry.split(separator: "=").first ?? ""))
+        let ids = basis.split(separator: ",").map {
+            unescaped(String($0.split(separator: "=").first ?? ""))
+        }
+        let factor = { (id: String) -> SecurityScoreFactor? in
+            let (word, target) = idParts(id)
+            return Kind(rawValue: word).map { SecurityScoreFactor($0, weight: 0, target: target) }
+        }
+        let targets = targetLabels(ids.compactMap(factor), configured: configured)
+        return ids.compactMap { id in
             if id == "crowdstrike", let name = edrAgentName, !name.isEmpty {
-                return L("\(ConfigSchema.displayText(name)) connected")
+                return L("\(targets[name] ?? ConfigSchema.displayText(name)) connected")
             }
             if let label = legacyBasisLabels[id] { return label }
-            let (word, target) = idParts(id)
-            guard let kind = Kind(rawValue: word) else { return nil }
-            return SecurityScoreFactor(kind, weight: 0, target: target)
-                .label(staleDays: staleDays, staleBasis: staleBasis)
+            return factor(id)?.label(
+                staleDays: staleDays, staleBasis: staleBasis, targetLabels: targets)
         }
     }
 

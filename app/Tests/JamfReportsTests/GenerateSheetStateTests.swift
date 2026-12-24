@@ -377,7 +377,7 @@ final class GenerateSheetStateTests: XCTestCase {
         let (count, message, _) = GenerateSheetState.summarize(result)
         XCTAssertEqual(count, 1)
         XCTAssertEqual(message, "Generated PDF. "
-            + CLIBridge.explainExit(1, operation: "XLSX, HTML generation") + " "
+            + CLIBridge.explainExit(1, operation: "XLSX and HTML generation") + " "
             + CLIBridge.explainExit(3, operation: "CSV generation"))
     }
 
@@ -544,6 +544,29 @@ final class GenerateSheetStateTests: XCTestCase {
         let missing = Set(SheetID.allCases).subtracting(listed)
         XCTAssertTrue(missing.isEmpty,
                       "not offered: \(missing.map(\.rawValue).sorted().joined(separator: ", "))")
+    }
+
+    /// A workspace with no Jamf Pro lists the sheets its workbook holds, and the list stays the
+    /// engine's plan (`CoreDashboard.protectOnlySheetIDs`), so a picked sheet is a written one.
+    func testAWorkspaceWithNoJamfProListsOnlyTheSheetsItsWorkbookHolds() {
+        let state = GenerateSheetState()
+        XCTAssertEqual(state.offeredSheetGroups.flatMap(\.sheets).count,
+                       CustomSheetGroup.allGroups.flatMap(\.sheets).count)
+        state.noJamfPro = true
+        XCTAssertEqual(state.offeredSheetGroups.flatMap(\.sheets).count,
+                       CustomSheetGroup.allGroups.flatMap(\.sheets).count,
+                       "no Jamf Pro alone (Platform-only, or an unconfirmed edit) keeps the full list")
+        XCTAssertTrue(state.offeredTypes.contains(.csv))
+        state.protectOnlyWorkbook = true
+        XCTAssertFalse(state.offeredTypes.contains(.csv))
+        let listed = state.offeredSheetGroups.flatMap(\.sheets)
+        XCTAssertEqual(Set(listed), Set(CoreDashboard.protectOnlySheetIDs))
+        XCTAssertEqual(listed.count, CoreDashboard.protectOnlySheetIDs.count, "listed once")
+        XCTAssertTrue(state.offeredSheetGroups.allSatisfy { !$0.sheets.isEmpty })
+        state.schoolWorkspace = true
+        XCTAssertEqual(state.offeredSheetGroups.flatMap(\.sheets).count,
+                       CustomSheetGroup.allGroups.flatMap(\.sheets).count,
+                       "a School workspace keeps its own template and the full list")
     }
 
     /// A tap must redraw the checkmark, the "N sheets selected" line and Generate, so a

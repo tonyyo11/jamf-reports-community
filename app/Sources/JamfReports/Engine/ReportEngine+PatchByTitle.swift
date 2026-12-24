@@ -65,12 +65,12 @@ extension ReportEngine {
         func say(_ level: CLIBridge.LogLevel, _ text: String) {
             onLine(.init(timestamp: Date(), level: level, text: text))
         }
-        // The record is classified on the stderr of the call that failed, not of an earlier one.
+        // The record is classified on the output of the call that failed, not of an earlier one.
         func failed(
-            _ exitCode: Int32, _ why: String, stderr: StderrSignalWatcher?
+            _ exitCode: Int32, _ why: String, stdout: Data, stderr: StderrSignalWatcher?
         ) -> KindCollectResult {
             say(.warn, "[warn] \(kind) title by title: \(why) — not written")
-            let cause = walkFailureCause(exitCode, stderr: stderr)
+            let cause = walkFailureCause(exitCode, stdout: stdout, stderr: stderr)
             // After the report's timeout, a walk that failed some other way adds nothing. One
             // that timed out as well is a second timeout on the server's patch requests in
             // this run, so the hold starts now instead of after another run like it.
@@ -92,7 +92,8 @@ extension ReportEngine {
               let ids = patchTitleIDs(from: listData) else {
             let exit = list.map { FailureCause.exitCountingServerTimeout($0.0, stdout: $0.1) }
             return failed(
-                exit ?? launchFailureExitCode, "the title list did not answer", stderr: listStderr)
+                exit ?? launchFailureExitCode, "the title list did not answer",
+                stdout: list?.1 ?? Data(), stderr: listStderr)
         }
         say(.info, "[info] \(kind): collecting \(ids.count) title(s) one at a time")
         let answers = await patchSummaries(
@@ -104,7 +105,7 @@ extension ReportEngine {
                 answers.stopExit ?? answers.lastFailure ?? 1,
                 answers.stopExit.map { "stopped (\(exitText($0)))" }
                     ?? "\(ids.count - rows.count) of \(ids.count) titles did not answer",
-                stderr: answers.failureStderr)
+                stdout: answers.failureOutput, stderr: answers.failureStderr)
         }
         let data = try JSONSerialization.data(withJSONObject: rows, options: [.sortedKeys])
         do {
@@ -133,15 +134,19 @@ extension ReportEngine {
         return KindCollectResult(outcome: CollectOutcome(kind: kind, exitCode: 0), saved: true)
     }
 
-    /// The cause a per-title walk records when jamf-cli said it on stderr alone: only for an
-    /// exit that is not itself the server's answer (3 or 1).
-    static func walkFailureCause(_ exitCode: Int32, stderr: StderrSignalWatcher?) -> FailureCause? {
-        guard let stderr, exitCode == CLIBridge.exitCodeUnauthorized || exitCode == 1,
-              stderr.sawUnreachableServer || stderr.sawKeychainLocked else { return nil }
-        return FailureCause.classify(
-            exitCode: exitCode, stdout: Data(),
+    /// The cause a per-title walk records when a call's output explains an exit that is not
+    /// itself the server's answer (3 or 1): an unreachable server or a locked keychain.
+    static func walkFailureCause(
+        _ exitCode: Int32, stdout: Data, stderr: StderrSignalWatcher?
+    ) -> FailureCause? {
+        guard let stderr, exitCode == CLIBridge.exitCodeUnauthorized || exitCode == 1 else {
+            return nil
+        }
+        let cause = FailureCause.classify(
+            exitCode: exitCode, stdout: stdout,
             sawKeychainLockedOnStderr: stderr.sawKeychainLocked,
-            sawUnreachableOnStderr: stderr.sawUnreachableServer)
+            stderrSignals: stderr.connection)
+        return [.serverUnreachable, .keychainLocked].contains(cause.kind) ? cause : nil
     }
 
     /// Exits every later title of a per-title walk would repeat (3, 5, 6, 8), so the walk stops
@@ -157,8 +162,10 @@ extension ReportEngine {
         /// The exit that ended the walk early: three timeouts in a row, or 3, 5, 6 or 8, which
         /// every later title would repeat.
         var stopExit: Int32?
-        /// The stderr of the call whose exit is recorded: `stopExit`'s, else `lastFailure`'s.
+        /// The stderr and stdout of the call whose exit is recorded: `stopExit`'s, else
+        /// `lastFailure`'s.
         var failureStderr: StderrSignalWatcher?
+        var failureOutput = Data()
         var stoppedForRun = false
     }
 
@@ -187,7 +194,11 @@ extension ReportEngine {
                     return
                 }
                 answers.lastFailure = exit == 0 ? 1 : exit
-                if answers.stopExit == nil { answers.failureStderr = stderr }
+                if answers.stopExit == nil {
+                    answers.failureStderr = stderr
+                    // A successful call's data is no error message.
+                    answers.failureOutput = rawExit == 0 ? Data() : data
+                }
                 if answers.stopExit == nil,
                    repeating.contains(exit) || timeoutStreak >= limits.stopAfterTimeouts {
                     answers.stopExit = exit

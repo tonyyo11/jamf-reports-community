@@ -236,8 +236,8 @@ extension OverviewView {
                 await reloadChecklist()
             } else {
                 workspace.toast = Toast(
-                    message: CLIBridge.collectStoppedMessage(
-                        collectExit, else: L("Generate failed · exit \(exit)")),
+                    message: bridge.workbookFailedMessage(
+                        collectExit: collectExit, else: L("Generate failed · exit \(exit)")),
                     style: .danger)
                 generatedHashes.removeAll()
             }

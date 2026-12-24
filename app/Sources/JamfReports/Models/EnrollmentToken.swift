@@ -69,9 +69,19 @@ struct EnrollmentTokenSnapshot: Sendable, Equatable {
         if ServerHealth.newestIsPlanted(dataDir: dataDir, kind: "device-enrollment-instances") {
             return .unreadable
         }
-        guard let url = FileManager.newestJSONFile(in: kindDir) else { return .empty }
-        guard let data = BoundedFile.readLogged(url, inside: dataDir),
-              let rows = Self.rows(in: data) else { return .unreadable }
+        guard let url = FileManager.newestJSONFile(in: kindDir) else {
+            AttentionLog.noteNone(["device-enrollment-instances"], in: dataDir)
+            return .empty
+        }
+        guard let data = BoundedFile.readNewestSnapshotLogged(
+            url, kind: ["device-enrollment-instances"], inside: dataDir)
+        else { return .unreadable }
+        guard let rows = Self.rows(in: data) else {
+            BoundedFile.noteOtherRefusal(
+                kind: "device-enrollment-instances", reason: BoundedFile.notAListReason)
+            return .unreadable
+        }
+        AttentionLog.noteReadable(["device-enrollment-instances"])
         let tokens = rows.map {
             EnrollmentToken(row: $0, warningDays: warningDays, now: now, calendar: calendar)
         }

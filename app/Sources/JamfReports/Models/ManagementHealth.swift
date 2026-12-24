@@ -280,11 +280,25 @@ struct ManagementHealth: Sendable {
     /// Pro is not downgraded, so an old snapshot can only undercount until the next collect.
     /// Missing, unreadable or unparsable is nil, and the fleet comparison applies.
     static func serverVersion(dataDir: URL?) -> BinaryVersion? {
-        guard let dataDir,
-              let file = FileManager.newestJSONFile(
-                  in: dataDir.appendingPathComponent(ReportEngine.jamfProVersionKind)),
-              let data = BoundedFile.readSnapshotLogged(file),
-              let text = ConnectionCheck.jamfProVersion(in: data) else { return nil }
+        guard let dataDir else { return nil }
+        guard let file = FileManager.newestJSONFile(
+            in: dataDir.appendingPathComponent(ReportEngine.jamfProVersionKind)) else {
+            // A planted file is not none: asked so its refusal is recorded.
+            _ = ServerHealth.newestIsPlanted(
+                dataDir: dataDir, kind: ReportEngine.jamfProVersionKind)
+            AttentionLog.noteNone([ReportEngine.jamfProVersionKind], in: dataDir)
+            return nil
+        }
+        guard let data = BoundedFile.readNewestSnapshotLogged(
+            file, kind: [ReportEngine.jamfProVersionKind], inside: dataDir)
+        else { return nil }
+        guard let text = ConnectionCheck.jamfProVersion(in: data) else {
+            BoundedFile.noteOtherRefusal(
+                kind: ReportEngine.jamfProVersionKind,
+                reason: BoundedFile.unexpectedShapeReason)
+            return nil
+        }
+        AttentionLog.noteReadable([ReportEngine.jamfProVersionKind])
         return BinaryVersion(text)
     }
 

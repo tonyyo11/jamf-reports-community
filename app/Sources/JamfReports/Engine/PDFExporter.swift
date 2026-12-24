@@ -127,12 +127,11 @@ final class PDFExporter {
     /// bytes pass `requirePDF`.
     static func writePDF(data: Data, to outputURL: URL) throws {
         try requirePDF(data)
-        let fm = FileManager.default
-        try fm.createDirectory(
-            at: outputURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try data.write(to: outputURL, options: .atomic)
+        try ReportWriteFailure.naming(outputURL) {
+            try FileManager.default.createDirectory(
+                at: outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: outputURL, options: .atomic)
+        }
     }
 }
 

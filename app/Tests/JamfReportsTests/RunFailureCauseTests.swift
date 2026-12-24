@@ -190,7 +190,7 @@ final class RunFailureCauseTests: XCTestCase {
             RunFailureCause.allCases.map(\.rawValue),
             ["signInRejected", "permissionDenied", "timedOut", "keychainLocked",
              "jamfCLIMissing", "jamfCLITooOld", "configUnreadable", "folderRefused",
-             "diskFull"])
+             "diskFull", "serverUnreachable"])
         XCTAssertEqual(
             RunFailureCause(error: CLIBridgeError.notEnoughSpace(free: 1, need: 2)), .diskFull)
     }
@@ -250,11 +250,17 @@ final class RunFailureCauseTests: XCTestCase {
 
     /// A cause that carries jamf-cli's own server timeout says so, whatever the exit code.
     func testAServerTimeoutCauseSaysJamfCLIGaveUpWaitingForTheServer() {
-        let cause = FailureCause.classify(
-            exitCode: 1,
-            stdout: Data(#"{"error":"error","message":"the server did not answer in time"}"#.utf8))
-        XCTAssertEqual(cause.serverTimedOut, true)
-        XCTAssertTrue(cause.label.contains("gave up waiting for the server"), cause.label)
+        // The time-limit code too: the label asks what jamf-cli said before it asks the code.
+        for exitCode in [1, CLIBridge.exitCodeTimedOut] {
+            let cause = FailureCause.classify(
+                exitCode: exitCode,
+                stdout: Data(
+                    #"{"error":"error","message":"the server did not answer in time"}"#.utf8))
+            XCTAssertEqual(cause.serverTimedOut, true, "exit \(exitCode)")
+            XCTAssertTrue(
+                cause.label.contains("gave up waiting for the server"),
+                "exit \(exitCode): \(cause.label)")
+        }
     }
 
     /// A backup run collects nothing, and the status record does not say which kind of run

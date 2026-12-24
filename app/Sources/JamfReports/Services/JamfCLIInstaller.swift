@@ -171,7 +171,7 @@ final class JamfCLIInstaller {
     /// The `[error]` line that stops a scheduled run on a jamf-cli below the floor.
     nonisolated static func floorLine(installed: String, profile: String) -> String {
         "[error] jamf-cli \(installed) is below \(minimumSupportedVersion), the "
-            + "oldest Jamf Reports can run — aborting '\(profile)' to avoid writing data from an unsupported binary. Update jamf-cli in Settings or with brew upgrade jamf-cli."
+            + "oldest \(ProductName.display) can run — aborting '\(profile)' to avoid writing data from an unsupported binary. Update jamf-cli in Settings or with brew upgrade jamf-cli."
     }
 
     /// True only when `installed` parses and is at least `required`. An unknown version fails
@@ -804,7 +804,7 @@ final class JamfCLIInstaller {
     private static func fetchLatestGitHubRelease() async throws -> GitHubRelease {
         var request = URLRequest(url: githubLatestReleaseURL)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("JamfReports", forHTTPHeaderField: "User-Agent")
+        request.setValue(ProductName.userAgent, forHTTPHeaderField: "User-Agent")
         let session = HTTPSession.make(request: 15, resource: 60)
         defer { session.finishTasksAndInvalidate() }
         let (data, response) = try await session.data(
@@ -834,7 +834,7 @@ final class JamfCLIInstaller {
     ) async throws -> URL {
         var request = URLRequest(url: asset.browserDownloadURL)
         request.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
-        request.setValue("JamfReports", forHTTPHeaderField: "User-Agent")
+        request.setValue(ProductName.userAgent, forHTTPHeaderField: "User-Agent")
         let session = HTTPSession.make(request: 60, resource: 600)
         defer { session.finishTasksAndInvalidate() }
         // Redirects are refused off the allow-list; the host that served the bytes is checked

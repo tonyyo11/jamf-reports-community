@@ -89,6 +89,56 @@ final class BackupMaintenanceTests: XCTestCase {
     }
 
 
+    /// Counted as the newest, a folder dated ahead would hold its place for good and cost a real
+    /// backup each time.
+    func testPruneNeitherCountsNorRemovesABackupDatedAhead() throws {
+        for (day, age) in [("01", 3.0), ("02", 2), ("03", 1)] {
+            try makeBackup(
+                name: "202605\(day)T010101", label: "scheduled-\(day)", age: age * 86_400)
+        }
+        try makeBackup(name: "20990101T010101", label: "scheduled-x", age: 0)
+        try makeBackup(name: "20990102T010101", label: "scheduled-y", age: 0)
+
+        nonisolated(unsafe) var lines: [String] = []
+        BackupMaintenance.pruneScheduledBackups(
+            profile: profile, keep: 2, now: Date(timeIntervalSince1970: 1_800_000_000),
+            onLine: { lines.append($0.text) })
+
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: backupsRoot.path).sorted(),
+            ["20260502T010101", "20260503T010101", "20990101T010101", "20990102T010101"])
+        XCTAssertTrue(
+            lines.contains { $0.hasPrefix("[warn] 2 backup folder(s) dated in the future") },
+            "\(lines)")
+    }
+
+    /// The Backups screen's "latest", and what Diff compares with, is the first of the list.
+    func testOnlyAFinishedCurrentBackupIsListedFirst() throws {
+        func folder(_ name: String, _ manifest: String?) throws {
+            let url = backupsRoot.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: url.appendingPathComponent("scripts.yaml"))
+            guard let manifest else { return }
+            try Data(manifest.utf8).write(to: url.appendingPathComponent("manifest.json"))
+        }
+        try folder("20260501T010101", #"{"file_count":1}"#)
+        try folder("20260502T010101", #"{"file_count":0}"#)
+        try folder("20260601T010101", nil)
+        try folder("20260602T010101", #"{"file_count":-1}"#)
+        try folder("20990101T010101", #"{"file_count":1}"#)
+        XCTAssertEqual(
+            BackupLibrary().list(profile: profile, now: Date(timeIntervalSince1970: 1_800_000_000))
+                .map(\.name),
+            ["20260502T010101", "20260501T010101",
+             "20990101T010101", "20260602T010101", "20260601T010101"])
+    }
+
+    func testADateIsAheadOnlyPastTomorrow() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertFalse(BackupMaintenance.isDatedAhead(now.addingTimeInterval(86_400), now: now))
+        XCTAssertTrue(BackupMaintenance.isDatedAhead(now.addingTimeInterval(86_401), now: now))
+    }
+
     func testPruneKeepsNewestScheduledAndAllManualBackups() throws {
         // 4 scheduled (oldest..newest) + 1 manual, keep 2 scheduled.
         try makeBackup(name: "20260501T010101", label: "scheduled-20260501", age: 4 * 86_400)

@@ -981,6 +981,24 @@ final class LatestCopyTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(warnings.first).contains("outside the reports folder"))
     }
 
+    /// The run manifest and `Latest`, in a reports folder that stopped being writable.
+    func testAFolderThatCannotBeWrittenIsNamedOnceForTheManifestAndOnceForLatest() async throws {
+        let run = try layOutRun(tag: "locked")
+        let place = try XCTUnwrap(reports)
+        chmod(place.path, 0o500)
+        defer { chmod(place.path, 0o700) }
+        try XCTSkipIf(
+            FileManager.default.isWritableFile(atPath: place.path), "the folder stayed writable")
+        let warnings = await seal(run, try config()).all.filter { $0.hasPrefix("[warn]") }
+        let ending = "” could not be written in the folder “\(place.lastPathComponent)”: "
+        XCTAssertEqual(warnings.count, 2, "\(warnings)")
+        XCTAssertTrue(warnings.first?.contains(ending) == true, "\(warnings)")
+        XCTAssertTrue(
+            warnings.last?.hasPrefix(ReportEngine.latestCopyFailureMarker + "“Latest" + ending)
+                == true, "\(warnings)")
+        XCTAssertFalse(warnings.contains { $0.contains(place.path) }, "\(warnings)")
+    }
+
     func testAFileNamedInASavePanelIsNotCopied() async throws {
         let run = try layOutRun(tag: "named")
         let typed = reports.appendingPathComponent("Q4 board.pdf")
@@ -1151,7 +1169,7 @@ final class LatestCopyCallerTests: XCTestCase {
             .appendingPathComponent("jrc-latest-caller-\(UUID().uuidString)", isDirectory: true)
         let workspace = root.appendingPathComponent(profile, isDirectory: true)
         reports = workspace.appendingPathComponent("Generated Reports", isDirectory: true)
-        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        try TestFixtures.saveEmptyList(in: workspace.appendingPathComponent("jamf-cli-data"))
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
     }
 

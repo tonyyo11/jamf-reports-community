@@ -77,8 +77,9 @@ final class CLIBridgePartialReportTests: XCTestCase {
 
     func testASchoolWorkbookWithAFailedSheetExitsSevenAndIsWritten() async throws {
         try await withWorkspace { fixture in
-            // An object that is no list of records: the User Groups tab fails, the rest build.
+            // An object that is no list of records: the User Groups tab fails, the other builds.
             try fixture.save(SchoolFleetService.userGroupsKind, "{}")
+            try fixture.save("school-ibeacons", "[]")
             let lines = Lines()
             let exit = try await CLIBridge().schoolGenerate(
                 profile: fixture.profile, onLine: lines.add)

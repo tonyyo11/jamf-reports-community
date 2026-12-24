@@ -22,7 +22,6 @@ enum ChecklistScanBaselines {
         "Services/ConfigDoctorService+Environment.swift": 1,
         "Services/ConfigDoctorService.swift": 2,
         "Services/ConfigService.swift": 1,
-        "Services/ConnectionStore.swift": 1,
         "Services/DeviceInventoryService.swift": 1,
         "Services/DiagnosticBundleService.swift": 3,
         "Services/FileSystemHelpers.swift": 3,

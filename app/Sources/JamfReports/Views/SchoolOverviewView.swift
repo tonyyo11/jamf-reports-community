@@ -74,7 +74,7 @@ struct SchoolOverviewView: View {
                     captioned { SchoolADECard(devices: snapshot.depDevices) }
                 }
                 if !snapshot.overview.isEmpty { captioned { resourcesCard } }
-                if !snapshot.isDetected { emptyState }
+                if snapshot.nothingCollected { emptyState }
             }
         }
         .tint(Theme.Colors.goldBright)
@@ -197,7 +197,7 @@ struct SchoolOverviewView: View {
         changes = changed
         workspace.revalidateLens(platforms: choices, for: profile)
         checklist = .buildSchool(
-            connected: connected, collected: loaded.isDetected,
+            connected: connected, collected: !loaded.nothingCollected,
             scheduled: scheduled, scheduleUnknown: scheduleUnknown, reported: reported)
         loadedSource = source
     }

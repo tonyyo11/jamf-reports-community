@@ -212,7 +212,7 @@ extension OverviewView {
                     }
                 }
                 if !workspace.demoMode, !live.agentsWithoutValues.isEmpty {
-                    Text("No values collected for \(live.agentsWithoutValues.joined(separator: ", ")). Check that each column matches its extension attribute in Config.")
+                    Text("No values collected for \(Localization.joined(live.agentsWithoutValues)). Check that each column matches its extension attribute in Config.")
                         .font(.caption)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                         .fixedSize(horizontal: false, vertical: true)

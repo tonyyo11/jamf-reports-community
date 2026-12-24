@@ -27,6 +27,8 @@ struct ReportsView: View {
     @State private var showGenerate = false
     /// Read before the Generate sheet opens; see `presentGenerate`.
     @State private var generateFreshness: SnapshotFreshness.Decision?
+    /// Read with it: whether the workbook holds only the Protect tabs.
+    @State private var generateProtectOnly = false
     @State private var isGeneratingPDF = false
     @State private var isExportingCSV = false
     /// A failed PDF or CSV export, shown while the workspace it was made for is live.
@@ -105,7 +107,7 @@ struct ReportsView: View {
     }
 
     /// Pure filter function for testing. Search matches report name and source
-    /// (case-insensitive). A report belongs to the profile its filename names, compared
+    /// (ignoring case and accents, in the language's rules). A report belongs to the profile its filename names, compared
     /// exactly, so `acme` never takes in `acme-dev` reports sharing a folder with it;
     /// an empty `profileFilter` shows every report.
     /// "3 of 23 reports" while a search or filter hides some, as the Devices header does.
@@ -124,13 +126,12 @@ struct ReportsView: View {
         let trimmedSearch = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
 
         return reports.filter { report in
-            // Search filter: match name or source (case-insensitive)
+            // Search filter: match name or source, ignoring case and accents
             let searchMatch: Bool
             if trimmedSearch.isEmpty {
                 searchMatch = true
             } else {
-                let searchableText = "\(report.name) \(report.source)".lowercased()
-                searchMatch = searchableText.contains(trimmedSearch.lowercased())
+                searchMatch = "\(report.name) \(report.source)".localizedStandardContains(trimmedSearch)
             }
 
             let profileMatch = profileFilter.isEmpty
@@ -196,7 +197,8 @@ struct ReportsView: View {
                     let size = PageTableMetrics.headerFit(
                         L("Size"), min: 56, ideal: 56, max: 90, sortable: true)
                     let generated = PageTableMetrics.headerFit(
-                        L("Generated"), min: 96, ideal: 96, max: 140, sortable: true)
+                        L("Generated"), min: FileDisplay.shortDateColumnWidth,
+                        ideal: FileDisplay.shortDateColumnWidth, max: 170, sortable: true)
                     let lead = Self.leadWidths(sheets: sheets.ideal, devices: devices.ideal)
                     Table(
                         sortedReports.shown(for: filtered, sort: sortStored),
@@ -286,7 +288,9 @@ struct ReportsView: View {
             GenerateSheet(
                 profile: workspace.profile, bridge: bridge, freshness: generateFreshness,
                 schoolWorkspace: workspace.isSchoolWorkspace,
-                noJamfPro: !workspace.environmentProducts.has(.jamfPro), onGenerated: { reloads += 1 })
+                noJamfPro: !workspace.environmentProducts.has(.jamfPro),
+                protectOnlyWorkbook: generateProtectOnly,
+                onGenerated: { reloads += 1 })
         }
         .sheet(isPresented: $showQuickLook) {
             NavigationStack {
@@ -566,11 +570,13 @@ struct ReportsView: View {
     /// read lands on a large workspace.
     private func presentGenerate() async {
         let profile = workspace.profile
-        let freshness = await Task.detached(priority: .userInitiated) {
-            SnapshotFreshness.evaluate(profile: profile)
+        let (freshness, protectOnly) = await Task.detached(priority: .userInitiated) {
+            (SnapshotFreshness.evaluate(profile: profile),
+             EnvironmentProfiles.showsProtectOnlyReport(workspace: profile))
         }.value
         guard profile == workspace.profile, !Task.isCancelled else { return }
         generateFreshness = freshness
+        generateProtectOnly = protectOnly
         showGenerate = true
     }
 

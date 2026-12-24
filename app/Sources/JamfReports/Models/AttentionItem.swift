@@ -15,13 +15,15 @@ enum AttentionCode: String, Codable, Sendable, CaseIterable {
     case siteLimitedLogin
     case snapshotTooLarge
     case snapshotNotRead
+    case snapshotReadInPart
     case runLogNotWritten
     case sharedConfigPinUnreadable
     case backupStale
+    case environmentCannotRun
 
     /// The screen where the fix, or the run that saw it, is.
     enum Destination: Sendable, Equatable {
-        case automation, backups, runHistory
+        case automation, backups, runHistory, configDoctor
     }
 
     var destination: Destination {
@@ -31,7 +33,8 @@ enum AttentionCode: String, Codable, Sendable, CaseIterable {
             .backups
         case .schoolZeroDevices, .eaSnapshotUnreadable, .fleetDriftLargeChange,
              .lostModeStripFailed, .siteLimitedLogin, .snapshotTooLarge, .snapshotNotRead,
-             .runLogNotWritten, .sharedConfigPinUnreadable: .runHistory
+             .snapshotReadInPart, .runLogNotWritten, .sharedConfigPinUnreadable: .runHistory
+        case .environmentCannotRun: .configDoctor
         }
     }
 }
@@ -53,9 +56,12 @@ struct AttentionItem: Codable, Sendable, Equatable {
     let profile: String
     /// The Run History log name of the run that last saw it, when that run kept one.
     var runLog: String?
+    /// Every name a message that lists several holds, since the message is cut at
+    /// `maxMessageLength`. Absent on an item that lists none, or that an earlier build wrote.
+    var kinds: [String]?
 
     enum CodingKeys: String, CodingKey {
-        case code, message, count, profile
+        case code, message, count, profile, kinds
         case firstSeen = "first_seen"
         case lastSeen = "last_seen"
         case runLog = "run_log"
@@ -86,7 +92,7 @@ struct AttentionItem: Codable, Sendable, Equatable {
     /// counts up, a cleared code is removed. Items of other profiles are left as they are.
     static func merging(
         _ open: [AttentionItem], _ changes: [AttentionCode: AttentionChange],
-        profile: String, runLog: String?, now: Date
+        kinds: [AttentionCode: [String]] = [:], profile: String, runLog: String?, now: Date
     ) -> [AttentionItem] {
         var items = open
         for (code, change) in changes.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
@@ -101,10 +107,11 @@ struct AttentionItem: Codable, Sendable, Equatable {
                 items[index].lastSeen = now
                 items[index].count = min(max(items[index].count, 0), Self.maxCount - 1) + 1
                 items[index].runLog = runLog
+                items[index].kinds = kinds[code]
             case (.raised(let message), nil):
                 items.append(AttentionItem(
                     code: code, message: message, firstSeen: now, lastSeen: now, count: 1,
-                    profile: profile, runLog: runLog))
+                    profile: profile, runLog: runLog, kinds: kinds[code]))
             }
         }
         return items

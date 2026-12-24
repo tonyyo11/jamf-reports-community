@@ -162,7 +162,7 @@ enum WebhookNotifier {
             [
                 "type": "Container", "style": tone.containerStyle, "bleed": true,
                 "items": [
-                    ["type": "TextBlock", "text": "JAMF REPORTS", "size": "Small",
+                    ["type": "TextBlock", "text": ProductName.display.uppercased(), "size": "Small",
                      "weight": "Bolder", "isSubtle": true, "spacing": "None"],
                     titleBlock(title, tone: tone),
                 ],
@@ -273,7 +273,7 @@ enum WebhookNotifier {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "MMM d, yyyy 'at' h:mm a zzz"
         let org = detail == .full ? organization : nil
-        return ["Jamf Reports application notification", org, formatter.string(from: sentAt)]
+        return ["\(ProductName.display) application notification", org, formatter.string(from: sentAt)]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -294,7 +294,7 @@ enum WebhookNotifier {
 
     /// "Jamf Reports" above every Slack header, as Teams' band label.
     private static var slackProductLabel: [String: Any] { [
-        "type": "context", "elements": [["type": "mrkdwn", "text": "*Jamf Reports*"]],
+        "type": "context", "elements": [["type": "mrkdwn", "text": "*\(ProductName.display)*"]],
     ] }
 
     enum Endpoint: Equatable {

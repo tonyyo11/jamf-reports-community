@@ -472,25 +472,31 @@ extension ReportEngine {
             await gate.noteLaunchFailure(type, onLine: onLine)
             return .launchFailed
         }
-        if result.exit == CLIBridge.exitCodeUnauthorized, !result.unreachable,
-           !FailureCause.mentionsUnreachableServer(String(decoding: result.data, as: UTF8.self)),
-           await gate.credentialsConfirmed(onLine: onLine) {
-            guard let retry = await run(bridge, bin, args, timeout: timeout) else {
-                await gate.noteLaunchFailure(type, onLine: onLine)
-                return .launchFailed
+        var unconfirmed = false
+        if result.exit == CLIBridge.exitCodeUnauthorized,
+           !result.connection.reading(result.data).isOutage {
+            switch await gate.credentialsConfirmed(onLine: onLine) {
+            case .alive:
+                guard let retry = await run(bridge, bin, args, timeout: timeout) else {
+                    await gate.noteLaunchFailure(type, onLine: onLine)
+                    return .launchFailed
+                }
+                result = retry
+            case .unconfirmed: unconfirmed = true
+            case .rejected: break
             }
-            result = retry
         }
         let exit = FailureCause.exitCountingServerTimeout(result.exit, stdout: result.data)
         await gate.observe(
             exit, stdout: result.data, keychainLocked: result.keychainLocked,
-            unreachable: result.unreachable, for: type, onLine: onLine)
+            connection: result.connection, signInUnconfirmed: unconfirmed, for: type,
+            onLine: onLine)
         return .ran(exit: exit, data: result.data)
     }
 
     static func run(
         _ bridge: CLIBridge, _ bin: URL, _ args: [String], timeout: TimeInterval
-    ) async -> (exit: Int32, data: Data, keychainLocked: Bool, unreachable: Bool)? {
+    ) async -> (exit: Int32, data: Data, keychainLocked: Bool, connection: ConnectionSignals)? {
         // stderr is read only for the locked-keychain and unreachable-server lines; a device call
         // prints nothing else the scan acts on.
         let watcher = StderrSignalWatcher()
@@ -499,7 +505,7 @@ extension ReportEngine {
             environment: CLIBridge.environmentForJamfCLI(),
             timeout: timeout, onLine: watcher.forwarding(to: { _ in })
         ) else { return nil }
-        return (exit, data, watcher.sawKeychainLocked, watcher.sawUnreachableServer)
+        return (exit, data, watcher.sawKeychainLocked, watcher.connection)
     }
 
     /// Per-run "stop this call type" flags, keyed by the exit code that
@@ -511,7 +517,7 @@ extension ReportEngine {
         private let bin: URL
         private var stopped: [CallType: Int32] = [:]
         private var launchFailureLogged: Set<CallType> = []
-        private var tokenCheck: Task<Bool, Never>?
+        private var tokenCheck: Task<ReportEngine.AuthProbeResult, Never>?
         private var tokenCheckLogged = false
         private let limits: DeviceCallLimits
         private var timeoutStreak: [CallType: Int] = [:]
@@ -543,34 +549,37 @@ extension ReportEngine {
         func stopCause() -> FailureCause? { stopReason }
 
         /// One forced token exchange shared by every device that hit exit 3 at the same
-        /// moment; true means jamf-cli could still get a token.
+        /// moment, and what it found.
         // ponytail: no per-run cap. A retry that exits 3 again stops the scan, so each
         // burst costs at most one extra token plus one extra call per device.
-        func credentialsConfirmed(onLine: @Sendable (CLIBridge.LogLine) -> Void) async -> Bool {
-            let check: Task<Bool, Never>
+        func credentialsConfirmed(
+            onLine: @Sendable (CLIBridge.LogLine) -> Void
+        ) async -> ReportEngine.AuthProbeResult {
+            let check: Task<ReportEngine.AuthProbeResult, Never>
             if let tokenCheck {
                 check = tokenCheck
             } else {
-                check = Task { [probe, profile, bin] in await probe(profile, bin) == .alive }
+                check = Task { [probe, profile, bin] in await probe(profile, bin) }
                 tokenCheck = check
             }
-            let valid = await check.value
+            let answer = await check.value
             if tokenCheck == check { tokenCheck = nil }
             if !tokenCheckLogged {
                 tokenCheckLogged = true
                 onLine(.init(
                     timestamp: Date(), level: .warn,
-                    text: valid
+                    text: answer == .alive
                         ? "[warn] device scan: a device call was rejected (exit 3) but jamf-cli "
                             + "got a fresh token — retrying"
                         : "[warn] device scan: exit 3, and jamf-cli could not get a fresh token"
                 ))
             }
-            return valid
+            return answer
         }
 
         func observe(
-            _ exit: Int32, stdout: Data, keychainLocked: Bool = false, unreachable: Bool = false,
+            _ exit: Int32, stdout: Data, keychainLocked: Bool = false,
+            connection: ConnectionSignals, signInUnconfirmed: Bool,
             for type: CallType, onLine: @Sendable (CLIBridge.LogLine) -> Void
         ) {
             guard stopped[type] == nil else { return }
@@ -626,8 +635,14 @@ extension ReportEngine {
                 // the OTHER call type must not clobber that earlier record.
                 if stopped[.history] == nil { stopped[.history] = exit }
                 if stopped[.statusItems] == nil { stopped[.statusItems] = exit }
-                let cause = FailureCause.classify(
-                    exitCode: exit, stdout: stdout, sawUnreachableOnStderr: unreachable)
+                var cause = FailureCause.classify(
+                    exitCode: exit, stdout: stdout, stderrSignals: connection)
+                // A probe with no answer is no proof that the credentials are dead; a call that
+                // was itself refused is.
+                if signInUnconfirmed, !connection.reading(stdout).rejectedSignIn {
+                    cause = FailureCause(
+                        kind: .serverUnreachable, names: [], hint: nil, exitCode: exit)
+                }
                 let offline = cause.kind == .serverUnreachable
                 if offline { stopReason = cause }
                 onLine(.init(

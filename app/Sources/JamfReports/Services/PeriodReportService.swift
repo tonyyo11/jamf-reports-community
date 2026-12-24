@@ -4,10 +4,16 @@ import Foundation
 /// and config, then hands the pure model and emitter the work.
 enum PeriodReportService {
 
-    enum ServiceError: Error, LocalizedError {
+    enum ServiceError: Error, Equatable, LocalizedError {
         case noDataInPeriod
+        /// A confirmed Protect-only workspace: its summaries and EA snapshots from before it
+        /// dropped Jamf Pro are not a period's figures.
+        case noJamfPro
         var errorDescription: String? {
             switch self {
+            case .noJamfPro:
+                "This workspace reports on Jamf Protect only, and the period report is built "
+                    + "from Jamf Pro figures."
             case .noDataInPeriod:
                 "No collected data falls inside that period, so there is nothing to report."
             }
@@ -16,6 +22,7 @@ enum PeriodReportService {
 
     /// Everything this profile could report on, fleet metrics first.
     static func catalog(profile: String) -> [PeriodMetric] {
+        if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) { return [] }
         let summaries = loadSummaries(profile: profile)
         let config = loadConfig(profile: profile)
         return PeriodMetricCatalog.fleetMetrics(in: summaries)
@@ -124,6 +131,7 @@ enum PeriodReportService {
     static func resolvedPeriod(
         profile: String, kind: ReportPeriod.Kind, now: Date = Date()
     ) -> ReportPeriod? {
+        if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) { return nil }
         let dates = loadSummaries(profile: profile).compactMap { dayDate($0.date) }
         return ReportPeriod.resolve(kind: kind, availableDates: dates, now: now)
     }
@@ -132,6 +140,9 @@ enum PeriodReportService {
     static func generate(
         profile: String, kind: ReportPeriod.Kind, metricIDs: [String], now: Date = Date()
     ) throws -> URL {
+        if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) {
+            throw ServiceError.noJamfPro
+        }
         let summaries = loadSummaries(profile: profile)
         let dates = summaries.compactMap { dayDate($0.date) }
         guard let period = ReportPeriod.resolve(kind: kind, availableDates: dates, now: now) else {

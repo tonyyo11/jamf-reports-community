@@ -76,10 +76,69 @@ final class DeviceInventoryLinkTests: XCTestCase {
         XCTAssertEqual(snapshot.computersUnreadable, named)
         XCTAssertTrue(snapshot.warnings.contains(named), "\(snapshot.warnings)")
         XCTAssertNil(snapshot.computersDate)
+        XCTAssertNil(snapshot.generatedDate, "no file was read, so the inventory has no date")
         XCTAssertNil(DeviceInventoryService.sourceDates(
             profile: profile, demoMode: false)["computers"], "a link's name dates nothing read")
         guard case .unreadable = DeviceInventoryService.readComputerRecordsSplit(profile: profile)
         else { return XCTFail("the match has no inventory it could read") }
+    }
+
+    private var source: FleetDeviceStore.Source {
+        .init(workspace: profile, demoMode: false, school: false, protect: false)
+    }
+
+    private func day(_ date: Date?) -> String {
+        guard let date else { return "none" }
+        let parts = Calendar.current.dateComponents([.month, .day], from: date)
+        return "\(parts.month ?? 0)-\(parts.day ?? 0)"
+    }
+
+    /// A compliance report read on 1 October beside a newer computers file that was not read:
+    /// the Macs on screen are the report's, so every date is 1 October, and Outreach says the
+    /// computers list was not read while it draws them.
+    func testAnUnreadComputersFileDatesNothingAndOutreachSaysSo() throws {
+        for unread in ["link", "null"] {
+            try? FileManager.default.removeItem(at: workspace)
+            try write(#"[{"name":"Mac-A","serial":"SERA","days_since_checkin":3}]"#,
+                      to: "jamf-cli-data/device-compliance/device-compliance_20261001T120000.json")
+            let newest = "jamf-cli-data/computers/computers_20261222T120000.json"
+            if unread == "link" {
+                try write("[]", to: "elsewhere/computers_20261222T120000.json")
+                try link(newest, to: "elsewhere/computers_20261222T120000.json")
+            } else {
+                try write("null", to: newest)
+            }
+
+            let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+            XCTAssertEqual(snapshot.devices.map(\.name), ["Mac-A"], unread)
+            XCTAssertEqual(day(snapshot.generatedDate), "10-1", unread)
+
+            let outreach = StaleDeviceService.snapshot(profile: profile, demoMode: false)
+            XCTAssertEqual(day(outreach.dataCollectedDate), "10-1", unread)
+            XCTAssertEqual(day(outreach.judgedAt), "10-1", unread)
+            let why = try XCTUnwrap(outreach.notRead, unread)
+            let header = OutreachView.subtitle(outreach, staleRule: StaleRule(days: 30)) ?? ""
+            XCTAssertTrue(header.contains("could not be read: \(why)"), "\(unread): \(header)")
+
+            let facts = FleetDeviceStore.readFacts(source: source, stamps: [:])
+            XCTAssertEqual(day(facts.collected[.jamfProComputer]), "10-1", unread)
+            XCTAssertEqual(day(facts.judgedAt[.jamfProComputer]), "10-1", unread)
+        }
+    }
+
+    /// The other files the list reads date it only when read, and a patch-failure file that was
+    /// not read is not patch failures collected.
+    func testAnUnreadSideFileDatesNothing() throws {
+        try write(computers(named: "Mac-A", id: "1"),
+                  to: "jamf-cli-data/computers/computers_20261001T120000.json")
+        for kind in ["device-compliance", "patch-device-failures", "patch-status"] {
+            try write("{", to: "jamf-cli-data/\(kind)/\(kind)_20261222T120000.json")
+        }
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertEqual(day(snapshot.generatedDate), "10-1")
+        let facts = FleetDeviceStore.readFacts(source: source, stamps: [:])
+        XCTAssertEqual(day(facts.collected[.jamfProComputer]), "10-1")
+        XCTAssertFalse(facts.patchCollected)
     }
 
     /// A link or a plain file where the `computers` folder belongs is an inventory that could not

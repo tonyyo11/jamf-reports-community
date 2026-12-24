@@ -763,6 +763,50 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertEqual(UpdatesView.expectedKinds(snapshot), ["update-device-failures"])
     }
 
+    /// A scan with failing plans or devices is data even when both of its totals are zero: its rows
+    /// are on the screen, beside the note, whether the summary was unreadable or never collected.
+    func testFailureRowsAreShownWhateverTheTotalsSay() throws {
+        let (dir, scan) = try dataDirWithScan()
+        let file = scan.appendingPathComponent("update-device-failures_20261112T120000.json")
+        let plan = #"{"name": "Mac-1", "serial": "S1", "device_type": "computer", "#
+            + #""os_version": "15.1", "username": "", "state": "PlanFailed", "action": "x", "#
+            + #""version": "15.2", "error": "e", "last_event": ""}"#
+        let status = dir.appendingPathComponent("update-status", isDirectory: true)
+        for total in ["", #""plan_total": 0, "#] {
+            let text = #"[{"total": 0, "status_summary": [], "error_devices": [], \#(total)"#
+                + #""failed_plans": [\#(plan)]}]"#
+            try Data(text.utf8).write(to: file)
+            try Data("not json".utf8).write(
+                to: status.appendingPathComponent("update-status_20261112T120000.json"))
+            let unread = UpdateStatusService.load(dataDir: dir)
+            XCTAssertTrue(unread.summaryUnreadable)
+            XCTAssertEqual(unread.failedPlans.count, 1)
+            XCTAssertEqual(UpdatesView.screenState(unread), .data, total)
+            XCTAssertEqual(
+                UpdatesView.unreadableNotes(unread), ["Status summary could not be read"], total)
+        }
+        try FileManager.default.removeItem(at: status)
+        let scanOnly = UpdateStatusService.load(dataDir: dir)
+        XCTAssertEqual(scanOnly.failedPlans.count, 1)
+        XCTAssertEqual(UpdatesView.screenState(scanOnly), .data, "no summary collected")
+    }
+
+    /// The card of a summary that could not be read has its own title, never the one that says
+    /// nothing was collected. Read from the source: the card is not hosted in a test.
+    func testTheUnreadableCardHasItsOwnTitle() throws {
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/UpdatesView.swift"),
+            encoding: .utf8)
+        let start = try XCTUnwrap(source.range(of: "static func unreadableSummaryCard("))
+        let card = source[start.upperBound...].prefix(700)
+        XCTAssertTrue(
+            card.contains(#"title: L("Update status could not be read"),"#), "\(card)")
+        XCTAssertFalse(card.contains("No update status data yet"))
+    }
+
     /// A summary file that is there and cannot be read (it does not decode) is not "never
     /// collected", whether or not a scan stands in; a report of no updates reads fine.
     func testASummaryFileThatCannotBeReadIsUnreadableNotUnrun() throws {

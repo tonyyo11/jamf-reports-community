@@ -354,7 +354,8 @@ extension WorkspaceStore {
         }
         toast = Toast(
             message: L("""
-                Another run is still working. Try again when it finishes.
+                Another run is still working. Look for it in Run History, and try again when it \
+                finishes.
                 """),
             style: .info)
         return false
@@ -550,7 +551,9 @@ extension WorkspaceStore {
                     recorder?.discard()
                 } else {
                     recorder?.record("[error] \(ConfigLoader.unreadableText(for: error))")
-                    recorder?.finish(outcome: .failed, exitCode: 1)
+                    recorder?.finish(
+                        outcome: .failed, exitCode: 1,
+                        failureCause: RunFailureCause(error: error))
                 }
                 throw error
             }

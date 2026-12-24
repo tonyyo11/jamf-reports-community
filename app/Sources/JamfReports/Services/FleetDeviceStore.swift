@@ -432,8 +432,11 @@ final class FleetDeviceStore {
     /// stamp, as `FileManager.snapshotDate` reads it.
     private nonisolated static func snapshotStamp(dataDir: URL, kinds: [String]) -> Date? {
         for kind in kinds {
-            if let folder = kindFolder(kind, in: dataDir),
-               let file = FileManager.newestJSONFile(in: folder) {
+            let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+            // A folder that cannot be read, or a newer link in it, dates nothing: an older file
+            // behind it is not what was collected.
+            if FileManager.isUnreadableSnapshotFolder(folder) { return nil }
+            if let file = FileManager.newestJSONFile(in: folder) {
                 return FileManager.snapshotDate(of: file)
             }
         }
@@ -459,13 +462,6 @@ final class FleetDeviceStore {
         if source.securityCloud { facts.securityCloudRead = SecurityRiskRow.read(dataDir: dataDir) }
         facts.layerStamps = layerStamps(dataDir: dataDir)
         let protect = ProtectDashboardService.load(dataDir: dataDir)
-        let mobileKinds = [MobileFleetService.deviceKind, MobileFleetService.legacyInventoryKind]
-        if let date = snapshotStamp(dataDir: dataDir, kinds: mobileKinds) {
-            facts.judgedAt[.jamfProMobile] = date
-        }
-        if let date = snapshotStamp(dataDir: dataDir, kinds: [SchoolFleetService.devicesKind]) {
-            facts.judgedAt[.jamfSchool] = date
-        }
         if source.school {
             readSchool(into: &facts, dataDir: dataDir, protect: protect)
         } else {
@@ -473,7 +469,10 @@ final class FleetDeviceStore {
         }
         // Some loaders date a source by file modified time; a device's collected date is the
         // one its ages are judged at, the snapshot's filename stamp, where there is one.
-        for (source, date) in facts.judgedAt { facts.collected[source] = date }
+        // Only a source its loader dated: a file that did not read gives no date.
+        for (source, date) in facts.judgedAt where facts.collected[source] != nil {
+            facts.collected[source] = date
+        }
         if let date = facts.judgedAt[.jamfProComputer] { facts.macCollected = date }
         return facts
     }
@@ -483,7 +482,8 @@ final class FleetDeviceStore {
     ) {
         let profile = facts.source.workspace
         let inventory = DeviceInventoryService.load(profile: profile, demoMode: false)
-        let dates = DeviceInventoryService.sourceDates(profile: profile, demoMode: false)
+        let dates = DeviceInventoryService.readDates(
+            profile: profile, demoMode: false, inventory: inventory)
         // The kind the records' patch failure counts come from.
         let patch = dates["patch-device-failures"] != nil
         if let date = dates["computers"] ?? dates["device-compliance"] {
@@ -493,9 +493,16 @@ final class FleetDeviceStore {
         facts.macSections = MacSectionFacts.load(dataDir: dataDir)
         var siteWarnings: [String] = []
         let sites = LocationNames.load(dataDir: dataDir, root: root, warnings: &siteWarnings).sites
+        let mobile = MobileFleetService.load(dataDir: dataDir)
+        // Mobile devices are judged at the file their rows came from, or at a list that read
+        // and held none.
+        if mobile.inventoryCollected, let date = snapshotStamp(
+            dataDir: dataDir, kinds: [mobile.inventoryKind ?? MobileFleetService.deviceKind]) {
+            facts.judgedAt[.jamfProMobile] = date
+        }
         jamfProFacts(
             into: &facts, inventory: inventory, patchCollected: patch,
-            mobile: MobileFleetService.load(dataDir: dataDir), sites: sites, protect: protect)
+            mobile: mobile, sites: sites, protect: protect)
         // The inventory's own load reports an unreadable names file too, once computers exist.
         facts.readWarnings += siteWarnings.filter { !facts.readWarnings.contains($0) }
     }
@@ -531,7 +538,11 @@ final class FleetDeviceStore {
         // The filename stamp where there is one; the loader's date is the same stamp, or the
         // file's modified time when the name has none.
         let collected = facts.judgedAt[.jamfProMobile] ?? mobile.snapshotDate ?? Date.distantPast
-        if let date = mobile.snapshotDate { facts.collected[.jamfProMobile] = date }
+        // A profiles file that read does not date a device list that did not.
+        if let date = mobile.snapshotDate,
+           mobile.inventoryCollected || !mobile.inventoryUnreadable {
+            facts.collected[.jamfProMobile] = date
+        }
         var seen = Set<String>()
         for var entry in mobileDevices(mobile, collected: collected, sites: sites) {
             entry.device.key = FleetDevice.unique(entry.device.key, in: &seen)
@@ -577,8 +588,14 @@ final class FleetDeviceStore {
     private nonisolated static func readSchool(
         into facts: inout Facts, dataDir: URL, protect: ProtectDashboardService.Snapshot
     ) {
+        let snapshot = SchoolFleetService.load(dataDir: dataDir)
+        // Before `schoolFacts`, which withholds a layer by it.
+        if snapshot.devicesDate != nil,
+           let date = snapshotStamp(dataDir: dataDir, kinds: [SchoolFleetService.devicesKind]) {
+            facts.judgedAt[.jamfSchool] = date
+        }
         schoolFacts(
-            into: &facts, snapshot: SchoolFleetService.load(dataDir: dataDir),
+            into: &facts, snapshot: snapshot,
             locations: SchoolFleetService.loadLocations(dataDir: dataDir), protect: protect)
     }
 

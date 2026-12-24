@@ -50,14 +50,47 @@ enum BackupFreshness {
         return Stale(ageDays: nil, everyDays: everyDays, since: since)
     }
 
-    /// The item of each of `profiles` that has one: the open workspace's and every other's, since
+    /// What jamf-cli's list says about the names judged here: with no config.yaml, any login reads
+    /// as a Jamf Pro workspace that keeps no backup.
+    struct Logins: Sendable {
+        /// What the run of a schedule for more than one workspace backs up, picked as that run
+        /// picks it: a login with no workspace of its own is left out.
+        let inMultiRuns: Set<String>
+        /// Jamf School, Jamf Protect and Jamf Security Cloud logins.
+        let notJamfPro: Set<String>
+
+        init(_ profiles: [JamfCLIProfile]) {
+            inMultiRuns = Set(
+                ProfileService.runnableWorkspaces(profiles, excluding: []).map(\.name))
+            notJamfPro = Set(
+                profiles.filter { $0.product != .pro && $0.product != .unknown }.map(\.name))
+        }
+    }
+
+    /// `check` for each of `profiles`, as the background item asks it.
+    static func checker(
+        for profiles: [JamfCLIProfile], schedules: [Schedule]? = nil,
+        tickState: @escaping () -> TickState = { TickState.load() }
+    ) -> (String, Date) -> (item: AttentionItem, newestKept: Date?)? {
+        let logins = Logins(profiles)
+        return { profile, now in
+            check(
+                profile: profile, logins: logins, now: now,
+                schedules: schedules, tickState: tickState())
+        }
+    }
+
+    /// The items there are for `open`, the open workspace, and every other of `profiles`, since
     /// one schedule can cover them all.
     static func items(
-        profiles: [String], now: Date = Date(),
+        open: String, profiles: [JamfCLIProfile], now: Date = Date(),
         schedules: [Schedule]? = nil, tickState: TickState = TickState.load()
     ) -> [AttentionItem] {
-        profiles.compactMap {
-            item(profile: $0, now: now, schedules: schedules, tickState: tickState)
+        let logins = Logins(profiles)
+        let others: [String] = profiles.map(\.name).filter { $0 != open }
+        return ([open] + others).compactMap {
+            item(
+                profile: $0, logins: logins, now: now, schedules: schedules, tickState: tickState)
         }
     }
 
@@ -66,23 +99,35 @@ enum BackupFreshness {
     /// workspace has no Jamf Pro backup to expect), or a config.yaml or backups folder that does
     /// not read.
     static func item(
-        profile: String, now: Date = Date(),
+        profile: String, logins: Logins, now: Date = Date(),
         schedules: [Schedule]? = nil, tickState: TickState = TickState.load()
     ) -> AttentionItem? {
-        check(profile: profile, now: now, schedules: schedules, tickState: tickState)?.item
+        check(
+            profile: profile, logins: logins, now: now, schedules: schedules,
+            tickState: tickState)?.item
     }
 
     /// `item` with the date of the newest backup kept, nil when none is. Reads this Mac's own
-    /// files and the workspace's, and starts no process.
+    /// files and the workspace's, and starts no process. A schedule for this one workspace is
+    /// judged whether or not `logins` names it.
     static func check(
-        profile: String, now: Date = Date(),
+        profile: String, logins: Logins, now: Date = Date(),
         schedules: [Schedule]? = nil, tickState: TickState = TickState.load()
     ) -> (item: AttentionItem, newestKept: Date?)? {
         // Hand-built schedules that cannot be read are said on the Schedules screen; the managed
         // ones are still judged here.
-        let covering = BackupMaintenance.backupSchedules(
+        let named = BackupMaintenance.backupSchedules(
             covering: profile,
             in: schedules ?? WorkspaceStore.loadScheduleList(baseProfile: profile).schedules)
+        guard !named.isEmpty, !logins.notJamfPro.contains(profile),
+              let kept = BackupMaintenance.keptJamfProBackupDates(
+                profile: profile, now: now)
+        else { return nil }
+        // A workspace whose config.yaml is gone is left out of that run too, but the backups kept
+        // show that it was in it.
+        let inMultiRuns = logins.inMultiRuns.contains(profile)
+            || (!kept.isEmpty && !ProfileService.hasWorkspace(profile))
+        let covering = named.filter { !$0.isMulti || inMultiRuns }
         let gaps = covering.compactMap { schedule in
             (try? LaunchAgentWriter.calendarIntervals(for: schedule.schedule))
                 .flatMap(longestGapDays)
@@ -90,13 +135,10 @@ enum BackupFreshness {
         guard let everyDays = gaps.min(), expectsJamfProBackup(profile: profile) else {
             return nil
         }
-        // A backup dated after tomorrow comes from a clock that is wrong; it must not hide a
-        // stale workspace for ever.
-        guard let kept = BackupMaintenance.keptJamfProBackupDates(profile: profile)
-        else { return nil }
-        let newest = kept.filter { $0 <= now.addingTimeInterval(day) }.max()
+        let newest = kept.max()
         let lastStarted = covering.compactMap { $0.launchAgentLabel }
             .compactMap { tickState.lastStarted[$0] }.max()
+            .flatMap { wasThere(profile, at: $0, now: now) ? $0 : nil }
         guard let stale = evaluate(
             newestKept: newest, lastStarted: lastStarted, everyDays: everyDays, now: now)
         else { return nil }
@@ -106,6 +148,14 @@ enum BackupFreshness {
             code: .backupStale, message: message(profile: profile, stale: stale),
             firstSeen: stale.since, lastSeen: now, count: 1, profile: profile, runLog: nil)
         return (item, newest)
+    }
+
+    /// Whether `profile`'s workspace was there when a schedule started: that run could not back up
+    /// one added since. True when the folder's date cannot be read, or is still to come.
+    private static func wasThere(_ profile: String, at start: Date, now: Date) -> Bool {
+        let made = try? ProfileService.workspaceURL(for: profile)?
+            .resourceValues(forKeys: [.creationDateKey]).creationDate
+        return made.map { $0 <= start || BackupMaintenance.isDatedAhead($0, now: now) } ?? true
     }
 
     private static func expectsJamfProBackup(profile: String) -> Bool {

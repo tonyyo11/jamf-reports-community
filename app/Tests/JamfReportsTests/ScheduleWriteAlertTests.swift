@@ -74,5 +74,14 @@ final class ScheduleWriteAlertTests: XCTestCase {
             text[submit.upperBound...].prefix(120).contains("saveSchedule(form)"),
             "held before the save runs")
         XCTAssertFalse(text.contains("showWriteError"), "one alert state, not three")
+        // The alert is up exactly while the state holds one, and a write that kept the old list
+        // aside raises it.
+        for pinned in [
+            #"isPresented: Binding\(\s*get: \{ writeAlert\.shown != nil \}"#,
+            #"func noteSetAside\(_ aside: URL\?\) \{\s*guard let aside else \{ return \}\s*"#
+                + #"writeAlert\.raise\(ScheduleWriteAlert\.setAside\(aside\)\)"#,
+        ] {
+            XCTAssertNotNil(text.range(of: pinned, options: .regularExpression), pinned)
+        }
     }
 }

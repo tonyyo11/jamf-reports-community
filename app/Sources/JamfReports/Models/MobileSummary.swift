@@ -139,7 +139,7 @@ struct MobileSummary: Codable, Sendable, Equatable {
     /// A jailbreak status other than "none" (`MobileFleetService.jailbreakStatus`): the one test
     /// the summary, the findings and the Mobile Devices tiles share.
     static func isJailbroken(status: String) -> Bool {
-        !status.localizedCaseInsensitiveContains("none")
+        !status.containsValue("none")
     }
 
     /// A row's managed flag; nil is not reported. The one reader: the summary, the scope's

@@ -750,6 +750,22 @@ extension EAResultRow {
     /// the seam consumers use to flag understated counts without string-matching.
     static func isSalvageReason(_ reason: String) -> Bool { reason.hasPrefix("salvaged") }
 
+    /// `decodeSnapshot` of a report's newest `ea-results` file, recording what it was: readable,
+    /// cut off (its rows are a part of the fleet) or not rows at all.
+    static func decodeNewest(_ data: Data) -> (rows: [EAResultRow]?, reason: String) {
+        let decoded = decodeSnapshot(data)
+        if let rows = decoded.rows {
+            if isSalvageReason(decoded.reason) {
+                BoundedFile.notePartialRead(kind: "ea-results", rows: rows.count)
+            } else {
+                AttentionLog.noteReadable(["ea-results"])
+            }
+        } else {
+            BoundedFile.noteOtherRefusal(kind: "ea-results", reason: BoundedFile.notAListReason)
+        }
+        return decoded
+    }
+
     /// First non-whitespace byte, or nil if the payload is empty/all-whitespace.
     private static func firstNonWhitespaceByte(_ data: Data) -> UInt8? {
         for b in data where b != 0x20 && b != 0x09 && b != 0x0A && b != 0x0D {

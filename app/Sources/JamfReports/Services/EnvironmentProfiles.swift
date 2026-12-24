@@ -262,41 +262,92 @@ struct EnvironmentProfiles: Equatable, Sendable {
         resolve(config: config, workspace: "", pinned: false).runsProtect
     }
 
+    /// The `profiles:` blocks nothing may run under.
+    enum Refusal: Equatable, Sendable {
+        case twoMDMs
+        case noLogin
+        /// `key` names `name`, which is not the workspace.
+        case otherLogin(key: String, name: String)
+    }
+
     /// Why nothing may run for `workspace` under a `profiles:` block, or nil. Until the slots are
     /// pinned on a shared workspace, the MDM slot must name the workspace's own profile, so a
     /// peer's edit cannot point this Mac's collect at another tenant; the old keys never refuse.
-    func refusal(workspace: String) -> String? {
+    func refusalReason(workspace: String) -> Refusal? {
         guard source == .profilesBlock else { return nil }
+        if jamfPro != nil, jamfSchool != nil { return .twoMDMs }
+        guard let first = mdm ?? protect else { return .noLogin }
+        guard first != workspace else { return nil }
+        return .otherLogin(
+            key: jamfPro != nil ? "profiles.jamf_pro"
+                : jamfSchool != nil ? "profiles.jamf_school" : "profiles.protect",
+            name: first)
+    }
+
+    /// `refusalReason` as the English sentence of a log line.
+    func refusal(workspace: String) -> String? {
         let shown = ConfigSchema.displayText
-        if jamfPro != nil, jamfSchool != nil {
+        switch refusalReason(workspace: workspace) {
+        case nil: return nil
+        case .twoMDMs:
             return "config.yaml names both profiles.jamf_pro and profiles.jamf_school; one "
                 + "environment has one MDM, so nothing runs. Keep one and add the other as a "
                 + "workspace of its own."
-        }
-        guard let first = mdm ?? protect else {
+        case .noLogin:
             return "config.yaml's profiles block names neither profiles.jamf_pro, "
                 + "profiles.jamf_school nor profiles.protect, so nothing runs for "
                 + "'\(shown(workspace))'."
-        }
-        guard first == workspace else {
-            let key = jamfPro != nil ? "profiles.jamf_pro"
-                : jamfSchool != nil ? "profiles.jamf_school" : "profiles.protect"
-            return "\(key) names '\(shown(first))' but this workspace is "
+        case .otherLogin(let key, let name):
+            return "\(key) names '\(shown(name))' but this workspace is "
                 + "'\(shown(workspace))', so nothing runs. Set \(key) to "
                 + "'\(shown(workspace))'."
         }
-        return nil
     }
 
     /// A `profiles:` block with a `protect` slot and neither MDM slot.
     var isProtectOnly: Bool { source == .profilesBlock && mdm == nil && protect != nil }
 
-    /// Protect-only, and this Mac has confirmed the `profiles.protect` change: the one test for
-    /// treating a workspace as having no Jamf Pro where a peer's unconfirmed edit must not count.
+    /// Whether the Protect login is the one `workspace` runs on. False for a block that names
+    /// another login: nothing runs on that one, so it can be cleared.
+    func runsOnProtectAlone(workspace: String) -> Bool {
+        isProtectOnly && refusalReason(workspace: workspace) == nil
+    }
+
+    /// Whether a report, summary or model input for this workspace has no Jamf Pro to read:
+    /// `showsProtectOnly`, which never writes the pin here (a report never confirms a peer's
+    /// edit). One answer for the workbook, the HTML report, the narrative, the daily summary and
+    /// Config Doctor's sheet names, so none reads a leftover Jamf Pro snapshot.
+    static func showsProtectOnlyReport(config: ReportConfig, workspace: String) -> Bool {
+        resolve(config: config, workspace: workspace).showsProtectOnly(workspace: workspace)
+    }
+
+    /// The same answer for a caller with no loaded config: the Generate sheet's lists and the
+    /// inventory CSV, which must agree with what the engine writes.
+    static func showsProtectOnlyReport(workspace: String) -> Bool {
+        read(workspace: workspace).showsProtectOnly(workspace: workspace)
+    }
+
+    /// What a report of a refused `profiles:` block says, or nil. Only a run refuses it, so the
+    /// report names why it was not treated as the block says.
+    static func reportRefusalNote(config: ReportConfig, workspace: String) -> String? {
+        let environment = resolve(config: config, workspace: workspace)
+        return environment.refusal(workspace: workspace).map {
+            // Accepted as Protect-only before the edit, or the record of that cannot be read.
+            environment.showsProtectOnly(workspace: workspace)
+                ? "[warn] config.yaml's profiles block is refused; this report holds the "
+                    + "Protect sections only: \($0)"
+                : "[warn] config.yaml's profiles block is refused, so this report keeps every "
+                    + "section: \($0)"
+        }
+    }
+
+    /// Protect-only, not refused, and this Mac has confirmed the `profiles.protect` change: the
+    /// one test for treating a workspace as having no Jamf Pro where a peer's unconfirmed edit
+    /// must not count. A refused block confirms nothing, and pins nothing.
     func isConfirmedProtectOnly(
         workspace: String, appSupport: URL = AppSupport.directory(), persist: Bool = true
     ) -> Bool {
-        isProtectOnly && SharedConfigPin.protectAllowed(
+        isProtectOnly && refusal(workspace: workspace) == nil && SharedConfigPin.protectAllowed(
             profile: workspace, name: protect ?? "", appSupport: appSupport, persist: persist)
     }
 

@@ -332,7 +332,7 @@ struct BackupsView: View {
     }
 
     private func proChoiceText(_ choice: ProBackup.SyncedStorageChoice) -> String {
-        let secrets = L("A Jamf Pro backup contains LDAP, SMTP and API-client configuration and scripts that can hold secrets.")
+        let secrets = L("A Jamf Pro backup contains LDAP, SMTP and API-client configuration and scripts that can hold secrets. From jamf-cli 1.40 it also holds the action log, with names.")
         switch choice.setting {
         case .allowed:
             return L("Jamf Pro is backed up in this folder, which is \(choice.screenPlace). \(secrets)")
@@ -460,11 +460,13 @@ struct BackupsView: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(backup.accessibilityLabel)
                     }
-                    .width(min: 100, ideal: 160)
+                    .width(min: 100, ideal: 138)
                     TableColumn("Created", sortUsing: token(.created, order: .reverse)) { backup in
                         Mono(text: backup.createdLabel)
                     }
-                    .width(min: 112, ideal: 120, max: 150)
+                    .width(
+                        min: FileDisplay.shortDateColumnWidth,
+                        ideal: FileDisplay.shortDateColumnWidth, max: 170)
                     TableColumn("Files", sortUsing: token(.files, order: .reverse)) { backup in
                         Mono(text: "\(backup.fileCount)")
                     }
@@ -554,7 +556,7 @@ struct BackupsView: View {
             StatTile(label: L("Disk used"), value: FileDisplay.size(totalBytes),
                      sub: L("JSON backup files"), fillsHeight: true)
             StatTile(
-                label: L("Latest"), value: latestBackup?.createdLabel ?? L("None"),
+                label: L("Latest"), value: latestBackup.map { FileDisplay.day($0.created) } ?? L("None"),
                 sub: latestBackup?.name ?? L("No backup"),
                 fillsHeight: true,
                 action: latestBackup.map { latest in { selectedBackups = [latest.id] } },
@@ -565,7 +567,7 @@ struct BackupsView: View {
     }
 
     private var totalBytes: Int64 {
-        backups.reduce(Int64(0)) { $0 + $1.sizeBytes }
+        backups.reduce(Int64(0)) { BackupSpace.sum($0, $1.sizeBytes) }
     }
 
     private var logCard: some View {
@@ -964,7 +966,9 @@ extension BackupsView {
 }
 
 struct BackupLibrary {
-    func list(profile: String) -> [BackupRecord] {
+    /// Newest first, then the folders that are no finished backup or are dated ahead, so none of
+    /// those is the "latest" one or what Diff compares with.
+    func list(profile: String, now: Date = Date()) -> [BackupRecord] {
         guard let root = WorkspacePathGuard.root(for: profile) else { return [] }
         let backupsRoot = root.appendingPathComponent("backups", isDirectory: true)
         guard let validatedRoot = WorkspacePathGuard.validate(backupsRoot, under: root),
@@ -976,14 +980,26 @@ struct BackupLibrary {
             return []
         }
 
-        return entries
+        // In typed steps: one chain that does all of it is more than Swift 6.2 can type-check.
+        let read: [(record: BackupRecord, finished: Bool)] = entries
             .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
             .filter { !$0.lastPathComponent.hasPrefix(".") }
             .compactMap { record(from: $0, root: root) }
-            .sorted { $0.created > $1.created }
+        let newestFirst = read.sorted { $0.record.created > $1.record.created }
+        var current: [BackupRecord] = []
+        var rest: [BackupRecord] = []
+        for (record, finished) in newestFirst {
+            if finished, !BackupMaintenance.isDatedAhead(record.created, now: now) {
+                current.append(record)
+            } else {
+                rest.append(record)
+            }
+        }
+        return current + rest
     }
 
-    private func record(from url: URL, root: URL) -> BackupRecord? {
+    /// `finished` when a manifest gives the number of files, 0 for a backup that kept none.
+    private func record(from url: URL, root: URL) -> (record: BackupRecord, finished: Bool)? {
         guard let dir = WorkspacePathGuard.validate(url, under: root) else { return nil }
         let manifest = readManifest(dir.appendingPathComponent("manifest.json"), root: root)
         let stats = directoryStats(dir, root: root)
@@ -991,7 +1007,7 @@ struct BackupLibrary {
             .contentModificationDate
         let created = BackupRecord.created(
             manifest: manifest.created, name: dir.lastPathComponent, modified: modified)
-        return BackupRecord(
+        let record = BackupRecord(
             name: dir.lastPathComponent,
             label: manifest.label,
             created: created,
@@ -1003,6 +1019,7 @@ struct BackupLibrary {
             proSkipped: manifest.pro?.state == .skipped,
             noJamfPro: manifest.pro?.isNoJamfPro == true
         )
+        return (record, (manifest.fileCount ?? -1) >= 0)
     }
 
     private func readManifest(_ url: URL, root: URL) -> BackupManifest {
@@ -1039,7 +1056,7 @@ struct BackupLibrary {
                 continue
             }
             fileCount += 1
-            sizeBytes += Int64(values.fileSize ?? 0)
+            sizeBytes = BackupSpace.sum(sizeBytes, Int64(values.fileSize ?? 0))
         }
         return (fileCount, sizeBytes)
     }

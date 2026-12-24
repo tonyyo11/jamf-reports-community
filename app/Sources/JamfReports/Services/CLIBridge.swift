@@ -64,6 +64,21 @@ enum ExecutableLocator {
 @Observable
 final class CLIBridge {
 
+    /// Why this bridge's last workbook run saved no file, when the error says more than exit 1
+    /// does: no sheet could be written, or nothing was collected. A screen shows it in place of
+    /// the exit code.
+    @ObservationIgnored var workbookFailure: ReportEngineError?
+
+    /// The engine makes a bridge off the main actor; a stored property would tie the implicit
+    /// initializer to it.
+    nonisolated init() {}
+
+    private func keepWorkbookFailure(_ error: any Error) {
+        if let error = error as? ReportEngineError, error.saysWhyNoWorkbook {
+            workbookFailure = error
+        }
+    }
+
     enum LogLevel: String, Sendable {
         case info, ok, warn, fail
 
@@ -496,6 +511,7 @@ final class CLIBridge {
         written: RunArtifacts?,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
+        workbookFailure = nil
         try Self.refuseSensitiveDestination(outputDir, writing: "the workbook", onLine: onLine)
         try await ensureWorkspace(profile: profile, onLine: onLine)
         // A Generate with no collect before it (the Overview, onboarding) still names a drift.
@@ -556,23 +572,27 @@ try await engine.generateReport(
                                  text: "  failed sheet: \(f.sheet): \(f.error)"))
                 }
             }
-            var htmlURL: URL?
+            var html: (url: URL?, unreadSources: [UnreadSource]) = (nil, [])
             if htmlWithWorkbook {
-                htmlURL = await Localization.english {
+                html = await Localization.english {
 await engine.writeHTMLWithWorkbook(
                     besideWorkbook: outputURL, template: template,
                     aiNarrative: aiNarrative, now: now, onLine: onLine)
 }
             }
+            written?.noteUnread(html.unreadSources)
             await RunArtifacts.record(
-                [outputURL, htmlURL, generated.csvFolder].compactMap { $0 }, in: written,
+                [outputURL, html.url, generated.csvFolder].compactMap { $0 }, in: written,
                 config: config, profile: profile, onLine: onLine)
-            let exit = Self.reportExit(sheetFailures: failures.count)
+            let exit = max(
+                Self.reportExit(sheetFailures: failures.count),
+                Self.reportExit(unreadSources: html.unreadSources))
             await tightenOnSuccess(exit, profile: profile)
             return exit
         } catch {
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] generate failed: \(error.englishDescription)"))
+            keepWorkbookFailure(error)
             // Engine-layer failure: no CLIBridgeError case — return 1 (real non-zero exit).
             await tightenOnSuccess(1, profile: profile)
             return 1
@@ -643,6 +663,26 @@ await engine.writeHTMLWithWorkbook(
         written: RunArtifacts? = nil,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
+        try await AttentionLog.recording(profile: profile) {
+            try await schoolGenerateRecording(
+                profile: profile,
+                outputDir: outputDir,
+                csvFolder: csvFolder,
+                now: now,
+                written: written,
+                onLine: onLine)
+        }
+    }
+
+    private func schoolGenerateRecording(
+        profile: String,
+        outputDir: URL?,
+        csvFolder: Bool,
+        now: Date,
+        written: RunArtifacts?,
+        onLine: @Sendable @escaping (LogLine) -> Void
+    ) async throws -> Int32 {
+        workbookFailure = nil
         try Self.refuseSensitiveDestination(outputDir, writing: "the workbook", onLine: onLine)
         guard await authGuard(profile: profile, onLine: onLine) else {
             return Self.exitCodeUnauthorized
@@ -721,6 +761,7 @@ try await ReportEngine.schoolGenerateReport(
         } catch {
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] school-generate failed: \(error.englishDescription)"))
+            keepWorkbookFailure(error)
             // Engine-layer failure: no CLIBridgeError case — return 1 (real non-zero exit).
             await tightenOnSuccess(1, profile: profile)
             return 1
@@ -988,6 +1029,20 @@ try await ReportEngine.schoolGenerateReport(
         L("the login keychain is locked, so jamf-cli could not read this profile's stored credentials. \(FailureCause.keychainLockedHint).")
     }
 
+    /// The failure line of a workbook run a screen started: the collect's own reason when the
+    /// collect stopped it, else why no workbook was saved, else `fallback`, which names the run.
+    func workbookFailedMessage(collectExit: Int32?, else fallback: String) -> String {
+        Self.collectStoppedMessage(
+            collectExit, else: workbookFailure?.localizedDescription ?? fallback)
+    }
+
+    /// `exit`, or the error behind it when that says why no workbook was saved, for a caller that keeps no
+    /// bridge to ask.
+    func exitOrWorkbookFailure(_ exit: Int32) throws -> Int32 {
+        if let workbookFailure { throw workbookFailure }
+        return exit
+    }
+
     /// The failure line for a collect-then-generate run that failed: the collect's own reason
     /// when the collect stopped it (`collectStopped`), else `fallback`, which names the run.
     nonisolated static func collectStoppedMessage(_ collectExit: Int32?, else fallback: String)
@@ -1015,7 +1070,7 @@ try await ReportEngine.schoolGenerateReport(
             detail = L("partial failure (exit 7) — some sub-operations failed but partial data was returned and saved. Review this run's log output for the specific failures.")
         case exitCodeTimedOut:
             // The code alone does not say whether the app or jamf-cli ended the wait.
-            detail = L("timed out: no answer came within the time limit. The server may be overloaded or unreachable.")
+            detail = L("timed out: no answer came within the time limit. The server may be overloaded or unreachable; check that this Mac can reach it, then try again.")
         case exitCodeUsage:
             detail = L("internal argument error (exit 2) — please report this along with this run's log output. On a Platform API profile, exit 2 is also the retired `apigw.jamf.com` host or an environment/tenant scope conflict — run `jamf-cli config validate`.")
         case exitCodeRefusedByPolicy:
@@ -1346,7 +1401,7 @@ try await ReportEngine.schoolGenerateReport(
             let cause = FailureCause.classify(
                 exitCode: exitCode, stdout: data,
                 sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked,
-                sawUnreachableOnStderr: stderrWatcher.sawUnreachableServer)
+                stderrSignals: stderrWatcher.connection)
             if cause.kind == .keychainLocked { return .keychainLocked }
             if cause.kind == .serverUnreachable { return .serverUnreachable }
             return .status(TokenStatus.make(profile: profile, token: nil, expiresAt: nil))
@@ -1702,6 +1757,25 @@ try await ReportEngine.schoolGenerateReport(
         written: RunArtifacts? = nil,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
+        try await AttentionLog.recording(profile: profile) {
+            try await generateHTMLRecording(
+                profile: profile,
+                outFile: outFile,
+                template: template,
+                aiNarrative: aiNarrative,
+                written: written,
+                onLine: onLine)
+        }
+    }
+
+    private func generateHTMLRecording(
+        profile: String,
+        outFile: String?,
+        template: any ReportTemplate,
+        aiNarrative: String?,
+        written: RunArtifacts?,
+        onLine: @Sendable @escaping (LogLine) -> Void
+    ) async throws -> Int32 {
         // HTML generation reads only cached jamf-cli JSON snapshots; no live API calls are made.
         // authGuard is intentionally omitted — stale/expired credentials do not prevent rendering.
         try Self.refuseSensitiveDestination(
@@ -1783,6 +1857,25 @@ try await ReportEngine.generateHTML(
         template: any ReportTemplate = FullInstanceTemplate(),
         written: RunArtifacts? = nil,
         copiesLatest: Bool = true,
+        onLine: @Sendable @escaping (LogLine) -> Void
+    ) async throws -> Int32 {
+        try await AttentionLog.recording(profile: profile) {
+            try await generatePDFRecording(
+                profile: profile,
+                outFile: outFile,
+                template: template,
+                written: written,
+                copiesLatest: copiesLatest,
+                onLine: onLine)
+        }
+    }
+
+    private func generatePDFRecording(
+        profile: String,
+        outFile: String,
+        template: any ReportTemplate,
+        written: RunArtifacts?,
+        copiesLatest: Bool,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
         // PDF generation reads only cached jamf-cli JSON snapshots; no live API calls.
@@ -1936,6 +2029,7 @@ try await ReportEngine.inventoryCSV(
     func audit(
         profile: String,
         category: String?,
+        _testExecutable: URL? = nil,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
         // The screen's button, the audit before a report and the launch sweep all run this for
@@ -1961,10 +2055,12 @@ try await ReportEngine.inventoryCSV(
         ) {
             throw CLIBridgeError.wrongProduct(refusal)
         }
-        guard await authGuard(profile: profile, onLine: onLine) else {
+        guard await authGuard(
+            profile: profile, _testExecutable: _testExecutable, onLine: onLine
+        ) else {
             return Self.exitCodeUnauthorized
         }
-        guard let bin = ExecutableLocator.locate("jamf-cli") else {
+        guard let bin = _testExecutable ?? ExecutableLocator.locate("jamf-cli") else {
             onLine(.init(timestamp: Date(), level: .fail, text: "[error] jamf-cli not found"))
             throw CLIBridgeError.executableNotFound
         }
@@ -1989,7 +2085,8 @@ try await ReportEngine.inventoryCSV(
             await auditPlatformChecks(profile: profile, bin: bin, onLine: onLine)
         }
         await tightenOnSuccess(code, profile: profile)
-        return code
+        // The screens word this code, and a bare 3 would blame the credentials for an outage.
+        return FailureCause.exitCountingOutage(code, watcher.connection.reading(data))
     }
 
     /// An exit-0 `pro audit` answer to save: the JSON, or `[]` when jamf-cli printed nothing and
@@ -2055,7 +2152,7 @@ try await ReportEngine.inventoryCSV(
                         let cause = FailureCause.classify(
                             exitCode: code, stdout: data,
                             sawKeychainLockedOnStderr: watcher.sawKeychainLocked,
-                            sawUnreachableOnStderr: watcher.sawUnreachableServer)
+                            stderrSignals: watcher.connection)
                         return "\(ReportEngine.exitText(code)), \(cause.label)"
                     }
             } ?? "jamf-cli did not start"
@@ -2066,6 +2163,7 @@ try await ReportEngine.inventoryCSV(
 
     func groupHygiene(
         profile: String,
+        _testExecutable: URL? = nil,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
         // As `audit`: a long read with no tick lock that asks to stay awake on its own.
@@ -2082,28 +2180,31 @@ try await ReportEngine.inventoryCSV(
         ) {
             throw CLIBridgeError.wrongProduct(refusal)
         }
-        guard await authGuard(profile: profile, onLine: onLine) else {
+        guard await authGuard(
+            profile: profile, _testExecutable: _testExecutable, onLine: onLine
+        ) else {
             return Self.exitCodeUnauthorized
         }
-        guard let bin = ExecutableLocator.locate("jamf-cli") else {
+        guard let bin = _testExecutable ?? ExecutableLocator.locate("jamf-cli") else {
             onLine(.init(timestamp: Date(), level: .fail, text: "[error] jamf-cli not found"))
             throw CLIBridgeError.executableNotFound
         }
         let args = Self.groupAnalyzeArguments(profile: profile)
         // Bounded as `audit` is: the call holds the Mac awake, so a hung one would hold it until
         // the app quit.
+        let watcher = StderrSignalWatcher()
         let (code, data) = try await runAndCapture(
             executable: bin,
             arguments: args,
             environment: Self.environmentForJamfCLI(),
             timeout: ReportEngine.collectKindTimeout,
-            onLine: onLine
+            onLine: watcher.forwarding(to: onLine)
         )
         if code == 0, !data.isEmpty {
             Self.saveJSONSnapshot(data: data, profile: profile, type: "group-tools-analyze", onLine: onLine)
         }
         await tightenOnSuccess(code, profile: profile)
-        return code
+        return FailureCause.exitCountingOutage(code, watcher.connection.reading(data))
     }
 
     /// `<type>_<yyyyMMdd'T'HHmmss>.json` in local time: the stamp `ReportEngine.saveSnapshot`
@@ -2192,15 +2293,23 @@ try await ReportEngine.inventoryCSV(
         let folder: URL?
         /// jamf-cli could not open the login keychain, which its exit code does not say.
         var keychainLocked = false
-        /// jamf-cli said the server could not be reached, and nothing about a rejected sign-in.
-        var serverUnreachable = false
+        /// jamf-cli's output says the server could not be reached, and nothing about a
+        /// rejected sign-in; its exit code says neither.
+        var outage = false
+        /// jamf-cli reports that the server refused the sign-in.
+        var refusedSignIn = false
         /// For a run that kept no folder and did not fail: which parts wait for an answer.
         var nothingKeptReason: String?
 
         /// Why the run failed, for its record: nil when the exit code says it all.
         var cause: RunFailureCause? {
             if exit == CLIBridge.exitCodeTimedOut { return .timedOut }
-            return exit != 0 && keychainLocked ? .keychainLocked : nil
+            if exit != 0 && keychainLocked { return .keychainLocked }
+            // jamf-cli 1.40.0's `pro backup` exits 1 for a server it cannot reach; a partial
+            // export (exit 7) reached it.
+            let failed = exit != 0 && exit != CLIBridge.exitCodePartialFailure
+            if failed && refusedSignIn { return .signInRejected }
+            return failed && outage ? .serverUnreachable : nil
         }
 
         /// The failure in words: the cause's, else the exit code's.
@@ -2363,7 +2472,8 @@ try await ReportEngine.inventoryCSV(
         }
         var exit: Int32
         var keychainLocked = false
-        var serverUnreachable = false
+        var outage = false
+        var refusedSignIn = false
         if proSkip == nil, let jamfProProfile {
             let stderr = StderrSignalWatcher()
             do {
@@ -2381,7 +2491,8 @@ try await ReportEngine.inventoryCSV(
                 throw error
             }
             keychainLocked = exit != 0 && stderr.sawKeychainLocked
-            serverUnreachable = exit != 0 && stderr.sawOnlyUnreachableServer
+            outage = exit != 0 && stderr.connection.isOutage
+            refusedSignIn = exit != 0 && stderr.connection.reportedRefusal
             if exit == Self.exitCodeTimedOut {
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] backup stopped after the "
@@ -2403,7 +2514,8 @@ try await ReportEngine.inventoryCSV(
             // bare exit code with no log line at all.
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] " + Localization.english {
-                             BackupRun(exit: exit, folder: nil, keychainLocked: keychainLocked)
+                             BackupRun(exit: exit, folder: nil, keychainLocked: keychainLocked,
+                             outage: outage, refusedSignIn: refusedSignIn)
                                  .failureText(operation: "Backup") }))
             // The unfinished Jamf Pro files are never kept; an empty staging folder lets
             // Protect still back up below. Not intermediate, so a name planted after the
@@ -2416,7 +2528,7 @@ try await ReportEngine.inventoryCSV(
                 await tightenOnSuccess(exit, profile: profile)
                 return BackupRun(
                 exit: exit, folder: nil, keychainLocked: keychainLocked,
-                serverUnreachable: serverUnreachable)
+                outage: outage, refusedSignIn: refusedSignIn)
             }
         }
 
@@ -2445,7 +2557,8 @@ try await ReportEngine.inventoryCSV(
         // pruned like a partial Jamf Pro backup.
         if noJamfPro, let protectResult {
             keychainLocked = protectResult.keychainLocked
-            serverUnreachable = protectResult.serverUnreachable
+            outage = protectResult.outage
+            refusedSignIn = protectResult.refusedSignIn
             if protectResult.state == .failed {
                 exit = protectResult.exitCode ?? ReportEngine.launchFailureExitCode
             } else if protectResult.state == .partial, protectResult.exitCode != 0 {
@@ -2458,7 +2571,7 @@ try await ReportEngine.inventoryCSV(
             await tightenOnSuccess(exit, profile: profile)
             return BackupRun(
                 exit: exit, folder: nil, keychainLocked: keychainLocked,
-                serverUnreachable: serverUnreachable)
+                outage: outage, refusedSignIn: refusedSignIn)
         }
         // A skipped Jamf Pro part with no Jamf Protect objects leaves nothing to restore from,
         // so no folder is written; the skip line, the Partial line and the attention item above
@@ -2471,7 +2584,7 @@ try await ReportEngine.inventoryCSV(
             await tightenOnSuccess(exit, profile: profile)
             return BackupRun(
                 exit: exit, folder: nil, keychainLocked: keychainLocked,
-                serverUnreachable: serverUnreachable,
+                outage: outage, refusedSignIn: refusedSignIn,
                 nothingKeptReason: Self.nothingKeptReason(pro: proSkip, protect: protectResult))
         }
 
@@ -2564,7 +2677,7 @@ try await ReportEngine.inventoryCSV(
             await tightenOnSuccess(exit, profile: profile)
             return BackupRun(
             exit: exit, folder: validatedFinal, keychainLocked: keychainLocked,
-            serverUnreachable: serverUnreachable)
+            outage: outage, refusedSignIn: refusedSignIn)
         }
         let protectIncomplete = protectResult?.isIncomplete == true
         onLine(.init(
@@ -2587,7 +2700,7 @@ try await ReportEngine.inventoryCSV(
         await tightenOnSuccess(exit, profile: profile)
         return BackupRun(
             exit: exit, folder: validatedFinal, keychainLocked: keychainLocked,
-            serverUnreachable: serverUnreachable)
+            outage: outage, refusedSignIn: refusedSignIn)
     }
 
     /// The failure card's sentence for a backup that kept nothing because a part waits for an
@@ -3021,10 +3134,16 @@ try await ReportEngine.inventoryCSV(
     /// Creates `profile`'s workspace on first use and records the profile in its
     /// config. Throws the reason the workspace can't be used, so callers need not
     /// guess one: a bare "not found" once hid a rejected profile name.
+    /// True when this call wrote the config.yaml: false for one that was there, or that a peer's
+    /// sync put there meanwhile, which is left as it is. `leavingExistingAsIs` also keeps this
+    /// call from recording the profile in a file that was already there (Config's reset, which
+    /// tells the user that such a file was kept).
+    @discardableResult
     func ensureWorkspace(
         profile: String,
         kind known: ProfilesConfigWriter.NewWorkspace? = nil,
         announcingLink: Bool = true,
+        leavingExistingAsIs: Bool = false,
         onLine: @Sendable @escaping (LogLine) -> Void,
         initialize: @Sendable (
             String, ProfilesConfigWriter.NewWorkspace, @Sendable @escaping (LogLine) -> Void
@@ -3033,7 +3152,7 @@ try await ReportEngine.inventoryCSV(
                 profile: profile, workspacesRoot: ProfileService.workspacesRoot(), kind: kind,
                 onLine: onLine)
         }
-    ) async throws {
+    ) async throws -> Bool {
         guard let workspace = ProfileService.workspaceURL(for: profile) else {
             onLine(Self.invalidProfileLine(profile))
             throw CLIBridgeError.invalidProfile(profile)
@@ -3050,6 +3169,7 @@ try await ReportEngine.inventoryCSV(
         let config = workspace.appendingPathComponent("config.yaml")
         // `isPresent`, not `fileExists`: a dangling link is a config.yaml, and writing a new one
         // would replace the link.
+        var wrote = false
         if !ConfigLoader.isPresent(config) {
             onLine(.init(timestamp: Date(), level: .info,
                          text: "[info] initializing workspace for \(profile)"))
@@ -3058,7 +3178,6 @@ try await ReportEngine.inventoryCSV(
             if let known { kind = known } else {
                 kind = await Task.detached { ProfilesConfigWriter.NewWorkspace.of(profile) }.value
             }
-            let wrote: Bool
             do {
                 wrote = try initialize(profile, kind, onLine)
             } catch {
@@ -3082,10 +3201,13 @@ try await ReportEngine.inventoryCSV(
                 onLine(.init(timestamp: Date(), level: .info,
                              text: "[info] config.yaml appeared while the workspace was set up; "
                                 + "left as it is"))
-                return
+                return false
             }
         }
-        try reconcileConfigProfile(config: config, profile: profile, onLine: onLine)
+        if wrote || !leavingExistingAsIs {
+            try reconcileConfigProfile(config: config, profile: profile, onLine: onLine)
+        }
+        return wrote
     }
 
     /// The one `[warn]` line of a run that writes through a linked folder

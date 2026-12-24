@@ -115,7 +115,7 @@ enum CrashReporter {
 
         let symbols = exception.callStackSymbols.joined(separator: "\n")
         let report = """
-            Jamf Reports — Uncaught Exception
+            \(ProductName.display) — Uncaught Exception
             Date: \(timestamp)
             Name: \(exception.name.rawValue)
             Reason: \(exception.reason ?? "(none)")

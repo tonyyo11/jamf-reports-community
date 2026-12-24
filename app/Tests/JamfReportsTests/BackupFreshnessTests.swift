@@ -19,12 +19,20 @@ final class BackupFreshnessTests: XCTestCase {
         workspace = root.appendingPathComponent(workspaceName, isDirectory: true)
         try FileManager.default.createDirectory(
             at: workspace.appendingPathComponent("backups"), withIntermediateDirectories: true)
+        // `now` is fixed; without this the folder is made after it once that day has come.
+        try age(workspace)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         addTeardownBlock {
             unsetenv("JRC_TEST_WORKSPACES_ROOT")
             try? FileManager.default.removeItem(at: root)
         }
         try writeConfig("profiles:\n  jamf_pro: \(workspaceName)\n")
+    }
+
+    /// Makes `folder` a workspace added long before `now`.
+    private func age(_ folder: URL) throws {
+        try FileManager.default.setAttributes(
+            [.creationDate: now.addingTimeInterval(-400 * day)], ofItemAtPath: folder.path)
     }
 
     private func writeConfig(_ text: String) throws {
@@ -73,7 +81,8 @@ final class BackupFreshnessTests: XCTestCase {
         var state = TickState()
         state.lastStarted = started
         return BackupFreshness.item(
-            profile: workspaceName, now: now, schedules: schedules, tickState: state)
+            profile: workspaceName, logins: .init([listed(workspaceName)]), now: now, schedules: schedules,
+            tickState: state)
     }
 
     // MARK: The cadence
@@ -125,7 +134,7 @@ final class BackupFreshnessTests: XCTestCase {
         try backup("old", daysAgo: 20)
         let first = try XCTUnwrap(item([schedule()]))
         let later = try XCTUnwrap(BackupFreshness.item(
-            profile: workspaceName, now: now.addingTimeInterval(3 * day),
+            profile: workspaceName, logins: .init([listed(workspaceName)]), now: now.addingTimeInterval(3 * day),
             schedules: [schedule()], tickState: TickState()))
         XCTAssertEqual(first.firstSeen, later.firstSeen)
         let defaults = try XCTUnwrap(InMemoryDefaults(suiteName: "jrc-freshness"))
@@ -286,10 +295,137 @@ final class BackupFreshnessTests: XCTestCase {
         try backup("fresh", daysAgo: 1)
 
         let items = BackupFreshness.items(
-            profiles: [workspaceName, "elsewhere"], now: now, schedules: [schedule(all: true)],
-            tickState: TickState())
+            open: workspaceName, profiles: [listed(workspaceName), listed("elsewhere")], now: now,
+            schedules: [schedule(all: true)], tickState: TickState())
         XCTAssertEqual(items.map(\.profile), ["elsewhere"])
         XCTAssertTrue(items.first?.message.contains("elsewhere") == true)
+    }
+
+    private func listed(_ name: String, _ product: JamfCLIProduct = .unknown) -> JamfCLIProfile {
+        var profile = JamfCLIProfile(name: name, url: "", schedules: 0, status: .ok)
+        profile.product = product
+        return profile
+    }
+
+    /// An all-profiles run leaves these out, so no backup of them is due: a jamf-cli login with no
+    /// workspace, and a Security Cloud login, also one whose name has a folder. With no
+    /// config.yaml of their own they read as Jamf Pro with no backup kept.
+    func testALoginTheRunLeavesOutIsNotSaidToMissABackup() throws {
+        try backup("fresh", daysAgo: 1)
+        let folder = root.appendingPathComponent("risk", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "jamf_cli:\n  data_dir: jamf-cli-data\n".write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        try age(folder)
+        var state = TickState()
+        state.lastStarted = ["com.example.backup": now.addingTimeInterval(-2 * day)]
+        let logins = [
+            listed(workspaceName), listed("unassigned"), listed("risk", .securityCloud),
+        ]
+        let covering = [
+            schedule(all: true), schedule(list: [workspaceName, "unassigned", "risk"]),
+        ]
+        for schedule in covering {
+            XCTAssertEqual(
+                BackupFreshness.items(
+                    open: workspaceName, profiles: logins, now: now, schedules: [schedule],
+                    tickState: state).map(\.message), [])
+            // The webhook card's own check of the same names.
+            let started = state
+            let check = BackupFreshness.checker(
+                for: logins, schedules: [schedule], tickState: { started })
+            XCTAssertEqual(logins.compactMap { check($0.name, now)?.item.message }, [])
+        }
+    }
+
+    /// A schedule for one workspace is judged whether or not the profile list names it: jamf-cli
+    /// may not have answered.
+    func testAWorkspacesOwnScheduleIsJudgedWithoutTheProfileList() throws {
+        try backup("old", daysAgo: 20)
+        func raised(_ schedule: Schedule) -> [String?] {
+            BackupFreshness.items(
+                open: workspaceName, profiles: [], now: now, schedules: [schedule],
+                tickState: TickState()).map(\.profile)
+        }
+        XCTAssertEqual(raised(schedule()), [workspaceName])
+        XCTAssertEqual(raised(schedule(all: true)), [], "no run of it is known to cover this one")
+    }
+
+    /// The run of a schedule for all workspaces leaves out one that lost its config.yaml, so its
+    /// backups stop. Those it has show it was in that run.
+    func testAWorkspaceThatLostItsConfigIsStillRaisedForItsOldBackups() throws {
+        try FileManager.default.removeItem(at: workspace.appendingPathComponent("config.yaml"))
+        func raised() -> [String?] {
+            BackupFreshness.items(
+                open: workspaceName, profiles: [listed(workspaceName)], now: now,
+                schedules: [schedule(all: true)], tickState: TickState()).map(\.profile)
+        }
+        XCTAssertEqual(raised(), [])
+        try backup("old", daysAgo: 20)
+        XCTAssertEqual(raised(), [workspaceName])
+    }
+
+    /// With no config.yaml a Jamf School login reads as Jamf Pro, so jamf-cli's own word for the
+    /// product decides; a Jamf Pro workspace that lost its config.yaml is still judged.
+    func testALoginOfAnotherProductIsNotJudgedAndALostConfigDoesNotHideOneThatIs() throws {
+        var state = TickState()
+        state.lastStarted = ["com.example.backup": now.addingTimeInterval(-2 * day)]
+        let started = state
+        func raised(_ product: JamfCLIProduct) -> Bool {
+            let check = BackupFreshness.checker(
+                for: [listed(workspaceName, product)], schedules: [schedule()],
+                tickState: { started })
+            return check(workspaceName, now) != nil
+        }
+        for config in [true, false] {
+            if !config {
+                try FileManager.default.removeItem(
+                    at: workspace.appendingPathComponent("config.yaml"))
+            }
+            for product in [JamfCLIProduct.school, .protect, .securityCloud] {
+                XCTAssertFalse(raised(product), "\(product), config.yaml there: \(config)")
+            }
+            XCTAssertTrue(raised(.pro), "config.yaml there: \(config)")
+            XCTAssertTrue(raised(.unknown), "config.yaml there: \(config)")
+        }
+    }
+
+    /// The schedule's last run could not back up a workspace added after it.
+    func testAWorkspaceAddedSinceTheLastRunIsNotSaidToMissABackup() throws {
+        let started = now.addingTimeInterval(-2 * day)
+        func added(_ date: Date) throws {
+            try FileManager.default.setAttributes([.creationDate: date], ofItemAtPath: workspace.path)
+        }
+        try added(started.addingTimeInterval(3600))
+        XCTAssertNil(item([schedule(all: true)], started: ["com.example.backup": started]))
+        try added(started.addingTimeInterval(-3600))
+        XCTAssertNotNil(item([schedule(all: true)], started: ["com.example.backup": started]))
+        try added(now.addingTimeInterval(30 * day))
+        XCTAssertNotNil(
+            item([schedule(all: true)], started: ["com.example.backup": started]),
+            "a date still to come says nothing")
+    }
+
+    /// A workspace the same run does back up is still raised, at the same four hours.
+    func testAWorkspaceInTheRunThatKeepsNoneIsStillRaised() throws {
+        func raised(hours: Double, excluding: [String]? = nil) -> [String?] {
+            var state = TickState()
+            state.lastStarted = ["com.example.backup": now.addingTimeInterval(-hours * 3600)]
+            return BackupFreshness.items(
+                open: "unassigned", profiles: [listed("unassigned"), listed(workspaceName)],
+                now: now, schedules: [schedule(all: true, excluding: excluding)],
+                tickState: state).map(\.profile)
+        }
+        XCTAssertEqual(raised(hours: 3.9), [])
+        XCTAssertEqual(raised(hours: 4), [workspaceName])
+        XCTAssertEqual(raised(hours: 4, excluding: [workspaceName]), [])
+        var state = TickState()
+        state.lastStarted = ["com.example.backup": now.addingTimeInterval(-4 * 3600)]
+        let started = state
+        let check = BackupFreshness.checker(
+            for: [listed(workspaceName)], schedules: [schedule(all: true)],
+            tickState: { started })
+        XCTAssertNotNil(check(workspaceName, now), "the card is sent for it too")
     }
 
     /// A group filter's members are not known here, and a schedule with no label never runs.

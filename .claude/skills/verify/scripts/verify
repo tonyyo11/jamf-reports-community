@@ -4,8 +4,8 @@
 #
 # Usage: verify [--dry-run]
 #   --dry-run  print the plan; build and run nothing.
-# Run from inside the repo. Exit: 0 both reports written (or skipped for a held tick lock),
-# 1 a step failed, 2 usage.
+# Run from inside the repo. Exit: 0 both reports written, 1 a step failed or was skipped for a held
+# tick lock, 2 usage.
 set -euo pipefail
 
 dry_run=0
@@ -31,7 +31,7 @@ kinds=(overview security patch-status policy-status computers-list
 if ((dry_run)); then
   print "dry run: would run 'swift build --product JamfReports' in app/,"
   print "  stage a workspace under app/.build/verify-smoke.* from ${#kinds[@]} fixture kinds,"
-  print "  run 'jamf-reports generate' and 'jamf-reports html' on it with JRC_WORKSPACES_ROOT,"
+  print "  run 'jamf-reports generate' and 'jamf-reports html' on it in a home of its own,"
   print "  and check a non-empty .xlsx and .html land in its Generated Reports."
   exit 0
 fi
@@ -54,16 +54,23 @@ for kind in "${kinds[@]}"; do
   cp -R "${fixtures}/${kind}" "${ws}/jamf-cli-data/${dest}"
 done
 
+# The same clean environment the journey table's rows get: a home, temp folder and workspaces root
+# of the run's own. With JRC_TEST_WORKSPACES_ROOT the debug binary also keeps the tick lock under
+# that root, skips the old-agent import and the background item, and finds no installed jamf-cli.
+mkdir -p "${root}/home" "${root}/tmp"
 failed=0
+skipped=()
 for cmd in generate html; do
   ext=xlsx
   [[ "${cmd}" == html ]] && ext=html
   rc=0
-  JRC_WORKSPACES_ROOT="${root}" "${repo}/app/.build/debug/JamfReports" "${cmd}" \
-    --profile verify-smoke >>"${log}" 2>&1 || rc=$?
+  /usr/bin/env -i PATH=/usr/bin:/bin HOME="${root}/home" CFFIXED_USER_HOME="${root}/home" \
+    TMPDIR="${root}/tmp/" JRC_TEST_WORKSPACES_ROOT="${root}" \
+    "${repo}/app/.build/debug/JamfReports" "${cmd}" --profile verify-smoke >>"${log}" 2>&1 || rc=$?
   out="$(find "${ws}/Generated Reports" -maxdepth 1 -name "*.${ext}" -type f 2>/dev/null | head -n 1 || true)"
   if ((rc == 75)); then
     print "${cmd}: skipped (another run holds the tick lock; try again when it ends)"
+    skipped+=("${cmd}")
   elif ((rc != 0)); then
     print "${cmd}: FAILED (exit ${rc}, see ${log})"
     failed=1
@@ -76,4 +83,10 @@ for cmd in generate html; do
 done
 print "workspace: ${root}"
 print "log: ${log}"
+# A skipped command made nothing, so the run is no pass.
+if ((${#skipped})); then
+  # shellcheck disable=SC2296 # zsh join flag
+  print "verify did not run: ${(j:, :)skipped} skipped, another run holds the tick lock"
+  exit 1
+fi
 ((failed == 0)) || exit 1

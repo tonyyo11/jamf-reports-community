@@ -220,7 +220,8 @@ func runTick(
                     handBuiltUnreadable: stored == nil)
                 // Last: a backups folder on a share that stalls must not hold the heartbeat.
                 await ScheduledRunSignals.notifyStaleBackups(
-                    profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces))
+                    profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces),
+                    check: BackupFreshness.checker(for: profiles))
             }
         })
     // After the runs and the digest, so a schedule never waits on it. A run that outlasted the
@@ -627,11 +628,14 @@ final class TickFailureLog {
 
 /// The unified log holds a failed write's description as private, which reads as hidden unless
 /// private logging is on, and the bundled agent's stderr goes nowhere: every failed tick-state.json
-/// write also logs the error's domain and code unredacted.
+/// write also logs the error's domain and code unredacted, and keeps the line for the app's own
+/// log viewer.
 private func logStateWriteFailure(_ error: Error) {
     let ns = error as NSError
-    AppLogger.schedule.error(
-        "tick-state.json could not be written (\(ns.domain, privacy: .public) \(ns.code))")
+    let line = "tick-state.json could not be written (\(ns.domain) \(ns.code))"
+    AppLogger.schedule.error("\(line, privacy: .public)")
+    LogBuffer.shared.append(
+        LogEntry(date: Date(), category: "schedule", level: .error, message: line))
 }
 
 /// The text for a tick-state write that failed, and the log line for it. Run History sits in the

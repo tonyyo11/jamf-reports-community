@@ -112,6 +112,29 @@ enum AtomicInstall {
         }
     }
 
+    /// Keeps `bytes`, the contents of `file` a read judged invalid, as
+    /// `<file>.broken-<stamp>-<id>` beside it, before a save replaces the file. The id makes the
+    /// name this copy's own: a second writer in the same second cannot reach it, which a look for
+    /// a free name does not promise on a volume without `RENAME_EXCL`, where one writer's
+    /// `discardCopy` could then take the other's only copy. A failed write leaves no partial
+    /// file. A caller refuses its save when this throws: the file is the only copy.
+    static func copyAside(_ bytes: Data, of file: URL) throws -> URL {
+        let stamp = ScheduledRunRecorder.timestamp(from: Date())
+        let id = UUID().uuidString.prefix(8).lowercased()
+        let copy = file.appendingPathExtension("broken-\(stamp)-\(id)")
+        try write(bytes, to: copy, mode: 0o600, exclusive: true)
+        return copy
+    }
+
+    /// After a save that failed: removes `copy` only while `file` still holds what it copied. A
+    /// write that replaced the file before it failed leaves the copy as the only record of it.
+    static func discardCopy(_ copy: URL, of file: URL) {
+        guard FileManager.default.contentsEqual(atPath: file.path, andPath: copy.path) else {
+            return
+        }
+        try? FileManager.default.removeItem(at: copy)
+    }
+
     /// A real folder at `final` is swapped out only for a folder, and only one `replaceable`
     /// accepts.
     private static func checkFolderSwap(

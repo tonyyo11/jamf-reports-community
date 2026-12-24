@@ -5,18 +5,23 @@ enum ConnectionCardState: Equatable {
     case member(Connection)
     /// A Platform API profile in no connection; the card offers to start one.
     case canStart
+    /// A Platform API profile, and this Mac's connections file could not be read, so whether it is
+    /// in one is not known. Starting one is still offered: the save keeps a copy of the old file.
+    case unreadable
     case hidden
 
     static func resolve(
-        profile: String, authMethod: String, connections: [Connection]
+        profile: String, authMethod: String, connections: [Connection], unreadable: Bool
     ) -> ConnectionCardState {
         if let connection = connections.first(where: {
             $0.members.contains { $0.profile == profile }
         }) {
             return .member(connection)
         }
-        return ReauthenticateSheet.prefersPlatformGateway(authMethod: authMethod)
-            ? .canStart : .hidden
+        guard ReauthenticateSheet.prefersPlatformGateway(authMethod: authMethod) else {
+            return .hidden
+        }
+        return unreadable ? .unreadable : .canStart
     }
 }
 
@@ -44,6 +49,6 @@ enum ConnectionStarter {
         }
         return try store.recordMember(
             profile: profile, scopeID: scope?.id ?? "", product: .unknown,
-            region: region, level: scope?.level ?? .environment)
+            region: region, level: scope?.level ?? .environment, replacingInvalid: true)
     }
 }

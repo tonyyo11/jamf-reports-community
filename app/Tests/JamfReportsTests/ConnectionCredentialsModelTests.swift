@@ -110,6 +110,36 @@ final class ConnectionCredentialsModelTests: XCTestCase {
             connectionID: connection.id, profiles: profiles, later: later)
     }
 
+    /// The list became unreadable while the card still shows the connection. Adding registers
+    /// nothing, since the connection could not record it, and says why; updating changes the
+    /// credentials jamf-cli holds and leaves the file, whose other connections are only there.
+    func testAnUnreadableListIsNeverReplacedAndAddingRegistersNothing() async throws {
+        let bytes = Data("{ not json".utf8)
+        let add = try harness(mode: .addEnvironments)
+        try bytes.write(to: add.store.url)
+        fill(add.model, ids: "env-stage Stage")
+        await add.model.run()
+        XCTAssertEqual(
+            add.model.runError,
+            "The list of connections on this Mac could not be read, so it was not changed.")
+        let registered = await add.recorder.registrations.count
+        XCTAssertEqual(registered, 0)
+        XCTAssertEqual(add.provisioned.profiles, [])
+        XCTAssertEqual(add.model.rows.count, 0)
+        XCTAssertEqual(try Data(contentsOf: add.store.url), bytes)
+
+        let update = try harness(mode: .updateAll)
+        try bytes.write(to: update.store.url)
+        fill(update.model)
+        await update.model.run()
+        let updated = await update.recorder.registrations.map(\.profile)
+        XCTAssertEqual(updated, ["acme-prod"])
+        XCTAssertEqual(try Data(contentsOf: update.store.url), bytes)
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(
+                atPath: update.store.url.deletingLastPathComponent().path).count, 1, "no copy")
+    }
+
     private func fill(_ model: ConnectionCredentialsModel, ids: String = "") {
         model.idsText = ids
         model.clientID = "client-id-1234"

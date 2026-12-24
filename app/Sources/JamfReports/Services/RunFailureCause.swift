@@ -14,6 +14,9 @@ enum RunFailureCause: String, Sendable, CaseIterable {
     case configUnreadable
     case folderRefused
     case diskFull
+    /// A backup's alone: jamf-cli's backup exit code says neither an outage nor a refused
+    /// sign-in, so its text does.
+    case serverUnreachable
 
     /// The cause an error that ended a run names, or nil when it names none (an outage, an
     /// unknown error): the row then keeps the exit code's wording. This names the causes a
@@ -52,6 +55,8 @@ enum RunFailureCause: String, Sendable, CaseIterable {
             self = .folderRefused
         case CLIBridgeError.notEnoughSpace, CLIBridgeError.diskFull:
             self = .diskFull
+        case let failure as ReportWriteFailure:
+            self = CLIBridgeError.isDiskFull(failure.underlying) ? .diskFull : .folderRefused
         case let error as WorkspacePaths.PathError:
             switch error {
             case .configReadError: self = .configUnreadable
@@ -71,16 +76,13 @@ enum RunFailureCause: String, Sendable, CaseIterable {
     }
 
     /// Whether trying a failed backup again later the same day could get past it: jamf-cli timed
-    /// out, the login keychain was locked, or jamf-cli's own text says the server was not reached
-    /// (`serverUnreachable`; its exit code is the same for a rejected sign-in, so the code alone
-    /// says neither). Everything else, wording this app does not know included, waits for a
-    /// person: no retry, and the card promises none. A partial export (exit 7) was kept. `exit`
-    /// is nil for a run that ended on an error, not on jamf-cli's exit code.
-    static func backupRetryCouldHelp(
-        _ cause: RunFailureCause?, exit: Int32?, serverUnreachable: Bool = false
-    ) -> Bool {
+    /// out, the login keychain was locked, or the server was not reached. Everything else,
+    /// wording this app does not know included, waits for a person: no retry, and the card
+    /// promises none. A partial export (exit 7) was kept. `exit` is nil for a run that ended on
+    /// an error, not on jamf-cli's exit code.
+    static func backupRetryCouldHelp(_ cause: RunFailureCause?, exit: Int32?) -> Bool {
         guard exit != CLIBridge.exitCodePartialFailure else { return false }
-        return serverUnreachable || cause == .timedOut || cause == .keychainLocked
+        return cause == .serverUnreachable || cause == .timedOut || cause == .keychainLocked
     }
 
     /// The sentence for a row or a banner, in the app's language: `operation` failed, and why.
@@ -98,13 +100,15 @@ enum RunFailureCause: String, Sendable, CaseIterable {
         case .jamfCLIMissing:
             L("\(operation) failed: jamf-cli was not found on this Mac, so the run stopped. Install it; the next run starts as normal.")
         case .jamfCLITooOld:
-            L("\(operation) failed: the installed jamf-cli is older than this version of Jamf Reports can run. Update it in Settings.")
+            L("\(operation) failed: the installed jamf-cli is older than this version of \(ProductName.display) can run. Update it in Settings.")
         case .configUnreadable:
             L("\(operation) failed: config.yaml could not be loaded, so the run stopped. Config Doctor says why.")
         case .folderRefused:
             L("\(operation) failed: a folder or file the run uses was refused or could not be created or moved. Check the workspace folder and the folders set in config.yaml, and their permissions.")
         case .diskFull:
             L("\(operation) failed: there was not enough free space on the disk. Free up space, or remove older backups in Backups.")
+        case .serverUnreachable:
+            L("\(operation) failed: \(FailureCause.unreachableLabel)")
         }
     }
 }

@@ -57,12 +57,11 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         "Services/ScheduleStore.swift": 1,
         // Groups the schedules by workspace for a screen.
         "Services/ProfileService.swift": 1,
-        // The demo cleanup, which has nothing to remove from a list it cannot read. The
-        // store's own screens (its launch, a reload, a profile switch) read `loadScheduleList`,
-        // which says why a list is missing, so the Schedules screen and the sidebar do not count
-        // zero for a file nobody could read.
-        // And `loadSchedules`, which takes `loadScheduleList(...).schedules` as the list.
-        "Services/WorkspaceStore.swift": 2,
+        // `loadSchedules`, which takes `loadScheduleList(...).schedules` as the list. The store's
+        // own screens (its launch, a reload, a profile switch) read `loadScheduleList`, which
+        // says why a list is missing, so the Schedules screen and the sidebar do not count zero
+        // for a file nobody could read.
+        "Services/WorkspaceStore.swift": 1,
         // Whether a backup schedule has run on this Mac: `ProBackup.plan` keeps Jamf Pro backups
         // on synced storage for a workspace that relied on them. An unreadable store counts as
         // no history, which holds the run and says so (`scheduleListUnreadable`) and never runs
@@ -72,6 +71,9 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         // managed schedules are judged. That the hand-built ones could not be read is told on the
         // Schedules screen, in the app-wide banner, and by the background item in its own record.
         "Services/BackupFreshness.swift": 1,
+        // Which workspaces a schedule covers whose `profiles:` block nothing can run for: told as
+        // the line above says when the hand-built ones could not be read.
+        "Services/EnvironmentAttention.swift": 1,
         // The overdue digest's list: an unreadable store leaves hand-built schedules out of it;
         // `overdueDigestListWarning` logs that, and the tick records the failure that wake.
         "App/HeadlessRun.swift": 1,

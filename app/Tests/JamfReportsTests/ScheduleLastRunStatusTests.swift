@@ -78,7 +78,7 @@ final class ScheduleLastRunStatusTests: XCTestCase {
             [freshness, scan, unlabelled], [:], nextFires: [label: fire])
 
         XCTAssertEqual(updated[0].nextDate, fire)
-        XCTAssertEqual(updated[0].next, FileDisplay.date(fire))
+        XCTAssertEqual(updated[0].next, FileDisplay.shortDate(fire))
         XCTAssertNil(updated[1].nextDate)
         XCTAssertEqual(updated[1].next, "—")
         XCTAssertNil(updated[2].nextDate)
