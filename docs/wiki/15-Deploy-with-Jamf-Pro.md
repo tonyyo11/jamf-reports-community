@@ -234,10 +234,11 @@ nobody opening it. Without the link they do not start again until each person op
 once: the next scheduled start fails, and after a restart the background item is not loaded.
 Opening the app brings them back, sometimes only after a restart (seen on macOS 26).
 
-On a Mac that several people use, the link does not stay for good. Opening `Junco.app` moves
-only that account's background item, and once an administrator has opened it, the link at the old
-name is gone. Another person's scheduled runs then stop until that person opens `Junco.app` once:
-the next scheduled start fails, and after a restart the background item is not loaded.
+On a Mac that several people use, the link may not stay for good. Opening `Junco.app` moves
+only that account's background item. Once an administrator who has had scheduled runs set up has
+opened it, the app can remove the link at the old name. Another person's scheduled runs then stop
+until that person opens `Junco.app` once: the next scheduled start fails, and after a restart the
+background item is not loaded.
 
 To remove the old copy, run this from a policy scoped to the Macs that had it, such as a static
 group of those that reported `old copy`, not to every Mac. It acts only where `Junco.app` is
