@@ -55,7 +55,8 @@ struct TickEnvironment: Sendable {
         #endif
         guard let label = schedule.launchAgentLabel else { return }
         LegacyResidueCleanup.retireAfterSuccess(
-            label: label, enabled: schedule.enabled, keptBecause: keptBecause, deps: .live)
+            label: label, enabled: schedule.enabled, cadence: schedule.schedule,
+            keptBecause: keptBecause, deps: .live)
     }
 
     /// The stored policy. A test process shares its preferences across suites, so a policy one

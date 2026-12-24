@@ -554,14 +554,15 @@ final class LegacyPlistRetireTests: XCTestCase {
 
     @discardableResult
     private func plist(
-        _ label: String? = nil, program: String? = nil, notify: Bool = false
+        _ label: String? = nil, program: String? = nil, notify: Bool = false,
+        timing: [String: Any] = [:]
     ) throws -> URL {
         let label = label ?? self.label
         var args = [program ?? exe, "--scheduled-run", "--profile", "alpha"]
         if notify { args += ["--notify", webhook] }
         let url = agents.appendingPathComponent("\(label).plist")
-        try PropertyListSerialization.data(
-            fromPropertyList: ["Label": label, "ProgramArguments": args], format: .xml, options: 0)
+        let body = timing.merging(["Label": label, "ProgramArguments": args]) { _, own in own }
+        try PropertyListSerialization.data(fromPropertyList: body, format: .xml, options: 0)
             .write(to: url)
         return url
     }
@@ -581,7 +582,8 @@ final class LegacyPlistRetireTests: XCTestCase {
 
     func testThisAppsPlistIsArchivedRemovedAndLoggedOnce() throws {
         let url = try plist()
-        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())
+        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true,
+            cadence: "Daily 06:00", deps: deps())
         XCTAssertFalse(exists(url))
         XCTAssertEqual(archived().count, 1)
         let attrs = try FileManager.default.attributesOfItem(
@@ -594,7 +596,8 @@ final class LegacyPlistRetireTests: XCTestCase {
 
     func testANotifyLabelIsNamedButNeverItsWebhook() throws {
         try plist(notify: true)
-        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())
+        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true,
+            cadence: "Daily 06:00", deps: deps())
         XCTAssertEqual(logged.count, 1)
         XCTAssertTrue(first.contains("--notify"), first)
         XCTAssertFalse(logged.joined().contains("secret-token-xyz"))
@@ -603,14 +606,16 @@ final class LegacyPlistRetireTests: XCTestCase {
     func testAReservedManagedLabelIsRetired() throws {
         let managed = try XCTUnwrap(ManagedAutomation.reservedLabels.sorted().first)
         let url = try plist(managed)
-        LegacyResidueCleanup.retireAfterSuccess(label: managed, enabled: true, deps: deps())
+        LegacyResidueCleanup.retireAfterSuccess(label: managed, enabled: true,
+            cadence: "Daily 06:00", deps: deps())
         XCTAssertFalse(exists(url))
     }
 
     func testAPlistThatRunsAnotherProgramIsNeverRetired() throws {
         for program in ["/usr/bin/python3", "/Users/Shared/Old/JamfReports.app/Contents/MacOS/JamfReports"] {
             let url = try plist(program: program)
-            LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())
+            LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true,
+            cadence: "Daily 06:00", deps: deps())
             XCTAssertTrue(exists(url), program)
         }
         XCTAssertEqual(archived(), [])
@@ -627,24 +632,61 @@ final class LegacyPlistRetireTests: XCTestCase {
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
         let url = try plist(program: link.path)
         LegacyResidueCleanup.retireAfterSuccess(
-            label: label, enabled: true, deps: deps(own: real.path))
+            label: label, enabled: true,
+            cadence: "Daily 06:00", deps: deps(own: real.path))
+        XCTAssertFalse(exists(url))
+    }
+
+    /// The tick must run what the file runs, or retiring the file changes when the schedule
+    /// fires: a time the app cannot read, an hourly or a Month-keyed file imported as a daily
+    /// or monthly time, or one edited since.
+    func testAPlistTheScheduleDoesNotReproduceIsKept() throws {
+        let at = { (day: Int) in ["Weekday": day, "Hour": 8, "Minute": 0] }
+        let cases: [(String, [String: Any])] = [
+            ("2× weekly · Mon 08:00", ["StartCalendarInterval": [at(1), at(4)]]),
+            ("Daily 00:30", ["StartCalendarInterval": ["Minute": 30]]),
+            ("Day 1 06:00",
+             ["StartCalendarInterval": ["Month": 3, "Day": 1, "Hour": 6, "Minute": 0]]),
+            ("Daily 07:00", ["StartCalendarInterval": ["Hour": 6, "Minute": 0]]),
+            ("Daily 06:00", ["StartInterval": 3600]),
+        ]
+        for (cadence, timing) in cases {
+            let url = try plist(timing: timing)
+            lines.withLock { $0 = [] }
+            LegacyResidueCleanup.retireAfterSuccess(
+                label: label, enabled: true, cadence: cadence, deps: deps())
+            XCTAssertTrue(exists(url), cadence)
+            XCTAssertTrue(first.contains("does not run at the times"), "\(cadence): \(first)")
+        }
+        XCTAssertEqual(archived(), [])
+        XCTAssertEqual(launchctl, [])
+    }
+
+    func testAPlistTimedAsTheScheduleIsRetired() throws {
+        let weekdays = (1...5).map { ["Weekday": $0, "Hour": 6, "Minute": 30] }
+        let url = try plist(timing: ["StartCalendarInterval": weekdays])
+        LegacyResidueCleanup.retireAfterSuccess(
+            label: label, enabled: true, cadence: "Weekdays 06:30", deps: deps())
         XCTAssertFalse(exists(url))
     }
 
     func testADisabledScheduleOrTheTickersLabelIsNeverRetired() throws {
         let url = try plist()
-        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: false, deps: deps())
+        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: false,
+            cadence: "Daily 06:00", deps: deps())
         XCTAssertTrue(exists(url))
         let tick = try plist(AutomationHealth.tickerLabel)
         LegacyResidueCleanup.retireAfterSuccess(
-            label: AutomationHealth.tickerLabel, enabled: true, deps: deps())
+            label: AutomationHealth.tickerLabel, enabled: true,
+            cadence: "Daily 06:00", deps: deps())
         XCTAssertTrue(exists(tick))
         XCTAssertEqual(launchctl, [])
         XCTAssertEqual(logged, [])
     }
 
     func testNoPlistIsNothingToDoAndNothingLogged() {
-        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())
+        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true,
+            cadence: "Daily 06:00", deps: deps())
         XCTAssertEqual(launchctl, [])
         XCTAssertEqual(logged, [])
         XCTAssertEqual(archived(), [])
@@ -653,7 +695,8 @@ final class LegacyPlistRetireTests: XCTestCase {
     func testABootoutThatTimedOutKeepsThePlistAndLogsOnceADay() throws {
         let url = try plist()
         LegacyResidueCleanup.retireAfterSuccess(
-            label: label, enabled: true, deps: deps(bootout: nil))
+            label: label, enabled: true,
+            cadence: "Daily 06:00", deps: deps(bootout: nil))
         XCTAssertTrue(exists(url))
         XCTAssertEqual(logged.count, 1)
         XCTAssertTrue(first.hasPrefix("r5-kept-\(label): "), first)
@@ -665,7 +708,8 @@ final class LegacyPlistRetireTests: XCTestCase {
     func testAKeptPlistIsLoggedWithTheRunsReason() throws {
         let url = try plist()
         LegacyResidueCleanup.retireAfterSuccess(
-            label: label, enabled: true, keptBecause: "profile beta did not finish", deps: deps())
+            label: label, enabled: true,
+            cadence: "Daily 06:00", keptBecause: "profile beta did not finish", deps: deps())
         XCTAssertTrue(exists(url))
         XCTAssertEqual(archived(), [])
         XCTAssertEqual(launchctl, [])
@@ -679,16 +723,19 @@ final class LegacyPlistRetireTests: XCTestCase {
     func testAKeptReasonIsNotLoggedForAPlistTheRetireWouldLeaveAnyway() throws {
         try plist(program: "/usr/bin/python3")
         LegacyResidueCleanup.retireAfterSuccess(
-            label: label, enabled: true, keptBecause: "the run was refused", deps: deps())
+            label: label, enabled: true,
+            cadence: "Daily 06:00", keptBecause: "the run was refused", deps: deps())
         XCTAssertEqual(logged, [])
     }
 
     func testAPlistLaidDownAgainIsRetiredAgainAtTheNextSuccess() throws {
         let url = try plist()
-        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())
+        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true,
+            cadence: "Daily 06:00", deps: deps())
         XCTAssertFalse(exists(url))
         try plist()
-        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())
+        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true,
+            cadence: "Daily 06:00", deps: deps())
         XCTAssertFalse(exists(url))
         XCTAssertEqual(logged.count, 2)
     }
@@ -696,7 +743,8 @@ final class LegacyPlistRetireTests: XCTestCase {
     func testARemovalThatFailsAfterBootoutKeepsThePlistAndLogsOnceADay() throws {
         let url = try plist()
         chmod(agents.path, 0o500)
-        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true, deps: deps())
+        LegacyResidueCleanup.retireAfterSuccess(label: label, enabled: true,
+            cadence: "Daily 06:00", deps: deps())
         chmod(agents.path, 0o700)
         XCTAssertTrue(exists(url))
         XCTAssertEqual(launchctl, ["bootout \(label)"])
