@@ -194,7 +194,9 @@ struct SchoolDashboard: Sendable {
         switch detail.state {
         case .notCollected: note("Per-device details", "not collected yet")
         case .turnedOff: note("Per-device details", "turned off (jamf_cli.collect_skip)")
-        case .unreadable: note("Per-device details", "could not be read")
+        case .unreadable:
+            note("Per-device details", detail.deviceListUnread
+                ? "not shown, the School device list could not be read" : "could not be read")
         case .scanned:
             if let scanned = detail.scanned, let at = detail.scannedAt {
                 figure("Devices scanned (last scanned \(ISO8601Time.string(at)))",

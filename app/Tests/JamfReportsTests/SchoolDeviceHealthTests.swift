@@ -239,8 +239,17 @@ final class SchoolDeviceHealthTests: XCTestCase {
             SchoolDeviceHealth(SchoolFleetService.load(dataDir: dir), scanTurnedOff: true)?
                 .detailLines, ["Per-device details are turned off in Data Sources"])
         try write([["udid": "SCHOOL-UDID-001"]], SchoolFleetService.deviceDetailKind)
+        // The scan read; what did not is the list it joins to.
         XCTAssertEqual(try XCTUnwrap(health()).detailLines,
-                       ["Per-device details could not be read"])
+                       ["The School device snapshot could not be read"])
+        let book = Workbook()
+        try SchoolDashboard(config: ReportConfig(), dataDir: dir, workbook: book, now: .testNoon)
+            .writeSchoolDeviceHealth()
+        let cells = try XCTUnwrap(book.sheet(named: "Device Health")).dedupedCells.compactMap {
+            if case let .string(text) = $0.value { return text } else { return nil }
+        }
+        XCTAssertTrue(
+            cells.contains("not shown, the School device list could not be read"), "\(cells)")
         XCTAssertNil(SchoolDeviceHealth(.empty, scanTurnedOff: true), "no fleet, no card")
     }
 
@@ -307,15 +316,6 @@ final class SchoolDeviceHealthWorkbookTests: XCTestCase {
         XCTAssertTrue(cells.contains("could not be read"), "\(cells)")
     }
 
-    /// The workbook's loader reads a `results` envelope as it reads a bare list and no other
-    /// (`items`, `nodes` and `data` are not what jamf-cli prints, and the other School readers
-    /// do not take them); a list with an entry that is no record has no rows.
-    func test_deviceTabsReadTheEnvelopeTheOneReaderTakes() throws {
-        let rows = SchoolRows.json([SchoolRows.device(1)])
-        /// Whether the Device Inventory tab lists the serial when the device list is `text`.
-        func listsTheSerial(_ text: String) throws -> Bool {
-            let dir = try tempDir()
-            let folder = dir.appendingPathComponent("school-devices", isDirectory: true)
     /// A collected scan with no figure beside it is cached data: the skip line would say none is.
     func test_tabIsWrittenForAScanWithNoFigure() throws {
         let dir = try tempDir()
@@ -332,6 +332,15 @@ final class SchoolDeviceHealthWorkbookTests: XCTestCase {
         XCTAssertTrue(cells.contains { $0.hasPrefix("Devices scanned") }, "\(cells)")
     }
 
+    /// The workbook's loader reads a `results` envelope as it reads a bare list and no other
+    /// (`items`, `nodes` and `data` are not what jamf-cli prints, and the other School readers
+    /// do not take them); a list with an entry that is no record has no rows.
+    func test_deviceTabsReadTheEnvelopeTheOneReaderTakes() throws {
+        let rows = SchoolRows.json([SchoolRows.device(1)])
+        /// Whether the Device Inventory tab lists the serial when the device list is `text`.
+        func listsTheSerial(_ text: String) throws -> Bool {
+            let dir = try tempDir()
+            let folder = dir.appendingPathComponent("school-devices", isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try Data(text.utf8)
                 .write(to: folder.appendingPathComponent("school-devices_20261019T080000.json"))

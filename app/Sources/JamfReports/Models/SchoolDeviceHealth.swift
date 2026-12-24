@@ -70,6 +70,8 @@ struct SchoolDeviceHealth: Sendable, Equatable {
         enum State: Sendable, Equatable { case notCollected, turnedOff, unreadable, scanned }
 
         var state = State.notCollected
+        /// `unreadable` because the device list the scan joins to did not read; the scan did.
+        var deviceListUnread = false
         var scannedAt: Date?
         /// When the newest scan attempt failed, nil when it did not.
         var failedAt: Date?
@@ -186,6 +188,8 @@ struct SchoolDeviceHealth: Sendable, Equatable {
         if snapshot.unreadable.contains(SchoolFleetService.deviceDetailKind)
             || (listUnread && snapshot.deviceDetail != nil) {
             detail.state = .unreadable
+            detail.deviceListUnread =
+                !snapshot.unreadable.contains(SchoolFleetService.deviceDetailKind)
             return
         }
         guard let scan = snapshot.deviceDetail, !snapshot.devices.isEmpty else {
@@ -248,7 +252,10 @@ struct SchoolDeviceHealth: Sendable, Equatable {
         case .notCollected: lines.append(L("Per-device details not collected yet"))
         case .turnedOff:
             lines.append(L("Per-device details are turned off in Data Sources"))
-        case .unreadable: lines.append(L("Per-device details could not be read"))
+        case .unreadable:
+            lines.append(detail.deviceListUnread
+                ? L("The School device snapshot could not be read")
+                : L("Per-device details could not be read"))
         case .scanned:
             if let at = detail.scannedAt, let scanned = detail.scanned {
                 lines.append(L("Last scanned \(day(at)) · \(scanned.count) of \(scanned.of) devices"))
