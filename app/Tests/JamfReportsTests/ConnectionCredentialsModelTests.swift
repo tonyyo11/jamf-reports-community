@@ -230,9 +230,9 @@ final class ConnectionCredentialsModelTests: XCTestCase {
 
     /// The ID check's verdict when the token request got no answer.
     private static var unreached: ConnectionCheck.Verdict {
-        let body = #"{"message":"getting auth token: token exchange request failed: Post "#
-            + #"\"https://us.api.jamfcloud.com/auth/token\": dial tcp: lookup "#
-            + #"us.api.jamfcloud.com: no such host"}"#
+        let body = #"{"error":"general","message":"getting auth token: token exchange "#
+            + #"request failed: Post \"https://us.api.jamfcloud.com/auth/token\": "#
+            + #"dial tcp: lookup us.api.jamfcloud.com: no such host"}"#
         return ConnectionCheck.verdict(version: (exitCode: 3, stdout: Data(body.utf8)), probe: nil)
     }
 

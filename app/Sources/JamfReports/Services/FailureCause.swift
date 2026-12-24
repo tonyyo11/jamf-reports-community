@@ -2,9 +2,10 @@ import Foundation
 import Synchronization
 
 /// jamf-cli's JSON error envelope. With `--output json` a failing command writes it to stdout
-/// (`formatErrorTo`); `--no-hints` does not remove `hint`.
+/// (`formatErrorTo`); `--no-hints` does not remove `hint`. It always writes `error`, so JSON
+/// without that field is output, not a report.
 struct JamfCLIErrorEnvelope: Decodable, Equatable, Sendable {
-    let error: String?
+    let error: String
     let message: String?
     let hint: String?
 
