@@ -561,10 +561,14 @@ extension BackupDiffModelTests {
         for (start, unit, count) in [
             (#"{\"data\":\""#, "0123456789abcdef", 1 << 14), ("x ", #"\"token\":\"b\","#, 40_000),
             (#"{\"a\":\""#, #"\\"#, 24_000), ("", " ", 60_000),
+            ("x ", "//a:b@", 400_000),
         ] {
             assertReadOnce(start, unit, count: count, within: .seconds(10)) {
                 _ = BackupDiffModel.redactedRawText(#"[{"v":"\#($0)"}]"#, profile: nil)
             }
+        }
+        assertReadOnce("a", "_", count: 60_000, within: .seconds(10)) {
+            _ = BackupDiffModel.redactedRawText(#"[{"v":"\#($0)1=x"}]"#, profile: nil)
         }
     }
 
@@ -709,6 +713,79 @@ extension BackupDiffModelTests {
                         copied.contains("hunter2") || copied.contains("4711"),
                         "\(name) in \(form.value)\n\(copied)")
                     XCTAssertTrue(copied.contains("Object"), copied)
+                }
+            }
+        }
+    }
+
+    /// Each form below is hidden in both views, and the lines around it and ordinary commands are
+    /// not. A later rewrite must keep each of the first list hidden.
+    func testAScriptsPasswordsAreHiddenAndItsOtherLinesAreNot() throws {
+        let hidden = [
+            "export API_PASSWORD=@", "local apiPassword=\"@\"", "readonly API_TOKEN='@'",
+            "declare -r password=@", "typeset -x DB_SECRET=@", "env API_PASSWORD=@ /bin/x",
+            "curl -u 'admin:@' https://x.example.com", "curl -su admin:@ https://x",
+            "curl --user \"api:@\" https://x", "curl -H \"Authorization: Basic @\" https://x",
+            "curl -H 'X-Auth-Token: @' https://x", "curl --header \"X-API-Key: @\"",
+            "Authorization: Bearer @", "apiPass=\"@\"", "adminPwd=@", "jamfpass=@", "JAMF_PW='@'",
+            "pass=@", "if true; then password=\"@\"; fi", "user=a password=@ next",
+            "$1 && dbpass=@", "tool --password @ --x", "tool --password=@",
+            "tool --client-secret '@'", "https://x.example.com/?token=@&y=1",
+            "tool --password \\\n  @", "tool --password=\\\n@",
+            "sysadminctl -addUser a -password @",
+            "tool -adminPassword @", "dscl . -passwd /Users/a @", "openssl enc -pass pass:@",
+            "open https://admin:@@x.example.com/", "mount_smbfs //admin:@@srv.example.com/share /m",
+            "private_key=\"-----BEGIN PRIVATE KEY-----\n@\n@\n-----END PRIVATE KEY-----\"",
+            "pw=@", "PW='@'", "API_PASSWORD1=@", "password2=@", "password+=\"@\"",
+            "os.environ[\"API_PASSWORD\"] = \"@\"", "config['password']='@'",
+            "if x: password = \"@\"", "x=${API_PASSWORD:-@}", "apiPass=\"${4:-@}\"",
+            "curl -u \"jamf admin:@\" https://x", "curl -u svc+api:@ https://x",
+            "curl -uadmin:@ https://x", "adminPwd=\"$PWD @\"", "adminPwd=$(pwd)@", "password_2=@",
+            "password-3: @", "smb://admin:hun\u{1}@@srv/x", "openssl rsa -passin pass:@",
+            "curl --oauth2-bearer @ https://x", "<password>@\\</password>",
+            "h=\"Authorization: Bearer @\"", "tool --password \\\r\n  @",
+            "tool --password \\\n  \\\n  @", "curl --proxy-user admin:@ https://x",
+            "curl --user=admin:@ https://x", "openssl rsa -passout pass:@",
+            "curl --header=\"X-API-Key: @\" https://x", "tool --password -1@",
+            "x=${API_PASSWORD:=@}", "x=${API_PASSWORD-@}",
+            "k=\"-----BEGIN PRIVATE KEY-----\\\nMIIEowIBAAKCAQEAhunter2hunter2",
+            "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAhunter2hunter2",
+        ]
+        let shown = [
+            "date -u +%H:%M:%S", "date -u \"+%Y-%m-%dT%H:%M:%SZ\"", "PWD=/tmp/x", "OLDPWD=/tmp/x",
+            "bypass=1", "gatekeeperBypass=on", "pass=3", "id -u admin", "sudo -u root /bin/ls",
+            "tool -u https://x.example.com:8443/a", "compass=north", "passwordLength=12",
+            "tool --password-file /tmp/x", "MIN_PASS_LENGTH=8", "firstPass=true",
+            "for u in a:b; do",
+            "date -u '+%F %H:%M'", "LastPass=installed", "KeePass=2.53", "startPwd=$(pwd)",
+            "MYPWD=\"$PWD\"", "startPwd=${PWD}",
+            "startPwd=$OLDPWD", "overpass=north", "surpass=x", "multipass=x",
+            "rsync -u srv:/share/x /y", "docker run -u 501:20 image",
+            "tool --no-password admin", "hash=sha256", "http://x.example.com:8080/a",
+            "//srv.example.com/share", "key=abc", "--token-count 5", "x=${HOME:-/tmp}",
+            "if grep -q -- \"-----BEGIN PRIVATE KEY-----\" \"$f\"; then",
+            "if [[ \"$password\" == \"\" ]]; then", "[ \"$password\" = '' ] && exit",
+        ]
+        for (lines, isHidden) in [(hidden, true), (shown, false)] {
+            for line in lines {
+                func script(_ secret: String, _ end: String) -> String {
+                    // "@@" is a secret and the sign after it, U+0001 the sign alone.
+                    let filled = line.replacingOccurrences(of: "@@", with: "\(secret)\u{1}")
+                        .replacingOccurrences(of: "@", with: secret)
+                        .replacingOccurrences(of: "\u{1}", with: "@")
+                    return "#!/bin/zsh\n\(filled)\n\(end)"
+                }
+                let data = payload([(
+                    "modified", "script_contents", "Object", script("hunter2-a", "exit 0"),
+                    script("hunter2-b", "exit 1"))])
+                let groups = BackupDiffModel.group(try XCTUnwrap(BackupDiffModel.parse(data)))
+                for summary in [true, false] {
+                    let copied = BackupDiffModel.copyText(
+                        summary: summary, groups: groups,
+                        raw: String(decoding: data, as: UTF8.self), profile: nil).text
+                    XCTAssertFalse(copied.contains("hunter2"), "\(line)\n\(copied)")
+                    XCTAssertEqual(copied.contains("<redacted>"), isHidden, "\(line)\n\(copied)")
+                    XCTAssertTrue(copied.contains("exit 1"), "the rest of it: \(line)\n\(copied)")
                 }
             }
         }

@@ -378,6 +378,7 @@ versions in this repository map to git tags.
 - The Summary of a backup diff, and what Copy takes from it or from Raw, hide the values of passwords, keys and tokens wherever a changed object holds them. A hidden change still shows which field changed. This is best effort: read a copy before you share it.
 - Copying or exporting a log, and the diagnostic bundle, no longer hang on a long run of letters and digits.
 - When a workspace is merged into another, a damaged run record is no longer copied along. It stays in the moved source folder.
+- The Summary of a backup diff, and what the Copy button takes from it or from Raw, hide more forms of passwords in scripts. The line above the diff now warns that Raw shows them.
 - The HTML report's Mac count history leaves out a day on which a macOS version count could not be read, and the run log names the day. It showed too few Macs for that day.
 - Config Doctor, the Backups screen and Needs attention now say that backups from the command line, not only scheduled ones, use up the three that still run while nobody has chosen whether Jamf Pro may be backed up to shared storage.
 - Config Doctor and Data Sources no longer say that a shared setting was changed on another Mac when it only waits for your Confirm on this one.

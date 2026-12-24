@@ -292,15 +292,32 @@ enum BackupDiffModel {
     /// spelling: as written (`PassWord`) or in words (`snakeCased`).
     /// A trailing "key" only counts as a compound, credential-shaped form (`api_key`,
     /// `encryption_key`), never one of `ordinaryNames`.
+    /// A short word for a password (`isShortPasswordName`) counts too, unless it holds a yes or no
+    /// or the shell's folder; a test's `pass` may hold a count.
     /// `values` is what the name holds. A yes or no under `hasPersonalRecoveryKey` or
     /// `rotateRecoveryLockPassword`, and a policy's group of settings under
     /// `open_firmware_efi_password` (its hash has a name of its own), are no secret; with no value
     /// to look at, they count as one.
     private static func isSensitiveLeafKey(_ path: String, holding values: [Any?] = []) -> Bool {
         guard let last = path.split(separator: ".").last else { return false }
+        if isSensitiveName(last, holding: values) { return true }
+        // `password2`, `password_2`: a second password. The name as written goes first, since a
+        // digit can be part of it.
+        guard last.last?.isNumber == true else { return false }
+        let stem = last.dropLast()
+        return isSensitiveName(
+            stem.last == "_" || stem.last == "-" ? stem.dropLast() : stem, holding: values)
+    }
+
+    private static func isSensitiveName(_ last: Substring, holding values: [Any?]) -> Bool {
         let words = snakeCased(last)
         let written = last.lowercased().replacingOccurrences(of: "-", with: "_")
-        guard isCredentialName(words) || isCredentialName(written) else { return false }
+        guard isCredentialName(words) || isCredentialName(written) else {
+            guard isShortPasswordName(words, written) else { return false }
+            return values.isEmpty || !values.allSatisfy {
+                isYesOrNo($0) || isCount($0, of: words) || isShellFolder($0)
+            }
+        }
         guard !values.isEmpty else { return true }
         if words == "open_firmware_efi_password" { return !values.allSatisfy(isGroupOfSettings) }
         let asksYesOrNo = words == "rotate_recovery_lock_password"
@@ -312,6 +329,32 @@ enum BackupDiffModel {
         guard !ordinaryNames.contains(name) else { return false }
         return DiagnosticRedactor.sensitiveJSONKeys.contains(name) || name.hasSuffix("_key")
             || sensitiveKeySuffixes.contains { name.hasSuffix($0) }
+    }
+
+    /// `adminPwd`, `jamfpass`, `API_PW`: a password in a script's own spelling. `PWD` and `OLDPWD`
+    /// are the shell's folders, and some words and products only end like one.
+    private static func isShortPasswordName(_ words: String, _ written: String) -> Bool {
+        if written.hasSuffix("pass") {
+            return ![
+                "bypass", "compass", "overpass", "surpass", "lastpass", "keepass", "multipass",
+            ].contains { written.hasSuffix($0) }
+        }
+        return words == "pw" || words.hasSuffix("_pw")
+            || (words.hasSuffix("pwd") && !["pwd", "oldpwd"].contains(words))
+    }
+
+    /// `$(pwd)` or `$PWD`: the folder a script is in.
+    private static func isShellFolder(_ value: Any?) -> Bool {
+        (value as? String)?.range(
+            of: #"^\s*["']?\$(?:\(pwd\)|\{?(?:OLD)?PWD\}?)["']?[\s,}\]]*$"#,
+            options: .regularExpression) != nil
+    }
+
+    /// A number under a bare `pass`, as test results have it.
+    private static func isCount(_ value: Any?, of words: String) -> Bool {
+        guard words == "pass" else { return false }
+        return value is NSNumber || (value as? String)?.range(
+            of: #"^\s*["']?\d{1,6}["']?[\s,}\]]*$"#, options: .regularExpression) != nil
     }
 
     /// Nothing, a boolean, or the word for one and no more than the punctuation after it.
@@ -497,10 +540,22 @@ enum BackupDiffModel {
     /// Text that is not JSON (a profile payload, a script setting) with the value of each
     /// credential-shaped key masked, by the same key rule: `key: value` and `key = value` lines, a
     /// quoted key and what follows it, XML elements and plist `<key>…</key><string>…</string>`
-    /// pairs. `null` stays; nil when nothing was masked.
+    /// pairs. `null` stays. Private keys and a script's own forms (`scriptPatterns`) go too; nil
+    /// when nothing was masked.
+    private static func maskingCredentialText(_ text: String) -> String? {
+        // The keys first: the rules by line would take away the line a key's body is known by.
+        var out: String?
+        for (patterns, isScript) in [
+            (privateKeyPatterns, true), (credentialTextPatterns, false), (scriptPatterns, true),
+        ] {
+            out = maskingCredentialText(out ?? text, by: patterns, isScript: isScript) ?? out
+        }
+        return out
+    }
+
     private static func maskingCredentialText(
-        _ text: String, by patterns: [NSRegularExpression] = credentialTextPatterns,
-        isJSON: Bool = false
+        _ text: String, by patterns: [NSRegularExpression], isJSON: Bool = false,
+        isScript: Bool = false
     ) -> String? {
         var out = text
         var changed = false
@@ -508,27 +563,36 @@ enum BackupDiffModel {
             let ns = out as NSString
             var values: [NSRange] = []
             for match in pattern.matches(in: out, range: NSRange(location: 0, length: ns.length)) {
-                let found = match.range(at: 2)
+                // With one group there is no name to judge: what stands there is a credential.
+                let hasName = pattern.numberOfCaptureGroups > 1
+                let found = match.range(at: hasName ? 2 : 1)
                 let start = valueStart(found, in: ns)
-                guard isSensitiveLeafKey(
+                guard !hasName || isSensitiveLeafKey(
                     ns.substring(with: match.range(at: 1)),
                     holding: [isJSON ? jsonValue(start) : start]) else { continue }
                 if let last = values.last, found.location < NSMaxRange(last) {
                     // On a line already masked to its end: only an object or a list goes further.
-                    if NSMaxRange(last) < ns.length, start.hasPrefix("{") || start.hasPrefix("[") {
+                    if !isScript, NSMaxRange(last) < ns.length,
+                       start.hasPrefix("{") || start.hasPrefix("[") {
                         values[values.count - 1].length = ns.length - last.location
                     }
                     continue
                 }
-                values.append(
-                    found.length > 0 ? found : openEndedValue(at: found.location, in: ns))
+                values.append(throughContinuations(
+                    found.length > 0
+                        ? found : openEndedValue(at: found.location, in: ns, isScript: isScript),
+                    in: ns))
             }
             guard !values.isEmpty else { continue }
-            let masked = NSMutableString(string: out)
-            for value in values.reversed() {
-                masked.replaceCharacters(in: value, with: redactedPlaceholder)
+            // Front to back: replacing in place moves the rest of the text once per value.
+            var masked = ""
+            var end = 0
+            for value in values {
+                masked += ns.substring(with: NSRange(location: end, length: value.location - end))
+                masked += redactedPlaceholder
+                end = NSMaxRange(value)
             }
-            out = masked as String
+            out = masked + ns.substring(from: end)
             changed = true
         }
         return changed ? out : nil
@@ -563,27 +627,61 @@ enum BackupDiffModel {
             options: [.regularExpression, .caseInsensitive]) != nil ? true : start
     }
 
-    private static let repeatedKeyPatterns = [
+    /// A pattern that does not compile would leave its values readable without a word, so a debug
+    /// build, and with it every test, stops there.
+    private static func compiled(
+        _ patterns: [String], options: NSRegularExpression.Options = []
+    ) -> [NSRegularExpression] {
+        patterns.compactMap { pattern in
+            let made = try? NSRegularExpression(pattern: pattern, options: options)
+            assert(made != nil, "no regular expression: \(pattern)")
+            return made
+        }
+    }
+
+    private static let repeatedKeyPatterns = compiled([
         #"<key>\s*([A-Za-z0-9_.-]+)\s*</key>\s*<string>([^<]+)</string>"#,
         #"(?<!\\)"([^"\\\r\n]{1,80})"\s*:\s*(?!null\s*[,}\]])()(?=\S)"#,
-    ].compactMap { try? NSRegularExpression(pattern: $0) }
+    ])
 
     /// The value of a quoted key that starts at `location`: the rest of its line, or of the text
     /// when it opens an object or a list, whose end is a guess.
-    private static func openEndedValue(at location: Int, in text: NSString) -> NSRange {
+    private static func openEndedValue(
+        at location: Int, in text: NSString, isScript: Bool
+    ) -> NSRange {
         let rest = NSRange(location: location, length: text.length - location)
         let first = text.substring(with: NSRange(location: location, length: 1))
-        guard first != "{", first != "[" else { return rest }
+        guard isScript || (first != "{" && first != "[") else { return rest }
         let stop = text.rangeOfCharacter(from: lineEnds, options: [], range: rest)
         return stop.location == NSNotFound
             ? rest : NSRange(location: location, length: stop.location - location)
+    }
+
+    /// A masked part that is nothing but the backslash at its line's end goes on through the next.
+    private static func throughContinuations(_ range: NSRange, in text: NSString) -> NSRange {
+        var range = range
+        var part = range
+        while part.length > 0, NSMaxRange(range) < text.length,
+              text.substring(with: part).trimmingCharacters(in: .whitespaces) == "\\" {
+            let isCRLF = NSMaxRange(range) + 1 < text.length
+                && text.substring(with: NSRange(location: NSMaxRange(range), length: 2)) == "\r\n"
+            let line = NSMaxRange(range) + (isCRLF ? 2 : 1)
+            guard isCRLF || [0x0A, 0x0D].contains(text.character(at: line - 1)) else { break }
+            let stop = text.rangeOfCharacter(
+                from: lineEnds, options: [],
+                range: NSRange(location: line, length: text.length - line))
+            let end = stop.location == NSNotFound ? text.length : stop.location
+            part = NSRange(location: line, length: end - line)
+            range.length = end - range.location
+        }
+        return range
     }
 
     /// Only these end a value. The other line separators, which `.newlines` and `$` know as well,
     /// can stand inside one.
     private static let lineEnds = CharacterSet(charactersIn: "\r\n")
 
-    private static let credentialTextPatterns: [NSRegularExpression] = [
+    private static let credentialTextPatterns = compiled([
         #"<key>\s*([A-Za-z0-9_.-]+)\s*</key>\s*<string>([^<]+)</string>"#,
         #"<([A-Za-z0-9_.-]+)>([^<]+)</"#,
         // A quoted key anywhere, before the line rule takes a `{` for its value. The value is left
@@ -592,7 +690,31 @@ enum BackupDiffModel {
         // `null` is no secret, but what follows it on the line may be.
         #"(?m)^[ \t]*+(?:[-*#$+>][ \t]*+)?["']?([A-Za-z0-9_.-]+)["']?[ \t]*[:=][ \t]*"#
             + #"(?!null[ \t]*(?:[,}\]][ \t]*)*(?:[\r\n]|\z))(\S[^\r\n]*)$"#,
-    ].compactMap { try? NSRegularExpression(pattern: $0, options: [.caseInsensitive]) }
+    ], options: .caseInsensitive)
+
+    private static let privateKeyPatterns = compiled([
+        #"-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----((?:(?!-----)[\s\S])+)-----END [A-Z ]{0,40}PRIV"#,
+        // Cut off before its end: the lines that look like a key's.
+        #"-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----((?:\\?[\r\n]++[ \t]*+[A-Za-z0-9+/=]{16,}+)++)"#,
+    ])
+
+    /// Scripts, where a name need not come first on its line. The value is left to
+    /// `openEndedValue`, but for a pattern that says where it ends. One with a single group has no
+    /// name to judge: the `user:password` of an address or a request, and a private key above.
+    private static let scriptPatterns = compiled([
+        #"//[^\s/@:"']{0,80}+:([^\s/"']{1,200})@"#,
+        #"(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]++)["'\]]{0,3}+[ \t]*+\+?="#
+            // A test for an empty value holds none.
+            + #"(?!=?[ \t]*+(?:""|'')(?:[\s;\])]|\z))[ \t]*+()(?=\S)"#,
+        #"\$\{([A-Za-z0-9_]++):?[-=]()(?=[^}\s])"#,
+        #"(?<!\S)--?(?!-|no-)([A-Za-z0-9-]++)[ \t]++()(?=[^\s-]|-[^\sA-Za-z-])"#,
+        #"(?<!\S)(?:-pass(?:in|out)|--oauth2-bearer)[ \t]++()(?=\S)"#,
+        #"(?:-H|--header)[ \t=]*+["']?([A-Za-z0-9-]++)[ \t]*+:[ \t]*+()(?=\S)"#,
+        #"(?<![A-Za-z0-9_])(authorization)["']?[ \t]*+[:=][ \t]*+()(?=\S)"#,
+        #"(?<![^\s"'(])(?:-[sSfLkgiv]{0,6}u[ \t]*+|(?:--user|--proxy-user)(?:[ \t]++|=))"#
+            + #"(?!\d++:\d++(?!\S))(?:"(?!\+)[^"\r\n:]{1,80}+|'(?!\+)[^'\r\n:]{1,80}+"#
+            + #"|[^\s"':+][^\s"':]{0,80}+):(?!/)()(?=\S)"#,
+    ], options: .caseInsensitive)
 
     /// Elements of `lhs` not matched by `rhs`, preserving duplicates.
     private static func multisetSubtract(_ lhs: [String], _ rhs: [String]) -> [String] {
