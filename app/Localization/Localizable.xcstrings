@@ -62919,6 +62919,46 @@
         }
       }
     },
+    "Copy hides the common forms of passwords and keys. Read a copy before you share it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Kopieren“ blendet gängige Formen von Passwörtern und Schlüsseln aus. Lesen Sie eine Kopie, bevor Sie sie teilen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar oculta las formas habituales de contraseñas y claves. Lea la copia antes de compartirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier masque les formes courantes de mots de passe et de clés. Relisez une copie avant de la partager."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia nasconde le forme comuni di password e chiavi. Rileggi una copia prima di condividerla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーではパスワードやキーの一般的な形式が隠されます。共有する前にコピーの内容を確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar oculta as formas comuns de senhas e chaves. Leia a cópia antes de compartilhá-la."
+          }
+        }
+      }
+    },
     "Copy log" : {
       "localizations" : {
         "de" : {
@@ -197812,42 +197852,42 @@
         }
       }
     },
-    "jamf-cli sends each changed field as a JSON string, so quotes inside it show escaped. Raw is its output unchanged; Copy masks secrets." : {
+    "jamf-cli sends each changed field as a JSON string, so quotes inside it show escaped. Raw is its output unchanged." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-cli sendet jedes geänderte Feld als JSON-String, daher erscheinen Anführungszeichen darin maskiert. „Raw“ ist die unveränderte Ausgabe; „Kopieren“ maskiert Secrets."
+            "value" : "jamf-cli sendet jedes geänderte Feld als JSON-String, daher erscheinen Anführungszeichen darin maskiert. „Raw“ ist die unveränderte Ausgabe."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-cli envía cada campo modificado como una cadena JSON, por lo que las comillas internas se muestran con escape. Raw es su salida sin cambios; Copiar oculta los secretos."
+            "value" : "jamf-cli envía cada campo modificado como una cadena JSON, por lo que las comillas internas se muestran con escape. Raw es su salida sin cambios."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-cli envoie chaque champ modifié sous forme de chaîne JSON, donc les guillemets qu’elle contient apparaissent échappés. Brut affiche sa sortie telle quelle ; Copier masque les secrets."
+            "value" : "jamf-cli envoie chaque champ modifié sous forme de chaîne JSON, donc les guillemets qu’elle contient apparaissent échappés. Brut affiche sa sortie telle quelle."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-cli invia ogni campo modificato come stringa JSON, quindi le virgolette al suo interno appaiono con l’escape. Raw è l’output invariato; Copia maschera i secret."
+            "value" : "jamf-cli invia ogni campo modificato come stringa JSON, quindi le virgolette al suo interno appaiono con l’escape. Raw è l’output invariato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-cliは変更された各フィールドをJSON文字列として送るため、その中の引用符はエスケープされて表示されます。“Raw”は出力そのままで、コピーではシークレットがマスクされます。"
+            "value" : "jamf-cliは変更された各フィールドをJSON文字列として送るため、その中の引用符はエスケープされて表示されます。“Raw”は出力そのままです。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O jamf-cli envia cada campo alterado como uma string JSON, então as aspas dentro dela aparecem com escape. Bruto é a saída sem alterações; Copiar mascara segredos."
+            "value" : "O jamf-cli envia cada campo alterado como uma string JSON, então as aspas dentro dela aparecem com escape. Bruto é a saída sem alterações."
           }
         }
       }
