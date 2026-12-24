@@ -478,15 +478,20 @@ final class FailedTabRunTests: AuditRunTestCase {
             XCTAssertEqual(second.exitCode, 1)
             XCTAssertEqual(message(second), "Generated XLSX. \(Self.folderMissing)")
 
-            // Asked for alone: the workbook written for it is still a file to show.
+            // Asked for alone: the workbook written for it is still a file to show, and is there.
+            let workbook = try XCTUnwrap(fixture.workbooks.first)
+            XCTAssertEqual(fixture.workbooks.count, 1)
+            try FileManager.default.removeItem(at: reports.appendingPathComponent(workbook))
             let alone = await run([.csvFolder])
+            XCTAssertEqual(fixture.workbooks, [workbook], "the sentence says it was written")
             XCTAssertEqual(alone.succeeded, [])
             XCTAssertEqual(alone.exitCode, 1)
             XCTAssertEqual(message(alone), Self.folderMissing)
             XCTAssertEqual(GenerateSheetState.summarize(alone).count, 1)
 
-            // Not asked for as a format, by the setting or the flag: one warning in the log and
-            // a clean run, as before.
+            // By the setting, and by the command line's flag: one warning in the log and a clean
+            // run. For the flag that is what 2.12 released and documented, so its exit code is
+            // kept.
             let lines = Lines()
             let unasked = await run([.xlsx], lines)
             XCTAssertEqual(unasked.exitCode, 0)
