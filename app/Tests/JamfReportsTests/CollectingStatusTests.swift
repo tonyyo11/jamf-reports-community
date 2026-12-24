@@ -31,6 +31,33 @@ final class CollectingStatusTests: XCTestCase {
         return CollectingStatus.build(inputs)
     }
 
+    // MARK: - What is announced
+
+    func testANewCauseIsAChangeWorthSayingAndAMovingClockIsNot() {
+        func status(_ cause: RunFailureCause, at date: Date) -> CollectingStatus? {
+            build {
+                $0.issues = [self.issue(.failing, last: self.hoursAgo(2), cause: cause)]
+                $0.now = date
+            }
+        }
+        let first = status(.timedOut, at: now)
+        let later = status(.timedOut, at: now.addingTimeInterval(7200))
+        XCTAssertNotEqual(first?.leadText, later?.leadText, "the text carries a time that moves")
+        XCTAssertEqual(first?.changeKey, later?.changeKey)
+        XCTAssertNotEqual(first?.changeKey, status(.diskFull, at: now)?.changeKey)
+        XCTAssertNotEqual(first?.changeKey, build { $0.issues = [] }?.changeKey)
+    }
+
+    func testAFaultBehindAnotherLeadIsAnnouncedWithIt() {
+        let collecting = build {
+            $0.collecting = true
+            $0.issues = [self.issue(.failing, cause: .timedOut)]
+        }
+        XCTAssertEqual(
+            collecting?.announcement,
+            "\(collecting?.leadText ?? ""). \(collecting?.fault ?? "no fault")")
+    }
+
     // MARK: - Leads
 
     func testEachLeadFromItsInputs() {

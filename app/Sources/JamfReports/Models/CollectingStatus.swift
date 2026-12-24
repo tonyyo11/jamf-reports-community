@@ -45,6 +45,16 @@ struct CollectingStatus: Equatable, Sendable {
     let fault: String?
     let facts: [String]
     let actions: [Action]
+    /// The schedules at fault and why, with no clock text.
+    var faultKeys: [String] = []
+
+    /// What a change of the line is announced for: the lead and what is at fault. The times in
+    /// the text move by themselves, so the text is not watched.
+    var changeKey: [String] { ["\(lead)"] + faultKeys }
+
+    var announcement: String {
+        ([leadText] + [fault].compactMap { $0 }).joined(separator: ". ")
+    }
 
     /// Warn only where something is wrong; a workspace collected by hand is not.
     var isWarning: Bool {
@@ -90,7 +100,11 @@ struct CollectingStatus: Equatable, Sendable {
             fault: leads ? nil : (lead == .collectingNow || lead == .neverCollected ? faultText : nil),
             facts: facts(inputs, tickerOff: issues.contains { $0.kind == .tickerDisabled }),
             actions: actions(lead, hasFault: faultText != nil)
-                .filter { $0 != .openAutomation || inputs.canOpenAutomation })
+                .filter { $0 != .openAutomation || inputs.canOpenAutomation },
+            faultKeys: issues.map {
+                [$0.label, $0.kind.rawValue, $0.reason ?? "", $0.lastRunCause?.rawValue ?? "",
+                 $0.lastRunExitCode.map(String.init) ?? ""].joined(separator: "|")
+            }.sorted())
     }
 
     private static func settledLead(

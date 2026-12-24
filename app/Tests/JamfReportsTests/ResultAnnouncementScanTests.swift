@@ -80,6 +80,8 @@ final class ResultAnnouncementScanTests: XCTestCase {
     func testTheOtherResultLinesAreSaid() throws {
         let expected: [(String, String)] = [
             ("SchedulesView.swift", ".announces(lastRunMessage)"),
+            ("CollectingLine.swift", ".onChange(of: status.changeKey)"),
+            ("CollectingLine.swift", "Announcement(status.announcement)"),
             ("DeviceListView.swift", "announcement: index == 0 ? lines.joined"),
             ("FleetView+Mobile.swift", "announcement: index == 0 ? counts.unreadable.joined"),
             ("PatchView.swift",

@@ -141,9 +141,8 @@ struct CollectingLineRow: View {
                 actions
             }
         }
-        // Only a change of state: the line's facts carry times that move by themselves.
-        .onChange(of: status.lead) {
-            AccessibilityNotification.Announcement(status.leadText).post()
+        .onChange(of: status.changeKey) {
+            AccessibilityNotification.Announcement(status.announcement).post()
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
