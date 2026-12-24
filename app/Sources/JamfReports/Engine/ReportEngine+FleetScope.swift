@@ -262,9 +262,7 @@ extension ReportEngine {
     ) -> SecurityShareBasis {
         let unchanged = SecurityShareBasis(
             fleet: whole, total: run.aggregate, onCounts: onCounts, recounted: false,
-            // With no on-count no share stayed whole fleet: a run that did not read `security`
-            // must not mark the day's shares as counted over every Mac.
-            wholeFleet: run.scope.excludesUnmanaged && !onCounts.isEmpty)
+            wholeFleet: run.scope.excludesUnmanaged)
         guard run.macsScoped, run.aggregateFromSecurity, let kept = run.keptMacs,
               let scoped = scopedSecurity(
                 run: run, onCounts: onCounts, devices: devices, policy: policy)

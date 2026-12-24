@@ -596,11 +596,14 @@ struct ReportEngine: Sendable {
             // this run cannot measure, so nothing goes from known to nil. A population this
             // run measured as empty has no figures to keep, and a match share is kept only from
             // a day that left out as many devices (`filling`).
+            let existing = try? SummaryJSONParser.decode(existingData)
+            // A day with no marker counted every Mac.
             if let built = buildSummaryFromCLI(
                 date: today, provenance: provenance, liveKinds: liveKinds, now: day,
+                dayWholeFleet: existing.map { $0.fleetScope?.securityWholeFleet ?? true },
                 onLine: onLine
                ).map({ var summary = $0; summary.attach(changes, under: config); return summary }),
-               let existing = try? SummaryJSONParser.decode(existingData),
+               let existing,
                Self.freshSummaryIsBetter(existing: existing, fresh: built) {
                 let unmeasured = Self.unmeasuredScoreFactors(
                     day: existing.securityScoreBasis, run: built.securityScoreBasis,
@@ -934,6 +937,7 @@ struct ReportEngine: Sendable {
         provenance: Provenance? = nil,
         liveKinds: Set<String>? = nil,
         now: Date,
+        dayWholeFleet: Bool? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> DailySummary? {
         // Load each snapshot kind once; cache by kind name to avoid repeated I/O + JSON parses.
@@ -1281,7 +1285,10 @@ struct ReportEngine: Sendable {
         let shareFleet = shares.fleet
         let shareTotal = shares.total
         let shareOn = shares.onCounts
-        scopeRun.securityWholeFleet = shares.wholeFleet
+        // A run with no `security` counts has no basis of its own: the day's stands, so its
+        // shares are carried, and the `computers` factors below are counted as they were.
+        scopeRun.securityWholeFleet = securityOnCounts.isEmpty
+            ? dayWholeFleet ?? shares.wholeFleet : shares.wholeFleet
         if shares.recounted {
             sipCount = shareOn[.sip]
             firewallCount = shareOn[.firewall]
