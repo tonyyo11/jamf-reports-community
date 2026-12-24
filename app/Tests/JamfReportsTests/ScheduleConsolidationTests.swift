@@ -120,6 +120,12 @@ final class ScheduleConsolidationTests: XCTestCase {
         XCTAssertEqual(result.removed, [gone])
         XCTAssertEqual(result.declined, [kept])
         XCTAssertTrue(!there(gone) && there(kept))
+        // The card's Retire passes no closure of its own: it must reach this one.
+        let source = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Services/ScheduleConsolidation.swift")
+        XCTAssertTrue(try String(contentsOf: source, encoding: .utf8)
+            .contains("= { try removeReproduced($0) }"))
     }
 
     /// The retire reads `<label>.plist` only, so a plist under another name is not offered

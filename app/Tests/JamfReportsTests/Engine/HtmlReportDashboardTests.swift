@@ -68,6 +68,8 @@ final class HtmlReportDashboardTests: XCTestCase {
             "mobile-device-inventory-details", "20260105T060000",
             #"[{"mobileDeviceId":"1","deviceType":"iOS"}]"#)
         _ = try file("mobile-devices-list", "20260305T060000", "{")
+        // Read, and newer: it dates the snapshot, not the rows.
+        _ = try file("classic-ios-profiles", "20260405T060000", #"[{"id":"1","name":"Wi-Fi"}]"#)
 
         let listed = report().loadInputs(for: [.mobileFleet]).sources
             .first { $0.label == "Mobile devices" }
