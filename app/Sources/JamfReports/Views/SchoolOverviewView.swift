@@ -67,6 +67,8 @@ struct SchoolOverviewView: View {
                 }
                 if !snapshot.depDevices.isEmpty {
                     captioned { SchoolADECard(devices: snapshot.depDevices) }
+                } else if snapshot.unreadable.contains(SchoolFleetService.depDevicesKind) {
+                    captioned { SchoolUnreadCard(title: L("Automated Device Enrollment")) }
                 }
                 resources
                 if snapshot.nothingCollected { emptyState }
