@@ -256,19 +256,23 @@ struct BackupsView: View {
     private var protectBanner: some View {
         if syncedChoice != nil || proChoice != nil { syncedStorageBanner }
         if latestBackup?.proSkipped == true, latestBackup?.noJamfPro != true, proChoice == nil {
+            let note = L("The latest backup has no Jamf Pro part: it was skipped. Run History has the reason; Diff compares Jamf Pro backups and skips this one.")
             InlineBanner(
-                icon: "exclamationmark.triangle.fill", tone: .warn, action: runHistoryAction
+                icon: "exclamationmark.triangle.fill", tone: .warn, action: runHistoryAction,
+                announcement: note
             ) {
-                Text("The latest backup has no Jamf Pro part: it was skipped. Run History has the reason; Diff compares Jamf Pro backups and skips this one.")
+                Text(note)
                     .font(.footnote)
                     .foregroundStyle(Theme.Text.secondary)
             }
         }
         if latestBackup?.proFailed == true {
+            let note = L("The latest backup's Jamf Pro part failed, so it holds only what Jamf Protect exported. Run History has the error; Diff compares Jamf Pro backups and skips this one.")
             InlineBanner(
-                icon: "exclamationmark.triangle.fill", tone: .warn, action: runHistoryAction
+                icon: "exclamationmark.triangle.fill", tone: .warn, action: runHistoryAction,
+                announcement: note
             ) {
-                Text("The latest backup's Jamf Pro part failed, so it holds only what Jamf Protect exported. Run History has the error; Diff compares Jamf Pro backups and skips this one.")
+                Text(note)
                     .font(.footnote)
                     .foregroundStyle(Theme.Text.secondary)
             }
@@ -277,7 +281,8 @@ struct BackupsView: View {
             InlineBanner(
                 icon: protect.isIncomplete ? "exclamationmark.triangle.fill" : "shield",
                 tone: protect.isIncomplete ? .warn : .info,
-                action: protect.isIncomplete ? runHistoryAction : nil
+                action: protect.isIncomplete ? runHistoryAction : nil,
+                announcement: protect.isIncomplete ? protect.protectSummary : nil
             ) {
                 Text(protect.protectSummary)
                     .font(.footnote)

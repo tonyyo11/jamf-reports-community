@@ -278,10 +278,7 @@ struct ContentView: View {
                 await workspace.remediateStaleDataIfNeeded()
             }
             .onReceive(NotificationCenter.default.publisher(for: .systemActionDenied)) { note in
-                if let message = note.userInfo?["message"] as? String {
-                    let style = note.userInfo?["style"] as? Toast.Style ?? .danger
-                    workspace.toast = Toast(message: message, style: style)
-                }
+                if let toast = Toast.denied(note.userInfo) { workspace.toast = toast }
             }
     }
 
@@ -454,7 +451,9 @@ struct ContentView: View {
         // One timer per toast: onAppear ran once, when the first toast appeared, so a toast
         // that replaced another while it was up never cleared and sat over the page.
         .task(id: toast.id) {
-            AccessibilityNotification.Announcement(toast.spoken).post()
+            if !toast.isReturn {
+                AccessibilityNotification.Announcement(toast.spoken).post()
+            }
             guard let seconds = toast.displaySeconds else { return }
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
@@ -550,7 +549,7 @@ private struct WorkspaceStatusBar: View {
 
 #if DEBUG
 /// The notice alone: it reads the store only when a button is pressed.
-#Preview("Toast: a warning that waits, and a success") {
+#Preview("Toast: a failure that waits, and a success") {
     let shell = ContentView()
     return VStack(spacing: 0) {
         shell.toastView(Toast(

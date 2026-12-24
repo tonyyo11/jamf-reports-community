@@ -374,6 +374,7 @@ struct ServerLookup: View {
             if let failure {
                 Text(failure).font(.footnote).foregroundStyle(Theme.Colors.warn)
                     .textSelection(.enabled)
+                    .announces(failure)
             }
         }
         .task(id: workspace.overviewHealthLoadKey) {

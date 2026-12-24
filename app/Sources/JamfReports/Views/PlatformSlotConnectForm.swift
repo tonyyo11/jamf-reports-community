@@ -121,10 +121,11 @@ struct PlatformSlotConnectForm: View {
     private func outcomeText(_ outcome: PlatformSlotConnectModel.Outcome) -> some View {
         switch outcome {
         case .added(let text):
-            Text(text).font(.caption).foregroundStyle(Theme.Colors.ok)
+            Text(text).font(.caption).foregroundStyle(Theme.Colors.ok).announces(text)
         case .refused(let text), .failed(let text):
             Text(text).font(.caption).foregroundStyle(Theme.Colors.danger)
                 .fixedSize(horizontal: false, vertical: true)
+                .announces(text)
         }
     }
 }

@@ -123,6 +123,7 @@ struct CompliancePostureView: View {
         }
 
         if mscpUnreadable && Self.showsMSCPBanners(snapshot: snapshot, baselines: mscpResults) {
+            let note = L("The newest ea-results file could not be read, so the mSCP baselines are not shown. The file is named in Settings › Logging.")
             InlineBanner(
                 icon: "exclamationmark.triangle.fill", tone: .warn,
                 action: InlineBannerAction(
@@ -132,16 +133,20 @@ struct CompliancePostureView: View {
                     NotificationCenter.default.post(
                         name: .navigateToTab, object: nil,
                         userInfo: ["tab": Tab.settings.rawValue])
-                }
+                },
+                announcement: note
             ) {
-                Text("The newest ea-results file could not be read, so the mSCP baselines are not shown. The file is named in Settings › Logging.")
+                Text(note)
             }
         }
 
         if mscpConfigUnreadable
             && Self.showsMSCPBanners(snapshot: snapshot, baselines: mscpResults) {
-            InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
-                Text("config.yaml could not be read, so the mSCP baselines it names are not shown. Config Doctor says why.")
+            let note = L("config.yaml could not be read, so the mSCP baselines it names are not shown. Config Doctor says why.")
+            InlineBanner(
+                icon: "exclamationmark.triangle.fill", tone: .warn, announcement: note
+            ) {
+                Text(note)
             }
         }
 

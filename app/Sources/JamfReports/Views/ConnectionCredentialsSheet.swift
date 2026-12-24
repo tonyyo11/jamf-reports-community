@@ -22,7 +22,7 @@ struct ConnectionCredentialsSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if !model.hasRun { inputCard }
-                    if let error = model.runError { errorBanner(error).announces(error) }
+                    if let error = model.runError { errorBanner(error) }
                     if !model.rows.isEmpty { resultsCard }
                 }
                 .padding(20)
@@ -195,7 +195,9 @@ struct ConnectionCredentialsSheet: View {
     }
 
     private func errorBanner(_ text: String) -> some View {
-        InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
+        InlineBanner(
+            icon: "exclamationmark.triangle.fill", tone: .warn, announcement: text
+        ) {
             Text(text)
                 .font(.footnote)
                 .foregroundStyle(Theme.Colors.fg2)

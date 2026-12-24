@@ -1283,9 +1283,7 @@ struct OnboardingErrorBanner: View {
     let text: String
 
     var body: some View {
-        InlineBanner(
-            icon: "exclamationmark.triangle.fill", tone: .warn, announcement: text
-        ) {
+        InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
             Text(text)
                 .font(.footnote)
                 .foregroundStyle(Theme.Colors.fg2)

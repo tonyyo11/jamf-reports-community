@@ -317,6 +317,12 @@ struct ProtectView: View {
         }
     }
 
+    private var unreadableNote: String {
+        let kinds = snapshot.unreadableKinds
+            .map { $0.replacingOccurrences(of: "protect-", with: "") }.joined(separator: ", ")
+        return L("Could not be read: \(kinds). Refresh to collect it again; the file is named in Settings › Logging.")
+    }
+
     /// A newest file is there but cannot be read: the rows it would hold are unknown, not zero.
     private var unreadableBanner: some View {
         InlineBanner(
@@ -329,11 +335,10 @@ struct ProtectView: View {
                     await workspace.runTierRefresh([.refresh])
                     NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
                 }
-            }
+            },
+            announcement: unreadableNote
         ) {
-            let kinds = snapshot.unreadableKinds
-                .map { $0.replacingOccurrences(of: "protect-", with: "") }.joined(separator: ", ")
-            Text(L("Could not be read: \(kinds). Refresh to collect it again; the file is named in Settings › Logging."))
+            Text(unreadableNote)
         }
     }
 

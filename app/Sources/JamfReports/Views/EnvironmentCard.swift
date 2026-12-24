@@ -105,6 +105,7 @@ struct EnvironmentCard: View {
             if let verdict = row.profile.flatMap({ checks[$0] }) {
                 Text(verdict).font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
                     .fixedSize(horizontal: false, vertical: true)
+                    .announces(verdict)
             }
         }
     }
@@ -336,16 +337,18 @@ struct MergeResumeBanner: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            let note = foreign
+                ? L("A merge into this workspace was started on another Mac, or its files changed.")
+                : readable
+                ? L("A merge into this workspace did not finish.")
+                : L("A merge into this workspace did not finish and its record can't be read.")
             InlineBanner(
                 icon: "exclamationmark.triangle.fill", tone: .warn,
                 action: readable
-                    ? .init(label: L("Resume"), icon: "play.fill", handler: onResume) : nil
+                    ? .init(label: L("Resume"), icon: "play.fill", handler: onResume) : nil,
+                announcement: note
             ) {
-                Text(foreign
-                     ? L("A merge into this workspace was started on another Mac, or its files changed.")
-                     : readable
-                     ? L("A merge into this workspace did not finish.")
-                     : L("A merge into this workspace did not finish and its record can't be read."))
+                Text(note)
             }
             WrappingRow {
                 PNPButton(title: L("Start over…"), icon: "arrow.counterclockwise",

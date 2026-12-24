@@ -71,6 +71,7 @@ struct ExistingCLISetupView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.Colors.warnSoft)
                         .fixedSize(horizontal: false, vertical: true)
+                        .announces(existingRootMessage)
                 }
             }
         }

@@ -436,7 +436,10 @@ struct ReauthenticateSheet: View {
             // Credentials were written, but validation didn't pass — keep the
             // sheet open so the operator can correct and retry.
             Pill(text: L("SAVED — VALIDATION FAILED, RETRY"), tone: .warn, icon: "exclamationmark")
-                .announces(L("SAVED — VALIDATION FAILED, RETRY"))
+                .announces(
+                    flow.isValidatingConnection || flow.lastError != nil
+                        || flow.connectionCheck != nil
+                        ? nil : L("SAVED — VALIDATION FAILED, RETRY"))
         }
 
         if !flow.validationOutput.isEmpty {

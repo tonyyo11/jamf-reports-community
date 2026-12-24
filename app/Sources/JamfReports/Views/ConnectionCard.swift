@@ -243,8 +243,11 @@ private struct ConnectionStartCard: View {
                     SectionHeader(title: L("Connection"))
                 }
                 if unreadable {
-                    InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
-                        Text("The list of connections on this Mac could not be read.")
+                    let note = L("The list of connections on this Mac could not be read.")
+                    InlineBanner(
+                        icon: "exclamationmark.triangle.fill", tone: .warn, announcement: note
+                    ) {
+                        Text(note)
                     }
                 }
                 Text(unreadable

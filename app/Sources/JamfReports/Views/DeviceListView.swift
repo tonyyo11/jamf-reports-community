@@ -191,8 +191,9 @@ struct DeviceListView: View {
     /// The No prestage list when its source could not be loaded: the empty list is not "none".
     @ViewBuilder private func noPrestageBanner(_ computed: DeviceListComputed) -> some View {
         if computed.inputs.noPrestageUnavailable {
-            InlineBanner(icon: "exclamationmark.triangle", tone: .warn) {
-                Text(L("The No prestage list is not available: the enrollment snapshot is not collected, could not be read or is out of date"))
+            let note = L("The No prestage list is not available: the enrollment snapshot is not collected, could not be read or is out of date")
+            InlineBanner(icon: "exclamationmark.triangle", tone: .warn, announcement: note) {
+                Text(note)
                     .font(.footnote)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -252,9 +253,11 @@ struct DeviceListView: View {
     @ViewBuilder private var unreadableBanners: some View {
         let lines = DeviceListText.problemLines(
             unreadable: store.unreadable, warnings: store.readWarnings)
-        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+        ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+            // One announcement for them all: several at once cut each other off.
             InlineBanner(
-                icon: "exclamationmark.triangle", tone: .warn, announcement: line
+                icon: "exclamationmark.triangle", tone: .warn,
+                announcement: index == 0 ? lines.joined(separator: " ") : nil
             ) {
                 Text(line)
                     .font(.footnote)

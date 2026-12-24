@@ -432,9 +432,7 @@ struct PartialReportBanner: View {
     let message: String
 
     var body: some View {
-        InlineBanner(
-            icon: "exclamationmark.triangle.fill", tone: .warn, announcement: message
-        ) {
+        InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
             Text(message)
                 .font(Theme.Fonts.label)
                 .foregroundStyle(Theme.Text.primary)
@@ -981,24 +979,24 @@ struct GenerateSheet: View {
         let keychainLocked = workspace.authStatus?.keychainLocked == true
         // Nothing is known about the sign-in then, so nothing sends anyone to it.
         let unreachable = workspace.authStatus?.serverUnreachable == true
+        let title = unreachable
+            ? FailureCause.unreachableLabel
+            : keychainLocked
+                ? L("The login keychain is locked")
+                : L("Auth may be expired for profile '\(profile)'")
         return InlineBanner(
             icon: unreachable ? "wifi.slash" : "key.slash",
             tone: .warn,
             action: InlineBannerAction(label: L("Re-check")) {
                 Task { await workspace.refreshAuthStatus() }
-            }
+            },
+            announcement: title
         ) {
             VStack(alignment: .leading, spacing: 2) {
-                if unreachable {
-                    Text(FailureCause.unreachableLabel)
-                        .font(Theme.Fonts.label.weight(.medium))
-                        .foregroundStyle(Theme.Text.primary)
-                } else {
-                    Text(keychainLocked
-                        ? "The login keychain is locked"
-                        : "Auth may be expired for profile '\(profile)'")
-                        .font(Theme.Fonts.label.weight(.medium))
-                        .foregroundStyle(Theme.Text.primary)
+                Text(title)
+                    .font(Theme.Fonts.label.weight(.medium))
+                    .foregroundStyle(Theme.Text.primary)
+                if !unreachable {
                     Text(keychainLocked
                         ? FailureCause.keychainLockedHint + ", or disable \u{201C}Collect fresh data\u{201D}."
                         : "Collecting fresh data will fail. Re-authenticate or disable \u{201C}Collect fresh data\u{201D}.")

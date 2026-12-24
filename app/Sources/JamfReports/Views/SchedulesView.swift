@@ -113,13 +113,15 @@ struct SchedulesView: View {
                 hasHandBuilt: !workspace.schedules.isEmpty,
                 tickerStatus: workspace.tickerStatus
             ) {
+                let note = L("Automation is off: JamfReports is not allowed to run in the background. Turn it on under Login Items › Allow in the Background.")
                 InlineBanner(
                     icon: "exclamationmark.triangle", tone: .danger,
                     action: .init(label: L("Open Login Items")) {
                         workspace.tickerRegistrar.openLoginItems()
-                    }
+                    },
+                    announcement: note
                 ) {
-                    Text("Automation is off: JamfReports is not allowed to run in the background. Turn it on under Login Items › Allow in the Background.")
+                    Text(note)
                         .font(.callout)
                 }
             } else if !workspace.demoMode && workspace.tickerStatus == .unavailable {
@@ -695,6 +697,7 @@ struct SchedulesView: View {
               let label = LaunchAgentWriter.label(for: schedule) else { return }
         let started = workspace.profile
         isRunning = true
+        lastRun = nil
         runLogLines = []
         let buf = LineBuffer()
         let exit = await TickRunner.spawnNow(label: label, wait: true) { line in

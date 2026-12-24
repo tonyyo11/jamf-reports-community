@@ -577,7 +577,7 @@ struct AddSheet: View {
     }
 
     private func banner(_ text: String, tone: InlineBannerTone, icon: String) -> some View {
-        InlineBanner(icon: icon, tone: tone) {
+        InlineBanner(icon: icon, tone: tone, announcement: text) {
             Text(text)
                 .font(.footnote)
                 .foregroundStyle(Theme.Colors.fg2)

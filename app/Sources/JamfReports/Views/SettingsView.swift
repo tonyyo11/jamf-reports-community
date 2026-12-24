@@ -232,6 +232,7 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                         .fixedSize(horizontal: false, vertical: true)
+                        .announces(msg)
                 }
             }
         }
@@ -306,6 +307,7 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                         .fixedSize(horizontal: false, vertical: true)
+                        .announces(msg)
                 }
                 if let cmd = cliInstallCommand {
                     CommandText(command: cmd)
@@ -1152,7 +1154,7 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var aiSaveStatus: some View {
-        if let aiSaveMessage { aiStatusLine(aiSaveMessage) }
+        if let aiSaveMessage { aiStatusLine(aiSaveMessage).announces(aiSaveMessage) }
         if let line = aiSaveNote?.line(for: workspace.profile) {
             aiStatusLine(line).announces(line)
         }
