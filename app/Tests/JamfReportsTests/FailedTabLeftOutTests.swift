@@ -944,6 +944,38 @@ final class FailedTabRunTests: AuditRunTestCase {
         }
     }
 
+    /// A Protect-only workspace's old Jamf Pro folders are not collected data to the run either:
+    /// its check before `generate` asks the question `generate` asks, so a run that stood down
+    /// to another Mac does not fail on them.
+    @MainActor
+    func testAProtectOnlyRunThatStoodDownBesideJamfProLeftoversDoesNotFail() async throws {
+        _ = useTemporaryTickLock()
+        let config = "profiles:\n  protect: \(Self.profile)\n"
+            + "shared_workspace:\n  enabled: true\n"
+            + "notify:\n  enabled: true\n  provider: teams\n"
+            + "  url: \"\(WebhookCapture.webhookURL)\"\n"
+        WebhookCapture.start()
+        defer { WebhookCapture.stop() }
+        try await withWorkspace(config: config) { fixture in
+            // A shared workspace holds its Protect login until this Mac has confirmed it.
+            try SharedConfigPin.confirm(profile: Self.profile, keys: [.protectProfile])
+            try fixture.save("overview", "[]")
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let activity = SharedWorkspace.HostActivity(
+                host: SharedWorkspace.Host(id: "PEER", name: "peer-mac"),
+                lastCollectAt: Date().addingTimeInterval(-60), appVersion: "2.7.0")
+            let folder = fixture.workspace.appendingPathComponent("automation/hosts")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try encoder.encode(activity).write(to: folder.appendingPathComponent("PEER.json"))
+            let outcome = try await scheduledRun(fixture, script: "echo '[]'")
+            XCTAssertEqual(outcome.outcome, .skipped, "\(outcome)")
+            XCTAssertEqual(outcome.exitCode, 0, "\(outcome)")
+            XCTAssertEqual(WebhookCapture.posted, [])
+            XCTAssertEqual(fixture.workbooks, [])
+        }
+    }
+
     /// A scheduled collect-and-report run with `script` in jamf-cli's place. The login
     /// exists: `config list` is answered here.
     @MainActor

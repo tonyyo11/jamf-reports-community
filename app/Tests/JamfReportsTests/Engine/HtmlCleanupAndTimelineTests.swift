@@ -357,6 +357,46 @@ final class HtmlCleanupAndTimelineTests: XCTestCase {
         XCTAssertEqual(snapshots[2].date, "2026-03-01")
     }
 
+    // MARK: - The newest summary is not read
+
+    /// Oldest-first summaries whose newest file on disk was not read: `latestSummary` is nil, and
+    /// nothing may take a figure from the older day in its place.
+    private func unreadNewest(_ older: DailySummary) -> HtmlReport.Inputs {
+        var inputs = HtmlReport.Inputs()
+        inputs.summaries = [older]
+        inputs.newestSummaryNotRead = true
+        return inputs
+    }
+
+    func testTheHeaderTakesNoJamfCLIVersionFromAnOlderDayWhileTheNewestIsUnread() {
+        let provenance = Provenance(
+            runID: "r", generatedAt: Date(timeIntervalSince1970: 0), profile: "p",
+            jamfCLIVersion: "jamf-cli 1.20.0", jamfTenantURL: nil, operatorUserHost: "u@h")
+        var inputs = unreadNewest(DailySummary(
+            date: "2026-01-01", totalDevices: 1, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            provenance: provenance))
+        let report = makeReport()
+        func version() -> String? {
+            report.headerFacts(inputs, profile: "p").first { $0.label == "jamf-cli" }?.value
+        }
+        XCTAssertNil(version())
+        inputs.newestSummaryNotRead = false
+        XCTAssertEqual(version(), "1.20.0", "the day's own version, once it is the newest read")
+    }
+
+    func testTheStaleRuleBesideTheFigureIsNotAnOlderDaysWhileTheNewestIsUnread() {
+        let counted = StaleRule(days: 90, basis: StaleBasis.default)
+        let configured = StaleRule(days: 30, basis: StaleBasis.default)
+        var inputs = unreadNewest(DailySummary(
+            date: "2026-01-01", totalDevices: 10, fileVaultPct: nil, compliancePct: nil,
+            staleCount: 3, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            staleRule: RecordedStaleRule(counted)))
+        XCTAssertEqual(HtmlReport.staleFigureRule(inputs, configured: configured).days, 30)
+        inputs.newestSummaryNotRead = false
+        XCTAssertEqual(HtmlReport.staleFigureRule(inputs, configured: configured).days, 90)
+    }
+
     // MARK: - timeline section render
 
     func testBuildTimelineSectionEmptyPlaceholderWhenNoSummaries() {
