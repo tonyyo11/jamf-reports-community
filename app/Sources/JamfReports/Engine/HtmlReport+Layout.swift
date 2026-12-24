@@ -392,8 +392,9 @@ extension HtmlReport {
             }
         case .trends:
             if let latest = inputs.summaries.last {
+                let which = inputs.newestSummaryNotRead ? "newest that could be read" : "latest"
                 parts.append("\(f.plural(inputs.summaries.count, "day")) of history, "
-                    + "latest \(latest.date)")
+                    + "\(which) \(latest.date)")
             }
         case .failures:
             let unreadable = inputs.unreadableFailureScans

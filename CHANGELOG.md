@@ -358,6 +358,7 @@ versions in this repository map to git tags.
 - The consolidated fleet workbook says under the figures on its Fleet Summary sheet, and the fleet CSV in `Note:` lines, when a workspace's newest daily summary or its summaries folder could not be read, and which day its figures are from instead, or that a workspace is Protect-only and has none. A run that writes no fleet CSV for a group says why, in `_fleet-reports/fleet-reports.log` too.
 - The chart titles on the fleet workbook's Compliance sheet number baselines whose names read alike.
 - The Jamf School workbook writes its Device Health tab even when all it can report is that the per-device details could not be read. Where a scan was collected and the device list did not read, that line says "could not be read" instead of "not collected yet".
+- A period report says when an extension-attribute results file could not be read whole: the Period report sheet says why no attribute is offered, and the workbook's About sheet names the date of the file whose values are left blank.
 
 ### Removed
 
@@ -1033,6 +1034,11 @@ versions in this repository map to git tags.
 - A file error in text the app shares or hands on now shows its code, not the sentence macOS wrote. The app and its own logs still show the sentence.
 - VoiceOver now reads the results and failures that appear on a screen, such as a saved or tested connection, a generated or exported report, a setup or sign-in error, and data that could not be read. The Backups label field has a clearer edge, the automation time field has a spoken name, and the reminder that a server address must use https:// is translated.
 - A notice at the bottom of the window no longer stays over another workspace's screens after you switch workspaces or turn demo mode on. A warning or error waiting to be dismissed is no longer replaced by a success message, which is still read out; a message saying why a click did nothing covers it and gives it back. The notice that some names may not be hidden is shown as a warning, not an error. The notice's close button is also easier to hit.
+- A later run on the same day no longer replaces that day's Security Score with one that leaves out a factor it could not measure.
+- A report run no longer reports, in its log or as a Needs attention item, a file that a screen read while it ran.
+- Config Doctor no longer says that a custom EA has no collected values, or drops the baseline checks, when the newest extension-attribute results file could not be read; one row says so, and "EA coverage stable" is not shown beside it.
+- The HTML report's Trends heading no longer calls an older day the latest when the newest daily summary could not be read.
+- A warning read back from a workspace's status file no longer repeats a web link or a path stored in it as a data source name.
 
 ## [2.12.0] - 2026-11-23
 

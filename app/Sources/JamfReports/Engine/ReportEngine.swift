@@ -596,13 +596,26 @@ struct ReportEngine: Sendable {
             // this run cannot measure, so nothing goes from known to nil. A population this
             // run measured as empty has no figures to keep, and a match share is kept only from
             // a day that left out as many devices (`filling`).
+            let existing = try? SummaryJSONParser.decode(existingData)
+            // A day with no marker counted every Mac.
             if let built = buildSummaryFromCLI(
                 date: today, provenance: provenance, liveKinds: liveKinds, now: day,
+                dayWholeFleet: existing.map { $0.fleetScope?.securityWholeFleet ?? true },
                 onLine: onLine
                ).map({ var summary = $0; summary.attach(changes, under: config); return summary }),
-               let existing = try? SummaryJSONParser.decode(existingData),
+               let existing,
                Self.freshSummaryIsBetter(existing: existing, fresh: built) {
-                var fresh = built.filling(from: existing)
+                let unmeasured = Self.unmeasuredScoreFactors(
+                    day: existing.securityScoreBasis, run: built.securityScoreBasis,
+                    listed: config.resolvedScoreFactors)
+                var fresh = built.filling(from: existing, keepingOlderScore: !unmeasured.isEmpty)
+                if !unmeasured.isEmpty, fresh.securityScoreBasis == existing.securityScoreBasis {
+                    let kept = "[warn] this run could not measure "
+                        + "\(unmeasured.joined(separator: ", ")) for the security score; the "
+                        + "day's earlier score is kept"
+                    AppLogger.collect.warning("\(kept, privacy: .private)")
+                    onLine?(.init(timestamp: Date(), level: .warn, text: kept))
+                }
                 fresh.collectionSources = Self.mergedSources(
                     existing: existing.collectionSources, fresh: built.collectionSources)
                 let upgradeMsg = "[info] summary_\(today).json rebuilt with fresher data"
@@ -727,6 +740,19 @@ struct ReportEngine: Sendable {
         // A later run landed a source: its numbers are newer, whatever the morning's said.
         if fresh.collectionSources?.values.contains("live") == true { return true }
         return false
+    }
+
+    /// The factors the config still lists that the day's score counted and this run's does not,
+    /// by basis id. A score without them is short of the day's, whatever kept it from them.
+    private static func unmeasuredScoreFactors(
+        day: String?, run: String?, listed: [SecurityScoreFactor]
+    ) -> [String] {
+        func ids(_ basis: String?) -> Set<String> {
+            Set(SecurityScoreFactor.withoutDefinitionMarks(basis ?? "")
+                .split(separator: ",").map { String($0.prefix { $0 != "=" }) })
+        }
+        return ids(day).subtracting(ids(run))
+            .intersection(ids(SecurityScoreFactor.basis(listed))).sorted()
     }
 
     /// P9 fields: true when `fresh` measures one `existing` lacks (upgrade only).
@@ -911,6 +937,7 @@ struct ReportEngine: Sendable {
         provenance: Provenance? = nil,
         liveKinds: Set<String>? = nil,
         now: Date,
+        dayWholeFleet: Bool? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> DailySummary? {
         // Load each snapshot kind once; cache by kind name to avoid repeated I/O + JSON parses.
@@ -1258,7 +1285,10 @@ struct ReportEngine: Sendable {
         let shareFleet = shares.fleet
         let shareTotal = shares.total
         let shareOn = shares.onCounts
-        scopeRun.securityWholeFleet = shares.wholeFleet
+        // A run with no `security` counts has no basis of its own: the day's stands, so its
+        // shares are carried, and the `computers` factors below are counted as they were.
+        scopeRun.securityWholeFleet = securityOnCounts.isEmpty
+            ? dayWholeFleet ?? shares.wholeFleet : shares.wholeFleet
         if shares.recounted {
             sipCount = shareOn[.sip]
             firewallCount = shareOn[.firewall]
@@ -3526,11 +3556,15 @@ struct ReportEngine: Sendable {
     ) {
         let eaItem = code == .snapshotReadInPart
             ? nil : AttentionLog.openItem(.eaSnapshotUnreadable)?.message
+        // A status file can be another Mac's: that item hides only its own two kinds.
         let eaNamed = Set((eaItem ?? "").split(separator: " ").map(String.init))
+            .intersection(["ea-results", "computer-extension-attributes"])
         let own = now.filter { !eaNamed.contains($0) }
         let open = AttentionLog.openItem(code)
         // The stored names, when the item has them: the message can be cut short of one.
-        let listed = open.map { $0.kinds ?? namedKinds(in: $0.message, after: lead) } ?? []
+        let listed = open.map {
+            $0.kinds.map(kindNames) ?? namedKinds(in: $0.message, after: lead)
+        } ?? []
         let failed = AttentionLog.unusable(adding: own, for: code)
         let kept = listed.filter {
             !eaNamed.contains($0)
@@ -3540,7 +3574,7 @@ struct ReportEngine: Sendable {
         let all = Set(own).union(kept).sorted()
         if all.isEmpty {
             if open != nil { AttentionLog.clear(code) }
-        } else if !own.isEmpty || kept != listed {
+        } else if !own.isEmpty || kept != (open?.kinds ?? listed) {
             AttentionLog.raise(code, lead + all.joined(separator: ", ") + tail, kinds: all)
         }
     }
@@ -3556,9 +3590,16 @@ struct ReportEngine: Sendable {
         } else {
             names = Array(rest.split(separator: ",").dropLast())
         }
-        return names.map { $0.trimmingCharacters(in: .whitespaces) }.filter { name in
-            !name.isEmpty && name.allSatisfy { $0.isLetter || $0.isNumber || "-_".contains($0) }
-        }
+        return kindNames(names.map { $0.trimmingCharacters(in: .whitespaces) })
+    }
+
+    /// What this app could have named a refused file with, at most 100 of them: a file or folder
+    /// name as `displayText` leaves it. A link or a path a status file carries is not one.
+    private static func kindNames(_ names: [String]) -> [String] {
+        Array(names.lazy.filter { name in
+            !name.isEmpty && !name.contains("/") && !name.contains(":")
+                && ConfigSchema.displayText(name) == name
+        }.prefix(100))
     }
 
     /// Fetches the SOFA feeds when the plan lists `sofa`, records the outcome in the state

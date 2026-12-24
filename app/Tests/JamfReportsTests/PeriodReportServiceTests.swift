@@ -1,4 +1,5 @@
 import XCTest
+import ZIPFoundation
 @testable import JamfReports
 
 final class PeriodReportServiceTests: XCTestCase {
@@ -110,6 +111,32 @@ final class PeriodReportServiceTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         XCTAssertTrue(url.lastPathComponent.hasPrefix("period-report-"),
                       "got \(url.lastPathComponent)")
+    }
+
+    /// A cut-off results file gives a period no value: the workbook says which day it is from,
+    /// and an attribute list can say why it offers none.
+    func testACutOffResultsFileIsSaidInTheWorkbookAndForTheAttributeList() throws {
+        try writeSummary("2026-04-01", total: 600, fv: 96)
+        try writeSummary("2026-06-30", total: 662, fv: 98)
+        try writeEAResults("ea-results_20260401T080000.json", ea: "Agent", values: ["On"])
+        XCTAssertFalse(PeriodReportService.attributesUnread(profile: profile))
+        let cut = try WorkspacePaths.dataDir(for: profile)
+            .appendingPathComponent("ea-results/ea-results_20260630T080000.json")
+        try Data(#"[{"device":"mac-0","ea_name":"Agent","value":"On"},{"dev"#.utf8).write(to: cut)
+        XCTAssertTrue(PeriodReportService.attributesUnread(profile: profile))
+
+        let url = try PeriodReportService.generate(
+            profile: profile, kind: .explicit(start: d("2026-04-01"), end: d("2026-06-30")),
+            metricIDs: ["totalDevices", "ea:Agent"])
+        let archive = try Archive(url: url, accessMode: .read)
+        var text = ""
+        for entry in archive where entry.path.hasSuffix(".xml") {
+            _ = try archive.extract(entry) { text += String(decoding: $0, as: UTF8.self) }
+        }
+        XCTAssertTrue(text.contains(
+            "The ea-results file of 2026-06-30 could not be read whole, "
+                + "so no extension attribute value comes from it."), text)
+        XCTAssertFalse(text.contains("The ea-results file of 2026-04-01"))
     }
 
     /// A period with no summaries has nothing honest to report.

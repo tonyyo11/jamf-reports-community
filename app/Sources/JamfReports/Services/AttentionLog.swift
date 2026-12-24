@@ -151,7 +151,9 @@ final class AttentionLog: Sendable {
         if current?.profile == profile { return try await body() }
         let log = AttentionLog(profile: profile, usesAppRecord: usesAppRecord)
         defer { log.commit() }
-        return try await $current.withValue(log, operation: body)
+        return try await BoundedFile.recordingRun {
+            try await $current.withValue(log, operation: body)
+        }
     }
 
     /// Writes this run's changes; nothing when there are none or nowhere to write them.

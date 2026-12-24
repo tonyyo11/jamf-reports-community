@@ -475,7 +475,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
     /// (`RecordedFleetScope.sameDevicesLeftOut`, which compares counts, not which devices):
     /// finalize may withhold a new match, and the share it keeps was counted over as many
     /// left-out devices as the marker beside it names.
-    func filling(from older: DailySummary) -> DailySummary {
+    /// `keepingOlderScore`: this run could not measure a factor `older`'s score counted.
+    func filling(
+        from older: DailySummary, keepingOlderScore: Bool = false
+    ) -> DailySummary {
         let differs = withholds(from: older)
         let olderIsReal = older.complianceIsProxy == false && complianceIsProxy != false
         // Compliance counts whole fleet on both days (`ScopeReach.none`), so a flip never blocks it.
@@ -483,7 +486,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
             && (compliancePct == nil || olderIsReal)
         let patchFromOlder = patchPct == nil
         let staleFromOlder = staleCount == nil && !differs.macs
-        let scoreFromOlder = securityScore == nil && !differs.security
+        let scoreFromOlder = !differs.security
+            && (securityScore == nil || keepingOlderScore && older.securityScore != nil)
         let olderMacs = differs.macs ? nil : older
         let olderSecurity = differs.security ? nil : older
         let olderMobile = differs.mobile ? nil : older

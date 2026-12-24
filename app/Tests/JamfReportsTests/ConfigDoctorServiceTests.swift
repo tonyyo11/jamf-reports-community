@@ -1047,6 +1047,102 @@ final class ConfigDoctorServiceTests: XCTestCase {
         try body(profile, workspace)
     }
 
+    /// A cut-off results file is not "nothing collected": one row says it was not read, in
+    /// place of a line for each custom EA and baseline.
+    func testACutOffResultsFileIsOneUnreadRowInPlaceOfTheEARows() throws {
+        let yaml = """
+        custom_eas:
+          - name: Falcon
+            column: Falcon State
+            type: text
+        compliance:
+          failures_count_column: Failures
+        """
+        try withWorkspace(yaml) { profile, workspace in
+            func save(_ kind: String, _ text: String) throws {
+                let folder = workspace.appendingPathComponent("jamf-cli-data/\(kind)")
+                try FileManager.default.createDirectory(
+                    at: folder, withIntermediateDirectories: true)
+                try Data(text.utf8).write(
+                    to: folder.appendingPathComponent("\(kind)_20261220T080000.json"))
+            }
+            try save("computer-extension-attributes",
+                     #"[{"id":"1","name":"Falcon State"},{"id":"2","name":"Failures"}]"#)
+            let row = #"{"device":"mac-1","ea_name":"Falcon State","value":"on"}"#
+            func eaRows() -> [String] {
+                ConfigDoctorService.run(profile: profile).rows.map(\.id).filter {
+                    $0 == "ea_results.unread" || $0.hasSuffix(".ea_results")
+                        || $0.hasPrefix("compliance.baseline.")
+                }
+            }
+            // Two older whole days, so the coverage comparison has a pair without today's file.
+            try FileManager.default.createDirectory(
+                at: workspace.appendingPathComponent("jamf-cli-data/ea-results"),
+                withIntermediateDirectories: true)
+            for day in ["18", "19"] {
+                try Data("[\(row)]".utf8).write(to: workspace.appendingPathComponent(
+                    "jamf-cli-data/ea-results/ea-results_202612\(day)T080000.json"))
+            }
+            func driftRows() -> [String] {
+                ConfigDoctorService.run(profile: profile).rows.map(\.id)
+                    .filter { $0.hasPrefix("accuracy.coverage_drift") }
+            }
+            try save("ea-results", "[\(row)]")
+            XCTAssertEqual(
+                eaRows(), ["custom_ea.Falcon.ea_results", "compliance.baseline.Compliance"])
+            XCTAssertEqual(driftRows(), ["accuracy.coverage_drift.ok"], "the control")
+            try save("ea-results", "[\(row),{\"dev")
+            XCTAssertEqual(eaRows(), ["ea_results.unread"])
+            XCTAssertEqual(driftRows(), [], "no coverage claim beside the unread row")
+        }
+    }
+
+    /// A drop between two whole days stays shown when today's file is cut off, and nothing is
+    /// judged clean from the rows that were salvaged from it.
+    /// An extension attribute named `ok` has a drop row with the same id as the "stable" row.
+    func testACoverageDropBetweenWholeDaysStaysBesideAnUnreadFile() throws {
+        for name in ["Falcon State", "ok"] {
+            let yaml = "custom_eas:\n  - name: Falcon\n    column: \(name)\n    type: text\n"
+            try withWorkspace(yaml) { profile, workspace in
+                let folder = workspace.appendingPathComponent("jamf-cli-data/ea-results")
+                try FileManager.default.createDirectory(
+                    at: folder, withIntermediateDirectories: true)
+                func row(_ mac: String, _ ea: String) -> String {
+                    #"{"device":"\#(mac)","ea_name":"\#(ea)","value":"on"}"#
+                }
+                let days = [
+                    "18": "[\(row("mac-1", name)),\(row("mac-2", name))]",
+                    "19": "[\(row("mac-1", name)),\(row("mac-2", "Other"))]",
+                    "20": "[\(row("mac-1", name)),{\"dev",
+                ]
+                for (day, text) in days {
+                    try Data(text.utf8).write(
+                        to: folder.appendingPathComponent("ea-results_202612\(day)T080000.json"))
+                }
+                let ids = ConfigDoctorService.run(profile: profile).rows.map(\.id)
+                XCTAssertTrue(ids.contains("ea_results.unread"), "the control: \(ids)")
+                XCTAssertTrue(ids.contains("accuracy.coverage_drift.\(name)"), "\(ids)")
+                XCTAssertFalse(ids.contains("accuracy.parse_health.ok"), "\(ids)")
+            }
+        }
+    }
+
+    /// Custom EAs alone are enough for the row; with neither there was nothing to check.
+    func testTheUnreadResultsRowNeedsSomethingThatReadsTheFile() throws {
+        let eas = "custom_eas:\n  - name: Falcon\n    column: Falcon State\n    type: text\n"
+        for (yaml, expected) in [(eas, ["ea_results.unread"]), ("thresholds: {}\n", [])] {
+            try withWorkspace(yaml) { profile, workspace in
+                let folder = workspace.appendingPathComponent("jamf-cli-data/ea-results")
+                try FileManager.default.createDirectory(
+                    at: folder, withIntermediateDirectories: true)
+                try Data(#"[{"device":"mac-1","ea_name":"Falcon State"},{"dev"#.utf8).write(
+                    to: folder.appendingPathComponent("ea-results_20261220T080000.json"))
+                let ids = ConfigDoctorService.run(profile: profile).rows.map(\.id)
+                XCTAssertEqual(ids.filter { $0 == "ea_results.unread" }, expected, yaml)
+            }
+        }
+    }
+
     func testSecurityPolicyRowsReadTheWorkspaceConfig() throws {
         let yaml = """
         security_policy:

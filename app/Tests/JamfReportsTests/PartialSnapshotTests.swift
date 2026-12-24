@@ -140,6 +140,142 @@ final class PartialSnapshotTests: XCTestCase {
             "\(lines.all)")
     }
 
+    func testACutOffRunKeepsTheScoreTheDayAlreadyHas() throws {
+        let summaries = root.appendingPathComponent("summaries", isDirectory: true)
+        let day = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-12-20"))
+        let engine = ReportEngine(config: try config(), dataDir: dataDir)
+        func today() throws -> DailySummary {
+            let file = summaries.appendingPathComponent("summary_2026-12-20.json")
+            return try SummaryJSONParser.decode(Data(contentsOf: file))
+        }
+        try save("security", #"[{"section":"summary","data":"#
+            + #"{"total_devices":3,"filevault_encrypted":3}}]"#)
+        let row = #"{"device":"mac-1","ea_name":"Falcon State","value":"connected"}"#
+        // The morning's run reads the results whole, so its score counts the agent.
+        try save("ea-results", "[\(row)]")
+        XCTAssertEqual(engine.emitSummaryJSON(summariesDir: summaries, day: day), .wrote)
+        let morning = try today()
+        XCTAssertNotNil(morning.securityScore)
+
+        BoundedFile.resetSizeRefusals()
+        try save("ea-results", "[\(row),{\"dev")
+        XCTAssertEqual(
+            engine.emitSummaryJSON(summariesDir: summaries, liveKinds: ["security"], day: day),
+            .wrote)
+        XCTAssertEqual(try today().securityScore, morning.securityScore)
+        XCTAssertEqual(try today().securityScoreBasis, morning.securityScoreBasis)
+    }
+
+    /// Only `ea-results` records that it was cut off, so the day's score is kept by what the
+    /// run could measure, not by what it noted about a file.
+    func testALaterRunThatCannotMeasureAListedFactorKeepsTheDaysScore() throws {
+        let score = try scoreRuns(yaml: """
+            security_policy:
+              score_factors:
+                - factor: filevault
+                  weight: 15
+                - factor: secure_boot
+                  weight: 5
+            """)
+        try save("security", score.security(encrypted: 3))
+        try save("computers", #"[{"id":"1","security":{"secureBootLevel":"MEDIUM_SECURITY"}}]"#)
+        let morning = try score.run()
+        XCTAssertEqual(morning.securityScoreBasis, "filevault=15,secure_boot=5", "the control")
+
+        try save("computers", #"[{"id":"1","security":{"secureBoot"#)
+        BoundedFile.resetSizeRefusals()
+        let lines = Lines()
+        let later = try score.run(liveKinds: ["security"], onLine: { lines.add($0) })
+        XCTAssertEqual(later.securityScore, morning.securityScore)
+        XCTAssertEqual(later.securityScoreBasis, morning.securityScoreBasis)
+        XCTAssertTrue(
+            lines.all.contains { $0.hasPrefix("[warn]") && $0.contains("secure_boot") },
+            "the run log says the earlier score stands: \(lines.all)")
+    }
+
+    /// The day's score stands only when a factor the config still lists went unmeasured.
+    func testALaterScoreIsWrittenWhenNoFactorWasLost() throws {
+        let one = """
+            security_policy:
+              score_factors:
+                - factor: filevault
+                  weight: 15
+            """
+        let two = one + """
+
+                - factor: sip
+                  weight: 10
+            """
+        let narrow = try scoreRuns(yaml: one)
+        let wide = try scoreRuns(yaml: two)
+        try save("security", narrow.security(encrypted: 3))
+        let morning = try narrow.run()
+
+        try save("security", narrow.security(encrypted: 2))
+        let same = Lines()
+        let newer = try narrow.run(liveKinds: ["security"], onLine: { same.add($0) })
+        XCTAssertNotEqual(newer.securityScore, morning.securityScore, "same factors")
+        XCTAssertFalse(same.all.contains { $0.contains("earlier score") }, "\(same.all)")
+
+        let added = try wide.run(liveKinds: ["security"])
+        XCTAssertEqual(added.securityScoreBasis, "filevault=15,sip=10", "a factor added")
+
+        let lines = Lines()
+        let removed = try narrow.run(liveKinds: ["security"], onLine: { lines.add($0) })
+        XCTAssertFalse(lines.all.contains { $0.contains("earlier score") }, "\(lines.all)")
+        XCTAssertEqual(removed.securityScoreBasis, "filevault=15", "a factor removed")
+    }
+
+    /// A weight edited between the day's runs does not hide that a factor went unmeasured.
+    func testAnEditedWeightStillKeepsTheDaysScoreWhenAFactorIsLost() throws {
+        func yaml(_ weight: Int) -> String {
+            "security_policy:\n  score_factors:\n    - factor: filevault\n      weight: 15\n"
+                + "    - factor: secure_boot\n      weight: \(weight)\n"
+        }
+        let before = try scoreRuns(yaml: yaml(5))
+        let after = try scoreRuns(yaml: yaml(7))
+        try save("security", before.security(encrypted: 3))
+        try save("computers", #"[{"id":"1","security":{"secureBootLevel":"MEDIUM_SECURITY"}}]"#)
+        let morning = try before.run()
+
+        try save("computers", #"[{"id":"1","security":{"secureBoot"#)
+        BoundedFile.resetSizeRefusals()
+        let lines = Lines()
+        let later = try after.run(liveKinds: ["security"], onLine: { lines.add($0) })
+        XCTAssertTrue(lines.all.contains { $0.contains("secure_boot") }, "\(lines.all)")
+        XCTAssertEqual(later.securityScore, morning.securityScore)
+        XCTAssertEqual(later.securityScoreBasis, "filevault=15,secure_boot=5")
+    }
+
+    /// Runs of one day's summary under `yaml`, each returning the day as then stored.
+    private func scoreRuns(yaml: String) throws -> ScoreRuns {
+        ScoreRuns(
+            engine: ReportEngine(config: try ConfigLoader.loadFromString(yaml), dataDir: dataDir),
+            summaries: root.appendingPathComponent("summaries", isDirectory: true),
+            day: try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-12-20")))
+    }
+
+    private struct ScoreRuns {
+        let engine: ReportEngine
+        let summaries: URL
+        let day: Date
+
+        func security(encrypted: Int) -> String {
+            #"[{"section":"summary","data":{"total_devices":3,"sip_enabled":3,"#
+                + #""filevault_encrypted":\#(encrypted)}}]"#
+        }
+
+        func run(
+            liveKinds: Set<String>? = nil,
+            onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
+        ) throws -> DailySummary {
+            _ = engine.emitSummaryJSON(
+                summariesDir: summaries, liveKinds: liveKinds, day: day, onLine: onLine)
+            let file = summaries.appendingPathComponent("summary_2026-12-20.json")
+            return try SummaryJSONParser.decode(Data(contentsOf: file))
+        }
+    }
+
     func testTheSecurityScoreMeasuresNothingFromACutOffFile() {
         let sources = SecurityScoreInputs.load(
             dataDir: dataDir,
@@ -240,6 +376,25 @@ final class PartialSnapshotTests: XCTestCase {
         BoundedFile.notePartialRead(kind: "ea-results", rows: 6)
         BoundedFile.resetSizeRefusals()
         XCTAssertEqual(BoundedFile.allPartialReads.map(\.kind), [])
+    }
+
+    /// A screen reads on its own task while a run records: what it could not read whole is
+    /// not the run's.
+    func testAScreenReadDuringARunIsNotInTheRunsItems() async throws {
+        let lines = Lines()
+        let folder = try XCTUnwrap(dataDir)
+        await AttentionLog.recording(profile: "other", usesAppRecord: false) {
+            BoundedFile.resetSizeRefusals()
+            await Task.detached {
+                _ = SecurityScoreInputs.load(
+                    dataDir: folder,
+                    factors: [SecurityScoreFactor(.agent, weight: 1, target: "Falcon")],
+                    computerDates: nil, recording: false)
+            }.value
+            ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: lines.add)
+            XCTAssertNil(AttentionLog.current?.changes[.snapshotReadInPart])
+        }
+        XCTAssertEqual(lines.all, [])
     }
 
     func testTheRunEndRaisesAReadInPartItem() {

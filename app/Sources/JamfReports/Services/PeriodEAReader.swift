@@ -22,8 +22,11 @@ enum PeriodEAReader {
         return PeriodEASnapshot(date: date, valuesByEA: byEA)
     }
 
-    /// Newest `ea-results` snapshot on or before `date`'s day, if one exists.
-    static func load(dataDir: URL, on date: Date) -> PeriodEASnapshot? {
+    /// Newest `ea-results` snapshot on or before `date`'s day, if one exists. `unread` gets the
+    /// date of a file that is there and gives no reading: refused, cut off or not a list.
+    static func load(
+        dataDir: URL, on date: Date, unread: (Date) -> Void = { _ in }
+    ) -> PeriodEASnapshot? {
         let dir = dataDir.appendingPathComponent("ea-results", isDirectory: true)
         let files = FileManager.snapshotFolderEntries(
             in: dir, includingPropertiesForKeys: nil, options: []) ?? []
@@ -42,10 +45,15 @@ enum PeriodEAReader {
         let candidate = dated.filter { $0.0 < nextDay }.sorted { $0.0 < $1.0 }.last
         // A period that ends before the newest file reads an older day: a file too large is
         // logged by name, and is the kind's refusal only when it is the newest.
-        guard let candidate, let data = BoundedFile.readLogged(
-            candidate.1, inside: dataDir, record: candidate.0 == dated.map(\.0).max())
-        else { return nil }
-        return snapshot(from: data, at: candidate.0)
+        guard let candidate else { return nil }
+        guard let data = BoundedFile.readLogged(
+            candidate.1, inside: dataDir, record: candidate.0 == dated.map(\.0).max()),
+              let snapshot = snapshot(from: data, at: candidate.0)
+        else {
+            unread(candidate.0)
+            return nil
+        }
+        return snapshot
     }
 }
 

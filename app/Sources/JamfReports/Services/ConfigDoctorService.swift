@@ -102,12 +102,14 @@ enum ConfigDoctorService {
         // rows that ask jamf-cli or decode the big snapshots, none of which can fail.
         let eaSnapshot = includeProbes ? ExtensionAttributeService.load(profile: profile) : nil
         let eaNames = eaSnapshot?.coverage.map(\.eaName) ?? []
+        let eaUnread = eaSnapshot?.unreadableKinds.contains("ea-results") == true
 
         var rows = evaluate(
             config: config,
             parseError: parseError,
             eaCoverageNames: eaNames,
             eaDefinitionNames: eaSnapshot?.definitions.compactMap(\.name) ?? [],
+            eaResultsUnread: eaUnread,
             parseHint: parseHint
         )
         rows += unknownKeyRows(profile: profile, workspaceRoot: workspaceRoot)
@@ -147,7 +149,12 @@ enum ConfigDoctorService {
                 })
             rows += valueRows(profile: profile, config: config, workspaceRoot: workspaceRoot)
             if includeProbes {
+                // The comparison passes over an unread newest file and answers for older days:
+                // a drop it found there stays, "stable" would speak for today.
                 rows += accuracyRows(config: config, profile: profile)
+                    .filter {
+                        !(eaUnread && $0.id == "accuracy.coverage_drift.ok" && $0.severity == .pass)
+                    }
                 rows += dataFolderSizeRows(
                     dataDir: try? WorkspacePaths.dataDir(for: profile),
                     retentionEnabled: config.retention?.enabled ?? false)
@@ -290,13 +297,16 @@ enum ConfigDoctorService {
         parseError: String?,
         eaCoverageNames: [String],
         eaDefinitionNames: [String] = [],
+        eaResultsUnread: Bool = false,
         parseHint: String? = yamlLocationHint
     ) -> [DoctorRow] {
         if let parseError { return [parseRow(detail: parseError, hint: parseHint)] }
         guard let config else { return [] }
 
-        var rows = customEAResultRows(
-            config, eaCoverageNames: eaCoverageNames, eaDefinitionNames: eaDefinitionNames)
+        var rows = eaResultsUnread
+            ? unreadResultsRows(config)
+            : customEAResultRows(
+                config, eaCoverageNames: eaCoverageNames, eaDefinitionNames: eaDefinitionNames)
         rows += securityAgentStructuralRows(config)
         rows += structuralRows(config)
         rows += baselineRows(config, eaCoverageNames: eaCoverageNames)
@@ -336,6 +346,18 @@ enum ConfigDoctorService {
                 detail: L("'\(shown)' is not an extension attribute defined in Jamf Pro, so this EA has no sheet."),
                 hint: L("Fix the custom_eas column to match the extension attribute's name."))
         }
+    }
+
+    /// The results file is there and was not read, so no custom EA or baseline was checked
+    /// against it: one row, where a line for each would say nothing was collected.
+    private static func unreadResultsRows(_ config: ReportConfig) -> [DoctorRow] {
+        guard !(config.customEas ?? []).isEmpty
+                || !(config.compliance?.resolvedBaselines ?? []).isEmpty
+        else { return [] }
+        return [DoctorRow(
+            id: "ea_results.unread", severity: .warn, title: L("Extension Attributes"),
+            detail: L("The newest extension-attribute results file could not be read, so custom EAs and baselines were not checked. Run Collect again."),
+            hint: nil)]
     }
 
     // MARK: - Structural checks
@@ -905,13 +927,14 @@ extension ConfigDoctorService {
         return items.count
     }
 
-    /// Decode the newest `ea-results` snapshot ONCE. Nil when absent/undecodable.
+    /// Decode the newest `ea-results` snapshot ONCE. Nil when absent, undecodable or cut off.
     private static func loadNewestEARows(dataDir: URL?) -> [EAResultRow]? {
         guard let dataDir else { return nil }
         let dir = dataDir.appendingPathComponent("ea-results", isDirectory: true)
         guard let url = FileManager.newestSnapshotFile(in: dir),
               let data = BoundedFile.readLogged(url, inside: dataDir) else { return nil }
-        return EAResultRow.decodeSnapshot(data).rows
+        let decoded = EAResultRow.decodeSnapshot(data)
+        return EAResultRow.isSalvageReason(decoded.reason) ? nil : decoded.rows
     }
 
     // MARK: Pure evaluator

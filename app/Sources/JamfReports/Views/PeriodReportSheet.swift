@@ -206,6 +206,8 @@ struct PeriodReportSheet: View {
         // The list is then empty and Generate disabled; say why.
         if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) {
             errorText = PeriodReportService.ServiceError.noJamfPro.errorDescription
+        } else if PeriodReportService.attributesUnread(profile: profile) {
+            errorText = L("The newest extension-attribute results file could not be read, so no extension attribute is offered.")
         }
         if selected.isEmpty {
             selected = Set(PeriodReportService.defaultSelection(from: found))

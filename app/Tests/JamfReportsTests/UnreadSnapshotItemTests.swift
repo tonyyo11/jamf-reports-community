@@ -43,25 +43,30 @@ final class UnreadSnapshotItemTests: XCTestCase {
         try Data(text.utf8).write(to: folder.appendingPathComponent("\(kind)_\(stamp).json"))
     }
 
-    private func htmlRun() async throws {
+    /// The kinds the run could not use, read inside it: a recorded run keeps its own.
+    @discardableResult
+    private func htmlRun() async throws -> Set<String> {
         try await AttentionLog.recording(profile: profile) {
             _ = try await ReportEngine.generateHTML(
                 config: ReportConfig(), dataDir: data,
                 outputURL: root.appendingPathComponent("run.html"),
                 workspace: try WorkspaceID(validating: profile), locateJamfCLI: { nil },
                 onLine: { _ in })
+            return Set(BoundedFile.allOtherRefusals.map(\.kind))
         }
     }
 
+    @discardableResult
     private func workbookRun(onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void = { _ in })
-        async throws {
+        async throws -> Set<String> {
         let engine = ReportEngine(
             config: ReportConfig(), dataDir: data,
             workspace: try WorkspaceID(validating: profile))
-        try await AttentionLog.recording(profile: profile) {
+        return try await AttentionLog.recording(profile: profile) {
             _ = try await engine.generate(
                 outputURL: root.appendingPathComponent("run.xlsx"), locateJamfCLI: { nil },
                 onLine: onLine)
+            return Set(BoundedFile.allOtherRefusals.map(\.kind))
         }
     }
 
@@ -220,10 +225,8 @@ final class UnreadSnapshotItemTests: XCTestCase {
                 at: data.appendingPathComponent("\(kind)/\(kind)_20261221T080000.json"),
                 withIntermediateDirectories: true)
         }
-        try await workbookRun()
-        let byWorkbook = Set(BoundedFile.allOtherRefusals.map(\.kind))
-        try await htmlRun()
-        let byHTML = Set(BoundedFile.allOtherRefusals.map(\.kind))
+        let byWorkbook = try await workbookRun()
+        let byHTML = try await htmlRun()
         let all = byWorkbook.union(byHTML)
         XCTAssertTrue(
             all.isSuperset(of: [
@@ -337,10 +340,10 @@ final class UnreadSnapshotItemTests: XCTestCase {
         let kind = MobileFleetService.legacyInventoryKind
         for run in [htmlRun, { try await self.workbookRun() }] {
             try save(kind, "not json")
-            try await run()
+            _ = try await run()
             XCTAssertTrue(message()?.contains(kind) == true, "\(message() ?? "no item")")
             try save(kind, "[]", stamp: "20261221T080000")
-            try await run()
+            _ = try await run()
             XCTAssertNil(message(), "\(message() ?? "")")
             try FileManager.default.removeItem(at: data.appendingPathComponent(kind))
         }
@@ -461,8 +464,7 @@ final class UnreadSnapshotItemTests: XCTestCase {
         try save("update-device-failures", #"[{"foo":1}]"#)
         try save("patch-device-failures", #"{"results":[]}"#)
         try save("audit", #"{"results":[]}"#)
-        try await workbookRun()
-        let named = Set(BoundedFile.allOtherRefusals.map(\.kind))
+        let named = try await workbookRun()
         for kind in ["update-device-failures", "patch-device-failures", "audit"] {
             XCTAssertTrue(named.contains(kind), "\(kind): \(named.sorted())")
         }
@@ -523,7 +525,7 @@ final class UnreadSnapshotItemTests: XCTestCase {
     func testACutMessageLeavesNoHalfNameBehind() async throws {
         let kinds = (10...21).map { "kind-with-a-long-name-\($0)" }
         let written = "Not read, so left out of reports: \(kinds.joined(separator: ", "))"
-        try plantItemWithoutKinds(String(written.prefix(AttentionItem.maxMessageLength)))
+        try plantItem(String(written.prefix(AttentionItem.maxMessageLength)))
         await runReading([kinds[0]])
         XCTAssertEqual(storedKinds(), Array(kinds[1...3]))
         await runReading(kinds)
@@ -563,20 +565,80 @@ final class UnreadSnapshotItemTests: XCTestCase {
         XCTAssertNil(message(), "\(message() ?? "")")
     }
 
-    /// A status file as the build before `kinds` wrote it, with the profile renamed.
-    private func plantItemWithoutKinds(_ message: String) throws {
-        let written = #"{"attention":[{"code":"snapshotNotRead","count":1,"#
-            + #""first_seen":"2026-12-23T16:47:17Z","last_seen":"2026-12-23T16:47:17Z","#
-            + #""message":"\#(message)","profile":"unread"}],"#
-            + #""attention_at":1798044437.5694242,"#
-            + #""label":"com.github.tonyyo11.jamf-reports-community.manual-collect"}"#
+    /// A status file as another Mac, or an earlier build (no `kinds`), may leave it.
+    private func plantItem(
+        _ message: String, code: String = "snapshotNotRead", kinds: [String]? = nil
+    ) throws {
+        var item: [String: Any] = [
+            "code": code, "count": 1, "first_seen": "2026-12-23T16:47:17Z",
+            "last_seen": "2026-12-23T16:47:17Z", "message": message, "profile": profile,
+        ]
+        item["kinds"] = kinds
+        let payload: [String: Any] = [
+            "attention": [item], "attention_at": 1798044437.5694242,
+            "label": "com.github.tonyyo11.jamf-reports-community.manual-collect",
+        ]
         let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
-        try Data(written.utf8).write(to: workspace.appendingPathComponent(
-            "automation/\(WorkspaceStore.appCollectRunLabel)_status.json"))
+        try JSONSerialization.data(withJSONObject: payload).write(
+            to: workspace.appendingPathComponent(
+                "automation/\(WorkspaceStore.appCollectRunLabel)_status.json"))
+    }
+
+    /// The status file can be another Mac's: the words of its custom EA item hide no other kind.
+    func testAStoredCustomEAItemHidesOnlyTheAttributeKinds() async throws {
+        try plantItem(
+            "computers ea-results snapshot unreadable", code: "eaSnapshotUnreadable")
+        await AttentionLog.recording(profile: profile) {
+            for kind in ["computers", "ea-results"] {
+                BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
+            }
+            ReportEngine.reportSizeRefusals(artifact: "tabs") { _ in }
+        }
+        XCTAssertEqual(storedKinds(), ["computers"])
+    }
+
+    func testStoredNamesThatAreNotKindNamesAreNotListedAgain() async throws {
+        let junk = [
+            "see https://example.test", "a/b", "a:b", "", String(repeating: "k", count: 200),
+            "a\nb",
+        ]
+        try plantItem(
+            "Not read, so left out of reports: computers.", kinds: junk + ["computers", "groups"])
+        await runReading(["computers"])
+        XCTAssertEqual(storedKinds(), ["groups"])
+    }
+
+    func testStoredNamesThatAreNotKindNamesGoEvenWhenNothingElseChanges() async throws {
+        try plantItem(
+            "Not read, so left out of reports: computers.",
+            kinds: ["see https://example.test", "groups"])
+        await runReading([])
+        XCTAssertEqual(storedKinds(), ["groups"])
+    }
+
+    /// What the app itself names a refused file with stays listed: a hand-named file's name can
+    /// hold a space, and a long one is cut.
+    func testANameTheAppItselfStoresStaysListed() async throws {
+        let cut = String(repeating: "k", count: 59) + "…"
+        await AttentionLog.recording(profile: profile) {
+            for kind in ["ea results", cut] {
+                BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
+            }
+            ReportEngine.reportSizeRefusals(artifact: "tabs") { _ in }
+        }
+        await runReading([])
+        XCTAssertEqual(storedKinds(), ["ea results", cut])
+    }
+
+    func testStoredNamesAreCapped() async throws {
+        let many = (1...150).map { String(format: "kind-%03d", $0) }
+        try plantItem("Not read, so left out of reports: kind-001.", kinds: many)
+        await runReading([many[0]])
+        XCTAssertEqual(storedKinds()?.count, 99)
     }
 
     func testAnItemWrittenWithoutStoredNamesClearsByItsMessage() async throws {
-        try plantItemWithoutKinds(
+        try plantItem(
             "Not read, so left out of reports: computers, groups. See the run log for why.")
         XCTAssertNil(storedKinds())
         XCTAssertNotNil(message())
