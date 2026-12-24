@@ -561,6 +561,7 @@ struct SettingsView: View {
         if status.keychainLocked {
             return L("Token: login keychain is locked. \(FailureCause.keychainLockedHint)")
         }
+        if status.serverUnreachable { return FailureCause.unreachableLabel }
         guard status.isValid else {
             return L("Token: not authenticated")
         }

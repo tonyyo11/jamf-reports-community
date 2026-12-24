@@ -36,6 +36,22 @@ final class ProductSetupChecksTests: XCTestCase {
         XCTAssertFalse(long.contains(String(repeating: "x", count: 201)), "the text is capped")
     }
 
+    /// A server that did not answer says nothing about the key or password.
+    func testAnUnreachableServerConnectsNothingAndBlamesNoCredential() throws {
+        let envelope = try JSONSerialization.data(withJSONObject: [
+            "error": "general",
+            "message": "jamfprotect: authentication failed: requesting token: Post "
+                + "https://x.example.com/token: dial tcp: lookup x.example.com: no such host",
+        ])
+
+        let verdict = ProductSetupChecks.verdict((1, envelope), product: .protect)
+
+        guard case .failed(let text) = verdict else { return XCTFail("\(verdict)") }
+        XCTAssertTrue(text.contains("could not reach the server"), text)
+        XCTAssertTrue(text.contains("lookup x.example.com: no such host"), text)
+        XCTAssertFalse(text.contains("client ID"), text)
+    }
+
     func testATimeoutNoLaunchOrMissingPermissionStillConnectsWithANote() {
         for attempt: ConnectionCheck.Attempt? in [
             (CLIBridge.exitCodeTimedOut, Data()), nil, (CLIBridge.exitCodeRateLimited, Data()),

@@ -1357,7 +1357,7 @@ try await ReportEngine.schoolGenerateReport(
         switch await probeToken(for: profile, executable: nil, timeout: Self.tokenProbeTimeout) {
         case .status(let status): return status
         case .timedOut, .serverUnreachable:
-            return TokenStatus.make(profile: profile, token: nil, expiresAt: nil)
+            return TokenStatus.unreachable(profile: profile)
         case .keychainLocked: return TokenStatus.keychainLocked(profile: profile)
         }
     }
@@ -2499,7 +2499,7 @@ try await ReportEngine.inventoryCSV(
             }
             keychainLocked = exit != 0 && stderr.sawKeychainLocked
             outage = exit != 0 && stderr.connection.isOutageOrNoAnswer
-            refusedSignIn = exit != 0 && stderr.connection.reportedRefusal
+            refusedSignIn = exit != 0 && stderr.connection.rejectedSignIn
             if exit == Self.exitCodeTimedOut {
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] backup stopped after the "

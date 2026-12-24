@@ -976,28 +976,38 @@ struct GenerateSheet: View {
 
     private var authWarningBanner: some View {
         let keychainLocked = workspace.authStatus?.keychainLocked == true
+        // Nothing is known about the sign-in then, so nothing sends anyone to it.
+        let unreachable = workspace.authStatus?.serverUnreachable == true
         return InlineBanner(
-            icon: "key.slash",
+            icon: unreachable ? "wifi.slash" : "key.slash",
             tone: .warn,
             action: InlineBannerAction(label: L("Re-check")) {
                 Task { await workspace.refreshAuthStatus() }
             }
         ) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(keychainLocked
-                    ? "The login keychain is locked"
-                    : "Auth may be expired for profile '\(profile)'")
-                    .font(Theme.Fonts.label.weight(.medium))
-                    .foregroundStyle(Theme.Text.primary)
-                Text(keychainLocked
-                    ? FailureCause.keychainLockedHint + ", or disable \u{201C}Collect fresh data\u{201D}."
-                    : "Collecting fresh data will fail. Re-authenticate or disable \u{201C}Collect fresh data\u{201D}.")
-                    .font(Theme.Fonts.label)
-                    .foregroundStyle(Theme.Text.secondary)
+                if unreachable {
+                    Text(FailureCause.unreachableLabel)
+                        .font(Theme.Fonts.label.weight(.medium))
+                        .foregroundStyle(Theme.Text.primary)
+                } else {
+                    Text(keychainLocked
+                        ? "The login keychain is locked"
+                        : "Auth may be expired for profile '\(profile)'")
+                        .font(Theme.Fonts.label.weight(.medium))
+                        .foregroundStyle(Theme.Text.primary)
+                    Text(keychainLocked
+                        ? FailureCause.keychainLockedHint + ", or disable \u{201C}Collect fresh data\u{201D}."
+                        : "Collecting fresh data will fail. Re-authenticate or disable \u{201C}Collect fresh data\u{201D}.")
+                        .font(Theme.Fonts.label)
+                        .foregroundStyle(Theme.Text.secondary)
+                }
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(keychainLocked
+        .accessibilityLabel(unreachable
+            ? FailureCause.unreachableLabel
+            : keychainLocked
             ? L("Warning: the login keychain is locked. Unlock it or disable collect fresh data.")
             : L("Warning: auth may be expired for profile '\(profile)'. Re-authenticate or disable collect fresh data."))
     }

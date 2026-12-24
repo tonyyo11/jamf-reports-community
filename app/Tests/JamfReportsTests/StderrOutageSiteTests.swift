@@ -63,7 +63,7 @@ final class StderrOutageSiteTests: XCTestCase {
     }
 
     func testTheSignInProbeReadsARefusalAsRejected() async throws {
-        let bin = try stub(others: "Error: 401 unauthorized")
+        let bin = try stub(others: "Error: authentication failed (HTTP 401)")
 
         let answer = await ReportEngine.authConfirmationProbe(timeout: 30)(profile, bin)
 
@@ -71,7 +71,7 @@ final class StderrOutageSiteTests: XCTestCase {
     }
 
     func testARefusalBesideAnOutageLineIsStillRejected() async throws {
-        let bin = try stub(others: "Error: 401 unauthorized\n" + outage)
+        let bin = try stub(others: "Error: authentication failed (HTTP 401)\n" + outage)
 
         let answer = await ReportEngine.authConfirmationProbe(timeout: 30)(profile, bin)
 
@@ -112,14 +112,14 @@ final class StderrOutageSiteTests: XCTestCase {
 
     func testARefusedHealthAuditStaysARefusal() async throws {
         let bin = try stub(
-            listFor: "token", list: #"{"token":"t"}"#, others: "Error: 401 unauthorized")
+            listFor: "token", list: #"{"token":"t"}"#, others: "Error: authentication failed (HTTP 401)")
         let said = OSAllocatedUnfairLock(initialState: [String]())
 
         let codes = try await auditCodes(bin: bin) { line in said.withLock { $0.append(line.text) } }
 
         XCTAssertEqual(codes, [3, 3])
         // Both commands ran: a 3 from the sign-in check alone would never print this.
-        let refusals = said.withLock { $0.filter { $0.contains("401 unauthorized") } }
+        let refusals = said.withLock { $0.filter { $0.contains("HTTP 401") } }
         XCTAssertEqual(refusals.count, 2, "\(said.withLock { $0 })")
     }
 
@@ -196,7 +196,7 @@ final class StderrOutageSiteTests: XCTestCase {
     func testAnEarlierOutageLineDoesNotExcuseALaterRejection() async throws {
         let bin = try stub(
             listFor: "classic-patch-titles", list: #"[{"id":"1"}]"#, listSays: outage,
-            others: "Error: 401 unauthorized")
+            others: "Error: authentication failed (HTTP 401)")
 
         let store = store()
         let result = try await ReportEngine.collectPatchStatusByTitle(

@@ -266,7 +266,7 @@ struct DevicePageView: View {
     /// line as jamf-cli wrote it. The page has jamf-cli's line only, no exit code, so it reads
     /// the line with `FailureCause`'s text matchers.
     nonisolated static func plainCause(_ message: String) -> String {
-        let signals = ConnectionSignals().reading(message)
+        let signals = ConnectionSignals().reading(message: message)
         if signals.rejectedSignIn {
             return L("Authentication failed — check your jamf-cli profile token.")
         }

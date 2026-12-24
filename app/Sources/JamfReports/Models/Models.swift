@@ -1148,6 +1148,8 @@ struct TokenStatus: Sendable, Codable {
     /// True when jamf-cli could not read the profile's credentials because the login keychain
     /// is locked; `isValid` is false then, but re-authenticating is not the fix.
     let keychainLocked: Bool
+    /// True when the server did not answer, so nothing is known about the credentials.
+    let serverUnreachable: Bool
 
     /// True when the token has a known expiry and that expiry is in the past.
     var isExpired: Bool {
@@ -1156,7 +1158,7 @@ struct TokenStatus: Sendable, Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case profile, expiresAt, isValid, keychainLocked
+        case profile, expiresAt, isValid, keychainLocked, serverUnreachable
     }
 
     init(from decoder: any Decoder) throws {
@@ -1165,13 +1167,24 @@ struct TokenStatus: Sendable, Codable {
         expiresAt = try c.decodeIfPresent(Date.self, forKey: .expiresAt)
         isValid = try c.decode(Bool.self, forKey: .isValid)
         keychainLocked = try c.decodeIfPresent(Bool.self, forKey: .keychainLocked) ?? false
+        serverUnreachable =
+            try c.decodeIfPresent(Bool.self, forKey: .serverUnreachable) ?? false
     }
 
-    private init(profile: String, expiresAt: Date?, isValid: Bool, keychainLocked: Bool = false) {
+    private init(
+        profile: String, expiresAt: Date?, isValid: Bool, keychainLocked: Bool = false,
+        serverUnreachable: Bool = false
+    ) {
         self.profile = profile
         self.expiresAt = expiresAt
         self.isValid = isValid
         self.keychainLocked = keychainLocked
+        self.serverUnreachable = serverUnreachable
+    }
+
+    /// The server did not answer the probe.
+    static func unreachable(profile: String) -> TokenStatus {
+        TokenStatus(profile: profile, expiresAt: nil, isValid: false, serverUnreachable: true)
     }
 
     /// The probe could not read `profile`'s credentials from a locked login keychain.
