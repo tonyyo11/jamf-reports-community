@@ -1097,6 +1097,32 @@ final class ConfigDoctorServiceTests: XCTestCase {
         }
     }
 
+    /// A drop between two whole days stays shown when today's file is cut off, and nothing is
+    /// judged clean from the rows that were salvaged from it.
+    func testACoverageDropBetweenWholeDaysStaysBesideAnUnreadFile() throws {
+        let yaml = "custom_eas:\n  - name: Falcon\n    column: Falcon State\n    type: text\n"
+        try withWorkspace(yaml) { profile, workspace in
+            let folder = workspace.appendingPathComponent("jamf-cli-data/ea-results")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            func row(_ mac: String, _ ea: String) -> String {
+                #"{"device":"\#(mac)","ea_name":"\#(ea)","value":"on"}"#
+            }
+            let days = [
+                "18": "[\(row("mac-1", "Falcon State")),\(row("mac-2", "Falcon State"))]",
+                "19": "[\(row("mac-1", "Falcon State")),\(row("mac-2", "Other"))]",
+                "20": "[\(row("mac-1", "Falcon State")),{\"dev",
+            ]
+            for (day, text) in days {
+                try Data(text.utf8).write(
+                    to: folder.appendingPathComponent("ea-results_202612\(day)T080000.json"))
+            }
+            let ids = ConfigDoctorService.run(profile: profile).rows.map(\.id)
+            XCTAssertTrue(ids.contains("ea_results.unread"), "the control: \(ids)")
+            XCTAssertTrue(ids.contains("accuracy.coverage_drift.Falcon State"), "\(ids)")
+            XCTAssertFalse(ids.contains("accuracy.parse_health.ok"), "\(ids)")
+        }
+    }
+
     /// Custom EAs alone are enough for the row; with neither there was nothing to check.
     func testTheUnreadResultsRowNeedsSomethingThatReadsTheFile() throws {
         let eas = "custom_eas:\n  - name: Falcon\n    column: Falcon State\n    type: text\n"

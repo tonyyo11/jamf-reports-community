@@ -149,9 +149,10 @@ enum ConfigDoctorService {
                 })
             rows += valueRows(profile: profile, config: config, workspaceRoot: workspaceRoot)
             if includeProbes {
-                // The comparison passes over an unread newest file and answers for older days.
+                // The comparison passes over an unread newest file and answers for older days:
+                // a drop it found there stays, "stable" would speak for today.
                 rows += accuracyRows(config: config, profile: profile)
-                    .filter { !(eaUnread && $0.id.hasPrefix("accuracy.coverage_drift")) }
+                    .filter { !(eaUnread && $0.id == "accuracy.coverage_drift.ok") }
                 rows += dataFolderSizeRows(
                     dataDir: try? WorkspacePaths.dataDir(for: profile),
                     retentionEnabled: config.retention?.enabled ?? false)
@@ -924,13 +925,14 @@ extension ConfigDoctorService {
         return items.count
     }
 
-    /// Decode the newest `ea-results` snapshot ONCE. Nil when absent/undecodable.
+    /// Decode the newest `ea-results` snapshot ONCE. Nil when absent, undecodable or cut off.
     private static func loadNewestEARows(dataDir: URL?) -> [EAResultRow]? {
         guard let dataDir else { return nil }
         let dir = dataDir.appendingPathComponent("ea-results", isDirectory: true)
         guard let url = FileManager.newestSnapshotFile(in: dir),
               let data = BoundedFile.readLogged(url, inside: dataDir) else { return nil }
-        return EAResultRow.decodeSnapshot(data).rows
+        let decoded = EAResultRow.decodeSnapshot(data)
+        return EAResultRow.isSalvageReason(decoded.reason) ? nil : decoded.rows
     }
 
     // MARK: Pure evaluator
