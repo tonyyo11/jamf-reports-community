@@ -522,7 +522,9 @@ Config, Customize, Data Sources, Backups and Settings.
   one** on the Environment card. The sheet lists what will be copied, what stays as it is and
   any folders read from outside the workspace, then merges. History from both is kept: a file
   only one side has is copied, an identical one is skipped, and when both have a file with the
-  same name but different contents the target's stays and the source's goes to an archive. The
+  same name but different contents the target's stays and the source's goes to an archive. A
+  damaged run record is not copied: it stays in the moved source folder, and the sheet does
+  not name it. The
   source's profile becomes the target's Platform API profile, and the source folder moves to
   `_merged/<name>-<date>/workspace`, with nothing deleted. If the app quits or a step fails, a
   Resume button on the card continues from where it stopped.
@@ -531,9 +533,11 @@ Config, Customize, Data Sources, Backups and Settings.
   compares two backups: the **Summary** view collapses objects taking the same change into
   one line, and objects that changed the same field to different values into one card with
   a line each, instead of printing every changed object in full. **Raw** is the whole
-  jamf-cli payload, one click away, and **Copy** takes the diff to the clipboard. Summary
-  and Copy redact credential-shaped values (password hashes, recovery keys, pre-shared
-  keys); Raw is deliberately unredacted, for scripting against. A workspace with Jamf
+  jamf-cli payload, one click away, and **Copy** takes the diff to the clipboard. The
+  Summary, and what **Copy** takes from either view, hide the common forms of passwords,
+  keys and tokens. A hidden change still shows which field changed, as `<redacted>`. The
+  **Raw** view on screen is not redacted, and text you select there is copied as it is.
+  Hiding is best effort: read a copy before you share it. A workspace with Jamf
   Protect connected backs Protect up in the same backup folder (under `protect/`); a banner
   above the table says what the latest backup holds for Protect: object counts per
   resource, or that the Protect part is incomplete, failed or skipped, and why. On shared
@@ -544,7 +548,9 @@ Config, Customize, Data Sources, Backups and Settings.
   (`backup.pro_on_synced_storage`). On a Mac where a backup schedule has already backed this
   workspace up, the next three scheduled or command-line backups that write files there still run,
   while Needs attention asks, then Jamf Pro is skipped until you choose. Each Mac counts its own,
-  **Back up now** does not count, and a run stopped hard after it was counted keeps its count.
+  A `jamf-reports backup` you type counts too, **New Backup** does not, and a run stopped hard
+  after it was counted keeps its count. A run that writes no file gets its turn back, unless
+  another backup was counted meanwhile or the count cannot be read or saved; its log then says so.
   Elsewhere, including a workspace backed up here only by the command, Jamf Pro waits for your
   choice from the first run. Setting it to false
   skips Jamf Pro without marking the run Partial. A backup whose Jamf Pro part was skipped is

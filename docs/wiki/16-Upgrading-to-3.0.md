@@ -151,10 +151,11 @@ there. 2.12 exited 0. Choose before you upgrade a Mac that backs up on a schedul
 
 Each workspace has three such runs on each Mac. A run uses one when jamf-cli wrote a file to that
 storage, whether the backup was kept, failed or was stopped. A run that does not start for lack of
-room, or fails without writing a file there, uses none. A run stopped hard after it was counted
+room, or fails without writing a file there, uses none. It does use one if another backup was counted
+meanwhile or the count cannot be read or saved, and the run log says so. A run stopped hard after it was counted
 keeps its count. The log and **Needs attention** say how
 many are left. 2.12 already counted them, so a workspace that used them on a Mac has none left
-there. They count scheduled backups and `jamf-reports backup`, not **Back up now**. The switch on
+there. They count scheduled backups and `jamf-reports backup`, not **New Backup**. The switch on
 the Backups screen writes the choice and confirms it on that Mac. A `true` that you type into
 `config.yaml` waits for that Confirm, and the command line cannot give it.
 
@@ -203,6 +204,7 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Compliance Posture | A security row reads "Not counted" when most Macs did not report the control. |
 | Offline Outreach CSV | The Stale Tier can be "Not counted". |
 | Fleet Drift | Up to three new sections: FileVault changes, patch policy failures and benchmark rules newly failing. |
+| Backup diff | The Summary and both copies hide passwords, keys and tokens in more forms. This is best effort: read a copy before you share it. |
 | Period report | A "Measured differently" column marks figures whose rule changed. "Managed Macs" is now "Macs". An extension attribute's start and end values now come from that day's collect. 2.12 almost always left them empty. It says when an extension attribute results file could not be read whole: the window explains why no attribute is offered, and the **About** sheet names the date of a file whose values are blank. |
 | Fleet workbook and fleet CSV | They say when a workspace's newest daily summary or summaries folder could not be read, and which day its figures are from instead or that it is left out, or that a workspace is Protect only and has none. A run that writes no fleet CSV for a group says why. Compliance chart titles number baselines whose names read alike. |
 | Security Score | A run that writes a workbook with an **Executive Summary** tab now says when the cached SOFA feed cannot give the macOS or XProtect currency figure. A later run on the same day no longer replaces that day's score with one that could not measure a factor it had counted, unless a change to **Leave unmanaged devices out** between them changed which Macs it counts. |
@@ -229,7 +231,7 @@ read", "Jamf Pro backup" and "Changes".
   `collect` and `generate` do.
 - Error messages printed by the command line are redacted, as Run History already was.
 - A `config.yaml` that cannot be read stops the command line, scheduled runs and the app's own
-  Jamf Pro commands. **Back up now** still runs, but holds back the Jamf Pro part and is marked
+  Jamf Pro commands. **New Backup** still runs, but holds back the Jamf Pro part and is marked
   Partial.
 - A relative `branding.logo_path` that leaves the workspace with `..` is no longer read. Use a
   full path.
@@ -432,8 +434,9 @@ it or make sense of it. It is not the same as "not collected yet".
   collected.
 - **Health Audit** warns when a saved audit or group analysis could not be read, instead of
   saying there are no findings or no unused groups.
-- A file that did not read gives no date to a report, a sheet or a page heading, which can then
-  be older than before, or missing, and **Audit** says "Last audit: not read" or "Last analysis:
+- A file that did not read gives no figure and no freshness date to a report, a sheet or a page
+  heading, which can then be older than before, or missing. Its date can still appear to say which
+  file it was, as on the period workbook's **About** sheet. **Audit** says "Last audit: not read" or "Last analysis:
   not read" instead of "Never". A screen's age label for a source, and the stale-data banner on
   **Trends**, can still show when the unread file was collected or written. With only a damaged
   Jamf Protect file, the **Protect** page shows that age label and the "Could not be read"
