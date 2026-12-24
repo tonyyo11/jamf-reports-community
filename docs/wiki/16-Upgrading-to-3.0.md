@@ -395,7 +395,12 @@ it or make sense of it. It is not the same as "not collected yet".
   - **Protect files in a Protect only workspace:** an HTML or PDF report exits 7 if one is refused
     or damaged.
   - Exit 0 alone does not prove that every source was read. Check the **Not included in this
-    report** list in the HTML report's **Audit appendix**. That list does not cover every file.
+    report** list in the HTML report's **Audit appendix**. It also names a daily summary, SOFA feed
+    cache, server health file, enrollment safety net file or ADE token file that could not be read,
+    and a server health, Mac section or patch title file dated too far ahead to trust. These leave
+    a run at exit 0. The list does not cover every file.
+- When the newest daily summary cannot be read, the HTML report does not put an older day's
+  figure in its place.
 - For the exit 7 cases of an HTML or PDF report made on its own, the Generate sheet names each
   missing source, and so does the webhook card of `jamf-reports html` with `notify.detail: full`.
 - With `html.with_workbook` on, the HTML written beside a workbook counts too. When it has to
@@ -404,7 +409,9 @@ it or make sense of it. It is not the same as "not collected yet".
 - **A cut-off extension attribute results file** is not left out whole: the rows before the cut
   are still shown. The HTML report and the workbook's custom extension attribute, **EA Coverage**,
   **mSCP Compliance**, **Charts** and **Compliance Trend** tabs say that the file was cut off. The
-  daily summary and the period report take no figure from it.
+  daily summary and the period report take no figure from it. In the app, the mSCP Compliance
+  cards on **Compliance Posture**, **Extension Attributes**, risk scores and the Overview cards
+  **Top Failing Rules** and **Security Agents** take no figure from it either.
 - Most data files a report could not read, or could read only in part, also raise a **Needs
   attention** item. It goes away when a later report reads that data and finds it readable, or
   finds no file. Data that only one kind of report reads is cleared by that kind of report.
@@ -428,8 +435,14 @@ and any proxy before you change a secret.
 
 **Names that could not be hidden.** The app hides names, such as those of your other
 workspaces, in text that is made to be shared. It now tells you when something that lists such
-names cannot be read:
+names cannot be read, and in some places leaves the text out. More than 200 workspaces counts as
+a list that cannot be read in full.
 
+- In **Needs attention** items and in **Explain this run**, you see "Not shown: something that
+  lists names to hide could not be read." in place of the text. Items in the app's own fixed words
+  still read in full.
+- When a list of a workspace's logins cannot be read, each line of a run's log in Run History
+  reads that sentence after its marker. The run's result does not change.
 - With `notify.detail: full`, the failure card and the "No recent backup" card say "Not sent" in
   place of the error. Read the error in the app on that Mac.
 - `check`, `school-check`, `treat-as-shared` and `diagnostic-bundle` warn that some names may
@@ -460,7 +473,14 @@ recounted.
   that look day-first, the run log warns: those dates are dropped, and others can be read as a
   different day.
 - On network volumes such as SMB and NFS the app cannot swap a file in one step. A file another
-  Mac adds in that moment can be lost.
+  Mac adds in that moment can be lost, and two Macs that write the same file in the same moment
+  can replace one another's copy.
+- If the background item's record of when each schedule last ran is damaged or cannot be read,
+  each **Refresh data only** and **Refresh + Generate** schedule runs once more at the next wake,
+  weekly and monthly ones too. The other schedule types run only if they were due in the last 15
+  minutes. A damaged record is first copied to `tick-state.json.broken-` followed by the date,
+  time and a short id, in the app's support folder, and Run History shows one "Background item"
+  record that day in each workspace.
 - A Jamf Pro login limited to some sites sees a server-wide overview, so the app may keep
   collecting a list that is empty for those sites.
 - Action logs need a full administrator. A login limited to sites is refused.
