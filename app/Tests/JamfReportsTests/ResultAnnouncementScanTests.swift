@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+@testable import JamfReports
 
 /// A result or failure a screen shows away from the reader's focus is spoken (WCAG 4.1.3): the
 /// block that shows it calls `.announces` or passes `announcement:`.
@@ -80,6 +81,8 @@ final class ResultAnnouncementScanTests: XCTestCase {
     func testTheOtherResultLinesAreSaid() throws {
         let expected: [(String, String)] = [
             ("SchedulesView.swift", ".announces(lastRunMessage)"),
+            ("OutreachView.swift", "announcing: recipients.confirmation"),
+            ("ConfigView.swift", "notice.lines).joined(separator:"),
             ("CollectingLine.swift", ".onChange(of: status.changeKey)"),
             ("CollectingLine.swift", "Announcement(status.announcement)"),
             ("DeviceListView.swift", "announcement: index == 0 ? lines.joined"),
@@ -110,6 +113,14 @@ final class ResultAnnouncementScanTests: XCTestCase {
         for (file, needle) in expected {
             XCTAssertTrue(sources[file]?.contains(needle) == true, "\(file): \(needle)")
         }
+    }
+
+    func testSavedButFailedSaysBothInOneAnnouncement() {
+        XCTAssertEqual(
+            ReauthenticateSheet.savedButFailed(["Token rejected", nil]),
+            "SAVED — VALIDATION FAILED, RETRY. Token rejected")
+        XCTAssertEqual(
+            ReauthenticateSheet.savedButFailed([nil, nil]), "SAVED — VALIDATION FAILED, RETRY")
     }
 
     private static func sources() throws -> [(file: String, text: String)] {

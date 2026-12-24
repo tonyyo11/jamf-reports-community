@@ -412,11 +412,22 @@ struct ReauthenticateSheet: View {
 
     // MARK: - Result / validation output
 
+    /// One announcement for credentials saved that did not pass the check: separate ones cut
+    /// each other off, and the failure alone does not say anything was saved.
+    nonisolated static func savedButFailed(_ details: [String?]) -> String {
+        ([L("SAVED — VALIDATION FAILED, RETRY")] + details.compactMap { $0 })
+            .joined(separator: ". ")
+    }
+
     @ViewBuilder
     private var resultSection: some View {
+        // The pill below says the failure with what was saved; the banners then stay quiet.
+        let saidByPill = flow.profileRegistered && !flow.connectionValidated
+
         if let error = flow.lastError {
             InlineBanner(
-                icon: "exclamationmark.triangle.fill", tone: .warn, announcement: error
+                icon: "exclamationmark.triangle.fill", tone: .warn,
+                announcement: saidByPill ? nil : error
             ) {
                 Text(error)
                     .font(.footnote)
@@ -426,7 +437,9 @@ struct ReauthenticateSheet: View {
         }
 
         if let check = flow.connectionCheck {
-            ConnectionCheckBanner(verdict: check, tenantLevel: flow.platformScope == .tenant)
+            ConnectionCheckBanner(
+                verdict: check, tenantLevel: flow.platformScope == .tenant,
+                announced: !saidByPill)
         }
 
         if flow.connectionValidated {
@@ -437,9 +450,11 @@ struct ReauthenticateSheet: View {
             // sheet open so the operator can correct and retry.
             Pill(text: L("SAVED — VALIDATION FAILED, RETRY"), tone: .warn, icon: "exclamationmark")
                 .announces(
-                    flow.isValidatingConnection || flow.lastError != nil
-                        || flow.connectionCheck != nil
-                        ? nil : L("SAVED — VALIDATION FAILED, RETRY"))
+                    flow.isValidatingConnection ? nil : Self.savedButFailed([
+                        flow.lastError,
+                        flow.connectionCheck?.message(
+                            tenantLevel: flow.platformScope == .tenant),
+                    ]))
         }
 
         if !flow.validationOutput.isEmpty {

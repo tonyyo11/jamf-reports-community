@@ -142,11 +142,11 @@ enum SystemActions {
     }
 
     /// Copy a string to the general pasteboard, and say so to VoiceOver.
-    @MainActor static func copyToClipboard(_ text: String) {
+    @MainActor static func copyToClipboard(_ text: String, announcing: String = L("Copied")) {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(text, forType: .string)
-        AccessibilityNotification.Announcement(L("Copied")).post()
+        AccessibilityNotification.Announcement(announcing).post()
     }
 
     /// Resolve `~`, follow symlinks, and confirm the final path lives inside

@@ -8,11 +8,13 @@ struct ConnectionCheckBanner: View {
     var onSetUpSchool: (() -> Void)?
     /// A tenant-level (legacy) integration, whose non-Jamf Pro tenant may not be Jamf School.
     var tenantLevel = false
+    /// False where the screen says the verdict in an announcement of its own.
+    var announced = true
 
     var body: some View {
         InlineBanner(
             icon: Self.icon(for: verdict), tone: Self.tone(for: verdict), action: schoolAction,
-            announcement: verdict.message(tenantLevel: tenantLevel)
+            announcement: announced ? verdict.message(tenantLevel: tenantLevel) : nil
         ) {
             Text(verbatim: verdict.message(tenantLevel: tenantLevel))
                 .font(.footnote)
