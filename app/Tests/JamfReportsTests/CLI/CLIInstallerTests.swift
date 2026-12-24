@@ -432,10 +432,42 @@ final class CLIInstallerTests: XCTestCase {
         guard case .failed = throughAlias else { return XCTFail("\(throughAlias)") }
         XCTAssertNil(try? target(of: dest))
 
+        // And the other way round: the folder every account shares, given by another spelling.
+        let aliasedRule = CLIInstaller.install(
+            ownBundleIdentifier: Self.ourIdentifier, source: source, targetDir: shared,
+            sharedDir: alias)
+        guard case .failed = aliasedRule else { return XCTFail("\(aliasedRule)") }
+        XCTAssertNil(try? target(of: dest))
+
         try plant(dest, pointingAt: source)
         guard case .failed = installShared(shared, source: source)
         else { return XCTFail("a copy outside /Applications was reported as installed") }
         XCTAssertEqual(try target(of: dest), source.path)
+    }
+
+    func testTheFolderRuleIsSaidWhateverElseIsAtTheName() throws {
+        let shared = try binFolder("shared")
+        let dest = shared.appendingPathComponent(CLIInstaller.linkName)
+        let another = URL(fileURLWithPath: "/usr/bin/true")
+        try plant(dest, pointingAt: another)
+
+        let outcome = installShared(shared, source: source)
+        guard case let .failed(reason) = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertTrue(reason.contains("/Applications"), reason)
+        XCTAssertEqual(try target(of: dest), another.path)
+    }
+
+    /// Settings installs with the defaults, so the folder the rule guards has to be the one it
+    /// writes to. Read from the source: a call with the defaults would name the real folder.
+    func testTheDefaultsGuardTheFolderTheyWriteTo() throws {
+        let file = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Services/CLIInstaller.swift")
+        let defaults = "targetDir: URL = defaultTargetDir,\n"
+            + "        sharedDir: URL = defaultTargetDir,"
+        XCTAssertTrue(try String(contentsOf: file, encoding: .utf8).contains(defaults))
+        XCTAssertEqual(CLIInstaller.defaultTargetDir.path, "/usr/local/bin")
     }
 
     func testALinkIntoApplicationsIsNotRepointedToACopyOutsideIt() throws {
