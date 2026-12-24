@@ -49,6 +49,7 @@ struct SettingsView: View {
     // the target dir isn't app-writable and the user must run the command.
     @State private var cliInstallMessage: String? = nil
     @State private var cliInstallCommand: String? = nil
+    @State private var isInstallingCLI = false
     // Debug logging (DebugLoggingService): what a configuration profile sets.
     @State private var managedLogging: ManagedDebugLogging?
     // AI Insights (macOS 27+, opt-in). Loaded/saved via AIConfigLoader/Writer,
@@ -318,6 +319,7 @@ struct SettingsView: View {
                     PNPButton(title: L("Install command-line tool"), icon: "terminal", size: .sm) {
                         installCommandLineTool()
                     }
+                    .disabled(isInstallingCLI)
                     .help("Create a `jamf-reports` symlink in /usr/local/bin, or show the command to run if it isn't writable.")
                     .accessibilityHint("Installs the jamf-reports command-line tool.")
                 }
@@ -340,12 +342,21 @@ struct SettingsView: View {
     }
 
     private func installCommandLineTool() {
-        let outcome = CLIInstaller.install()
-        let report = CLIInstaller.report(outcome, shadow: CLIInstaller.shadowingTool(
-            named: CLIInstaller.linkName, installedIn: CLIInstaller.defaultTargetDir,
-            searchPath: CLIInstaller.terminalSearchPath()))
-        cliInstallMessage = report.message
-        cliInstallCommand = report.command
+        guard !isInstallingCLI else { return }
+        isInstallingCLI = true
+        // An earlier attempt's command is not left to be copied while this one looks.
+        (cliInstallMessage, cliInstallCommand) = (nil, nil)
+        Task {
+            // Folders on disk are read, so not on the main actor.
+            let report = await Task.detached {
+                CLIInstaller.report(CLIInstaller.install(), shadow: CLIInstaller.shadowingTool(
+                    named: CLIInstaller.linkName, installedIn: CLIInstaller.defaultTargetDir,
+                    searchPath: CLIInstaller.terminalSearchPath()))
+            }.value
+            cliInstallMessage = report.message
+            cliInstallCommand = report.command
+            isInstallingCLI = false
+        }
     }
 
     /// This Mac's jamf-cli: version, install source and path. Live mode only.

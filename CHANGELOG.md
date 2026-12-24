@@ -372,7 +372,8 @@ versions in this repository map to git tags.
 - A scheduled Jamf School or Jamf Protect run whose every call is refused at sign-in now names the sign-in as the cause, as a Jamf Pro run does, instead of "usually a network error". A Protect-only run that fails for want of permission or on a locked keychain names that too, and the sign-in message now reads "credentials", since a School key and a Protect login are not an API client.
 ### Fixed
 - **Install command-line tool** in Settings now replaces only a link this app made. A link to anything else is left where it is and named, and the message says when another `jamf-reports` may run instead of the new link.
-- **Install command-line tool** in Settings now needs the app to be in `/Applications`.
+- **Install command-line tool** in Settings now needs the app to be in `/Applications`, and the
+  reasons it gives when it cannot install are now translated.
 - The app no longer closes when it reads a damaged file and saves it again.
 - A damaged run record in a workspace no longer stops the runs after it.
 - Shared logs and diagnostic bundles now hide a long workspace or login name where a message shortens it.
