@@ -432,7 +432,7 @@ final class FailedTabRunTests: AuditRunTestCase {
             let audit = UnreadSource.auditSnapshot.sentence
             XCTAssertEqual(
                 GenerateSheetState.summarize(result).message,
-                "Generated CSV folder, XLSX. \(CLIBridge.reportPartialNote) \(audit)")
+                "Generated CSV folder and XLSX. \(CLIBridge.reportPartialNote) \(audit)")
             XCTAssertEqual(
                 bridge.workbookPartialMessage(sheets: "Report without some sheets"),
                 "Report without some sheets. \(audit)")
