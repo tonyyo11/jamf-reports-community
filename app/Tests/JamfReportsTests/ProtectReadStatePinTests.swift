@@ -140,6 +140,29 @@ final class ProtectReadStatePinTests: XCTestCase {
         XCTAssertTrue(snapshot.isDetected, "computers read")
     }
 
+    /// The page's date is the data's: a damaged file keeps its date for its own kind and gives
+    /// the page none.
+    func testAFileThatWasNotReadDoesNotDateThePage() throws {
+        let dir = try dataDir()
+        let older = try write("protect-computers", in: dir, at: Date().addingTimeInterval(-7200),
+                              text: #"[{"uuid": "U-1"}]"#)
+        let damaged = try write(
+            "protect-alerts", in: dir, at: Date().addingTimeInterval(-3600), text: "{\"truncated")
+        let mixed = ProtectDashboardService.load(dataDir: dir)
+        XCTAssertNotEqual(mixed.snapshotDate, FileManager.snapshotDate(of: damaged))
+        XCTAssertEqual(mixed.snapshotDate, FileManager.snapshotDate(of: older))
+
+        let lone = try dataDir()
+        let only = try write(
+            "protect-computers", in: lone, at: Date().addingTimeInterval(-3600),
+            text: "{\"truncated")
+        let unread = ProtectDashboardService.load(dataDir: lone)
+        XCTAssertNil(unread.snapshotDate)
+        XCTAssertEqual(unread.sourceDates["protect-computers"], FileManager.snapshotDate(of: only))
+        XCTAssertEqual(unread.screenRead.measured?.unreadableKinds, ["protect-computers"],
+                       "the page is drawn and says so, not the never-collected state")
+    }
+
     func testAnObjectOrAScalarWhereAListShouldBeIsUnreadableAndNullIsNoRows() throws {
         for (text, unreadable) in [("{}", true), ("3", true), ("\"x\"", true), ("null", false)] {
             let dir = try dataDir()

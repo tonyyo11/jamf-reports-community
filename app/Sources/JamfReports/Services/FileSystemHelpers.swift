@@ -278,4 +278,17 @@ extension FileManager {
               mtime.timeIntervalSince(now) <= SharedWorkspace.clockSkewTolerance else { return nil }
         return mtime
     }
+
+    /// The date of the data a reader got from `url`; nil when it got none, so a file's name dates
+    /// nothing that was not read. A listing of the files on disk uses `snapshotDate(of:)`.
+    static func dateOfData(in url: URL?, read: Bool) -> Date? {
+        guard read, let url else { return nil }
+        return snapshotDate(of: url)
+    }
+
+    /// Whether the kind folder `dir` holds a snapshot, read or not. A reader that drops what it
+    /// cannot read asks this before saying the kind was never collected.
+    static func holdsSnapshot(in dir: URL) -> Bool {
+        newestJSONFile(in: dir) != nil || isUnreadableSnapshotFolder(dir)
+    }
 }

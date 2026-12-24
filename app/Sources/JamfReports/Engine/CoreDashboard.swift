@@ -883,7 +883,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet(name)
         let row = ws.writeSheetHeader(
             title: t(name),
-            subtitle: snapshotSubtitle(names: names, generated: ISO8601Time.string(now)),
+            // No names: the file was not read, so there is no "Data as of".
+            subtitle: snapshotSubtitle(names: [], generated: ISO8601Time.string(now)),
             ncols: ncols, scope: wholeFleetSheetNote([name]))
         ws.setColumnWidth(0, 0, 30)
         ws.write(Self.scanUnreadableText, row: row, col: 0, format: .cell)
@@ -3763,8 +3764,12 @@ struct CoreDashboard: Sendable {
         // checked — "inventory-summary" is always-run (today) and would suppress the
         // clause permanently if included.
         let ts = ISO8601Time.string(now)
+        // Only a snapshot that gave a figure dates the sheet: a damaged file dates nothing.
+        let read = (metrics.totalDevices == nil ? [] : ["security"])
+            + (metrics.patchFleetCompliancePct == nil ? [] : ["patch-status", "patch_status"])
+            + (metrics.recentCount == nil ? [] : Self.complianceKinds)
         let subtitle = snapshotSubtitle(
-            names: ["security", "patch-status", "patch_status", "device-compliance"],
+            names: read,
             generated: ts,
             prefix: "KPI source: security + patch-status + device-compliance"
         )

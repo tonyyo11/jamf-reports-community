@@ -247,8 +247,8 @@ struct MobileFleetService: Sendable {
     /// preferring rich data when available.
     struct Snapshot: Sendable, Equatable {
         let isDetected: Bool
-        let lightDevices: [MobileDeviceListRow]
-        let richDevices: [MobileDeviceInventoryItem]
+        var lightDevices: [MobileDeviceListRow]
+        var richDevices: [MobileDeviceInventoryItem]
         let profiles: [MobileConfigProfileRow]
         let sourceFile: URL?
         let snapshotDate: Date?
@@ -492,6 +492,11 @@ struct MobileFleetService: Sendable {
         func newest(_ kind: String) -> URL? {
             FileManager.newestJSONFile(in: dir.appendingPathComponent(kind, isDirectory: true))
         }
+        // The pick drops a link that leaves its folder and says nothing; this records one for
+        // the report's "Left out" list, whichever file the rows come from.
+        for kind in [deviceKind, legacyInventoryKind, "classic-ios-profiles"] {
+            _ = ServerHealth.newestIsPlanted(dataDir: dir, kind: kind)
+        }
         let listURL = newest(deviceKind)
         let candidates = [listURL, newest(legacyInventoryKind)].compactMap { $0 }
         let source = inventorySource(among: candidates, inside: dir)
@@ -664,11 +669,11 @@ struct MobileFleetService: Sendable {
             (FileManager.snapshotDate(of: $0) ?? .distantPast)
                 < (FileManager.snapshotDate(of: $1) ?? .distantPast)
         }
-        // Only a file that was read dates the snapshot (`inventoryURL` is set for none other).
-        let readFiles = [listRead ? listURL : nil, inventoryURL, profilesRead ? profilesURL : nil]
-        let snapshotDate = readFiles
-            .compactMap { $0.flatMap(FileManager.snapshotDate(of:)) }
-            .max()
+        // Only a file that was read dates the snapshot.
+        let snapshotDate = [
+            (listURL, listRead), (inventoryURL, inventoryRows != nil),
+            (profilesURL, profilesRead),
+        ].compactMap { FileManager.dateOfData(in: $0.0, read: $0.1) }.max()
 
         // Per-kind freshness for the chip row, from a file that is there — honest even when a
         // kind's own decode failed (see PatchStatusService). A stamp that lies reads as no date.
@@ -691,7 +696,8 @@ struct MobileFleetService: Sendable {
             sourceFile: sourceFile,
             snapshotDate: snapshotDate,
             sourceDates: sourceDates,
-            rowsDate: (listRead ? listURL : inventoryURL).flatMap(FileManager.snapshotDate(of:)),
+            rowsDate: FileManager.dateOfData(
+                in: listRead ? listURL : inventoryURL, read: listRead || inventoryRows != nil),
             inventoryCollected: listRead || inventoryRows != nil
         )
     }
@@ -743,7 +749,11 @@ struct MobileFleetService: Sendable {
         from url: URL?, success: inout Bool
     ) -> [MobileConfigProfileRow] {
         guard let url else { return [] }
-        guard let data = BoundedFile.readSnapshotLogged(url) else { return [] }
+        // A file that is there and cannot be read is named in the report's "Left out" list.
+        guard let data = BoundedFile.readNewestSnapshotLogged(
+            url, kind: ["classic-ios-profiles"],
+            inside: url.deletingLastPathComponent().deletingLastPathComponent())
+        else { return [] }
         if let profiles = try? JSONDecoder().decode(
             [MobileConfigProfileRow].self, from: data.nullAsEmptyList) {
             AttentionLog.noteReadable(["classic-ios-profiles"])

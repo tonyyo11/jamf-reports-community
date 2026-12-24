@@ -126,6 +126,18 @@ final class DeviceInventoryLinkTests: XCTestCase {
         }
     }
 
+    /// With files there and none read there is no date and no "never fetched" banner; with no
+    /// files at all the banner still says so.
+    func testOutreachSaysNeverFetchedOnlyWithNoFiles() throws {
+        XCTAssertEqual(
+            StaleDeviceService.snapshot(profile: profile, demoMode: false).cacheSource,
+            .neverFetchedLive)
+        try write("{", to: "jamf-cli-data/device-compliance/device-compliance_20261222T120000.json")
+        let unread = StaleDeviceService.snapshot(profile: profile, demoMode: false)
+        XCTAssertNil(unread.dataCollectedDate)
+        XCTAssertFalse(unread.cacheSource.shouldDisplayBanner)
+    }
+
     /// The other files the list reads date it only when read, and a patch-failure file that was
     /// not read is not patch failures collected.
     func testAnUnreadSideFileDatesNothing() throws {

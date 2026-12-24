@@ -468,6 +468,11 @@ final class FleetDeviceStore {
         if source.securityCloud { facts.securityCloudRead = SecurityRiskRow.read(dataDir: dataDir) }
         facts.layerStamps = layerStamps(dataDir: dataDir)
         let protect = ProtectDashboardService.load(dataDir: dataDir)
+        // A list that was not read dates nothing.
+        if protect.unreadableKinds.contains("protect-computers") {
+            facts.layerStamps[.protect] = nil
+        }
+        if case .notCollected? = facts.securityCloudRead { facts.layerStamps[.securityCloud] = nil }
         if source.school {
             readSchool(into: &facts, dataDir: dataDir, protect: protect)
         } else {

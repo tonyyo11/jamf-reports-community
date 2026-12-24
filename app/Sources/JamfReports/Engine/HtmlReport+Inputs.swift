@@ -231,6 +231,14 @@ extension HtmlReport {
             return nil
         }
 
+        /// Whether the `protect-computers` file was read.
+        var fileRead: Bool {
+            switch self {
+            case .noComputers, .health: true
+            case .notConfigured, .notCollected, .unreadable: false
+            }
+        }
+
         /// What a Protect-only report could not check, one sentence each: with no Jamf Pro
         /// figure beside them, silence would read as all clear. No computers is an answer.
         var notCheckedSentences: [String] {
@@ -321,14 +329,14 @@ extension HtmlReport {
         .map(\.0)
     }
 
-    /// The newest file of `kind`, added to `sources` for the appendix and the header's dates.
-    @discardableResult
+    /// A file that was read, added to `sources` for the appendix and the header's dates: an
+    /// unread file's name dates no data.
     private func recordSource(
-        _ label: String, _ kind: String, into sources: inout [DataSource]
-    ) -> URL? {
-        guard let url = newestSnapshotURL(kind: kind) else { return nil }
-        sources.append(.init(label: label, kind: kind, date: FileManager.snapshotDate(of: url)))
-        return url
+        _ label: String, _ kind: String, _ url: URL?, read: Bool, into sources: inout [DataSource]
+    ) {
+        guard read else { return }
+        sources.append(.init(
+            label: label, kind: kind, date: FileManager.dateOfData(in: url, read: read)))
     }
 
     /// Loads what the sections in `sections` and the figures at the top need.
@@ -342,8 +350,8 @@ extension HtmlReport {
         // The file each `rows` call picked, by kinds, so a reader of the same rows asks which.
         var pickedFiles: [[String]: URL] = [:]
 
-        func track(_ label: String, _ kind: String) -> URL? {
-            recordSource(label, kind, into: &sources)
+        func track(_ label: String, _ kind: String, _ url: URL?, read: Bool) {
+            recordSource(label, kind, url, read: read, into: &sources)
         }
         /// The newest snapshot of `kinds`, whichever spelling it is saved under, as rows; an empty
         /// or unreadable newest file is no rows, not a reason to read an older one.
@@ -636,18 +644,26 @@ extension HtmlReport {
             dataDir: dataDir, warningDays: warningDays, now: now, optIn: optIn,
             maxAgeHours: ReportConfig.cacheAgeHours(config))
         if !(config.securityAgents ?? []).isEmpty,
-           let url = track("Extension attribute results", "ea-results"),
+           let url = newestSnapshotURL(kind: "ea-results"),
            let data = BoundedFile.readNewestSnapshotLogged(
                url, kind: ["ea-results"], inside: dataDir) {
             inputs.eaRows = EAResultRow.decodeNewest(data).rows
+            track("Extension attribute results", "ea-results", url, read: inputs.eaRows != nil)
         }
         inputs.siteScope = SiteScope.persisted(dataDir: dataDir)
         // The section and the attention sentences are its only readers.
         if sections.contains(.deploymentHealth) || sections.contains(.needsAttention) {
-            _ = track("App Installers deployments", DeploymentHealth.Source.appInstallers.kind)
-            _ = track("Patch policies", DeploymentHealth.Source.patchPolicy.kind)
             inputs.deployments = DeploymentHealth.load(
                 dataDir: dataDir, now: now, maxAgeHours: ReportConfig.cacheAgeHours(config))
+            for (label, source): (String, DeploymentHealth.Source) in [
+                ("App Installers deployments", .appInstallers), ("Patch policies", .patchPolicy),
+            ] {
+                var read = false
+                if case .rows? = inputs.deployments[source] { read = true }
+                // The loader reads the kind's folder only, so a flat file dates nothing here.
+                let folder = dataDir.appendingPathComponent(source.kind, isDirectory: true)
+                track(label, source.kind, FileManager.newestJSONFile(in: folder), read: read)
+            }
             inputs.deploymentLevels = config.thresholds?.resolvedDeploymentLevels ?? .defaults
         }
         inputs.summaries = loadDailySummaries()
@@ -816,12 +832,13 @@ extension HtmlReport {
                 inputs.protectAlertsGap = .unreadable
             }
         }
-        // The appendix's rows and the header's dates come from the files this report reads.
+        // The appendix's rows and the header's dates come from the files this report read.
         for (label, kind, read) in [
-            ("Protect agents", "protect-computers", agents),
-            ("Protect alerts", "protect-alerts", alerts),
-        ] where read {
-            recordSource(label, kind, into: &inputs.sources)
+            ("Protect agents", "protect-computers", inputs.protectAgents.fileRead),
+            ("Protect alerts", "protect-alerts", alerts && inputs.protectAlertsGap == nil),
+        ] {
+            recordSource(
+                label, kind, newestSnapshotURL(kind: kind), read: read, into: &inputs.sources)
         }
         inputs.staleSources = staleSources(in: inputs.sources)
         return inputs

@@ -191,9 +191,8 @@ struct DDMBlueprintService: Sendable {
         let declarations = rows(declarationsURL, kind: "ddm-status", decodeDeclarations(at:))
         // The filename stamp, not the mtime: a sync provider re-stamps mtimes when
         // it downloads, which made an old snapshot read as fresh.
-        let dates = [blueprintsURL, declarationsURL]
-            .compactMap { $0 }
-            .compactMap(FileManager.snapshotDate(of:))
+        let dates = [(blueprintsURL, "blueprint-status"), (declarationsURL, "ddm-status")]
+            .compactMap { FileManager.dateOfData(in: $0.0, read: !unread.contains($0.1)) }
         return Snapshot(
             blueprints: blueprints,
             declarations: declarations,

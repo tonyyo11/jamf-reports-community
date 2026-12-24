@@ -1171,6 +1171,23 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertGreaterThan(store.revision, second.0)
     }
 
+    /// The Protect and Security Cloud headers are dated by these.
+    func testAnUnreadLayerListDatesNothing() async throws {
+        let profile = "fleetlayerunread"
+        let write = try layerWorkspace(
+            profile, config: "jamf_cli:\n  max_cache_age_hours: 500\n")
+        try writeProtect(write, stamp: protectNinetySixHoursLater)
+        let store = FleetDeviceStore()
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts)
+        XCTAssertEqual(Set(store.layerDates.keys), [.protect, .securityCloud])
+        try write("{", "protect-computers", protectTwoHundredSixteenHoursLater)
+        try write("{", ReportEngine.securityRiskKind, protectTwoHundredSixteenHoursLater)
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts)
+        XCTAssertEqual(store.layerDates, [:])
+    }
+
     func testClearEmptiesTheNewMembers() async throws {
         let profile = "fleetlayerclear"
         let write = try layerWorkspace(profile, config: "jamf_cli:\n  max_cache_age_hours: 48\n")

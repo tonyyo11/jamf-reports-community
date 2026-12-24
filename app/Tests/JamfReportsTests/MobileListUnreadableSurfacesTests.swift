@@ -78,6 +78,77 @@ final class MobileListUnreadableSurfacesTests: XCTestCase {
         XCTAssertEqual(block.omission, "the mobile device list could not be read")
     }
 
+    // MARK: The report's "Left out of this report" list
+
+    /// A template with the mobile section and no catalog counts, which would name the profiles
+    /// file on their own.
+    private func wholeReport() async throws -> String {
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.html")
+        try await ReportEngine.generateHTML(
+            config: ReportConfig(), dataDir: dataDir, outputURL: out,
+            workspace: try WorkspaceID(validating: profile), template: ComplianceTemplate(),
+            locateJamfCLI: { nil }, onLine: { _ in })
+        return try String(contentsOf: out, encoding: .utf8)
+    }
+
+    /// A newest mobile file the report could not read is named in its list of what it left out,
+    /// whether it is a link, a file that may not be opened or one that is no list of rows.
+    func testAMobileFileTheReportCouldNotReadIsNamedAsLeftOut() async throws {
+        let named = [MobileFleetService.deviceKind, "classic-ios-profiles"]
+        for unread in ["link", "denied", "damaged"] {
+            // The older inventory snapshot is rows only, read by another path: only a link is
+            // asked of it here.
+            let kinds = unread == "link"
+                ? named + [MobileFleetService.legacyInventoryKind] : named
+            try? FileManager.default.removeItem(at: dataDir)
+            for kind in kinds {
+                try install(kind, "[]")
+                let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+                let newest = folder.appendingPathComponent("\(kind)_20261102T060000.json")
+                if unread == "link" {
+                    try FileManager.default.createSymbolicLink(
+                        at: newest, withDestinationURL: folder.appendingPathComponent(
+                            "\(kind)_20261101T060000.json"))
+                } else {
+                    try install(kind, unread == "damaged" ? "{" : "[]", stamp: "20261102T060000")
+                }
+                if unread == "denied" {
+                    try FileManager.default.setAttributes(
+                        [.posixPermissions: 0o000], ofItemAtPath: newest.path)
+                }
+            }
+            let report = try await wholeReport()
+            for kind in kinds {
+                XCTAssertTrue(report.contains("\(kind) data — "), "\(unread): \(kind)")
+            }
+        }
+    }
+
+    /// The pick drops a link that leaves its folder, so the report has to ask for one by name,
+    /// whichever file the device rows come from.
+    func testANewestLinkOutOfItsFolderIsNamedAsLeftOut() async throws {
+        let list = MobileFleetService.deviceKind
+        let legacy = MobileFleetService.legacyInventoryKind
+        let rows = #"[{"general": {"udid": "u1", "displayName": "Pad", "managed": true}}]"#
+        for (planted, supplier) in [([list, "classic-ios-profiles"], legacy), ([legacy], list)] {
+            try? FileManager.default.removeItem(at: dataDir)
+            BoundedFile.resetSizeRefusals()
+            try install(supplier, rows, stamp: "20261103T060000")
+            for kind in planted {
+                try install(kind, "[]")
+                let outside = dataDir.appendingPathComponent("outside-\(kind).json")
+                try Data("[]".utf8).write(to: outside)
+                try FileManager.default.createSymbolicLink(
+                    at: dataDir.appendingPathComponent("\(kind)/\(kind)_20261102T060000.json"),
+                    withDestinationURL: outside)
+            }
+            let report = try await wholeReport()
+            for kind in planted {
+                XCTAssertTrue(report.contains("\(kind) data — "), "rows from \(supplier): \(kind)")
+            }
+        }
+    }
+
     // MARK: Workbook
 
     private func dashboard(_ lines: LineBox = LineBox()) -> CoreDashboard {

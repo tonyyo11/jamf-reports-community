@@ -239,9 +239,8 @@ struct ComplianceBenchmarksService: Sendable {
         let devices = rows(devicesURL, kind: "compliance-devices", decodeDevices(at:))
         // The filename stamp, not the mtime: a sync provider re-stamps mtimes when
         // it downloads, which made an old snapshot read as fresh.
-        let dates = [rulesURL, devicesURL]
-            .compactMap { $0 }
-            .compactMap(FileManager.snapshotDate(of:))
+        let dates = [(rulesURL, "compliance-rules"), (devicesURL, "compliance-devices")]
+            .compactMap { FileManager.dateOfData(in: $0.0, read: !unread.contains($0.1)) }
         return Snapshot(
             rules: rules,
             devices: devices,

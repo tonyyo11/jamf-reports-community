@@ -8,7 +8,8 @@ enum SnapshotReadScanBaselines {
         "Engine/DeviceScanPasses.swift": 5,
         "Engine/EASheets.swift": 1,
         "Engine/HtmlReport+FleetScope.swift": 3,
-        "Engine/HtmlReport+Inputs.swift": 11,
+        // A source is dated by the file its loader read; those picks read nothing.
+        "Engine/HtmlReport+Inputs.swift": 13,
         "Engine/HtmlReport+Sections.swift": 1,
         "Engine/HtmlReport.swift": 4,
         "Engine/JamfCLIDecoder.swift": 5,
@@ -44,7 +45,8 @@ enum SnapshotReadScanBaselines {
         "Services/DuplicateSerialService.swift": 2,
         "Services/EAParseHealthService.swift": 1,
         "Services/ExtensionAttributeService.swift": 5,
-        "Services/FileSystemHelpers.swift": 4,
+        // holdsSnapshot picks to say a file is there; reads nothing.
+        "Services/FileSystemHelpers.swift": 5,
         "Services/FleetDeviceStore.swift": 2,
         "Services/GroupInventoryService.swift": 6,
         "Services/MDMCommandHealthService.swift": 2,
