@@ -171,6 +171,15 @@ final class AttentionLogTests: XCTestCase {
         XCTAssertTrue(AttentionLog.openItems(profile: profile).isEmpty)
     }
 
+    /// The items worked out at each refresh are never logged, so one in a status file is not shown.
+    func testAStatusFileHoldsNoItemThatIsWorkedOut() throws {
+        try run(into: "a", now: at(0)) {
+            for code in AttentionDismissals.workedOut { AttentionLog.raise(code, "planted") }
+            AttentionLog.raise(.schoolZeroDevices, "0 devices")
+        }
+        XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.code), [.schoolZeroDevices])
+    }
+
     func testAPeerWithAClockAheadCannotHideThisMacsLaterCommits() throws {
         // A peer stamped its set an hour ahead of this Mac's clock.
         let peer = #"{"code":"schoolZeroDevices","message":"0","count":1,"profile":"attn","#

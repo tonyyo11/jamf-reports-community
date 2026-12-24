@@ -867,11 +867,12 @@ extension WorkspaceStore {
         // shown whichever workspace is open, named, since nothing else would point at it.
         let listed = profiles
         let others = listed.map(\.name).filter { $0 != profile }
-        let attention = await Task.detached(priority: .utility) {
+        let (attention, there) = await Task.detached(priority: .utility) {
             // Read from the backups kept, at each refresh: no run raises this item.
             let stale = BackupFreshness.items(open: profile, profiles: listed)
             let cannotRun = EnvironmentAttention.items(profiles: [profile] + others)
-            return AttentionLog.openItems(profile: profile) + stale + cannotRun
+            let there = ([profile] + others).filter(EnvironmentAttention.folderIsThere)
+            let open = AttentionLog.openItems(profile: profile) + stale + cannotRun
                 + others.flatMap { other in
                 AttentionLog.openItems(profile: other)
                     .filter { $0.code == .jamfCLIProfileMissing }
@@ -881,6 +882,7 @@ extension WorkspaceStore {
                         return named
                     }
             }
+            return (open, there)
         }.value
         let jamfCLIVersion = self.jamfCLIVersion
         let resolveAuth = resolveAuthMethod
@@ -896,7 +898,10 @@ extension WorkspaceStore {
         AutomationHealthModel.shared.sharedConfigUnreadable = sharedConfig.unreadable
         AutomationHealthModel.shared.firstSightReviewKeys = sharedConfig.review
         AutomationHealthModel.shared.automationFolderRefused = folderRefused
-        AttentionDismissals.forgetCleared(attention, profiles: [profile] + others)
+        // With no list of logins, what an all-workspaces schedule covers is not known.
+        if !listed.isEmpty {
+            AttentionDismissals.forgetCleared(attention, profiles: there)
+        }
         AutomationHealthModel.shared.attentionItems = AttentionItem.ordered(
             attention.filter { !AttentionDismissals.isDismissed($0) })
     }

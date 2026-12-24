@@ -339,6 +339,9 @@ private func scheduledRunSingleBody(
         earlyConfig = nil
         configError = error
     }
+    if ownsFolder, configError == nil {
+        EnvironmentAttention.noteRun(profile: profile, config: earlyConfig)
+    }
     // A config the full decode rejects still carries the webhook the failure card goes to.
     let routingNotify = configError == nil ? nil : NotifyConfigLoader.scoped(at: configURL)
     // A School login nobody has collected has no config.yaml to say so. jamf-cli-only never

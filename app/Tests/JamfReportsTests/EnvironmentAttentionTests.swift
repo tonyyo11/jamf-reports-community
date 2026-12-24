@@ -99,6 +99,17 @@ final class EnvironmentAttentionTests: XCTestCase {
         AttentionDismissals.dismiss(items(["ws"], [schedule()]), in: defaults)
         XCTAssertFalse(try hidden("profiles:\n  protect: third\n"), "the same refusal")
 
+        // Each name counts, those that do not decide the refusal too.
+        let base = "profiles:\n  jamf_pro: other\n"
+        let keys = try ["", "  platform: x\n", "  protect: x\n", "  security_cloud: x\n"].map {
+            try workspace("ws", base + $0)
+            return try XCTUnwrap(items(["ws"], [schedule()]).first?.dismissKey)
+        } + ["jamf_school: other", "jamf_school: another"].map {
+            try workspace("ws", "profiles:\n  \($0)\n")
+            return try XCTUnwrap(items(["ws"], [schedule()]).first?.dismissKey)
+        }
+        XCTAssertEqual(Set(keys).count, keys.count)
+
         try workspace("ws", empty)
         AttentionDismissals.dismiss(items(["ws"], [schedule()]), in: defaults)
         try workspace("ws", "profiles:\n  jamf_pro: ws\n")
@@ -106,6 +117,34 @@ final class EnvironmentAttentionTests: XCTestCase {
         XCTAssertTrue(try hidden(empty), "nobody looked at this one")
         AttentionDismissals.forgetCleared([], profiles: ["ws"], in: defaults)
         XCTAssertFalse(try hidden(empty), "put right, and then the same again")
+    }
+
+    /// The app may be closed while the block is right: a run that finds it right ends the
+    /// dismissal, and one that is refused keeps it.
+    func testAScheduledRunEndsTheDismissalOfWhatWasPutRight() async throws {
+        let empty = "profiles: {}\n"
+        addTeardownBlock { AppSupport.defaults.removeObject(forKey: AttentionDismissals.key) }
+        func hiddenAfterARun(of block: String) async throws -> Bool {
+            try workspace("ws", empty)
+            AttentionDismissals.dismiss(items(["ws"], [schedule()]))
+            try workspace("ws", block)
+            _ = await runSchedule(schedule(for: "ws", mode: .snapshotOnly), verbose: false)
+            try workspace("ws", empty)
+            return AttentionDismissals.isDismissed(
+                try XCTUnwrap(items(["ws"], [schedule()]).first))
+        }
+        let refused = try await hiddenAfterARun(of: empty)
+        let unread = try await hiddenAfterARun(of: "profiles: [\n")
+        let right = try await hiddenAfterARun(of: "profiles:\n  jamf_pro: ws\n")
+        XCTAssertEqual([refused, unread, right], [true, true, false])
+
+        AttentionDismissals.dismiss(items(["ws"], [schedule()]))
+        let folder = root.appendingPathComponent("ws"), away = root.appendingPathComponent("away")
+        try FileManager.default.moveItem(at: folder, to: away)
+        EnvironmentAttention.noteRun(profile: "ws", config: nil)
+        try FileManager.default.moveItem(at: away, to: folder)
+        XCTAssertTrue(AttentionDismissals.isDismissed(
+            try XCTUnwrap(items(["ws"], [schedule()]).first)), "a share that was away")
     }
 
     /// The list the app shows has to hold the workspace, or the item is never asked for and nobody

@@ -149,9 +149,11 @@ final class StaleHealthReadTests: XCTestCase {
             AutomationHealthModel.shared.clearWorkspaceState()
             AppSupport.defaults.removeObject(forKey: AttentionDismissals.key)
         }
+        AppSupport.defaults.removeObject(forKey: AttentionDismissals.key)
         try scheduleABackupThatKeepsNothing(for: "alpha")
         let store = makeStore()
         store.profile = "alpha"
+        let logins = [JamfCLIProfile(name: "alpha", url: "", schedules: 0, status: .idle)]
         func listed(_ block: String) async throws -> Bool {
             try block.write(
                 to: try XCTUnwrap(ProfileService.workspaceURL(for: "alpha"))
@@ -162,6 +164,16 @@ final class StaleHealthReadTests: XCTestCase {
         }
         let first = try await listed("profiles: {}\n")
         store.dismissAttention()
+        store.profiles = []
+        _ = try await listed("profiles:\n  jamf_pro: alpha\n")
+        store.profiles = logins
+        // No login was listed at the refresh between, so nothing was known to be put right. Nor
+        // is it while the folder is away.
+        let folder = try XCTUnwrap(ProfileService.workspaceURL(for: "alpha"))
+        let away = folder.deletingLastPathComponent().appendingPathComponent("away")
+        try FileManager.default.moveItem(at: folder, to: away)
+        await store.refreshDataFreshness()
+        try FileManager.default.moveItem(at: away, to: folder)
         let dismissed = try await listed("profiles: {}\n")
         let right = try await listed("profiles:\n  jamf_pro: alpha\n")
         let again = try await listed("profiles: {}\n")

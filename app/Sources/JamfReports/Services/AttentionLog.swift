@@ -236,7 +236,9 @@ final class AttentionLog: Sendable {
         guard let stored = try? decoder.decode(Stored.self, from: data),
               let at = stored.attentionAt, at <= maxAttentionAt, let items = stored.attention
         else { return nil }
-        return (at, items.compactMap { $0.item?.clampingCount() })
+        // One worked out at each refresh is never written here, whatever a file says.
+        return (at, items.compactMap { $0.item?.clampingCount() }
+            .filter { !AttentionDismissals.workedOut.contains($0.code) })
     }
 
     // MARK: - Writing

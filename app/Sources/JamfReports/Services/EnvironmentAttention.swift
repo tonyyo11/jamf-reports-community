@@ -11,6 +11,22 @@ enum EnvironmentAttention {
         profiles.compactMap { item(profile: $0, now: now, schedules: schedules) }
     }
 
+    /// With its share away a workspace has no config.yaml and no backups, which is not put right.
+    static func folderIsThere(_ profile: String) -> Bool {
+        ProfileService.workspaceURL(for: profile)
+            .map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+    }
+
+    /// A run's part of a dismissal's end, since the app may not be open while the block is right:
+    /// `config`, as the run loaded it, names what can run.
+    static func noteRun(profile: String, config: ReportConfig?) {
+        guard folderIsThere(profile) else { return }
+        let environment = EnvironmentProfiles.resolve(
+            config: config, workspace: profile, pinned: false)
+        guard environment.refusalReason(workspace: profile) == nil else { return }
+        AttentionDismissals.forget(.environmentCannotRun, profile: profile)
+    }
+
     private static func item(
         profile: String, now: Date, schedules: [Schedule]?
     ) -> AttentionItem? {

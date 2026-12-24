@@ -161,18 +161,29 @@ enum AttentionDismissals {
         defaults.set(stored, forKey: key)
     }
 
-    /// Forgets the dismissal of every item with a `dismissKey` that `open`, all there are for
-    /// `profiles`, no longer holds: when it comes back, it is a new one.
+    /// The items worked out at each refresh, which no run logs and no status file holds.
+    static let workedOut: [AttentionCode] = [.environmentCannotRun, .backupTimeUnread, .backupStale]
+
+    /// Forgets the dismissal of every such item that `open`, all there are for `profiles`, no
+    /// longer holds: when it comes back, it is a new one.
     static func forgetCleared(
         _ open: [AttentionItem], profiles: [String], in defaults: UserDefaults = AppSupport.defaults
     ) {
         guard var stored = defaults.dictionary(forKey: key) else { return }
         let still = Set(open.map(id))
         let cleared = profiles.flatMap { profile in
-            [AttentionCode.environmentCannotRun, .backupTimeUnread].map { id(profile, $0) }
+            workedOut.map { id(profile, $0) }
         }.filter { stored[$0] != nil && !still.contains($0) }
         guard !cleared.isEmpty else { return }
         for id in cleared { stored[id] = nil }
+        defaults.set(stored, forKey: key)
+    }
+
+    static func forget(
+        _ code: AttentionCode, profile: String, in defaults: UserDefaults = AppSupport.defaults
+    ) {
+        guard var stored = defaults.dictionary(forKey: key),
+              stored.removeValue(forKey: id(profile, code)) != nil else { return }
         defaults.set(stored, forKey: key)
     }
 
