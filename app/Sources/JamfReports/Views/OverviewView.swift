@@ -183,6 +183,7 @@ struct OverviewView: View {
                 // nothing is collected yet: its "Collect now" already runs every tier, so a
                 // second prompt would be a redundant warn surface.
                 if !workspace.demoMode, !workspace.staleHeavyTiers.isEmpty,
+                   AutomationHealthModel.shared.dataFolderRefusal == nil,
                    trendStore.cacheSource != .neverFetchedLive {
                     heavyTierStalePrompt
                 }
@@ -258,6 +259,10 @@ struct OverviewView: View {
             !ReportLibrary().list(profile: profile).isEmpty
         }.value
 
+        let refusal = await Task.detached(priority: .utility) {
+            CollectingSignals.refusal(for: profile)
+        }.value
+
         // A read for a profile the sidebar has left must not become this one's checklist.
         guard !Task.isCancelled, profile == workspace.profile, !workspace.demoMode else { return }
         checklist = .build(
@@ -266,7 +271,8 @@ struct OverviewView: View {
             customized: customized,
             scheduled: scheduled,
             scheduleUnknown: scheduleUnknown,
-            reported: reported
+            reported: reported,
+            folderNotUsed: refusal.map { SourcesView.dataFolderNotUsedText($0) }
         )
     }
 
@@ -278,6 +284,9 @@ struct OverviewView: View {
         case .report:
             guard !isRunning else { return }
             Task { await runGenerate() }
+        case .collect where step.blockedByFolder:
+            AutomationHealthModel.shared.openConfigDoctorRequested = true
+            navigate(to: .audit)
         case .collect:
             runFirstCollect()
         default:

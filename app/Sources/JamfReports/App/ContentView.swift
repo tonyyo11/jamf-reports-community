@@ -136,9 +136,7 @@ struct ContentView: View {
                                 AutomationHealthModel.shared.scheduleStoreUnreadable,
                             otherCopy: workspace.otherCopyState,
                             onOpenAutomation: { land(.schedules) },
-                            onCollectNow: {
-                                Task { await workspace.collectFailingNow() }
-                            },
+                            onCollectNow: collectNowAction,
                             onOpenConfigDoctor: { openConfigDoctor(of: $0) },
                             attentionItems: AutomationHealthModel.shared.attentionItems,
                             onOpenBackups: { openBackups(of: $0) },
@@ -360,6 +358,12 @@ struct ContentView: View {
         configDoctorHold.ask(for: workspace.profile)
         AutomationHealthModel.shared.openConfigDoctorRequested = true
         land(.audit)
+    }
+
+    /// The health strip's Collect now. A refused data folder refuses that collect too.
+    private var collectNowAction: (() -> Void)? {
+        guard AutomationHealthModel.shared.dataFolderRefusal == nil else { return nil }
+        return { Task { await workspace.collectFailingNow() } }
     }
 
     private func land(_ target: Tab) {

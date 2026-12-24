@@ -677,6 +677,11 @@ extension WorkspaceStore {
         expectedKinds: [String],
         now: Date = Date()
     ) -> [CollectionTier] {
+        // A refused data folder is not missing data: the refresh this prompts would refuse the
+        // same folder, and the collecting line names it.
+        guard WorkspacePaths.dataDirOrLog(for: profile, category: .collect) != nil else {
+            return []
+        }
         let exists = workspaceExists(profile: profile)
         return [CollectionTier.inventory, .scan].filter { tier in
             let stale = staleKinds(profile: profile, tier: tier, expectedKinds: expectedKinds,

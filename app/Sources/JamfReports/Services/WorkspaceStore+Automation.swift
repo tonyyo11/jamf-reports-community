@@ -333,6 +333,9 @@ final class AutomationHealthModel {
     /// The active profile's `automation` folder is a link, so its state lives on this Mac.
     var automationFolderRefused = false
 
+    /// Why the active profile's `jamf_cli.data_dir` is not used: no screen offers a collect.
+    var dataFolderRefusal: WorkspacePaths.DataDirRefusal?
+
     /// Why schedules.json cannot be read, in the app's language; nil when it reads. The file is
     /// per Mac, not per workspace, so a switch keeps it until the next pass reads again.
     var scheduleStoreUnreadable: String?
@@ -367,6 +370,7 @@ final class AutomationHealthModel {
         sharedConfigUnreadable = nil
         firstSightReviewKeys = []
         automationFolderRefused = false
+        dataFolderRefusal = nil
         attentionItems = []
     }
 }
@@ -885,6 +889,7 @@ extension WorkspaceStore {
             AutomationHealthModel.shared.sharedConfigUnreadable = nil
             AutomationHealthModel.shared.firstSightReviewKeys = []
             AutomationHealthModel.shared.automationFolderRefused = false
+            AutomationHealthModel.shared.dataFolderRefusal = nil
             AutomationHealthModel.shared.attentionItems = []
             return
         }
@@ -894,6 +899,9 @@ extension WorkspaceStore {
         }.value
         let folderRefused = await Task.detached(priority: .utility) {
             ProfileService.workspaceURL(for: profile).map(AutomationStateFile.isRefused) ?? false
+        }.value
+        let dataFolder = await Task.detached(priority: .utility) {
+            CollectingSignals.refusal(for: profile)
         }.value
         // A workspace with no jamf-cli profile is skipped by every scheduled run, so its item is
         // shown whichever workspace is open, named, since nothing else would point at it.
@@ -930,6 +938,7 @@ extension WorkspaceStore {
         AutomationHealthModel.shared.sharedFolderUnlisted = sharedConfig.folderUnlisted
         AutomationHealthModel.shared.firstSightReviewKeys = sharedConfig.review
         AutomationHealthModel.shared.automationFolderRefused = folderRefused
+        AutomationHealthModel.shared.dataFolderRefusal = dataFolder
         // With no list of logins, what an all-workspaces schedule covers is not known.
         if !listed.isEmpty {
             AttentionDismissals.forgetCleared(attention, profiles: there)

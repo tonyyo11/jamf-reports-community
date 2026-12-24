@@ -2,9 +2,10 @@ import SwiftUI
 
 extension WorkspaceStore {
     /// "Collect now" for an empty state that asks the person to collect, through the same
-    /// tier refresh the banners use. Nil in demo mode, where nothing can be collected.
+    /// tier refresh the banners use. Nil in demo mode and for a refused data folder, where
+    /// nothing can be collected.
     func collectEmptyAction(tiers: Set<CollectionTier>) -> EmptyStateAction? {
-        guard !demoMode else { return nil }
+        guard !demoMode, AutomationHealthModel.shared.dataFolderRefusal == nil else { return nil }
         return EmptyStateAction(label: L("Collect now"), icon: "arrow.down.circle") { [self] in
             Task {
                 await runTierRefresh(tiers)
@@ -16,9 +17,9 @@ extension WorkspaceStore {
 
 extension WorkspaceStore {
     /// "Collect now" for a Jamf School empty state: the first collect, which routes to School's
-    /// own collect. Nil in demo mode.
+    /// own collect. Nil in demo mode and for a refused data folder.
     func firstCollectEmptyAction() -> EmptyStateAction? {
-        guard !demoMode else { return nil }
+        guard !demoMode, AutomationHealthModel.shared.dataFolderRefusal == nil else { return nil }
         return EmptyStateAction(label: L("Collect now"), icon: "arrow.down.circle") { [self] in
             Task {
                 await runFirstCollect()

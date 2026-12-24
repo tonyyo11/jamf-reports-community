@@ -509,8 +509,9 @@ fileprivate extension DeviceInventoryService {
             jamfCLIDataDir = try WorkspacePaths.dataDir(for: profile)
         } catch {
             jamfCLIDataDir = nil
-            warnings.append(WorkspacePaths.dataDirRefusal(error, profile: profile)
-                + "; no snapshot was read")
+            let why = WorkspacePaths.RefusalReason(
+                of: error, workspace: ProfileService.workspaceURL(for: profile)).shownText
+            warnings.append(L("jamf_cli.data_dir is not used: \(why); no snapshot was read"))
         }
 
         return ConfigHints(

@@ -85,33 +85,93 @@ enum WorkspacePaths {
         return resolved
     }
 
-    /// Why `resolve` refused a typed folder, worded for a `[warn]` line. With the `workspace`
-    /// it was resolved against, an opt-in this Mac has not confirmed is named as that.
-    static func refusal(of error: Error, workspace: URL? = nil) -> String {
-        switch error {
-        case PathError.disallowedAbsolutePath(let url) where isSensitiveAbsolutePath(url):
-            "that folder is reserved by macOS or holds credentials"
-        case PathError.worldReadableFolder:
-            "every account on this Mac can read it"
-        case PathError.disallowedAbsolutePath:
-            if let held = workspace.map({ SharedConfigPin.pathOverrides(workspace: $0) }),
-               held.foldersUnlisted {
-                ConfigLoader.unreadableText(for: ConfigLoader.LoadError.folderNotListed)
-            } else if let held = workspace.map({ SharedConfigPin.pathOverrides(workspace: $0) }),
-               held.absolutePaths {
-                SharedConfigPin.notConfirmedText(
-                    "output.allow_absolute_paths", recordUnreadable: held.recordUnreadable)
-                    + " (Config Doctor)"
-            } else {
-                "it is outside the workspace and output.allow_absolute_paths is not true"
+    /// Why `resolve` refused a typed folder. A log line and the CLI keep `logText`; a screen
+    /// shows `shownText`, so a new reason cannot ship without its translation.
+    enum RefusalReason: Equatable, CaseIterable, Sendable {
+        case reserved, worldReadable, unconfirmed, unconfirmedRecordUnreadable
+        case outsideWorkspace, escapes, symlinked, configUnreadable, folderNotListed
+
+        /// With the `workspace` it was resolved against, an opt-in this Mac has not confirmed
+        /// is named as that.
+        init(of error: Error, workspace: URL? = nil) {
+            switch error {
+            case PathError.disallowedAbsolutePath(let url) where isSensitiveAbsolutePath(url):
+                self = .reserved
+            case PathError.worldReadableFolder:
+                self = .worldReadable
+            case PathError.disallowedAbsolutePath:
+                let held = workspace.map { SharedConfigPin.pathOverrides(workspace: $0) }
+                if held?.foldersUnlisted == true {
+                    self = .folderNotListed
+                } else if let held, held.absolutePaths {
+                    self = held.recordUnreadable ? .unconfirmedRecordUnreadable : .unconfirmed
+                } else {
+                    self = .outsideWorkspace
+                }
+            case PathError.resolutionEscaped:
+                self = .escapes
+            case PathError.symlinkedSubfolder:
+                self = .symlinked
+            default:
+                self = .configUnreadable
             }
-        case PathError.resolutionEscaped:
-            "a relative path must stay inside the workspace"
-        case PathError.symlinkedSubfolder:
-            "it is a symbolic link inside the workspace"
-        default:
-            mistyped(error)?.reason ?? "config.yaml could not be read"
         }
+
+        /// What to do about it: an opt-in held for confirmation is already set.
+        var remedy: String {
+            switch self {
+            case .unconfirmed, .unconfirmedRecordUnreadable:
+                L("Until it is confirmed, use a path inside the workspace.")
+            case .folderNotListed:
+                L("Give your account permission to read both folders.")
+            default:
+                L("Use a path inside the workspace, or an absolute path with output.allow_absolute_paths: true. System folders are always refused.")
+            }
+        }
+
+        var logText: String {
+            switch self {
+            case .reserved: "that folder is reserved by macOS or holds credentials"
+            case .worldReadable: "every account on this Mac can read it"
+            case .unconfirmed, .unconfirmedRecordUnreadable:
+                SharedConfigPin.notConfirmedText(
+                    "output.allow_absolute_paths",
+                    recordUnreadable: self == .unconfirmedRecordUnreadable) + " (Config Doctor)"
+            case .outsideWorkspace:
+                "it is outside the workspace and output.allow_absolute_paths is not true"
+            case .escapes: "a relative path must stay inside the workspace"
+            case .symlinked: "it is a symbolic link inside the workspace"
+            case .configUnreadable: "config.yaml could not be read"
+            case .folderNotListed:
+                ConfigLoader.unreadableText(for: ConfigLoader.LoadError.folderNotListed)
+            }
+        }
+
+        var shownText: String {
+            switch self {
+            case .reserved: L("that folder is reserved by macOS or holds credentials")
+            case .worldReadable: L("every account on this Mac can read it")
+            case .unconfirmed:
+                L("output.allow_absolute_paths in the shared config.yaml is not confirmed on this Mac (Config Doctor)")
+            case .unconfirmedRecordUnreadable:
+                L("output.allow_absolute_paths is not confirmed: this Mac cannot read its record of the shared settings it accepted (Config Doctor)")
+            case .outsideWorkspace:
+                L("it is outside the workspace and output.allow_absolute_paths is not true")
+            case .escapes: L("a relative path must stay inside the workspace")
+            case .symlinked: L("it is a symbolic link inside the workspace")
+            case .configUnreadable: L("config.yaml could not be read")
+            case .folderNotListed:
+                L("""
+                    the workspace's folder, or the one it is in, cannot be listed; \
+                    give your account permission to read both
+                    """)
+            }
+        }
+    }
+
+    /// `RefusalReason` in the English a `[warn]` line keeps.
+    static func refusal(of error: Error, workspace: URL? = nil) -> String {
+        RefusalReason(of: error, workspace: workspace).logText
     }
 
     private static func mistyped(_ error: Error) -> MistypedPath? {

@@ -57,7 +57,305 @@ final class DataFolderRefusalTests: XCTestCase {
         XCTAssertNil(none.refused)
     }
 
-    /// The screens send the reader to Config Doctor for why, so it has to say.
+    /// The Audit screen's warning names the folder. The mobile card must not add "collect again",
+    /// which would refuse it too, on a Mac-only fleet as much as any other.
+    func testTheAuditMobileCardDoesNotSayCollectAgainForARefusedFolder() throws {
+        _ = try workspace(dataDir: "/etc")
+        let found = mobileDevicesFindings(profile: profile, staleDays: 30, now: Date())
+        XCTAssertFalse(found.listUnreadable)
+    }
+
+    func testTheOverviewOffersNoHeavyRefreshForARefusedFolder() throws {
+        _ = try workspace(dataDir: "/etc")
+        XCTAssertEqual(
+            WorkspaceStore.staleTiers(profile: profile, expectedKinds: ["computers"]), [])
+    }
+
+    func testTheCollectingLineOffersNoCollectForARefusedFolder() throws {
+        var signals = CollectingSignals()
+        signals.folderRefusal = .folderNotUsed
+        signals.peerText = "Another Mac collected this folder"
+        let inputs = CollectingLine.inputs(
+            health: nil, signals: signals, profile: profile, demo: false, collecting: false,
+            evaluatedProfile: nil, issues: [], scheduleCovered: nil, nextDue: nil,
+            canOpenAutomation: true)
+        let status = try XCTUnwrap(CollectingStatus.build(inputs))
+        XCTAssertEqual(status.leadText, SourcesView.dataFolderNotUsedText(.folderNotUsed))
+        XCTAssertEqual(status.actions, [])
+        XCTAssertTrue(status.isWarning)
+        XCTAssertEqual(status.facts, [], "a shared-folder peer note would still show")
+    }
+
+    /// The collecting line never hides a schedule fault, a refused folder included.
+    func testTheRefusedCollectingLineStillShowsAScheduleFault() throws {
+        var signals = CollectingSignals()
+        signals.folderRefusal = .folderNotUsed
+        let fault = AutomationHealthIssue(
+            label: "l", displayName: "Daily collect", kind: .overdue, isMulti: false,
+            expectedFire: Date().addingTimeInterval(-172_800),
+            lastRunFinishedAt: Date().addingTimeInterval(-432_000), lastRunExitCode: nil,
+            reason: nil)
+        let inputs = CollectingLine.inputs(
+            health: nil, signals: signals, profile: profile, demo: false, collecting: false,
+            evaluatedProfile: profile, issues: [fault], scheduleCovered: true, nextDue: nil,
+            canOpenAutomation: true)
+        let status = try XCTUnwrap(CollectingStatus.build(inputs))
+        XCTAssertNotNil(status.fault)
+        XCTAssertEqual(status.actions, [.openAutomation])
+        var noRoute = inputs
+        noRoute.canOpenAutomation = false
+        XCTAssertEqual(try XCTUnwrap(CollectingStatus.build(noRoute)).actions, [])
+    }
+
+    func testTheCollectingLineReadsTheRefusalFromTheWorkspace() throws {
+        _ = try workspace(dataDir: "/etc")
+        XCTAssertEqual(CollectingSignals.refusal(for: profile), .folderNotUsed)
+        _ = try workspace(dataDir: "jamf-cli-data")
+        XCTAssertNil(CollectingSignals.refusal(for: profile))
+    }
+
+    func testTheOverviewChecklistOffersNoCollectForARefusedFolder() {
+        let why = SourcesView.dataFolderNotUsedText(.folderNotUsed)
+        let list = GettingStartedChecklist.build(
+            connected: true, collected: false, customized: false, scheduled: false,
+            reported: false, folderNotUsed: why)
+        let step = list.steps[1]
+        XCTAssertEqual(step.kind, .collect)
+        XCTAssertEqual(step.detail, why)
+        XCTAssertEqual(step.actionLabel, L("Config Doctor"))
+        XCTAssertEqual(step.destinationTab, Tab.audit.rawValue)
+    }
+
+    /// A reason added without a catalog entry would reach the screen in English.
+    func testEveryRefusalReasonHasADisplayStringInTheCatalog() throws {
+        let catalog = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Localization/Localizable.xcstrings")
+        let json = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: catalog)) as? [String: Any])
+        let keys = Set(try XCTUnwrap(json["strings"] as? [String: Any]).keys)
+        for reason in WorkspacePaths.RefusalReason.allCases {
+            XCTAssertTrue(keys.contains(reason.shownText), "no catalog entry: \(reason)")
+        }
+    }
+
+    /// The log and Config Doctor's CLI output keep the English words the screen maps.
+    func testEachRefusedPathMapsToItsReason() {
+        let url = URL(fileURLWithPath: "/etc")
+        let cases: [(WorkspacePaths.PathError, WorkspacePaths.RefusalReason)] = [
+            (.disallowedAbsolutePath(url), .reserved),
+            (.worldReadableFolder(url), .worldReadable),
+            (.disallowedAbsolutePath(URL(fileURLWithPath: "/tmp/x")), .outsideWorkspace),
+            (.resolutionEscaped("../x", url), .escapes),
+            (.symlinkedSubfolder("backups"), .symlinked),
+        ]
+        for (error, expected) in cases {
+            XCTAssertEqual(WorkspacePaths.RefusalReason(of: error), expected, "\(error)")
+            XCTAssertEqual(WorkspacePaths.refusal(of: error), expected.logText)
+        }
+        XCTAssertEqual(
+            WorkspacePaths.RefusalReason(of: CocoaError(.fileReadNoSuchFile)), .configUnreadable)
+    }
+
+    func testTheSchoolOverviewChecklistOffersNoCollectForARefusedFolder() {
+        let why = SourcesView.dataFolderNotUsedText(.folderNotUsed)
+        let refused = GettingStartedChecklist.buildSchool(
+            connected: true, collected: false, scheduled: false, reported: false,
+            folderNotUsed: why).steps[1]
+        XCTAssertEqual(refused.kind, .collect)
+        XCTAssertFalse(refused.done)
+        XCTAssertEqual(refused.detail, why)
+        XCTAssertTrue(refused.blockedByFolder)
+        XCTAssertEqual(refused.actionLabel, L("Go to Sources"))
+        XCTAssertEqual(refused.destinationTab, Tab.sources.rawValue)
+        let usable = GettingStartedChecklist.buildSchool(
+            connected: true, collected: false, scheduled: false, reported: false).steps[1]
+        XCTAssertFalse(usable.blockedByFolder)
+        XCTAssertEqual(usable.actionLabel, L("Collect now"))
+        XCTAssertEqual(usable.detail, L("Pull a snapshot from Jamf School to list its devices."))
+    }
+
+    func testNoScreenOffersCollectNowForARefusedFolder() async throws {
+        _ = try workspace(dataDir: "/etc")
+        addTeardownBlock { @MainActor in AutomationHealthModel.shared.clearWorkspaceState() }
+        let store = store()
+        await store.refreshDataFreshness()
+        XCTAssertEqual(AutomationHealthModel.shared.dataFolderRefusal, .folderNotUsed)
+        XCTAssertNil(store.collectEmptyAction(tiers: [.refresh]))
+        XCTAssertNil(store.firstCollectEmptyAction())
+    }
+
+    /// The banner keeps the age of stale data and drops "run Collect" with the button.
+    func testTheRefusedBannerKeepsTheAgeAndNeverSaysRunCollect() {
+        let old = CacheSource.stale(at: Date(timeIntervalSince1970: 0))
+        XCTAssertEqual(CollectNowBanner.shownSource(old, refused: true), old)
+        XCTAssertEqual(CollectNowBanner.shownSource(.neverFetchedLive, refused: true), .fresh)
+        XCTAssertEqual(
+            CollectNowBanner.shownSource(.neverFetchedLive, refused: false), .neverFetchedLive)
+    }
+
+    func testTheTrackerReadsTheRefusalAndDemoReadsNothing() async throws {
+        _ = try workspace(dataDir: "/etc")
+        let live = await CollectingSignals.read(profile: profile, demoMode: false)
+        XCTAssertEqual(live.folderRefusal, .folderNotUsed)
+        let demo = await CollectingSignals.read(profile: profile, demoMode: true)
+        XCTAssertNil(demo.folderRefusal)
+        XCTAssertNil(CollectingSignals.refusal(for: "../escape"))
+    }
+
+    /// A School workspace has no Health Audit: Data Sources says what Config Doctor would.
+    func testDataSourcesSaysTheRefusalAndTheDoctorsRemedy() throws {
+        let workspace = try workspace(dataDir: "/etc")
+        try "profiles:\n  jamf_school: \(profile)\njamf_cli:\n  data_dir: \"/etc\"\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let text = try XCTUnwrap(SourcesView.resolutionErrorText(for: profile))
+        XCTAssertTrue(text.contains(WorkspacePaths.RefusalReason.reserved.shownText), text)
+        XCTAssertTrue(text.contains("Use a path inside the workspace"), text)
+        XCTAssertFalse(text.contains("Check the profile name"), text)
+        _ = try self.workspace(dataDir: "jamf-cli-data")
+        XCTAssertNil(SourcesView.resolutionErrorText(for: profile))
+    }
+
+    func testAWorkspaceWithoutHealthAuditIsNotSentToConfigDoctor() throws {
+        XCTAssertFalse(Tab.schoolTabs.contains(.audit))
+        XCTAssertTrue(Tab.schoolTabs.contains(.sources))
+        var signals = CollectingSignals()
+        signals.folderRefusal = .folderNotUsed
+        let inputs = CollectingLine.inputs(
+            health: nil, signals: signals, profile: profile, demo: false, collecting: false,
+            evaluatedProfile: nil, issues: [], scheduleCovered: nil, nextDue: nil,
+            canOpenAutomation: true, doctorAvailable: false)
+        let text = try XCTUnwrap(CollectingStatus.build(inputs)).leadText
+        XCTAssertFalse(text.contains("Config Doctor"), text)
+        XCTAssertTrue(text.contains("Data Sources"), text)
+    }
+
+    /// Both cards' buttons leave the collect alone for a refused folder.
+    func testBothOverviewCardsRouteARefusedFolderAwayFromCollect() throws {
+        for (name, route) in [
+            ("Views/OverviewView.swift",
+             "AutomationHealthModel.shared.openConfigDoctorRequested = true\nnavigate(to: .audit)"),
+            ("Views/SchoolOverviewView.swift", "navigate(to: .sources)"),
+        ] {
+            let source = try sourceLines(name)
+            XCTAssertTrue(
+                source.contains("case .collect where step.blockedByFolder:\n\(route)\ncase .collect:"),
+                name)
+            XCTAssertTrue(source.contains("folderNotUsed: refusal.map"), name)
+        }
+    }
+
+    /// A source file with each line trimmed, for a view too large to render here.
+    private func sourceLines(_ name: String) throws -> String {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/\(name)")
+        return try String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "\n")
+    }
+
+    func testTheHealthStripOffersNoCollectForARefusedFolder() throws {
+        let source = try sourceLines("App/ContentView.swift")
+        XCTAssertTrue(source.contains("onCollectNow: collectNowAction,"))
+        XCTAssertTrue(source.contains(
+            "guard AutomationHealthModel.shared.dataFolderRefusal == nil else { return nil }"))
+    }
+
+    func testTheCollectBannerOffersNoButtonForARefusedFolder() async throws {
+        let view = CollectNowBanner(source: .stale(at: Date(timeIntervalSinceNow: -864_000)))
+            .environment(store())
+        var text = try await AccessibilityTree.text(of: view, showing: "Stale data")
+        XCTAssertTrue(text.contains { $0.contains("Collect now") }, "\(text)")
+        AutomationHealthModel.shared.dataFolderRefusal = .folderNotUsed
+        defer { AutomationHealthModel.shared.dataFolderRefusal = nil }
+        text = try await AccessibilityTree.text(of: view, showing: "Stale data")
+        XCTAssertFalse(text.contains { $0.contains("Collect now") }, "\(text)")
+    }
+
+    func testAProfileSwitchForgetsTheRefusal() {
+        AutomationHealthModel.shared.dataFolderRefusal = .folderNotUsed
+        AutomationHealthModel.shared.clearWorkspaceState()
+        XCTAssertNil(AutomationHealthModel.shared.dataFolderRefusal)
+    }
+
+    func testDataSourcesStillNamesARefusedOutputFolder() throws {
+        let folder = try workspace(dataDir: "jamf-cli-data")
+        try "output:\n  output_dir: \"/etc\"\n".write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let text = try XCTUnwrap(SourcesView.resolutionErrorText(for: profile))
+        XCTAssertTrue(text.hasPrefix("Couldn't resolve"), text)
+    }
+
+    /// An opt-in held for confirmation is already set, and an unlisted folder hides whether it
+    /// is: setting it is the remedy for neither.
+    func testOnlyAHeldOptInIsNotToldToSetIt() {
+        let held: [WorkspacePaths.RefusalReason] =
+            [.unconfirmed, .unconfirmedRecordUnreadable, .folderNotListed]
+        for reason in WorkspacePaths.RefusalReason.allCases {
+            XCTAssertEqual(reason.remedy.contains("allow_absolute_paths: true"),
+                           !held.contains(reason), "\(reason)")
+        }
+    }
+
+    /// With the workspaces folder unlisted every opt-in reads as held, so the refusal names the
+    /// folder that cannot be listed and not a setting that may already be there.
+    func testAnUnlistedWorkspacesFolderIsNamedAsTheReason() throws {
+        let folder = try workspace(dataDir: "jamf-cli-data")
+        let workspaces = folder.deletingLastPathComponent().path
+        let files = FileManager.default
+        try files.setAttributes([.posixPermissions: 0o300], ofItemAtPath: workspaces)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: workspaces)
+        }
+        let outside = URL(fileURLWithPath: "/tmp/x")
+        XCTAssertEqual(
+            WorkspacePaths.RefusalReason(
+                of: WorkspacePaths.PathError.disallowedAbsolutePath(outside), workspace: folder),
+            .folderNotListed)
+    }
+
+    func testEveryReasonShowsTheLoggedWordsThroughTheCatalog() {
+        for reason in WorkspacePaths.RefusalReason.allCases {
+            XCTAssertEqual(reason.shownText, reason.logText, "\(reason)")
+            Localization.$isPseudo.withValue(true) {
+                XCTAssertTrue(reason.shownText.contains("\u{27E6}"), "\(reason)")
+                XCTAssertFalse(reason.logText.contains("\u{27E6}"), "\(reason)")
+            }
+        }
+    }
+
+    /// The Overview's empty cards give the folder, not a collect that would refuse it.
+    func testTheOverviewCardsAskForNoCollectUnderARefusedFolder() async throws {
+        _ = try workspace(dataDir: "/etc")
+        AutomationHealthModel.shared.dataFolderRefusal = .folderNotUsed
+        defer { AutomationHealthModel.shared.dataFolderRefusal = nil }
+        let text = try await AccessibilityTree.text(
+            of: OverviewView().environment(store()), showing: "Since last collect")
+        XCTAssertFalse(text.contains { $0.contains("A collect writes") }, "\(text)")
+        XCTAssertFalse(text.contains { $0.contains("No comparison yet") }, "\(text)")
+    }
+
+    /// The audit would run, save nothing and report success.
+    func testRunAuditIsOffForARefusedFolder() throws {
+        let source = try sourceLines("Views/AuditView.swift")
+        XCTAssertTrue(source.contains(
+            ".disabled(isRunningAudit || workspace.demoMode || dataFolderRefusal != nil)"))
+        XCTAssertTrue(source.contains(
+            "guard !workspace.demoMode, dataFolderRefusal == nil else { return }"))
+    }
+
+    /// Data Sources does not send a School workspace to itself for the reason.
+    func testDataSourcesDoesNotSendYouToDataSources() async throws {
+        let folder = try workspace(dataDir: "/etc")
+        try "profiles:\n  jamf_school: \(profile)\njamf_cli:\n  data_dir: \"/etc\"\n".write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let text = try await AccessibilityTree.text(
+            of: SourcesView().environment(store()), showing: "Data folder not read")
+        XCTAssertTrue(text.contains { $0.contains("Data folder not read") }, "\(text)")
+        XCTAssertFalse(text.contains { $0.contains("(Data Sources says why)") }, "\(text)")
+    }
+
     func testConfigDoctorSaysWhyTheDataFolderIsRefused() throws {
         func row() -> DoctorRow? {
             ConfigDoctorService.run(profile: profile, includeProbes: false)
@@ -100,6 +398,11 @@ final class DataFolderRefusalTests: XCTestCase {
         XCTAssertTrue(text.contains { $0.contains("Data folder not read") }, "\(text)")
         XCTAssertTrue(text.contains { $0.contains("jamf_cli.data_dir is not used") }, "\(text)")
         XCTAssertFalse(text.contains { $0.contains("Collect now") }, "\(text)")
+        XCTAssertFalse(text.contains { $0.contains("jamf-reports collect") }, "\(text)")
+    }
+
+    func testDDMBlueprintsOffersNoCollectForARefusedFolder() async throws {
+        try await assertNamesTheFolderAndOffersNoCollect(DDMBlueprintView())
     }
 
     func testOutreachOffersNoCollectForARefusedFolder() async throws {

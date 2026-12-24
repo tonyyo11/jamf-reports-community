@@ -1770,6 +1770,8 @@ final class WorkspaceStore {
     /// (`school setup`, discovered as `JamfCLIProduct.school`), which is also the profile
     /// `ProfileProductType.detect` routes to School collect.
     var isSchoolWorkspace: Bool { environmentProducts.isSchool }
+    /// Whether this workspace has Health Audit, and so Config Doctor.
+    var hasHealthAudit: Bool { TabVisibility().limited(to: environmentProducts).isAvailable(.audit) }
 
     /// The sidebar's visibility for the active workspace: the user's hidden tabs, and the tabs
     /// its product cannot fill.

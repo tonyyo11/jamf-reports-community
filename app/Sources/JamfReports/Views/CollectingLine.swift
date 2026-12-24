@@ -5,6 +5,7 @@ import SwiftUI
 struct CollectingSignals: Equatable, Sendable {
     var peerText: String?
     var lockHeld = false
+    var folderRefusal: WorkspacePaths.DataDirRefusal?
     var now = Date()
 }
 
@@ -27,15 +28,19 @@ private struct TracksCollecting: ViewModifier {
 
     private func track(profile: String, demoMode: Bool) async {
         signals = CollectingSignals()
+        // Before the health read, so the line never offers a collect and then takes it back.
+        let first = await CollectingSignals.read(profile: profile, demoMode: demoMode)
+        guard !Task.isCancelled else { return }
+        signals = first
         if !demoMode, AutomationHealthModel.shared.evaluatedProfile != profile {
             await workspace.refreshAutomationHealth()
         }
         while !Task.isCancelled {
-            let read = await Self.read(profile: profile, demoMode: demoMode)
+            let next = await CollectingSignals.read(profile: profile, demoMode: demoMode)
             guard !Task.isCancelled else { return }
             let wasHeld = signals.lockHeld
-            signals = CollectingSignals(peerText: read.peer, lockHeld: read.held, now: Date())
-            if wasHeld, !read.held {
+            signals = next
+            if wasHeld, !next.lockHeld {
                 // A run in another process ended: its summary and any schedule fault are new.
                 workspace.noteBackgroundRunEnded(for: profile)
                 await workspace.refreshAutomationHealth()
@@ -43,16 +48,34 @@ private struct TracksCollecting: ViewModifier {
             try? await Task.sleep(for: .seconds(60))
         }
     }
+}
 
-    /// Two small file reads, off the main actor. Demo mode reads nothing.
-    private static func read(profile: String, demoMode: Bool) async -> (peer: String?, held: Bool) {
-        guard !demoMode else { return (nil, false) }
+extension CollectingSignals {
+    /// What the line reads from disk, off the main actor. Demo mode reads nothing.
+    @MainActor
+    static func read(profile: String, demoMode: Bool) async -> CollectingSignals {
+        guard !demoMode else { return CollectingSignals() }
         let lock = CLIBridge.tickLock()
         async let peer = Task.detached {
             WorkspaceStore.peerActivityText(profile: profile, demoMode: false)
         }.value
         async let held = Task.detached { lock.isHeldByAnotherLiveProcess() }.value
-        return await (peer, held)
+        async let refusal = Task.detached { CollectingSignals.refusal(for: profile) }.value
+        return await CollectingSignals(
+            peerText: peer, lockHeld: held, folderRefusal: refusal, now: Date())
+    }
+
+    /// Why no collect can run: `jamf_cli.data_dir` is refused. Not logged, since it is polled;
+    /// the screens' readers log it. A profile with no workspace is not a refusal.
+    static func refusal(for profile: String) -> WorkspacePaths.DataDirRefusal? {
+        do {
+            _ = try WorkspacePaths.dataDir(for: profile)
+            return nil
+        } catch WorkspacePaths.PathError.invalidProfile {
+            return nil
+        } catch {
+            return WorkspacePaths.dataDirRefusalKind(error)
+        }
     }
 }
 
@@ -97,7 +120,8 @@ struct CollectingLine: View {
             evaluatedProfile: model.evaluatedProfile, issues: model.issues,
             scheduleCovered: model.scheduleCoveredIfKnown, nextDue: model.nextScheduledRun,
             canOpenAutomation: IssuesBlockText.reachable(
-                .schedules, visibility: visibility, omit: []))
+                .schedules, visibility: visibility, omit: []),
+            doctorAvailable: visibility.isAvailable(.audit))
     }
 
     /// Schedule health is another workspace's until it has been evaluated for this one; a
@@ -106,7 +130,8 @@ struct CollectingLine: View {
     static func inputs(
         health: OverviewHealth?, signals: CollectingSignals, profile: String, demo: Bool,
         collecting: Bool, evaluatedProfile: String?, issues: [AutomationHealthIssue],
-        scheduleCovered: Bool?, nextDue: Date?, canOpenAutomation: Bool
+        scheduleCovered: Bool?, nextDue: Date?, canOpenAutomation: Bool,
+        doctorAvailable: Bool = true
     ) -> CollectingStatus.Inputs {
         let own = evaluatedProfile == profile
         return CollectingStatus.Inputs(
@@ -115,6 +140,9 @@ struct CollectingLine: View {
             summaryWrittenAt: health?.summaryWrittenAt,
             sources: health?.summaries.last?.collectionSources, nextDue: own ? nextDue : nil,
             peerText: signals.peerText, canOpenAutomation: canOpenAutomation, demo: demo,
+            folderNotUsed: signals.folderRefusal.map {
+                SourcesView.dataFolderNotUsedText($0, doctorAvailable: doctorAvailable)
+            },
             now: signals.now)
     }
 }
@@ -186,6 +214,7 @@ struct CollectingLineRow: View {
 
     private var icon: String {
         switch status.lead {
+        case .folderNotUsed: "folder.badge.questionmark"
         case .collectingNow: "arrow.triangle.2.circlepath"
         case .neverCollected: "tray"
         case .scheduleFault: "clock.badge.xmark"
@@ -231,6 +260,27 @@ struct CollectingLineRow: View {
         now: Date()))
     return VStack(spacing: 12) {
         if let status { CollectingLineRow(status: status, help: nil, onCollect: {}, onOpenAutomation: {}) }
+    }
+    .padding(Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Collecting line, refused data folder") {
+    let fault = AutomationHealthIssue(
+        label: "l", displayName: "Daily collect", kind: .overdue, isMulti: false,
+        expectedFire: Date().addingTimeInterval(-86_400 * 2),
+        lastRunFinishedAt: Date().addingTimeInterval(-86_400 * 5), lastRunExitCode: nil, reason: nil)
+    let why = SourcesView.dataFolderNotUsedText(.folderNotUsed)
+    let statuses = [[], [fault]].compactMap {
+        CollectingStatus.build(CollectingStatus.Inputs(
+            issues: $0, folderNotUsed: why, now: Date()))
+    }
+    return VStack(spacing: 12) {
+        ForEach(Array(statuses.enumerated()), id: \.offset) {
+            CollectingLineRow(status: $1, help: nil, onCollect: {}, onOpenAutomation: {})
+        }
     }
     .padding(Theme.Metrics.pagePadH)
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth)

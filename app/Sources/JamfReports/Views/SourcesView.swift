@@ -921,17 +921,7 @@ struct SourcesView: View {
         reloadUnassigned()
         familyReloads += 1
 
-        do {
-            _ = try WorkspacePaths.dataDir(for: workspace.profile)
-            _ = try WorkspacePaths.historicalDir(for: workspace.profile)
-            _ = try WorkspacePaths.outputDir(for: workspace.profile)
-            resolutionError = nil
-        } catch {
-            let rootPath = WorkspaceRootStore.displayPath(profile: workspace.profile)
-            let why = WorkspacePaths.refusal(
-                of: error, workspace: ProfileService.workspaceURL(for: workspace.profile))
-            resolutionError = L("Couldn't resolve this profile's workspace folders: \(why). Check the profile name and that \(rootPath) exists and is writable.")
-        }
+        resolutionError = Self.resolutionErrorText(for: workspace.profile)
     }
 
     /// Reads the snapshot families off the main thread; the task is cancelled when the
@@ -1155,12 +1145,45 @@ struct SourcesView: View {
     }
 
     /// What stands where the data folder's path would, when `dataDir` refused to give one.
-    static func dataFolderNotUsedText(_ refusal: WorkspacePaths.DataDirRefusal) -> String {
-        switch refusal {
-        case .configUnreadable:
+    static func dataFolderNotUsedText(
+        _ refusal: WorkspacePaths.DataDirRefusal, doctorAvailable: Bool = true
+    ) -> String {
+        switch (refusal, doctorAvailable) {
+        case (.configUnreadable, true):
             L("config.yaml could not be read, so the data folder is not known (Config Doctor says why)")
-        case .folderNotUsed:
+        case (.configUnreadable, false):
+            L("config.yaml could not be read, so the data folder is not known (Data Sources says why)")
+        case (.folderNotUsed, true):
             L("jamf_cli.data_dir is not used on this Mac (Config Doctor says why)")
+        case (.folderNotUsed, false):
+            L("jamf_cli.data_dir is not used on this Mac (Data Sources says why)")
+        }
+    }
+
+    /// Why a folder of `profile`'s workspace does not resolve, nil when all three do. A refused
+    /// data folder says what Config Doctor's row says: a School workspace has no Health Audit.
+    static func resolutionErrorText(for profile: String) -> String? {
+        func generic(_ error: Error) -> String {
+            let rootPath = WorkspaceRootStore.displayPath(profile: profile)
+            let why = WorkspacePaths.RefusalReason(
+                of: error, workspace: ProfileService.workspaceURL(for: profile)).shownText
+            return L("Couldn't resolve this profile's workspace folders: \(why). Check the profile name and that \(rootPath) exists and is writable.")
+        }
+        do {
+            _ = try WorkspacePaths.dataDir(for: profile)
+        } catch {
+            if case WorkspacePaths.PathError.invalidProfile = error { return generic(error) }
+            let words = ConfigDoctorService.dataDirRefusalWords(error, profile: profile)
+            // A config.yaml that cannot be read has no data_dir to change.
+            if case WorkspacePaths.PathError.configReadError = error { return words.message }
+            return words.message + " " + words.remedy
+        }
+        do {
+            _ = try WorkspacePaths.historicalDir(for: profile)
+            _ = try WorkspacePaths.outputDir(for: profile)
+            return nil
+        } catch {
+            return generic(error)
         }
     }
 
@@ -1175,7 +1198,10 @@ struct SourcesView: View {
         do {
             dataDir = try WorkspacePaths.dataDir(for: workspace.profile)
         } catch {
-            return Self.dataFolderNotUsedText(WorkspacePaths.dataDirRefusalKind(error))
+            // Without Config Doctor the reason is on this screen, at the top.
+            return workspace.hasHealthAudit
+                ? Self.dataFolderNotUsedText(WorkspacePaths.dataDirRefusalKind(error))
+                : L("Data folder not read")
         }
         let rootPath = root.path
         let dataPath = dataDir.path

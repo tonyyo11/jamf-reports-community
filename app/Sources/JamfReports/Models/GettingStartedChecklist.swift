@@ -18,6 +18,8 @@ struct GettingStartedStep: Identifiable, Sendable, Equatable {
     /// True for a step that isn't required for `GettingStartedChecklist.isComplete`
     /// (e.g. Extension Attribute tracking — jamf-cli data alone is enough for most dashboards).
     var isOptional: Bool = false
+    /// The collect step of a refused data folder: its button opens where the reason is.
+    var blockedByFolder: Bool = false
 
     var id: String { kind.rawValue }
 }
@@ -40,13 +42,16 @@ struct GettingStartedChecklist: Sendable, Equatable {
     ///   - scheduleUnknown: The hand-built schedules could not be read and nothing managed covers
     ///     the profile, so the step is neither done nor missing; it says so.
     ///   - reported: At least one generated report file exists.
+    ///   - folderNotUsed: Why `jamf_cli.data_dir` is refused; the collect step then says so and
+    ///     opens Config Doctor, since a collect would refuse the same folder.
     static func build(
         connected: Bool,
         collected: Bool,
         customized: Bool,
         scheduled: Bool,
         scheduleUnknown: Bool = false,
-        reported: Bool
+        reported: Bool,
+        folderNotUsed: String? = nil
     ) -> GettingStartedChecklist {
         let steps: [GettingStartedStep] = [
             GettingStartedStep(
@@ -60,10 +65,11 @@ struct GettingStartedChecklist: Sendable, Equatable {
             GettingStartedStep(
                 kind: .collect,
                 title: L("Run your first collect"),
-                detail: L("Pull a snapshot from Jamf Pro to populate dashboards."),
+                detail: folderNotUsed ?? L("Pull a snapshot from Jamf Pro to populate dashboards."),
                 done: collected,
-                actionLabel: L("Collect now"),
-                destinationTab: Tab.sources.rawValue
+                actionLabel: folderNotUsed == nil ? L("Collect now") : L("Config Doctor"),
+                destinationTab: (folderNotUsed == nil ? Tab.sources : Tab.audit).rawValue,
+                blockedByFolder: folderNotUsed != nil
             ),
             GettingStartedStep(
                 kind: .customize,
@@ -99,16 +105,19 @@ struct GettingStartedChecklist: Sendable, Equatable {
     /// customize step, and the collect step is done once any School snapshot exists.
     static func buildSchool(
         connected: Bool, collected: Bool, scheduled: Bool, scheduleUnknown: Bool = false,
-        reported: Bool
+        reported: Bool, folderNotUsed: String? = nil
     ) -> GettingStartedChecklist {
         let pro = build(connected: connected, collected: collected, customized: false,
                         scheduled: scheduled, scheduleUnknown: scheduleUnknown,
-                        reported: reported)
+                        reported: reported, folderNotUsed: folderNotUsed)
         let steps = pro.steps.compactMap { step -> GettingStartedStep? in
             switch step.kind {
             case .customize: return nil
             case .connect:
                 return step.with(detail: L("Authenticate jamf-cli with your Jamf School API key."))
+            case .collect where step.blockedByFolder:
+                // A School workspace has no Health Audit; Data Sources shows the reason.
+                return step.with(actionLabel: L("Go to Sources"), destinationTab: Tab.sources)
             case .collect:
                 return step.with(detail: L("Pull a snapshot from Jamf School to list its devices."))
             case .schedule, .report: return step
@@ -122,6 +131,12 @@ extension GettingStartedStep {
     func with(detail: String) -> GettingStartedStep {
         GettingStartedStep(kind: kind, title: title, detail: detail, done: done,
                            actionLabel: actionLabel, destinationTab: destinationTab,
-                           isOptional: isOptional)
+                           isOptional: isOptional, blockedByFolder: blockedByFolder)
+    }
+
+    func with(actionLabel: String, destinationTab: Tab) -> GettingStartedStep {
+        GettingStartedStep(kind: kind, title: title, detail: detail, done: done,
+                           actionLabel: actionLabel, destinationTab: destinationTab.rawValue,
+                           isOptional: isOptional, blockedByFolder: blockedByFolder)
     }
 }

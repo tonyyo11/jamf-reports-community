@@ -534,7 +534,7 @@ struct AuditView: View {
                         ) {
                             runAudit()
                         }
-                        .disabled(isRunningAudit || workspace.demoMode)
+                        .disabled(isRunningAudit || workspace.demoMode || dataFolderRefusal != nil)
                         .help("Run a fresh audit against this workspace.")
                         PNPButton(title: L("Export Findings"), icon: "square.and.arrow.up", style: .neutral) {
                             Task { await exportFindings() }
@@ -1979,8 +1979,8 @@ struct AuditView: View {
 
     private func runAudit() {
         // ⌘R reaches here as well as the (disabled) button; jamf-cli must never run
-        // against the fictional demo profile.
-        guard !workspace.demoMode else { return }
+        // against the fictional demo profile. A refused data folder would save nothing.
+        guard !workspace.demoMode, dataFolderRefusal == nil else { return }
         isRunningAudit = true
         workspace.globalStatus = "audit · \(workspace.profile)"
         Task {

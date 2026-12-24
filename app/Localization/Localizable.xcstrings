@@ -183748,6 +183748,46 @@
         }
       }
     },
+    "Until it is confirmed, use a path inside the workspace." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwenden Sie bis zur Bestätigung einen Pfad innerhalb des Arbeitsbereichs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta que se confirme, use una ruta dentro del espacio de trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tant qu’il n’est pas confirmé, utilisez un chemin dans l’espace de travail."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finché non è confermato, usare un percorso all’interno dello spazio di lavoro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認されるまでは、ワークスペース内のパスを使用してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Até que seja confirmado, use um caminho dentro do espaço de trabalho."
+          }
+        }
+      }
+    },
     "Until then, %@ still runs a copy that is not in /Applications." : {
       "localizations" : {
         "de" : {
@@ -192676,6 +192716,46 @@
         }
       }
     },
+    "a relative path must stay inside the workspace" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ein relativer Pfad muss innerhalb des Arbeitsbereichs bleiben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una ruta relativa debe quedar dentro del espacio de trabajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un chemin relatif doit rester dans l’espace de travail"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un percorso relativo deve restare all’interno dello spazio di lavoro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相対パスはワークスペース内にとどまる必要があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "um caminho relativo deve permanecer dentro do espaço de trabalho"
+          }
+        }
+      }
+    },
     "a response took at least %@: %@" : {
       "localizations" : {
         "de" : {
@@ -194810,6 +194890,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)"
+          }
+        }
+      }
+    },
+    "config.yaml could not be read, so the data folder is not known (Data Sources says why)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml konnte nicht gelesen werden, daher ist der Datenordner nicht bekannt (Datenquellen nennt den Grund)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer config.yaml, así que no se conoce la carpeta de datos (Fuentes de datos indica el motivo)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’a pas pu être lu, le dossier de données n’est donc pas connu (Sources de données indique pourquoi)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere config.yaml, quindi la cartella dei dati non è nota (Origini dati ne indica il motivo)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlを読み取れなかったため、データフォルダが分かりません(理由は「データソース」で確認できます)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o config.yaml, então a pasta de dados não é conhecida (Fontes de dados explica o motivo)"
           }
         }
       }
@@ -196973,6 +197093,46 @@
         }
       }
     },
+    "every account on this Mac can read it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jedes Konto auf diesem Mac kann ihn lesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cualquier cuenta de este Mac puede leerla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tous les comptes de ce Mac peuvent le lire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ogni account di questo Mac può leggerla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac のすべてのアカウントが読み取れます"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "todas as contas deste Mac podem lê-la"
+          }
+        }
+      }
+    },
     "every percentage value counts as over it" : {
       "localizations" : {
         "de" : {
@@ -198465,6 +198625,46 @@
         }
       }
     },
+    "it is a symbolic link inside the workspace" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "es ist ein symbolischer Link innerhalb des Arbeitsbereichs"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "es un enlace simbólico dentro del espacio de trabajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il s’agit d’un lien symbolique dans l’espace de travail"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "è un collegamento simbolico all’interno dello spazio di lavoro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペース内のシンボリックリンクです"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "é um link simbólico dentro do espaço de trabalho"
+          }
+        }
+      }
+    },
     "it is no longer a folder" : {
       "localizations" : {
         "de" : {
@@ -198581,6 +198781,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "está em um volume diferente do da pasta mesclada"
+          }
+        }
+      }
+    },
+    "it is outside the workspace and output.allow_absolute_paths is not true" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "er liegt außerhalb des Arbeitsbereichs und output.allow_absolute_paths ist nicht true"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "está fuera del espacio de trabajo y output.allow_absolute_paths no es true"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il est en dehors de l’espace de travail et output.allow_absolute_paths n’est pas true"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "è esterna allo spazio di lavoro e output.allow_absolute_paths non è true"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペース外にあり、output.allow_absolute_pathsがtrueではありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "está fora do espaço de trabalho e output.allow_absolute_paths não é true"
           }
         }
       }
@@ -201279,6 +201519,46 @@
         }
       }
     },
+    "jamf_cli.data_dir is not used on this Mac (Data Sources says why)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir wird auf diesem Mac nicht verwendet (Datenquellen nennt den Grund)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir no se usa en este Mac (Fuentes de datos indica el motivo)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir n’est pas utilisé sur ce Mac (Sources de données indique pourquoi)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir non viene usato su questo Mac (Origini dati ne indica il motivo)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir はこの Mac では使用されません(理由は「データソース」で確認できます)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir não é usado neste Mac (Fontes de dados explica o motivo)"
+          }
+        }
+      }
+    },
     "jamf_cli.data_dir is not used on this Mac: %@." : {
       "localizations" : {
         "de" : {
@@ -201315,6 +201595,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "jamf_cli.data_dir não é usado neste Mac: %@."
+          }
+        }
+      }
+    },
+    "jamf_cli.data_dir is not used: %@; no snapshot was read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir wird nicht verwendet: %@; es wurde kein Snapshot gelesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir no se usa: %@; no se ha leído ninguna instantánea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir n’est pas utilisé : %@ ; aucun instantané n’a été lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir non viene usato: %@; non è stato letto alcuno snapshot"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir は使用されません: %@。スナップショットは読み取られませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf_cli.data_dir não é usado: %@; nenhum snapshot foi lido"
           }
         }
       }
@@ -205565,6 +205885,86 @@
         }
       }
     },
+    "output.allow_absolute_paths in the shared config.yaml is not confirmed on this Mac (Config Doctor)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "output.allow_absolute_paths in der gemeinsamen config.yaml ist auf diesem Mac nicht bestätigt (Config Doctor)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "output.allow_absolute_paths en el config.yaml compartido no está confirmado en este Mac (Config Doctor)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "output.allow_absolute_paths dans le config.yaml partagé n’est pas confirmé sur ce Mac (Config Doctor)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "output.allow_absolute_paths nel config.yaml condiviso non è confermato su questo Mac (Config Doctor)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有 config.yaml の output.allow_absolute_paths はこの Mac で確認されていません(Config Doctor)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "output.allow_absolute_paths no config.yaml compartilhado não foi confirmado neste Mac (Config Doctor)"
+          }
+        }
+      }
+    },
+    "output.allow_absolute_paths is not confirmed: this Mac cannot read its record of the shared settings it accepted (Config Doctor)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "output.allow_absolute_paths ist nicht bestätigt: Dieser Mac kann seine Aufzeichnung der akzeptierten gemeinsamen Einstellungen nicht lesen (Config Doctor)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "output.allow_absolute_paths no está confirmado: este Mac no puede leer su registro de los ajustes compartidos que aceptó (Config Doctor)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "output.allow_absolute_paths n’est pas confirmé : ce Mac ne peut pas lire son enregistrement des réglages partagés qu’il a acceptés (Config Doctor)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "output.allow_absolute_paths non è confermato: questo Mac non può leggere il proprio registro delle impostazioni condivise che ha accettato (Config Doctor)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "output.allow_absolute_paths は確認されていません: この Mac は受け入れた共有設定の記録を読み取れません(Config Doctor)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "output.allow_absolute_paths não foi confirmado: este Mac não consegue ler o registro das configurações compartilhadas que aceitou (Config Doctor)"
+          }
+        }
+      }
+    },
     "output.archive_dir points at %@ but output.output_dir does not, so rotated reports leave the machine while current ones stay behind — the opposite of what most people intend." : {
       "localizations" : {
         "de" : {
@@ -208881,6 +209281,46 @@
         }
       }
     },
+    "that folder is reserved by macOS or holds credentials" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dieser Ordner ist von macOS reserviert oder enthält Anmeldedaten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "esa carpeta está reservada por macOS o contiene credenciales"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ce dossier est réservé par macOS ou contient des identifiants"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "quella cartella è riservata da macOS o contiene credenziali"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのフォルダは macOS が予約しているか、資格情報が含まれています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "essa pasta é reservada pelo macOS ou contém credenciais"
+          }
+        }
+      }
+    },
     "the %lld slowest of %lld calls" : {
       "localizations" : {
         "de" : {
@@ -210409,6 +210849,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "o sistema não informou o motivo"
+          }
+        }
+      }
+    },
+    "the workspace's folder, or the one it is in, cannot be listed; give your account permission to read both" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "der Ordner des Arbeitsbereichs oder der übergeordnete Ordner kann nicht aufgelistet werden; geben Sie Ihrem Benutzerkonto die Berechtigung, beide zu lesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se puede mostrar el contenido de la carpeta del espacio de trabajo o de la que la contiene; dé permiso a su cuenta para leer ambas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "impossible de lister le dossier de l’espace de travail ou celui qui le contient ; autorisez votre compte à lire les deux"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non è possibile elencare la cartella dello spazio di lavoro o quella che la contiene; conceda al suo account il permesso di leggerle entrambe"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースのフォルダ、またはその親フォルダの内容を一覧表示できません。お使いのアカウントに両方を読み取る権限を与えてください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não é possível listar a pasta do espaço de trabalho ou a pasta que a contém; dê à sua conta permissão para ler as duas"
           }
         }
       }

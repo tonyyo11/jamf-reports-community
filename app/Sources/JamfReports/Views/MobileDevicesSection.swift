@@ -80,7 +80,8 @@ extension MobileFinding {
 /// The findings for `profile`, read off the main actor.
 ///
 /// `listUnreadable` is a mobile device file on disk that no device could be read from, which the
-/// card says in place of the findings it cannot make.
+/// card says in place of the findings it cannot make. A refused data folder is not one: the
+/// screen's own warning names it, and collecting again would refuse the same folder.
 func mobileDevicesFindings(
     profile: String, staleDays: Int, now: Date, scope: FleetScope = .whole
 ) -> (findings: [AuditFinding], scopeNote: FleetScopeNote?, listUnreadable: Bool) {
@@ -89,7 +90,10 @@ func mobileDevicesFindings(
     let note = FleetScopeNote.mobileList(
         leftOut: leftOut, unknown: loaded.unknownManagedState(by: scope), scope: scope)
     guard snapshot.totalDevices > 0 || (scope.excludesUnmanaged && loaded.totalDevices > 0)
-    else { return ([], note, loaded.inventoryUnreadable) }
+    else {
+        return ([], note, loaded.inventoryUnreadable
+            && (try? WorkspacePaths.dataDir(for: profile)) != nil)
+    }
     // The change is read against a day counted over the same devices: the summaries' mobile
     // basis is "" for the whole fleet, the marker's key for kept devices, and "uncounted" when
     // the scope could not be applied.
