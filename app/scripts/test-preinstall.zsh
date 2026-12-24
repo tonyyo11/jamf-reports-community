@@ -200,6 +200,99 @@ take_old_name=0
 check "an old name taken again: the app is kept in the holding folder" held_app
 check "an old name taken again is logged" logged "left in"
 
+# A restart between the two moves leaves the app held and nothing at either name.
+held_by_a_restart() {  # [identifier]
+  fresh_root
+  mkdir "$root/holding/junco.left"
+  make_app "$root/holding/junco.left/app" "${1-com.tonyyo.jamfreports}"
+  ln -s "$old/Contents/MacOS/JamfReports" "$link"
+}
+
+held_by_a_restart
+run
+check "an interrupted rename is finished" is_app "$new"
+check "an interrupted rename: a link is left at the old name" is_link_to "$old" Junco.app
+check "an interrupted rename: the command link follows" \
+  is_link_to "$link" "$new/Contents/MacOS/JamfReports"
+check "an interrupted rename: nothing is left in the holding folder" holding_is_empty
+check "an interrupted rename is logged" logged "interrupted rename"
+
+# Each guard of the finisher by its own case.
+renamed_then_restarted_early() { fresh_root; make_app "$new"; mkdir "$root/holding/junco.left"; }
+renamed_then_restarted_early
+ln -s Junco.app "$old"
+run
+check "an empty holding folder goes while the old name is there" holding_is_empty
+
+held_by_a_restart
+run /Volumes/Other
+check "another volume: nothing is recovered" held_app
+check "another volume: nothing at the new name" absent "$new"
+
+renamed_then_restarted_early
+make_app "$old"
+ln -s "$old/Contents/MacOS/JamfReports" "$link"
+run
+check "an app at the old name: no links are redone" \
+  is_link_to "$link" "$old/Contents/MacOS/JamfReports"
+
+held_by_a_restart
+mv "$root/holding/junco.left/app" "$root/real.app"
+ln -s "$root/real.app" "$root/holding/junco.left/app"
+run
+check "a linked held app is not put back" absent "$old"
+
+renamed_then_restarted_early
+mv "$new" "$root/real.app"
+ln -s "$root/real.app" "$new"
+run
+check "a linked app at the new name gets no links" absent "$old"
+
+held_by_a_restart
+mkdir "$root/holding/junco.a"
+make_app "$root/holding/junco.a/app" com.example.other
+run
+check "a held app that is not ours does not stop the search" is_app "$new"
+
+held_by_a_restart com.example.other
+run
+check "a held app that is not ours stays held" held_app
+check "a held app that is not ours: nothing at the old name" absent "$old"
+
+held_by_a_restart
+make_app "$new"
+run
+check "an app at the new name: the held one stays" held_app
+check "an app at the new name: nothing at the old name" absent "$old"
+
+# A restart after the rename and before the links: the app is at the new name and the run's
+# holding folder is still there, empty.
+renamed_then_restarted() {  # [identifier]
+  fresh_root
+  make_app "$new" "${1-com.tonyyo.jamfreports}"
+  mkdir "$root/holding/junco.left"
+  ln -s "$old/Contents/MacOS/JamfReports" "$link"
+}
+
+renamed_then_restarted
+run
+check "the links of an interrupted rename are made: old name" is_link_to "$old" Junco.app
+check "the links of an interrupted rename are made: command" \
+  is_link_to "$link" "$new/Contents/MacOS/JamfReports"
+check "the links of an interrupted rename: nothing is left held" holding_is_empty
+
+renamed_then_restarted com.example.other
+run
+check "an app that is not ours gets no link" absent "$old"
+check "an app that is not ours: the command link stays" \
+  is_link_to "$link" "$old/Contents/MacOS/JamfReports"
+
+# No holding folder left behind: the app removed the old name itself, and it stays removed.
+fresh_root
+make_app "$new"
+run
+check "a later install makes no link at the old name" absent "$old"
+
 # A link swapped in for the app must not become the new name: the package would then install
 # through it.
 fresh_root

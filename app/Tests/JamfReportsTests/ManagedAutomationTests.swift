@@ -163,7 +163,7 @@ final class ManagedAutomationTests: XCTestCase {
 
     func testBundleLocationWarningOnlyOutsideApplicationsFolders() {
         let home = URL(fileURLWithPath: "/Users/dev", isDirectory: true)
-        let inApps = "/Applications/JamfReports.app/Contents/MacOS/JamfReports"
+        let inApps = "/Applications/Junco.app/Contents/MacOS/JamfReports"
         let inHomeApps = "/Users/dev/Applications/JamfReports.app/Contents/MacOS/JamfReports"
         let scratch = "/Users/dev/jr-nonnested/app/build/JamfReports.app/Contents/MacOS/JamfReports"
         XCTAssertNil(ManagedAutomation.bundleLocationWarning(executablePath: inApps, home: home))
@@ -174,5 +174,10 @@ final class ManagedAutomationTests: XCTestCase {
             ManagedAutomation.bundleLocationWarning(executablePath: scratch, home: home))
         XCTAssertEqual(warning?.contains("/Users/dev/jr-nonnested/app/build/JamfReports.app"), true)
         XCTAssertEqual(warning?.contains("/Contents/"), false)
+        // Through the link at the old name, registering is refused: say what to open.
+        let oldName = "/Applications/JamfReports.app/Contents/MacOS/JamfReports"
+        XCTAssertEqual(
+            ManagedAutomation.bundleLocationWarning(executablePath: oldName, home: home)?
+                .contains("opened by its old name"), true)
     }
 }

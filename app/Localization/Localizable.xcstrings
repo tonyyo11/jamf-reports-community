@@ -98985,6 +98985,46 @@
         }
       }
     },
+    "JamfReports is running from %@. Scheduled runs point at whichever copy writes them, so move the app to /Applications before turning automation on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JamfReports wird von %@ ausgeführt. Geplante Läufe verweisen auf die Kopie, die sie anlegt. Bewegen Sie die App daher nach /Applications, bevor Sie die Automatisierung aktivieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JamfReports se está ejecutando desde %@. Las ejecuciones programadas apuntan a la copia que las crea, así que mueva la app a /Applications antes de activar la automatización."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JamfReports s’exécute depuis %@. Les exécutions planifiées pointent vers la copie qui les écrit : déplacez l’app dans /Applications avant d’activer l’automatisation."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JamfReports è in esecuzione da %@. Le esecuzioni pianificate puntano alla copia che le scrive, quindi spostare l’app in /Applications prima di attivare l’automazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JamfReportsは%@から実行されています。スケジュール実行は、それを書き込んだコピーを参照します。自動化をオンにする前に、このアプリを/Applicationsに移動してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O JamfReports está sendo executado de %@. As execuções agendadas apontam para a cópia que as grava, então mova o app para /Applications antes de ativar a automação."
+          }
+        }
+      }
+    },
     "K-12 / EDU" : {
       "localizations" : {
         "de" : {
@@ -130414,6 +130454,46 @@
         }
       }
     },
+    "Opening this app moves the scheduled runs here, but that copy can take them back. Remove it to end that." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn Sie diese App öffnen, gehen die geplanten Läufe auf sie über, die andere Kopie kann sie aber wieder übernehmen. Entfernen Sie die andere Kopie, um das zu beenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al abrir esta app, las ejecuciones programadas pasan a ella, pero la otra copia puede recuperarlas. Elimine la otra copia para evitarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’ouverture de cette app lui transfère les exécutions planifiées, mais l’autre copie peut les reprendre. Supprimez cette autre copie pour y mettre fin."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprendo questa app le esecuzioni pianificate passano qui, ma l’altra copia può riprendersele. Rimuovere l’altra copia per evitarlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアプリを開くとスケジュール実行はこのアプリに移りますが、そのコピーが再び引き継ぐことがあります。それを防ぐには、そのコピーを削除してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir este app passa as execuções agendadas para ele, mas essa cópia pode retomá-las. Remova essa cópia para evitar isso."
+          }
+        }
+      }
+    },
     "Opens %@" : {
       "localizations" : {
         "de" : {
@@ -146791,6 +146871,46 @@
         }
       }
     },
+    "Retry did not move the background item." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Erneut versuchen“ hat das Hintergrundobjekt nicht umgestellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar no ha trasladado el elemento en segundo plano."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessayer n’a pas transféré l’élément en arrière-plan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il nuovo tentativo non ha spostato l’elemento in background."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再試行してもバックグラウンド項目は移されませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tentar Novamente não transferiu o item em segundo plano."
+          }
+        }
+      }
+    },
     "Reveal" : {
       "comment" : "Button. Verb: show the file in Finder.",
       "localizations" : {
@@ -152081,46 +152201,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Essa cópia ainda pode iniciar as execuções agendadas"
-          }
-        }
-      }
-    },
-    "Scheduled runs can still be started by that copy. Remove it to move them to this app." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geplante Läufe können noch von dieser Kopie gestartet werden. Entfernen Sie sie, damit sie auf diese App übergehen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esa copia todavía puede iniciar las ejecuciones programadas. Elimínela para que pasen a esta app."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les exécutions planifiées peuvent encore être lancées par cette copie. Supprimez-la pour les transférer à cette app."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le esecuzioni pianificate possono ancora essere avviate da quella copia. Rimuovila per trasferirle a questa app."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スケジュール実行は、まだそのコピーから開始される可能性があります。そのコピーを削除すると、このアプリに移ります。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As execuções agendadas ainda podem ser iniciadas por essa cópia. Remova-a para passá-las para este app."
           }
         }
       }
@@ -175745,6 +175825,46 @@
         }
       }
     },
+    "This account cannot remove it. An administrator has to remove it, for example with your management tool." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Account kann sie nicht entfernen. Ein Administrator muss sie entfernen, zum Beispiel mit Ihrem Verwaltungswerkzeug."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta no puede eliminarla. Debe eliminarla un administrador, por ejemplo con su herramienta de gestión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce compte ne peut pas la supprimer. Un administrateur doit la supprimer, par exemple avec votre outil de gestion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo account non può rimuoverla. Deve rimuoverla un amministratore, ad esempio con lo strumento di gestione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアカウントでは削除できません。管理ツールなどを使って管理者が削除する必要があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta conta não pode removê-la. Um administrador precisa removê-la, por exemplo, com sua ferramenta de gerenciamento."
+          }
+        }
+      }
+    },
     "This app includes its own jamf-reports command-line tool, so reports, collection, backups and diagnostics can be scripted. Both use the same config.yaml and report engine. The fleet data comes from jamf-cli, which is installed separately." : {
       "localizations" : {
         "de" : {
@@ -175781,6 +175901,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este app inclui sua própria ferramenta de linha de comando jamf-reports, para que relatórios, coleta, backups e diagnósticos possam ser automatizados por script. Ambos usam o mesmo config.yaml e o mesmo mecanismo de relatórios. Os dados da frota vêm do jamf-cli, que é instalado separadamente."
+          }
+        }
+      }
+    },
+    "This app was opened by its old name, so it cannot turn on scheduled runs. Quit it and open Junco from Applications." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese App wurde unter ihrem alten Namen geöffnet und kann daher keine geplanten Läufe aktivieren. Beenden Sie sie und öffnen Sie Junco aus dem Ordner „Programme“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta app se ha abierto con su nombre anterior, así que no puede activar las ejecuciones programadas. Salga de ella y abra Junco desde Aplicaciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app a été ouverte sous son ancien nom et ne peut donc pas activer les exécutions planifiées. Quittez-la et ouvrez Junco depuis Applications."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa app è stata aperta con il vecchio nome, quindi non può attivare le esecuzioni pianificate. Chiuderla e aprire Junco da Applicazioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアプリは以前の名前で開かれたため、スケジュール実行をオンにできません。終了して「アプリケーション」からJuncoを開いてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este app foi aberto com o nome antigo, portanto não pode ativar as execuções agendadas. Encerre-o e abra o Junco pela pasta Aplicativos."
           }
         }
       }

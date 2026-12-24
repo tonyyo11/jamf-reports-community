@@ -20,6 +20,15 @@ final class RenameUpgradeTests: XCTestCase {
         lock = TickLock(url: apps.appendingPathComponent("tick.lock"))
     }
 
+    /// The temp folder is reached through the `/var` link, which no copy to be moved may be.
+    private func useRealFolders() throws {
+        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+        let path = try XCTUnwrap(realpath(apps.path, &buffer).map { String(cString: $0) })
+        apps = URL(fileURLWithPath: path, isDirectory: true)
+        old = apps.appendingPathComponent("JamfReports.app", isDirectory: true)
+        new = apps.appendingPathComponent("Junco.app", isDirectory: true)
+    }
+
     override func tearDownWithError() throws {
         try? FileManager.default.removeItem(at: apps)
     }
@@ -334,6 +343,7 @@ final class RenameUpgradeTests: XCTestCase {
 
     @MainActor
     func testRemovingTheOldCopyMovesTheBackgroundItem() async throws {
+        try useRealFolders()
         try makeApp(old)
         let registrar = StubTickerRegistrar(status: .enabled)
         move(registrar)
@@ -379,8 +389,84 @@ final class RenameUpgradeTests: XCTestCase {
         withExtendedLifetime(claim) {}
     }
 
+    /// A move between folders writes the folder left and the bundle's own `..` entry.
+    func testOnlyACopyThisAccountCanWriteCanBeTrashed() throws {
+        let throughVar = old!
+        try useRealFolders()
+        try makeApp(old)
+        let manager = FileManager.default
+        XCTAssertTrue(RenameUpgrade.canTrash(old))
+        XCTAssertTrue(
+            RenameUpgrade.canTrash(old.deletingLastPathComponent().appendingPathComponent("gone")),
+            "one already gone keeps its button")
+        XCTAssertFalse(
+            RenameUpgrade.canTrash(old, account: getuid() + 1),
+            "a folder on the way belongs to another account")
+        let linked = apps.appendingPathComponent("linked-apps")
+        try manager.createSymbolicLink(at: linked, withDestinationURL: apps)
+        XCTAssertFalse(
+            RenameUpgrade.canTrash(linked.appendingPathComponent(old.lastPathComponent)),
+            "a link on the way that is not root's")
+        try manager.setAttributes([.posixPermissions: 0o757], ofItemAtPath: apps.path)
+        XCTAssertFalse(RenameUpgrade.canTrash(old), "a folder on the way is open to everyone")
+        try manager.setAttributes([.posixPermissions: 0o1777], ofItemAtPath: apps.path)
+        XCTAssertTrue(RenameUpgrade.canTrash(old), "the sticky bit keeps each entry its owner's")
+        try manager.setAttributes(
+            [.posixPermissions: 0o775, .groupOwnerAccountID: 20], ofItemAtPath: apps.path)
+        XCTAssertFalse(RenameUpgrade.canTrash(old), "every account is in the staff group")
+        try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: apps.path)
+        try chmod(["+a", "everyone allow add_file,delete_child"], apps)
+        XCTAssertFalse(RenameUpgrade.canTrash(old), "an ACL lets others change the folder")
+        try chmod(["-N"], apps)
+        let reached = RenameUpgrade.isReachedThroughOurFolders
+        try chmod(["+a", "everyone deny add_file"], apps)
+        XCTAssertTrue(reached(old, getuid()), "a deny entry opens nothing")
+        try chmod(["-N"], apps)
+        XCTAssertFalse(reached(throughVar, getuid()), "root's own link is a link")
+        XCTAssertFalse(
+            reached(URL(fileURLWithPath: "\(apps.path)/../\(apps.lastPathComponent)/a.app"),
+                    getuid()),
+            "`..` names another path than the one walked")
+        XCTAssertTrue(
+            reached(URL(fileURLWithPath: "/Applications/a.app"), getuid()),
+            "root's and the admin group's")
+        for locked in [old.path, apps.path] {
+            try manager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked)
+            XCTAssertFalse(RenameUpgrade.canTrash(old), locked)
+            try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked)
+        }
+    }
+
+    private func chmod(_ arguments: [String], _ url: URL) throws {
+        let run = try Process.run(
+            URL(fileURLWithPath: "/bin/chmod"), arguments: arguments + [url.path])
+        run.waitUntilExit()
+        XCTAssertEqual(run.terminationStatus, 0, "chmod \(arguments)")
+    }
+
+    /// The signature check takes time and the Trash goes by path.
+    @MainActor
+    func testACopySwappedDuringTheSignatureCheckStays() async throws {
+        try useRealFolders()
+        try makeApp(old)
+        var recycled = 0
+        let aside = apps.appendingPathComponent("aside.app")
+        let result = try await RenameUpgrade.remove(
+            old, teamID: "T", lock: lock,
+            verify: { copy, _ in
+                try? FileManager.default.moveItem(at: copy, to: aside)
+                try? FileManager.default.createDirectory(
+                    at: copy, withIntermediateDirectories: false)
+                return true
+            },
+            recycle: { _ in recycled += 1 }, afterRemoval: { true })
+        XCTAssertEqual(result, .changed)
+        XCTAssertEqual(recycled, 0)
+    }
+
     @MainActor
     func testOnlyTheCheckedCopyIsRemovedAndOneAlreadyGoneStillCounts() async throws {
+        try useRealFolders()
         try makeApp(old)
         var recycled = 0
         var after = 0
@@ -388,6 +474,11 @@ final class RenameUpgradeTests: XCTestCase {
             old, teamID: "T", lock: lock, verify: { _, _ in false },
             recycle: { _ in recycled += 1 }, afterRemoval: { after += 1; return true })
         XCTAssertEqual(changed, .changed)
+        XCTAssertEqual([recycled, after], [0, 0])
+        let others = try await RenameUpgrade.remove(
+            old, teamID: "T", lock: lock, account: getuid() + 1, verify: { _, _ in true },
+            recycle: { _ in recycled += 1 }, afterRemoval: { after += 1; return true })
+        XCTAssertEqual(others, .changed, "a folder on the way belongs to another account")
         XCTAssertEqual([recycled, after], [0, 0])
 
         do {
@@ -411,6 +502,7 @@ final class RenameUpgradeTests: XCTestCase {
     /// removal's from before the Trash until after the registration.
     @MainActor
     func testTheLockIsHeldAcrossTheTrashAndTheRegistration() async throws {
+        try useRealFolders()
         try makeApp(old)
         let lock = try XCTUnwrap(self.lock)
         func held(_ step: String) {
@@ -423,6 +515,23 @@ final class RenameUpgradeTests: XCTestCase {
         XCTAssertEqual(result, .removed)
         guard case .acquired(let next) = lock.claim() else { return XCTFail("still held") }
         next.release()
+    }
+
+    /// The timed release is for a Login Items call that never answers. A signature check or a
+    /// Trash slower than that limit keeps the lock, so this test is as slow as the limit.
+    @MainActor
+    func testTheRemovalKeepsTheLockPastTheLoginItemsLimit() async throws {
+        try useRealFolders()
+        try makeApp(old)
+        let lock = try XCTUnwrap(self.lock)
+        let result = try await RenameUpgrade.remove(
+            old, teamID: "T", lock: lock, verify: { _, _ in true },
+            recycle: { _ in
+                try await Task.sleep(for: .seconds(LoginItemsCall.limit + 1))
+                guard case .heldElsewhere = lock.claim() else { return XCTFail("given back") }
+            },
+            afterRemoval: { true })
+        XCTAssertEqual(result, .removed)
     }
 
     @MainActor
@@ -547,6 +656,8 @@ final class RenameUpgradeTests: XCTestCase {
             of: "guard !RenameUpgrade.startedFromOldName(executable: Bundle.main.executableURL)"))
         let call = try XCTUnwrap(registrar.range(of: "try service.register()"))
         XCTAssertLessThan(guarded.lowerBound, call.lowerBound)
+        // Refused out loud: a plain return would read as registered.
+        XCTAssertTrue(registrar.contains("else {\n            throw OldNameStart()"))
     }
 
     func testThePackageRenamesThePathsTheAppKnows() throws {

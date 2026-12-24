@@ -29,6 +29,7 @@ struct AppCopyNotices: ViewModifier {
             ForEach(Self.listed(found.copies, waiting: waiting), id: \.self) { copy in
                 OtherCopyBanner(
                     copy: copy, teamID: found.teamID,
+                    canRemove: RenameUpgrade.canTrash(copy),
                     startsRuns: RenameUpgrade.mayStartScheduledRuns(
                         copy, running: running, status: workspace.tickerStatus),
                     isGone: copy == waiting && !found.copies.contains(copy),
@@ -54,6 +55,8 @@ struct OtherCopyBanner: View {
 
     let copy: URL
     let teamID: String
+    /// This account can move the copy to the Trash.
+    var canRemove = true
     /// This copy can still be the one the background item starts.
     var startsRuns = false
     /// The copy is in the Trash and the background item is still to be moved.
@@ -66,21 +69,33 @@ struct OtherCopyBanner: View {
     var retry: @MainActor () async -> RenameUpgrade.Removal = {
         await RenameUpgrade.moveAfterTrash()
     }
-    /// Set by the click; a preview passes it in.
+    /// Set by the click; a preview passes them in.
     @State var failure: Failure? = nil
+    @State var retryNote: String? = nil
     @State private var isMoving = false
+
+    /// Another account can name the folders a copy sits in.
+    static func shown(_ copy: URL) -> String {
+        SharedWorkspace.strippingControlCharacters(copy.path)
+    }
 
     /// What the banner says, one entry a sentence: the second only while that copy can still
     /// start the scheduled runs.
-    static func sentences(copy: URL, startsRuns: Bool) -> [String] {
+    static func sentences(copy: URL, startsRuns: Bool, canRemove: Bool = true) -> [String] {
         var lines = [L("""
-            Another copy of this app is at \(copy.path). Both use one workspace and one background \
+            Another copy of this app is at \(shown(copy)). Both use one workspace and one background \
             item.
             """)]
         if startsRuns {
             lines.append(L("""
-                Scheduled runs can still be started by that copy. Remove it to move them to this \
-                app.
+                Opening this app moves the scheduled runs here, but that copy can take them \
+                back. Remove it to end that.
+                """))
+        }
+        if !canRemove {
+            lines.append(L("""
+                This account cannot remove it. An administrator has to remove it, for example \
+                with your management tool.
                 """))
         }
         return lines
@@ -93,6 +108,12 @@ struct OtherCopyBanner: View {
             app, so scheduled runs may not start. Check that it is on in Login Items and choose \
             Retry, or quit this app and open it from Applications.
             """)
+    }
+
+    /// A Retry that moved nothing says so: the standing line alone looks as if nothing ran.
+    static func retryNote(wasGone: Bool, failed: Failure) -> String? {
+        wasGone && failed.message == notMoved
+            ? L("Retry did not move the background item.") : nil
     }
 
     /// A copy already in the Trash is not removed again: only the background item is made.
@@ -140,20 +161,13 @@ struct OtherCopyBanner: View {
     }
 
     var body: some View {
-        let lines = isGone ? [Self.notMoved] : Self.sentences(copy: copy, startsRuns: startsRuns)
+        let lines = isGone
+            ? [Self.notMoved]
+            : Self.sentences(copy: copy, startsRuns: startsRuns, canRemove: canRemove)
         InlineBanner(
             icon: "square.on.square", tone: .warn,
-            action: .init(
-                label: isGone ? L("Retry") : L("Move to Trash"), isDisabled: isMoving,
-                help: copy.path
-            ) {
-                failure = nil
-                isMoving = true
-                Task {
-                    await moveToTrash()
-                    isMoving = false
-                }
-            }
+            // Retry moves no file, so it stays where this account could not move one.
+            action: canRemove || isGone ? button : nil
         ) {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(lines, id: \.self) { line in
@@ -173,17 +187,38 @@ struct OtherCopyBanner: View {
                         }
                     }
                 }
+                if let retryNote {
+                    Text(retryNote)
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .announces(lines.joined(separator: " "))
         }
     }
 
-    private func moveToTrash() async {
+    private var button: InlineBannerAction {
+        InlineBannerAction(
+            label: isGone ? L("Retry") : L("Move to Trash"), isDisabled: isMoving, help: Self.shown(copy)
+        ) {
+            failure = nil
+            retryNote = nil
+            isMoving = true
+            let wasGone = isGone
+            Task {
+                await moveToTrash(wasGone: wasGone)
+                isMoving = false
+            }
+        }
+    }
+
+    private func moveToTrash(wasGone: Bool) async {
         let failed = await Self.attempt(
             copy, teamID: teamID, remove: Self.action(isGone: isGone, remove: remove, retry: retry),
             onRemoved: onRemoved, onNotRegistered: onNotRegistered)
         guard let failed else { return }
         failure = failed
+        retryNote = Self.retryNote(wasGone: wasGone, failed: failed)
         // Posted at each attempt: a second identical result changes nothing on screen.
         AccessibilityNotification.Announcement(failed.message).post()
     }
@@ -238,10 +273,21 @@ private let previewCopies: RenameUpgrade.Found = (
     .preferredColorScheme(.dark)
 }
 
+#Preview("Another copy this account cannot remove") {
+    OtherCopyBanner(
+        copy: URL(fileURLWithPath: "/Applications/JamfReports.app"), teamID: "TEAMABCDEF",
+        canRemove: false, startsRuns: true, onRemoved: {})
+        .padding()
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .preferredColorScheme(.dark)
+}
+
 #Preview("Copy gone, background item not moved") {
     OtherCopyBanner(
         copy: URL(fileURLWithPath: "/Applications/JamfReports.app"), teamID: "TEAMABCDEF",
-        isGone: true, onRemoved: {})
+        isGone: true, onRemoved: {},
+        retryNote: OtherCopyBanner.retryNote(
+            wasGone: true, failed: .init(message: OtherCopyBanner.notMoved)))
         .padding()
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .preferredColorScheme(.dark)

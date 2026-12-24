@@ -246,7 +246,8 @@ struct GlobalHealthBanner: View {
             }
         }
         // The banner with Move to Trash is on Automation.
-        if otherCopy != nil, !freshness.contains(where: { $0.kind == .failing }) {
+        if otherCopy != nil, !freshness.contains(where: { $0.kind == .failing }),
+           !hasTroubledRun(automation) {
             return .openAutomation
         }
         if reviewLeads(
@@ -423,7 +424,8 @@ struct GlobalHealthBanner: View {
             )
         }
         // Above stale data: it can run the schedules at its own version, and one click ends it.
-        if let otherCopy {
+        // Below a run that is late or failed: a copy this account cannot remove stays for good.
+        if let otherCopy, !hasTroubledRun(automation) {
             var detail = otherCopy == .startsRuns
                 ? L("Scheduled runs can still be started by that copy")
                 : L("Both use one workspace and one background item")
@@ -502,6 +504,10 @@ struct GlobalHealthBanner: View {
         return nil
     }
 
+    nonisolated private static func hasTroubledRun(_ issues: [AutomationHealthIssue]) -> Bool {
+        issues.contains { $0.kind == .overdue || $0.kind == .failing }
+    }
+
     nonisolated private static func withOverflow(_ names: String, extra: Int) -> String {
         extra > 0 ? L("\(names) +\(extra) more") : names
     }
@@ -552,6 +558,15 @@ struct GlobalHealthBanner: View {
 }
 
 #if DEBUG
+#Preview("Another copy that starts nothing") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [], isRemediating: false,
+        otherCopy: .present, onOpenAutomation: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
 #Preview("First-sight review waiting") {
     GlobalHealthBanner(
         freshnessIssues: [], automationIssues: [], isRemediating: false,

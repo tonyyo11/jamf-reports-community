@@ -50,6 +50,15 @@ final class AppCopyNoticesTests: XCTestCase {
         XCTAssertNil(store.otherCopyState)
     }
 
+    func testDemoModeTurnedOnDuringTheSearchKeepsNothing() async {
+        let store = makeStore()
+        await store.refreshOtherCopies {
+            store.demoMode = true
+            return ([self.oldCopy], "TEAMABCDEF")
+        }
+        XCTAssertEqual(store.otherCopies.copies, [])
+    }
+
     func testOutsideDemoModeWhatIsFoundIsKept() async {
         let store = makeStore()
         await store.refreshOtherCopies { ([self.oldCopy], "TEAMABCDEF") }
@@ -153,6 +162,9 @@ final class AppCopyNoticesTests: XCTestCase {
     /// The view's wiring, which no test draws: the search, the demo gate and the second sentence.
     func testTheNoticesLookGateAndSayWhatTheyShould() throws {
         let text = try XCTUnwrap(Self.sources()["OtherCopyBanner.swift"])
+        let store = try XCTUnwrap(Self.sources()["WorkspaceStore+OtherCopies.swift"])
+        // Without the running copy the strip would not follow the record once it has moved.
+        XCTAssertTrue(store.contains("$0, running: running, status: tickerStatus"))
         for line in [
             "content.task(id: workspace.demoMode) { await workspace.refreshOtherCopies() }",
             "if !workspace.demoMode {\n            "
@@ -165,27 +177,100 @@ final class AppCopyNoticesTests: XCTestCase {
             "onNotRegistered: { workspace.otherCopyTrashed(copy, registered: false) })",
             "let running = RenameUpgrade.bundle(holding: Bundle.main.executableURL)",
             "copy: copy, teamID: found.teamID,",
+            "canRemove: RenameUpgrade.canTrash(copy),",
             "try await RenameUpgrade.remove($0, teamID: $1)",
             "await RenameUpgrade.moveAfterTrash()",
             "copy, teamID: teamID, remove: Self.action(isGone: isGone, remove: remove, "
                 + "retry: retry),",
             "onRemoved: onRemoved, onNotRegistered: onNotRegistered)",
             "label: isGone ? L(\"Retry\") : L(\"Move to Trash\"),",
-            "let lines = isGone ? [Self.notMoved] : "
-                + "Self.sentences(copy: copy, startsRuns: startsRuns)",
+            "let lines = isGone\n            ? [Self.notMoved]\n            : "
+                + "Self.sentences(copy: copy, startsRuns: startsRuns, canRemove: canRemove)",
             "if let failure, !lines.contains(failure.message) {",
             "Text(failure.message)",
-            "failure = nil\n                isMoving = true",
+            "failure = nil\n            retryNote = nil\n            isMoving = true",
+            "let wasGone = isGone",
             "failure = failed",
+            "retryNote = Self.retryNote(wasGone: wasGone, failed: failed)",
+            "Text(retryNote)",
             "if failure.offersFinder {",
             "startsRuns: RenameUpgrade.mayStartScheduledRuns(",
             "copy, running: running, status: workspace.tickerStatus)",
-            "help: copy.path",
+            "help: Self.shown(copy)",
             ".announces(lines.joined(",
             "AccessibilityNotification.Announcement(failed.message).post()",
         ] {
             XCTAssertTrue(text.contains(line), line)
         }
+    }
+
+    /// A copy this account cannot remove stays, so what has to be acted on keeps the strip.
+    func testAnotherCopyRanksBelowWhatHasToBeActedOn() throws {
+        let item = AttentionItem(
+            code: .proBackupChoiceNeeded, message: "m", firstSeen: Date(), lastSeen: Date(),
+            count: 1, profile: "a", runLog: nil)
+        func run(_ kind: AutomationHealthIssue.Kind) -> AutomationHealthIssue {
+            AutomationHealthIssue(
+                label: "a", displayName: "a", kind: kind, isMulti: false, profile: "a",
+                expectedFire: nil, lastRunFinishedAt: nil)
+        }
+        for (name, automation, config, refused, unreadable, attention) in [
+            ("attention", [], [], false, nil, [item]),
+            ("shared config", [], ["notify.url"], false, nil, []),
+            ("refused folder", [], [], true, nil, []),
+            ("unreadable schedules", [], [], false, "schedules.json could not be read.", []),
+            ("an overdue run", [run(.overdue)], [], false, nil, []),
+            ("a failing run", [run(.failing)], [], false, nil, []),
+        ] as [(String, [AutomationHealthIssue], [String], Bool, String?, [AttentionItem])] {
+            func shown(_ copy: RenameUpgrade.OtherCopyState?) -> GlobalHealthBanner.Headline? {
+                GlobalHealthBanner.headline(
+                    freshness: [], automation: automation, sharedConfig: config,
+                    automationFolderRefused: refused, scheduleStoreUnreadable: unreadable,
+                    attention: attention, otherCopy: copy)
+            }
+            func pressed(_ copy: RenameUpgrade.OtherCopyState?) -> GlobalHealthBanner.PrimaryAction {
+                GlobalHealthBanner.primaryAction(
+                    freshness: [], canCollect: true, sharedConfig: config,
+                    automationFolderRefused: refused,
+                    scheduleStoreUnreadable: unreadable != nil, attention: attention,
+                    automation: automation, otherCopy: copy)
+            }
+            XCTAssertNotNil(shown(nil), name)
+            XCTAssertEqual(shown(.startsRuns)?.text, shown(nil)?.text, name)
+            XCTAssertEqual(pressed(.startsRuns), pressed(nil), name)
+        }
+
+        // With stale data too, a late run keeps the button from going to the other copy.
+        let stale = [DataFreshnessIssue(
+            snapshotKind: "security", tier: .refresh, kind: .stale,
+            lastSuccess: Date(timeIntervalSince1970: 1_700_000_000), consecutiveFailures: 0,
+            lastFailure: nil)]
+        for copy in [nil, RenameUpgrade.OtherCopyState.startsRuns] {
+            XCTAssertEqual(
+                GlobalHealthBanner.primaryAction(
+                    freshness: stale, canCollect: true, automation: [run(.overdue)],
+                    otherCopy: copy),
+                .collectNow)
+        }
+    }
+
+    func testARetryThatMovedNothingSaysSo() {
+        let notMoved = OtherCopyBanner.Failure(
+            message: OtherCopyBanner.notMoved, offersFinder: false)
+        XCTAssertEqual(
+            OtherCopyBanner.retryNote(wasGone: true, failed: notMoved),
+            "Retry did not move the background item.")
+        // The first move says it once, on the standing line.
+        XCTAssertNil(OtherCopyBanner.retryNote(wasGone: false, failed: notMoved))
+        XCTAssertNil(OtherCopyBanner.retryNote(
+            wasGone: true, failed: OtherCopyBanner.Failure(message: "other")))
+    }
+
+    func testAFolderNameCannotAddItsOwnLineToTheBanner() {
+        let copy = URL(fileURLWithPath: "/tmp/a\n\u{202E}b/Junco.app")
+        XCTAssertEqual(OtherCopyBanner.shown(copy), "/tmp/ab/Junco.app")
+        XCTAssertTrue(OtherCopyBanner.sentences(copy: copy, startsRuns: false)[0]
+            .contains("/tmp/ab/Junco.app."))
     }
 
     func testTheBannerNamesTheRunsOnlyWhileThatCopyCanStartThem() {
@@ -199,8 +284,8 @@ final class AppCopyNoticesTests: XCTestCase {
         XCTAssertEqual(runs.count, 2)
         XCTAssertEqual(runs.first, plain.first)
         XCTAssertEqual(
-            runs.last, "Scheduled runs can still be started by that copy. Remove it to move "
-                + "them to this app.")
+            runs.last, "Opening this app moves the scheduled runs here, but that copy can take "
+                + "them back. Remove it to end that.")
     }
 
     func testOnlyACleanRemovalTakesTheBannerAway() async {
@@ -246,6 +331,71 @@ final class AppCopyNoticesTests: XCTestCase {
                 + "management tool.")
     }
 
+    @MainActor private final class Move {
+        var asked = 0
+        var finish: CheckedContinuation<RenameUpgrade.Removal, Never>?
+    }
+
+    /// Draws the banner and presses its button with a stand-in remover that is held open: the
+    /// button is off while the move runs, and what it answers is drawn.
+    func testTheBannerPressesItsButtonAndDrawsWhatTheMoveSaid() async throws {
+        let move = Move()
+        let banner = OtherCopyBanner(
+            copy: oldCopy, teamID: "T", startsRuns: true, onRemoved: {},
+            remove: { _, _ in
+                move.asked += 1
+                return await withCheckedContinuation { move.finish = $0 }
+            })
+        let busy = "Another run is still working"
+        var step = 0
+        let nodes = try await AccessibilityTree.nodes(of: banner) { nodes in
+            let button = nodes.first {
+                $0.role == "AXButton" && $0.texts.contains("Move to Trash")
+            }
+            switch step {
+            case 0 where button != nil:
+                button?.press()
+                step = 1
+            case 1 where move.finish != nil && button?.enabled == false:
+                button?.press()
+                move.finish?.resume(returning: .busy)
+                move.finish = nil
+                step = 2
+            case 2:
+                return button?.enabled == true
+                    && nodes.contains { $0.texts.contains { $0.hasPrefix(busy) } }
+            default:
+                break
+            }
+            return false
+        }
+        XCTAssertEqual(step, 2, nodes.map(\.description).joined(separator: "\n"))
+        XCTAssertEqual(move.asked, 1, "a second press does nothing while the move runs")
+        let texts = nodes.flatMap(\.texts)
+        for line in OtherCopyBanner.sentences(copy: oldCopy, startsRuns: true) + [busy] {
+            XCTAssertTrue(texts.contains { $0.contains(line) }, line)
+        }
+    }
+
+    /// Finder would ask for an administrator's password; the app's own move would only fail.
+    func testACopyThisAccountCannotRemoveGetsNoButton() async throws {
+        let banner = OtherCopyBanner(
+            copy: oldCopy, teamID: "T", canRemove: false, onRemoved: {})
+        let nodes = try await AccessibilityTree.nodes(of: banner) { nodes in
+            nodes.contains { $0.texts.contains { $0.contains("Another copy") } }
+        }
+        let texts = nodes.flatMap(\.texts)
+        XCTAssertTrue(texts.contains { $0.contains("An administrator has to") }, "\(texts)")
+        XCTAssertFalse(nodes.contains { $0.role == "AXButton" }, "\(texts)")
+        // Retry moves no file, so a copy already in the Trash keeps it.
+        let gone = OtherCopyBanner(
+            copy: oldCopy, teamID: "T", canRemove: false, isGone: true, onRemoved: {})
+        let after = try await AccessibilityTree.nodes(of: gone) { nodes in
+            nodes.contains { $0.role == "AXButton" }
+        }
+        XCTAssertTrue(after.contains { $0.role == "AXButton" && $0.texts.contains("Retry") })
+    }
+
     /// Retry, offered once the copy is in the Trash, makes the item and removes nothing.
     func testRetryRemovesNothing() async throws {
         var removes = 0
@@ -261,7 +411,8 @@ final class AppCopyNoticesTests: XCTestCase {
         }
     }
 
-    /// File name to text, for every Swift file of the app.
+    /// File name to text without its comment lines, for every Swift file of the app: a call that
+    /// was commented out is not a call.
     private static func sources() throws -> [String: String] {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -271,6 +422,9 @@ final class AppCopyNoticesTests: XCTestCase {
         for case let path as String in walker where path.hasSuffix(".swift") {
             sources[URL(fileURLWithPath: path).lastPathComponent] = try String(
                 contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+                .components(separatedBy: "\n")
+                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+                .joined(separator: "\n")
         }
         return sources
     }

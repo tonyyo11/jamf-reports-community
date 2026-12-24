@@ -57,7 +57,9 @@ enum RenameUpgrade {
     }
 
     /// Moves this account's background item record to where the app now is, then removes the
-    /// link. The record keeps the path it was made from and `register()` alone does not move it.
+    /// link. It unregisters first because after a rename in place `register()` alone left the
+    /// item failing to start. With a second copy installed, `register()` does move the record to
+    /// the copy that calls it (`applyAutomationPolicy`, `bootstrapTickerHeadless`).
     /// The stored path is per account, so a second person on the Mac is handled when they open
     /// the app, after the link is gone too.
     static func moveTickerRecord(
@@ -167,6 +169,7 @@ enum RenameUpgrade {
     @MainActor
     static func remove(
         _ copy: URL, teamID: String, lock: TickLock = TickLock(url: TickLock.defaultURL),
+        account: uid_t = getuid(),
         verify: @escaping @Sendable (URL, String) -> Bool
             = CodeSignVerifier.verify(url:expectedTeamID:),
         recycle: @MainActor (URL) async throws -> Void = {
@@ -180,9 +183,16 @@ enum RenameUpgrade {
         if case .heldElsewhere = claim { return .busy }
         defer { if case .acquired(let hold) = claim { hold.release() } }
         if FileManager.default.fileExists(atPath: copy.path) {
+            // The check takes time and the Trash goes by path: what is moved has to be what was
+            // there when the check started.
+            var checked = stat(), now = stat()
+            let seen = lstat(copy.path, &checked) == 0
             // Off the main actor: the signature check reads the whole bundle.
             let ours = await Task.detached { isOurCopy(copy, teamID: teamID, verify: verify) }.value
-            guard ours else { return .changed }
+            guard seen, ours, isReachedThroughOurFolders(copy, account: account),
+                  lstat(copy.path, &now) == 0, now.st_dev == checked.st_dev,
+                  now.st_ino == checked.st_ino
+            else { return .changed }
             try await recycle(copy)
         }
         return await afterRemoval() ? .removed : .removedNotRegistered
@@ -232,6 +242,63 @@ enum RenameUpgrade {
         if case .heldElsewhere = claim { return .busy }
         defer { if case .acquired(let hold) = claim { hold.release() } }
         return await afterRemoval() ? .removed : .removedNotRegistered
+    }
+
+    /// Whether this account can move `copy` to the Trash: the move writes the folder the copy is
+    /// in and the bundle's own `..` entry, and a copy a package installed is root's.
+    static func canTrash(_ copy: URL, account: uid_t = getuid()) -> Bool {
+        // One already gone keeps its button: `remove` then only makes the background item.
+        guard FileManager.default.fileExists(atPath: copy.path) else { return true }
+        return isReachedThroughOurFolders(copy, account: account)
+            && FileManager.default.isWritableFile(atPath: copy.path)
+            && FileManager.default.isWritableFile(atPath: copy.deletingLastPathComponent().path)
+    }
+
+    /// The move goes by path, so whoever can change a step of it chooses what is moved. Every
+    /// step is a real folder, root's or this account's, that no one else can write. A link is
+    /// refused, root's included: what it leads through is not on the path.
+    static func isReachedThroughOurFolders(_ copy: URL, account: uid_t = getuid()) -> Bool {
+        var step = ""
+        for name in copy.pathComponents.dropFirst().dropLast() {
+            step += "/" + name
+            var entry = stat()
+            // `..` is a folder to `lstat`, and then the path named is not the one walked.
+            guard name != "..", lstat(step, &entry) == 0, entry.st_mode & S_IFMT == S_IFDIR,
+                  entry.st_uid == 0 || entry.st_uid == account, !isOpenToOthers(step, entry)
+            else { return false }
+        }
+        return true
+    }
+
+    /// Another account can add or remove entries, by the mode or by an allow entry of an ACL.
+    /// In a sticky folder each entry stays its owner's. Groups 0 and 80 are administrators,
+    /// as of `/Applications`.
+    private static func isOpenToOthers(_ path: String, _ entry: stat) -> Bool {
+        guard entry.st_mode & S_ISVTX == 0 else { return false }
+        if entry.st_mode & S_IWOTH != 0 { return true }
+        if entry.st_mode & S_IWGRP != 0, entry.st_gid != 0, entry.st_gid != 80 { return true }
+        return allowsWritingByACL(path)
+    }
+
+    /// An ACL that cannot be read counts as one that allows.
+    private static func allowsWritingByACL(_ path: String) -> Bool {
+        errno = 0
+        guard let acl = acl_get_link_np(path, ACL_TYPE_EXTENDED) else { return errno != ENOENT }
+        defer { acl_free(UnsafeMutableRawPointer(acl)) }
+        let writes = [ACL_ADD_FILE, ACL_ADD_SUBDIRECTORY, ACL_DELETE_CHILD]
+        var next = ACL_FIRST_ENTRY
+        var item: acl_entry_t?
+        while acl_get_entry(acl, Int32(next.rawValue), &item) == 0, let entry = item {
+            next = ACL_NEXT_ENTRY
+            var tag = ACL_UNDEFINED_TAG
+            var set: acl_permset_t?
+            guard acl_get_tag_type(entry, &tag) == 0, acl_get_permset(entry, &set) == 0
+            else { return true }
+            if tag == ACL_EXTENDED_ALLOW, writes.contains(where: { acl_get_perm_np(set, $0) == 1 }) {
+                return true
+            }
+        }
+        return false
     }
 
     /// What LaunchServices lists for this app, and the fixed old path.
