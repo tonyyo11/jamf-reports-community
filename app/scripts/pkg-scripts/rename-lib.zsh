@@ -110,7 +110,7 @@ jr_unused() {
   done
   exec {fd}<&-
   # Digits only: `kill -9 -1` would reach every process.
-  [[ -n $code || $pid != <-> ]] || kill -9 $pid 2>/dev/null
+  [[ -n $code || -z $pid || -n ${pid//[0-9]/} ]] || kill -9 $pid 2>/dev/null
   [[ -z $text && $code == 1 ]] && return 0
   if [[ -n $text && -z ${text//[0-9$'\n']/} ]]; then
     jr_why="the old app is running"
@@ -131,7 +131,9 @@ jr_finish_earlier() {
   local -a left
   # `gone` was checked and meant for deletion, so only the delete is owed. Where the old name
   # is free, the loop below makes the links.
-  for stage in "$holding"/junco.*/gone(N/); do
+  for stage in "$holding"/junco.*(N/); do
+    stage=$stage/gone
+    [[ -d $stage && ! -L $stage ]] || continue
     if /bin/rm -rfx "$stage"; then
       jr_log "removed an old app left in ${stage:h}"
       [[ ! -e $old && ! -L $old ]] || /bin/rmdir "${stage:h}" 2>/dev/null
