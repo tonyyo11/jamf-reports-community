@@ -540,6 +540,18 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
         try assertRecordedAsUnread("school-overview")
     }
 
+    /// jamf-cli's enveloped list shape is read like a bare one.
+    func testAnEnvelopedOverviewThatReadNothingIsNotSaved() async throws {
+        let dir = try seedOverview("school-overview")
+        let before = files(in: dir)
+        try installOverviewStub(
+            overview: #"{"results":"# + Self.overview(["N/A", "N/A"]) + "}",
+            stderr: Self.refusalsAndOutage[0])
+        let error = try await schoolDeadRun()
+        XCTAssertEqual(deadCause(error), .outage)
+        XCTAssertEqual(files(in: dir), before)
+    }
+
     func testASchoolOverviewReadOnlyFromThePlatformIsNotSaved() async throws {
         let dir = try seedOverview("school-overview")
         let before = files(in: dir)

@@ -4383,7 +4383,8 @@ struct ReportEngine: Sendable {
     /// are not counted; were jamf-cli to rename that section, every row would count again.
     static func isUnreadOverview(kind: String, _ payload: Data) -> Bool {
         guard kind == "school-overview" || kind == "protect-overview",
-              let rows = try? JSONSerialization.jsonObject(with: payload) as? [[String: Any]]
+              let rows = try? JSONSerialization.jsonObject(with: payload.unwrappingResults)
+                  as? [[String: Any]]
         else { return false }
         let own = rows.filter { $0["section"] as? String != "Platform" }
         return !own.isEmpty && own.allSatisfy { $0["value"] as? String == "N/A" }
