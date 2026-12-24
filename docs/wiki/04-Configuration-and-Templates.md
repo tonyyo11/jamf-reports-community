@@ -430,6 +430,8 @@ Reports and still move to the archive as new runs replace them.
 `output.csv_folder: true` (default off) also writes one CSV per workbook tab into a
 `<workbook name>_csv` folder beside every workbook, including a scheduled run's; the Generate
 sheet's **CSV folder** format and `jamf-reports generate --csv-folder` do it for one run.
+Where the workbook is whole, the CSV folder is not reported as partial, even when the HTML
+report beside it lacks a source.
 `output.latest_copy: true` (default off; Config › Output) also copies each file a run made
 (the workbook, its CSV folder, the HTML and PDF formats and the inventory CSV) into a `Latest`
 folder inside the reports folder, without the date and time in the name
@@ -675,7 +677,9 @@ Operational, Compliance, Asset, Security Posture, School) or **Custom**, any she
 tick (your choice is remembered), the formats (XLSX, HTML, PDF, CSV, CSV folder), whether to collect
 fresh data first (off by default when your data is under an hour old) and whether to run a
 Health Audit first. It replaces the old Generate HTML button, and it has no schedule form:
-use Automation for that.
+use Automation for that. A workspace with no Jamf Pro, such as a Protect only one, offers
+**Custom** alone, and a Jamf School workspace offers **School**. A Protect only workspace has no
+CSV format.
 
 | Template | Audience | Cadence | Focus |
 |---|---|---|---|

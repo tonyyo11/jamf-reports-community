@@ -100,7 +100,9 @@ Every collect or generate run writes one `summary_<date>.json` file to:
 Each file is a per-day aggregate — date, total devices, compliance percentage, FileVault
 percentage, patch percentage, and related metrics. The Trends screen reads this directory;
 one file equals one point on the timeline. The first run of a given day writes that day's
-summary; a later run the same day replaces it only when it measured a source the first run could not.
+summary; a later run the same day replaces it when it collected a source afresh, measured something the
+first run could not, or ran after **Leave unmanaged devices out** was changed. A run that read
+no Macs never replaces a day that counted them.
 The replacement keeps the day's Security Score when that run could not measure a factor the score
 had counted, unless a change to **Leave unmanaged devices out** between them changed which Macs the
 score counts. When it keeps the score, the run log says so in a `[warn]` line. See [Data Provenance](https://github.com/tonyyo11/jamf-reports-community/wiki/11-Data-Provenance)

@@ -317,8 +317,9 @@ Config Doctor's "Treat as shared…" button, on the row titled "Optional: treat 
 with `--apply`). It saves this Mac's first pin: `config.yaml` is not changed and nothing is
 confirmed. What it changes on this Mac is listed before you accept it: held values wait for your
 Confirm in the app, scheduled runs and the command line; the Jamf Pro backup is held back and the
-Jamf Protect backup skipped until you allow them in Backups (scheduled Jamf Pro backups that already
-ran here continue for up to 3 runs while `config.yaml` makes no choice); backup pruning deletes only
+Jamf Protect backup skipped until you allow them in Backups (where a backup schedule had already
+backed the workspace up on this Mac, up to 3 more scheduled or command-line backups run while
+`config.yaml` makes no choice); backup pruning deletes only
 backups this Mac wrote; account names and purchasing details in snapshots saved before 2.12 are no
 longer removed automatically after a collect (Config Doctor's Remove account names still removes
 them when you choose it, unless `jamf_cli.keep_account_names` is set to anything but `false` or
