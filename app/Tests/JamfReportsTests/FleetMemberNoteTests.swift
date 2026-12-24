@@ -181,6 +181,16 @@ final class FleetMemberNoteTests: XCTestCase {
         try summary("2026-12-21", profile: "alpha", root: root)
         XCTAssertEqual(
             FleetReportEmitter.memberNotes([("alpha", loaded)], protectOnly: []), [])
+
+        // One whose date is not its file name's is no day of its own.
+        let dir = root.appendingPathComponent("alpha/snapshots/summaries", isDirectory: true)
+        try FileManager.default.copyItem(
+            at: dir.appendingPathComponent("summary_2026-12-20.json"),
+            to: dir.appendingPathComponent("summary_2026-12-22.json"))
+        XCTAssertEqual(
+            FleetReportEmitter.memberNotes([("alpha", loaded)], protectOnly: []),
+            ["alpha: the newest daily summary could not be read, "
+                + "so its figures are from 2026-12-20"])
     }
 
     func testAHistoryFolderThatIsNotUsedIsSaid() throws {
@@ -203,6 +213,21 @@ final class FleetMemberNoteTests: XCTestCase {
             at: root.appendingPathComponent("alpha/snapshots", isDirectory: true))
         XCTAssertTrue(
             try csv(root).contains(unused + "and it has no summary of its own, so it is left out"))
+
+        // The other notes about the summaries say it too.
+        let also = "; the history folder config.yaml names is not used"
+        try summary("2026-12-22", profile: "alpha", root: root, body: "{")
+        var later = try csv(root)
+        XCTAssertTrue(later.contains(
+            "alpha: no daily summary could be read, so it is left out" + also), later)
+        try summary("2026-12-21", profile: "alpha", root: root)
+        later = try csv(root)
+        XCTAssertTrue(later.contains("so its figures are from 2026-12-21" + also), later)
+        try FileManager.default.removeItem(
+            at: root.appendingPathComponent("alpha/snapshots", isDirectory: true))
+        try summary("2099-01-01", profile: "alpha", root: root)
+        later = try csv(root)
+        XCTAssertTrue(later.contains("dated in the future, so it is left out" + also), later)
     }
 
     func testAStrayFileInTheSummariesFolderIsNotCalledFutureDated() throws {

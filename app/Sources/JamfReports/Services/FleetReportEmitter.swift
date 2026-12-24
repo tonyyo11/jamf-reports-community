@@ -104,13 +104,16 @@ enum FleetReportEmitter {
                     + (member.summaries.last.map {
                         "so its figures are from its own summary of \($0.date)"
                     } ?? "and it has no summary of its own, so it is left out")
+            // A note about the summaries says the same of a history folder that is not used.
+            let unused = configured != nil ? ""
+                : "; the history folder config.yaml names is not used"
             guard let files = FileManager.snapshotFolderEntries(
                 in: dir, includingPropertiesForKeys: nil)
             else {
                 // A workspace never collected has no folder, and says nothing.
                 let there = FileManager.isLink(dir)
                     || FileManager.default.fileExists(atPath: dir.path)
-                return there ? noFolder : elsewhere
+                return there ? noFolder + unused : elsewhere
             }
             guard let newest = SummaryJSONParser.newestSummaryFile(in: files, now: now)
             else {
@@ -118,11 +121,11 @@ enum FleetReportEmitter {
                     CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent)
                 }
                 return dated
-                    ? "\(name): its daily summaries are dated in the future, so it is left out"
+                    ? "\(name): its daily summaries are dated in the future, so it is left out" + unused
                     : elsewhere
             }
             guard let day = member.summaries.last?.date else {
-                return "\(name): no daily summary could be read, so it is left out"
+                return "\(name): no daily summary could be read, so it is left out" + unused
             }
             guard newest.lastPathComponent != "summary_\(day).json" else { return elsewhere }
             // One that arrived after the summaries were loaded was never tried: read it now.
@@ -130,7 +133,7 @@ enum FleetReportEmitter {
                 newest, inside: WorkspacePaths.readRoot(for: dir))
             if let late, SummaryJSONParser.isDay(late.date, of: newest) { return elsewhere }
             return "\(name): the newest daily summary could not be read, "
-                + "so its figures are from \(day)"
+                + "so its figures are from \(day)" + unused
         }
     }
 
