@@ -113,7 +113,8 @@ final class CLIInstallerTests: XCTestCase {
             let shell = Process()
             shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
             shell.arguments = ["-f", "-c", command]
-            shell.environment = ["PATH": "\(tools.path):/bin:/usr/bin"]
+            // No /usr/bin: the real sudo is then never found, stub or not.
+            shell.environment = ["PATH": "\(tools.path):/bin"]
             shell.standardError = FileHandle.nullDevice
             try shell.run()
             shell.waitUntilExit()
@@ -143,7 +144,7 @@ final class CLIInstallerTests: XCTestCase {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.hasPrefix("//") }.joined(separator: "\n")
         for lines in [
-            ".disabled(isInstallingCLI)",
+            "installCommandLineTool()\n}\n.disabled(isInstallingCLI)",
             "guard !isInstallingCLI else { return }\nisInstallingCLI = true",
             "(cliInstallMessage, cliInstallCommand) = (nil, nil)\nTask {",
             """
@@ -353,6 +354,10 @@ final class CLIInstallerTests: XCTestCase {
                 + "/Contents/MacOS/JamfReports"
             try FileManager.default.createSymbolicLink(
                 atPath: dest.path, withDestinationPath: text)
+            // Ours, so what is refused is the command and not the link.
+            XCTAssertTrue(CLIInstaller.isOurs(
+                target: URL(fileURLWithPath: text), executableName: "JamfReports",
+                bundleIdentifier: Self.ourIdentifier), "\(index)")
             try FileManager.default.setAttributes(
                 [.posixPermissions: 0o555], ofItemAtPath: bin.path)
             addTeardownBlock {
