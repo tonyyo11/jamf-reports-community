@@ -410,7 +410,7 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func toastView(_ toast: Toast) -> some View {
+    fileprivate func toastView(_ toast: Toast) -> some View {
         HStack(spacing: 12) {
             Image(systemName: toastIcon(toast.style))
                 .font(.system(size: 14, weight: .semibold))
@@ -547,3 +547,19 @@ private struct WorkspaceStatusBar: View {
 
     var body: some View { StatusBar(status: workspace.statusLine) }
 }
+
+#if DEBUG
+/// The notice alone: it reads the store only when a button is pressed.
+#Preview("Toast: a warning that waits, and a success") {
+    let shell = ContentView()
+    return VStack(spacing: 0) {
+        shell.toastView(Toast(
+            message: "Refresh failed for the workspace. See the run log.",
+            style: .danger, action: .runHistory))
+        shell.toastView(Toast(message: "Copied.", style: .success))
+    }
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+#endif
