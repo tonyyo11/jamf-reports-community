@@ -21,7 +21,8 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   `Junco.app` is already there, or when the old copy fails the signature check, as a damaged
   copy or one you built yourself does; the installer log says why, on a line beginning
   `junco-rename:`. After installing by dragging from the disk
-  image, the old copy stays, and scheduled runs can still come from it until it is removed. The
+  image, the old copy stays. Until it is removed, either copy can start the scheduled runs, and both
+  can, so one workspace can get two runs. The
   **Automation** screen names it and says so, with **Manage automation** on or off.
   It names only a copy that passes the signature check and is signed as the new app is: a damaged
   copy or one you built yourself is never offered, so remove that one yourself.
