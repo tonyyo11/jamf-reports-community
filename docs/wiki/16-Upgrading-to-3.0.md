@@ -286,8 +286,8 @@ read and write the shared location.
 
 ## Best practices
 
-**Shared storage.** Give the folder only to people who may see the fleet's data. Run the same
-app version on every Mac, and use the same jamf-cli profile name. Sync providers and open
+**Shared storage.** Give the folder only to people who may see the fleet's data. Upgrade every
+Mac together, run the same app version on each, and use the same jamf-cli profile name. Sync providers and open
 files can leave conflict copies that the app cannot prevent.
 
 **Schedules.** One background item wakes about every five minutes and runs every schedule.
@@ -505,6 +505,10 @@ recounted.
 
 ## Known limits
 
+- In a shared workspace, a Mac still on 2.12 does not show the **Needs attention** items that
+  are new in 3.0, such as a data file that could not be read or was read only in part. Its next
+  run that saves the list leaves them out, so the 3.0 Macs lose the warning too, until one of
+  their runs finds the same thing again. Upgrade every Mac that shares a workspace together.
 - When a fleet report fails in an unattended run, `fleet-reports.log` keeps only the error's
   domain and code.
 - The HTML report can show the Security Score with no mention when the SOFA feed reads but
