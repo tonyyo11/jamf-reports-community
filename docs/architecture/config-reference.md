@@ -46,6 +46,12 @@ card has a "Send a daily heartbeat" switch; `NotifyConfigWriter` writes `false` 
 sets the key. Failure cards are limited to one per local day per schedule label and profile for the
 same failure (see the `WebhookNotifier` row).
 
+One case reads differently on a success card and in Run History. A scheduled report whose collect
+stood down for another Mac, and which then wrote its report with no failed sheet and nothing
+unread, is recorded as skipped, so its card reads Status `Success`. Run History reads a skip from
+the log's markers instead: it shows Partial while the `[partial] stood down:` line is within the
+log's last 1 KB, and Ok once later lines have pushed it out.
+
 **Webhook egress discipline (2.6).** Cards never contain report files or
 device-level rows — only aggregate metrics, statuses, and operational names.
 Every card ends with `WebhookNotifier.footer`: "Jamf Reports application notification", `branding.org_name` (through `ConfigSchema.displayText`, full detail only) and the send time in the Mac's zone; Teams cards open with a header band colored by `WebhookNotifier.Tone`. `notify.detail: minimal` reduces every card to event facts (counts/statuses, no

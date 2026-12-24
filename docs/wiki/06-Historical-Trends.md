@@ -102,7 +102,9 @@ percentage, patch percentage, and related metrics. The Trends screen reads this 
 one file equals one point on the timeline. The first run of a given day writes that day's
 summary; a later run the same day replaces it when it collected a source afresh, measured something the
 first run could not, or ran after **Leave unmanaged devices out** was changed. A run that read
-no Macs never replaces a day that counted them.
+no Macs never replaces a day that counted them. With that setting on, a run that cannot work out
+which Macs are unmanaged also leaves such a day's summary as it is, whatever it collected and even
+right after the setting was changed.
 The replacement keeps the day's Security Score when that run could not measure a factor the score
 had counted, unless a change to **Leave unmanaged devices out** between them changed which Macs the
 score counts. When it keeps the score, the run log says so in a `[warn]` line. See [Data Provenance](https://github.com/tonyyo11/jamf-reports-community/wiki/11-Data-Provenance)

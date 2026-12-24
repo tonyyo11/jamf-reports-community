@@ -137,7 +137,10 @@ last-seen buckets). A figure nothing measured is absent, never 0. The
 first collect/generate run of a given day writes the summary; a later run the same day
 replaces it when it collected a source afresh, measured a metric the first run could not
 (stale count, real mSCP bands instead of the proxy), or ran after **Leave unmanaged devices
-out** was changed. A run that read no Macs never replaces a day that counted them. One caveat: a
+out** was changed. A run that read no Macs never replaces a day that counted them. With
+that setting on, a run that cannot work out which Macs are unmanaged (for example, it read neither
+the computers list nor the compliance rows) also leaves such a day's summary as it is, even right
+after the setting was changed. One caveat: a
 generate-time rewrite does not know which inputs were fetched live, so an upgraded
 summary may omit the `collectionSources` map the morning collect recorded.
 
