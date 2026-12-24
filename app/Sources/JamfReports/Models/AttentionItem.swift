@@ -73,6 +73,13 @@ struct AttentionItem: Codable, Sendable, Equatable {
     }
 
     static let maxMessageLength = 160
+
+    /// `text` about the workspace `name`, cut in the name: the sentence around it says what to do.
+    static func message(naming name: String, _ text: (String) -> String) -> String {
+        let room = maxMessageLength - text("").count
+        let shown = name.count <= room ? name : String(name.prefix(max(room - 1, 0))) + "…"
+        return String(text(shown).prefix(maxMessageLength))
+    }
     /// The most sightings counted. Status files sit in a folder a peer can write, so a stored
     /// count is held to this range and adding one never overflows.
     static let maxCount = 1_000_000

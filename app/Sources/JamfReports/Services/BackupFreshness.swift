@@ -204,43 +204,42 @@ enum BackupFreshness {
     }
 
     static func timeUnreadMessage(profile: String, oldFile: Bool) -> String {
-        let name = ConfigSchema.displayText(profile)
-        let message = oldFile
-            ? L("""
-                Only an old schedule file may still back up \(name): the app cannot read the \
-                schedule's time. See Config Doctor.
-                """)
-            : L("""
-                No scheduled Jamf Pro backup of \(name) runs: the app cannot read the schedule's \
-                time. Delete the schedule and add it again.
-                """)
-        return String(message.prefix(AttentionItem.maxMessageLength))
+        AttentionItem.message(naming: ConfigSchema.displayText(profile)) { name in
+            oldFile
+                ? L("""
+                    Only an old schedule file may still back up \(name): the app cannot read the \
+                    schedule's time. See Config Doctor.
+                    """)
+                : L("""
+                    No Jamf Pro backup of \(name) runs: its schedule's time cannot be read. \
+                    Delete the schedule and add it again.
+                    """)
+        }
     }
 
     /// One sentence naming the age, whose schedule it is and its gap, never a grade. The item is
     /// this Mac's own: another Mac on a shared workspace judges its own schedules.
     static func message(profile: String, stale: Stale) -> String {
-        let name = ConfigSchema.displayText(profile)
-        let text: String
-        switch (stale.ageDays, stale.everyDays) {
-        case (let age?, 1):
-            text = L("""
-                The newest Jamf Pro backup of \(name) is \(age) days old; \
-                this Mac is scheduled to make one every day.
-                """)
-        case (let age?, let every):
-            text = L("""
-                The newest Jamf Pro backup of \(name) is \(age) days old; \
-                this Mac is scheduled to make one every \(every) days.
-                """)
-        case (nil, 1):
-            text = L("No Jamf Pro backup of \(name) is kept; this Mac is scheduled to make one every day.")
-        case (nil, let every):
-            text = L("""
-                No Jamf Pro backup of \(name) is kept; \
-                this Mac is scheduled to make one every \(every) days.
-                """)
+        AttentionItem.message(naming: ConfigSchema.displayText(profile)) { name in
+            switch (stale.ageDays, stale.everyDays) {
+            case (let age?, 1):
+                L("""
+                    The newest Jamf Pro backup of \(name) is \(age) days old; \
+                    this Mac is scheduled to make one every day.
+                    """)
+            case (let age?, let every):
+                L("""
+                    The newest Jamf Pro backup of \(name) is \(age) days old; \
+                    this Mac is scheduled to make one every \(every) days.
+                    """)
+            case (nil, 1):
+                L("No Jamf Pro backup of \(name) is kept; this Mac is scheduled to make one every day.")
+            case (nil, let every):
+                L("""
+                    No Jamf Pro backup of \(name) is kept; \
+                    this Mac is scheduled to make one every \(every) days.
+                    """)
+            }
         }
-        return String(text.prefix(AttentionItem.maxMessageLength))
     }
 }
