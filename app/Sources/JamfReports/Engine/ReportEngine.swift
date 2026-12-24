@@ -539,12 +539,9 @@ struct ReportEngine: Sendable {
             return false
         }
         do {
-            // Only a CSV folder is a folder: a file somebody put in the archive's is not lost.
             if AtomicInstall.isRealFolder(dest) {
-                let lost = try Workbook.trashIfLosing(dest, to: file)
-                if !lost.isEmpty {
-                    onLine?(Workbook.trashedLine(dest.lastPathComponent, holding: lost))
-                }
+                try replaceArchivedFolder(at: dest, with: file, onLine: onLine)
+                return true
             }
             if fm.fileExists(atPath: dest.path) {
                 try fm.removeItem(at: dest)
@@ -562,6 +559,29 @@ struct ReportEngine: Sendable {
             }
             return false
         }
+    }
+
+    /// Moves the CSV folder `folder` to `dest`, where the archive has one of that name. As when a
+    /// run replaces its folder, the old one goes to the Trash when it holds a file the new one does
+    /// not have, and is removed only once the new one is in its place.
+    private static func replaceArchivedFolder(
+        at dest: URL, with folder: URL, onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
+    ) throws {
+        // A link would answer for the files of the folder it points to.
+        guard AtomicInstall.isRealFolder(folder) else { throw POSIXError(.ENOTDIR) }
+        let fm = FileManager.default
+        let lost = try Workbook.trashIfLosing(dest, to: folder)
+        guard lost.isEmpty else {
+            onLine?(Workbook.trashedLine(dest.lastPathComponent, holding: lost))
+            return try fm.moveItem(at: folder, to: dest)
+        }
+        let aside = AtomicInstall.stagedURL(for: dest, isDirectory: true)
+        try fm.moveItem(at: dest, to: aside)
+        do { try fm.moveItem(at: folder, to: dest) } catch {
+            if rename(aside.path, dest.path) != 0 { AtomicInstall.recover(aside, of: dest) }
+            throw error
+        }
+        AtomicInstall.discardReplaced(aside, by: dest, Workbook.losesNothing)
     }
 
     // MARK: - Summary JSON emission (mirrors Python _build_summary_from_bridge)

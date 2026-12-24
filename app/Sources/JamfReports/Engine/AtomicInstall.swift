@@ -12,10 +12,11 @@ enum AtomicInstall {
     /// the staged one renamed in, and the old one removed, which leaves a short gap with no
     /// entry at the final name but still never follows a link.
     /// A real folder at `final` is replaced only by a folder, and only when `replacingFolderIf`
-    /// says it is one the caller wrote: the swap hands it to `discard`, which removes it and its
-    /// contents with no Trash. By default no real folder is ever replaced.
+    /// says of the old folder and the new one that nothing is lost: the swap removes the old one
+    /// and its contents with no Trash. By default no real folder is ever replaced.
     static func install(
-        _ staged: URL, at final: URL, replacingFolderIf replaceable: (URL) -> Bool = { _ in false }
+        _ staged: URL, at final: URL,
+        replacingFolderIf replaceable: (_ old: URL, _ new: URL) -> Bool = { _, _ in false }
     ) throws {
         var lastError: Int32 = EEXIST
         for _ in 0..<2 {
@@ -24,7 +25,7 @@ enum AtomicInstall {
             if exists { try checkFolderSwap(staged, at: final, replaceable) }
             let flags = UInt32(exists ? RENAME_SWAP : RENAME_EXCL)
             if renamex_np(staged.path, final.path, flags) == 0 {
-                if exists { discard(staged) }
+                if exists { discardReplaced(staged, by: final, replaceable) }
                 return
             }
             lastError = errno
@@ -145,16 +146,26 @@ enum AtomicInstall {
     /// A real folder at `final` is swapped out only for a folder, and only one `replaceable`
     /// accepts.
     private static func checkFolderSwap(
-        _ staged: URL, at final: URL, _ replaceable: (URL) -> Bool
+        _ staged: URL, at final: URL, _ replaceable: (URL, URL) -> Bool
     ) throws {
         guard isRealFolder(final) else { return }
         guard isRealFolder(staged) else { throw POSIXError(.EISDIR) }
-        // shortcut: checked, then swapped; a peer adding a file in between loses it.
-        guard replaceable(final) else { throw POSIXError(.ENOTEMPTY) }
+        guard replaceable(final, staged) else { throw POSIXError(.ENOTEMPTY) }
+    }
+
+    /// Removes the entry `final` took the place of, now under a hidden name. A real folder is
+    /// judged once more: with a file that came in after the first look it is kept, as
+    /// `<name>.recovered-<stamp>`.
+    static func discardReplaced(_ old: URL, by final: URL, _ replaceable: (URL, URL) -> Bool) {
+        if isRealFolder(old), !replaceable(old, final) {
+            recover(old, of: final)
+        } else {
+            discard(old)
+        }
     }
 
     private static func installByRename(
-        _ staged: URL, at final: URL, _ replaceable: (URL) -> Bool
+        _ staged: URL, at final: URL, _ replaceable: (URL, URL) -> Bool
     ) throws {
         guard isEntry(final) else {
             guard rename(staged.path, final.path) == 0 else { throw posixError() }
@@ -170,11 +181,12 @@ enum AtomicInstall {
             if rename(aside.path, final.path) != 0 { recover(aside, of: final) }
             throw failure
         }
-        discard(aside)
+        discardReplaced(aside, by: final, replaceable)
     }
 
-    /// The old entry renamed aside could not go back: give it a name the staging sweep never
-    /// matches, `<name>.recovered-<stamp>`, and log where it is, so it is not removed a day later.
+    /// The old entry renamed aside could not go back, or holds a file that came in late: give it a
+    /// name the staging sweep never matches, `<name>.recovered-<stamp>`, and log where it is, so it
+    /// is not removed a day later.
     /// An earlier recovery of the same second is not written over: the stamp moves on.
     @discardableResult
     static func recover(_ aside: URL, of final: URL, now: Date = Date()) -> URL {
@@ -186,7 +198,7 @@ enum AtomicInstall {
             try installExclusive(aside, at: named($0))
         }.map(named) ?? aside
         AppLogger.collect.error(
-            "AtomicInstall: \(final.lastPathComponent, privacy: .private) could not be put back; the earlier copy is at \(kept.path, privacy: .private)\(kept == aside ? stagingNameNote : "")")
+            "AtomicInstall: \(final.lastPathComponent, privacy: .private) was not put back or removed; the earlier copy is at \(kept.path, privacy: .private)\(kept == aside ? stagingNameNote : "")")
         return kept
     }
 

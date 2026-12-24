@@ -55,6 +55,7 @@ extension Workbook {
         case stagingFolderNotMade(String)
         case folderNotReplaced(String)
         case folderNotTrashed(String, holding: [String], reason: String)
+        case notInTrash
 
         var errorDescription: String? {
             switch self {
@@ -63,9 +64,9 @@ extension Workbook {
                 return "\(name) already exists and holds files a run did not write, or could not "
                     + "be read; move it aside first"
             case .folderNotTrashed(let name, let files, let reason):
-                return "\(name) already holds \(Workbook.listed(files)), which the new one does "
-                    + "not have, and could not be moved to the Trash (\(reason)); move it aside "
-                    + "first"
+                return "\(name) could not be moved to the Trash (\(reason)); move it aside first. "
+                    + Workbook.onlyItHolds(files)
+            case .notInTrash: return "macOS did not say where it put the folder"
             }
         }
     }
@@ -73,10 +74,21 @@ extension Workbook {
     /// Moves a folder to the Trash and returns where it is there. The call needs no window, so a
     /// scheduled run makes it too.
     @discardableResult
-    static func moveToTrash(_ url: URL) throws -> URL? {
+    static func moveToTrash(_ url: URL) throws -> URL {
         var landed: NSURL?
         try FileManager.default.trashItem(at: url, resultingItemURL: &landed)
-        return landed as URL?
+        return try confirmTrashed(url, at: landed as URL?)
+    }
+
+    /// A call that ends well is not taken at its word: the folder has left its place, and the
+    /// system named another where it is not known to be missing. (A Trash this app may not look
+    /// into answers with another error than "no such file".)
+    static func confirmTrashed(_ url: URL, at landed: URL?) throws -> URL {
+        var info = stat()
+        guard lstat(url.path, &info) != 0, let landed,
+              lstat(landed.path, &info) == 0 || errno != ENOENT
+        else { throw CSVFolderError.notInTrash }
+        return landed
     }
 
     /// `moveToTrash`, which uses the person's own Trash whatever a test does with the home folder:
@@ -141,7 +153,7 @@ extension Workbook {
         do {
             // Asked again at the swap: a file that came in since is not lost with the folder.
             try AtomicInstall.install(staging, at: folder) {
-                Self.holdsOnlyCSVFiles($0) && Self.files(in: $0, missingFrom: staging) == []
+                Self.holdsOnlyCSVFiles($0) && Self.losesNothing($0, to: $1)
             }
         } catch let error as POSIXError where error.code == .ENOTEMPTY {
             throw CSVFolderError.folderNotReplaced(folder.lastPathComponent)
@@ -165,26 +177,32 @@ extension Workbook {
         return lost
     }
 
-    /// The entries of `old` whose names `new` does not have, Finder's `.DS_Store` aside. The
-    /// volume is asked, so names that differ only by case are one name only where it says so.
+    /// Whether `new` has a file for everything in `old`, so that removing `old` loses nothing.
+    static func losesNothing(_ old: URL, to new: URL) -> Bool {
+        files(in: old, missingFrom: new) == []
+    }
+
+    /// The entries of `old` that are not a file `new` has one for, Finder's `.DS_Store` aside.
+    /// The volume is asked, so names that differ only by case are one name only where it says so.
     /// Nil when `old` cannot be listed.
     private static func files(in old: URL, missingFrom new: URL) -> [String]? {
-        RunManifest.entries(of: old)?.map(\.lastPathComponent).filter {
-            var info = stat()
-            return lstat(new.appendingPathComponent($0).path, &info) != 0
-        }
+        RunManifest.entries(of: old)?.filter {
+            !FileManager.isRegularFile($0)
+                || !FileManager.isRegularFile(new.appendingPathComponent($0.lastPathComponent))
+        }.map(\.lastPathComponent)
     }
 
     static func trashedLine(_ name: String, holding lost: [String]) -> CLIBridge.LogLine {
         .init(timestamp: Date(), level: .info,
-              text: "[info] moved the earlier \(name) to the Trash: the new one does not have "
-                  + listed(lost))
+              text: "[info] moved the earlier \(name) to the Trash. " + onlyItHolds(lost))
     }
 
-    /// Up to five names for one log line. Anyone who can write to the folder chose them.
-    static func listed(_ files: [String]) -> String {
+    /// Ends a log line with up to five names. Anyone who can write to the folder chose them, and
+    /// they can name a person: `DiagnosticRedactor` cuts them from shared text by these words.
+    private static func onlyItHolds(_ files: [String]) -> String {
         let shown = files.prefix(5).map(ConfigSchema.displayText).joined(separator: ", ")
-        return files.count > 5 ? shown + " and \(files.count - 5) more" : shown
+        return "Files only it holds: " + shown
+            + (files.count > 5 ? " and \(files.count - 5) more" : "")
     }
 
     /// True for a folder an earlier run could have written: only regular `.csv` files (and

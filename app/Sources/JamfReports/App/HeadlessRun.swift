@@ -948,6 +948,8 @@ private func scheduledRunSingleBody(
                 config: config, profile: profile, mode: mode,
                 artifact: outputURL.lastPathComponent,
                 sheetFailures: failures.count, unreadSources: html.unreadSources,
+                csvFolderMissing: config.output?.writesCSVFolder == true
+                    && generated.csvFolder == nil,
                 partial: outcome == .partial, recorder: recorder, now: runStart
             )
         }

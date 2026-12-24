@@ -532,6 +532,41 @@ final class FailedTabRunTests: AuditRunTestCase {
             kind: SchoolFleetService.userGroupsKind, rows: #"[{"id": 1, "name": "Year 7"}]"#)
     }
 
+    /// A scheduled run follows the setting, so its outcome stands; its card still says that the
+    /// folder beside the new workbook is not this run's.
+    @MainActor
+    func testAScheduledRunsCardSaysTheCSVFolderWasNotWritten() async throws {
+        _ = useTemporaryTickLock()
+        WebhookCapture.start()
+        addTeardownBlock { WebhookCapture.stop() }
+        let config = Self.config(only: "\"Inventory Summary\"")
+            + "output:\n  timestamp_outputs: false\n  csv_folder: true\n"
+            + "notify:\n  enabled: true\n  provider: teams\n"
+            + "  url: \"\(WebhookCapture.webhookURL)\"\n"
+        try await withWorkspace(config: config) { fixture in
+            try fixture.save("inventory-summary", #"[{"model": "Mac", "count": 1}]"#)
+            let schedule = Schedule(
+                name: "nightly", profile: Self.profile, schedule: "manual", cadence: "custom",
+                mode: .jamfCLIOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+                enabled: true, launchAgentLabel: nil)
+            let clean = await runSchedule(schedule, verbose: false)
+            XCTAssertEqual(clean.outcome, .ok)
+            let first = try XCTUnwrap(WebhookCapture.posted.last, "\(WebhookCapture.posted)")
+            XCTAssertFalse(first.contains("CSV folder"), first)
+
+            let book = fixture.workspace.appendingPathComponent("Generated Reports")
+                .appendingPathComponent(try XCTUnwrap(fixture.workbooks.first))
+            try Data("mine".utf8).write(to: ReportEngine.csvFolderURL(besideWorkbook: book)
+                .appendingPathComponent("notes.txt"))
+            let short = await runSchedule(schedule, verbose: false)
+            XCTAssertEqual(short.outcome, .ok)
+            XCTAssertEqual(WebhookCapture.posted.count, 2, "\(WebhookCapture.posted)")
+            let card = try XCTUnwrap(WebhookCapture.posted.last)
+            XCTAssertTrue(card.contains("CSV folder") && card.contains("Not written"), card)
+            XCTAssertTrue(card.contains("Success"), card)
+        }
+    }
+
     private func checkCSVFolderFlag(
         config base: String, report prefix: String, kind: String, rows: String
     ) async throws {
