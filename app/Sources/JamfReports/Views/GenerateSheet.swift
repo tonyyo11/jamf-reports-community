@@ -275,7 +275,7 @@ final class GenerateSheetState {
     }
 
     private static func withCachedSnapshotsHint(_ text: String) -> String {
-        L("\(text) Uncheck Collect fresh data first to generate from cached snapshots.")
+        L("\(text) Uncheck \u{201C}Collect fresh data first\u{201D} to generate from cached snapshots.")
     }
 
     /// Resolved output directory for display: the chosen folder, else the configured one,
@@ -468,13 +468,13 @@ struct AuthWarning: Equatable {
         } else if status?.keychainLocked == true {
             icon = "key.slash"
             title = L("The login keychain is locked")
-            detail = L("Unlock the login keychain (open Keychain Access, or run `security unlock-keychain`), then try again, or disable \u{201C}Collect fresh data\u{201D}.")
-            spoken = L("Warning: the login keychain is locked. Unlock it or disable collect fresh data.")
+            detail = L("Unlock the login keychain (open Keychain Access, or run `security unlock-keychain`), then try again, or disable \u{201C}Collect fresh data first\u{201D}.")
+            spoken = L("Warning: the login keychain is locked. Unlock it or disable \u{201C}Collect fresh data first\u{201D}.")
         } else {
             icon = "key.slash"
             title = L("Auth may be expired for profile '\(profile)'")
-            detail = L("Collecting fresh data will fail. Re-authenticate or disable \u{201C}Collect fresh data\u{201D}.")
-            spoken = L("Warning: auth may be expired for profile '\(profile)'. Re-authenticate or disable collect fresh data.")
+            detail = L("Collecting fresh data will fail. Re-authenticate or disable \u{201C}Collect fresh data first\u{201D}.")
+            spoken = L("Warning: auth may be expired for profile '\(profile)'. Re-authenticate or disable \u{201C}Collect fresh data first\u{201D}.")
         }
     }
 }

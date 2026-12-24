@@ -1119,6 +1119,7 @@ versions in this repository map to git tags.
 - The line a failed consolidated report leaves in the fleet reports log now hides the report group's name too.
 - The period report sheet's note that no extension attribute is offered, because the newest results file could not be read, now stays after Generate.
 - After you switch workspaces, the log names a snapshot folder it cannot use for the new workspace too.
+- Warnings and hints that name a switch, tab or button now use the label on screen: the Generate sheet's warnings, and a few messages elsewhere in translation.
 
 ## [2.12.0] - 2026-11-23
 

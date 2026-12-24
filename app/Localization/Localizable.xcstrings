@@ -2598,42 +2598,42 @@
         }
       }
     },
-    "%@ Uncheck Collect fresh data first to generate from cached snapshots." : {
+    "%@ Uncheck “Collect fresh data first” to generate from cached snapshots." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Deaktivieren Sie zuerst „Aktuelle Daten erfassen“, um aus zwischengespeicherten Snapshots zu erstellen."
+            "value" : "%@ Deaktivieren Sie „Zuerst aktuelle Daten erfassen“, um aus zwischengespeicherten Snapshots zu erstellen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Desmarque primero Recopilar datos nuevos para generar a partir de instantáneas en caché."
+            "value" : "%@ Desmarque «Recopilar datos nuevos primero» para generar a partir de instantáneas en caché."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Décochez d’abord Collecter de nouvelles données pour générer à partir des instantanés en cache."
+            "value" : "%@ Décochez « Collecter d’abord de nouvelles données » pour générer à partir des instantanés en cache."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Deselezionare prima Raccogli dati aggiornati per generare dagli snapshot nella cache."
+            "value" : "%@ Deselezionare “Raccogli prima dati aggiornati” per generare dagli snapshot nella cache."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ キャッシュされたスナップショットから生成するには、先に“最新データを収集”をオフにしてください。"
+            "value" : "%@ キャッシュされたスナップショットから生成するには、「先に最新データを収集」をオフにしてください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Desmarque primeiro Coletar dados novos para gerar a partir de snapshots em cache."
+            "value" : "%@ Desmarque “Coletar dados novos primeiro” para gerar a partir de snapshots em cache."
           }
         }
       }
@@ -7342,7 +7342,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ es un agente de automatización gestionado: desactive Gestionar automatización para quitarlo."
+            "value" : "%@ es un agente de automatización gestionado: desactive «Gestionar la automatización» para quitarlo."
           }
         },
         "fr" : {
@@ -7354,7 +7354,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ è un agente di automazione gestita: disattivare Gestisci automazione per rimuoverlo."
+            "value" : "%@ è un agente di automazione gestita: disattivare “Gestione automazione” per rimuoverlo."
           }
         },
         "ja" : {
@@ -40840,7 +40840,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réglez les poids des facteurs du score de sécurité (FileVault, SIP, pare-feu, EDR, mSCP, etc.) dans l’onglet Config → Score."
+            "value" : "Réglez les poids des facteurs du score de sécurité (FileVault, SIP, pare-feu, EDR, mSCP, etc.) dans l’onglet Config → Scoring."
           }
         },
         "it" : {
@@ -40852,13 +40852,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Security Scoreの要素の重み （FileVault、SIP、ファイアウォール、EDR、mSCPなど） は、設定 → スコアリングタブで調整します。"
+            "value" : "Security Scoreの要素の重み （FileVault、SIP、ファイアウォール、EDR、mSCPなど） は、構成 → スコアリングタブで調整します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajuste os pesos dos fatores da Pontuação de Segurança (FileVault, SIP, Firewall, EDR, mSCP e mais) na aba Config → Scoring."
+            "value" : "Ajuste os pesos dos fatores da Pontuação de Segurança (FileVault, SIP, Firewall, EDR, mSCP e mais) na aba Config → Pontuação."
           }
         }
       }
@@ -56708,42 +56708,42 @@
         }
       }
     },
-    "Collecting fresh data will fail. Re-authenticate or disable “Collect fresh data”." : {
+    "Collecting fresh data will fail. Re-authenticate or disable “Collect fresh data first”." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Erfassen frischer Daten wird fehlschlagen. Authentifizieren Sie sich erneut oder deaktivieren Sie „Frische Daten erfassen“."
+            "value" : "Das Erfassen frischer Daten wird fehlschlagen. Authentifizieren Sie sich erneut oder deaktivieren Sie „Zuerst aktuelle Daten erfassen“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La recopilación de datos nuevos fallará. Vuelva a autenticarse o desactive «Recopilar datos nuevos»."
+            "value" : "La recopilación de datos nuevos fallará. Vuelva a autenticarse o desactive «Recopilar datos nuevos primero»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La collecte de données récentes échouera. Réauthentifiez-vous ou désactivez « Collecter de nouvelles données »."
+            "value" : "La collecte de données récentes échouera. Réauthentifiez-vous ou désactivez « Collecter d’abord de nouvelles données »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La raccolta di dati aggiornati non riuscirà. Esegui di nuovo l’autenticazione oppure disattiva “Raccogli dati aggiornati”."
+            "value" : "La raccolta di dati aggiornati non riuscirà. Esegui di nuovo l’autenticazione oppure disattiva “Raccogli prima dati aggiornati”."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最新データの収集は失敗します。再認証するか、「最新データの収集」をオフにしてください。"
+            "value" : "最新データの収集は失敗します。再認証するか、「先に最新データを収集」をオフにしてください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A coleta de dados atualizados falhará. Autentique-se novamente ou desative “Coletar dados novos”."
+            "value" : "A coleta de dados atualizados falhará. Autentique-se novamente ou desative “Coletar dados novos primeiro”."
           }
         }
       }
@@ -92162,13 +92162,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn die Speicher- und Zugriffsrichtlinie Ihrer Organisation es erlaubt, aktivieren Sie unter „Backups“ die Option „Jamf Pro in diesem Ordner sichern“ (%@)."
+            "value" : "Wenn die Speicher- und Zugriffsrichtlinie Ihrer Organisation es erlaubt, aktivieren Sie unter „Backups“ die Option „Backup von Jamf Pro in diesem Ordner erstellen“ (%@)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si la política de almacenamiento y acceso de su organización lo permite, active “Back up Jamf Pro in this folder” en Copias de seguridad (%@)."
+            "value" : "Si la política de almacenamiento y acceso de su organización lo permite, active «Hacer copia de seguridad de Jamf Pro en esta carpeta» en Copias de seguridad (%@)."
           }
         },
         "fr" : {
@@ -92192,7 +92192,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se a política de armazenamento e acesso da sua organização permitir, ative \"Back up Jamf Pro in this folder\" em Backups (%@)."
+            "value" : "Se a política de armazenamento e acesso da sua organização permitir, ative “Fazer backup do Jamf Pro nesta pasta” em Backups (%@)."
           }
         }
       }
@@ -92202,13 +92202,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn die Speicher- und Zugriffsrichtlinie Ihrer Organisation es erlaubt, aktivieren Sie unter „Backups“ die Option „Jamf Pro in diesem Ordner sichern“ (%@); andernfalls setzen Sie sie auf false, um festzuhalten, dass Jamf Pro ausgeschlossen bleibt."
+            "value" : "Wenn die Speicher- und Zugriffsrichtlinie Ihrer Organisation es erlaubt, aktivieren Sie unter „Backups“ die Option „Backup von Jamf Pro in diesem Ordner erstellen“ (%@); andernfalls setzen Sie sie auf false, um festzuhalten, dass Jamf Pro ausgeschlossen bleibt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si la política de almacenamiento y acceso de su organización lo permite, active “Back up Jamf Pro in this folder” en Copias de seguridad (%@); de lo contrario, establézcalo en false para registrar que Jamf Pro queda fuera."
+            "value" : "Si la política de almacenamiento y acceso de su organización lo permite, active «Hacer copia de seguridad de Jamf Pro en esta carpeta» en Copias de seguridad (%@); de lo contrario, establézcalo en false para registrar que Jamf Pro queda fuera."
           }
         },
         "fr" : {
@@ -92232,7 +92232,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se a política de armazenamento e acesso da sua organização permitir, ative \"Back up Jamf Pro in this folder\" em Backups (%@); caso contrário, defina como false para registrar que o Jamf Pro fica de fora."
+            "value" : "Se a política de armazenamento e acesso da sua organização permitir, ative “Fazer backup do Jamf Pro nesta pasta” em Backups (%@); caso contrário, defina como false para registrar que o Jamf Pro fica de fora."
           }
         }
       }
@@ -92242,13 +92242,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn die Speicher- und Zugriffsrichtlinie Ihrer Organisation es erlaubt, aktivieren Sie unter „Backups“ die Option „Jamf Protect in diesem Ordner sichern“ (%@)."
+            "value" : "Wenn die Speicher- und Zugriffsrichtlinie Ihrer Organisation es erlaubt, aktivieren Sie unter „Backups“ die Option „Backup von Jamf Protect in diesem Ordner erstellen“ (%@)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si la política de almacenamiento y acceso de su organización lo permite, active “Back up Jamf Protect in this folder” en Copias de seguridad (%@)."
+            "value" : "Si la política de almacenamiento y acceso de su organización lo permite, active «Hacer copia de seguridad de Jamf Protect en esta carpeta» en Copias de seguridad (%@)."
           }
         },
         "fr" : {
@@ -92272,7 +92272,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se a política de armazenamento e acesso da sua organização permitir, ative \"Back up Jamf Protect in this folder\" em Backups (%@)."
+            "value" : "Se a política de armazenamento e acesso da sua organização permitir, ative “Fazer backup do Jamf Protect nesta pasta” em Backups (%@)."
           }
         }
       }
@@ -111555,7 +111555,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Homebrewがない場合は、jamf-cliのGitHubリリースページからインストーラパッケージ（.pkg）をダウンロードして実行し、上の“再確認”をクリックしてください。"
+            "value" : "Homebrewがない場合は、jamf-cliのGitHubリリースページからインストーラパッケージ（.pkg）をダウンロードして実行し、上の「再チェック」をクリックしてください。"
           }
         },
         "pt-BR" : {
@@ -181009,42 +181009,42 @@
         }
       }
     },
-    "Unlock the login keychain (open Keychain Access, or run `security unlock-keychain`), then try again, or disable “Collect fresh data”." : {
+    "Unlock the login keychain (open Keychain Access, or run `security unlock-keychain`), then try again, or disable “Collect fresh data first”." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entsperren Sie die Anmeldekeychain (öffnen Sie Schlüsselbundverwaltung oder führen Sie `security unlock-keychain` aus) und versuchen Sie es dann erneut, oder deaktivieren Sie „Frische Daten erfassen“."
+            "value" : "Entsperren Sie die Anmeldekeychain (öffnen Sie Schlüsselbundverwaltung oder führen Sie `security unlock-keychain` aus) und versuchen Sie es dann erneut, oder deaktivieren Sie „Zuerst aktuelle Daten erfassen“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desbloquee el llavero de inicio de sesión (abra Acceso a Llaveros o ejecute `security unlock-keychain`) y vuelva a intentarlo, o desactive «Recopilar datos nuevos»."
+            "value" : "Desbloquee el llavero de inicio de sesión (abra Acceso a Llaveros o ejecute `security unlock-keychain`) y vuelva a intentarlo, o desactive «Recopilar datos nuevos primero»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déverrouillez le trousseau de session (ouvrez Trousseaux d’accès, ou exécutez `security unlock-keychain`), puis réessayez, ou désactivez « Collecter de nouvelles données »."
+            "value" : "Déverrouillez le trousseau de session (ouvrez Trousseaux d’accès, ou exécutez `security unlock-keychain`), puis réessayez, ou désactivez « Collecter d’abord de nouvelles données »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sblocca il portachiavi di login (apri Accesso Portachiavi o esegui `security unlock-keychain`), quindi riprova, oppure disattiva “Raccogli dati aggiornati”."
+            "value" : "Sblocca il portachiavi di login (apri Accesso Portachiavi o esegui `security unlock-keychain`), quindi riprova, oppure disattiva “Raccogli prima dati aggiornati”."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ログインキーチェーンのロックを解除し（キーチェーンアクセスを開くか、`security unlock-keychain`を実行）、もう一度やり直すか、「最新データの収集」をオフにしてください。"
+            "value" : "ログインキーチェーンのロックを解除し（キーチェーンアクセスを開くか、`security unlock-keychain`を実行）、もう一度やり直すか、「先に最新データを収集」をオフにしてください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desbloqueie o keychain de login (abra o Acesso às Chaves ou execute `security unlock-keychain`) e tente novamente, ou desative “Coletar dados novos”."
+            "value" : "Desbloqueie o keychain de login (abra o Acesso às Chaves ou execute `security unlock-keychain`) e tente novamente, ou desative “Coletar dados novos primeiro”."
           }
         }
       }
@@ -186346,82 +186346,82 @@
         }
       }
     },
-    "Warning: auth may be expired for profile '%@'. Re-authenticate or disable collect fresh data." : {
+    "Warning: auth may be expired for profile '%@'. Re-authenticate or disable “Collect fresh data first”." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Warnung: Die Authentifizierung für Profil „%@“ ist möglicherweise abgelaufen. Authentifizieren Sie sich erneut oder deaktivieren Sie „Frische Daten erfassen“."
+            "value" : "Warnung: Die Authentifizierung für Profil „%@“ ist möglicherweise abgelaufen. Authentifizieren Sie sich erneut oder deaktivieren Sie „Zuerst aktuelle Daten erfassen“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Advertencia: la autenticación puede haber caducado para el perfil '%@'. Vuelva a autenticarse o desactive recopilar datos nuevos."
+            "value" : "Advertencia: la autenticación puede haber caducado para el perfil '%@'. Vuelva a autenticarse o desactive «Recopilar datos nuevos primero»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avertissement : l’authentification a peut-être expiré pour le profil « %@ ». Réauthentifiez-vous ou désactivez la collecte de données récentes."
+            "value" : "Avertissement : l’authentification a peut-être expiré pour le profil « %@ ». Réauthentifiez-vous ou désactivez « Collecter d’abord de nouvelles données »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avviso: l’autenticazione potrebbe essere scaduta per il profilo ‘%@’. Esegui di nuovo l’autenticazione oppure disattiva la raccolta di dati aggiornati."
+            "value" : "Avviso: l’autenticazione potrebbe essere scaduta per il profilo ‘%@’. Esegui di nuovo l’autenticazione oppure disattiva “Raccogli prima dati aggiornati”."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "警告: プロファイル'%@'の認証が期限切れの可能性があります。再認証するか、最新データの収集をオフにしてください。"
+            "value" : "警告: プロファイル'%@'の認証が期限切れの可能性があります。再認証するか、「先に最新データを収集」をオフにしてください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aviso: a autenticação pode ter expirado para o perfil '%@'. Autentique-se novamente ou desative a coleta de dados atualizados."
+            "value" : "Aviso: a autenticação pode ter expirado para o perfil '%@'. Autentique-se novamente ou desative “Coletar dados novos primeiro”."
           }
         }
       }
     },
-    "Warning: the login keychain is locked. Unlock it or disable collect fresh data." : {
+    "Warning: the login keychain is locked. Unlock it or disable “Collect fresh data first”." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Warnung: Die Anmeldekeychain ist gesperrt. Entsperren Sie sie oder deaktivieren Sie „Frische Daten erfassen“."
+            "value" : "Warnung: Die Anmeldekeychain ist gesperrt. Entsperren Sie sie oder deaktivieren Sie „Zuerst aktuelle Daten erfassen“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Advertencia: el llavero de inicio de sesión está bloqueado. Desbloquéelo o desactive recopilar datos nuevos."
+            "value" : "Advertencia: el llavero de inicio de sesión está bloqueado. Desbloquéelo o desactive «Recopilar datos nuevos primero»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avertissement : le trousseau de session est verrouillé. Déverrouillez-le ou désactivez la collecte de données récentes."
+            "value" : "Avertissement : le trousseau de session est verrouillé. Déverrouillez-le ou désactivez « Collecter d’abord de nouvelles données »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avviso: il portachiavi di login è bloccato. Sbloccarlo oppure disattivare la raccolta di dati aggiornati."
+            "value" : "Avviso: il portachiavi di login è bloccato. Sbloccarlo oppure disattivare “Raccogli prima dati aggiornati”."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "警告: ログインキーチェーンがロックされています。ロックを解除するか、最新データの収集をオフにしてください。"
+            "value" : "警告: ログインキーチェーンがロックされています。ロックを解除するか、「先に最新データを収集」をオフにしてください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aviso: o keychain de login está bloqueado. Desbloqueie-o ou desative a coleta de dados atualizados."
+            "value" : "Aviso: o keychain de login está bloqueado. Desbloqueie-o ou desative “Coletar dados novos primeiro”."
           }
         }
       }
@@ -198071,7 +198071,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-cliがインストールされていません。Homebrewまたはjamf-cliのGitHubリリースページからインストールしてから、上の“再確認”をクリックしてください。"
+            "value" : "jamf-cliがインストールされていません。Homebrewまたはjamf-cliのGitHubリリースページからインストールしてから、上の「再チェック」をクリックしてください。"
           }
         },
         "pt-BR" : {
