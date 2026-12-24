@@ -557,6 +557,8 @@ final class UnreadSnapshotItemTests: XCTestCase {
             ReportEngine.reportSizeRefusals(artifact: "tabs") { _ in }
         }
         XCTAssertFalse(message()?.contains(kinds[6]) == true, "the message is cut before it")
+        XCTAssertEqual(
+            message()?.hasSuffix("…. See the run log for why."), true, message() ?? "no item")
         await runReading([kinds[0]])
         XCTAssertEqual(storedKinds(), Array(kinds.dropFirst()))
         await runReading(Array(kinds[1...5]))

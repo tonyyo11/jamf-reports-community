@@ -3614,7 +3614,10 @@ struct ReportEngine: Sendable {
         if all.isEmpty {
             if open != nil { AttentionLog.clear(code) }
         } else if !own.isEmpty || kept != (open?.kinds ?? listed) {
-            AttentionLog.raise(code, lead + all.joined(separator: ", ") + tail, kinds: all)
+            let message = AttentionItem.message(naming: all.joined(separator: ", ")) {
+                lead + $0 + tail
+            }
+            AttentionLog.raise(code, message, kinds: all)
         }
     }
 
