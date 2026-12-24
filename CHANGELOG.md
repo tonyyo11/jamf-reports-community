@@ -1016,6 +1016,7 @@ versions in this repository map to git tags.
 - The shared parts of the app are easier to use with VoiceOver, a keyboard or low vision. Warnings and errors stay until you dismiss them and are read out, as are copying, saving, a change in refresh status and a failed read. Text fields are named by their labels, switches are read as switches, a missing figure as "Not available", and the freshness chips, the daily summary chip and the jamf-cli chip open their details with a click or the keyboard. Field edges, the selected tab, the selected sidebar row and several small labels have more contrast.
 - Settings no longer offers the AI summary switch on a Jamf School or Protect-only workspace, whose reports have no summary section, and the note under the switch names the templates that carry the summary.
 - The consolidated fleet CSV and workbook now say when a workspace's newest daily summary could not be read, and which day its figures are from instead, or that it is left out.
+- A cached SOFA feed that cannot give the Security Score its macOS and XProtect currency figures is now named by a report run, in place of a score rescaled without a word.
 
 ## [2.12.0] - 2026-11-23
 

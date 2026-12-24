@@ -157,6 +157,49 @@ final class SOFAScoreFeedTests: XCTestCase {
         XCTAssertEqual(SOFAScoreFeed.load(dataDir: dataDir), try feed())
     }
 
+    private func cachedFeed(_ text: String?) throws -> URL {
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-sofa-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dataDir) }
+        let folder = dataDir.appendingPathComponent("sofa", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        if let text {
+            try Data(text.utf8).write(to: folder.appendingPathComponent("macos_data_feed.json"))
+        }
+        return dataDir
+    }
+
+    private var sofaRefusals: [String] {
+        BoundedFile.allOtherRefusals.filter { $0.kind == "sofa" }.map(\.kind)
+    }
+
+    /// The score drops its two currency factors without the feed, so a report run names it.
+    func testAFeedThatAnswersNoCurrencyFactorIsRecorded() throws {
+        defer { BoundedFile.resetSizeRefusals() }
+        for text in ["{", "[]", #"{"OSVersions": []}"#] {
+            BoundedFile.resetSizeRefusals()
+            _ = SOFAScoreFeed.load(dataDir: try cachedFeed(text))
+            XCTAssertEqual(sofaRefusals, ["sofa"], text)
+        }
+        for text in [nil, Self.feedJSON] {
+            BoundedFile.resetSizeRefusals()
+            _ = SOFAScoreFeed.load(dataDir: try cachedFeed(text))
+            XCTAssertEqual(sofaRefusals, [], text ?? "no file")
+        }
+    }
+
+    /// A screen's read leaves the record a report run prints as it was.
+    func testAScreenReadOfABrokenFeedRecordsNothing() throws {
+        defer { BoundedFile.resetSizeRefusals() }
+        let dataDir = try cachedFeed("{")
+        BoundedFile.resetSizeRefusals()
+        _ = SOFAScoreFeed.load(dataDir: dataDir, recording: false)
+        _ = SecurityPostureService.measures(
+            for: [SecurityScoreFactor(.osCurrent, weight: 1)], snapshot: .empty, scope: .whole,
+            dataDir: dataDir, config: nil, computerDates: nil)
+        XCTAssertEqual(sofaRefusals, [])
+    }
+
     // MARK: - macOS currency
 
     /// 30 days before 2026-10-05 is 2026-09-05: 26.6.2 is the newest release older than that,

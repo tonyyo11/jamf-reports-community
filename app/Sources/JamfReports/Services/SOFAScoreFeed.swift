@@ -24,11 +24,32 @@ struct SOFAScoreFeed: Sendable, Equatable {
     let xprotectVersion: Int?
     let xprotectReleased: Date?
 
-    static func load(dataDir: URL) -> SOFAScoreFeed? {
-        guard let url = WorkspacePaths.confinedFolderOrWarn(["sofa"], under: dataDir)?
-            .appendingPathComponent("macos_data_feed.json"),
-              let data = BoundedFile.readLogged(url) else { return nil }
-        return decode(data)
+    /// A cached feed that cannot answer the currency factors is logged, and recorded under
+    /// `sofa` for a report run to name: the score drops both and is rescaled. A screen passes
+    /// `recording: false`.
+    static func load(dataDir: URL, recording: Bool = true) -> SOFAScoreFeed? {
+        func refused(_ reason: String) {
+            if recording { BoundedFile.noteOtherRefusal(kind: "sofa", reason: reason) }
+        }
+        guard let folder = WorkspacePaths.confinedFolderOrWarn(["sofa"], under: dataDir) else {
+            refused(BoundedFile.folderNotUsedReason)
+            return nil
+        }
+        let url = folder.appendingPathComponent("macos_data_feed.json")
+        switch BoundedFile.readLoggedResult(url, sizeKind: "sofa", record: recording) {
+        case .success(let data):
+            let feed = decode(data)
+            if feed?.releasesByMajor.isEmpty != false {
+                AppLogger.collect.warning("The SOFA feed lists no release the score can read")
+                refused(BoundedFile.unexpectedShapeReason)
+            }
+            return feed
+        case .failure(.unreadable(ENOENT)), .failure(.tooLarge):
+            return nil  // none cached; the reader records a size
+        case .failure(let failure):
+            refused(failure.refusalReason)
+            return nil
+        }
     }
 
     static func decode(_ data: Data) -> SOFAScoreFeed? {
