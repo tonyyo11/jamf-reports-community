@@ -1067,7 +1067,7 @@ enum DiagnosticBundleService {
             sources: sources, into: staging, redactor: redactor, options: options, now: now)
         let manifest = buildManifest(
             entries: entries, sources: sources, options: options, redactor: redactor, now: now)
-        let manifestData = try JSONSerialization.data(
+        let manifestData = try JSONSerialization.checkedData(
             withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
         try manifestData.write(to: staging.appendingPathComponent("manifest.json"))
 
@@ -1167,7 +1167,7 @@ enum DiagnosticBundleService {
             return [.skipped(path: arcname, reason: "could not parse source timing")]
         }
         let redacted = redactor?.redactJSON(obj) ?? obj
-        guard let out = try? JSONSerialization.data(
+        guard let out = try? JSONSerialization.checkedData(
             withJSONObject: redacted,
             options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]),
             (try? writeData(out, to: staging.appendingPathComponent(arcname))) != nil else {
@@ -1302,7 +1302,7 @@ enum DiagnosticBundleService {
                 continue
             }
             let redacted = redactor?.redactJSON(obj) ?? obj
-            guard let out = try? JSONSerialization.data(
+            guard let out = try? JSONSerialization.checkedData(
                 withJSONObject: redacted, options: [.prettyPrinted, .sortedKeys]),
                 (try? writeData(out, to: staging.appendingPathComponent(arcname))) != nil else {
                 entries.append(.skipped(path: arcname, reason: "could not stage summary"))
@@ -1498,7 +1498,7 @@ enum DiagnosticBundleService {
             "bundle_schema_version": schemaVersion,
         ]
         let redacted = redactor?.redactJSON(versions) ?? versions
-        let data = try JSONSerialization.data(
+        let data = try JSONSerialization.checkedData(
             withJSONObject: redacted, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: staging.appendingPathComponent("versions.json"))
         return [ManifestEntry(
@@ -1538,7 +1538,7 @@ enum DiagnosticBundleService {
             return [.skipped(path: "doctor.json", reason: "could not parse doctor output")]
         }
         let redacted = redactor?.redactJSON(obj) ?? obj
-        guard let out = try? JSONSerialization.data(
+        guard let out = try? JSONSerialization.checkedData(
             withJSONObject: redacted, options: [.prettyPrinted, .sortedKeys]),
             (try? writeData(out, to: staging.appendingPathComponent("doctor.json"))) != nil else {
             return [.skipped(path: "doctor.json", reason: "could not stage doctor output")]

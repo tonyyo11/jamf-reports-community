@@ -34,7 +34,7 @@ enum DeploymentSourceReduction {
                   with: payload, options: [.fragmentsAllowed]),
               let rows = ReportEngine.recordRows(of: object) else { return nil }
         let kept = rows.map { reduced($0, fields: fields) }
-        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+        return try? JSONSerialization.checkedData(withJSONObject: kept, options: [.sortedKeys])
     }
 
     private static func reduced(_ row: [String: Any], fields: [String: Field]) -> [String: Any] {

@@ -98,7 +98,7 @@ extension DemoData {
         objects.append(riskObject(
             udid: fleetMacs.first.map { macUDID(jamfID: $0.jamfID) }, osType: "macOS",
             category: "MEDIUM", minutesAgo: 40 * 1_440))
-        guard let data = try? JSONSerialization.data(withJSONObject: objects),
+        guard let data = try? JSONSerialization.checkedData(withJSONObject: objects),
               let rows = SecurityRiskRow.rows(from: data) else { return [] }
         return rows
     }

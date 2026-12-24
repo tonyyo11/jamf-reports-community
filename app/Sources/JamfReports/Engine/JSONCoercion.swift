@@ -1,5 +1,33 @@
 import Foundation
 
+extension JSONSerialization {
+    /// `data(withJSONObject:)`, which ends the process on a number JSON cannot hold: it raises an
+    /// Objective-C exception that `try` does not catch, and a file read with `jsonObject(with:)`
+    /// can bring one in. Here such a number is written as `null`, not reported, and what is no
+    /// JSON at all throws. The only way the app writes JSON from a dictionary
+    /// (`JSONWriteScanTests`).
+    static func checkedData(
+        withJSONObject object: Any, options: WritingOptions = []
+    ) throws -> Data {
+        guard !isValidJSONObject(object) else {
+            return try data(withJSONObject: object, options: options)
+        }
+        let finite = nullingNumbersJSONCannotHold(object)
+        guard isValidJSONObject(finite) else { throw CocoaError(.coderInvalidValue) }
+        AppLogger.cli.warning("A number that JSON cannot hold was written as null")
+        return try data(withJSONObject: finite, options: options)
+    }
+
+    private static func nullingNumbersJSONCannotHold(_ value: Any) -> Any {
+        switch value {
+        case let fields as [String: Any]: fields.mapValues(nullingNumbersJSONCannotHold)
+        case let elements as [Any]: elements.map(nullingNumbersJSONCannotHold)
+        case let number as NSNumber where !number.doubleValue.isFinite: NSNull()
+        default: value
+        }
+    }
+}
+
 /// A finite number as a whole Int; nil for NaN, infinity and anything outside Int's range,
 /// which a peer-written snapshot can carry and `Int(_:)` would trap on.
 func wholeInt(_ value: Double) -> Int? {

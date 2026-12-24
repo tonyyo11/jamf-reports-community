@@ -457,7 +457,7 @@ private final class Builder {
         }
         func canonical(_ value: Any?) -> Data? {
             value.flatMap {
-                try? JSONSerialization.data(withJSONObject: [$0], options: .sortedKeys)
+                try? JSONSerialization.checkedData(withJSONObject: [$0], options: .sortedKeys)
             }
         }
         let src = try mapping(sourceWS), tgt = try mapping(targetWS)

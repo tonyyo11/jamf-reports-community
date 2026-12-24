@@ -40,7 +40,7 @@ extension ReportEngine {
             }
             return reduced
         }
-        return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
+        return try? JSONSerialization.checkedData(withJSONObject: kept, options: [.sortedKeys])
     }
 
     /// Runs `security risk list` for `profile` and saves the reduced rows. Returns the kinds that

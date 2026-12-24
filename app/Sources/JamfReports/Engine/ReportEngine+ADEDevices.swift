@@ -117,7 +117,7 @@ extension ReportEngine {
         onLine(.init(timestamp: Date(), level: .info, text: "[info] \(kind) took \(seconds)s"))
         stateStore?.recordDuration(report: kind, seconds: seconds)
         let merged: [String: Any] = ["instances": ids.count, "results": results]
-        let payload = (try? JSONSerialization.data(withJSONObject: merged)) ?? Data()
+        let payload = (try? JSONSerialization.checkedData(withJSONObject: merged)) ?? Data()
         return .result(try saveCollectedPayload(
             kind: kind, data: payload, outcome: CollectOutcome(kind: kind, exitCode: 0),
             isPartialFailure: false, dataDir: dataDir, recordManifest: recordManifest,

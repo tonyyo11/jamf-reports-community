@@ -1990,7 +1990,7 @@ enum ConfigLoader {
         var allowed = maxTextRetries
         while true {
             let object = nodeToJSONObject(document.root, keepingText: asText)
-            let data = try JSONSerialization.data(withJSONObject: object, options: [])
+            let data = try JSONSerialization.checkedData(withJSONObject: object, options: [])
             if asText.isEmpty {
                 allowed = min(
                     maxTextRetries, max(minTextRetries, maxRetryBytes / max(data.count, 1)))

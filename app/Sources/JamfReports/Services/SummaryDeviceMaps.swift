@@ -198,7 +198,7 @@ enum SummaryDeviceMaps {
         }
         return objects.compactMap { object in
             guard JSONSerialization.isValidJSONObject(object),
-                  let row = try? JSONSerialization.data(withJSONObject: object),
+                  let row = try? JSONSerialization.checkedData(withJSONObject: object),
                   let item = try? JSONDecoder().decode(MobileDeviceInventoryItem.self, from: row)
             else { return nil }
             return (item, try? JSONDecoder().decode(MobileDeviceListRow.self, from: row))

@@ -92,7 +92,7 @@ enum SecurityScoreInputs {
                 guard scope.excludesUnmanaged,
                       let rows = ReportEngine.snapshotRows(data, kinds: ["computers"])
                 else { return data }
-                return try? JSONSerialization.data(
+                return try? JSONSerialization.checkedData(
                     withJSONObject: scope.keptComputers(rows, keys: keys))
             }
             sources.computers = computers.flatMap(ComputerScoreFacts.decodeSnapshot)

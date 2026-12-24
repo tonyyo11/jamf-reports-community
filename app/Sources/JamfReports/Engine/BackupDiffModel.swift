@@ -313,7 +313,7 @@ enum BackupDiffModel {
         }
         guard changed else { return text }
         // Failing to re-encode must not fall back to the unmasked text.
-        guard let out = try? JSONSerialization.data(
+        guard let out = try? JSONSerialization.checkedData(
                 withJSONObject: redacted,
                 options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]),
               let result = String(data: out, encoding: .utf8)
@@ -358,7 +358,7 @@ enum BackupDiffModel {
         guard trimmed.hasPrefix("{") || trimmed.hasPrefix("["),
               let object = jsonObject(trimmed),
               let (inner, changed) = redactingSecrets(in: object), changed,
-              let data = try? JSONSerialization.data(
+              let data = try? JSONSerialization.checkedData(
                 withJSONObject: inner, options: [.sortedKeys, .withoutEscapingSlashes]),
               let text = String(data: data, encoding: .utf8)
         else { return nil }
@@ -418,7 +418,7 @@ enum BackupDiffModel {
     /// Stable serialization used for multiset membership.
     private static func canonical(_ value: Any) -> String {
         guard JSONSerialization.isValidJSONObject([value]),
-              let data = try? JSONSerialization.data(
+              let data = try? JSONSerialization.checkedData(
                   withJSONObject: [value], options: [.sortedKeys]
               ),
               let text = String(data: data, encoding: .utf8) else {

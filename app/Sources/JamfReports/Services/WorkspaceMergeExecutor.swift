@@ -633,7 +633,7 @@ enum WorkspaceMergeExecutor {
         else { return nil }
         object["attention"] = nil
         object["attention_at"] = nil
-        return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+        return try JSONSerialization.checkedData(withJSONObject: object, options: [.sortedKeys])
     }
 
     private static func sha256(_ data: Data) -> String {

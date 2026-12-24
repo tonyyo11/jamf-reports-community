@@ -631,7 +631,7 @@ extension DemoData {
     /// Rows decoded from the JSON jamf-cli prints, so the demo goes through the
     /// decoders a live tenant's snapshots do.
     private static func decodedRows<Row: Decodable>(_ objects: [[String: Any]]) -> [Row] {
-        guard let data = try? JSONSerialization.data(withJSONObject: objects),
+        guard let data = try? JSONSerialization.checkedData(withJSONObject: objects),
               let rows = try? JSONDecoder().decode([Row].self, from: data)
         else { return [] }
         return rows

@@ -79,7 +79,7 @@ enum WebhookNotifier {
         case .teams: object = teamsCard(title: title, facts: facts, tone: tone, footer: footer)
         case .slack: object = slackBlocks(title: title, facts: facts, footer: footer)
         }
-        return try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+        return try? JSONSerialization.checkedData(withJSONObject: object, options: [.sortedKeys])
     }
 
     /// JSON body for a failed-run digest. Uses a red/attention accent so the
@@ -92,7 +92,7 @@ enum WebhookNotifier {
         case .teams: object = teamsFailedCard(title: title, facts: facts, footer: footer)
         case .slack: object = slackFailedBlocks(title: title, facts: facts, footer: footer)
         }
-        return try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+        return try? JSONSerialization.checkedData(withJSONObject: object, options: [.sortedKeys])
     }
 
     /// JSON body for a metric-alert digest (2.6 "trust trio" #1). Uses an
@@ -106,7 +106,7 @@ enum WebhookNotifier {
         case .teams: object = teamsAlertCard(title: title, facts: facts, footer: footer)
         case .slack: object = slackAlertBlocks(title: title, facts: facts, footer: footer)
         }
-        return try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+        return try? JSONSerialization.checkedData(withJSONObject: object, options: [.sortedKeys])
     }
 
     /// The color a card carries: its Teams header band. A success digest is `good`, a partial
