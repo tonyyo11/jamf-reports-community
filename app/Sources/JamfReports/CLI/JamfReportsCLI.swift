@@ -180,9 +180,7 @@ final class CheckMasker: @unchecked Sendable {
             // The values config.yaml holds are shown, but a linked workspace is another workspace
             // whose name stays hidden, short as it is.
             let fromConfig = showingConfigValues
-                ? linked.dropFirst().flatMap {
-                    [$0, ProfileName.pathComponent($0), ProfileName.labelComponent($0)]
-                }
+                ? linked.dropFirst().flatMap(LogRedactor.writtenForms(of:))
                 : linked.flatMap { configNames?($0) ?? CheckMasker.configNames(profile: $0) }
             let foundNames = (localNames + fromConfig).filter {
                 let name = $0.lowercased()

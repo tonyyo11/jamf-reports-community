@@ -365,6 +365,7 @@ versions in this repository map to git tags.
 - A scheduled Jamf School or Jamf Protect run whose every call is refused at sign-in now names the sign-in as the cause, as a Jamf Pro run does, instead of "usually a network error". A Protect-only run that fails for want of permission or on a locked keychain names that too, and the sign-in message now reads "credentials", since a School key and a Protect login are not an API client.
 ### Fixed
 - A damaged run record in a workspace no longer stops the runs after it.
+- Shared logs and diagnostic bundles now hide a long workspace or login name where a message shortens it.
 - Needs attention items kept in a workspace are read more carefully. A list dated far ahead, from a Mac whose clock is wrong, is shown and then saved with the right date, so it cannot replace newer items later. A message is cleaned and cut when it is read as well as when it is written.
 - An item you dismissed in Needs attention, about a workspace nothing can run for, is listed again when what it is about changes or comes back.
 - A backup schedule whose time the app cannot read never runs, and nothing said that backups had stopped. Needs attention now lists it and the `notify:` webhook gets one card, both saying that the schedule has to be deleted and added again.

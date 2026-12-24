@@ -410,9 +410,7 @@ enum SourceTimingService {
         }
         return Set(record.commands.compactMap(\.login))
             .filter { !LogRedactor.commonLogWords.contains($0.lowercased()) }
-            .flatMap {
-            [$0, ProfileName.pathComponent($0), ProfileName.labelComponent($0)]
-        }
+            .flatMap(LogRedactor.writtenForms(of:))
     }
 
     // MARK: - Live plan
