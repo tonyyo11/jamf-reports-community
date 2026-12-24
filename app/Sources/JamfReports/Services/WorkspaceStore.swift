@@ -2442,6 +2442,18 @@ extension WorkspaceStore {
         toast = nil
     }
 
+    /// Waits out a toast's time, then takes it down. A warning, a failure and a toast with a
+    /// button have none: they stay until dismissed.
+    func expireToast(
+        _ shown: Toast,
+        sleep: @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) async {
+        guard let seconds = shown.displaySeconds else { return }
+        try? await sleep(.seconds(seconds))
+        guard !Task.isCancelled else { return }
+        dismissToast(ifShowing: shown.id)
+    }
+
     /// Clears the toast only if it is still the one that was shown, so a timer that outlives
     /// its toast never takes down the toast that replaced it.
     func dismissToast(ifShowing id: UUID) {
