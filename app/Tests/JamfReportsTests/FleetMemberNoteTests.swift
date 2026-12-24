@@ -2,9 +2,9 @@ import XCTest
 import ZIPFoundation
 @testable import JamfReports
 
-/// A workspace whose newest daily summary cannot be read gives the fleet report an older day, or
-/// none, so both files say so.
-final class FleetUnreadDayNoteTests: XCTestCase {
+/// The fleet files name a workspace whose figures are not what a reader would take them for: it
+/// is Protect-only, or its newest daily summary cannot be read.
+final class FleetMemberNoteTests: XCTestCase {
 
     private let group = ReportGroup(name: "Prod Fleet", workspaces: ["alpha", "beta"])
 
@@ -34,6 +34,22 @@ final class FleetUnreadDayNoteTests: XCTestCase {
             osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil, source: "jamf-cli")
         let data = try body.map { Data($0.utf8) } ?? JSONEncoder().encode(day)
         try data.write(to: dir.appendingPathComponent("summary_\(date).json"))
+    }
+
+    private func protectOnly(_ profile: String, root: URL) throws {
+        let folder = root.appendingPathComponent(profile, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "profiles:\n  protect: \(profile)\n".write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+    }
+
+    private func printed(_ root: URL) throws -> [String] {
+        var lines: [String] = []
+        try emitFleetFiles(
+            group: group, lookbackDays: 7, timestamp: "t",
+            outputDir: root.appendingPathComponent("out", isDirectory: true)
+        ) { lines.append($0) }
+        return lines
     }
 
     private func csv(_ root: URL) throws -> String {
@@ -80,6 +96,29 @@ final class FleetUnreadDayNoteTests: XCTestCase {
         XCTAssertTrue(try workbookText(root).contains(note))
     }
 
+    func testAProtectOnlyWorkspaceIsNamedAsHavingNoFleetFigures() throws {
+        let root = try makeRoot()
+        try summary("2026-12-21", profile: "alpha", root: root)
+        try protectOnly("beta", root: root)
+
+        let note = "Note: beta: Protect-only, so it has no fleet figures"
+        let text = try csv(root)
+        XCTAssertTrue(text.contains(note), text)
+        XCTAssertFalse(text.contains("alpha:"), text)
+        XCTAssertTrue(try workbookText(root).contains(note))
+    }
+
+    func testAGroupWithNoFleetFiguresSaysNoCSVWasWritten() throws {
+        let root = try makeRoot()
+        try protectOnly("alpha", root: root)
+        try protectOnly("beta", root: root)
+
+        XCTAssertEqual(try printed(root), [
+            "[warn] no consolidated fleet CSV for 'Prod Fleet': "
+                + "no workspace in it has fleet figures"
+        ])
+    }
+
     /// A day dated too far ahead is left out on purpose, and a workspace never collected has no
     /// file: neither is a day that could not be read.
     func testNoNoteWhenEveryEligibleNewestDayWasRead() throws {
@@ -90,5 +129,8 @@ final class FleetUnreadDayNoteTests: XCTestCase {
         let text = try csv(root)
         XCTAssertFalse(text.contains("daily summary"), text)
         XCTAssertFalse(try workbookText(root).contains("daily summary"))
+        let lines = try printed(root)
+        XCTAssertEqual(lines.count, 2, "\(lines)")
+        XCTAssertTrue(lines.allSatisfy { $0.hasPrefix("[ok] consolidated fleet ") }, "\(lines)")
     }
 }

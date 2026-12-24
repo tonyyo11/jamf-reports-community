@@ -64,6 +64,24 @@ final class FleetWorkbookEmitterTests: XCTestCase {
         XCTAssertNil(url)
     }
 
+    /// Two baselines whose names differ only past the length a title is cut at.
+    func testLookAlikeBaselinesGetNumberedChartTitles() throws {
+        let stem = String(repeating: "Baseline ", count: 12)
+        let names = [stem + "one", stem + "two"]
+        XCTAssertEqual(
+            ConfigSchema.displayText(names[0]), ConfigSchema.displayText(names[1]))
+        let day = s(
+            "2026-06-02", devices: 10,
+            bands: [names[0]: band(pass: 8, low: 2), names[1]: band(pass: 8, low: 2)])
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: [("a", [day])], lookbackDays: 7, timestamp: "t"))
+        let sheet = try XCTUnwrap(
+            FleetWorkbookEmitter.workbook(for: model).sheet(named: "Compliance"))
+        let charts = sheet.imageEmbeds.map(\.data)
+        XCTAssertEqual(charts.count, 2)
+        XCTAssertEqual(Set(charts).count, 2, "same counts, so only the titles can differ")
+    }
+
     func testEmitWritesXlsxFile() throws {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

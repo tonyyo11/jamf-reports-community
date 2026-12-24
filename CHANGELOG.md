@@ -352,6 +352,8 @@ versions in this repository map to git tags.
   read alike once cut: the later one is shown with ` (2)`, in config.yaml's order, as on the
   screens.
 - `jamf-reports generate`, and every workbook made in the app, now refuse a workspace where nothing has been collected yet: exit 1, "No cached jamf-cli data found in <folder>. Run 'collect' first.", and no file. Before, a Jamf Pro report with a Cover (the default and the executive one among them) saved a workbook of dashes, and a Jamf School report one with no tabs, and both ended with exit 0 and became the newest report. One collected source is enough to generate. The app's screens show that sentence. A scheduled run whose collect brought nothing says that instead; one that gave way to a refresh in the app, or to another Mac in a shared workspace, is not a failure. `jamf-reports html` still writes its page, which says what was not collected.
+- The consolidated fleet workbook says under the figures on its Fleet Summary sheet, and the fleet CSV in `Note:` lines, when a workspace's newest daily summary could not be read and which day its figures are from instead, or that a workspace is Protect-only and has none. A scheduled run that writes no fleet CSV for a group says so.
+- The chart titles on the fleet workbook's Compliance sheet number baselines whose names read alike.
 
 ### Removed
 
@@ -1015,7 +1017,6 @@ versions in this repository map to git tags.
 - The Overview failing rules and security agent cards no longer count from an `ea-results` file that is cut off or cannot be read; they say it could not be read.
 - The shared parts of the app are easier to use with VoiceOver, a keyboard or low vision. Warnings and errors stay until you dismiss them and are read out, as are copying, saving, a change in refresh status and a failed read. Text fields are named by their labels, switches are read as switches, a missing figure as "Not available", and the freshness chips, the daily summary chip and the jamf-cli chip open their details with a click or the keyboard. Field edges, the selected tab, the selected sidebar row and several small labels have more contrast.
 - Settings no longer offers the AI summary switch on a Jamf School or Protect-only workspace, whose reports have no summary section, and the note under the switch names the templates that carry the summary.
-- The consolidated fleet CSV and workbook now say when a workspace's newest daily summary could not be read, and which day its figures are from instead, or that it is left out.
 - A cached SOFA feed that cannot give the Security Score its macOS and XProtect currency figures is now named by a report run, in place of a score rescaled without a word.
 
 ## [2.12.0] - 2026-11-23

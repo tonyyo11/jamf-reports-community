@@ -49,16 +49,9 @@ private func emitConsolidatedReports(record: @Sendable (String) -> Void = { _ in
     }
     for group in policy.reportGroups {
         do {
-            if let url = try FleetReportEmitter.emit(
+            try emitFleetFiles(
                 group: group, lookbackDays: lookback, timestamp: stamp, outputDir: outputDir
-            ) {
-                print("[ok] consolidated fleet report: \(url.lastPathComponent)")
-            }
-            if let xlsxURL = try FleetWorkbookEmitter.emit(
-                group: group, lookbackDays: lookback, timestamp: stamp, outputDir: outputDir
-            ) {
-                print("[ok] consolidated fleet workbook: \(xlsxURL.lastPathComponent)")
-            }
+            ) { print($0) }
         } catch {
             let message = consolidatedFailureLine(group: group, error: error)
             // This Mac's own output keeps the group and the reason.
@@ -68,6 +61,28 @@ private func emitConsolidatedReports(record: @Sendable (String) -> Void = { _ in
             appendFleetLog(message)
             record(message)
         }
+    }
+}
+
+/// Writes `group`'s two fleet files and says what was written. A group with no fleet figures
+/// writes no CSV, which is said too.
+func emitFleetFiles(
+    group: ReportGroup, lookbackDays: Int, timestamp: String, outputDir: URL,
+    say: (String) -> Void
+) throws {
+    if let url = try FleetReportEmitter.emit(
+        group: group, lookbackDays: lookbackDays, timestamp: timestamp, outputDir: outputDir
+    ) {
+        say("[ok] consolidated fleet report: \(url.lastPathComponent)")
+    } else {
+        say(LogRedactor.redact(
+            "[warn] no consolidated fleet CSV for '\(group.name)': "
+                + "no workspace in it has fleet figures"))
+    }
+    if let url = try FleetWorkbookEmitter.emit(
+        group: group, lookbackDays: lookbackDays, timestamp: timestamp, outputDir: outputDir
+    ) {
+        say("[ok] consolidated fleet workbook: \(url.lastPathComponent)")
     }
 }
 
