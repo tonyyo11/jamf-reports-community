@@ -416,6 +416,7 @@ struct SchedulesView: View {
                             .accessibilityAddTraits(.updatesFrequently)
                     }
                 }
+                .announces(lastRunMessage)
             }
         }
         .sheet(isPresented: $showRunLog) {

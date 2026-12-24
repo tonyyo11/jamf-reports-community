@@ -44,6 +44,7 @@ struct EnvironmentCard: View {
                 if let actionError {
                     Text(actionError).font(.caption).foregroundStyle(Theme.Colors.danger)
                         .fixedSize(horizontal: false, vertical: true)
+                        .announces(actionError)
                 }
             }
         }

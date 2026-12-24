@@ -145,6 +145,7 @@ struct ProductConnectSheetView: View {
                             .font(.caption)
                             .foregroundStyle(Theme.Colors.danger)
                             .fixedSize(horizontal: false, vertical: true)
+                            .announces(err)
                     }
 
                     HStack(spacing: 10) {

@@ -709,6 +709,7 @@ struct OnboardingView: View {
                             .font(.caption)
                             .foregroundStyle(Theme.Colors.danger)
                             .fixedSize(horizontal: false, vertical: true)
+                            .announces(err)
                     }
 
                     HStack(spacing: 10) {
@@ -831,6 +832,7 @@ struct OnboardingView: View {
                                 .font(.caption)
                                 .foregroundStyle(Theme.Colors.danger)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .announces(err)
                         }
 
                         HStack(spacing: 10) {
@@ -1023,7 +1025,7 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var errorBanner: some View {
-        if let error = flow.lastError { OnboardingErrorBanner(text: error) }
+        if let error = flow.lastError { OnboardingErrorBanner(text: error).announces(error) }
     }
 
     private var navigationButtons: some View {
@@ -1281,7 +1283,9 @@ struct OnboardingErrorBanner: View {
     let text: String
 
     var body: some View {
-        InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
+        InlineBanner(
+            icon: "exclamationmark.triangle.fill", tone: .warn, announcement: text
+        ) {
             Text(text)
                 .font(.footnote)
                 .foregroundStyle(Theme.Colors.fg2)

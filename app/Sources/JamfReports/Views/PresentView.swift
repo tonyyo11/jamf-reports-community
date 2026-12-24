@@ -54,6 +54,7 @@ struct PresentSessionView: View {
                     title: L("Present couldn't read this workspace's summaries"),
                     message: L(
                         "The summary files are there, but none could be read. Collect again, then open Present."))
+                .announced()
                 .frame(maxWidth: 480)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .ready(let snapshot):

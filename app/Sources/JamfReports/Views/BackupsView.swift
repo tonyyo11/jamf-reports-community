@@ -232,7 +232,7 @@ struct BackupsView: View {
         .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius))
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Metrics.buttonRadius)
-                .strokeBorder(Theme.Hairline.strong, lineWidth: 0.5)
+                .strokeBorder(Theme.Colors.fieldBorder, lineWidth: 0.5)
         )
     }
 
@@ -240,7 +240,8 @@ struct BackupsView: View {
     private var errorBanner: some View {
         if let line = errorNote?.line(for: workspace.profile) {
             InlineBanner(
-                icon: "exclamationmark.triangle.fill", tone: .warn, action: runHistoryAction
+                icon: "exclamationmark.triangle.fill", tone: .warn, action: runHistoryAction,
+                announcement: line
             ) {
                 Text(line)
                     .font(.footnote)

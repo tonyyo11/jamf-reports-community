@@ -337,6 +337,7 @@ struct AutomationView: View {
                 HStack {
                     Text("Run automation at")
                     TextField("06:00", text: binding(\.runTime))
+                        .accessibilityLabel("Run automation at")
                         .frame(width: 80)
                         .textFieldStyle(.roundedBorder)
                 }

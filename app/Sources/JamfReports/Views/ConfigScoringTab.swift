@@ -58,9 +58,10 @@ struct SecurityPolicyCard: View {
             Text(line)
                 .font(.caption)
                 .foregroundStyle(Theme.Colors.danger)
+                .announces(line)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        if let line = saveNote?.line(for: workspace.profile) { warnNote(line) }
+        if let line = saveNote?.line(for: workspace.profile) { warnNote(line).announces(line) }
     }
 
     private func controlRow(_ control: SecurityControl, issue: SecurityPolicyIssue?) -> some View {

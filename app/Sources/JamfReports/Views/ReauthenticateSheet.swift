@@ -232,7 +232,9 @@ struct ReauthenticateSheet: View {
                     PNPTextField(
                         value: binding(\.jamfURL), label: L("Jamf Pro URL"),
                         placeholder: "https://example.jamfcloud.com")
-                    validationLine(ok: flow.isJamfURLValid, text: "Must use https:// and include a host")
+                    validationLine(
+                        ok: flow.isJamfURLValid,
+                        text: L("Must use https:// and include a host"))
                 }
 
                 HStack(alignment: .top, spacing: 12) {
@@ -387,7 +389,9 @@ struct ReauthenticateSheet: View {
     @ViewBuilder
     private var schoolResultSection: some View {
         if let error = flow.schoolConnectionError {
-            InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
+            InlineBanner(
+                icon: "exclamationmark.triangle.fill", tone: .warn, announcement: error
+            ) {
                 Text(error)
                     .font(.footnote)
                     .foregroundStyle(Theme.Colors.fg2)
@@ -396,6 +400,7 @@ struct ReauthenticateSheet: View {
         }
         if flow.schoolConnected {
             Pill(text: L("CREDENTIALS SAVED"), tone: .teal, icon: "checkmark")
+                .announces(L("CREDENTIALS SAVED"))
             if let note = flow.schoolConfigNote {
                 Text(note)
                     .font(.caption)
@@ -410,7 +415,9 @@ struct ReauthenticateSheet: View {
     @ViewBuilder
     private var resultSection: some View {
         if let error = flow.lastError {
-            InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
+            InlineBanner(
+                icon: "exclamationmark.triangle.fill", tone: .warn, announcement: error
+            ) {
                 Text(error)
                     .font(.footnote)
                     .foregroundStyle(Theme.Colors.fg2)
@@ -424,10 +431,12 @@ struct ReauthenticateSheet: View {
 
         if flow.connectionValidated {
             Pill(text: L("CREDENTIALS VERIFIED & SAVED"), tone: .teal, icon: "checkmark")
+                .announces(L("CREDENTIALS VERIFIED & SAVED"))
         } else if flow.profileRegistered {
             // Credentials were written, but validation didn't pass — keep the
             // sheet open so the operator can correct and retry.
             Pill(text: L("SAVED — VALIDATION FAILED, RETRY"), tone: .warn, icon: "exclamationmark")
+                .announces(L("SAVED — VALIDATION FAILED, RETRY"))
         }
 
         if !flow.validationOutput.isEmpty {

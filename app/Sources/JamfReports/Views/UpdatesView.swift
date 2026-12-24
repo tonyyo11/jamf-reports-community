@@ -184,6 +184,7 @@ struct UpdatesView: View {
                     kinds: ["update-status", "update-device-failures"])],
                 primaryAction: action
             )
+            .announced()
         }
     }
 

@@ -100,7 +100,7 @@ struct DeviceListView: View {
             PageHeader(kicker: kicker, title: L("Devices")) { EmptyView() }
             if let line = exportError?.line(for: workspace.profile) {
                 InlineBanner(icon: "exclamationmark.triangle", tone: .danger,
-                             onDismiss: { self.exportError = nil }) {
+                             onDismiss: { self.exportError = nil }, announcement: line) {
                     Text(line).font(.footnote)
                 }
             }
@@ -253,7 +253,9 @@ struct DeviceListView: View {
         let lines = DeviceListText.problemLines(
             unreadable: store.unreadable, warnings: store.readWarnings)
         ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-            InlineBanner(icon: "exclamationmark.triangle", tone: .warn) {
+            InlineBanner(
+                icon: "exclamationmark.triangle", tone: .warn, announcement: line
+            ) {
                 Text(line)
                     .font(.footnote)
                     .fixedSize(horizontal: false, vertical: true)

@@ -78,6 +78,7 @@ struct PeriodReportSheet: View {
                     .font(Theme.Fonts.caption)
                     .foregroundStyle(Theme.Colors.danger)
                     .fixedSize(horizontal: false, vertical: true)
+                    .announces(errorText)
             }
             if let resultPath {
                 Text("Saved to \(resultPath)")

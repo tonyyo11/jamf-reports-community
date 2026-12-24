@@ -602,6 +602,7 @@ struct OutreachEmptyState: View {
                     systemImage: "exclamationmark.triangle",
                     title: L("Computers snapshot: could not be read"),
                     message: why)
+                .announced()
             case .everyMacLeftOut:
                 EmptyStateView(
                     systemImage: "envelope",

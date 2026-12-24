@@ -498,6 +498,7 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("Dismisses this message")
+                    .announces(err)
                 }
             } else {
                 PNPButton(title: L("Test"), size: .sm) {
@@ -920,6 +921,7 @@ struct SettingsView: View {
                         .font(.caption.monospaced())
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                         .fixedSize(horizontal: false, vertical: true)
+                        .announces(msg)
                 }
 
                 HStack(spacing: 8) {
@@ -1151,7 +1153,9 @@ struct SettingsView: View {
     @ViewBuilder
     private var aiSaveStatus: some View {
         if let aiSaveMessage { aiStatusLine(aiSaveMessage) }
-        if let line = aiSaveNote?.line(for: workspace.profile) { aiStatusLine(line) }
+        if let line = aiSaveNote?.line(for: workspace.profile) {
+            aiStatusLine(line).announces(line)
+        }
     }
 
     private func aiStatusLine(_ text: String) -> some View {

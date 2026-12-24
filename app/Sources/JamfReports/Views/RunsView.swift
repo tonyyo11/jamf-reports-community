@@ -337,6 +337,7 @@ struct RunsView: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.Colors.warn)
                     .fixedSize(horizontal: false, vertical: true)
+                    .announces(explainError)
                 PNPButton(title: L("Try again"), icon: "sparkles", size: .sm) { explainRun() }
             } else {
                 PNPButton(title: L("Explain this run"), icon: "sparkles", size: .sm) { explainRun() }

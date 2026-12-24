@@ -22,7 +22,7 @@ struct ConnectionCredentialsSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if !model.hasRun { inputCard }
-                    if let error = model.runError { errorBanner(error) }
+                    if let error = model.runError { errorBanner(error).announces(error) }
                     if !model.rows.isEmpty { resultsCard }
                 }
                 .padding(20)

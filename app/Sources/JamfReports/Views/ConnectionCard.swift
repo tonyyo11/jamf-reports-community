@@ -63,6 +63,7 @@ struct ConnectionCard: View {
                 actions
                 if let actionError {
                     Text(actionError).font(.caption).foregroundStyle(Theme.Colors.danger)
+                        .announces(actionError)
                 }
             }
         }
@@ -258,6 +259,7 @@ private struct ConnectionStartCard: View {
                     .help(help)
                 if let actionError {
                     Text(actionError).font(.caption).foregroundStyle(Theme.Colors.danger)
+                        .announces(actionError)
                 }
             }
         }

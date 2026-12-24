@@ -432,7 +432,9 @@ struct PartialReportBanner: View {
     let message: String
 
     var body: some View {
-        InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
+        InlineBanner(
+            icon: "exclamationmark.triangle.fill", tone: .warn, announcement: message
+        ) {
             Text(message)
                 .font(Theme.Fonts.label)
                 .foregroundStyle(Theme.Text.primary)
@@ -549,7 +551,7 @@ struct GenerateSheet: View {
     private var resultSection: some View {
         VStack(alignment: .leading, spacing: 20) {
             if let err = state.errorMessage {
-                errorBanner(err)
+                errorBanner(err).announces(err)
             }
             if !state.isRunning && state.completedCount > 0 {
                 completionBanner
@@ -950,6 +952,7 @@ struct GenerateSheet: View {
                         .font(Theme.Fonts.caption)
                         .foregroundStyle(Theme.Colors.danger)
                 }
+                    .announces(err)
             }
         }
     }
