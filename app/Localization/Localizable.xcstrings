@@ -26048,6 +26048,98 @@
         }
       }
     },
+    "%lld of the %lld Macs judged are on a macOS release with %@ fixed in a later update." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld der %2$lld bewerteten Macs nutzen eine macOS-Version mit %3$@, die ein späteres Update behebt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of the %2$lld Macs judged are on a macOS release with %3$@ fixed in a later update."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de los %2$lld Mac evaluados usan una versión de macOS en la que una actualización posterior corrige %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld des %2$lld Mac évalués utilisent une version de macOS pour laquelle une mise à jour ultérieure corrige %3$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld dei %2$lld Mac valutati usano una versione di macOS in cui un aggiornamento successivo corregge %3$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "判定した %2$lld 台中 %1$lld 台の Mac が、以降のアップデートで修正された%3$@を含む macOS リリースを使用しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld dos %2$lld Macs avaliados estão em uma versão do macOS em que uma atualização posterior corrige %3$@."
+          }
+        }
+      }
+    },
+    "%lld of the %lld Macs judged is on a macOS release with %@ fixed in a later update." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld der %2$lld bewerteten Macs nutzt eine macOS-Version mit %3$@, die ein späteres Update behebt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of the %2$lld Macs judged is on a macOS release with %3$@ fixed in a later update."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de los %2$lld Mac evaluados usa una versión de macOS en la que una actualización posterior corrige %3$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld des %2$lld Mac évalués utilise une version de macOS pour laquelle une mise à jour ultérieure corrige %3$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld dei %2$lld Mac valutati usa una versione di macOS in cui un aggiornamento successivo corregge %3$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "判定した %2$lld 台中 %1$lld 台の Mac が、以降のアップデートで修正された%3$@を含む macOS リリースを使用しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld dos %2$lld Macs avaliados está em uma versão do macOS em que uma atualização posterior corrige %3$@."
+          }
+        }
+      }
+    },
     "%lld of them has no Jamf binary and stays under Outreach." : {
       "localizations" : {
         "de" : {
@@ -166695,6 +166787,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O %lld Mac avaliado não está sem nenhuma correção de vulnerabilidade explorada ativamente."
+          }
+        }
+      }
+    },
+    "The %lld Mac judged is on a macOS release with %@ fixed in a later update." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der %1$lld bewertete Mac nutzt eine macOS-Version mit %2$@, die ein späteres Update behebt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The %1$lld Mac judged is on a macOS release with %2$@ fixed in a later update."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El %1$lld Mac evaluado usa una versión de macOS en la que una actualización posterior corrige %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le %1$lld Mac évalué utilise une version de macOS pour laquelle une mise à jour ultérieure corrige %2$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'unico Mac valutato (%1$lld) usa una versione di macOS in cui un aggiornamento successivo corregge %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "判定した %1$lld 台の Mac は、以降のアップデートで修正された%2$@を含む macOS リリースを使用しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O %1$lld Mac avaliado está em uma versão do macOS em que uma atualização posterior corrige %2$@."
           }
         }
       }

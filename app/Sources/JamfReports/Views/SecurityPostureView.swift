@@ -541,9 +541,27 @@ struct SecurityPostureView: View {
         let vulns = e.distinctCVEs == 1
             ? L("\(e.distinctCVEs) actively exploited vulnerability")
             : L("\(e.distinctCVEs) actively exploited vulnerabilities")
-        return e.exposedMacs == 1
-            ? L("\(e.exposedMacs) of \(total) Macs is on a macOS release with \(vulns) fixed in a later update.")
-            : L("\(e.exposedMacs) of \(total) Macs are on a macOS release with \(vulns) fixed in a later update.")
+        guard e.unlistedMacs > 0 else {
+            return e.exposedMacs == 1
+                ? L("\(e.exposedMacs) of \(total) Macs is on a macOS release with \(vulns) fixed in a later update.")
+                : L("\(e.exposedMacs) of \(total) Macs are on a macOS release with \(vulns) fixed in a later update.")
+        }
+        // Macs not judged are outside the figure, so it names what it counts.
+        let exposed: String
+        if e.judgedMacs == 1 {
+            exposed = L("The \(e.judgedMacs) Mac judged is on a macOS release with \(vulns) fixed in a later update.")
+        } else if e.exposedMacs == 1 {
+            exposed = L("\(e.exposedMacs) of the \(e.judgedMacs) Macs judged is on a macOS release with \(vulns) fixed in a later update.")
+        } else {
+            exposed = L("\(e.exposedMacs) of the \(e.judgedMacs) Macs judged are on a macOS release with \(vulns) fixed in a later update.")
+        }
+        return exposed + " " + notJudgedSentence(e)
+    }
+
+    private nonisolated static func notJudgedSentence(_ e: ExploitedExposure) -> String {
+        e.unlistedMacs == 1
+            ? L("\(e.unlistedMacs) Mac could not be judged.")
+            : L("\(e.unlistedMacs) Macs could not be judged.")
     }
 
     private nonisolated static func noneExposedHeadline(_ e: ExploitedExposure) -> String {
@@ -558,10 +576,7 @@ struct SecurityPostureView: View {
         let judged = e.judgedMacs == 1
             ? L("The \(e.judgedMacs) Mac judged is not behind a fix for an actively exploited vulnerability.")
             : L("None of the \(e.judgedMacs) Macs judged is behind a fix for an actively exploited vulnerability.")
-        let rest = e.unlistedMacs == 1
-            ? L("\(e.unlistedMacs) Mac could not be judged.")
-            : L("\(e.unlistedMacs) Macs could not be judged.")
-        return judged + " " + rest
+        return judged + " " + notJudgedSentence(e)
     }
 
     nonisolated static func exposureFootnote(_ e: ExploitedExposure) -> String {

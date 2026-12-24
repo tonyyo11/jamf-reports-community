@@ -1137,7 +1137,7 @@ versions in this repository map to git tags.
 - Warnings and hints that name a switch, tab or button now use the label on screen: the Generate sheet's warnings, and a few messages elsewhere in translation.
 - School Overview no longer says there is no Jamf School data when only the users, groups or classes were collected.
 - A damaged mobile device list is reported as not read, instead of showing no devices or devices with no name or serial number.
-- Security Posture no longer says no Mac is behind a fix for an actively exploited vulnerability when the SOFA feed is empty or judged no Mac, and says how many Macs it could not judge when it judged only some, counting the Macs Jamf reports no macOS version for.
+- Security Posture no longer says no Mac is behind a fix for an actively exploited vulnerability when the SOFA feed is empty or judged no Mac, and says how many Macs it could not judge when it judged only some, counting the Macs Jamf reports no macOS version for. Where some were not judged, the Macs behind a fix are counted out of the Macs judged.
 - Security Posture says when the cached SOFA feed could not be read, instead of that none is cached.
 
 ## [2.12.0] - 2026-11-23
