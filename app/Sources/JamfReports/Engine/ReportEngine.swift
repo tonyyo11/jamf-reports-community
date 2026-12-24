@@ -280,7 +280,10 @@ struct ReportEngine: Sendable {
             if SnapshotRetentionService.nonSnapshotSubdirs.contains(name) || name.hasPrefix("_") {
                 return true
             }
-            if let kinds, !kinds.contains(name) { return true }
+            // A kind's file may sit beside the folders (`<kind>_<stamp>.json`); readers take it.
+            if let kinds, !kinds.contains(where: {
+                name == $0 || (name.hasPrefix($0 + "_") && entry.pathExtension.lowercased() == "json")
+            }) { return true }
             return FileManager.snapshotFolderEntries(
                 in: entry, includingPropertiesForKeys: nil)?.isEmpty == true
         }

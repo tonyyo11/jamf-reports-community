@@ -802,6 +802,22 @@ final class FailedTabRunTests: AuditRunTestCase {
             ofItemAtPath: closed.appendingPathComponent("computers").path)
     }
 
+    /// A snapshot saved beside the folders is read by its kind's reader, so it is collected
+    /// data when only that kind is asked about; another product's flat file is not.
+    func testAFlatFileOfAKindAskedAboutIsCollected() throws {
+        let files = FileManager.default
+        let data = files.temporaryDirectory.appendingPathComponent("jrc-flat-\(UUID().uuidString)")
+        try files.createDirectory(at: data, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: data) }
+        let kinds = DataFreshnessHealth.protectKinds
+        try Data("[]".utf8).write(
+            to: data.appendingPathComponent("computers_20200101T000000.json"))
+        XCTAssertTrue(ReportEngine.nothingCollected(in: data, of: kinds), "a Jamf Pro file")
+        try Data("[]".utf8).write(
+            to: data.appendingPathComponent("protect-alerts_20200101T000000.json"))
+        XCTAssertFalse(ReportEngine.nothingCollected(in: data, of: kinds))
+    }
+
     /// The data folder itself: one that exists and cannot be listed is not an empty one.
     func testADataFolderThatCannotBeListedIsNotNothingCollected() throws {
         let files = FileManager.default
