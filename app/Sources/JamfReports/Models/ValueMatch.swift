@@ -15,7 +15,7 @@ extension String {
         foldingDotlessI.containsValue(needle.foldingDotlessI)
     }
 
-    private var foldingDotlessI: String {
+    var foldingDotlessI: String {
         replacingOccurrences(of: "\u{131}", with: "i")
             .replacingOccurrences(of: "\u{130}", with: "i")
     }

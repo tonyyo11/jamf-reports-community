@@ -101,6 +101,8 @@ final class ScreenTextRegionTests: XCTestCase {
         XCTAssertEqual(connected("RUNNING", "running"), true)
         XCTAssertEqual(connected("Stopped", "Running"), false)
         XCTAssertEqual(connected("Disconnected", "Connected"), false)
+        XCTAssertEqual(connected("UN\u{130}NSTALLED", "Installed"), false)
+        XCTAssertEqual(connected("\u{130}NACT\u{130}VE", "Active"), false)
     }
 
     func testFormFactorDoesNotDependOnTheRegion() {
