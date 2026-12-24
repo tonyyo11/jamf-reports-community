@@ -20,7 +20,8 @@ workspace tree listing, and version metadata into a zip under
 `~/Library/Logs/JamfReports/diagnostics/<profile>/` (on this Mac only, never in the
 workspace, which may be a shared folder), and reveals it in Finder. Credentials are always redacted; PII
 (hostnames, serials, emails, phone numbers, device names) is redacted by default with stable hash
-placeholders. macOS's own sentence about a file error is left out; the error's domain and code stay.
+placeholders. macOS's own sentence about a file error is left out; the error's domain and code stay. Lines
+that 2.12 wrote do not mark that sentence, so a bundle that holds them still holds it.
 
 Only IPv4 addresses are removed. An IPv6 address, and the paths in the workspace tree listing,
 stay visible, so review a bundle before you share it outside your organization. The full list of
@@ -242,13 +243,14 @@ never retried automatically, because they fail identically every time. A separat
 (a rejected webhook, a skipped or incomplete Jamf Protect backup, a Jamf School collect
 with no devices, saved data a report could not read, a large Fleet Drift change, or a
 mobile device list that could not be saved). The app also lists a scheduled Jamf Pro
-backup that has stopped, a backup schedule whose time it cannot read (delete it and add it
-again), and a scheduled workspace that nothing can run for. Its button
+backup that has stopped, a workspace where no backup schedule has a time it can read (delete
+the schedule and add it again), and a scheduled workspace that nothing can run for. Its button
 opens Automation, Backups, Run History or Config Doctor, whichever holds the fix. It
 clears once the next run's check passes or the cause is put right; one about unread data
 clears only when a later report reads that data or finds no file. **Dismiss** hides the items the strip names, three at most, on this Mac; the others
 are named next. A hidden item comes back
-when it clears and returns, or when what it is about changes. See
+when it clears and returns. The unreadable schedule time and the workspace that nothing can run
+for also come back when what they are about changes. See
 [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
 
 **A run says `[partial]`.** The run completed but did not refresh everything: at least one

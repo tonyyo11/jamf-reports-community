@@ -185,8 +185,8 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Offline Outreach CSV | The Stale Tier can be "Not counted". |
 | Fleet Drift | Up to three new sections: FileVault changes, patch policy failures and benchmark rules newly failing. |
 | Period report | A "Measured differently" column marks figures whose rule changed. "Managed Macs" is now "Macs". An extension attribute's start and end values now come from that day's collect. 2.12 almost always left them empty. |
-| Fleet workbook and fleet CSV | They say when a workspace's newest daily summary or summaries folder could not be read, and which day its figures are from instead, or that a workspace is Protect only and has none. A run that writes no fleet CSV for a group says why. Compliance chart titles number baselines whose names read alike. |
-| Security Score | A report run now says when the cached SOFA feed cannot give the macOS or XProtect currency figure. |
+| Fleet workbook and fleet CSV | They say when a workspace's newest daily summary or summaries folder could not be read, and which day its figures are from instead or that it is left out, or that a workspace is Protect only and has none. A run that writes no fleet CSV for a group says why. Compliance chart titles number baselines whose names read alike. |
+| Security Score | A run that writes a workbook with an **Executive Summary** tab now says when the cached SOFA feed cannot give the macOS or XProtect currency figure. |
 | Chart images | The footnote starts with "As of" and a date. |
 | Custom date fields | A value with a two-digit year keeps its text. "Days Until" is blank and "Status" is blank, or "Unknown" when the value names the month. The run log counts the numeric ones per field. |
 | HTML report exceptions | An expiry date the app cannot read is marked "Not valid". Config Doctor names the exception and the date. |
@@ -323,7 +323,7 @@ kept is older than two of the schedule's intervals (14 days for weekly, 2 for da
 none is kept four hours after the schedule last started. Monthly schedules are not checked. With
 a `notify` webhook, the background item also posts one "No recent backup" card each time backups
 stop, not one a day. A card that this Mac cannot record as sent, or that the webhook takes but
-does not answer in time, can come once more the next day. To clear it, get a backup kept: check the Backups screen and the last backup
+does not answer in time, can come again on later days. To clear it, get a backup kept: check the Backups screen and the last backup
 run in Run History. It covers the Jamf Pro workspaces that a backup schedule on this Mac backs
 up. A workspace added after that schedule last started, with no backup yet, waits for its next
 run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed. A
@@ -415,7 +415,8 @@ it or make sense of it. It is not the same as "not collected yet".
   and School device detail scans). It is
   **damaged** when it is cut off or is not a list.
   - **Computers list:** damaged exits 7. Refused exits 0.
-  - **Audit, and the patch and update device failure scans:** refused or damaged exits 7, where
+  - **Audit, its Platform API checks, and the patch and update device failure scans:** refused
+    or damaged exits 7, where
     the report shows them.
   - **Other files,** such as the security or patch status file: an HTML or PDF report exits 0. A
     workbook exits 7 if a tab fails.
@@ -462,7 +463,8 @@ webhook, a failure card is posted to it. The app also reports schedules that are
 the app finds the disk full, the message says so: free up space. When a folder or file is refused
 for another reason, check the workspace folder, the folders set in `config.yaml` and their
 permissions. A report that cannot be written names the file, its folder and the system's reason
-in Run History, and in a failure card with `notify.detail: full`. For a CSV folder, a run
+in Run History. A failure card with `notify.detail: full` names the file, hides the folder's
+name and leaves macOS's reason out. For a CSV folder, a run
 manifest or the Latest folder it is a warning, and the report itself is there. A server that
 cannot be reached is named as such in the run's log and on a backup's Run History row, not as a
 rejected sign-in. A certificate the Mac cannot verify counts as this too, so check certificates
@@ -492,7 +494,9 @@ text puts "[macOS error]" before macOS's sentence. Text that is made to leave th
 a diagnostic bundle, a webhook card, a copied or exported line, a **Needs attention** item kept
 in the workspace and the input to the on-device AI, leaves the sentence out and keeps the code:
 "[macOS error] (NSCocoaErrorDomain 513)". The app and its run logs still show the sentence. A
-script that matched macOS's words in shared text no longer matches.
+script that matched macOS's words in shared text no longer matches. Lines that 2.12 wrote do
+not mark the sentence, so a copy or a bundle that holds them still holds it. Read it before
+you share it.
 
 **Stand-downs.** A scheduled collect that stands down for another Mac is recorded as skipped and
 exits 0. It is not a failure, but its Run History row reads Partial, because nothing was
