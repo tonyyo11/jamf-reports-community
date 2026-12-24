@@ -111846,25 +111846,25 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kein Jamf Pro-Backup von %@: Die Zeit des Zeitplans ist nicht lesbar. Löschen Sie den Zeitplan und fügen Sie ihn erneut hinzu."
+            "value" : "Für %@ läuft kein Jamf Pro-Backup: Die Zeit des Zeitplans ist nicht lesbar. Löschen Sie den Zeitplan und fügen Sie ihn erneut hinzu."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin copia de seguridad de Jamf Pro de %@: hora de programación ilegible. Elimine la programación y vuelva a añadirla."
+            "value" : "No se ejecuta ninguna copia de seguridad de Jamf Pro de %@: hora de programación ilegible. Elimine la programación y vuelva a añadirla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune sauvegarde Jamf Pro de %@ : heure de planification illisible. Supprimez la planification et ajoutez-la de nouveau."
+            "value" : "Aucune sauvegarde Jamf Pro de %@ ne s’exécute : heure de planification illisible. Supprimez la planification et ajoutez-la de nouveau."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessun backup Jamf Pro di %@: orario della pianificazione illeggibile. Eliminare la pianificazione e aggiungerla di nuovo."
+            "value" : "Non viene eseguito alcun backup Jamf Pro di %@: orario della pianificazione illeggibile. Eliminare la pianificazione e aggiungerla di nuovo."
           }
         },
         "ja" : {
@@ -111876,7 +111876,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhum backup do Jamf Pro de %@: o horário do agendamento é ilegível. Exclua o agendamento e adicione-o novamente."
+            "value" : "Nenhum backup do Jamf Pro de %@ é executado: o horário do agendamento é ilegível. Exclua o agendamento e adicione-o novamente."
           }
         }
       }
@@ -127412,7 +127412,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo un archivo antiguo puede seguir copiando %@: la app no puede leer la hora de la programación. Consulte Config Doctor."
+            "value" : "Solo un archivo de programación antiguo puede seguir copiando %@: la app no puede leer la hora de la programación. Consulte Config Doctor."
           }
         },
         "fr" : {
