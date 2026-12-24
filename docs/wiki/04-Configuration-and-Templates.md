@@ -399,8 +399,10 @@ two workspaces).
 
 A Jamf Pro backup holds configuration that can contain secrets. On storage other Macs
 reach, `backup.pro_on_synced_storage` records your per-workspace choice: `true` backs Jamf Pro
-up there, `false` keeps it out, and leaving the key out asks (a workspace that already ran
-scheduled backups keeps backing up for three more runs that write files there, then skips Jamf Pro until you choose).
+up there, `false` keeps it out, and leaving the key out asks (a Mac that already ran scheduled
+backups for the workspace keeps backing up for three more scheduled runs, then skips Jamf Pro
+until you choose; a run that fails before it writes a file there does not count, and one stopped
+hard after it was counted keeps its count).
 `protect.backup_on_synced_storage` is the same choice for Jamf Protect. On a shared workspace
 each Mac confirms a `true` once. Local storage needs neither key. The Backups screen
 writes both. A Jamf School workspace with Jamf Protect backs up Protect alone.
