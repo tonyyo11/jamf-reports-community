@@ -99,6 +99,9 @@ final class FleetDeviceStoreTests: XCTestCase {
             try write("[]", kind, "20261102T060000")
             XCTAssertNil(facts().unreadable[source], "\(source)")
             XCTAssertNotNil(facts().collected[source], "\(source)")
+            let read = URL(fileURLWithPath: "/\(kind)_20261102T060000.json")
+            XCTAssertEqual(
+                facts().judgedAt[source], CloudStorage.snapshotTimestamp(of: read), "\(source)")
         }
     }
 
