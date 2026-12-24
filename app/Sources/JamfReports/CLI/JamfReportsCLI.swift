@@ -152,7 +152,7 @@ final class CheckMasker: @unchecked Sendable {
         let typed = [profile, ConfigSchema.displayText(profile)]
         let own = Set(
             (typed + typed.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                + [ProfileName.pathComponent(profile), ProfileName.labelComponent(profile)])
+                + LogRedactor.writtenForms(of: profile))
                 .map { $0.lowercased() })
         // A name that is a whole word of the run's own name stays readable: `contoso` as a file
         // prefix would cut `contoso_prod` in two. A product word is no name either: a login called

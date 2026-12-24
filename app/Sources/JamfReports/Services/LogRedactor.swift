@@ -382,10 +382,16 @@ enum LogRedactor {
     ]
 
     /// A name in each form text carries it: as typed, as a folder and a label write it, and as a
-    /// message writes it, cut when long (`ConfigSchema.displayText`).
+    /// message writes each of them, cut when long (`ConfigSchema.displayText`). Cleaning can
+    /// leave a word the logs use, or too little to hide: that form is left out.
     static func writtenForms(of name: String) -> [String] {
-        [name, ProfileName.pathComponent(name), ProfileName.labelComponent(name),
-         ConfigSchema.displayText(name)]
+        let forms = [name, ProfileName.pathComponent(name), ProfileName.labelComponent(name)]
+        return forms + forms.map(ConfigSchema.displayText).filter {
+            // Judged trimmed, as the pattern that hides it holds it.
+            let word = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !forms.contains($0) && word.count >= 4
+                && !commonLogWords.contains(word.lowercased())
+        }
     }
 
     /// Every workspace folder under the workspaces roots, the current one and the default a

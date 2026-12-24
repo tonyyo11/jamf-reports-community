@@ -37,20 +37,23 @@ final class CutNameRedactionTests: XCTestCase {
             let old = [name, ProfileName.pathComponent(name), ProfileName.labelComponent(name)]
             let new = LogRedactor.writtenForms(of: name)
             XCTAssertEqual(Array(new.prefix(3)), old)
-            XCTAssertEqual(Array(new.dropFirst(3)), [ConfigSchema.displayText(name)])
-            print("forms \(name.debugDescription): old \(old) new \(new)")
+            XCTAssertEqual(
+                Array(new.dropFirst(3)),
+                old.map(ConfigSchema.displayText).filter { !old.contains($0) })
         }
     }
 
     func testTheRunsOwnLongNameGoesInEveryShapeALineWritesIt() {
         XCTAssertNotEqual(cut, long)
-        for line in [
-            "[error] Invalid profile '\(cut)'", "[ok] \(cut) is pinned on this Mac.",
-            "[warn] \(cut): no daily summary could be read", "Backups are old (\(cut))",
-            "left out: alpha; \(cut)",
+        for (line, kept) in [
+            ("[error] Invalid profile '\(cut)'", "Invalid profile"),
+            ("[ok] \(cut) is pinned on this Mac.", "pinned on this Mac"),
+            ("[warn] \(cut): no daily summary could be read", "no daily summary"),
+            ("Backups are old (\(cut))", "Backups are old"), ("left out: alpha; \(cut)", "alpha"),
         ] {
             let out = shared(line, profile: long)
             XCTAssertFalse(out.contains("AcmeHoldings"), out)
+            XCTAssertTrue(out.contains(kept), out)
         }
     }
 
@@ -78,6 +81,7 @@ final class CutNameRedactionTests: XCTestCase {
 
         let out = shared("[warn] login '\(cut)' was refused", profile: "cut-login")
         XCTAssertFalse(out.contains("AcmeHoldings"), out)
+        XCTAssertTrue(out.contains("was refused"), out)
     }
 
     /// `treat-as-shared` shows config values, so a linked workspace's name is added on its own.
@@ -91,5 +95,34 @@ final class CutNameRedactionTests: XCTestCase {
             localWorkspaces: { [] }, scopeIDs: { _ in [] })
         let out = masker.mask("linked workspace \(cut)")
         XCTAssertFalse(out.contains("AcmeHoldings"), out)
+        XCTAssertTrue(out.contains("linked workspace"), out)
+    }
+
+    func testALongNamesFolderFormGoesCutToo() throws {
+        let folder = ProfileName.pathComponent("Acme: " + long)
+        _ = try workspace(folder)
+        let line = "[warn] \(ConfigSchema.displayText(folder)): not merged"
+        let out = shared(line, profile: "harbor")
+        XCTAssertFalse(out.contains("AcmeHoldings"), out)
+    }
+
+    /// A soft hyphen keeps the name from being a log word until a message cleans it.
+    func testANameThatCleansToALogWordMasksNoWord() throws {
+        _ = try workspace(ProfileName.pathComponent("wa\u{AD}rn"))
+        _ = try workspace(ProfileName.pathComponent("error\u{AD} "))
+        let out = shared("2 warn lines and 1 error line", profile: "harbor")
+        XCTAssertTrue(out.contains("warn lines") && out.contains("error line"), out)
+    }
+
+    func testCheckLeavesTheRunsOwnLongNameReadable() throws {
+        let name = "Acme: " + long
+        _ = try workspace(ProfileName.pathComponent(name))
+        let masker = CheckMasker()
+        masker.prepare(
+            profile: name, showingConfigValues: true, serverHosts: { _ in [] },
+            scopeIDs: { _ in [] })
+        let written = ConfigSchema.displayText(ProfileName.pathComponent(name))
+        let out = masker.mask("[warn] \(written): not read")
+        XCTAssertTrue(out.contains(written), out)
     }
 }
