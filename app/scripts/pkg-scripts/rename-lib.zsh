@@ -31,7 +31,9 @@ jr_rename_old() {
     [[ -d $new && ! -L $new ]] && jr_verify_old "$new" "$team" \
       || { jr_log "something is already at ${new}, ${old} left"; return 0; }
     # Looked at before anything moves: a run under way loads its files by the old path.
-    jr_unused "$old/Contents/MacOS/JamfReports" || { jr_log "${jr_why}, ${old} left"; return 0; }
+    # A folder without the executable runs nothing: the signature check names it.
+    [[ ! -e $old/Contents/MacOS/JamfReports ]] || jr_unused "$old/Contents/MacOS/JamfReports" \
+      || { jr_log "${jr_why}, ${old} left"; return 0; }
     beside=1
   fi
 
@@ -73,12 +75,15 @@ jr_remove_old() {
     jr_put_back "$held" "$old" "$jr_why"
     return 0
   fi
+  # Marked before the links: a run cut short from here on is finished by the next one.
+  local gone=${held:h}/gone
+  /bin/mv -h "$held" "$gone" || gone=$held
   jr_repoint "$link" "$old" "$new"
   jr_leave_link "$old" "$new"
-  if /bin/rm -rfx "$held"; then
+  if /bin/rm -rfx "$gone"; then
     jr_log "removed the old app at ${old}"
   else
-    jr_log "could not delete all of the old app, left in ${held}"
+    jr_log "could not delete all of the old app, left in ${gone}"
   fi
 }
 
@@ -89,7 +94,8 @@ jr_remove_old() {
 jr_unused() {
   local line text="" code=""
   local -i fd
-  exec {fd}< <(jr_lsof -w -t -- "$1" 2>&1; print -r -- "exit $?")
+  # Both streams into the pipe: a call left behind must not hold the ones Installer reads.
+  exec {fd}< <(exec 2>&1; jr_lsof -w -t -- "$1"; print -r -- "exit $?")
   while read -r -t $jr_lsof_limit -u $fd line; do
     [[ $line == "exit "* ]] && { code=${line#exit }; break; }
     text+=$line$'\n'
@@ -113,9 +119,15 @@ jr_unused() {
 jr_finish_earlier() {
   local old=$1 new=$2 link=$3 holding=$4 team=$5 stage
   local -a left
-  # A delete cut short or failed is not tried again: say where the copy is.
-  for stage in "$holding"/junco.*/app(N/); do
-    jr_log "an old app is held in ${stage}"
+  # `gone` was checked and meant for deletion, so only the delete is owed. Where the old name
+  # is free, the loop below makes the links.
+  for stage in "$holding"/junco.*/gone(N/); do
+    if /bin/rm -rfx "$stage"; then
+      jr_log "removed an old app left in ${stage:h}"
+      [[ ! -e $old && ! -L $old ]] || /bin/rmdir "${stage:h}" 2>/dev/null
+    else
+      jr_log "an old app is still held in ${stage}"
+    fi
   done
   if [[ -e $old || -L $old ]]; then
     # An empty one left by a cut-short run would later read as links still owed.

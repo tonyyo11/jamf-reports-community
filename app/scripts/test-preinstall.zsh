@@ -179,6 +179,14 @@ check "a link at the new name is the reason" logged "something is already at"
 
 fresh_root
 make_app "$old" com.example.other
+rm "$old/Contents/MacOS/JamfReports"
+make_app "$new"
+run
+check "a folder without our executable is moved back" test -d "$old" -a ! -L "$old"
+check "a folder without our executable is named as not ours" logged "not our app"
+
+fresh_root
+make_app "$old" com.example.other
 make_app "$new"
 run
 check "another app at the old name stays" is_app "$old"
@@ -196,6 +204,31 @@ check "an old copy in use stays" is_app "$old"
 check "an old copy in use is logged" logged "is running, ${old} left"
 check "an old copy in use is not moved" test -z "$(grep 'moved back' "$root/log")"
 check "an old copy in use: nothing is left held" holding_is_empty
+
+# A run under way as a process: its executable is mapped, not open on a descriptor.
+beside
+print -r -- '#include <unistd.h>
+int main(void) { sleep(20); return 0; }' \
+  | /usr/bin/clang -x c - -o "$old/Contents/MacOS/JamfReports" || exit 1
+(exec -a JamfReports "$old/Contents/MacOS/JamfReports" --tick) &
+running=$!
+sleep 1
+run
+kill $running
+wait $running 2>/dev/null
+check "a running old app stays" is_app "$old"
+check "a running old app is logged" logged "is running, ${old} left"
+
+# The link goes in while the copy is still there, so a delete cut short leaves the runs a way in.
+beside
+functions -c jr_leave_link jr_leave_link_real
+jr_leave_link() {
+  find "$root/holding" -path '*/junco.*/gone' > "$root/held-at-link"
+  jr_leave_link_real "$@"
+}
+run
+functions -c jr_leave_link_real jr_leave_link
+check "the link is made before the delete" test -s "$root/held-at-link"
 
 # A run that starts between the two looks: the second one, at the held app, puts it back.
 beside
@@ -222,6 +255,12 @@ jr_lsof() { sleep 4; return 1; }
 began=$SECONDS
 cannot_tell "lsof hanging" "lsof did not answer"
 check "lsof hanging is given up on" test $(( SECONDS - began )) -lt 4
+# Installer reads both streams to their end: a call left behind must hold neither.
+printf '%s\n' 'source "$1"; jr_lsof_limit=1; jr_lsof() { /bin/sleep 6; }; jr_unused /etc/hosts' \
+  > "$root/hang.zsh"
+began=$SECONDS
+zsh -f "$root/hang.zsh" "${HERE}/pkg-scripts/rename-lib.zsh" 2>&1 | cat > "$root/log"
+check "a hung lsof keeps no reader of the output waiting" test $(( SECONDS - began )) -lt 5
 jr_lsof_limit=30
 
 beside
@@ -261,7 +300,35 @@ chflags -R nouchg "$root"
 check "a delete that fails is logged" logged "could not delete"
 check "a delete that fails still leaves the link" is_link_to "$old" Junco.app
 run
-check "a copy left held is named by the next run" logged "an old app is held in ${root}/holding/"
+check "a failed delete is finished by the next run" holding_is_empty
+check "a finished delete is logged" logged "removed an old app left in"
+
+beside
+chflags uchg "$old/Contents/MacOS/JamfReports"
+run
+run
+check "a delete that fails again is logged" logged "an old app is still held in"
+chflags -R nouchg "$root"
+
+# A restart during the delete leaves part of the copy, marked: nothing about it is checked again.
+cut_short() {
+  fresh_root
+  make_app "$new"
+  mkdir -p "$root/holding/junco.left/gone/Contents"
+  ln -s "$old/Contents/MacOS/JamfReports" "$link"
+}
+cut_short
+run
+check "a delete cut short is finished" holding_is_empty
+check "a delete cut short before the links: old name" is_link_to "$old" Junco.app
+check "a delete cut short before the links: command" \
+  is_link_to "$link" "$new/Contents/MacOS/JamfReports"
+
+cut_short
+ln -s Junco.app "$old"
+run
+check "a delete cut short after the links is finished" holding_is_empty
+check "a delete cut short after the links: the link stays" is_link_to "$old" Junco.app
 
 fresh_root
 make_app "$old"
@@ -372,6 +439,13 @@ run
 check "a held app that is not ours stays held" held_app
 check "a held app that is not ours: nothing at the old name" absent "$old"
 check "a held app that is not ours: it is logged" logged "holding folder is left"
+
+# The held app goes back to its own name whatever is at the new one.
+held_by_a_restart
+make_app "$new" com.example.other
+run
+check "a held app goes back beside another app" is_app "$old"
+check "another app at the new name is left" is_app "$new"
 
 held_by_a_restart
 make_app "$new"
