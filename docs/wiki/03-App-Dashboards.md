@@ -545,8 +545,9 @@ Config, Customize, Data Sources, Backups and Settings.
   holds and offers **Back up Jamf Protect in this folder** for organizations whose storage
   policy allows it (`protect.backup_on_synced_storage`). The Jamf Pro part is a choice on
   shared storage too: the same banner holds **Back up Jamf Pro in this folder**
-  (`backup.pro_on_synced_storage`). On a Mac where a backup schedule has already backed this
-  workspace up, the next three scheduled or command-line backups that write files there still run,
+  (`backup.pro_on_synced_storage`). On a Mac where a backup schedule that covers this
+  workspace has succeeded, and `backups/` still holds a scheduled or command-line backup that
+  this Mac made with its Jamf Pro part, the next three scheduled or command-line backups that write files there still run,
   while Needs attention asks, then Jamf Pro is skipped until you choose. Each Mac counts its own,
   A `jamf-reports backup` you type counts too, **New Backup** does not, and a run stopped hard
   after it was counted keeps its count. A run that writes no file gets its turn back if the app can list the run's

@@ -175,8 +175,9 @@ values, and from jamf-cli 1.40 the action log, with names. On a shared workspace
 Protect part: turn on **Back up Jamf Pro in this folder** on the Backups screen, or set
 `backup.pro_on_synced_storage: true`. Each Mac confirms a `true` once (the Backups switch or
 Config Doctor) before it applies there, and turning it off applies at once. Leave the key out
-to be asked: on a Mac where a backup schedule has already backed this workspace up, the next
-three scheduled or command-line backups that write files there still run, with a Needs attention
+to be asked: on a Mac where a backup schedule that covers this workspace has succeeded, and
+`backups/` still holds a scheduled or command-line backup that this Mac made with its Jamf Pro
+part, the next three scheduled or command-line backups that write files there still run, with a Needs attention
 item, then Jamf Pro is skipped until you choose. Each Mac counts its own, a `jamf-reports backup` you type
 counts too, **New Backup** does not, and a run stopped hard after it was counted keeps its count.
 A run that writes no file gets its turn back if the app can list the run's
@@ -414,7 +415,9 @@ themselves do not need version control — only the input config.
 ## Audit Trail and Log Retention
 
 **Run logs and status files are local and self-pruning.** The app keeps up to 50 per schedule, and 200 in all, of its run
-logs in `~/Jamf-Reports/<profile>/automation/logs/` and cleans up older ones automatically.
+logs in `~/Jamf-Reports/<profile>/automation/logs/` and cleans up older ones automatically. These limits cover the logs it names `<label>.<time>.log`.
+The `.out.log` and `.err.log` files that schedules from before 2.8 left there are not counted and
+not removed, so the folder can hold more than 200 logs.
 
 **In regulated environments**, collect and ship logs to your SIEM (Splunk, Elastic, etc.)
 for a durable audit trail:

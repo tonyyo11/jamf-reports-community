@@ -627,6 +627,9 @@ plus mSCP and each security agent when configured. A factor with no data
 drops out and the rest are rescaled. A later run on the same day keeps that
 day's score when it cannot measure a factor the score counted, unless a
 change to **Leave unmanaged devices out** changed which Macs it counts.
+The kept score is the one in that day's saved history,
+which Trends reads. The Security Posture screen and the workbook's **Executive Summary** work the
+score out again from what they can read, so they can show a different one.
 Configurable in Config → Scoring; the
 list is saved in the workspace's `security_policy.score_factors`. *see also: Risk Score, Stability
 Index.*

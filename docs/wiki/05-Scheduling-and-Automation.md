@@ -302,8 +302,9 @@ not call it missed. The app's own automatic re-collects (the hourly repair and t
 catch-up on wake) hold the lock too. A manual collect that finishes with a source missing
 says "Refresh finished with warnings" in an amber toast, which stays until you dismiss it, switch workspaces or demo mode, or a newer warning or failure
 takes its place. It points at Run History, where every collect you start appears as "Manual collect" (at most the last 20
-are kept; they never count toward a schedule's 50, and a workspace holds 200 run logs in all,
-oldest removed first). A collect that is turned away because a scheduled run
+are kept; they never count toward a schedule's 50, and a workspace holds 200 of these run logs in all,
+oldest removed first). The `.out.log` and `.err.log` files that schedules from before 2.8 left in
+`automation/logs/` are not counted and not removed, so the folder can hold more than 200 logs. A collect that is turned away because a scheduled run
 holds the lock leaves no entry, and a manual collect is never counted as a schedule's run.
 
 ### Large fleets: a collect split across the day
