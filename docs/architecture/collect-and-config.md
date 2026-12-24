@@ -1114,7 +1114,7 @@ or wording the app does not know, plans no retry) plans one more try an hour aft
 local day the schedule's run started (`BackupRetry.time`, `RunProgress.scheduleStart`). The run decides it where it sends the failure
 card, so the card's "Next" line is there only when the retry was saved; a run of several workspaces sends each card at once, without it. `TickState.backupRetry[label]` keeps
 the time and the profiles that failed, and only those run (`DueRun.onlyProfiles`). It goes when the
-retry or the next fire starts, or a Run now made the backup; `backupRetriedOn` keeps a second fire on
+retry or the next fire starts, or a Run now ends OK; `backupRetriedOn` keeps a second fire on
 the same day from planning another. A retry that cannot be saved is recorded in Run History, since the
 card promised it. The state is per Mac: on a shared workspace the Mac whose run failed tries again. A
 Run now, a CLI backup and a run that is Partial plan none. A Run now that failed the same way earlier
