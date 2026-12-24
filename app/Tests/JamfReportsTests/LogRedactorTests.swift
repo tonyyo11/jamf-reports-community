@@ -447,16 +447,18 @@ final class LogRedactorTests: XCTestCase {
 extension XCTestCase {
     /// `read` on `start` and `count` of `unit`, in steps that double up to there. It fails at the
     /// first step over `limit` and goes no further, so a search whose time grows with the square
-    /// of the length ends soon after the limit.
+    /// of the length ends soon after the limit. The time is this thread's processor time, which
+    /// other work on the machine does not lengthen.
     func assertReadOnce(
         _ start: String, _ unit: String, count: Int, within limit: Duration,
         file: StaticString = #filePath, line: UInt = #line, _ read: (String) -> Void
     ) {
         for halvings in (0...6).reversed() {
             let text = start + String(repeating: unit, count: count >> halvings)
-            let started = ContinuousClock.now
+            let started = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
             read(text)
-            let took = ContinuousClock.now - started
+            let took = Duration.nanoseconds(
+                clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - started)
             guard took < limit else {
                 return XCTFail(
                     "\(took) for \(count >> halvings) of \(unit)", file: file, line: line)

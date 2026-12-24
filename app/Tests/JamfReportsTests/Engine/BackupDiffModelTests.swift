@@ -527,6 +527,15 @@ extension BackupDiffModelTests {
             let whole = BackupDiffModel.redactedRawText(text, profile: nil)
             XCTAssertFalse(whole.contains("hunter2"), "\(text)\n\(whole)")
         }
+        // A name's rule takes nothing from the next one's, whichever of them is the short name.
+        for text in [
+            #"{"password":null,"a":"<key>jamfpass</key><string>","password":"</string>hunter2"}"#,
+            #"{"password":null,"a":"<key>jamfpass</key><string>hunter2","password":"x</string>"}"#,
+        ] {
+            let whole = BackupDiffModel.redactedRawText(text, profile: nil)
+            XCTAssertTrue(whole.contains("jamfpass"), whole)
+            XCTAssertFalse(whole.contains("hunter2"), whole)
+        }
         // The parse keeps one of two equal keys, whichever it is.
         for pair in [#""token":"hunter2","token":null"#, #""token":null,"token":"hunter2""#] {
             for text in ["{\(pair)}", #"[{"name":"A","x":{\#(pair)}}]"#] {
@@ -562,6 +571,8 @@ extension BackupDiffModelTests {
             (#"{\"data\":\""#, "0123456789abcdef", 1 << 14), ("x ", #"\"token\":\"b\","#, 40_000),
             (#"{\"a\":\""#, #"\\"#, 24_000), ("", " ", 60_000),
             ("x ", "//a:b@", 400_000),
+            ("", #"-----BEGIN PRIVATE KEY-----\n"#, 20_000), (#"echo \""#, "-H", 60_000),
+            (#"echo \""#, "--header", 30_000), ("a", " ", 40_000),
         ] {
             assertReadOnce(start, unit, count: count, within: .seconds(10)) {
                 _ = BackupDiffModel.redactedRawText(#"[{"v":"\#($0)"}]"#, profile: nil)
@@ -747,6 +758,8 @@ extension BackupDiffModelTests {
             "tool --password \\\n  \\\n  @", "curl --proxy-user admin:@ https://x",
             "curl --user=admin:@ https://x", "openssl rsa -passout pass:@",
             "curl --header=\"X-API-Key: @\" https://x", "tool --password -1@",
+            "curl -sH \"X-Auth-Token: @\" https://x", "x -H \\\"X-API-Key: @\\\" y",
+            "curl --proxy-header 'X-Auth-Token: @' https://x",
             "x=${API_PASSWORD:=@}", "x=${API_PASSWORD-@}",
             "k=\"-----BEGIN PRIVATE KEY-----\\\nMIIEowIBAAKCAQEAhunter2hunter2",
             "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAhunter2hunter2",
@@ -791,17 +804,166 @@ extension BackupDiffModelTests {
         }
     }
 
-    /// One part of the masking each, where no other part hides the same value.
-    func testEachPartOfTheMaskingHoldsOnItsOwn() throws {
-        func copies(_ old: String, _ new: String) throws -> [String] {
-            let data = payload([("modified", "s", "Object", old, new)])
-            let groups = BackupDiffModel.group(try XCTUnwrap(BackupDiffModel.parse(data)))
-            return [true, false].map {
-                BackupDiffModel.copyText(
-                    summary: $0, groups: groups, raw: String(decoding: data, as: UTF8.self),
-                    profile: nil).text
+    /// The rules for names see the text as it came: looking for private keys takes no name and no
+    /// value away from them.
+    func testAPrivateKeyMarkTakesNothingFromTheOtherRules() throws {
+        let begin = "-----BEGIN PRIVATE KEY-----"
+        let end = "-----END PRIVATE KEY-----"
+        let line = String(repeating: "MIIEowIBAAKCAQEA", count: 4)
+        for text in [
+            "-----BEGIN RSA PRIVATE KEY-----\nDistributionPointPassword: hunter2",
+            "echo \(begin)\nDistributionPointPassword=\"hunter2\"",
+            "\(begin)\nDistributionPointPassword = hunter2-a",
+            "<password>hunter2 \(begin)\(line)\(end)</password>",
+            "<password>\(begin)\(line)\(end) hunter2</password>",
+            "<password>\(begin)\n\(line)\nhunter2</password>",
+            "<key>Password</key><string>hunter2 \(begin)\n\(line)\n\(end)</string>",
+            "\(begin)\n\"password\":\n\(end) hunter2",
+            // A short name takes nothing from the plain ones, and they nothing from it.
+            "<jamfpass>\"token\":</jamfpass> hunter2",
+            "<jamfpass>hunter2 \"token\":x</jamfpass>",
+            "\"secret\": \"jamfpass\":\nexport token=\\\nhunter2",
+            "<jamfpass>${API_PASSWORD:-\"secret\": ,</string>hunter2:",
+            // The key's own lines, where another rule has taken its BEGIN line.
+            "private_key=\"\(begin)\nhunter2-hunter2\nhunter2==\n\(end)\"",
+            "private_key=\"\(begin)\nMIIEowIBAAKCAQEAhunter2\nhunter2==\"",
+            "private_key=\(begin)\nProc-Type: 4,ENCRYPTED\n\nMIIEowIBAAKCAQEAhunter2",
+            "PRIVATE_KEY=\"\(begin)\n\(line)\nMIIEowIBAAKCAQEAhunter2\(end)\"",
+            // Cut off with empty lines in it, and written as a list.
+            "echo \(begin)\n\n\(line)\n\nMIIEowIBAAKCAQEAhunter2",
+            "K=(\n\"\(begin)\"\n\"\(line)\"\n\"MIIEowIBAAKCAQEAhunter2\"\n)",
+            // Cut off, with the body from the BEGIN line on.
+            "echo \(begin)\(line)\n\(line)\nMIIEowIBAAKCAQEAhunter2",
+            "echo \(begin) \(line)hunter2\nMIIEowIBAAKCAQEAhunter2",
+            // What stands behind a key's lines, and a header behind other text.
+            "x=${API_PASSWORD:-\(begin)\n\(line) hunter2", "x-H  X-Auth-Token: hunter2",
+            // Cut off on the BEGIN line, and one key right behind another.
+            "echo \(begin)\(line)hunter2", "echo \"\(begin)\\n\(line)hunter2\\n",
+            "echo \(begin)\(line)hunter2\(begin)'\(end)",
+            // A last line of which a rule for names took the end, and other line ends.
+            "private_key=\"\(begin)\n\(line)\nhunter2+hunter2/Token==\"",
+            "echo \"\(begin)\r\n\(line)\r\nMIIEowIBAAKChunter2/apiKey==\" > key",
+        ] {
+            let script = "#!/bin/zsh\n\(text)\nfi\nexit "
+            for copied in try copies(script + "0", script + "1") {
+                XCTAssertFalse(copied.contains("hunter2"), "\(text)\n\(copied)")
+                XCTAssertTrue(copied.contains("exit 1"), "the rest of it: \(text)\n\(copied)")
+                XCTAssertTrue(copied.contains("fi"), "the rest of it: \(text)\n\(copied)")
             }
         }
+    }
+
+    /// What looks like a name inside a hidden value takes nothing that stands after its tag or its
+    /// address, and an option that ends in a small h is no header.
+    func testAHiddenPartHidesNothingAfterItsEnd() throws {
+        for text in [
+            "<password>hunter2 token=y</password><name>Office</name>",
+            "<password>hunter2Token==</password><name>Office</name>",
+            "<key>ClientSecret</key><string>{\"token\": {\"a\":\"hunter2\"}}</string>\n"
+                + "<name>Office</name>",
+            "curl \"https://api:${JAMF_TOKEN:-hunter2}@jamf.example.com/a\" -o Office",
+            "curl https://api:hunter2Pw==@host/a -o Office", "grep -oh 'Token: [^ ]*' Office",
+        ] {
+            for copied in try copies("", text) {
+                XCTAssertFalse(copied.contains("hunter2"), copied)
+                XCTAssertTrue(copied.contains("Office"), copied)
+            }
+        }
+    }
+
+    /// Nor does it take a value from the names outside: a list that opened before the tag, and a
+    /// name behind one that opened inside it.
+    func testAHiddenTagTakesNothingFromTheNamesOutsideIt() throws {
+        for text in [
+            "password: x, \"adminPwd\": [ \"<pw>a\nb</pw>\",\n\"hunter2\" ]",
+            "<password>x \"pw\": [</password>\npassword: \"adminPwd\": {\nhunter2",
+        ] {
+            for copied in try copies("", text) {
+                XCTAssertFalse(copied.contains("hunter2"), copied)
+            }
+        }
+    }
+
+    /// However long a name is, its last word says that a password follows.
+    func testALongNameIsReadToItsEnd() throws {
+        for count in [99, 100, 101, 201, 1000] {
+            let name = String(repeating: "a", count: count)
+            for line in [
+                "export \(name)_password=hunter2", "tool --\(name)-password hunter2",
+                "curl -H \"\(name)-token: hunter2\"",
+            ] {
+                for copied in try copies("", line) {
+                    XCTAssertFalse(copied.contains("hunter2"), "\(count): \(line.suffix(30))")
+                }
+            }
+        }
+    }
+
+    /// A script that only names the mark holds no key: the lines after it stay readable.
+    func testAScriptThatLooksForAPrivateKeyStaysReadable() throws {
+        let script = """
+            if grep -q -- "-----BEGIN PRIVATE KEY-----" "$f"; then
+            /usr/local/bin/jamfAAD
+            /usr/bin/security find-certificate -a
+            fi
+            # looks for -----BEGIN PRIVATE KEY----- in the file
+            configurationProfileName
+            grep -q "-----BEGIN PRIVATE KEY-----" "$f"
+            /Applications/Utilities/ToolsForAdministrators/bin/startTheTool
+            exit\u{20}
+            """
+        for copied in try copies(script + "0", script + "1") {
+            XCTAssertFalse(copied.contains("<redacted>"), copied)
+        }
+        let key = String(repeating: "MIIEowIBAAKCAQEA", count: 4)
+        let after = "echo -----BEGIN PRIVATE KEY-----\n\(key)==\nconfigurationProfileName\nexit "
+        for copied in try copies(after + "0", after + "1") {
+            XCTAssertFalse(copied.contains(key))
+            XCTAssertTrue(copied.contains("configurationProfileName"), "padding ends a key")
+        }
+    }
+
+    /// The regular expression engine gives up on a run of a few hundred thousand characters, and
+    /// a rule that met one left everything after it readable.
+    func testALongRunDoesNotEndTheMaskingOfWhatFollows() throws {
+        for (unit, line) in [
+            (",", "password: hunter2"), ("a", "if x; then export PASSWORD=hunter2"),
+            ("a", "curl -H \"X-Auth-Token: hunter2\""), ("a", "x=${DB_TOKEN:-hunter2}"),
+        ] {
+            let long = String(repeating: unit, count: 300_000)
+            let run = "a: null\(long)\nx -H a=null\(long) ${\(long)"
+            for copied in try copies("", "\(run)\n\(line)") {
+                XCTAssertFalse(copied.contains("hunter2"), line)
+            }
+        }
+    }
+
+    /// A regular expression over a whole key gave up on a long one, which stayed readable.
+    func testAPrivateKeyOfAnyLengthIsHidden() throws {
+        let body = String(repeating: "hunter2A", count: 1 << 17)
+        for text in [
+            "-----BEGIN PRIVATE KEY-----\(body)-----END PRIVATE KEY-----",
+            "-----BEGIN PRIVATE KEY-----\n\(body)",
+        ] {
+            for copied in try copies("", text) { XCTAssertFalse(copied.contains("hunter2")) }
+        }
+    }
+
+    /// What Copy takes, from the Summary and from Raw, for one changed text.
+    private func copies(_ old: String, _ new: String) throws -> [String] {
+        let data = payload([("modified", "s", "Object", old, new)])
+        let groups = BackupDiffModel.group(try XCTUnwrap(BackupDiffModel.parse(data)))
+        return [true, false].map {
+            let copied = BackupDiffModel.copyText(
+                summary: $0, groups: groups, raw: String(decoding: data, as: UTF8.self),
+                profile: nil).text
+            XCTAssertTrue(copied.contains("Object"), "a copy that lost the diff hides everything")
+            return copied
+        }
+    }
+
+    /// One part of the masking each, where no other part hides the same value.
+    func testEachPartOfTheMaskingHoldsOnItsOwn() throws {
         let far = String(repeating: "x", count: 80)
         for (old, new) in [
             // Only the new side says what the value is.

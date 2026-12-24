@@ -303,22 +303,27 @@ enum BackupDiffModel {
     /// `rotateRecoveryLockPassword`, and a policy's group of settings under
     /// `open_firmware_efi_password` (its hash has a name of its own), are no secret; with no value
     /// to look at, they count as one.
-    private static func isSensitiveLeafKey(_ path: String, holding values: [Any?] = []) -> Bool {
+    /// Without `countsShortNames` neither a short word nor a digit at the end is looked at.
+    private static func isSensitiveLeafKey(
+        _ path: String, holding values: [Any?] = [], countsShortNames: Bool = true
+    ) -> Bool {
         guard let last = path.split(separator: ".").last else { return false }
-        if isSensitiveName(last, holding: values) { return true }
+        if isSensitiveName(last, holding: values, countsShortNames) { return true }
         // `password2`, `password_2`: a second password. The name as written goes first, since a
         // digit can be part of it.
-        guard last.last?.isNumber == true else { return false }
+        guard countsShortNames, last.last?.isNumber == true else { return false }
         let stem = last.dropLast()
         return isSensitiveName(
-            stem.last == "_" || stem.last == "-" ? stem.dropLast() : stem, holding: values)
+            stem.last == "_" || stem.last == "-" ? stem.dropLast() : stem, holding: values, true)
     }
 
-    private static func isSensitiveName(_ last: Substring, holding values: [Any?]) -> Bool {
+    private static func isSensitiveName(
+        _ last: Substring, holding values: [Any?], _ countsShortNames: Bool
+    ) -> Bool {
         let words = snakeCased(last)
         let written = last.lowercased().replacingOccurrences(of: "-", with: "_")
         guard isCredentialName(words) || isCredentialName(written) else {
-            guard isShortPasswordName(words, written) else { return false }
+            guard countsShortNames, isShortPasswordName(words, written) else { return false }
             return values.isEmpty || !values.allSatisfy {
                 isYesOrNo($0) || isCount($0, of: words) || isShellFolder($0)
             }
@@ -548,33 +553,118 @@ enum BackupDiffModel {
     /// pairs. `null` stays. Private keys and a script's own forms (`scriptPatterns`) go too; nil
     /// when nothing was masked.
     private static func maskingCredentialText(_ text: String) -> String? {
-        // The keys first: the rules by line would take away the line a key's body is known by.
-        var out: String?
-        for (patterns, isScript) in [
-            (privateKeyPatterns, true), (credentialTextPatterns, false), (scriptPatterns, true),
-        ] {
-            out = maskingCredentialText(out ?? text, by: patterns, isScript: isScript) ?? out
-        }
-        return out
+        // The plain names first, for themselves: a short name can take a line from them. Then the
+        // keys: with a key's lines hidden, what stands behind it is on its name's line.
+        var masked = MaskedText(text)
+        mask(&masked, by: credentialTextPatterns, countsShortNames: false)
+        masked.hide(privateKeys(in: masked.original))
+        mask(&masked, by: credentialTextPatterns)
+        mask(&masked, by: scriptPatterns, isScript: true)
+        return masked.isChanged ? masked.text : nil
     }
 
-    private static func maskingCredentialText(
-        _ text: String, by patterns: [NSRegularExpression], isJSON: Bool = false,
-        isScript: Bool = false
-    ) -> String? {
-        var out = text
-        var changed = false
-        for pattern in patterns {
-            let ns = out as NSString
+    /// A text and which parts of it are hidden, by their places in the text as it came. A rule
+    /// reads `text`, with a mark for each part, and `original`. It can add parts but not bring
+    /// one back.
+    private struct MaskedText {
+        let original: NSString
+        /// In order and apart from each other.
+        private var hidden: [NSRange] = []
+
+        init(_ text: String) { original = text as NSString }
+
+        var isChanged: Bool { !hidden.isEmpty }
+
+        /// Front to back: replacing in place moves the rest of the text once per part.
+        var text: String {
+            var out = ""
+            var end = 0
+            for part in hidden {
+                out += original.substring(
+                    with: NSRange(location: end, length: part.location - end))
+                out += redactedPlaceholder
+                end = NSMaxRange(part)
+            }
+            return out + original.substring(from: end)
+        }
+
+        /// By places in `original`, in any order.
+        mutating func hide(_ parts: [NSRange]) {
+            var merged: [NSRange] = []
+            for part in (hidden + parts).sorted(by: { $0.location < $1.location }) {
+                if let last = merged.last, part.location < NSMaxRange(last) {
+                    merged[merged.count - 1].length =
+                        max(NSMaxRange(last), NSMaxRange(part)) - last.location
+                } else {
+                    merged.append(part)
+                }
+            }
+            hidden = merged
+        }
+
+        /// The hidden parts whose end is known, in order: an address's password, before its `@`,
+        /// and a tag's content, before its `</`, from the tag on when the part began before it.
+        var closedParts: [NSRange] {
+            hidden.compactMap { part in
+                let end = NSMaxRange(part)
+                let after = original.substring(
+                    with: NSRange(location: end, length: min(2, original.length - end)))
+                if after.hasPrefix("@") { return part }
+                guard after == "</" else { return nil }
+                let tag = original.range(of: "<", options: [.backwards, .literal], range: part)
+                let start = tag.location == NSNotFound ? part.location : NSMaxRange(tag)
+                return NSRange(location: start, length: end - start)
+            }
+        }
+
+        /// By places in `text`, in order.
+        mutating func hide(inText parts: [NSRange]) {
+            let mark = (redactedPlaceholder as NSString).length
+            var next = 0
+            var shift = 0
+            /// The place in `original`; for one inside a mark, an end of the part it stands for.
+            func place(_ at: Int, isEnd: Bool) -> Int {
+                while next < hidden.count, at >= hidden[next].location - shift + mark {
+                    shift += hidden[next].length - mark
+                    next += 1
+                }
+                guard next < hidden.count, at > hidden[next].location - shift else {
+                    return at + shift
+                }
+                return isEnd ? NSMaxRange(hidden[next]) : hidden[next].location
+            }
+            hide(parts.map { part in
+                let start = place(part.location, isEnd: false)
+                return NSRange(
+                    location: start, length: place(NSMaxRange(part), isEnd: true) - start)
+            })
+        }
+    }
+
+    /// Each rule reads the text as the rules before it left it, where a mark can stand for the tag
+    /// or the name it looks for, and as it came. In the latter, what starts in a hidden part whose
+    /// end is known is passed over: an open value would go on past that end.
+    private static func mask(
+        _ masked: inout MaskedText, by patterns: [NSRegularExpression], isJSON: Bool = false,
+        isScript: Bool = false, countsShortNames: Bool = true
+    ) {
+        func values(
+            of pattern: NSRegularExpression, in text: String, outside closed: [NSRange] = []
+        ) -> [NSRange] {
+            let ns = text as NSString
             var values: [NSRange] = []
-            for match in pattern.matches(in: out, range: NSRange(location: 0, length: ns.length)) {
+            var next = 0
+            for match in pattern.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
                 // With one group there is no name to judge: what stands there is a credential.
                 let hasName = pattern.numberOfCaptureGroups > 1
                 let found = match.range(at: hasName ? 2 : 1)
+                while next < closed.count, NSMaxRange(closed[next]) <= found.location { next += 1 }
+                if next < closed.count, closed[next].location <= found.location { continue }
                 let start = valueStart(found, in: ns)
                 guard !hasName || isSensitiveLeafKey(
                     ns.substring(with: match.range(at: 1)),
-                    holding: [isJSON ? jsonValue(start) : start]) else { continue }
+                    holding: [isJSON ? jsonValue(start) : start],
+                    countsShortNames: countsShortNames) else { continue }
                 if let last = values.last, found.location < NSMaxRange(last) {
                     // On a line already masked to its end: only an object or a list goes further.
                     if !isScript, NSMaxRange(last) < ns.length,
@@ -588,26 +678,113 @@ enum BackupDiffModel {
                         ? found : openEndedValue(at: found.location, in: ns, isScript: isScript),
                     in: ns))
             }
-            guard !values.isEmpty else { continue }
-            // Front to back: replacing in place moves the rest of the text once per value.
-            var masked = ""
-            var end = 0
-            for value in values {
-                masked += ns.substring(with: NSRange(location: end, length: value.location - end))
-                masked += redactedPlaceholder
-                end = NSMaxRange(value)
-            }
-            out = masked + ns.substring(from: end)
-            changed = true
+            return values
         }
-        return changed ? out : nil
+        for pattern in patterns {
+            let first = masked.isChanged
+                ? values(
+                    of: pattern, in: masked.original as String, outside: masked.closedParts)
+                : []
+            masked.hide(inText: values(of: pattern, in: masked.text))
+            masked.hide(first)
+        }
     }
+
+    /// What stands in each private key of `text`: up to its END, or for one that is cut off the
+    /// lines that look like a key's. No pattern spans a key: the regular expression engine gives
+    /// up on a long one, and it would stay readable without a word.
+    private static func privateKeys(in text: NSString) -> [NSRange] {
+        let whole = NSRange(location: 0, length: text.length)
+        var parts: [NSRange] = []
+        for match in keyBegin?.matches(in: text as String, range: whole) ?? [] {
+            let start = NSMaxRange(match.range)
+            let mark = text.range(
+                of: "-----", options: .literal,
+                range: NSRange(location: start, length: text.length - start))
+            let stop = mark.location == NSNotFound ? text.length : mark.location
+            if stop > start, stop < text.length, stands(keyEnd, at: stop, in: text) {
+                parts.append(NSRange(location: start, length: stop - start))
+                continue
+            }
+            let lineEnd = text.rangeOfCharacter(
+                from: lineEnds, options: [],
+                range: NSRange(location: start, length: stop - start)).location
+            let last = lineEnd == NSNotFound ? stop : lineEnd
+            let isBegun = stands(keyStart, at: start, in: text)
+            var end = isBegun ? last : start
+            if lineEnd != NSNotFound {
+                // A script that only looks for the mark has more on its line, and so has a key
+                // written line by line: there the next line has to have a key's length.
+                let isOpen = text.substring(
+                    with: NSRange(location: start, length: last - start))
+                    .utf16.allSatisfy {
+                        keyGaps.contains($0) || (isBegun && base64.contains($0))
+                    }
+                end = endOfKeyLines(
+                    from: last, to: stop, in: text, first: isOpen ? (isBegun ? nil : 16) : 40)
+                    ?? end
+            }
+            if end > start { parts.append(NSRange(location: start, length: end - start)) }
+        }
+        return parts
+    }
+
+    /// Where the lines of base64 from `start` on end, quotes and backslashes around them aside.
+    /// The first has at least `least` characters; `nil` is for a key that began before `start`.
+    private static func endOfKeyLines(
+        from start: Int, to stop: Int, in text: NSString, first least: Int?
+    ) -> Int? {
+        var end: Int?
+        var least = least
+        let body = text.substring(with: NSRange(location: start, length: stop - start))
+        var place = start
+        for line in body.components(separatedBy: lineEnds) {
+            let units = Array(line.utf16)
+            defer { place += units.count + 1 }
+            let first = units.firstIndex { !keyEdges.contains($0) } ?? units.count
+            let content = String(decoding: units[first...], as: UTF16.self)
+            if content.isEmpty || (least != nil && (content.hasPrefix("Proc-Type:")
+                || content.hasPrefix("DEK-Info:"))) {
+                continue
+            }
+            let run = units[first...].prefix { base64.contains($0) }
+            // Behind a line with more than the mark: a key starts with M, or b3Bl for OpenSSH's,
+            // and a command's path with neither.
+            if least == 40, !content.hasPrefix("M"), !content.hasPrefix("b3Bl") { break }
+            // Only a key's last line is short, and one without padding can be a script's word.
+            guard run.count >= least ?? 16 || (least == nil && run.last == 0x3D) else { break }
+            end = place + run.endIndex
+            least = nil
+            let isWhole = units[run.endIndex...].allSatisfy { keyEdges.contains($0) }
+            guard run.last != 0x3D, isWhole || run.count >= 40 else { break }
+        }
+        return end
+    }
+
+    private static func stands(
+        _ pattern: NSRegularExpression?, at place: Int, in text: NSString
+    ) -> Bool {
+        let near = NSRange(location: place, length: min(99, text.length - place))
+        return pattern?.firstMatch(in: text as String, options: .anchored, range: near) != nil
+    }
+
+    private static let keyBegin = compiled(["-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----"]).first
+    private static let keyEnd = compiled(["-----END [A-Z ]{0,40}PRIV"]).first
+    /// A key on the line of its BEGIN, right behind it or after blanks or written-out line ends.
+    private static let keyStart = compiled([#"(?:\\[nr]|[ \t]){0,4}+[A-Za-z0-9+/=]{40}"#]).first
+    private static let keyGaps = Set(" \t\\".utf16)
+    private static let keyEdges = Set(" \t\\\"'".utf16)
+    private static let base64 = Set(
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=".utf16)
 
     /// For JSON in which the parse found nothing to mask: it keeps one of two equal keys, and the
     /// text as it came holds both. Only a key counts, whose quotes are not escaped, never words
     /// inside a string.
     private static func maskingRepeatedKeys(_ text: String) -> String? {
-        maskingCredentialText(text, by: repeatedKeyPatterns, isJSON: true)
+        var masked = MaskedText(text)
+        mask(&masked, by: repeatedKeyPatterns, isJSON: true, countsShortNames: false)
+        mask(&masked, by: repeatedKeyPatterns, isJSON: true)
+        return masked.isChanged ? masked.text : nil
     }
 
     /// Enough of a value in text to tell a yes or no: the match, or the rest of its line for a
@@ -694,27 +871,32 @@ enum BackupDiffModel {
         #"["']([^"'\\\r\n]{1,80})\\*["']\s*:\s*(?!null\s*(?:[,}\]]|$))()(?=\S)"#,
         // `null` is no secret, but what follows it on the line may be.
         #"(?m)^[ \t]*+(?:[-*#$+>][ \t]*+)?["']?([A-Za-z0-9_.-]+)["']?[ \t]*[:=][ \t]*"#
-            + #"(?!null[ \t]*(?:[,}\]][ \t]*)*(?:[\r\n]|\z))(\S[^\r\n]*)$"#,
+            + #"(?!null[ \t,}\]]*(?:[\r\n]|\z))(\S[^\r\n]*)$"#,
     ], options: .caseInsensitive)
-
-    private static let privateKeyPatterns = compiled([
-        #"-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----((?:(?!-----)[\s\S])+)-----END [A-Z ]{0,40}PRIV"#,
-        // Cut off before its end: the lines that look like a key's.
-        #"-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----((?:\\?[\r\n]++[ \t]*+[A-Za-z0-9+/=]{16,}+)++)"#,
-    ])
 
     /// Scripts, where a name need not come first on its line. The value is left to
     /// `openEndedValue`, but for a pattern that says where it ends. One with a single group has no
-    /// name to judge: the `user:password` of an address or a request, and a private key above.
+    /// name to judge: the `user:password` of an address or a request. A name is read a hundred
+    /// characters at a time: the engine gives up on a run of a few hundred thousand, and with it
+    /// on the text after it.
     private static let scriptPatterns = compiled([
         #"//[^\s/@:"']{0,80}+:([^\s/"']{1,200})@"#,
-        #"(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]++)["'\]]{0,3}+[ \t]*+\+?="#
+        #"(?<![A-Za-z0-9_.-])(?=[A-Za-z0-9_.-])((?:[A-Za-z0-9_.-]{100})*+[A-Za-z0-9_.-]{0,99}+)"#
+            + #"["'\]]{0,3}+[ \t]*+\+?="#
             // A test for an empty value holds none.
             + #"(?!=?[ \t]*+(?:""|'')(?:[\s;\])]|\z))[ \t]*+()(?=\S)"#,
-        #"\$\{([A-Za-z0-9_]++):?[-=]()(?=[^}\s])"#,
-        #"(?<!\S)--?(?!-|no-)([A-Za-z0-9-]++)[ \t]++()(?=[^\s-]|-[^\sA-Za-z-])"#,
+        #"\$\{(?=[A-Za-z0-9_])((?:[A-Za-z0-9_]{100})*+[A-Za-z0-9_]{0,99}+):?[-=]()"#
+            + #"(?=[^}\s])"#,
+        #"(?<!\S)--?(?!-|no-)(?=[A-Za-z0-9])((?:[A-Za-z0-9-]{100})*+"#
+            + #"[A-Za-z0-9-]{0,99}+)[ \t]++()"#
+            + #"(?=[^\s-]|-[^\sA-Za-z-])"#,
         #"(?<!\S)(?:-pass(?:in|out)|--oauth2-bearer)[ \t]++()(?=\S)"#,
-        #"(?:-H|--header)[ \t=]*+["']?([A-Za-z0-9-]++)[ \t]*+:[ \t]*+()(?=\S)"#,
+        #"(?<![A-Za-z0-9-])(?:-[A-Za-z]{0,9}(?-i:H)|--(?:proxy-)?header)[ \t=]*+\\?["']?"#
+            + #"(?=[A-Za-z0-9-])((?:[A-Za-z0-9-]{100})*+[A-Za-z0-9-]{0,99}+)"#
+            + #"[ \t]*+:[ \t]*+()(?=\S)"#,
+        // The same behind other text, with a gap or a short name: a long run is read once.
+        #"(?:-H|--header)(?=[ \t="']|[A-Za-z0-9-]{1,40}+[ \t]*+:)[ \t=]*+["']?"#
+            + #"([A-Za-z0-9-]++)[ \t]*+:[ \t]*+()(?=\S)"#,
         #"(?<![A-Za-z0-9_])(authorization)["']?[ \t]*+[:=][ \t]*+()(?=\S)"#,
         #"(?<![^\s"'(])(?:-[sSfLkgiv]{0,6}u[ \t]*+|(?:--user|--proxy-user)(?:[ \t]++|=))"#
             + #"(?!\d++:\d++(?!\S))(?:"(?!\+)[^"\r\n:]{1,80}+|'(?!\+)[^'\r\n:]{1,80}+"#
