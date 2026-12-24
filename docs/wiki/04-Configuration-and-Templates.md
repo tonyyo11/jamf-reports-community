@@ -476,7 +476,7 @@ panel.
   run log says so, and the data freshness strip does not wait for it. On a shared workspace a
   change made on another Mac does not apply here until you confirm it in Config Doctor. Skipping
   SOFA leaves the cached feed in use; without cache, the macOS currency score factors have no
-  data.
+  data. A cached feed that cannot give the macOS or XProtect figure is named by a report run.
 - **`keep_account_names`** (default `false`) — whether new snapshots keep the account names
   and contact details that no screen or report reads. Leave it off unless your own tools read
   those fields from the saved snapshots. On a shared folder, `true` applies on a Mac only after
