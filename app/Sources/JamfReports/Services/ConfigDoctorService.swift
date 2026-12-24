@@ -152,7 +152,9 @@ enum ConfigDoctorService {
                 // The comparison passes over an unread newest file and answers for older days:
                 // a drop it found there stays, "stable" would speak for today.
                 rows += accuracyRows(config: config, profile: profile)
-                    .filter { !(eaUnread && $0.id == "accuracy.coverage_drift.ok") }
+                    .filter {
+                        !(eaUnread && $0.id == "accuracy.coverage_drift.ok" && $0.severity == .pass)
+                    }
                 rows += dataFolderSizeRows(
                     dataDir: try? WorkspacePaths.dataDir(for: profile),
                     retentionEnabled: config.retention?.enabled ?? false)
