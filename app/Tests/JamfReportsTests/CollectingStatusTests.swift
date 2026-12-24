@@ -11,12 +11,12 @@ final class CollectingStatusTests: XCTestCase {
     private func issue(
         _ kind: AutomationHealthIssue.Kind, name: String = "Daily collect", multi: Bool = false,
         expected: Date? = nil, last: Date? = nil, exit: Int32? = nil,
-        cause: RunFailureCause? = nil, reason: String? = nil
+        cause: RunFailureCause? = nil, reason: String? = nil, unreadableTime: Bool = false
     ) -> AutomationHealthIssue {
         AutomationHealthIssue(
             label: "l.\(name)", displayName: name, kind: kind, isMulti: multi,
             expectedFire: expected, lastRunFinishedAt: last, lastRunExitCode: exit,
-            lastRunCause: cause, reason: reason)
+            lastRunCause: cause, reason: reason, unreadableTime: unreadableTime)
     }
 
     /// Everything known, nothing wrong: lead 6.
@@ -233,7 +233,11 @@ final class CollectingStatusTests: XCTestCase {
         XCTAssertEqual(
             CollectingStatus.scheduleFaultText(
                 [issue(.failing, reason: "This profile has no Jamf Pro login.")], now: now),
-            "Daily collect can't run on schedule. This profile has no Jamf Pro login.")
+            "Daily collect can't run. This profile has no Jamf Pro login.")
+        XCTAssertEqual(
+            CollectingStatus.scheduleFaultText(
+                [issue(.failing, reason: "Bad time.", unreadableTime: true)], now: now),
+            "Daily collect can't run on schedule. Bad time.")
         XCTAssertEqual(
             CollectingStatus.scheduleFaultText(
                 [issue(.failing, name: "Managed Backup", multi: true, last: last)], now: now),
@@ -264,7 +268,7 @@ final class CollectingStatusTests: XCTestCase {
         }
         XCTAssertEqual(
             status?.sentence,
-            "Collecting now. Daily collect can't run on schedule. No login.")
+            "Collecting now. Daily collect can't run. No login.")
     }
 
     /// A summary written after the line's clock read is "now", never "in 23 seconds".

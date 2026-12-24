@@ -180,7 +180,12 @@ struct CollectingStatus: Equatable, Sendable {
         }
         let last = firstFailing.lastRunFinishedAt.map { relative($0, now: now) } ?? L("never")
         // Name the cause when the run recorded one, so the line says why, not only "failed".
-        if let reason = firstFailing.reason { return L("\(name) can't run on schedule\(more). \(reason)") }
+        if let reason = firstFailing.reason {
+            // An unreadable time stops only the schedule; a refused profile stops Run now too.
+            return firstFailing.unreadableTime
+                ? L("\(name) can't run on schedule\(more). \(reason)")
+                : L("\(name) can't run\(more). \(reason)")
+        }
         if let cause = firstFailing.failureCauseText(operation: L("Last run")) {
             return L("\(name) failed \(last)\(more). \(cause)")
         }

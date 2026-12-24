@@ -434,6 +434,10 @@ enum LaunchAgentService {
         /// Whether the schedule will run: enabled and not refused by the product guard. The
         /// next-run readers share it, so a row and the Overview's next date cannot disagree.
         var runs: Bool { enabled && refusal == nil }
+        /// The refusal is the unreadable time alone, so Run now still works.
+        let unreadableTime: Bool
+        /// A status file is there, so Run History has a log for this schedule.
+        let hasRunRecord: Bool
 
         init(
             label: String,
@@ -450,7 +454,9 @@ enum LaunchAgentService {
             refusal: String? = nil,
             warning: String? = nil,
             answeredFrom: Date? = nil,
-            nextFire: Date? = nil
+            nextFire: Date? = nil,
+            unreadableTime: Bool = false,
+            hasRunRecord: Bool = false
         ) {
             self.label = label
             self.displayName = displayName
@@ -467,6 +473,8 @@ enum LaunchAgentService {
             self.warning = warning
             self.answeredFrom = answeredFrom
             self.nextFire = nextFire
+            self.unreadableTime = unreadableTime
+            self.hasRunRecord = hasRunRecord
         }
     }
 
@@ -500,13 +508,14 @@ enum LaunchAgentService {
             // A refused run accounts for no fire: were the refusal to clear, the schedule must
             // read overdue, not covered by the record of a run that never began.
             let ran = status.flatMap { $0.refused ? nil : $0 }
+            let refused = refusal(schedule)
             return ScheduleHealthInput(
                 label: label, displayName: schedule.name, enabled: schedule.enabled,
                 profile: schedule.profile, isMulti: schedule.isMulti, expectedFire: expected,
                 lastRunFinishedAt: ran?.finishedAt, lastRunSuccess: ran?.success,
                 lastRunExitCode: ran?.exitCode, lastRunCause: ran?.failureCause,
                 activeSince: owner.flatMap(workspaceCreationDate(profile:)),
-                refusal: refusal(schedule) ?? unreadable,
+                refusal: refused ?? unreadable,
                 warning: warning(schedule),
                 answeredFrom: expected.map {
                     // Read in addition to the status file, so it can only clear an overdue.
@@ -515,7 +524,9 @@ enum LaunchAgentService {
                         lastStarted: tickState.lastStarted[label],
                         dayFirstStarted: tickState.dayFirstStarted[label], now: now)
                 },
-                nextFire: nextRunDate(from: entries, now: now))
+                nextFire: nextRunDate(from: entries, now: now),
+                unreadableTime: refused == nil && unreadable != nil,
+                hasRunRecord: status != nil)
         }
     }
 

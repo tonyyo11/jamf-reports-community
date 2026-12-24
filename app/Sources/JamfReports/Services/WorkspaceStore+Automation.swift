@@ -56,6 +56,10 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
     /// The linked-folder warning of a `.failing` run, whose row already says why it failed;
     /// `.overdue` and `.warning` carry theirs in `reason`.
     let folderNote: String?
+    /// `reason` is an unreadable time: the schedule never comes due, but Run now works.
+    let unreadableTime: Bool
+    /// Run History has a log for a row with a `reason`.
+    let hasRunRecord: Bool
 
     init(
         label: String,
@@ -68,7 +72,9 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
         lastRunExitCode: Int32? = nil,
         lastRunCause: RunFailureCause? = nil,
         reason: String? = nil,
-        folderNote: String? = nil
+        folderNote: String? = nil,
+        unreadableTime: Bool = false,
+        hasRunRecord: Bool = false
     ) {
         self.label = label
         self.displayName = displayName
@@ -81,10 +87,13 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
         self.lastRunCause = lastRunCause
         self.reason = reason
         self.folderNote = folderNote
+        self.unreadableTime = unreadableTime
+        self.hasRunRecord = hasRunRecord
     }
 
-    /// A row with a reason is a schedule that never comes due, so no run log explains it.
-    var offersRunHistory: Bool { kind == .failing && reason == nil }
+    /// A row with a reason is a schedule that did not run: it has a log only when a status
+    /// record is there (a refused start writes one).
+    var offersRunHistory: Bool { kind == .failing && (reason == nil || hasRunRecord) }
 
     /// The failing run's cause in plain words: the recorded cause, else the exit code's, else
     /// nil (a record that carried neither).
@@ -204,7 +213,8 @@ enum AutomationHealth {
                 return AutomationHealthIssue(
                     label: input.label, displayName: input.displayName, kind: .failing,
                     isMulti: input.isMulti, profile: input.profile,
-                    expectedFire: input.expectedFire, lastRunFinishedAt: nil, reason: refusal)
+                    expectedFire: input.expectedFire, lastRunFinishedAt: nil, reason: refusal,
+                    unreadableTime: input.unreadableTime, hasRunRecord: input.hasRunRecord)
             }
 
             if let expected = input.expectedFire,

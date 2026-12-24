@@ -273,14 +273,58 @@ final class ScheduleHealthInputsTests: XCTestCase {
             .contains("LaunchAgentService.unreadableTimeReason(schedule.schedule)"))
     }
 
-    /// A schedule that never comes due has no run log to open; a run that failed has one.
-    func testOnlyAFailedRunOffersRunHistory() throws {
-        func issue(_ kind: AutomationHealthIssue.Kind, reason: String?) -> AutomationHealthIssue {
+    func testAnUnreadableTimeReachesTheFailingRow() throws {
+        let stored = schedule("com.github.tonyyo11.jamf-reports-community.alpha.x",
+                              profile: "alpha", multi: false, cadence: "Fortnightly 06:00")
+        func input(refusal: String?) throws -> LaunchAgentService.ScheduleHealthInput {
+            try XCTUnwrap(LaunchAgentService.healthInputs(
+                schedules: [stored], statusProfile: nil,
+                refusal: { _ in refusal }, warning: { _ in nil }).first)
+        }
+        let unreadable = try input(refusal: nil)
+        XCTAssertEqual(unreadable.refusal,
+                       LaunchAgentService.unreadableTimeReason("Fortnightly 06:00"))
+        XCTAssertTrue(unreadable.unreadableTime)
+        let row = try XCTUnwrap(AutomationHealth.evaluate(inputs: [unreadable]).first)
+        XCTAssertTrue(row.unreadableTime)
+        XCTAssertFalse(row.offersRunHistory, "nothing ran, so there is no log")
+
+        let refused = try input(refusal: "No login.")
+        XCTAssertEqual(refused.refusal, "No login.")
+        XCTAssertFalse(refused.unreadableTime)
+    }
+
+    /// A refused start writes a record, so its row keeps the way to the log.
+    func testARefusedScheduleWithARecordOffersRunHistory() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-refused-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        let label = "com.github.tonyyo11.jamf-reports-community.alpha.x"
+        try writeStatus(root: root, profile: "alpha", label: label,
+                        finished: date(2026, 9, 7, 6, 30), success: true, refused: true)
+        let stored = schedule(label, profile: "alpha", multi: false, cadence: "Daily 06:20")
+        let input = try XCTUnwrap(LaunchAgentService.healthInputs(
+            schedules: [stored], statusProfile: nil,
+            refusal: { _ in "No login." }, warning: { _ in nil }).first)
+        XCTAssertTrue(input.hasRunRecord)
+        let row = try XCTUnwrap(AutomationHealth.evaluate(inputs: [input]).first)
+        XCTAssertTrue(row.offersRunHistory)
+    }
+
+    /// A schedule that did not run and left no record has no log to open; a failed run has one.
+    func testOnlyARowWithARecordOffersRunHistory() throws {
+        func issue(
+            _ kind: AutomationHealthIssue.Kind, reason: String?, record: Bool = false
+        ) -> AutomationHealthIssue {
             AutomationHealthIssue(
                 label: "l", displayName: "n", kind: kind, expectedFire: nil,
-                lastRunFinishedAt: nil, reason: reason)
+                lastRunFinishedAt: nil, reason: reason, hasRunRecord: record)
         }
         XCTAssertFalse(issue(.failing, reason: "why").offersRunHistory)
+        XCTAssertTrue(issue(.failing, reason: "why", record: true).offersRunHistory)
+        XCTAssertFalse(issue(.overdue, reason: nil, record: true).offersRunHistory)
         XCTAssertFalse(issue(.overdue, reason: nil).offersRunHistory)
         XCTAssertTrue(issue(.failing, reason: nil).offersRunHistory)
         let view = URL(fileURLWithPath: #filePath)
