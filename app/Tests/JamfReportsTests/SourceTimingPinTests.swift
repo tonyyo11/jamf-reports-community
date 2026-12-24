@@ -85,10 +85,10 @@ final class SourceTimingPinTests: XCTestCase {
         XCTAssertFalse(protect.isEmpty)
         XCTAssertFalse(security.isEmpty)
         XCTAssertTrue(protect.allSatisfy {
-            $0.skipReason?.contains("profiles.protect was changed in the shared config.yaml") == true
+            $0.skipReason?.contains("profiles.protect in the shared config.yaml is not confirmed") == true
         }, "\(protect.map(\.skipReason))")
         XCTAssertTrue(security.allSatisfy {
-            $0.skipReason?.contains("profiles.security_cloud changed in the shared config.yaml")
+            $0.skipReason?.contains("profiles.security_cloud in the shared config.yaml is not confirmed")
                 == true
         }, "\(security.map(\.skipReason))")
         XCTAssertTrue(plan.timeableSources.allSatisfy { $0.product == .jamfPro },

@@ -141,6 +141,34 @@ final class BackupSpaceTests: XCTestCase {
         XCTAssertEqual(shortfall(free: 0)?.need, BackupSpace.margin + later, "the later name")
     }
 
+    /// Every file counts, in every folder of the backup: here three of the same size, one of them
+    /// two folders down.
+    func testTheRoomIsAllFilesOfEveryFolder() throws {
+        let one = try backup("one", bytes: 50_000, daysAgo: 1, manifest: false)
+        XCTAssertGreaterThanOrEqual(one, 50_000)
+        try backup("many", bytes: 50_000, daysAgo: 1, manifest: false)
+        let deep = root.appendingPathComponent("many/protect/plans", isDirectory: true)
+        try FileManager.default.createDirectory(at: deep, withIntermediateDirectories: true)
+        for name in ["a.yaml", "b.yaml"] {
+            try Data(count: 50_000).write(to: deep.appendingPathComponent(name))
+        }
+        XCTAssertEqual(
+            BackupSpace.allocatedSize(of: root.appendingPathComponent("many")), 3 * one)
+    }
+
+    /// Asked as a run asks it, by this Mac's own clock: a folder dated ahead sizes nothing.
+    func testAFolderDatedAheadOfThisMacsClockSizesNothing() throws {
+        let ahead = root.appendingPathComponent("20990101T010101", isDirectory: true)
+        try FileManager.default.createDirectory(at: ahead, withIntermediateDirectories: true)
+        try Data(count: 900_000).write(to: ahead.appendingPathComponent("scripts.yaml"))
+        try #"{"created_at":"2099-01-01T01:01:01Z","file_count":1}"#.write(
+            to: ahead.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
+        XCTAssertNil(BackupSpace.shortfall(in: root) { _ in BackupSpace.margin })
+        XCTAssertEqual(
+            BackupSpace.shortfall(in: root) { _ in BackupSpace.margin - 1 }?.need,
+            BackupSpace.margin)
+    }
+
     /// A figure of 0 is a share that cannot say, and never a full disk.
     func testWhichFigureIsTheFreeSpace() {
         XCTAssertEqual(BackupSpace.figure(important: 9, plain: 5), 9)

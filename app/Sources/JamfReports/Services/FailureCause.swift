@@ -24,9 +24,14 @@ struct ConnectionSignals: Sendable, Equatable {
     /// of a name it lists: the only one sure enough to name as a run's cause.
     private(set) var reportedRefusal = false
     private var networkLine = false
+    private var noAnswerLine = false
 
     /// The server could not be reached, and nothing says it refused the sign-in.
     var isOutage: Bool { networkLine && !rejectedSignIn }
+
+    /// The same, or it took the connection and never answered. For a backup's second try alone: a
+    /// collect keeps its timeout as the cause, which the hold after two in a row counts.
+    var isOutageOrNoAnswer: Bool { (networkLine || noAnswerLine) && !rejectedSignIn }
 
     mutating func read(_ text: String) {
         if FailureCause.mentionsRejectedSignIn(text) {
@@ -35,6 +40,7 @@ struct ConnectionSignals: Sendable, Equatable {
                FailureCause.mentionsRefusedCredentials(text) { reportedRefusal = true }
         }
         if FailureCause.mentionsUnreachableServer(text) { networkLine = true }
+        if text.contains(FailureCause.noAnswerMarker) { noAnswerLine = true }
     }
 
     func reading(_ text: String) -> ConnectionSignals {
@@ -187,6 +193,11 @@ struct FailureCause: Codable, Equatable, Sendable {
         "dial tcp", "no such host", "connection refused", "network is unreachable",
         "no route to host", "TLS handshake timeout", "x509:",
     ]
+
+    /// Go's text for a request that got no answer, in jamf-cli's lines for a list that gave up and
+    /// for a token exchange. Not its "page of 2000 timed out; continuing at page size 1000", which
+    /// a smaller page can get past.
+    static let noAnswerMarker = "timeout awaiting response headers"
 
     /// True for jamf-cli text that says the server could not be reached at all.
     static func mentionsUnreachableServer(_ text: String) -> Bool {

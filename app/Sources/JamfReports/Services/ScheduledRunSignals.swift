@@ -485,7 +485,7 @@ enum ScheduledRunSignals {
         stateRoot: URL = AppSupport.directory()
             .appendingPathComponent("stale-backups", isDirectory: true),
         now: Date = Date(),
-        check: (String, Date) -> (item: AttentionItem, newestKept: Date?)?
+        check: (String, Date) -> BackupFreshness.Look
     ) async {
         let today = SummaryJSONParser.dateFormatter.string(from: now)
         for target in notifyTargets(in: profiles.filter { !excluded.contains($0) }) { _ in false } {
@@ -493,27 +493,38 @@ enum ScheduledRunSignals {
             let file = StaleBackupMark.File(
                 url: stateRoot.appendingPathComponent(id.pathComponent, isDirectory: true))
             guard let before = file.readable(), before.lookedOn != today else { continue }
-            let found = check(target.profile, now)
-            let after = before.looked(on: today, now: now, found: found.map { $0.newestKept })
-            // Before the send: a mark that cannot be kept would let every later wake send again.
-            guard file.write(after), let found, after.sentFor != before.sentFor else { continue }
+            let look = check(target.profile, now)
+            // Not looked at for today: where each day's first wake is the run itself, every look
+            // would fall inside this wait and the card would never go out.
+            if case .tooEarly = look { continue }
+            var mark = before
+            mark.lookedOn = today
+            if case .healthy(let newest) = look { mark.noteHealthy(newest) }
+            // The day goes on disk before the send: a mark that cannot be kept would let every
+            // later wake send again. What was sent goes in after it, so a card that did not go, or
+            // a run that ended in between, is tried again tomorrow and never lost.
+            guard file.write(mark), case .stale(let item, let newest) = look,
+                  mark.isNews(newest, now: now) else { continue }
             let failure = WebhookNotifier.DeliveryFailure()
             let sent = await AttentionLog.recording(profile: target.profile) {
                 let sent = await WebhookNotifier.sendFailed(
                     config: target.notify, title: "No recent backup — \(target.profile)",
                     facts: failureFacts(
                         detail: target.notify.resolvedDetail, profile: target.profile,
-                        mode: .backup, errorDescription: found.item.message,
+                        mode: .backup, errorDescription: item.message,
                         status: "Backup missing"),
                     organization: WebhookNotifier.organization(profile: target.profile),
                     failure: failure)
                 noteWebhook(sent ? .sent : .failed, failure: failure)
                 return sent
             }
-            guard !sent else { continue }
+            guard !sent else {
+                mark.noteSent(newest)
+                file.write(mark, orElse: "the card that was sent may be sent again tomorrow")
+                continue
+            }
             // Tried again tomorrow, not at the next wake: a webhook that took the card and
             // answered too late would get it every five minutes, and each try reads the folder.
-            _ = file.write(StaleBackupMark(lookedOn: today, sentFor: before.sentFor))
             let message = "[warn] missing-backup notification failed for "
                 + "'\(target.profile)': " + (failure.reason ?? "unknown")
             fputs(message + "\n", stderr)

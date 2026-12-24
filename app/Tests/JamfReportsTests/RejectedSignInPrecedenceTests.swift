@@ -92,4 +92,41 @@ final class RejectedSignInPrecedenceTests: XCTestCase {
             XCTAssertTrue(ConnectionSignals().reading("Error: \(line)").isOutage, reason)
         }
     }
+
+    /// jamf-cli 1.40.0's `pro backup` against a server that takes the connection and never answers,
+    /// with a token and with a client ID: captured lines, the address replaced.
+    static let unanswered = [
+        "WARNING: failed to list scripts: fetching page 0: the server did not answer in time: "
+            + #"Get "https://jamf.example.invalid/api/v1/scripts?page=0&page-size=100": "#
+            + "timeout awaiting response headers after 10s",
+        "WARNING: failed to list scripts: fetching page 0: getting auth token: token exchange "
+            + #"request failed: Post "https://jamf.example.invalid/api/oauth/token": "#
+            + "net/http: timeout awaiting response headers",
+    ]
+    static let smallerPage = "page of 2000 timed out; continuing at page size 1000."
+
+    /// A backup counts it as it counts a server it cannot reach; a refusal still wins, and a page
+    /// jamf-cli asks for again in a smaller size says nothing.
+    func testAServerThatNeverAnswersCountsForABackupsSecondTry() {
+        for line in Self.unanswered {
+            XCTAssertTrue(ConnectionSignals().reading(line).isOutageOrNoAnswer, line)
+            XCTAssertFalse(
+                ConnectionSignals().reading(line).reading("Error: authentication failed (HTTP 401)")
+                    .isOutageOrNoAnswer, line)
+        }
+        XCTAssertFalse(ConnectionSignals().reading(Self.smallerPage).isOutageOrNoAnswer)
+        XCTAssertTrue(ConnectionSignals().reading(network).isOutageOrNoAnswer)
+    }
+
+    /// A collect's cause does not change: it stays a timeout, which its hold counts, or the exit.
+    func testACollectKeepsItsTimeoutAsTheCause() throws {
+        for (line, timedOut) in zip(Self.unanswered, [true, false]) {
+            XCTAssertFalse(ConnectionSignals().reading(line).isOutage, line)
+            let cause = FailureCause.classify(
+                exitCode: 1, stdout: try envelope(line),
+                stderrSignals: ConnectionSignals().reading(line))
+            XCTAssertEqual(cause.kind, .other, line)
+            XCTAssertEqual(cause.isTimeout, timedOut, line)
+        }
+    }
 }

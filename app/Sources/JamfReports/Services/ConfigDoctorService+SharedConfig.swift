@@ -168,14 +168,27 @@ extension ConfigDoctorService {
         return [DoctorRow(
             id: "shared_config.drift",
             severity: .warn,
-            title: notSaved
+            title: check.pinUnreadable
+                ? L("This Mac cannot read its record of the shared settings it accepted")
+                : notSaved
                 ? L("This Mac could not save its first look at the shared config")
                 : L("Shared config changed since this Mac pinned it"),
             detail: items.map(\.text).joined(separator: "\n\n"),
-            hint: notSaved ? Self.pinNotSavedHint : L("A Mac sharing this workspace edited config.yaml, or it was edited here. Until you confirm, every screen, report and run on this Mac uses the safe value for each key (workspace Generated Reports folder, archive instead of delete, no webhook send, no Protect collection, no Platform API collection, no logo, the history file beside the report, no report timestamp, account names removed from saved snapshots, the product this Mac pinned)."),
+            hint: check.pinUnreadable ? Self.pinUnreadableHint
+                : notSaved ? Self.pinNotSavedHint : L("A Mac sharing this workspace edited config.yaml, or it was edited here. Until you confirm, every screen, report and run on this Mac uses the safe value for each key (workspace Generated Reports folder, archive instead of delete, no webhook send, no Protect collection, no Platform API collection, no logo, the history file beside the report, no report timestamp, account names removed from saved snapshots, the product this Mac pinned)."),
             action: unreadable ? .confirmSharedConfig(check.drifts) : nil,
             items: items
         )]
+    }
+
+    /// What the drift row says when this Mac's record is there and does not read: nobody knows of
+    /// a change, and a Confirm replaces the record.
+    static var pinUnreadableHint: String {
+        L("""
+            Nothing is known to have changed. Until you confirm, the settings a shared file could \
+            redirect stay at their safe values on this Mac, and the product follows config.yaml. \
+            Check the values config.yaml holds now, then confirm: that replaces the record.
+            """)
     }
 
     /// What the drift row says when this Mac could not write the pin it first took: the settings

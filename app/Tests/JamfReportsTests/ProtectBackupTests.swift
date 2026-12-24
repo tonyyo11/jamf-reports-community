@@ -83,7 +83,7 @@ final class ProtectBackupTests: XCTestCase {
         guard case .skip(let drift) = ProtectBackup.plan(
             config: config, workspaceProfile: "ws",
             pinAllows: { _ in false }, sharedStorage: { nil }) else { return XCTFail("drift") }
-        XCTAssertTrue(drift.contains("protect.profile changed"), drift)
+        XCTAssertTrue(drift.contains("protect.profile in the shared config.yaml is not confirmed"), drift)
 
         guard case .skip(let shared) = ProtectBackup.plan(
             config: config, workspaceProfile: "ws",
@@ -437,7 +437,7 @@ final class ProtectBackupTests: XCTestCase {
             let dir = backups.appendingPathComponent(name, isDirectory: true)
             try FileManager.default.createDirectory(
                 at: dir.appendingPathComponent("protect"), withIntermediateDirectories: true)
-            try JSONSerialization.data(withJSONObject: ["label": "scheduled-x", "products": [
+            try JSONSerialization.data(withJSONObject: ["label": "scheduled-x", "file_count": 3, "products": [
                 "pro": pro.manifestValue, "protect": ok.manifestValue]])
                 .write(to: dir.appendingPathComponent("manifest.json"))
         }
@@ -496,7 +496,7 @@ final class ProtectBackupTests: XCTestCase {
         XCTAssertEqual(calls.count, 1, "protect backup must not run: \(calls)")
         let warns = lines.texts.filter { $0.hasPrefix("[warn] Jamf Protect not backed up") }
         XCTAssertEqual(warns.count, 1, "\(lines.texts)")
-        XCTAssertTrue(warns[0].contains("protect.profile changed"), warns[0])
+        XCTAssertTrue(warns[0].contains("protect.profile in the shared config.yaml is not confirmed"), warns[0])
         let manifest = try ctx.manifest(of: try ctx.onlyBackup())
         let result = try XCTUnwrap(BackupProductResult.protect(inManifest: manifest))
         XCTAssertEqual(result.state, .skipped)
@@ -634,7 +634,7 @@ final class ProtectBackupTests: XCTestCase {
         let ctx = try makeContext(config: connectedConfig, protect: .ok)
         let backups = ctx.workspace.appendingPathComponent("backups", isDirectory: true)
         func make(_ name: String, protect: BackupProductResult?) throws {
-            var manifest: [String: Any] = ["label": "scheduled-x"]
+            var manifest: [String: Any] = ["label": "scheduled-x", "file_count": 3]
             if let protect { manifest["products"] = ["protect": protect.manifestValue] }
             let dir = backups.appendingPathComponent(name, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -667,7 +667,7 @@ final class ProtectBackupTests: XCTestCase {
         XCTAssertEqual(empty.state, .partial, "still reported as partial")
         func make(_ name: String, protect: BackupProductResult) throws {
             let manifest: [String: Any] = [
-                "label": "scheduled-x", "products": ["protect": protect.manifestValue]]
+                "label": "scheduled-x", "file_count": 3, "products": ["protect": protect.manifestValue]]
             let dir = backups.appendingPathComponent(name, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try JSONSerialization.data(withJSONObject: manifest)
@@ -799,7 +799,7 @@ final class ProtectBackupTests: XCTestCase {
             let dir = backups.appendingPathComponent(name, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try JSONSerialization.data(withJSONObject: [
-                "label": "scheduled-x", "products": ["protect": failed.manifestValue],
+                "label": "scheduled-x", "file_count": 3, "products": ["protect": failed.manifestValue],
             ]).write(to: dir.appendingPathComponent("manifest.json"))
         }
 
@@ -853,7 +853,7 @@ final class ProtectBackupTests: XCTestCase {
         let backups = ctx.workspace.appendingPathComponent("backups", isDirectory: true)
         let ok = BackupProductResult(state: .ok, exitCode: 0, objectCounts: ["plans": 1])
         func make(_ name: String, pro: String) throws {
-            let manifest: [String: Any] = ["label": "scheduled-x", "products": [
+            let manifest: [String: Any] = ["label": "scheduled-x", "file_count": 3, "products": [
                 "pro": ["state": pro, "exit_code": pro == "ok" ? 0 : 1],
                 "protect": ok.manifestValue]]
             let dir = backups.appendingPathComponent(name, isDirectory: true)
@@ -879,7 +879,7 @@ final class ProtectBackupTests: XCTestCase {
         let backups = ctx.workspace.appendingPathComponent("backups", isDirectory: true)
         let ok = BackupProductResult(state: .ok, exitCode: 0, objectCounts: ["plans": 1])
         func make(_ name: String, pro: String, extra: [String]) throws {
-            let manifest: [String: Any] = ["label": "scheduled-x", "products": [
+            let manifest: [String: Any] = ["label": "scheduled-x", "file_count": 3, "products": [
                 "pro": ["state": pro, "exit_code": pro == "ok" ? 0 : 1],
                 "protect": ok.manifestValue]]
             let dir = backups.appendingPathComponent(name, isDirectory: true)

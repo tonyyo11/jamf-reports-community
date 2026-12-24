@@ -588,6 +588,22 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         return false
     }
 
+    /// Why a held `key` is not used, for a log line or a skip reason. It claims no change: the key
+    /// can wait since this Mac first saw it, and with a record that cannot be read nobody knows.
+    static func notConfirmedText(
+        _ key: String, profile: String, appSupport: URL = AppSupport.directory()
+    ) -> String {
+        notConfirmedText(
+            key, recordUnreadable: isUnreadable(profile: profile, appSupport: appSupport))
+    }
+
+    static func notConfirmedText(_ key: String, recordUnreadable: Bool) -> String {
+        recordUnreadable
+            ? "\(key) is not confirmed: this Mac cannot read its record of the shared settings "
+                + "it accepted"
+            : "\(key) in the shared config.yaml is not confirmed on this Mac"
+    }
+
     static func collectSkipNames(_ text: String) -> [String] {
         text.isEmpty ? [] : text.components(separatedBy: ", ")
     }
@@ -2036,6 +2052,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         var absolutePaths = false
         var historyFile = false
         var logoPath = false
+        /// Held because this Mac's record cannot be read, not because a key changed.
+        var recordUnreadable = false
         var isEmpty: Bool { self == PathOverrides() }
 
         func union(_ other: PathOverrides) -> PathOverrides {
@@ -2047,6 +2065,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             merged.absolutePaths = absolutePaths || other.absolutePaths
             merged.historyFile = historyFile || other.historyFile
             merged.logoPath = logoPath || other.logoPath
+            merged.recordUnreadable = recordUnreadable || other.recordUnreadable
             return merged
         }
 
@@ -2060,6 +2079,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             absolutePaths = check.isDrifted(.allowAbsolutePaths)
             historyFile = check.isDrifted(.htmlHistoryFile)
             logoPath = check.isDrifted(.brandingLogoPath)
+            recordUnreadable = check.pinUnreadable
         }
     }
 
@@ -2311,8 +2331,12 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         let folderName = WorkspacePaths.generatedReportsDirName
         // A config.yaml that cannot be read holds every key, so it lands here too: say that, not
         // that a key changed. A toast, so in the app's language.
-        if let reason = check(profile: profile, persist: false).unreadableConfig {
+        let check = check(profile: profile, persist: false)
+        if let reason = check.unreadableConfig {
             return L("Saved in the workspace's \(folderName) folder. \(ConfigLoader.screenReason(for: reason))")
+        }
+        if check.pinUnreadable {
+            return L("Saved in the workspace's \(folderName) folder: this Mac cannot read its record of the shared settings it accepted. Confirm in Config Doctor.")
         }
         return L("Saved in the workspace's \(folderName) folder: \(key) changed in the shared config.yaml, not confirmed on this Mac (Config Doctor).")
     }

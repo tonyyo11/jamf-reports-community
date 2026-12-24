@@ -61,8 +61,29 @@ final class StaleBackupCardTests: XCTestCase {
         await ScheduledRunSignals.notifyStaleBackups(
             profiles: [workspaceName], excluding: excluding, stateRoot: cards,
             now: start.addingTimeInterval(days * day)
-        ) { _, _ in looked = true; return found }
+        ) { _, _ in
+            looked = true
+            return found.map { .stale(item: $0.item, newestKept: $0.newestKept) } ?? .nothing
+        }
         return looked
+    }
+
+    /// Where each day's first wake is the run itself, the first looks fall inside the wait after
+    /// it. None of them is that day's look, or the card would never go out.
+    func testALookThatIsTooEarlyIsNotTheDaysLook() async {
+        let missing = stale(newest: nil)
+        for (hours, look) in [
+            (0.0, BackupFreshness.Look.tooEarly), (2, .tooEarly),
+            (4, .stale(item: missing.item, newestKept: nil)),
+        ] {
+            await ScheduledRunSignals.notifyStaleBackups(
+                profiles: [workspaceName], stateRoot: cards,
+                now: start.addingTimeInterval(hours * 3600)
+            ) { _, _ in look }
+            XCTAssertEqual(WebhookCapture.posted.count, hours < 4 ? 0 : 1, "after \(hours) h")
+        }
+        let looked = await wake(4.5 / 24, finds: missing)
+        XCTAssertFalse(looked, "that one was the day's look")
     }
 
     // MARK: - Once for each stale spell
@@ -76,6 +97,67 @@ final class StaleBackupCardTests: XCTestCase {
         await wake(11, finds: nil)
         await wake(30, finds: stale(newest: newer))
         await wake(31, finds: stale(newest: newer))
+        XCTAssertEqual(WebhookCapture.posted.count, 2)
+    }
+
+    private func wake(_ days: Double, sees look: BackupFreshness.Look) async {
+        await ScheduledRunSignals.notifyStaleBackups(
+            profiles: [workspaceName], stateRoot: cards,
+            now: start.addingTimeInterval(days * day)) { _, _ in look }
+    }
+
+    /// A newer backup ends the spell also when it is gone by the next card: the workspace is back
+    /// to the backup a card was sent for, or to none, and nobody has been told of that.
+    func testANewerBackupThatIsDeletedLaterLeavesANewSpell() async {
+        for old in [start.addingTimeInterval(-20 * day), nil] {
+            WebhookCapture.start()
+            try? FileManager.default.removeItem(at: cards)
+            await wake(0, finds: stale(newest: old))
+            XCTAssertEqual(WebhookCapture.posted.count, 1)
+            await wake(1, sees: .healthy(newestKept: start))
+            await wake(2, finds: stale(newest: old))
+            await wake(3, finds: stale(newest: old))
+            XCTAssertEqual(WebhookCapture.posted.count, 2, "\(String(describing: old))")
+        }
+        // The backup the card was sent for reads healthy under a schedule that runs less often:
+        // that is no newer backup.
+        WebhookCapture.start()
+        let old = start.addingTimeInterval(-40 * day)
+        try? FileManager.default.removeItem(at: cards)
+        await wake(0, finds: stale(newest: old))
+        await wake(1, sees: .healthy(newestKept: old))
+        await wake(2, finds: stale(newest: old))
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+    }
+
+    /// The mark says a card was sent only after it was: here nothing can be written from the moment
+    /// the webhook is asked, and it refuses the card.
+    func testACardThatDidNotGoIsTriedAgainWhenTheMarkCannotBeWrittenAfterIt() async throws {
+        let folder = mark.deletingLastPathComponent().path
+        addTeardownBlock { chmod(folder, 0o700) }
+        WebhookCapture.respond(with: 500)
+        WebhookCapture.onRequest { chmod(folder, 0o500) }
+        await wake(0, finds: stale(newest: start))
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        try XCTSkipIf(FileManager.default.isWritableFile(atPath: folder), "root writes anyway")
+        WebhookCapture.onRequest {}
+        chmod(folder, 0o700)
+        WebhookCapture.respond(with: 200)
+        await wake(1, finds: stale(newest: start))
+        await wake(2, finds: stale(newest: start))
+        XCTAssertEqual(WebhookCapture.posted.count, 2)
+    }
+
+    /// The price of never losing a card: one that went and could not be written down goes again.
+    func testACardThatWentAndCouldNotBeWrittenDownGoesOnceMore() async throws {
+        let folder = mark.deletingLastPathComponent().path
+        addTeardownBlock { chmod(folder, 0o700) }
+        WebhookCapture.onRequest { chmod(folder, 0o500) }
+        await wake(0, finds: stale(newest: start))
+        try XCTSkipIf(FileManager.default.isWritableFile(atPath: folder), "root writes anyway")
+        WebhookCapture.onRequest {}
+        chmod(folder, 0o700)
+        for days in [0.01, 1, 2, 3] { await wake(days, finds: stale(newest: start)) }
         XCTAssertEqual(WebhookCapture.posted.count, 2)
     }
 
@@ -251,7 +333,7 @@ final class StaleBackupCardTests: XCTestCase {
                 profile: workspaceName, logins: .init([]), now: start, schedules: [schedule],
                 tickState: TickState())
         }
-        XCTAssertNotNil(found)
+        XCTAssertNotNil(found.item)
         XCTAssertEqual(asked.withLock { $0 }, ["control"], "the watch works, and saw nothing else")
     }
 }

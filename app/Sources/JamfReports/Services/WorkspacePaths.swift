@@ -93,10 +93,14 @@ enum WorkspacePaths {
         case PathError.worldReadableFolder:
             "every account on this Mac can read it"
         case PathError.disallowedAbsolutePath:
-            workspace.map { SharedConfigPin.pathOverrides(workspace: $0).absolutePaths } == true
-                ? "output.allow_absolute_paths changed in the shared config.yaml, not confirmed "
-                    + "on this Mac (Config Doctor)"
-                : "it is outside the workspace and output.allow_absolute_paths is not true"
+            if let held = workspace.map({ SharedConfigPin.pathOverrides(workspace: $0) }),
+               held.absolutePaths {
+                SharedConfigPin.notConfirmedText(
+                    "output.allow_absolute_paths", recordUnreadable: held.recordUnreadable)
+                    + " (Config Doctor)"
+            } else {
+                "it is outside the workspace and output.allow_absolute_paths is not true"
+            }
         case PathError.resolutionEscaped:
             "a relative path must stay inside the workspace"
         case PathError.symlinkedSubfolder:

@@ -275,11 +275,21 @@ enum ProBackupGrace {
 
     /// Counts one run. Throws when the count cannot be saved; the caller then skips.
     static func record(profile: String, appSupport: URL = AppSupport.directory()) throws {
+        try save(used(profile: profile, appSupport: appSupport) + 1, profile: profile,
+                 appSupport: appSupport)
+    }
+
+    /// Takes back the count of a run that put nothing on the storage.
+    static func giveBack(profile: String, appSupport: URL = AppSupport.directory()) throws {
+        try save(max(0, used(profile: profile, appSupport: appSupport) - 1), profile: profile,
+                 appSupport: appSupport)
+    }
+
+    private static func save(_ runs: Int, profile: String, appSupport: URL) throws {
         guard let url = url(profile: profile, appSupport: appSupport) else {
             throw CocoaError(.fileWriteInvalidFileName)
         }
-        let next = used(profile: profile, appSupport: appSupport) + 1
-        let data = try JSONSerialization.data(withJSONObject: ["runs": next])
+        let data = try JSONSerialization.data(withJSONObject: ["runs": runs])
         try data.write(to: url, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }

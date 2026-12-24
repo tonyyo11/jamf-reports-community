@@ -125,6 +125,9 @@ struct TickState: Codable, Sendable {
     }
 }
 
+/// Sends one failure card, told whether the later try it would name was saved.
+typealias RetryCard = @Sendable (_ retrySaved: Bool) async -> Void
+
 /// The one later try of a backup that failed: when, and for which profiles.
 struct BackupRetry: Codable, Sendable, Equatable {
     let at: Date
@@ -355,6 +358,8 @@ struct ScheduleRunOutcome: Sendable {
     let outcome: RunOutcome
     /// The later try of the backups that failed in this run; the tick stores it.
     var backupRetry: BackupRetry?
+    /// The failure card that names that try: whoever stores it sends the card afterwards.
+    var retryCard: RetryCard?
 
     /// How one profile's scheduled run ended, for the legacy-plist retire.
     enum RunEnd: Sendable { case finished, refused, unfinished }

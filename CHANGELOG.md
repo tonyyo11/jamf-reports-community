@@ -359,7 +359,16 @@ versions in this repository map to git tags.
 - A scheduled run that fails now says why, in place of a guess at a network error: a rotated or expired API secret, a missing or out-of-date jamf-cli, a config.yaml that could not be read, a locked keychain, a refused permission or a timeout. The Automation row, the Overview line and, for one failing schedule, the banner name the cause and where to fix it; a cause the app cannot name keeps the old wording, and the next good run clears it.
 - A scheduled Jamf School or Jamf Protect run whose every call is refused at sign-in now names the sign-in as the cause, as a Jamf Pro run does, instead of "usually a network error". A Protect-only run that fails for want of permission or on a locked keychain names that too, and the sign-in message now reads "credentials", since a School key and a Protect login are not an API client.
 ### Fixed
+- The clean-up of old scheduled backups no longer lets a backup with no files, or one whose record is dated in the future, take the place of a real older one. Such a folder stays until newer real backups fill the places; one dated in the future is never removed.
+- When this Mac cannot read its record of the shared settings it accepted, the skip lines, the refused run, the note after an export and the Config Doctor row now say so. They said that a setting had changed. A setting that only waits for your Confirm is now called not confirmed, not changed.
+- On shared or synced storage where nobody has chosen whether Jamf Pro may be backed up, a scheduled backup that wrote nothing (no room for it, or the server was not reached) no longer uses up one of the three that still run. One that wrote a file there still counts, kept or not.
 - The Config screen's "saved" and "save failed" marks, and the result of Run now on the Schedules screen, are shown only for the workspace they belong to. Before, they stayed on screen after a switch to another workspace.
+- A schedule with a time the app cannot read (one imported from before 2.8, or edited by hand) is
+  now reported as failing: the app's banner names it, and Automation and the Overview say it will
+  not run on schedule. Before, it was skipped without a word.
+- The getting-started card on the Jamf Pro and Jamf School Overviews no longer ticks “Set up a
+  schedule” for a workspace whose only schedule is switched off or has a time the app cannot read.
+- The Schedules list no longer shows an OK status for a schedule that has not run yet.
 - The free-space check before a backup and the "Latest" tile in Backups no longer count folders that are not finished backups. They and the clean-up of old scheduled backups no longer count one whose date is still to come.
 - A server whose certificate cannot be verified is now reported as one that could not be reached, not as a rejected sign-in, so it does not send you to change credentials that are fine.
 - The line under a monthly schedule's name no longer repeats its time ("1st 06:00 at 06:00").

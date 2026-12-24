@@ -206,6 +206,31 @@ final class GlobalHealthBannerTests: XCTestCase {
         XCTAssertNotNil(content.range(of: passed, options: .regularExpression))
     }
 
+    /// An item can be about a workspace that is not the open one: the button opens that one's
+    /// Backups, not the open one's.
+    func testOpenBackupsGoesToTheWorkspaceTheItemIsAbout() throws {
+        var opened: [String?] = []
+        let item = AttentionItem(
+            code: .backupStale, message: "The newest backup is old", firstSeen: Date(),
+            lastSeen: Date(), count: 1, profile: "other", runLog: nil)
+        let banner = GlobalHealthBanner(
+            freshnessIssues: [], automationIssues: [], isRemediating: false,
+            onOpenAutomation: { XCTFail("opened Automation") }, attentionItems: [item],
+            onOpenBackups: { opened.append($0) })
+        banner.bannerAction().handler()
+        XCTAssertEqual(opened, ["other"])
+
+        let content = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/App/ContentView.swift"),
+            encoding: .utf8)
+        let body = try XCTUnwrap(content.components(separatedBy: "func openBackups(of owner: String?) {")
+            .last?.components(separatedBy: "\n    }\n").first)
+        XCTAssertTrue(body.contains("openWorkspace(of: owner)"), body)
+        XCTAssertTrue(content.contains("onOpenBackups: { openBackups(of: $0) }"))
+    }
+
     func testSharedConfigNamesAtMostThreeKeys() throws {
         let headline = try XCTUnwrap(GlobalHealthBanner.headline(
             freshness: [], automation: [],

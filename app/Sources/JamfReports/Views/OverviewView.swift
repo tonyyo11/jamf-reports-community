@@ -239,12 +239,11 @@ struct OverviewView: View {
         let (scheduled, scheduleUnknown) = await Task.detached(priority: .utility) {
             // A list that cannot be read says nothing about hand-built schedules: not "none".
             let stored = ScheduleStore().readLogged()
-            let hasAgent = (stored ?? []).map { $0.toSchedule() }
-                .contains { $0.profile == profile }
             let policy = AutomationPolicy.current()
             let excluded = policy.excludedWorkspaces.contains(profile)
             let covered = scheduleCovered(
-                hasAgent: hasAgent, policyIsManaged: policy.isManaged, excluded: excluded)
+                hasAgent: hasRunnableSchedule(stored, profile: profile),
+                policyIsManaged: policy.isManaged, excluded: excluded)
             return (covered, stored == nil && !covered)
         }.value
 

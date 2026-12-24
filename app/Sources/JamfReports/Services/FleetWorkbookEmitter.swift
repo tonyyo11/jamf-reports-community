@@ -33,7 +33,6 @@ enum FleetWorkbookEmitter {
         ) else { return nil }
 
         let dir = try outputDir ?? FleetReportEmitter.consolidatedDir()
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent(
             "fleet-\(ExportNaming.sanitize(group.name))-\(timestamp).xlsx")
         try workbook(

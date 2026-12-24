@@ -136,7 +136,7 @@ struct ContentView: View {
                             },
                             onOpenConfigDoctor: { openConfigDoctor(of: $0) },
                             attentionItems: AutomationHealthModel.shared.attentionItems,
-                            onOpenBackups: { land(.backups) },
+                            onOpenBackups: { openBackups(of: $0) },
                             onOpenRunHistory: { log in
                                 AutomationHealthModel.shared.openRunLogRequested = log
                                 land(.runs)
@@ -334,9 +334,18 @@ struct ContentView: View {
             composition: workspace.environmentComposition)
     }
 
-    /// Config Doctor of `owner`, the workspace an item is about; nil is the open one.
-    private func openConfigDoctor(of owner: String?) {
+    /// The workspace a Needs attention item is about; nil is the open one.
+    private func openWorkspace(of owner: String?) {
         if let owner, owner != workspace.profile { workspace.setProfile(owner) }
+    }
+
+    private func openBackups(of owner: String?) {
+        openWorkspace(of: owner)
+        land(.backups)
+    }
+
+    private func openConfigDoctor(of owner: String?) {
+        openWorkspace(of: owner)
         AutomationHealthModel.shared.openConfigDoctorRequested = true
         land(.audit)
     }

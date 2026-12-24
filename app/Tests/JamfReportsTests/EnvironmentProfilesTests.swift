@@ -277,8 +277,8 @@ final class EnvironmentProfilesTests: XCTestCase {
         let drifted = ProtectBackup.plan(
             config: try ConfigLoader.loadFromString("profiles:\n  jamf_pro: ws\n  protect: p\n"),
             workspaceProfile: ws, pinAllows: { _ in false }, sharedStorage: { nil })
-        XCTAssertEqual(drifted, .skip(reason: "profiles.protect changed in the shared config.yaml "
-            + "and is not confirmed on this Mac (Config Doctor)"))
+        XCTAssertEqual(drifted, .skip(reason: "profiles.protect in the shared config.yaml "
+            + "is not confirmed on this Mac (Config Doctor)"))
     }
 
     // MARK: - Schema and pin
