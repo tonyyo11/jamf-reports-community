@@ -107,7 +107,7 @@ struct GlobalHealthBanner: View {
             return InlineBannerAction(
                 label: PrimaryAction.openRunHistory.label,
                 icon: "list.bullet.rectangle",
-                help: L("Open the run that logged it"),
+                help: log == nil ? L("Open Run History") : L("Open the run that logged it"),
                 handler: {
                     if let onOpenRunHistory { onOpenRunHistory(log) } else { onOpenAutomation() }
                 }

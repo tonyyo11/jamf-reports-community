@@ -223,15 +223,18 @@ final class StderrOutageSiteTests: XCTestCase {
         return try XCTUnwrap(result).outcome.cause
     }
 
-    private func releaseDateWalk(bin: URL) async -> ReportEngine.PatchReleaseResult? {
+    private func releaseDateWalk(
+        bin: URL, enveloped: Bool = false
+    ) async -> ReportEngine.PatchReleaseResult? {
         do {
             let snapshot = dataDir.appendingPathComponent("patch-status", isDirectory: true)
             try FileManager.default.createDirectory(
                 at: snapshot, withIntermediateDirectories: true)
-            try Data(#"""
-            [{"id":"1","title":"Firefox","on_latest":1,"on_other":0,"total":1,"latest":"1.0",
-              "compliance_pct":"100%"}]
-            """#.utf8).write(
+            let list = #"""
+                [{"id":"1","title":"Firefox","on_latest":1,"on_other":0,"total":1,"latest":"1.0",
+                  "compliance_pct":"100%"}]
+                """#
+            try Data((enveloped ? "{\"results\": \(list)}" : list).utf8).write(
                 to: snapshot.appendingPathComponent("patch-status_20261101T000000.json"))
         } catch {
             XCTFail("\(error)")
@@ -241,13 +244,16 @@ final class StderrOutageSiteTests: XCTestCase {
             limits: ReportEngine.DeviceCallLimits(timeout: 30), onLine: { _ in })
     }
 
+    /// The titles are read from a patch-status list saved bare or in its envelope.
     func testTheReleaseDateWalkRecordsAnOutage() async throws {
-        let result = await releaseDateWalk(bin: try stub())
+        for enveloped in [false, true] {
+            let result = await releaseDateWalk(bin: try stub(), enveloped: enveloped)
 
-        guard case .failed(_, let cause) = result else {
-            return XCTFail("\(String(describing: result))")
+            guard case .failed(_, let cause) = result else {
+                return XCTFail("\(String(describing: result))")
+            }
+            XCTAssertEqual(cause?.kind, .serverUnreachable)
         }
-        XCTAssertEqual(cause?.kind, .serverUnreachable)
     }
 
     func testTheSettingsChangeHistoryNamesAnOutage() async throws {

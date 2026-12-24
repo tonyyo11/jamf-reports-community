@@ -220,6 +220,9 @@ struct GenerateAllResult: Sendable {
     /// What the written HTML and PDF reports of `partial` could not read: they have no sheets,
     /// so what they lack is named by source, not counted as sheets.
     var unreadSources: [UnreadSource] = []
+    /// Whether the workbook itself is short of sheets; false when a run is partial only for what
+    /// the HTML beside it could not read.
+    var workbookLacksSheets = true
     /// Why no workbook was saved, when the step says it better than its exit code.
     var workbookFailure: String?
 
@@ -326,6 +329,9 @@ extension CLIBridge {
                     artifacts: files, config: written.config, profile: profile, onLine: onLine)
             }
             result.unreadSources = written.unread
+            result.workbookLacksSheets = self.workbookLacksSheets
+            // One CSV per tab: whole when the workbook is, whatever its HTML lacks.
+            if !result.workbookLacksSheets { result.partial.removeAll { $0 == .csvFolder } }
             result.workbookFailure = self.workbookFailure?.localizedDescription
             return result
           }

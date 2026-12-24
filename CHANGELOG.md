@@ -1041,6 +1041,14 @@ versions in this repository map to git tags.
 - Config Doctor no longer says that a custom EA has no collected values, or drops the baseline checks, when the newest extension-attribute results file could not be read; one row says so, and "EA coverage stable" is not shown beside it.
 - The HTML report's Trends heading no longer calls an older day the latest when the newest daily summary could not be read.
 - A warning read back from a workspace's status file no longer repeats a web link or a path stored in it as a data source name.
+- A list saved in the `{"totalCount": n, "results": [...]}` form is now read everywhere the bare list is: the Device Compliance and two more workbook tabs, the day's summary, the security score, the recount of stale devices, the HTML report's lists, the audit and group screens, and the others that read a saved list. Some of them called such a file missing or not read while another tab used it.
+- The Cover's "Not in this workbook" row also names a sheet whose saved data holds `null` and that has no tab of its own to say so, such as Compliance Devices or MDM Command Health.
+- A custom extension attribute named "Computers snapshot" no longer loses its tab when the computers file cannot be read.
+- When only the HTML report beside a workbook lacks a source, the Generate sheet, the Overview and Trends name that source, and the last line of `jamf-reports generate` says to look above for what is missing. They said that sheets were missing or had failed.
+- OS Updates shows a dash for Update Statuses and Total Plans when the newest summary counts fewer than the failures an older scan lists, where it showed 0 above them.
+- Messages no longer send you to a log that does not exist: a report started from the Overview or Trends names the sheets that failed, a Needs attention item from such a run says what to check, and a refresh that waits for a run in another workspace says so.
+- The change log is written whole or not at all: a month that would grow past what the app reads no longer leaves the months before it changed and its own new lines waiting.
+- Two messages are now translated: that no saved data could be read, and that a workspace merge did not start because its list of files is too long.
 
 ## [2.12.0] - 2026-11-23
 

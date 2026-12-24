@@ -476,7 +476,8 @@ struct EASheets: Sendable {
     static func serialsByName(_ data: Data) -> [String: String] {
         let object = try? JSONSerialization.jsonObject(with: data)
         let items = (object as? [[String: Any]])
-            ?? (object as? [String: Any]).flatMap { $0["results"] as? [[String: Any]] } ?? []
+            ?? (object as? [String: Any])
+                .flatMap { ReportEngine.wholeResults($0) as? [[String: Any]] } ?? []
         var counts: [String: Int] = [:]
         var serials: [String: String] = [:]
         for item in items {

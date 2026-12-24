@@ -123,6 +123,24 @@ final class StaleRecountTests: XCTestCase {
         XCTAssertNil(ages.count(atDays: 1001), "past the buckets")
     }
 
+    /// The recount reads a day's file saved in its envelope as the same rows saved bare.
+    func testARecountReadsTheRowsOfAnEnvelope() throws {
+        func ages(enveloped: Bool) throws -> StaleAgeCounts? {
+            let dir = try dataDir()
+            if enveloped {
+                let folder = dir.appendingPathComponent("device-compliance", isDirectory: true)
+                let file = try XCTUnwrap(try FileManager.default.contentsOfDirectory(
+                    at: folder, includingPropertiesForKeys: nil).first)
+                try JSONSerialization.data(withJSONObject: ["results": complianceRows])
+                    .write(to: file)
+            }
+            return TrendStore.snapshotStaleAges(
+                days: ["2026-03-01"], rule: StaleRule(days: 30), dataDir: dir)["2026-03-01"]
+        }
+        let bare = try XCTUnwrap(try ages(enveloped: false))
+        XCTAssertEqual(try ages(enveloped: true), bare)
+    }
+
     /// Past the buckets (`stale_device_days` above 1000) the writer counts the rows itself, under
     /// the rule it measured with: the check-in alone when the basis needs a `computers` snapshot
     /// there is not. 1500 days, never inventoried and flagged are stale; the configured contact

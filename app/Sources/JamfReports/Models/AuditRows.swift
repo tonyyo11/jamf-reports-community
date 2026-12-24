@@ -100,7 +100,8 @@ enum AuditRows {
 
     static func newest<Row: Decodable>(_ data: Data?, of rows: Row.Type) -> Newest<Row> {
         guard let data else { return .absent }
-        return (try? JSONDecoder().decode([Row].self, from: data)).map(Newest.rows) ?? .notRead
+        return (try? JSONDecoder().decode([Row].self, from: data.unwrappingResults))
+            .map(Newest.rows) ?? .notRead
     }
 
     /// When the `audit-platform` snapshot was saved, and whether a later run of it failed: a

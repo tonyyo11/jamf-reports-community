@@ -1740,7 +1740,8 @@ struct AuditView: View {
             : []
         guard !superseded() else { return }
         func decodedFindings(_ snapshot: CLIBridge.CachedJSONSnapshot?) -> [AuditFinding]? {
-            snapshot.flatMap { try? decoder.decode([AuditFinding].self, from: $0.data) }
+            snapshot.flatMap { try? decoder.decode(
+                [AuditFinding].self, from: $0.data.unwrappingResults) }
         }
         // nil: the Platform checks belong here but were not read or are turned off, which is
         // not "no findings". Only the unread case is the reader's to explain.

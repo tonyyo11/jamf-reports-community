@@ -69,6 +69,11 @@ final class CLIBridge {
     /// the exit code.
     @ObservationIgnored var workbookFailure: ReportEngineError?
 
+    /// What this bridge's last workbook run says is short in what it wrote: whether the workbook
+    /// lacks sheets, and what the HTML written beside it could not read.
+    @ObservationIgnored private(set) var workbookLacksSheets = false
+    @ObservationIgnored private(set) var unreadBesideWorkbook: [UnreadSource] = []
+
     /// The engine makes a bridge off the main actor; a stored property would tie the implicit
     /// initializer to it.
     nonisolated init() {}
@@ -512,6 +517,8 @@ final class CLIBridge {
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
         workbookFailure = nil
+        workbookLacksSheets = false
+        unreadBesideWorkbook = []
         try Self.refuseSensitiveDestination(outputDir, writing: "the workbook", onLine: onLine)
         try await ensureWorkspace(profile: profile, onLine: onLine)
         // A Generate with no collect before it (the Overview, onboarding) still names a drift.
@@ -560,6 +567,7 @@ try await engine.generateReport(
             )
 }
             let failures = generated.failures
+            workbookLacksSheets = !failures.isEmpty
             if failures.isEmpty {
                 onLine(.init(timestamp: Date(), level: .ok,
                              text: "[ok] report written: \(outputURL.lastPathComponent)"))
@@ -581,6 +589,7 @@ await engine.writeHTMLWithWorkbook(
 }
             }
             written?.noteUnread(html.unreadSources)
+            unreadBesideWorkbook = html.unreadSources
             await RunArtifacts.record(
                 [outputURL, html.url, generated.csvFolder].compactMap { $0 }, in: written,
                 config: config, profile: profile, onLine: onLine)
@@ -683,6 +692,8 @@ await engine.writeHTMLWithWorkbook(
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
         workbookFailure = nil
+        workbookLacksSheets = false
+        unreadBesideWorkbook = []
         try Self.refuseSensitiveDestination(outputDir, writing: "the workbook", onLine: onLine)
         guard await authGuard(profile: profile, onLine: onLine) else {
             return Self.exitCodeUnauthorized
@@ -740,6 +751,7 @@ try await ReportEngine.schoolGenerateReport(
             )
 }
             let failures = generated.failures
+            workbookLacksSheets = !failures.isEmpty
             if failures.isEmpty {
                 onLine(.init(timestamp: Date(), level: .ok,
                              text: "[ok] school report written: \(outputURL.lastPathComponent)"))
@@ -1029,10 +1041,23 @@ try await ReportEngine.schoolGenerateReport(
         L("the login keychain is locked, so jamf-cli could not read this profile's stored credentials. \(FailureCause.keychainLockedHint).")
     }
 
+    /// The line of a workbook run a screen started that ended partial: `sheets`, which names the
+    /// run, when the workbook lacks sheets, and a sentence for each source the HTML beside it
+    /// could not read.
+    func workbookPartialMessage(sheets: String) -> String {
+        let unread = unreadBesideWorkbook.map(\.sentence)
+        guard !unread.isEmpty else { return sheets }
+        return ((workbookLacksSheets ? [sheets + "."] : []) + unread).joined(separator: " ")
+    }
+
     /// The failure line of a workbook run a screen started: the collect's own reason when the
     /// collect stopped it, else why no workbook was saved, else `fallback`, which names the run.
     func workbookFailedMessage(collectExit: Int32?, else fallback: String) -> String {
-        Self.collectStoppedMessage(
+        // A toast of a run a screen started, whose log is not kept: only the sheets are named.
+        if collectExit == nil, case .noSheetWritten(let sheets)? = workbookFailure {
+            return L("No sheet of this report could be written: \(sheets.joined(separator: ", ")).")
+        }
+        return Self.collectStoppedMessage(
             collectExit, else: workbookFailure?.localizedDescription ?? fallback)
     }
 

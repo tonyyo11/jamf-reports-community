@@ -192,16 +192,34 @@ final class UnreadableAuditExitTests: AuditRunTestCase {
                 try fixture.save("packages", "[]")
                 let lines = Lines()
                 let result = await CLIBridge().generateAll(
-                    types: [.xlsx], outputDir: nil, profile: Self.profile, onLine: lines.add)
-                XCTAssertEqual(result.partial, partial ? [.xlsx] : [], "\(text): \(lines.all)")
+                    types: [.xlsx, .csvFolder], outputDir: nil, profile: Self.profile,
+                    onLine: lines.add)
+                XCTAssertEqual(
+                    result.partial, partial ? [.xlsx] : [],
+                    "\(text): the CSV files are whole. \(lines.all)")
                 XCTAssertEqual(
                     result.unreadSources, partial ? [.auditSnapshot] : [], "\(lines.all)")
+                // The workbook is whole, so no screen says sheets are missing.
+                if partial {
+                    XCTAssertEqual(
+                        GenerateSheetState.summarize(result).message,
+                        "Generated CSV folder, XLSX. \(UnreadSource.auditSnapshot.sentence)")
+                    let bridge = CLIBridge()
+                    _ = try await bridge.generate(
+                        profile: Self.profile, htmlWithWorkbook: true, onLine: Lines().add)
+                    XCTAssertEqual(
+                        bridge.workbookPartialMessage(sheets: "Without some sheets"),
+                        UnreadSource.auditSnapshot.sentence)
+                }
 
                 let command = try Generate.parse(["--profile", Self.profile])
                 let outcome = try await command.write(
                     config: try ConfigLoader.loadFromString(config), dataDir: fixture.data,
                     template: FullInstanceTemplate())
                 XCTAssertEqual(outcome, partial ? .partial : .ok, text)
+                XCTAssertFalse(
+                    Generate.partialLine(profile: Self.profile).contains("sheet"),
+                    "the last line of this run, where no sheet failed")
 
                 let schedule = Schedule(
                     name: "nightly", profile: Self.profile, schedule: "manual", cadence: "custom",

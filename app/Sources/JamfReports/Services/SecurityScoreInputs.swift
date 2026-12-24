@@ -333,12 +333,7 @@ struct ComputerScoreFacts: Decodable, Sendable, Equatable {
     /// A `computers` snapshot: a bare array, or a `results` envelope. A `null` is a damaged file,
     /// not a fleet of no Macs (`emptyIsNeverNullKinds`).
     static func decodeSnapshot(_ data: Data) -> [ComputerScoreFacts]? {
-        if let rows = try? JSONDecoder().decode(
-            [ComputerScoreFacts].self, from: ReportEngine.listBytes(data, kinds: ["computers"])) {
-            return rows
-        }
-        return (try? JSONDecoder().decode(Envelope.self, from: data))?.results
+        try? JSONDecoder().decode(
+            [ComputerScoreFacts].self, from: ReportEngine.listBytes(data, kinds: ["computers"]))
     }
-
-    private struct Envelope: Decodable { let results: [ComputerScoreFacts] }
 }

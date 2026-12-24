@@ -374,10 +374,12 @@ final class GenerateSheetState {
     /// so its shortfall is never put as sheets.
     nonisolated private static func partialNote(_ result: GenerateAllResult) -> String {
         var sentences: [String] = []
-        if result.partial.contains(where: { $0 != .html && $0 != .pdf }) {
+        if result.workbookLacksSheets,
+           result.partial.contains(where: { $0 != .html && $0 != .pdf }) {
             sentences.append(CLIBridge.reportPartialNote)
         }
-        if result.partial.contains(where: { $0 == .html || $0 == .pdf }) {
+        if !result.unreadSources.isEmpty
+            || result.partial.contains(where: { $0 == .html || $0 == .pdf }) {
             sentences += result.unreadSources.isEmpty
                 ? [CLIBridge.reportUnreadNote] : result.unreadSources.map(\.sentence)
         }

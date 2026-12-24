@@ -65,7 +65,8 @@ struct FleetState: Sendable, Equatable {
     static func load(dataDir: URL?, now: Date = Date()) -> FleetState {
         guard let dataDir,
               let (data, _) = newest("overview", in: dataDir, maxAge: overviewMaxAge, now: now),
-              let rows = (try? JSONSerialization.jsonObject(with: data)) as? [Any]
+              let rows = (try? JSONSerialization.jsonObject(with: data.unwrappingResults))
+                  as? [Any]
         else { return .unknown }
         var state = presence(overview: rows)
         for side in FleetSide.allCases where state.count(side) == 0 {

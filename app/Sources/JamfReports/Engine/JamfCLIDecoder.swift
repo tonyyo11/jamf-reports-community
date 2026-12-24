@@ -617,15 +617,19 @@ extension EAResultRow {
     static func decodeSnapshot(_ data: Data) -> (rows: [EAResultRow]?, reason: String) {
         let decoder = JSONDecoder()
         if let rows = try? decoder.decode([EAResultRow].self, from: data.nullAsEmptyList) {
-            return (rows, "array")
+            return (rows, firstNonWhitespaceByte(data) == UInt8(ascii: "{") ? "envelope" : "array")
         }
         struct Envelope: Decodable {
             let results: [EAResultRow]?
             let nodes: [EAResultRow]?
             let data: [EAResultRow]?
+            let totalCount: Int?
         }
         if let env = try? decoder.decode(Envelope.self, from: data),
            let r = env.results ?? env.nodes ?? env.data {
+            if let total = env.totalCount, total > r.count {
+                return (nil, "one page of a longer list")
+            }
             return (r, "envelope")
         }
         // Truncated mid-record at 16KB pipe boundaries (old reader bug) fails

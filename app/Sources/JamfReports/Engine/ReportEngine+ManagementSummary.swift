@@ -155,7 +155,8 @@ extension ReportEngine {
               FileManager.snapshotDate(of: file, now: now) != nil,
               let data = BoundedFile.readNewestSnapshotLogged(
                   file, kind: CoreDashboard.computersKinds, inside: dataDir),
-              let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
+              let rows = (try? JSONSerialization.jsonObject(with: data.unwrappingResults))
+                  as? [[String: Any]]
         else { return nil }
         let compliance = managementCompliance(
             dataDir: dataDir, landed: landed, maxCacheAgeHours: maxCacheAgeHours,

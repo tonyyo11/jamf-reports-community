@@ -34,12 +34,17 @@ struct Generate: AsyncParsableCommand {
             try await write(config: config, dataDir: dataDir, template: resolved)
         }
         // After the lock is given back: `finish` can end the process. Sheet failures are
-        // partial (exit 7): the workbook is still written and its path printed.
+        // partial (exit 7), and so is an HTML beside the workbook without a source it could not
+        // read: the workbook is still written and its path printed.
         try CLIRun.finish(
-            outcome,
-            partial: "report for '\(profile)' is incomplete; the lines above say which sheets "
-                + "failed (workbook still written)",
+            outcome, partial: Self.partialLine(profile: profile),
             failed: "report for '\(profile)' failed")
+    }
+
+    /// True of both ways a run ends partial; the lines above it name the sheets and the sources.
+    static func partialLine(profile: String) -> String {
+        "report for '\(profile)' is incomplete; the lines above say what is missing (workbook "
+            + "still written)"
     }
 
     /// Returns the run's outcome. Internal for tests, which reach it without the tick lock.

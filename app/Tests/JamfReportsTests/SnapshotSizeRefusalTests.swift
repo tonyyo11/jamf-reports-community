@@ -237,6 +237,14 @@ final class SnapshotSizeRefusalTests: XCTestCase {
         }
         XCTAssertEqual(
             message, "Not read, so left out of reports: policy-status. See the run log for why.")
+        // A run started from a button in the app keeps no log.
+        let inApp = AttentionLog(profile: "refusal-test", usesAppRecord: true)
+        AttentionLog.$current.withValue(inApp) {
+            ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: { _ in })
+        }
+        XCTAssertEqual(inApp.changes[.snapshotNotRead], .raised(
+            "Not read, so left out of reports: policy-status. Collect again, or check the files "
+                + "in the data folder."))
         XCTAssertEqual(lines.all, [
             "[warn] the policy-status snapshot was not read: not a regular file: "
                 + "its data is left out of the tabs",

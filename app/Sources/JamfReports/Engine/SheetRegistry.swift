@@ -52,9 +52,11 @@ protocol LeavesNoteTab: Error {}
 extension SheetsConfig {
     /// These lists with each failed sheet that keeps no tab added to `skip`, for
     /// `Workbook.arrange(by:)`: the tab of a sheet that failed is left out of the saved workbook,
-    /// and `only`, `order` and the names of every other tab stay as configured.
+    /// and `only`, `order` and the names of every other tab stay as configured. A failure the run
+    /// itself reports (`plain`) names a file: a custom EA's tab can have that name and is no
+    /// failed sheet.
     func leavingOut(_ failures: [SheetFailure]) -> SheetsConfig {
-        let dropped = failures.filter { !$0.keepsTab }.map(\.sheet)
+        let dropped = failures.filter { !$0.keepsTab && $0.plain == nil }.map(\.sheet)
         guard !dropped.isEmpty else { return self }
         return SheetsConfig(only: only, skip: (skip ?? []) + dropped, order: order)
     }
@@ -76,8 +78,12 @@ extension Workbook {
     /// and not the run log: one row under its table, only when a sheet was left out. The front
     /// page is the Cover, or School Overview in a Jamf School workbook. When the settings leave
     /// it out nothing is written: under another tab's rows a sentence would read as one of them.
+    /// A failure that may keep its tab is named when there is none: some writers throw it before
+    /// they add one.
     func noteLeftOut(_ failures: [SheetFailure]) {
-        let names = failures.filter { !$0.keepsTab && $0.plain == nil }.map(\.sheet)
+        let names = failures.filter {
+            $0.plain == nil && !($0.keepsTab && sheet(named: $0.sheet) != nil)
+        }.map(\.sheet)
         guard !names.isEmpty,
               let front = sheet(named: "Cover") ?? sheet(named: "School Overview") else { return }
         front.write(

@@ -354,8 +354,8 @@ extension WorkspaceStore {
         }
         toast = Toast(
             message: L("""
-                Another run is still working. Look for it in Run History, and try again when it \
-                finishes.
+                Another run is still working, here or in another workspace. Look for it in that \
+                workspace's Run History, and try again when it finishes.
                 """),
             style: .info)
         return false

@@ -362,16 +362,12 @@ extension HtmlReport {
             guard let data = BoundedFile.readNewestSnapshotLogged(
                 url, kind: kinds, inside: dataDir) else { return [] }
             let object = try? JSONSerialization.jsonObject(
-                with: data, options: .fragmentsAllowed)
+                with: data.unwrappingResults, options: .fragmentsAllowed)
             // `null` is the empty answer of a list some kinds print that way, and damage in a
             // kind whose empty answer is `[]`. A file that is cut off or is not a list is a read
             // that failed: recorded as a refused one is, so the section, the run log and Needs
             // attention say it was not read, not that it is clear.
-            // The computers list is read as the workbook reads it, a `results` envelope too.
-            guard let parsed = (object as? [[String: Any]])
-                ?? (kinds == CoreDashboard.computersKinds
-                    ? ReportEngine.snapshotRows(object: object, kinds: kinds) : nil)
-            else {
+            guard let parsed = object as? [[String: Any]] else {
                 let neverNull = kinds.contains(where: ReportEngine.emptyIsNeverNullKinds.contains)
                 if !(object is NSNull) || neverNull {
                     BoundedFile.noteOtherRefusal(

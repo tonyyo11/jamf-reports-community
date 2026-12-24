@@ -256,7 +256,16 @@ extension ReportEngine {
     static func listRows(of object: Any) -> [Any]? {
         if object is NSNull { return [] }
         if let rows = object as? [Any] { return rows }
-        return (object as? [String: Any])?["results"] as? [Any]
+        return (object as? [String: Any]).flatMap(wholeResults)
+    }
+
+    /// The `results` of an envelope, the one spelling a saved list uses. Nil when that is no list,
+    /// and when the envelope's own `totalCount` is higher: one page of a longer list is not read,
+    /// never taken for the whole.
+    static func wholeResults(_ envelope: [String: Any]) -> [Any]? {
+        guard let rows = envelope["results"] as? [Any] else { return nil }
+        if let total = envelope["totalCount"] as? Int, total > rows.count { return nil }
+        return rows
     }
 
     /// The rows of a saved list when every entry is a record, for a reduction that counts or
@@ -274,16 +283,44 @@ extension Data {
     /// A saved list that holds only `null`, as `[]`; any other bytes unchanged. A command can
     /// print `null` for an empty list (Jamf School's devices list does; Jamf Pro's computer list
     /// prints `[]`), so a typed list decode takes its input through this at each jamf-cli list
-    /// file. A byte check, not a parse: a truncated file, an object, text and a
-    /// string that merely starts with `null` stay as they are and fail the decode as before.
-    var nullAsEmptyList: Data { isJSONNull ? Data("[]".utf8) : self }
+    /// file. A list in its envelope is read too (`unwrappingResults`). A truncated file, any other
+    /// object, text and a string that merely starts with `null` stay as they are and fail the
+    /// decode as before.
+    var nullAsEmptyList: Data { isJSONNull ? Data("[]".utf8) : unwrappingResults }
+
+    /// The list of a `{"results": [...]}` file, a form a list can be saved in, as the bytes of a
+    /// bare list; any other bytes unchanged. For a reader that treats `null` its own way; the
+    /// others go through `nullAsEmptyList`. One page of a longer list stays as it is, so its
+    /// reader says the file was not read, and so does a list holding a number too far below
+    /// zero for JSON: it reads as infinite, and writing it back would end the process. Only a
+    /// file that starts as an object is parsed.
+    var unwrappingResults: Data {
+        guard let rows = envelope.flatMap(ReportEngine.wholeResults),
+              JSONSerialization.isValidJSONObject(rows),
+              let list = try? JSONSerialization.data(withJSONObject: rows) else { return self }
+        return list
+    }
+
+    /// The bytes are an envelope whose own count is higher than the rows it holds.
+    var isOnePageOfALongerList: Bool {
+        guard let envelope else { return false }
+        return envelope["results"] is [Any] && ReportEngine.wholeResults(envelope) == nil
+    }
+
+    private var envelope: [String: Any]? {
+        guard first(where: { !Self.jsonSpace.contains($0) }) == UInt8(ascii: "{")
+        else { return nil }
+        return try? JSONSerialization.jsonObject(with: self) as? [String: Any]
+    }
+
+    private static let jsonSpace: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]
 
     /// The bytes are `null` alone, in JSON whitespace. The detector behind `nullAsEmptyList`, for
     /// a caller that tells a damaged file from an empty list instead of reading it as one.
     var isJSONNull: Bool {
-        let space: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]
-        let body = drop { space.contains($0) }
-        return body.starts(with: "null".utf8) && body.dropFirst(4).allSatisfy { space.contains($0) }
+        let body = drop { Self.jsonSpace.contains($0) }
+        return body.starts(with: "null".utf8)
+            && body.dropFirst(4).allSatisfy { Self.jsonSpace.contains($0) }
     }
 }
 

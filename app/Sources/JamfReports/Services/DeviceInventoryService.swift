@@ -224,6 +224,8 @@ enum DeviceInventoryService {
         if object is NSNull { return nullIsEmpty ? [] : nil }
         if let rows = object as? [[String: Any]] { return rows }
         if let dict = object as? [String: Any] {
+            // One page of a longer list is not read, as for every other reader.
+            if dict["results"] is [Any], ReportEngine.wholeResults(dict) == nil { return nil }
             for key in ["results", "computers", "devices", "data", "error_devices", "failed_plans"] {
                 if let rows = dict[key] as? [[String: Any]] { return rows }
             }

@@ -915,14 +915,14 @@ extension ConfigDoctorService {
         return evaluateAccuracy(config: config, inputs: inputs)
     }
 
-    /// Device count from the newest `computers` snapshot (a bare JSON array). Nil
-    /// when the snapshot is absent or not an array.
-    private static func loadComputersCount(dataDir: URL?) -> Int? {
+    /// Device count from the newest `computers` snapshot. Nil when the snapshot is
+    /// absent or not a list.
+    static func loadComputersCount(dataDir: URL?) -> Int? {
         guard let dataDir else { return nil }
         let dir = dataDir.appendingPathComponent("computers", isDirectory: true)
         guard let url = FileManager.newestSnapshotFile(in: dir),
               let data = BoundedFile.readLogged(url, inside: dataDir),
-              let items = try? JSONSerialization.jsonObject(with: data) as? [Any]
+              let items = try? JSONSerialization.jsonObject(with: data.unwrappingResults) as? [Any]
         else { return nil }
         return items.count
     }

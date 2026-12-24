@@ -43504,42 +43504,42 @@
         }
       }
     },
-    "Another run is still working. Look for it in Run History, and try again when it finishes." : {
+    "Another run is still working, here or in another workspace. Look for it in that workspace's Run History, and try again when it finishes." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein anderer Lauf ist noch aktiv. Sehen Sie im Laufverlauf nach und versuchen Sie es erneut, wenn er fertig ist."
+            "value" : "Ein anderer Lauf ist noch aktiv, hier oder in einem anderen Arbeitsbereich. Sehen Sie im Laufverlauf dieses Arbeitsbereichs nach und versuchen Sie es erneut, wenn er fertig ist."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otra ejecución sigue en curso. Búsquela en Historial de ejecuciones e inténtelo de nuevo cuando termine."
+            "value" : "Otra ejecución sigue en curso, aquí o en otro espacio de trabajo. Búsquela en el Historial de ejecuciones de ese espacio de trabajo e inténtelo de nuevo cuando termine."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une autre exécution est encore en cours. Consultez Historique des exécutions, puis réessayez lorsqu’elle sera terminée."
+            "value" : "Une autre exécution est encore en cours, ici ou dans un autre espace de travail. Consultez l’Historique des exécutions de cet espace de travail, puis réessayez lorsqu’elle sera terminée."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un’altra esecuzione è ancora in corso. Cercarla in Cronologia esecuzioni e riprovare al termine."
+            "value" : "Un’altra esecuzione è ancora in corso, qui o in un altro spazio di lavoro. Cercarla in Cronologia esecuzioni di quello spazio di lavoro e riprovare al termine."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "別の実行がまだ進行中です。実行履歴で確認し、完了後にもう一度お試しください。"
+            "value" : "別の実行が、このワークスペースまたは別のワークスペースでまだ進行中です。そのワークスペースの実行履歴で確認し、完了後にもう一度お試しください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outra execução ainda está em andamento. Procure-a no Histórico de execuções e tente novamente quando ela terminar."
+            "value" : "Outra execução ainda está em andamento, aqui ou em outro espaço de trabalho. Procure-a no Histórico de execuções desse espaço de trabalho e tente novamente quando ela terminar."
           }
         }
       }
@@ -112526,6 +112526,46 @@
         }
       }
     },
+    "No cached jamf-cli data could be read in %@: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@ konnten keine zwischengespeicherten jamf-cli-Daten gelesen werden: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron leer datos de jamf-cli en caché en %@: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune donnée jamf-cli en cache n’a pu être lue dans %@ : %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere dati di jamf-cli in cache in %@: %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ のキャッシュ済み jamf-cli データを読み込めませんでした: %@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler dados do jamf-cli em cache em %@: %@."
+          }
+        }
+      }
+    },
     "No cached jamf-cli data found in %@. Run 'collect' first." : {
       "localizations" : {
         "de" : {
@@ -117420,6 +117460,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sem número de série"
+          }
+        }
+      }
+    },
+    "No sheet of this report could be written: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Tabellenblatt dieses Berichts konnte geschrieben werden: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo escribir ninguna hoja de este informe: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune feuille de ce rapport n’a pu être écrite : %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile scrivere alcun foglio di questo report: %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このレポートのシートを1つも書き込めませんでした: %@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível gravar nenhuma planilha deste relatório: %@."
           }
         }
       }
@@ -171598,6 +171678,46 @@
         }
       }
     },
+    "The report was written without some of its data. The log above says what is missing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bericht wurde ohne einen Teil seiner Daten geschrieben. Das Protokoll oben zeigt, was fehlt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El informe se escribió sin algunos de sus datos. El registro de arriba indica qué falta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le rapport a été écrit sans certaines de ses données. Le journal ci-dessus indique ce qui manque."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il report è stato scritto senza alcuni dei suoi dati. Il log qui sopra indica che cosa manca."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レポートは一部のデータなしで書き込まれました。不足している内容は上のログに表示されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O relatório foi gravado sem alguns dos seus dados. O log acima indica o que falta."
+          }
+        }
+      }
+    },
     "The rule changed since these counts" : {
       "localizations" : {
         "de" : {
@@ -207360,6 +207480,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "o release mais recente não é uma versão estável"
+          }
+        }
+      }
+    },
+    "the list of files to merge is larger than the app reads; nothing was changed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die Liste der zusammenzuführenden Dateien ist größer, als die App liest; es wurde nichts geändert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la lista de archivos que se van a fusionar es más grande de lo que lee la app; no se cambió nada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la liste des fichiers à fusionner est plus volumineuse que ce que l’app lit ; rien n’a été modifié"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’elenco dei file da unire è più grande di quanto l’app legge; non è stato modificato nulla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マージするファイルのリストがアプリの読み込めるサイズを超えています。変更は行われていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a lista de arquivos a mesclar é maior do que o app lê; nada foi alterado"
           }
         }
       }

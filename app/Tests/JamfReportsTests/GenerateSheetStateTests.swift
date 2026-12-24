@@ -209,6 +209,19 @@ final class GenerateSheetStateTests: XCTestCase {
         XCTAssertTrue(message?.contains("failed") == true)
     }
 
+    /// The workbook step's own sentence stands in for its exit code only: a report that failed in
+    /// the same run is still named.
+    func testSummarizeNamesAFailedReportBesideAWorkbookThatSaysWhyItFailed() throws {
+        var result = GenerateAllResult()
+        result.workbookFailure = "No sheet of this report could be written."
+        result.failed = [(.xlsx, 1), (.csvFolder, 1), (.html, 5), (.pdf, 5)]
+        let message = try XCTUnwrap(GenerateSheetState.summarize(result).message)
+        XCTAssertTrue(message.hasPrefix("No sheet of this report could be written. "), message)
+        XCTAssertTrue(message.contains("HTML"), message)
+        XCTAssertTrue(message.contains("PDF"), message)
+        XCTAssertFalse(message.contains("XLSX"), "its sentence says it: \(message)")
+    }
+
     /// A workbook written without some sheets counts as written and says what is missing, in
     /// the same message a failed format adds to.
     func testSummarizeAWorkbookWithFailedSheetsCountsItAndSaysSo() {

@@ -133,7 +133,9 @@ final class GroupDOnboardingAutomationTests: XCTestCase {
                 XCTAssertEqual(flow.firstReportSucceeded, finishes, "exit \(exit)")
                 XCTAssertEqual(flow.createdProfiles.isEmpty, finishes, "exit \(exit)")
                 XCTAssertEqual(
-                    flow.lastError, finishes ? nil : CLIBridge.reportPartialNote, "exit \(exit)")
+                    flow.lastError,
+                    finishes ? nil : "The report was written without some of its data. "
+                        + "The log above says what is missing.", "exit \(exit)")
             }
         }
     }
