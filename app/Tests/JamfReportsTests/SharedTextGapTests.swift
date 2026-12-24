@@ -232,6 +232,29 @@ final class SharedTextGapTests: XCTestCase {
         XCTAssertTrue(forms.contains("peer119"))
     }
 
+    /// Over the cap every folder was read, so the note says there are too many workspaces, not
+    /// that a list went unread.
+    func testMoreThan200WorkspacesSaysTooManyNotUnread() throws {
+        let base = try XCTUnwrap(root)
+        let folders = (0..<201).map {
+            base.appendingPathComponent(String(format: "many%03d", $0), isDirectory: true)
+        }
+        // The next listing after they are gone clears the note for the tests that follow.
+        addTeardownBlock {
+            for folder in folders { try? FileManager.default.removeItem(at: folder) }
+            _ = LogRedactor.localWorkspaceNameForms()
+        }
+        for folder in folders {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("{}\n".utf8).write(to: folder.appendingPathComponent("config.yaml"))
+        }
+
+        let stored = AttentionItem.sanitized("a peer's line", profile: "many000")
+
+        XCTAssertEqual(stored, AttentionItem.withheldText)
+        XCTAssertTrue(stored.contains("more than 200"), stored)
+    }
+
     /// A model's account of a withheld log would read as one of the run.
     func testTheModelIsNotRunOnAWithheldLog() async throws {
 #if canImport(FoundationModels) && compiler(>=6.4)

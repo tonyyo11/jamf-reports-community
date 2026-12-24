@@ -122913,6 +122913,46 @@
         }
       }
     },
+    "Not shown: more than 200 workspaces, too many to hide every name." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht angezeigt: mehr als 200 Arbeitsbereiche, zu viele, um jeden Namen auszublenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se muestra: hay más de 200 espacios de trabajo, demasiados para ocultar todos los nombres."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non affiché : plus de 200 espaces de travail, trop pour masquer tous les noms."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non mostrato: più di 200 spazi di lavoro, troppi per nascondere tutti i nomi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非表示: ワークスペースが200を超えるため、すべての名前を隠せません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não exibido: há mais de 200 espaços de trabalho, muitos para ocultar todos os nomes."
+          }
+        }
+      }
+    },
     "Not shown: something that lists names to hide could not be read." : {
       "localizations" : {
         "de" : {

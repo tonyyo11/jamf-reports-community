@@ -87,7 +87,9 @@ struct AttentionItem: Codable, Sendable, Equatable {
     /// Stored or handed on in place of text when a name to hide went unread. English, as what is
     /// stored is; `LShown` translates it on screen.
     static var withheldText: String {
-        LK("Not shown: something that lists names to hide could not be read.")
+        LogRedactor.tooManyWorkspaces
+            ? LK("Not shown: more than 200 workspaces, too many to hide every name.")
+            : LK("Not shown: something that lists names to hide could not be read.")
     }
 
     /// What the app stores in words of its own (`AttentionLog.raise(_:fixed:)`). A workspace can be

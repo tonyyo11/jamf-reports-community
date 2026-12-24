@@ -313,6 +313,12 @@ enum LogRedactor {
     /// Something that names what to hide is there and could not be read, or was not all read.
     static func noteGap() { gapFound?.withLock { $0 = true } }
 
+    private static let overNameLimit = OSAllocatedUnfairLock(initialState: false)
+
+    /// Whether the last listing found more workspaces than have their names hidden: a gap with
+    /// every folder read, so the note in place of the text says which it was.
+    static var tooManyWorkspaces: Bool { overNameLimit.withLock { $0 } }
+
     /// `root`'s entries, nil when it cannot be listed.
     private static func listedEntries(
         of root: URL, options: FileManager.DirectoryEnumerationOptions = []
@@ -380,7 +386,9 @@ enum LogRedactor {
         let names = workspaces
             .compactMap { ProfileName.name(fromPathComponent: $0.lastPathComponent) }
             .filter { seen.insert($0).inserted }  // one under both roots counts once
-        if names.count > 200 { noteGap() }
+        let tooMany = names.count > 200
+        overNameLimit.withLock { $0 = tooMany }
+        if tooMany { noteGap() }
         return names.prefix(200)
             .filter { $0.count >= 4 && !commonLogWords.contains($0.lowercased()) }
             .flatMap { [$0, ProfileName.pathComponent($0), ProfileName.labelComponent($0)] }
