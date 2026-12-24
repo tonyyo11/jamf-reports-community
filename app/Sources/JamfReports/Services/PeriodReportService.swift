@@ -153,19 +153,21 @@ enum PeriodReportService {
         let selected = all.filter { wanted.contains($0.id) }
 
         var eaSnapshots: [PeriodEASnapshot] = []
-        if selected.contains(where: { if case .extensionAttribute = $0.source { return true }
-                                      return false }),
+        var unreadEADays: [Date] = []
+        // Asked for, not `selected`: an unreadable newest file drops every attribute from `all`.
+        if wanted.contains(where: { $0.hasPrefix("ea:") }),
            let dataDir = try? WorkspacePaths.dataDir(for: profile) {
-            eaSnapshots = [PeriodEAReader.load(dataDir: dataDir, on: period.start.resolved),
-                           PeriodEAReader.load(dataDir: dataDir, on: period.end.resolved)]
-                .compactMap { $0 }
+            eaSnapshots = [period.start.resolved, period.end.resolved].compactMap { day in
+                PeriodEAReader.load(dataDir: dataDir, on: day) { unreadEADays.append($0) }
+            }
         }
 
-        let model = Localization.english {
+        var model = Localization.english {
             PeriodReportModel.build(
                 period: period, metrics: selected, summaries: summaries,
                 eaSnapshots: eaSnapshots, profile: profile, generatedAt: now)
         }
+        model.unreadEADays = unreadEADays
 
         let dir = try WorkspacePaths.outputDir(for: profile)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -191,6 +193,14 @@ enum PeriodReportService {
         return ConfigLoader.loadBestEffort(
             from: workspace.appendingPathComponent("config.yaml"),
             defaultsEffect: "extension attributes are offered without their configured counts")
+    }
+
+    /// The newest `ea-results` file is there and gives no reading, so no attribute is offered.
+    static func attributesUnread(profile: String) -> Bool {
+        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return false }
+        var unread = false
+        _ = PeriodEAReader.load(dataDir: dataDir, on: Date()) { _ in unread = true }
+        return unread
     }
 
     private static func eaNames(profile: String) -> [String] {

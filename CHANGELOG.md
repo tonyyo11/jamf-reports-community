@@ -358,6 +358,7 @@ versions in this repository map to git tags.
 - The consolidated fleet workbook says under the figures on its Fleet Summary sheet, and the fleet CSV in `Note:` lines, when a workspace's newest daily summary or its summaries folder could not be read, and which day its figures are from instead, or that a workspace is Protect-only and has none. A run that writes no fleet CSV for a group says why, in `_fleet-reports/fleet-reports.log` too.
 - The chart titles on the fleet workbook's Compliance sheet number baselines whose names read alike.
 - The Jamf School workbook writes its Device Health tab even when all it can report is that the per-device details could not be read. Where a scan was collected and the device list did not read, that line says "could not be read" instead of "not collected yet".
+- A period report says when an extension-attribute results file could not be read whole: the Period report sheet says why no attribute is offered, and the workbook's About sheet names the date of the file whose values are left blank.
 
 ### Removed
 

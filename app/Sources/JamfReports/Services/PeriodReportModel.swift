@@ -122,6 +122,8 @@ struct PeriodReportModel: Sendable {
     let generatedAt: Date
     let rows: [Row]
     let days: [DayPoint]
+    /// The dates of the `ea-results` files this report wanted a value from and could not read.
+    var unreadEADays: [Date] = []
 
     static func build(
         period: ReportPeriod,

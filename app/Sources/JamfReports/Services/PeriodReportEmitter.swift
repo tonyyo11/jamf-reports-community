@@ -194,6 +194,11 @@ enum PeriodReportEmitter {
                      row: r, col: 0, format: .cell)
             r += 1
         }
+        for day in Set(m.unreadEADays).sorted() {
+            ws.write("The ea-results file of \(dateLabel(day)) could not be read whole, so no "
+                + "extension attribute value comes from it.", row: r, col: 0, format: .cell)
+            r += 1
+        }
         var notes = m.rows.filter { $0.definitionChanged && !$0.scopeChanged }
             .compactMap {
                 PeriodReportModel.definitionNote(for: $0.metricID, markOnly: $0.scoreMarkOnly)
