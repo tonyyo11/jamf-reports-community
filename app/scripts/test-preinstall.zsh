@@ -110,6 +110,9 @@ check "the old app is asked for all three at once" test "$asked_requirement" = "
 fresh_root
 stage=$(jr_stage_real "$root/holding")
 check "the holding folder is where it was asked for" test "${stage:h}" = "$root/holding"
+# Owned by whoever runs the script, root under Installer, so what is held has no path for others.
+check "the holding folder is closed to everyone else" \
+  test "$(/usr/bin/stat -f '%Lp %u' "$stage")" = "700 $EUID"
 
 fresh_root
 make_app "$old"
