@@ -353,7 +353,7 @@ final class SharedTextGapTests: XCTestCase {
 
         let shown = redactor.redact("/api/peerteam/devices")
 
-        XCTAssertFalse(shown.contains("peerteam"), shown)
+        XCTAssertEqual(shown, AttentionItem.withheldText)
     }
 
     func testASourceTimingPathIsLeftOutWhenANameWentUnreadWhileRedacting() throws {
@@ -367,8 +367,8 @@ final class SharedTextGapTests: XCTestCase {
         // The second call reads the cache.
         let again = redactor.redact("/api/peerteam/devices")
 
-        XCTAssertFalse(shown.contains("peerteam"), shown)
-        XCTAssertFalse(again.contains("peerteam"), again)
+        XCTAssertEqual(shown, AttentionItem.withheldText)
+        XCTAssertEqual(again, AttentionItem.withheldText)
     }
 
     func testAFixedAlertIsCappedLikeAnyOther() {
