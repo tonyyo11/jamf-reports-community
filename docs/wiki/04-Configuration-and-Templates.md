@@ -405,8 +405,8 @@ up there, `false` keeps it out, and leaving the key out asks (on a Mac where a b
 already backed this workspace up, the next three scheduled or command-line backups that write
 files there still run, then Jamf Pro is skipped until you choose; each Mac counts its own, a
 `jamf-reports backup` you type counts too, **New Backup** does not, and a run stopped hard after
-it was counted keeps its count. A run that writes no file gets its turn back, unless another
-backup was counted meanwhile or the count cannot be read or saved, and its log then says so).
+it was counted keeps its count. A run that writes no file gets its turn back if the app can list the run's
+folder in full. It keeps its count if another backup was counted meanwhile or the count cannot be read or saved, and its log then says so).
 `protect.backup_on_synced_storage` is the same choice for Jamf Protect. On a shared workspace
 each Mac confirms a `true` once. Local storage needs neither key. The Backups screen
 writes both. A Jamf School workspace with Jamf Protect backs up Protect alone.

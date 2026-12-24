@@ -152,7 +152,8 @@ there. 2.12 exited 0. Choose before you upgrade a Mac that backs up on a schedul
 Each workspace has three such runs on each Mac. A run uses one when jamf-cli wrote a file to that
 storage, whether the backup was kept, failed or was stopped. A run that does not start for lack of
 room, or fails without writing a file there, uses none. It does use one if another backup was counted
-meanwhile or the count cannot be read or saved, and the run log says so. A run stopped hard after it was counted
+meanwhile or the count cannot be read or saved, and the run log says so. It also uses one if
+the app cannot list the run's folder in full. A run stopped hard after it was counted
 keeps its count. The log and **Needs attention** say how
 many are left. 2.12 already counted them, so a workspace that used them on a Mac has none left
 there. They count scheduled backups and `jamf-reports backup`, not **New Backup**. The switch on

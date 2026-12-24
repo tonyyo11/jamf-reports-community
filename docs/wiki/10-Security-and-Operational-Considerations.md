@@ -179,7 +179,8 @@ to be asked: on a Mac where a backup schedule has already backed this workspace 
 three scheduled or command-line backups that write files there still run, with a Needs attention
 item, then Jamf Pro is skipped until you choose. Each Mac counts its own, a `jamf-reports backup` you type
 counts too, **New Backup** does not, and a run stopped hard after it was counted keeps its count.
-A run that writes no file gets its turn back, unless another backup was counted meanwhile or the
+A run that writes no file gets its turn back if the app can list the run's
+folder in full. It keeps its count if another backup was counted meanwhile or the
 count cannot be read or saved; its log then says so. Elsewhere, including a
 workspace backed up here only by the command, Jamf Pro waits for your choice from the first run.
  Once this Mac has seen a value, deleting it later
