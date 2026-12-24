@@ -75,9 +75,11 @@ enum AutomationStateFile {
         return false
     }
 
-    private static func claimError(_ url: URL, _ reason: String) -> CocoaError {
-        CocoaError(.fileWriteUnknown, userInfo: [
-            NSLocalizedDescriptionKey: "claim \(url.lastPathComponent): \(reason)"])
+    /// The app's words, so not a Cocoa error: shared text cuts a Cocoa error's sentence.
+    private struct ClaimError: LocalizedError { let errorDescription: String? }
+
+    private static func claimError(_ url: URL, _ reason: String) -> ClaimError {
+        ClaimError(errorDescription: "claim \(url.lastPathComponent): \(reason)")
     }
 
     static func releaseClaim(_ url: URL) {

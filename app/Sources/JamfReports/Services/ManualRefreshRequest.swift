@@ -46,7 +46,9 @@ enum ManualRefreshRequest {
                 Data(lines.joined(separator: "\n").utf8), to: file, mode: 0o600)
         } catch {
             // A lost request means the scheduled run does not yield its lock.
-            AppLogger.event(.schedule, .error, "manual refresh request not written: \(error)")
+            AppLogger.event(
+                .schedule, .error,
+                "manual refresh request not written: \(error.englishDescription)")
         }
     }
 

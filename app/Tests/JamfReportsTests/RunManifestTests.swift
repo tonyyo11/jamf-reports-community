@@ -662,8 +662,8 @@ final class RunManifestTests: XCTestCase {
         // The error's sentence ends with its domain and code, never the `Error Domain=` dump.
         XCTAssertFalse(warning.contains("Error Domain") || warning.contains("UserInfo"), warning)
         // The code is the system's; macOS releases have worded and numbered this refusal alike.
-        XCTAssertNotNil(
-            warning.range(of: #"\(NSCocoaErrorDomain \d+\)$"#, options: .regularExpression), warning)
+        let codes = #"\(NSCocoaErrorDomain \d+\)( \(NSPOSIXErrorDomain \d+\))?$"#
+        XCTAssertNotNil(warning.range(of: codes, options: .regularExpression), warning)
     }
 
     func testRetentionNeverTakesAManifestOrReply() {
