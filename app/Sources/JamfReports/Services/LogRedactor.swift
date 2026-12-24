@@ -381,8 +381,21 @@ enum LogRedactor {
         "output", "complete", "saved", "written",
     ]
 
+    /// A name in each form text carries it: as typed, as a folder and a label write it, and as a
+    /// message writes each of them, cut when long (`ConfigSchema.displayText`). Cleaning can
+    /// leave a word the logs use, or too little to hide: that form is left out.
+    static func writtenForms(of name: String) -> [String] {
+        let forms = [name, ProfileName.pathComponent(name), ProfileName.labelComponent(name)]
+        return forms + forms.map(ConfigSchema.displayText).filter {
+            // Judged trimmed, as the pattern that hides it holds it.
+            let word = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !forms.contains($0) && word.count >= 4
+                && !commonLogWords.contains(word.lowercased())
+        }
+    }
+
     /// Every workspace folder under the workspaces roots, the current one and the default a
-    /// moved one leaves behind, as typed and in its path and label forms.
+    /// moved one leaves behind, in its written forms.
     static func localWorkspaceNameForms() -> [String] {
         let folders = ProfileService.workspaceSearchRoots().flatMap {
             listedEntries(of: $0, options: [.skipsHiddenFiles]) ?? []
@@ -405,11 +418,11 @@ enum LogRedactor {
         if tooMany { noteGap() }
         return names.prefix(200)
             .filter { $0.count >= 4 && !commonLogWords.contains($0.lowercased()) }
-            .flatMap { [$0, ProfileName.pathComponent($0), ProfileName.labelComponent($0)] }
+            .flatMap(writtenForms(of:))
     }
 
-    /// A profile's name and the logins its workspace names (`Acme-Protect`), each as typed and in
-    /// its folder and label forms: run logs and config.yaml carry all of them. A login name comes
+    /// A profile's name and the logins its workspace names (`Acme-Protect`), each in its written
+    /// forms: run logs and config.yaml carry all of them. A login name comes
     /// from a peer-writable file, so it gets the other-workspace rule: 4 characters, no log word.
     static func profileNameForms(
         of profile: String,
@@ -430,10 +443,7 @@ enum LogRedactor {
         )?.filePrefix ?? ""
         let prefixSeed = [ExportNaming.filePrefix(profile: profile), pinned]
             .filter(isSeedablePrefix)
-        return ([profile] + logins)
-            .flatMap { name in
-                [name, ProfileName.pathComponent(name), ProfileName.labelComponent(name)]
-            } + prefixSeed
+        return ([profile] + logins).flatMap(writtenForms(of:)) + prefixSeed
     }
 
     /// The seed matches whole words in any case, so a prefix is kept out when it would mask
