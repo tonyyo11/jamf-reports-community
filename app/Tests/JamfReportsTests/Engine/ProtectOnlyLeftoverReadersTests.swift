@@ -1,3 +1,4 @@
+import PDFKit
 import XCTest
 @testable import JamfReports
 
@@ -301,6 +302,73 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
             limits: .patient, locateJamfCLI: { nil }, onLine: { lines.add($0.text) })
         XCTAssertTrue(lines.all.contains { $0.contains("profiles block is refused") },
                       "\(lines.all)")
+    }
+
+    /// The PDF takes the sections the HTML report does: a template's Jamf Pro sections would be
+    /// built over whatever Pro snapshots are left in the folder.
+    @MainActor
+    func testTheProtectOnlyPDFHoldsNoJamfProSection() async throws {
+        let (config, _, dataDir) = try makeWorkspace()
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.pdf")
+        try await ReportEngine.generatePDF(
+            config: config, dataDir: dataDir, outputURL: out,
+            workspace: try WorkspaceID(validating: ws), template: FullInstanceTemplate(),
+            limits: .patient, locateJamfCLI: { nil })
+        let text = try XCTUnwrap(PDFDocument(url: out)?.string)
+        XCTAssertTrue(text.contains("Needs attention"), "positive control: \(text)")
+        XCTAssertFalse(text.contains("Security controls"), "a Jamf Pro section: \(text)")
+    }
+
+    /// The counts in Needs attention are plural sentences of their own.
+    func testAProtectOnlyReportCountsSeveralOpenAlerts() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        let alert = #"{"status":"New","severity":"High","computer":"mac-1","eventType":"e"}"#
+        try put("[\(alert),\(alert)]", "protect-alerts.json", kind: "protect-alerts", in: dataDir)
+        let html = try await protectReport(dataDir).html
+        XCTAssertTrue(html.contains("2 Protect alerts are open."))
+    }
+
+    func testAProtectOnlyReportCountsSeveralMacsNotChecked() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        try put(#"[{"connectionStatus":"Connected"},{"hostname":"a"},{"hostname":"b"}]"#,
+                "protect-computers_20260101T000000.json", kind: "protect-computers", in: dataDir)
+        let html = try await protectReport(dataDir).html
+        XCTAssertTrue(html.contains(
+            "2 Macs report no connection status, so they were not checked."))
+    }
+
+    func testAProtectOnlyReportCountsSeveralDisconnectionsWithNoTime() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        let gone = #"{"connectionStatus":"Disconnected"}"#
+        try put("[\(gone),\(gone)]", "protect-computers_20260101T000000.json",
+                kind: "protect-computers", in: dataDir)
+        let html = try await protectReport(dataDir).html
+        XCTAssertTrue(html.contains(
+            "2 Macs are not connected to Protect, time of disconnection unknown."))
+    }
+
+    /// "Protect sections only" is said of a workspace this Mac had accepted as Protect-only,
+    /// and of no other whose block is refused.
+    func testARefusedBlockSaysProtectSectionsOnlyOnlyWhenTheReportHoldsThoseAlone() throws {
+        let shared = "shared_workspace:\n  enabled: true\n"
+        let refused = "profiles:\n  protect: other\n"
+        let (_, configURL, _) = try makeWorkspace(shared: true)
+        func note() throws -> String {
+            try XCTUnwrap(EnvironmentProfiles.reportRefusalNote(
+                config: try ConfigLoader.load(from: configURL), workspace: ws))
+        }
+        let support = AppSupport.directory()
+        _ = SharedConfigPin.check(profile: ws, appSupport: support)
+        try (shared + refused).write(to: configURL, atomically: true, encoding: .utf8)
+        let accepted = try note()
+        XCTAssertTrue(accepted.contains("Protect sections only"), accepted)
+
+        let (_, localURL, _) = try makeWorkspace(name: "never-accepted")
+        try refused.write(to: localURL, atomically: true, encoding: .utf8)
+        let never = try XCTUnwrap(EnvironmentProfiles.reportRefusalNote(
+            config: try ConfigLoader.load(from: localURL), workspace: "never-accepted"))
+        XCTAssertTrue(never.contains("keeps every section"), never)
+        XCTAssertFalse(never.contains("Protect sections only"), never)
     }
 
     /// (c) The narrative's figures go to a model, so a Jamf Pro figure from the leftover

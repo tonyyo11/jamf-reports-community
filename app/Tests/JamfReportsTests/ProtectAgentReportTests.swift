@@ -124,6 +124,48 @@ final class ProtectAgentReportTests: XCTestCase {
         HtmlReport(config: ReportConfig().withDefaults(), dataDir: dataDir)
     }
 
+    /// The report of a Protect-only workspace, whose inputs the Protect files alone fill.
+    private func protectOnlyReport() throws -> HtmlReport {
+        let config = try ConfigLoader.loadFromString("""
+        profiles:
+          protect: agents-only
+        protect:
+          enabled: true
+        """)
+        var report = HtmlReport(config: config, dataDir: dataDir)
+        report.workspace = try WorkspaceID(validating: "agents-only")
+        return report
+    }
+
+    /// Old agent data is dated in the appendix and named in the header, so it does not read as
+    /// current.
+    func testAProtectOnlyReportDatesTheAgentsFile() throws {
+        _ = try GoldenFleetWorkspace.writeSnapshot(
+            kind: "protect-computers", dataDir: dataDir, at: hoursBefore(24 * 90),
+            rows: [computer("old", signatures: 101, version: "5.1", connected: true)])
+        let inputs = try protectOnlyReport().loadInputs(for: [.protectAgents])
+        XCTAssertTrue(inputs.protectOnly, "positive control")
+        XCTAssertEqual(inputs.sources.map(\.kind), ["protect-computers"])
+        XCTAssertEqual(inputs.staleSources.map(\.kind), ["protect-computers"])
+    }
+
+    /// The installer version is behind the Agent Behind figure alone: unreadable, it still makes
+    /// the report partial and is named.
+    func testAnUnreadableInstallerVersionAloneIsNamed() throws {
+        try writeBaselines()
+        _ = try GoldenFleetWorkspace.writeSnapshot(
+            kind: "protect-computers", dataDir: dataDir, at: anchor,
+            rows: [computer("current", signatures: 101, version: "5.1", connected: true)])
+        XCTAssertEqual(try protectOnlyReport().loadProtectAgents().unreadSources, [],
+                       "positive control")
+        let folder = dataDir.appendingPathComponent(ReportEngine.protectInstallerKind)
+        for file in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+            try Data("[{".utf8).write(to: folder.appendingPathComponent(file))
+        }
+        XCTAssertEqual(try protectOnlyReport().loadProtectAgents().unreadSources,
+                       [.protectAgentBaselines])
+    }
+
     func testTheSectionSaysWhyItIsLeftOut() {
         XCTAssertEqual(report().buildProtectAgents(.notConfigured).omission,
                        "not configured: protect.enabled is off in config.yaml")

@@ -802,6 +802,20 @@ final class FailedTabRunTests: AuditRunTestCase {
             ofItemAtPath: closed.appendingPathComponent("computers").path)
     }
 
+    /// The data folder itself: one that exists and cannot be listed is not an empty one.
+    func testADataFolderThatCannotBeListedIsNotNothingCollected() throws {
+        let files = FileManager.default
+        let data = files.temporaryDirectory.appendingPathComponent("jrc-shut-\(UUID().uuidString)")
+        try files.createDirectory(at: data, withIntermediateDirectories: true)
+        defer {
+            try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: data.path)
+            try? files.removeItem(at: data)
+        }
+        XCTAssertTrue(ReportEngine.nothingCollected(in: data), "positive control: empty")
+        try files.setAttributes([.posixPermissions: 0o000], ofItemAtPath: data.path)
+        XCTAssertFalse(ReportEngine.nothingCollected(in: data))
+    }
+
     /// The Cover and three more Jamf Pro tabs are written with no data at all, so a report of
     /// nothing but them was saved, ended as a success and became the newest one. Nothing
     /// collected (no folder, or folders with nothing in them) is refused under every template; one
