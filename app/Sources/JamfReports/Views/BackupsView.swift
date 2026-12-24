@@ -32,6 +32,8 @@ struct BackupsView: View {
     @State private var diffExitCode: Int32?
     @State private var diffIncludesProtect = false
     @State private var isRunningBackup = false
+    /// A finished run whose list and error are still coming: the banners are said after.
+    @State private var isSettlingBackup = false
     @State private var isRunningDiff = false
     @State private var showingDiff = false
     /// The latest failure, shown while the profile it was made for is live.
@@ -127,7 +129,10 @@ struct BackupsView: View {
             if loadedSource == dataSource { backupsTable }
             logCard
         }
-        .announces(bannerAnnouncement, event: errorNote?.id)
+        .onChange(of: banners, initial: true) { old, new in
+            guard let line = Self.bannerAnnouncement(old: old, new: new) else { return }
+            AccessibilityNotification.Announcement(line).post()
+        }
         .sheet(isPresented: $showingDiff) {
             diffSheet
         }
@@ -293,14 +298,39 @@ struct BackupsView: View {
         return latest.missingProNote
     }
 
-    /// The problems the banners show, as one line: separate posts cut each other off.
-    private var bannerAnnouncement: String {
-        var lines = [errorNote?.line(for: workspace.profile), proNoteShown]
-        if let protect = latestBackup?.protect, protect.isIncomplete,
-           !isSyncedStorageSkip(protect) {
-            lines.append(protect.protectSummary)
-        }
-        return lines.compactMap { $0 }.joined(separator: " ")
+    /// What the backup banners show, and whether a run is still changing it.
+    struct Banners: Equatable {
+        var errorID: UUID?
+        var error: String?
+        var notes: String
+        var running = false
+    }
+
+    /// The one line to post for a change in the banners, or nil for none: separate posts cut
+    /// each other off. A cleared error is not news, and a run is said when it has finished.
+    nonisolated static func bannerAnnouncement(old: Banners, new: Banners) -> String? {
+        guard !new.running else { return nil }
+        let first = old == new
+        let newError = new.error != nil && (first || old.errorID != new.errorID)
+        let newNotes = !new.notes.isEmpty && (first || old.running || old.notes != new.notes)
+        guard newError || newNotes else { return nil }
+        return [new.error, new.notes.isEmpty ? nil : new.notes]
+            .compactMap { $0 }.joined(separator: " ")
+    }
+
+    nonisolated static func problemNotes(
+        proNote: String?, protect: BackupProductResult?
+    ) -> String {
+        let problem = protect?.isIncomplete == true ? protect?.protectSummary : nil
+        return [proNote, problem].compactMap { $0 }.joined(separator: " ")
+    }
+
+    private var banners: Banners {
+        let protect = latestBackup?.protect.flatMap { isSyncedStorageSkip($0) ? nil : $0 }
+        return Banners(
+            errorID: errorNote?.id, error: errorNote?.line(for: workspace.profile),
+            notes: Self.problemNotes(proNote: proNoteShown, protect: protect),
+            running: isRunningBackup || isSettlingBackup)
     }
 
     /// The banners that say Run History has the reason or the error.
@@ -693,11 +723,13 @@ struct BackupsView: View {
 
     private enum DiffMode: Hashable { case summary, raw }
 
-    private var diffAnnouncement: String {
-        if diffParseFailed {
+    nonisolated static func diffAnnouncement(
+        parseFailed: Bool, noDifferences: Bool, headline: String
+    ) -> String {
+        if parseFailed {
             return L("Could not read this as a structured diff \u{2014} showing raw output.")
         }
-        return diffGroups.isEmpty ? L("No differences between these backups.") : diffHeadline
+        return noDifferences ? L("No differences between these backups.") : headline
     }
 
     @ViewBuilder
@@ -842,6 +874,7 @@ struct BackupsView: View {
                 return
             }
             backupReading = .of(exit: run.exit, honesty: honesty)
+            isSettlingBackup = true
             isRunningBackup = false
             if run.exit == 0 { backupLabel = "" }
             // A partial backup is kept too.
@@ -851,6 +884,8 @@ struct BackupsView: View {
                     profile: profile,
                     line: run.failureText(operation: L("Backup for \(profile)")))
             }
+            // Last, so the banners are said once, with the error.
+            isSettlingBackup = false
         }
     }
 
@@ -897,7 +932,9 @@ struct BackupsView: View {
             diffExitCode = result.exitCode
             isRunningDiff = false
             if result.exitCode == 0 {
-                AccessibilityNotification.Announcement(diffAnnouncement).post()
+                AccessibilityNotification.Announcement(Self.diffAnnouncement(
+                    parseFailed: diffParseFailed, noDifferences: diffGroups.isEmpty,
+                    headline: diffHeadline)).post()
             }
             if result.exitCode != 0 {
                 errorNote = ProfileSaveNote(

@@ -582,6 +582,8 @@ struct CSVEAWalkthroughSheet: View {
 
     private func adopt() {
         adoptError = nil
+        // The last Add's success is not this one's: it would be said beside the error.
+        confirmation = nil
         adoptAttempt += 1
         let eas = selectedProposals.filter { !agentTargets.contains($0.id) }
             .map { applyingTypeOverride($0) }

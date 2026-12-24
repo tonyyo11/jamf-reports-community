@@ -218,8 +218,8 @@ final class BackupMaintenanceTests: XCTestCase {
         XCTAssertEqual(
             view.components(separatedBy: "\n").filter { $0.contains("runHistoryAction") }
                 .map { $0.trimmingCharacters(in: .whitespaces) },
-            ["action: latest.isInRunHistory ? runHistoryAction : nil, announcement: note",
-             "action: latestBackup?.hasProtectErrorInRunHistory == true ? runHistoryAction : nil,",
+            ["action: latest.isInRunHistory ? runHistoryAction : nil",
+             "action: latestBackup?.hasProtectErrorInRunHistory == true ? runHistoryAction : nil",
              "private var runHistoryAction: InlineBannerAction {"])
         XCTAssertTrue(view.contains("BackupNameCell(backup: backup, notes: backup.rowNotes)"))
     }

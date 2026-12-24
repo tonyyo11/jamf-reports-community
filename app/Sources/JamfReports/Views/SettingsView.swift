@@ -291,6 +291,7 @@ struct SettingsView: View {
     /// them or copies them across themselves.
     private func applyWorkspaceRoot(_ url: URL?) {
         guard !workspace.demoMode else { return }
+        workspaceRootChoices += 1
         do {
             let applied = try WorkspaceRootStore.set(url)
             workspaceRootPath = applied.path
@@ -299,7 +300,6 @@ struct SettingsView: View {
             // The ticker itself picks up the new root on its next wake, not
             // synchronously here — the message below reflects that.
             Task { await workspace.applyAutomationPolicy() }
-            workspaceRootChoices += 1
             workspaceRootMessage = url == nil
                 ? L("Back to the default location. Profiles already in the previous folder stay there — copy them across if you want them here.")
                 : L("Workspace location updated. Profiles already elsewhere are not moved; copy them in if you want them here. Scheduled runs use the new folder from their next run.")

@@ -1148,6 +1148,7 @@ versions in this repository map to git tags.
   them back until it is removed. If **Move to Trash** removes the copy but the background item cannot
   be moved to this app, the warning stays and offers **Retry**. A copy that another account left
   outside the Applications folders is not mentioned.
+- In the CSV extension attribute sheet, a second Add that fails no longer shows the first one's success line beside the error.
 
 ## [2.12.0] - 2026-11-23
 
