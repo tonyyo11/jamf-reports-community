@@ -97,7 +97,9 @@ jr_unused() {
   local line text="" code="" pid=""
   local -i fd
   # Both streams into the pipe: what cannot be killed must not hold the ones Installer reads.
-  exec {fd}< <(exec < /dev/null 2>&1; jr_lsof -w -t -- "$1" & print -r -- "pid $!"; wait $!
+  # zsh would renice the call, and where that is refused its message would be read as lsof's.
+  exec {fd}< <(unsetopt bg_nice; exec < /dev/null 2>&1
+    jr_lsof -w -t -- "$1" & print -r -- "pid $!"; wait $!
     print -r -- "exit $?")
   while read -r -t $jr_lsof_limit -u $fd line; do
     case $line in
@@ -107,7 +109,8 @@ jr_unused() {
     esac
   done
   exec {fd}<&-
-  [[ -n $code || -z $pid ]] || kill -9 $pid 2>/dev/null
+  # Digits only: `kill -9 -1` would reach every process.
+  [[ -n $code || $pid != <-> ]] || kill -9 $pid 2>/dev/null
   [[ -z $text && $code == 1 ]] && return 0
   if [[ -n $text && -z ${text//[0-9$'\n']/} ]]; then
     jr_why="the old app is running"

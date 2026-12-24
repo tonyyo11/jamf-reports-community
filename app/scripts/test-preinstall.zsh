@@ -275,9 +275,31 @@ check "a call that never returns ends within the bound" test $(( SECONDS - began
 check "a call that never returns reads as cannot tell" \
   test "$answer $jr_why" = "1 cannot tell whether the old app is running, lsof did not answer"
 check "a call that never returns is not left running" \
-  test -n "$(<"$root/pid")" -a -z "$(ps -o pid= -p "$(<"$root/pid")")"
+  eval '[[ -n $(<"$root/pid") ]] && ! builtin kill -0 $(<"$root/pid") 2>/dev/null'
 jr_lsof_limit=30
 jr_lsof_path=/usr/sbin/lsof
+
+# A stand-in for `kill` records what it is asked: only a process id may ever reach the real one.
+zmodload zsh/system
+functions -c jr_lsof_real jr_lsof
+jr_lsof() { /bin/sleep 0.5; print -r -- "pid x"; exec /bin/sleep 3; }
+kill() { print -r -- "$*" >> "$root/killed"; }
+jr_lsof_limit=1
+fresh_root
+: > "$root/log"
+jr_unused /etc/hosts
+check "only a process id is ever killed" test ! -e "$root/killed"
+unfunction kill
+jr_lsof_limit=30
+
+# zsh lowers a background job's priority by default, and prints an error where it may not.
+jr_lsof() { ps -o nice= -p $sysparams[pid] > "$root/nice"; return 1; }
+fresh_root
+: > "$root/log"
+jr_unused /etc/hosts
+check "the check does not run at a lowered priority" \
+  test "${$(<"$root/nice")// /}" = "${$(ps -o nice= -p $$)// /}"
+functions -c jr_lsof_real jr_lsof
 
 # Installer reads both streams to their end: a call that cannot be stopped must hold neither.
 # `kill` does nothing here, as for a call the kernel will not let go of.
