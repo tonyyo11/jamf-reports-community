@@ -124018,6 +124018,46 @@
         }
       }
     },
+    "Note the times in it before you remove it, and check that the schedule in the app has them. Then run: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notieren Sie die Uhrzeiten aus der Datei, bevor Sie sie entfernen, und prüfen Sie, ob der Zeitplan in der App diese Uhrzeiten enthält. Führen Sie dann aus: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anote las horas que contiene antes de eliminarlo y compruebe que la programación de la app las incluya. Después, ejecute: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notez les heures qu’il contient avant de le supprimer et vérifiez que la planification dans l’app les reprend. Exécutez ensuite : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annotare gli orari che contiene prima di rimuoverlo e verificare che la pianificazione nell’app li includa. Poi eseguire: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除する前にファイル内の時刻を控え、アプリのスケジュールに同じ時刻があることを確認してください。その後、次を実行します: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anote os horários contidos nele antes de removê-lo e verifique se o agendamento no app os inclui. Depois, execute: %@"
+          }
+        }
+      }
+    },
     "Nothing exists at %@. On a synced folder this usually means the provider has not finished mounting, you are signed out of it, or the share was renamed. Until it returns, no profile can be read or written." : {
       "localizations" : {
         "de" : {
@@ -127317,6 +127357,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Só Jamf Protect ou Jamf Security Cloud? O Jamf Protect pode ser um ambiente próprio ou ser adicionado a um ambiente Jamf Pro ou Jamf School. O Jamf Security Cloud pode ser adicionado a um ambiente Jamf Pro ou Jamf School para suas contagens de risco; ele não é um espaço de trabalho próprio."
+          }
+        }
+      }
+    },
+    "Only an old schedule file may still back up %@: the app cannot read the schedule's time. See Config Doctor." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur eine alte Zeitplandatei sichert %@ eventuell noch: Die App kann die Uhrzeit des Zeitplans nicht lesen. Siehe Config Doctor."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo un archivo antiguo puede seguir copiando %@: la app no puede leer la hora de la programación. Consulte Config Doctor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul un ancien fichier de planification sauvegarde peut-être encore %@ : heure de la planification illisible. Voir Config Doctor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo un vecchio file di pianificazione può ancora eseguire il backup di %@: l’app non può leggere l’orario. Vedere Config Doctor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ のバックアップは古いスケジュールファイルだけが実行している可能性があります。スケジュールの時刻を読み取れません。Config Doctor を確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Talvez só um arquivo de agendamento antigo ainda faça backup de %@: o app não consegue ler o horário. Veja o Config Doctor."
           }
         }
       }
@@ -168025,42 +168105,42 @@
         }
       }
     },
-    "The app cannot read this schedule's time, “%@”, so it will not run it on schedule, but an older schedule file on this Mac may still run it. Run now still works. Config Doctor shows how to remove that file; then delete this schedule and add it again." : {
+    "The app cannot read this schedule's time, “%@”, so it will not run it on schedule, but an older schedule file on this Mac may still run it. Run now still works. Config Doctor shows how to remove that file; note its times first, then delete this schedule and add one for each time." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen und führt ihn deshalb nicht nach Zeitplan aus, aber eine ältere Zeitplandatei auf diesem Mac führt ihn möglicherweise noch aus. „Jetzt ausführen“ funktioniert weiterhin. Config Doctor zeigt, wie Sie diese Datei entfernen; löschen Sie dann diesen Zeitplan und fügen Sie ihn erneut hinzu."
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen und führt ihn deshalb nicht nach Zeitplan aus, aber eine ältere Zeitplandatei auf diesem Mac führt ihn möglicherweise noch aus. „Jetzt ausführen“ funktioniert weiterhin. Config Doctor zeigt, wie Sie diese Datei entfernen; notieren Sie zuerst ihre Uhrzeiten, löschen Sie dann diesen Zeitplan und fügen Sie für jede Uhrzeit einen neuen hinzu."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no la ejecuta según lo programado, pero un archivo de programación más antiguo en este Mac puede seguir ejecutándola. Ejecutar ahora sigue funcionando. Config Doctor indica cómo eliminar ese archivo; después, elimine esta programación y vuelva a añadirla."
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no la ejecuta según lo programado, pero un archivo de programación más antiguo en este Mac puede seguir ejecutándola. Ejecutar ahora sigue funcionando. Config Doctor indica cómo eliminar ese archivo; anote antes sus horas y, después, elimine esta programación y añada una para cada hora."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », et ne l’exécute donc pas à l’heure prévue, mais un ancien fichier de planification sur ce Mac peut encore l’exécuter. Exécuter maintenant fonctionne toujours. Config Doctor indique comment supprimer ce fichier ; supprimez ensuite cette planification et ajoutez-la de nouveau."
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », et ne l’exécute donc pas à l’heure prévue, mais un ancien fichier de planification sur ce Mac peut encore l’exécuter. Exécuter maintenant fonctionne toujours. Config Doctor indique comment supprimer ce fichier ; notez d’abord ses heures, puis supprimez cette planification et ajoutez-en une pour chaque heure."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non la esegue come previsto, ma un file di pianificazione precedente su questo Mac potrebbe ancora eseguirla. Esegui ora funziona ancora. Config Doctor mostra come rimuovere quel file; eliminare poi questa pianificazione e aggiungerla di nuovo."
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non la esegue come previsto, ma un file di pianificazione precedente su questo Mac potrebbe ancora eseguirla. Esegui ora funziona ancora. Config Doctor mostra come rimuovere quel file; annotare prima i suoi orari, poi eliminare questa pianificazione e aggiungerne una per ogni orario."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このスケジュールの時刻「%@」を読み取れないため、アプリはスケジュールどおりには実行しませんが、この Mac にある以前のスケジュールファイルがまだ実行する可能性があります。「今すぐ実行」は引き続き使えます。Config Doctor でそのファイルの削除方法を確認してから、このスケジュールを削除して、もう一度追加してください。"
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、アプリはスケジュールどおりには実行しませんが、この Mac にある以前のスケジュールファイルがまだ実行する可能性があります。「今すぐ実行」は引き続き使えます。Config Doctor でそのファイルの削除方法を確認してください。先にファイル内の時刻を控えてから、このスケジュールを削除し、時刻ごとに 1 つずつ追加してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O app não consegue ler o horário deste agendamento, “%@”, por isso não o executa no horário programado, mas um arquivo de agendamento antigo neste Mac ainda pode executá-lo. Executar agora continua funcionando. O Config Doctor mostra como remover esse arquivo; depois, exclua este agendamento e adicione-o novamente."
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, por isso não o executa no horário programado, mas um arquivo de agendamento antigo neste Mac ainda pode executá-lo. Executar agora continua funcionando. O Config Doctor mostra como remover esse arquivo; antes, anote os horários dele, depois exclua este agendamento e adicione um para cada horário."
           }
         }
       }
@@ -197071,6 +197151,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "a pasta dele é um link, um arquivo comum ou não pode ser listada"
+          }
+        }
+      }
+    },
+    "its schedule was imported with a time the app cannot read, so this file may be the only thing that runs it on schedule" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sein Zeitplan wurde mit einer Uhrzeit importiert, die die App nicht lesen kann, sodass möglicherweise nur noch diese Datei ihn nach Zeitplan ausführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "su programación se importó con una hora que la app no puede leer, por lo que este archivo puede ser lo único que la ejecuta según lo programado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sa planification a été importée avec une heure que l’app ne peut pas lire, donc ce fichier est peut-être le seul à l’exécuter à l’heure prévue"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la sua pianificazione è stata importata con un orario che l’app non riesce a leggere, quindi questo file potrebbe essere l’unico a eseguirla come previsto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリが読み取れない時刻でスケジュールが取り込まれたため、スケジュールどおりに実行しているのはこのファイルだけである可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o agendamento dele foi importado com um horário que o app não consegue ler, então este arquivo pode ser a única coisa que o executa no horário programado"
           }
         }
       }

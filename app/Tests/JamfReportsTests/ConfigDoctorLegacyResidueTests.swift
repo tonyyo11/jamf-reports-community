@@ -168,6 +168,23 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: agents.path).sorted(), before)
     }
 
+    /// The app runs an imported hourly file once a day, so removing the file loses times: the row
+    /// says to note them.
+    func testAPlistTimedOtherwiseSaysToNoteItsTimes() throws {
+        let agents = try folder("LaunchAgents")
+        let label = "\(LaunchAgentWriter.labelPrefix).prod.hourly"
+        try PropertyListSerialization.data(
+            fromPropertyList: ["Label": label, "ProgramArguments": sampleArgs,
+                               "StartCalendarInterval": ["Minute": 30]],
+            format: .xml, options: 0)
+            .write(to: agents.appendingPathComponent("\(label).plist"))
+
+        let row = try XCTUnwrap(ConfigDoctorService.legacyPlistRows(agentsDir: agents).first)
+
+        XCTAssertTrue(row.detail.contains("twice"), row.detail)
+        XCTAssertTrue(row.hint?.contains("Note the times") == true, row.hint ?? "no hint")
+    }
+
     func testThePlistCommandNamesTheFileFoundNotTheLabel() throws {
         let agents = try folder("LaunchAgents")
         let prefix = LaunchAgentWriter.labelPrefix

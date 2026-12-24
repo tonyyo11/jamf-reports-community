@@ -127,6 +127,8 @@ extension ConfigDoctorService {
         let truncated = listed.count > legacyListingCap
         let tick = "\(AutomationHealth.tickerLabel).plist"
         var entries: [(file: String, reason: String, refused: Bool, plain: Bool)] = []
+        // Files the app does not run at the same times: removing one loses those times.
+        var timedOtherwise: Set<String> = []
         for url in listed.prefix(legacyListingCap) where url.lastPathComponent != tick {
             let file = url.lastPathComponent
             guard isRealFile(url) else {
@@ -147,8 +149,17 @@ extension ConfigDoctorService {
                     file, L("it is a reserved automation label that the app now runs itself"),
                     false, true))
             } else {
+                let bytes = try? BoundedFile.read(
+                    url, limit: BoundedFile.documentLimit, followSymlinks: false, inside: agentsDir)
+                if bytes.map({ LegacyResidueCleanup.runsAt(schedule.schedule, $0) }) != true {
+                    timedOtherwise.insert(file)
+                }
+                let unread =
+                    (try? LaunchAgentWriter.calendarIntervals(for: schedule.schedule)) == nil
                 entries.append((
-                    file, L("its schedule was imported, and launchd may still load this file, so the schedule could run twice"),
+                    file, unread
+                        ? L("its schedule was imported with a time the app cannot read, so this file may be the only thing that runs it on schedule")
+                        : L("its schedule was imported, and launchd may still load this file, so the schedule could run twice"),
                     false, true))
             }
         }
@@ -159,9 +170,13 @@ extension ConfigDoctorService {
             if copyable {
                 let path = ProfileName.shellWord(agentsDir.appendingPathComponent(entry.file).path)
                 let command = "launchctl bootout gui/$UID \(path); mv \(path) ~/.Trash/"
-                hint = entry.refused
-                    ? L("Rebuild the schedule in the app first if you still need it. Then run: \(command)")
-                    : L("To stop it for good, run: \(command)")
+                if entry.refused {
+                    hint = L("Rebuild the schedule in the app first if you still need it. Then run: \(command)")
+                } else if timedOtherwise.contains(entry.file) {
+                    hint = L("Note the times in it before you remove it, and check that the schedule in the app has them. Then run: \(command)")
+                } else {
+                    hint = L("To stop it for good, run: \(command)")
+                }
             } else {
                 hint = L("Check this file in ~/Library/LaunchAgents and remove it yourself; its name is not safe to copy into a command.")
             }

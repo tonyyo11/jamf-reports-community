@@ -240,6 +240,11 @@ final class CollectingStatusTests: XCTestCase {
             "Daily collect: Bad time.")
         XCTAssertEqual(
             CollectingStatus.scheduleFaultText(
+                [issue(.failing, reason: "Bad time.", unreadableTime: true),
+                 issue(.failing, name: "b")], now: now),
+            "Daily collect (+1 more): Bad time.")
+        XCTAssertEqual(
+            CollectingStatus.scheduleFaultText(
                 [issue(.failing, name: "Managed Backup", multi: true, last: last)], now: now),
             "Managed automation (all profiles) — \(WorkspaceStore.fleetWideDisplayName("Managed Backup")) failed on its last run \(ago) — check Automation.")
     }

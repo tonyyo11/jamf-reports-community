@@ -142,6 +142,26 @@ final class BackupFreshnessTests: XCTestCase {
         XCTAssertTrue(AttentionDismissals.isDismissed(later, in: defaults))
     }
 
+    /// A file from before 2.8 under the schedule's label still fires, so "no backup runs" would
+    /// be untrue.
+    func testAnOldScheduleFileStillThereIsNotSaidToRunNothing() throws {
+        let agents = root.appendingPathComponent("LaunchAgents", isDirectory: true)
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        let label = "\(LaunchAgentWriter.labelPrefix).alpha.backup"
+        let unread = schedule("3× weekly · Mon 08:00", label: label)
+        func message() -> String? {
+            BackupFreshness.item(
+                profile: workspaceName, logins: .init([listed(workspaceName)]), now: now,
+                schedules: [unread], tickState: TickState(), agentsDir: agents)?.message
+        }
+        XCTAssertEqual(message()?.hasPrefix("No scheduled"), true, message() ?? "nil")
+        try "x".write(
+            to: agents.appendingPathComponent("\(label).plist"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(
+            message(), "Only an old schedule file may still back up \(workspaceName): the app "
+                + "cannot read the schedule's time. See Config Doctor.")
+    }
+
     /// The scheduler skips a time it cannot read, so no backup comes from it, however new the ones
     /// kept are. That is said, and never judged by a gap nobody wrote.
     func testAScheduleWhoseTimeCannotBeReadIsSaid() throws {

@@ -117,18 +117,20 @@ enum BackupFreshness {
     /// not read.
     static func item(
         profile: String, logins: Logins, now: Date = Date(),
-        schedules: [Schedule]? = nil, tickState: TickState = TickState.load()
+        schedules: [Schedule]? = nil, tickState: TickState = TickState.load(),
+        agentsDir: URL = LaunchAgentService.agentsDir
     ) -> AttentionItem? {
         check(
             profile: profile, logins: logins, now: now, schedules: schedules,
-            tickState: tickState).item
+            tickState: tickState, agentsDir: agentsDir).item
     }
 
     /// Reads this Mac's own files and the workspace's, and starts no process. A schedule for this
     /// one workspace is judged whether or not `logins` names it.
     static func check(
         profile: String, logins: Logins, now: Date = Date(),
-        schedules: [Schedule]? = nil, tickState: TickState = TickState.load()
+        schedules: [Schedule]? = nil, tickState: TickState = TickState.load(),
+        agentsDir: URL = LaunchAgentService.agentsDir
     ) -> Look {
         // Hand-built schedules that cannot be read are said on the Schedules screen; the managed
         // ones are still judged here.
@@ -157,8 +159,14 @@ enum BackupFreshness {
             .flatMap { wasThere(profile, at: $0, now: now) ? $0 : nil }
         guard let everyDays else {
             guard ProBackup.currentSkipKind(profile: profile) != .declined else { return .nothing }
+            // A file from before 2.8 under the schedule's label still fires.
+            let oldFile = covering.compactMap(\.launchAgentLabel).contains {
+                LaunchAgentWriter.isValidLabel($0) && FileManager.default.fileExists(
+                    atPath: agentsDir.appendingPathComponent("\($0).plist").path)
+            }
             let item = AttentionItem(
-                code: .backupTimeUnread, message: timeUnreadMessage(profile: profile),
+                code: .backupTimeUnread,
+                message: timeUnreadMessage(profile: profile, oldFile: oldFile),
                 firstSeen: now, lastSeen: now, count: 1, profile: profile, runLog: nil,
                 dismissKey: AttentionDismissals.key(
                     of: covering.map { "\($0.launchAgentLabel ?? "") \($0.schedule)" }.sorted()))
@@ -191,12 +199,18 @@ enum BackupFreshness {
         return environment.jamfPro != nil && environment.refusal(workspace: profile) == nil
     }
 
-    static func timeUnreadMessage(profile: String) -> String {
+    static func timeUnreadMessage(profile: String, oldFile: Bool) -> String {
         let name = ConfigSchema.displayText(profile)
-        return String(L("""
-            No scheduled Jamf Pro backup of \(name) runs: the app cannot read the schedule's time. \
-            Delete the schedule and add it again.
-            """).prefix(AttentionItem.maxMessageLength))
+        let message = oldFile
+            ? L("""
+                Only an old schedule file may still back up \(name): the app cannot read the \
+                schedule's time. See Config Doctor.
+                """)
+            : L("""
+                No scheduled Jamf Pro backup of \(name) runs: the app cannot read the schedule's \
+                time. Delete the schedule and add it again.
+                """)
+        return String(message.prefix(AttentionItem.maxMessageLength))
     }
 
     /// One sentence naming the age, whose schedule it is and its gap, never a grade. The item is

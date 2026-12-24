@@ -271,6 +271,8 @@ final class ScheduleHealthInputsTests: XCTestCase {
             .appendingPathComponent("Sources/JamfReports/Views/SchedulesView.swift")
         XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
             .contains("unreadableTimeReason(schedule.schedule, label: schedule.launchAgentLabel)"))
+        XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
+            .contains(#"Text(verbatim: "\(schedule.name): \(reason)")"#))
     }
 
     /// A pre-2.8 plist with two calendar entries imports as a time the app cannot run, and the
@@ -310,6 +312,19 @@ final class ScheduleHealthInputsTests: XCTestCase {
         let rows = ConfigDoctorService.legacyPlistRows(agentsDir: agents)
         XCTAssertEqual(rows.count, 1)
         XCTAssertTrue(rows.first?.hint?.contains("launchctl bootout") == true)
+        // It is not a second copy: the app never runs this time.
+        let row = (rows.first?.detail ?? "") + " " + (rows.first?.hint ?? "")
+        XCTAssertFalse(row.contains("twice"), row)
+        XCTAssertTrue(row.contains("cannot read"), row)
+        XCTAssertTrue(row.contains("Note the times"), row)
+        XCTAssertNil(LaunchAgentService.unreadableTimeReason(
+            "Daily 06:00", label: label, agentsDir: agents), "a time that reads is no fault")
+        // A label that is not the app's own names no file, whatever sits at that path.
+        let inner = agents.appendingPathComponent("inner", isDirectory: true)
+        try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
+        let outside = LaunchAgentService.unreadableTimeReason(
+            imported.schedule, label: "../\(label)", agentsDir: inner) ?? ""
+        XCTAssertFalse(outside.contains("may still run it"), outside)
 
         try FileManager.default.removeItem(at: file)
         XCTAssertFalse(reason().contains("may still run it"), reason())
