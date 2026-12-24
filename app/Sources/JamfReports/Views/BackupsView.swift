@@ -527,7 +527,11 @@ struct BackupsView: View {
 
     private func noList(_ title: String, _ message: String) -> some View {
         EmptyStateView(
-            systemImage: "externaldrive.badge.exclamationmark", title: title, message: message)
+            systemImage: "externaldrive.badge.exclamationmark", title: title, message: message,
+            // Nothing tells the screen that the folder is back.
+            primaryAction: EmptyStateAction(label: L("Refresh"), icon: "arrow.clockwise") {
+                Task { await reload() }
+            })
             .frame(maxWidth: .infinity, minHeight: 360)
             .padding(20)
     }

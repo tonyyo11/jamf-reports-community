@@ -354,6 +354,13 @@ final class BackupFreshnessTests: XCTestCase {
         try FileManager.default.moveItem(at: root, to: parked)
         addTeardownBlock { try? FileManager.default.removeItem(at: parked) }
         XCTAssertEqual(BackupLibrary().listing(profile: workspaceName).problem, .away)
+        try FileManager.default.moveItem(at: parked, to: root)
+        try FileManager.default.moveItem(
+            at: root.appendingPathComponent("unmounted"), to: workspace)
+        try backup("kept", daysAgo: 1)
+        let back = BackupLibrary().listing(profile: workspaceName)
+        XCTAssertNil(back.problem, "looked at again, it is there")
+        XCTAssertEqual(back.backups.count, 1)
     }
 
     // MARK: What is kept
