@@ -139,4 +139,16 @@ final class PickOnceTests: XCTestCase {
         XCTAssertEqual(picked[ReportEngine.protectInstallerKind]?.lastPathComponent,
                        older.lastPathComponent)
     }
+
+    func testTheDevicesListDatesMobileRowsFromTheMobileLoad() throws {
+        let body = try functionBody(
+            "Services/FleetDeviceStore.swift", "private nonisolated static func readJamfPro(")
+        XCTAssertFalse(body.contains("snapshotStamp("), body)
+
+        let read = try put(
+            #"[{"mobileDeviceId":"1","general":{"displayName":"iPad"}}]"#,
+            kind: MobileFleetService.legacyInventoryKind, stamp: "20260101T000000")
+        XCTAssertEqual(MobileFleetService.load(dataDir: dataDir).inventoryDate,
+                       CloudStorage.snapshotTimestamp(of: read))
+    }
 }

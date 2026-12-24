@@ -512,10 +512,7 @@ final class FleetDeviceStore {
         let mobile = MobileFleetService.load(dataDir: dataDir, recordingFeed: false)
         // Mobile devices are judged at the file their rows came from, or at a list that read
         // and held none.
-        if mobile.inventoryCollected, let date = snapshotStamp(
-            dataDir: dataDir, kinds: [mobile.inventoryKind ?? MobileFleetService.deviceKind]) {
-            facts.judgedAt[.jamfProMobile] = date
-        }
+        if let date = mobile.inventoryDate { facts.judgedAt[.jamfProMobile] = date }
         jamfProFacts(
             into: &facts, inventory: inventory, patchCollected: patch,
             mobile: mobile, sites: sites, protect: protect)

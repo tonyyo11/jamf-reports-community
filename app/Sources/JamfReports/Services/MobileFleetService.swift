@@ -268,6 +268,9 @@ struct MobileFleetService: Sendable {
         /// The kind folder the device rows came from (`deviceKind` or `legacyInventoryKind`);
         /// nil when none was read.
         var inventoryKind: String?
+        /// The date of the file those rows came from; nil with none, or when its folder is not
+        /// read (a link at the newest name).
+        var inventoryDate: Date?
         /// A mobile device file of either kind is on disk and neither it nor the list could be
         /// read, or a link sits at the newest stamp of the kind the rows came from (of either
         /// kind when none were read): the rows are missing or stand in from an older file
@@ -464,6 +467,7 @@ struct MobileFleetService: Sendable {
             lhs.sourceDates == rhs.sourceDates &&
             lhs.inventoryCollected == rhs.inventoryCollected &&
             lhs.inventoryUnreadable == rhs.inventoryUnreadable &&
+            lhs.inventoryDate == rhs.inventoryDate &&
             lhs.latestByFeed == rhs.latestByFeed &&
             lhs.updateErrors == rhs.updateErrors
         }
@@ -521,6 +525,12 @@ struct MobileFleetService: Sendable {
         }
         snapshot.inventoryUnreadable = planted
             || (!candidates.isEmpty && !snapshot.inventoryCollected)
+        let rowsKind = snapshot.inventoryKind ?? deviceKind
+        if snapshot.inventoryCollected, let file = source?.url ?? listURL,
+           !FileManager.isUnreadableSnapshotFolder(
+               dir.appendingPathComponent(rowsKind, isDirectory: true)) {
+            snapshot.inventoryDate = FileManager.snapshotDate(of: file)
+        }
         guard snapshot.isDetected else { return snapshot }
         snapshot.latestByFeed = SOFAFeedService.mobileLatestByMajor(
             SOFAFeedService.load(dataDir: dir, recording: recordingFeed).rows)
