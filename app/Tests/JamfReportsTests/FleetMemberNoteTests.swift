@@ -228,6 +228,14 @@ final class FleetMemberNoteTests: XCTestCase {
         try summary("2099-01-01", profile: "alpha", root: root)
         later = try csv(root)
         XCTAssertTrue(later.contains("dated in the future, so it is left out" + also), later)
+
+        // A summaries path that is a file is a folder that cannot be listed.
+        let summaries = root.appendingPathComponent("alpha/snapshots/summaries")
+        try FileManager.default.removeItem(at: summaries)
+        try Data().write(to: summaries)
+        later = try csv(root)
+        XCTAssertTrue(later.contains(
+            "alpha: its summaries folder could not be read, so it is left out" + also), later)
     }
 
     func testAStrayFileInTheSummariesFolderIsNotCalledFutureDated() throws {

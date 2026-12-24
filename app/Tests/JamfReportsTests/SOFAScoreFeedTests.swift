@@ -261,6 +261,7 @@ final class SOFAScoreFeedTests: XCTestCase {
             BoundedFile.resetSizeRefusals()
             XCTAssertNil(SOFAScoreFeed.load(dataDir: dataDir, recording: recording))
             XCTAssertEqual(BoundedFile.allSizeRefusals.map(\.kind), kinds)
+            XCTAssertEqual(sofaRefusals, [], "a size is not also a second refusal")
         }
     }
 

@@ -760,6 +760,12 @@ final class UnreadSnapshotItemTests: XCTestCase {
             // `deviceType` and `hardware` are list fields too, so they show no other reader.
             (#"[{"id":1,"deviceType":"iOS","name":"x"}]"#, [MobileFleetService.deviceKind]),
             (#"[{"id":1,"hardware":{"model":"iPad"}}]"#, [MobileFleetService.deviceKind]),
+            // Any one field no list row has is the inventory reader's.
+            (#"[{"id":1,"mobileDeviceId":"1"}]"#, []),
+            (#"[{"id":1,"general":{}}]"#, []),
+            (#"[{"id":1,"security":{}}]"#, []),
+            (#"[{"id":1,"userAndLocation":{}}]"#, []),
+            (#"[{"id":1,"applications":[]}]"#, []),
         ] {
             try save(MobileFleetService.deviceKind, text)
             let refused = try await AttentionLog.recording(profile: profile) {
