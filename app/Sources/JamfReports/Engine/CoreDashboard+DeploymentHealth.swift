@@ -5,7 +5,7 @@ extension CoreDashboard {
     /// organization's levels: a section per source, every source state in the card's words.
     func writeDeploymentHealth() throws {
         let levels = config.thresholds?.resolvedDeploymentLevels ?? .defaults
-        let (states, titles) = DeploymentHealth.loadWithTitles(
+        let (states, titles, _) = DeploymentHealth.loadWithTitles(
             dataDir: dataDir, now: now, maxAgeHours: ReportConfig.cacheAgeHours(config))
         try requireDeploymentData(states)
 

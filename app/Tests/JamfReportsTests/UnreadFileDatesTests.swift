@@ -68,6 +68,52 @@ final class UnreadFileDatesTests: XCTestCase {
         XCTAssertEqual(sources.first { $0.kind == kind }?.date, try date(read))
     }
 
+    /// Another Mac publishes a newer copy of each of `files`, after the report read them.
+    private func publishNewer(_ files: [URL]) throws {
+        for url in files {
+            let kind = url.deletingLastPathComponent().lastPathComponent
+            let newer = try file(kind, new, String(contentsOf: url, encoding: .utf8))
+            XCTAssertEqual(
+                FileManager.newestSnapshotURL(kind: kind, in: dir)?.lastPathComponent,
+                newer.lastPathComponent, "the newest on disk")
+        }
+    }
+
+    func testANewerDeploymentFileDoesNotDateTheRowsReadBeforeIt() throws {
+        let read = try DeploymentHealth.Source.allCases.map { try file($0.kind, old, "[]") }
+        let loaded = DeploymentHealth.loadWithTitles(dataDir: dir)
+        try publishNewer(read)
+        let sources = HtmlReport(config: ReportConfig().withDefaults(), dataDir: dir)
+            .deploymentSources(loaded.states, files: loaded.files)
+        XCTAssertEqual(sources.map(\.kind), DeploymentHealth.Source.allCases.map(\.kind))
+        XCTAssertEqual(sources.map(\.date), try read.map(date))
+    }
+
+    /// One workbook run reads a file once, for every tab that shows it.
+    func testANewerFileDoesNotDateATabWrittenFromTheOneReadBeforeIt() throws {
+        let read = try file(
+            "security", old, #"[{"section":"summary","data":{"total_devices":2}}]"#)
+        let dash = try dashboard()
+        try dash.writeSecurity()
+        try publishNewer([read])
+        try dash.writeExecutiveSummary()
+        let subtitle = try XCTUnwrap(
+            strings(dash, "Executive Summary").first { $0.contains("Generated:") })
+        XCTAssertTrue(subtitle.hasSuffix("Data as of: \(try day(read))"), subtitle)
+    }
+
+    /// Only a kind this run read is dated by its pick; any other by the newest file, as before.
+    func testAKindNoTabHasReadYetIsDatedByItsNewestFile() throws {
+        try file("security", old, #"[{"section":"summary","data":{"total_devices":2}}]"#)
+        let patch = try file("patch-status", new, "[]")
+        let dash = try dashboard()
+        XCTAssertEqual(dash.latestSnapshotDate(names: ["patch-status"]), try date(patch))
+        try dash.writeSecurity()
+        XCTAssertEqual(
+            dash.latestSnapshotDate(names: ["security", "patch-status"]), try date(patch))
+        XCTAssertNil(dash.latestSnapshotDate(names: ["overview"]))
+    }
+
     /// The Audit screen's loader drops a file it cannot read, so the screen asks the folder.
     func testAKindWithAFileNotReadStillHoldsASnapshot() throws {
         let folder = dir.appendingPathComponent("audit", isDirectory: true)

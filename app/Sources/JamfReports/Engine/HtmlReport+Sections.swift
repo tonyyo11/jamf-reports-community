@@ -692,7 +692,7 @@ extension HtmlReport {
     /// `html.section_limits.protect_alerts` (default 25, bounded [1, 200]). Reads jamf-cli's
     /// flattened alert rows from the `protect-alerts` kind directory `ReportEngine.protectCollect`
     /// writes.
-    func buildProtectAlerts(protectDataDir: URL?) -> HtmlBlock {
+    func buildProtectAlerts(protectDataDir: URL?, reading picked: URL? = nil) -> HtmlBlock {
         let f = HtmlSectionFormatters.self
         let cap = config.html?.sectionLimits?.resolvedProtectAlerts ?? 25
 
@@ -702,7 +702,8 @@ extension HtmlReport {
         if protectAlertsNeverCollected(dataDir: dir) {
             return .omitted("no protect-alerts snapshot collected")
         }
-        guard let alerts = loadProtectJSON(kind: "protect-alerts", dataDir: dir) else {
+        guard let alerts = loadProtectJSON(
+            kind: "protect-alerts", dataDir: dir, reading: picked) else {
             return .omitted("the newest protect-alerts file could not be read")
         }
         guard !alerts.isEmpty else { return .omitted("no Protect alerts in the snapshot") }
@@ -898,8 +899,11 @@ extension HtmlReport {
     /// The shared picker's pick, parameterized for test callers. Empty when there is no
     /// snapshot; nil when the newest file is there but cannot be read or parsed, and when its
     /// kind folder is a link, a plain file or cannot be listed (the picker records that).
-    func loadProtectJSON(kind: String, dataDir: URL) -> [[String: Any]]? {
-        guard let newest = CoreDashboard.newestSnapshot(names: [kind], dataDir: dataDir) else {
+    func loadProtectJSON(
+        kind: String, dataDir: URL, reading picked: URL? = nil
+    ) -> [[String: Any]]? {
+        guard let newest = picked
+                ?? CoreDashboard.newestSnapshot(names: [kind], dataDir: dataDir) else {
             return BoundedFile.refusalSentence(forAnyOf: [kind]) == nil ? [] : nil
         }
         guard let data = BoundedFile.readNewestSnapshotLogged(

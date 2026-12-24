@@ -250,22 +250,25 @@ extension DeploymentHealth {
         loadWithTitles(dataDir: dataDir, now: now, maxAgeHours: maxAgeHours).states
     }
 
-    /// The sources and the patch-title facts from one read of the title snapshot.
+    /// The sources and the patch-title facts from one read of the title snapshot. `files` has the
+    /// file picked for each source: its date is the rows' own, where a second pick could name one
+    /// another Mac has published since.
     static func loadWithTitles(
         dataDir: URL, now: Date = Date(), maxAgeHours: Int? = nil
-    ) -> (states: [Source: SourceState], titles: PatchTitleFacts?) {
+    ) -> (states: [Source: SourceState], titles: PatchTitleFacts?, files: [Source: URL]) {
         let store = StateFileStore(directory: dataDir.appendingPathComponent("state"))
         let titles = patchTitles(dataDir: dataDir, store: store, now: now)
+        var files: [Source: URL] = [:]
         let states = Dictionary(uniqueKeysWithValues: Source.allCases.map { source in
             (source, state(of: source, dataDir: dataDir, store: store, titles: titles, now: now,
-                           maxAgeHours: maxAgeHours))
+                           maxAgeHours: maxAgeHours, picked: &files[source]))
         })
-        return (states, patchTitleFacts(titles, now: now, maxAgeHours: maxAgeHours))
+        return (states, patchTitleFacts(titles, now: now, maxAgeHours: maxAgeHours), files)
     }
 
     private static func state(
         of source: Source, dataDir: URL, store: StateFileStore, titles: PatchTitlesState,
-        now: Date, maxAgeHours: Int?
+        now: Date, maxAgeHours: Int?, picked: inout URL?
     ) -> SourceState {
         let failed = store.failures(report: source.kind) != nil
         let cause = failed ? store.cause(for: source.kind) : nil
@@ -280,6 +283,7 @@ extension DeploymentHealth {
             AttentionLog.noteNone([source.kind], in: dataDir)
             return failed ? .failed(cause?.label ?? L("unknown cause")) : .notCollected
         }
+        picked = url
         guard let data = BoundedFile.readNewestSnapshotLogged(
             url, kind: [source.kind], inside: dataDir)
         else { return .unreadable }
