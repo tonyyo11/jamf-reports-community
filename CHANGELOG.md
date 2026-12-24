@@ -1139,6 +1139,7 @@ versions in this repository map to git tags.
 - A damaged mobile device list is reported as not read, instead of showing no devices or devices with no name or serial number.
 - Security Posture no longer says no Mac is behind a fix for an actively exploited vulnerability when the SOFA feed is empty or judged no Mac, and says how many Macs it could not judge when it judged only some, counting the Macs Jamf reports no macOS version for. Where some were not judged, the Macs behind a fix are counted out of the Macs judged.
 - Security Posture says when the cached SOFA feed could not be read, instead of that none is cached.
+- On Re-authenticate, a second save that fails no longer shows the earlier attempt's connection check beside the new error.
 
 ## [2.12.0] - 2026-11-23
 
