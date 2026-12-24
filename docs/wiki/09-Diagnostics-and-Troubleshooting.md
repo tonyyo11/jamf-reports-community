@@ -323,6 +323,15 @@ Pro or defined there with no values collected, and Config Doctor reports the sam
 a different `data_dir`, or the profile was switched without a refresh. Confirm the
 sidebar profile chip, check `jamf_cli.data_dir` in `config.yaml`, and regenerate.
 
+**"jamf_cli.data_dir is not used on this Mac".** The folder that setting names breaks a path
+rule, or `config.yaml` could not be read. Health Audit, Offline Outreach, OS Updates and Patch
+Compliance say their data was not read, and Config Doctor's `jamf_cli.data_dir` row gives the
+reason. A usable folder is a path inside the workspace, or an absolute path with
+`output.allow_absolute_paths: true`; folders reserved by macOS or holding credentials are always
+refused. The app has no field for this setting yet, so whoever set it in `config.yaml`, or in a
+shared workspace's file, corrects it there. On a shared workspace where the absolute-path setting
+has not been confirmed on this Mac, **Confirm** on Config Doctor settles it.
+
 **"this login sees N of M managed computers".** The jamf-cli login belongs to a Jamf Pro user
 account limited to some sites, so lists and reports cover only those sites. Use an API client
 (a Platform API or OAuth2 profile) or an account with access to every site. Config Doctor

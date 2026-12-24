@@ -175,7 +175,7 @@ there. 2.12 exited 0. Choose before you upgrade a Mac that backs up on a schedul
 | `false` | Not backed up there | 0 |
 | `true`, confirmed on that Mac | Backed up there | 0 when the backup works |
 | `true`, not confirmed | Not backed up | 7 |
-| Not set; a backup schedule for that workspace, or for several workspaces, has succeeded on that Mac, and `backups/` still holds a scheduled or command-line backup it made, Jamf Pro part included | Backed up for three runs in all, then not | 0, then 7 |
+| Not set; a backup schedule that covers that workspace (one scoped by a group filter counts) has succeeded on that Mac, and `backups/` still holds a scheduled or command-line backup it made, Jamf Pro part included | Backed up for three runs in all, then not | 0, then 7 |
 | Not set, any other Mac | Not backed up | 7 |
 
 Each workspace has three such runs on each Mac. A run uses one when jamf-cli wrote a file to that
