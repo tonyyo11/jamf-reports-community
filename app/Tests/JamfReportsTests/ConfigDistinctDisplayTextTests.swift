@@ -42,6 +42,16 @@ final class ConfigDistinctDisplayTextTests: XCTestCase {
         XCTAssertEqual(labels["Agent (2)"], "Agent (2) (2)")
     }
 
+    /// One counter per shown text: a long list of names that read alike is numbered in
+    /// one pass, not tried again from " (2)" for each.
+    func testEachLabelIsTriedOnce() {
+        let names = (1...200).map { stem + String($0) }
+        var tries = 0
+        let labels = ConfigSchema.distinctDisplayTexts(names) { tries += 1 }
+        XCTAssertEqual(Set(labels.values).count, 200)
+        XCTAssertLessThanOrEqual(tries, 400)
+    }
+
     func testADevicesRiskLabelNumbersItsAgentAsTheScreensDo() {
         let factor = DeviceRisk.Factor.securityAgentDisconnected
         let shown = ConfigSchema.displayText(beta) + " (2)"

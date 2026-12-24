@@ -107,17 +107,26 @@ enum ConfigSchema {
     /// `displayText` for each name of a list a person picks from, keyed by the raw name, with
     /// names that read the same once cut or stripped told apart by " (2)", " (3)" in list order.
     /// A picker tags the raw name, so two labels that look alike would write different names.
-    static func distinctDisplayTexts(_ names: [String]) -> [String: String] {
+    /// `onTry` is called for each label tried, which the tests count.
+    static func distinctDisplayTexts(
+        _ names: [String], onTry: () -> Void = {}
+    ) -> [String: String] {
         var labels: [String: String] = [:]
         var used = Set<String>()
+        // The last number given to each shown text: every lower one is taken, so a long list
+        // of names that read alike is walked once.
+        var places: [String: Int] = [:]
         for name in names where labels[name] == nil {
             let shown = displayText(name)
-            var label = shown
-            var place = 1
+            var place = places[shown].map { $0 + 1 } ?? 1
+            var label = place == 1 ? shown : "\(shown) (\(place))"
+            onTry()
             while !used.insert(label).inserted {
+                onTry()
                 place += 1
                 label = "\(shown) (\(place))"
             }
+            places[shown] = place
             labels[name] = label
         }
         return labels
