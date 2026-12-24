@@ -264,6 +264,26 @@ make_app "$new"
 run
 check "an app at the new name: the held one stays" held_app
 check "an app at the new name: nothing at the old name" absent "$old"
+check "a held app that stays is logged" logged "holding folder is left"
+
+held_by_a_restart
+make_app "$old"
+run
+check "an app at the old name too: the held one stays" held_app
+check "an app at the old name too: it is logged" logged "holding folder is left"
+
+renamed_then_restarted_early
+ln -s "$root/nowhere" "$old"
+ln -s "$old/Contents/MacOS/JamfReports" "$link"
+run
+check "a dangling link at the old name: no links are redone" \
+  is_link_to "$link" "$old/Contents/MacOS/JamfReports"
+
+held_by_a_restart
+ln -s "$root/nowhere" "$new"
+run
+check "a dangling link at the new name: the held one stays" held_app
+check "a dangling link at the new name: nothing at the old name" absent "$old"
 
 # A restart after the rename and before the links: the app is at the new name and the run's
 # holding folder is still there, empty.
@@ -286,6 +306,11 @@ run
 check "an app that is not ours gets no link" absent "$old"
 check "an app that is not ours: the command link stays" \
   is_link_to "$link" "$old/Contents/MacOS/JamfReports"
+
+renamed_then_restarted
+: > "$root/holding/junco.left/.left"
+run
+check "a holding folder with anything in it is not an empty one" absent "$old"
 
 # No holding folder left behind: the app removed the old name itself, and it stays removed.
 fresh_root

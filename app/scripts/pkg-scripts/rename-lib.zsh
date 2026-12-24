@@ -62,7 +62,9 @@ jr_finish_earlier() {
   local -a left
   if [[ -e $old || -L $old ]]; then
     # An empty one left by a cut-short run would later read as links still owed.
-    for stage in "$holding"/junco.*(N/); do /bin/rmdir "$stage" 2>/dev/null; done
+    for stage in "$holding"/junco.*(N/); do
+      /bin/rmdir "$stage" 2>/dev/null || jr_log "an earlier run's holding folder is left: ${stage}"
+    done
     return 0
   fi
   for stage in "$holding"/junco.*(N/); do
@@ -75,6 +77,7 @@ jr_finish_earlier() {
       jr_repoint "$link" "$old" "$new"
       jr_leave_link "$old" "$new"
     else
+      jr_log "an earlier run's holding folder is left: ${stage}"
       continue
     fi
     /bin/rmdir "$stage" 2>/dev/null
