@@ -98,6 +98,20 @@ final class RunTickTests: XCTestCase {
         XCTAssertEqual(log.values.count, 2, "and asked for nothing")
     }
 
+    /// A run hands back the card that says how it went: the background item is what posts it.
+    func testARunsCardIsPostedByTheWake() async throws {
+        let posted = Counter()
+        let env = try environment(perform: { _ in
+            var outcome = ScheduleRunOutcome(exitCode: 0, incomplete: false)
+            outcome.retryCard = { _ in posted.add("card") }
+            return outcome
+        })
+
+        _ = await runTick(arguments: ["--tick"], environment: env)
+
+        XCTAssertEqual(posted.values, ["card"])
+    }
+
     /// The background item's own wake looks for backups that stopped arriving; a Run now does not.
     func testAWakeSendsTheMissingBackupCardAndARunNowDoesNot() async throws {
         try await assertOnlyAWakeSendsTheCard(scheduledForAll: false)
