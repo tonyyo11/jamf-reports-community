@@ -78140,13 +78140,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jeden Werktag um %@"
+            "value" : "Montag bis Freitag um %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada día laborable a las %@"
+            "value" : "De lunes a viernes a las %@"
           }
         },
         "fr" : {
@@ -78158,7 +78158,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ogni giorno feriale alle %@"
+            "value" : "Dal lunedì al venerdì alle %@"
           }
         },
         "ja" : {
@@ -185773,13 +185773,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Werktage"
+            "value" : "Montag–Freitag"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Días laborables"
+            "value" : "Lunes a viernes"
           }
         },
         "fr" : {
@@ -185791,7 +185791,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Giorni feriali"
+            "value" : "Lunedì–venerdì"
           }
         },
         "ja" : {
