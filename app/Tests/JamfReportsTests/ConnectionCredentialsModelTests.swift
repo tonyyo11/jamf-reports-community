@@ -228,14 +228,17 @@ final class ConnectionCredentialsModelTests: XCTestCase {
         XCTAssertEqual(members(h).map(\.profile), ["acme-prod"])
     }
 
-    /// An unreached server must not send the admin to a secret that is fine.
-    func testAnUnreachedServerIsNotBlamedOnTheCredentials() async throws {
+    /// The ID check's verdict when the token request got no answer.
+    private static var unreached: ConnectionCheck.Verdict {
         let body = #"{"message":"getting auth token: token exchange request failed: Post "#
             + #"\"https://us.api.jamfcloud.com/auth/token\": dial tcp: lookup "#
             + #"us.api.jamfcloud.com: no such host"}"#
-        let unreached = ConnectionCheck.verdict(
-            version: (exitCode: 3, stdout: Data(body.utf8)), probe: nil)
-        let h = try harness(mode: .addEnvironments, verdicts: ["acme-slow": unreached])
+        return ConnectionCheck.verdict(version: (exitCode: 3, stdout: Data(body.utf8)), probe: nil)
+    }
+
+    /// An unreached server must not send the admin to a secret that is fine.
+    func testAnUnreachedServerIsNotBlamedOnTheCredentials() async throws {
+        let h = try harness(mode: .addEnvironments, verdicts: ["acme-slow": Self.unreached])
         fill(h.model, ids: "env-slow Slow")
         await h.model.run()
 
@@ -243,6 +246,34 @@ final class ConnectionCredentialsModelTests: XCTestCase {
         XCTAssertTrue(message.contains(FailureCause.unreachableLabel), message)
         XCTAssertFalse(message.contains("client ID, secret"), message)
         XCTAssertTrue(message.contains("remove-profile"), message)
+    }
+
+    /// Update credentials checks the same way.
+    func testUpdatingAMemberWhoseServerIsNotReachedSaysSo() async throws {
+        let h = try harness(
+            mode: .updateAll,
+            members: [.init(profile: "acme-prod", scopeID: "env-prod", label: "Prod")],
+            verdicts: ["acme-prod": Self.unreached])
+        fill(h.model)
+        await h.model.run()
+
+        XCTAssertEqual(h.model.rows.first?.message, FailureCause.unreachableLabel)
+    }
+
+    /// A locked keychain or no answer in time says nothing about the secret either.
+    func testALockedKeychainOrNoAnswerIsNotBlamedOnTheCredentials() async throws {
+        let body = #"{"error":"general","message":"User interaction is not allowed"}"#
+        let locked = ConnectionCheck.verdict(
+            version: (exitCode: 1, stdout: Data(body.utf8)), probe: nil)
+        let slow = ConnectionCheck.Verdict.undecided(exitCode: CLIBridge.exitCodeTimedOut)
+        for verdict in [locked, slow] {
+            let h = try harness(mode: .addEnvironments, verdicts: ["acme-slow": verdict])
+            fill(h.model, ids: "env-slow Slow")
+            await h.model.run()
+
+            let message = try XCTUnwrap(h.model.rows.first).message
+            XCTAssertFalse(message.contains("client ID, secret"), message)
+        }
     }
 
     func testAFailedRegistrationRunsNoCheck() async throws {

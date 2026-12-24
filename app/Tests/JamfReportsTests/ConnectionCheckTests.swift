@@ -200,6 +200,14 @@ final class ConnectionCheckTests: XCTestCase {
         XCTAssertFalse(verdict.message.contains("exit 3"), verdict.message)
     }
 
+    /// The second call can be the one that gets no answer.
+    func testAnUnreachedProbeIsSaidToo() {
+        let verdict = ConnectionCheck.verdict(
+            version: bare404,
+            probe: failure(3, "token exchange request failed: dial tcp: lookup x: no such host"))
+        XCTAssertTrue(verdict.message.contains(FailureCause.unreachableLabel), verdict.message)
+    }
+
     func testOnlyABare404RunsStepTwo() {
         XCTAssertTrue(ConnectionCheck.needsProbe(bare404))
         XCTAssertFalse(ConnectionCheck.needsProbe(unknownEnvironment))

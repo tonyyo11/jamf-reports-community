@@ -55,6 +55,12 @@ struct UntranslatedTernaryScanTests {
         }
     }
 
+    /// `Text` is an opener of its own; the loop above would not miss it if it were dropped.
+    @Test func theScanFlagsALiteralArmInText() {
+        let bad = "Text(path.isEmpty ? \"(value)\" : path)"
+        #expect(Self.offenders(in: bad, file: "Bad.swift").count == 1)
+    }
+
     @Test func theScanPassesKnownGoodTernaries() {
         let good = [
             ".help(shown ? L(\"Hide the panel\") : name)",
