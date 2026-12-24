@@ -171,6 +171,18 @@ final class FleetMemberNoteTests: XCTestCase {
         XCTAssertTrue(lines.allSatisfy { $0.hasPrefix("[ok] consolidated fleet ") }, "\(lines)")
     }
 
+    /// A summary that arrived after the figures were loaded was not tried, so nothing says
+    /// it could not be read.
+    func testASummaryThatArrivedAfterTheLoadIsNotCalledUnreadable() throws {
+        let root = try makeRoot()
+        try summary("2026-12-20", profile: "alpha", root: root)
+        let loaded = TrendStore.readSummaries(profile: "alpha")
+        XCTAssertEqual(loaded.map(\.date), ["2026-12-20"])
+        try summary("2026-12-21", profile: "alpha", root: root)
+        XCTAssertEqual(
+            FleetReportEmitter.memberNotes([("alpha", loaded)], protectOnly: []), [])
+    }
+
     func testAHistoryFolderThatIsNotUsedIsSaid() throws {
         let root = try makeRoot()
         try summary("2026-12-21", profile: "alpha", root: root)

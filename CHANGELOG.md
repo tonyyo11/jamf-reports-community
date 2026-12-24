@@ -1113,6 +1113,9 @@ versions in this repository map to git tags.
 - In a period report, a value missing from one end of the period now shows 0 when that end was counted in full, even where the other end was cut short.
 - The HTML report names a daily summary dated on a day that does not exist, and a SOFA feed folder that is a plain file is reported as not read.
 - The fleet report says when a workspace's configured history folder is not used, and when a workspace is left out because its summaries are dated in the future.
+- The fleet report no longer calls a workspace's newest daily summary unreadable when that summary arrived while the report was being made.
+- A SOFA feed that cannot answer a currency factor, including one whose releases are all dated in the future, is now said in the run log.
+- The line a failed consolidated report leaves in the fleet reports log now hides the report group's name too.
 
 ## [2.12.0] - 2026-11-23
 

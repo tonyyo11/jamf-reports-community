@@ -125,6 +125,10 @@ enum FleetReportEmitter {
                 return "\(name): no daily summary could be read, so it is left out"
             }
             guard newest.lastPathComponent != "summary_\(day).json" else { return elsewhere }
+            // One that arrived after the summaries were loaded was never tried: read it now.
+            let late = try? SummaryJSONParser.parse(
+                newest, inside: WorkspacePaths.readRoot(for: dir))
+            if let late, SummaryJSONParser.isDay(late.date, of: newest) { return elsewhere }
             return "\(name): the newest daily summary could not be read, "
                 + "so its figures are from \(day)"
         }

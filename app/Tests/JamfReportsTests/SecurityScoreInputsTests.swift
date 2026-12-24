@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import os
 @testable import JamfReports
 
 /// Epic #207 H1: the stored Security Score counts every factor the run has data for, through
@@ -304,6 +305,23 @@ final class SecurityScoreInputsTests: XCTestCase {
         XCTAssertEqual(workbook.securityScoreParts.map(\.factor.id), screen.available.map(\.id))
         XCTAssertEqual(summary.crowdstrikePct, 70.0)
         XCTAssertEqual(summary.mscpScorePct, 60.0, "the real pass share, never the proxy")
+    }
+
+    /// A collect's run log says so, not only the system log.
+    func testACollectLogSaysTheSOFAFeedCannotAnswer() throws {
+        try writeWorkspace()
+        let folder = dataDir.appendingPathComponent("sofa", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("{".utf8).write(to: folder.appendingPathComponent("macos_data_feed.json"))
+        let recorded = OSAllocatedUnfairLock(initialState: [String]())
+        ReportEngine(config: try load(), dataDir: dataDir).emitSummaryJSON(
+            summariesDir: root.appendingPathComponent("summaries", isDirectory: true),
+            day: now, onLine: { line in recorded.withLock { $0.append(line.text) } })
+        BoundedFile.resetSizeRefusals()
+        let lines = recorded.withLock { $0 }
+        XCTAssertEqual(
+            lines.filter { $0 == "[warn] The SOFA feed cannot answer a currency factor" }.count,
+            1, "\(lines)")
     }
 
     func testEverySurfaceScoresAllTwelveFactorsTheSame() throws {

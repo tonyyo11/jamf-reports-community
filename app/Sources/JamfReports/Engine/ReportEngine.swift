@@ -1327,7 +1327,8 @@ struct ReportEngine: Sendable {
         var scoreSources = Self.scoreSources(
             dataDir: dataDir, computers: scoreComputers,
             patchRows: patchRows, complianceRows: securityScoped ? complianceRows : allComplianceRows,
-            eaRows: eaRows, computerDates: computerDates)
+            eaRows: eaRows, computerDates: computerDates,
+            onLine: turnedOff.contains(Self.sofaKind) ? nil : onLine)
         if turnedOff.contains(Self.sofaKind) { scoreSources.sofa = nil }
         // The agent factor stays over the whole fleet (its numerator counts every Mac that reports).
         let scoreMeasures = SecurityScoreInputs.measures(
@@ -1603,13 +1604,14 @@ struct ReportEngine: Sendable {
     private static func scoreSources(
         dataDir: URL, computers: Data?,
         patchRows: [PatchStatusRow]?, complianceRows: [DeviceComplianceRow]?,
-        eaRows: [EAResultRow]?, computerDates: ComputerDateIndex?
+        eaRows: [EAResultRow]?, computerDates: ComputerDateIndex?,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> SecurityScoreInputs.Sources {
         var sources = SecurityScoreInputs.Sources(
             patchRows: patchRows, complianceRows: complianceRows, computerDates: computerDates,
             eaRows: eaRows)
         sources.computers = computers.flatMap(ComputerScoreFacts.decodeSnapshot)
-        sources.sofa = SOFAScoreFeed.load(dataDir: dataDir)
+        sources.sofa = SOFAScoreFeed.load(dataDir: dataDir, onLine: onLine)
         return sources
     }
 

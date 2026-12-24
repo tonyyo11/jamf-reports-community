@@ -180,7 +180,10 @@ final class SOFAScoreFeedTests: XCTestCase {
         let xprotect = #""XProtectPlistConfigData": {"com.apple.XProtect": "5363"}"#
         let noXProtect = "{\"OSVersions\": [{\"SecurityReleases\": [\(release)]}]}"
         let latestOnly = "{\"OSVersions\": [{\"Latest\": \(release)}], \(xprotect)}"
-        for text in ["{", "[]", #"{"OSVersions": []}"#, noXProtect, latestOnly] {
+        // Releases dated ahead of now require nothing, so currency cannot be measured.
+        let ahead = #"{"ProductVersion": "26.9", "ReleaseDate": "2099-01-01T00:00:00Z"}"#
+        let futureOnly = "{\"OSVersions\": [{\"SecurityReleases\": [\(ahead)]}], \(xprotect)}"
+        for text in ["{", "[]", #"{"OSVersions": []}"#, noXProtect, latestOnly, futureOnly] {
             BoundedFile.resetSizeRefusals()
             _ = SOFAScoreFeed.load(dataDir: try cachedFeed(text))
             XCTAssertEqual(sofaRefusals, ["sofa"], text)

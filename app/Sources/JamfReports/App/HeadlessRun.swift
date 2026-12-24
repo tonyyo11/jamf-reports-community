@@ -25,8 +25,10 @@ import SwiftUI
 /// `ScheduledRunRecorder`, but per-profile recorders are finished by the time
 /// this runs in the all-profiles path, so the log file is the durable record.
 @Sendable
-private func emitConsolidatedReports(record: @Sendable (String) -> Void = { _ in }) {
-    let policy = TickEnvironment.storedPolicy()
+func emitConsolidatedReports(
+    policy: AutomationPolicy = TickEnvironment.storedPolicy(),
+    record: @Sendable (String) -> Void = { _ in }
+) {
     guard !policy.reportGroups.isEmpty else { return }
     let lookback: Int = {
         switch policy.reportsCadence {
@@ -94,8 +96,12 @@ func emitFleetFiles(
 /// `line` as fleet-reports.log may hold it: the log sits on the workspaces root other Macs read,
 /// so it names nothing it cannot hide, and is `withheld` when a list of names could not be read.
 private func sharedFleetLine(_ line: String, group: ReportGroup, withheld: String) -> String {
+    // A failed write names the report file, which is named after the group.
+    let line = line.replacingOccurrences(
+        of: "fleet-\(ExportNaming.sanitize(group.name))-", with: "fleet-REDACTED_GROUP-")
     let (shared, listed) = LogRedactor.noticingGaps {
-        LogRedactor.redactedForSharing(line, profiles: group.workspaces)
+        LogRedactor.redactedForSharing(
+            line, profiles: group.workspaces, otherNames: [group.name])
     }
     return listed ? shared : "\(withheld) \(AttentionItem.withheldText)"
 }
