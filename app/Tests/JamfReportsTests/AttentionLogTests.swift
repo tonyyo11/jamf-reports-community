@@ -80,11 +80,6 @@ final class AttentionLogTests: XCTestCase {
             + #""last_seen":"2026-10-20T09:00:00Z"}"#
         let negative = #"{"code":"schoolZeroDevices","message":"x","count":-5,"profile":"attn","#
             + #""first_seen":"2026-10-20T08:00:00Z","last_seen":"2026-10-20T09:00:00Z"}"#
-        try Data(#"{"label":"peer","attention_at":1e15,"attention":[\#(planted),\#(negative)]}"#
-            .utf8).write(to: try automation().appendingPathComponent("peer_status.json"))
-        XCTAssertTrue(AttentionLog.openItems(profile: profile).isEmpty,
-                      "a record stamped far ahead is not read")
-
         try Data((#"{"label":"peer","attention_at":1790000000,"#
             + #""attention":[\#(planted),\#(negative)]}"#).utf8).write(to: try automation().appendingPathComponent("peer_status.json"))
         XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.count),
@@ -196,42 +191,148 @@ final class AttentionLogTests: XCTestCase {
                        "nor is the clear")
     }
 
-    /// A stamp no clock could have made must not outlast every later run; two Macs a few minutes
-    /// apart, or one with a wrong time zone, still read each other.
-    func testAStampMoreThanADayAheadIsNotTheNewest() throws {
-        let peer = #"{"code":"schoolZeroDevices","message":"0","count":1,"profile":"attn","#
-            + #""first_seen":"2026-10-20T08:00:00Z","last_seen":"2026-10-20T08:00:00Z"}"#
-        for (ahead, read) in [(300.0, true), (82_800, true), (90_000, false), (3e10, false)] {
-            let stamp = Date().timeIntervalSince1970 + ahead
-            try Data(
-                #"{"label":"peer","attention_at":\#(stamp),"attention":[\#(peer)]}"#.utf8)
-                .write(to: try automation().appendingPathComponent("peer_status.json"))
+    /// A peer's status file, with keys of its own beside the attention ones.
+    private func writePeer(ahead: Double, _ items: [String]) throws {
+        try Data((#"{"label":"peer","exit_code":3,"attention_at":"#
+            + "\(Date().timeIntervalSince1970 + ahead)"
+            + #","attention":["# + items.joined(separator: ",") + "]}").utf8)
+            .write(to: try automation().appendingPathComponent("peer_status.json"))
+    }
+
+    private func planted(
+        _ code: AttentionCode, _ message: String = "x", profile: String? = nil
+    ) -> String {
+        #"{"code":"\#(code.rawValue)","message":"\#(message)","count":1,"#
+            + #""profile":"\#(profile ?? self.profile)","#
+            + #""first_seen":"2026-10-20T08:00:00Z","last_seen":"2099-10-20T08:00:00Z"}"#
+    }
+
+    private func status(_ name: String) throws -> [String: Any] {
+        let url = try automation().appendingPathComponent("\(name)_status.json")
+        return try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    }
+
+    /// As `days` later: every stamp in the folder is that much older.
+    private func letPass(days: Double) throws {
+        let folder = try automation()
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+            let url = folder.appendingPathComponent(name)
+            var json = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+            guard let at = json["attention_at"] as? Double else { continue }
+            json["attention_at"] = at - days * 86_400
+            try JSONSerialization.data(withJSONObject: json).write(to: url)
+        }
+    }
+
+    /// A set from a Mac whose clock is ahead is shown, and the next commit takes it over with the
+    /// real time, whatever its stamp: by minutes, by days, or one no clock could have made.
+    func testASetStampedAheadIsShownAndTakenOverByTheNextCommit() throws {
+        let day: Double = 86_400
+        for ahead in [300, 0.9 * day, 1.1 * day, 3 * day, 3e10, 1e15] {
+            let what = "\(ahead) s ahead"
+            try writePeer(ahead: ahead, [planted(.schoolZeroDevices)])
             XCTAssertEqual(
-                AttentionLog.openItems(profile: profile).map(\.code),
-                read ? [.schoolZeroDevices] : [], "\(ahead) s ahead")
+                AttentionLog.openItems(profile: profile).map(\.code), [.schoolZeroDevices], what)
             try run(into: "a", now: Date()) { AttentionLog.raise(.webhookRejected, "HTTP 404") }
-            XCTAssertTrue(
-                AttentionLog.openItems(profile: profile).contains { $0.code == .webhookRejected },
-                "this Mac's own item, with a stamp \(ahead) s ahead beside it")
+            XCTAssertEqual(
+                Set(AttentionLog.openItems(profile: profile).map(\.code)),
+                [.schoolZeroDevices, .webhookRejected], what)
+            let at = try XCTUnwrap(try status("a")["attention_at"] as? Double)
+            XCTAssertLessThan(at, Date().timeIntervalSince1970 + day, what)
+            // Either file alone holds the merged set, whichever a sync brings first.
+            let peer = try status("peer")
+            XCTAssertEqual((peer["attention"] as? [Any])?.count, ahead > day ? 2 : 1, what)
+            XCTAssertLessThan(
+                try XCTUnwrap(peer["attention_at"] as? Double),
+                Date().timeIntervalSince1970 + day, what)
+            XCTAssertEqual(peer["exit_code"] as? Int, 3, "the run's own record stays: \(what)")
+            try run(into: "a", now: Date()) { AttentionLog.clear(.webhookRejected) }
+            XCTAssertEqual(
+                AttentionLog.openItems(profile: profile).map(\.code), [.schoolZeroDevices], what)
             try FileManager.default.removeItem(
                 at: try automation().appendingPathComponent("a_status.json"))
         }
     }
 
-    /// A commit writes one item for each code, so a file with more is read as one with one of each,
-    /// and one with items of many workspaces only as far as a workspace can have.
-    func testAStatusFileCountsOnceForEachCode() throws {
-        func planted(_ profile: String, _ n: Int) -> String {
-            #"{"code":"webhookRejected","message":"m\#(n)","count":1,"profile":"\#(profile)","#
-                + #""first_seen":"2026-10-20T08:00:0\#(n % 10)Z","last_seen":"2030-10-20T08:00:00Z"}"#
+    /// Nor does it come back when its day comes: what was raised since would be gone and what was
+    /// cleared would be open again.
+    func testASetStampedAheadDoesNotReplaceNewerItemsWhenItsDayComes() throws {
+        try writePeer(ahead: 3 * 86_400, [planted(.schoolZeroDevices)])
+        try run(into: "a", now: Date()) {
+            AttentionLog.raise(.webhookRejected, "HTTP 404")
+            AttentionLog.clear(.schoolZeroDevices)
         }
-        let many = (0..<4).map { planted(profile, $0) } + (0..<300).map { planted("other-\($0)", $0) }
-        try Data((#"{"label":"p","attention_at":1790000000,"attention":["#
-            + many.joined(separator: ",") + "]}").utf8)
-            .write(to: try automation().appendingPathComponent("peer_status.json"))
-        XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.message), ["m0"])
+        XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.code), [.webhookRejected])
+        try letPass(days: 2.5)
+        XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.code), [.webhookRejected])
+    }
+
+    /// To a Mac whose clock is days slow every other one is ahead. Its commit loses nothing, and
+    /// theirs after it go on from there. Nor does one of several files ahead come back.
+    func testAMacWithASlowClockAndSeveralFilesAheadLoseNothing() throws {
+        try writePeer(ahead: -60, [planted(.schoolZeroDevices)])
+        try FileManager.default.copyItem(
+            at: try automation().appendingPathComponent("peer_status.json"),
+            to: try automation().appendingPathComponent("second_status.json"))
+        try run(into: "slow", now: Date(timeIntervalSinceNow: -5 * 86_400)) {
+            AttentionLog.raise(.webhookRejected, "HTTP 404")
+        }
         XCTAssertEqual(
-            AttentionLog.openItems(inFolder: try automation()).count, AttentionLog.maxItems)
+            Set(AttentionLog.openItems(profile: profile).map(\.code)),
+            [.schoolZeroDevices, .webhookRejected])
+        try run(into: "right", now: Date()) { AttentionLog.clear(.schoolZeroDevices) }
+        XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.code), [.webhookRejected])
+        try letPass(days: 6)
+        XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.code), [.webhookRejected])
+    }
+
+    /// A sighting still to come is one of the commit that took it over, and what is raised after
+    /// that stands before it; a carried message is held to its length.
+    func testACommitStoresACarriedItemAsSeenThenAndCut() throws {
+        let long = String(repeating: "x", count: 5_000)
+        try writePeer(ahead: -60, [planted(.schoolZeroDevices, long)])
+        let then = Date(timeIntervalSinceNow: -3600)
+        try run(into: "a", now: then) { AttentionLog.raise(.webhookRejected, "HTTP 404") }
+        let items = try XCTUnwrap(try status("a")["attention"] as? [[String: Any]])
+        let carried = try XCTUnwrap(items.first { $0["code"] as? String == "schoolZeroDevices" })
+        XCTAssertEqual((carried["message"] as? String)?.count, AttentionItem.maxMessageLength)
+        XCTAssertEqual(carried["last_seen"] as? String, ISO8601Time.string(then))
+    }
+
+    /// The app's own fixed messages read back as they are in a workspace named after a word in one.
+    func testAFixedMessageIsNotCleanedInAWorkspaceNamedAfterAWordInIt() throws {
+        let text = "Jamf School returned 0 devices"
+        let folder = root.appendingPathComponent(
+            "Jamf-Reports/School/automation", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        XCTAssertNotEqual(LogRedactor.redactedForSharing(text, profile: "School"), text)
+        let log = AttentionLog(profile: "School", usesAppRecord: true)
+        AttentionLog.$current.withValue(log) { AttentionLog.raise(.schoolZeroDevices, fixed: text) }
+        log.commit()
+        XCTAssertEqual(AttentionLog.openItems(profile: "School").map(\.message), [text])
+    }
+
+    /// A commit writes one item for each code. A file with more, or full of other workspaces'
+    /// items, hides none of this one's and does not grow with every commit.
+    func testAStatusFileCountsOnceForEachCodeAndKeepsThisWorkspacesItems() throws {
+        let others = (0..<300).map { planted(.webhookRejected, profile: "other-\($0)") }
+        let own = (0..<4).map { planted(.webhookRejected, "m\($0)") }
+            + [planted(.schoolZeroDevices, "0")]
+        try writePeer(ahead: -60, others + own)
+        let open = AttentionLog.openItems(profile: profile)
+        XCTAssertEqual(open.map(\.message), ["m0", "0"])
+        XCTAssertTrue(open.allSatisfy { $0.lastSeen <= Date() }, "not one still to come")
+        XCTAssertEqual(
+            AttentionLog.openItems(profile: profile, code: .schoolZeroDevices).map(\.message),
+            ["0"])
+
+        try run(into: "a", now: Date()) { AttentionLog.raise(.runLogNotWritten, "log") }
+        XCTAssertEqual(
+            Set(AttentionLog.openItems(profile: profile).map(\.message)), ["m0", "0", "log"])
+        XCTAssertEqual(
+            (try status("a")["attention"] as? [Any])?.count, AttentionLog.maxOtherItems + 3)
     }
 
     /// A status file is the workspace's, which another Mac may write: what it says is cleaned and

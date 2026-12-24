@@ -2225,7 +2225,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     }
 
     /// The Needs attention text for the same state, in the catalog (`LShown` on display).
-    private static var pinUnreadableItem: String {
+    static var pinUnreadableItem: String {
         LK("""
             This Mac cannot read its record of the shared settings it accepted, so the product \
             follows the shared file. Confirm in Config Doctor.

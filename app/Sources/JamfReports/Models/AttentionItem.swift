@@ -90,6 +90,17 @@ struct AttentionItem: Codable, Sendable, Equatable {
         LK("Not shown: something that lists names to hide could not be read.")
     }
 
+    /// What the app stores in words of its own (`AttentionLog.raise(_:fixed:)`). A workspace can be
+    /// named after a word in one. `AttentionFixedMessageScanTests` checks that none is missing.
+    static let fixedMessages: Set<String> = [
+        withheldText, ProBackup.unreadableChoiceMessage, SharedConfigPin.pinUnreadableItem,
+        "jamf-cli has no profile for this workspace, so scheduled runs skip it",
+        "Jamf School returned 0 devices",
+        "Mobile device list not saved: lost-mode text not removed",
+        "This run could not write its run log.",
+        "Protect not backed up: config.yaml does not decode",
+    ]
+
     /// Redacted as Run History's shared text is, any URL removed and the length capped. Other
     /// Macs read what is stored, so none of `text` is kept when a name to hide went unread.
     static func sanitized(_ text: String, profile: String) -> String {
@@ -100,6 +111,7 @@ struct AttentionItem: Codable, Sendable, Equatable {
     /// `sanitized` for a message read back. What had to be held back was when it was written; done
     /// again here, a name that cannot be read now would hide the app's own fixed messages.
     static func cleaned(_ text: String, profile: String) -> String {
+        guard !fixedMessages.contains(text) else { return text }
         let flat = LogRedactor.redactedForSharing(text, profile: profile)
             .replacingOccurrences(
                 of: #"[A-Za-z][A-Za-z0-9+.-]*://\S+"#, with: "<url>", options: .regularExpression)

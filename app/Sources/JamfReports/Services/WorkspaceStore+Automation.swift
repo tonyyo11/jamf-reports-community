@@ -874,8 +874,7 @@ extension WorkspaceStore {
             let there = ([profile] + others).filter(EnvironmentAttention.folderIsThere)
             let open = AttentionLog.openItems(profile: profile) + stale + cannotRun
                 + others.flatMap { other in
-                AttentionLog.openItems(profile: other)
-                    .filter { $0.code == .jamfCLIProfileMissing }
+                AttentionLog.openItems(profile: other, code: .jamfCLIProfileMissing)
                     .map { item in
                         var named = item
                         named.message = "\(other): \(LShown(item.message))"

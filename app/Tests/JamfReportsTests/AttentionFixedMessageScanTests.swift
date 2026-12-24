@@ -1,19 +1,22 @@
 import XCTest
+@testable import JamfReports
 
 /// `AttentionLog.raise(_:fixed:)` stores its text without the name pass, so it takes only text the
 /// app wrote: an `LK` literal with nothing interpolated, or a constant that is one.
 final class AttentionFixedMessageScanTests: XCTestCase {
     /// A string literal with no `\(`.
     private static let literal = #""(?:[^"\\]|\\[^(])*""#
-    /// The constants a `fixed:` argument may name: the file, and the literal definition in it.
+    /// The constants a `fixed:` argument may name: the file, the literal definition in it, and
+    /// its text.
     private static let constants = [
         "ProBackup.unreadableChoiceMessage": (
             "Services/ProBackup.swift",
             "unreadableChoiceMessage =(?:\\s*\(literal)\\s*\\+)*"
-                + "\\s*\(literal)[ \\t]*\\n(?![ \\t]*\\+)"),
+                + "\\s*\(literal)[ \\t]*\\n(?![ \\t]*\\+)", ProBackup.unreadableChoiceMessage),
         "pinUnreadableItem": (
             "Services/SharedConfigPin.swift",
-            #"pinUnreadableItem: String \{\s*LK\("""(?:(?!""")(?:[^\\]|\\[^(]))*"""\)\s*\}"#),
+            #"pinUnreadableItem: String \{\s*LK\("""(?:(?!""")(?:[^\\]|\\[^(]))*"""\)\s*\}"#,
+            SharedConfigPin.pinUnreadableItem),
     ]
 
     private var sources: URL {
@@ -34,6 +37,7 @@ final class AttentionFixedMessageScanTests: XCTestCase {
         let names = Self.constants.keys.map(NSRegularExpression.escapedPattern(for:))
         let allowed = try NSRegularExpression(
             pattern: "(?:LK\\(\(Self.literal)\\)|\(names.joined(separator: "|")))\\s*\\)")
+        let quoted = try NSRegularExpression(pattern: #"LK\("((?:[^"\\]|\\[^(])*)"\)"#)
         var calls = 0
         for file in try swiftFiles() {
             let all = NSRange(file.text.startIndex..., in: file.text)
@@ -45,6 +49,12 @@ final class AttentionFixedMessageScanTests: XCTestCase {
                 XCTAssertNotNil(
                     allowed.firstMatch(in: file.text, options: .anchored, range: after),
                     "\(file.path): a fixed alert takes a literal or a listed constant")
+                if let text = quoted.firstMatch(in: file.text, options: .anchored, range: after),
+                   let found = Range(text.range(at: 1), in: file.text) {
+                    XCTAssertTrue(
+                        AttentionItem.fixedMessages.contains(String(file.text[found])),
+                        "\(file.path): add it to AttentionItem.fixedMessages")
+                }
             }
         }
         XCTAssertGreaterThanOrEqual(calls, 7, "the scan no longer finds the calls")
@@ -62,7 +72,9 @@ final class AttentionFixedMessageScanTests: XCTestCase {
     }
 
     func testEachNamedConstantIsALiteral() throws {
-        for (name, (path, definition)) in Self.constants {
+        for (name, (path, definition, text)) in Self.constants {
+            XCTAssertTrue(
+                AttentionItem.fixedMessages.contains(text), "\(name): add it to fixedMessages")
             let text = try String(
                 contentsOf: sources.appendingPathComponent(path), encoding: .utf8)
             XCTAssertNotNil(
