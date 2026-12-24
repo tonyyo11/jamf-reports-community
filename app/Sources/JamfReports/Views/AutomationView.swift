@@ -131,7 +131,10 @@ struct AutomationView: View {
                     )
                 }
                 // About imported legacy plists, so not gated on the policy. This screen is managed-only.
-                if !consolidationCandidates.isEmpty {
+                if !consolidationCandidates.isEmpty, let reason =
+                    ScheduleConsolidation.retireBlockedReason(workspace.tickerStatus) {
+                    RetireBlockedCard(candidates: consolidationCandidates, reason: reason)
+                } else if !consolidationCandidates.isEmpty {
                     ConsolidationCard(
                         candidates: consolidationCandidates,
                         selectedForRemoval: $selectedForRemoval,
@@ -754,6 +757,34 @@ private struct ConsolidationCard: View {
         )
     }
 }
+
+/// The consolidation card while Retire is not offered: why, and which schedules it is about.
+private struct RetireBlockedCard: View {
+    let candidates: [ScheduleConsolidation.Candidate]
+    let reason: String
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                AutomationCardShared.sectionTitle(L("Old schedule files are still loaded"))
+                Text(verbatim: reason)
+                    .font(.footnote).foregroundStyle(Theme.Colors.fgMuted)
+                ForEach(candidates) { candidate in
+                    Text(verbatim: candidate.displayName).font(.callout.weight(.semibold))
+                }
+            }
+        }
+    }
+}
+
+#if DEBUG
+#Preview("Retire while the background item is off") {
+    pagePreview(RetireBlockedCard(
+        candidates: ["Nightly collect for the whole fleet, every workspace", "Weekly reports"]
+            .map { .init(label: $0, displayName: $0, mode: .jamfCLIFull, coveredBy: "") },
+        reason: ScheduleConsolidation.retireBlockedReason(.requiresApproval) ?? ""))
+}
+#endif
 
 // MARK: - Pure helpers (testable)
 

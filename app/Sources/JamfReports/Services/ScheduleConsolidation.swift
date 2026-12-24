@@ -61,6 +61,13 @@ enum ScheduleConsolidation {
         }
     }
 
+    /// Why Retire is not offered, nil when it is: with the background item not enabled, the old
+    /// files may be all that runs these schedules.
+    static func retireBlockedReason(_ status: TickerStatus) -> String? {
+        status.isRunning ? nil
+            : L("To retire these old schedule files, first turn the app's background item on under Login Items › Allow in the Background.")
+    }
+
     /// Asked again as they are removed: a file or its record may have changed since the listing.
     /// A schedule list that cannot be read removes nothing and says why.
     static func removeReproduced(

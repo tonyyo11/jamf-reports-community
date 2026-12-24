@@ -276,6 +276,21 @@ final class RunTickTests: XCTestCase {
         XCTAssertEqual(order.values, ["run", "retire \(label)", "cleanup"])
     }
 
+    /// A Run now works with the background item off, when the old file is all that would run
+    /// the schedule again: only the item's own wake retires it.
+    func testARunNowNeverAsksToRetireAPlist() async throws {
+        let order = Counter()
+        var env = try environment(perform: { _ in
+            order.add("run")
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false, ranToEnd: true)
+        })
+        env.retireLegacyPlist = { _, _ in order.add("retire") }
+
+        _ = await runTick(arguments: ["--tick", "--now", label], environment: env)
+
+        XCTAssertEqual(order.values, ["run"])
+    }
+
     /// A Run now (the GUI, `schedules run`) does not wait on the cleanup; the next wake runs it.
     func testARunNowSkipsThePerMacCleanup() async throws {
         let order = Counter()

@@ -207,6 +207,9 @@ func runTick(
         holdsLock: { hold.isHeld },
         // Inside the heartbeat like the runs: two bounded launchctl calls can take a minute.
         retireLegacyPlist: { schedule, kept in
+            // A Run now starts with the background item off too, when the old file may be all
+            // that would run the schedule again: only the item's own wake retires it.
+            guard !isRunNow else { return }
             await hold.keepingAlive(
                 every: environment.heartbeatEvery, limit: environment.heartbeatLimit,
                 onGiveUp: { exitAfterLockGiveUp(profiles: profiles, exit: environment.exit) }

@@ -126341,6 +126341,46 @@
         }
       }
     },
+    "Old schedule files are still loaded" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alte Zeitplandateien sind noch geladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún hay archivos de programación antiguos cargados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’anciens fichiers de planification sont encore chargés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I vecchi file di pianificazione sono ancora caricati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "古いスケジュールファイルがまだ読み込まれています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivos de agendamento antigos ainda estão carregados"
+          }
+        }
+      }
+    },
     "On" : {
       "comment" : "Toggle value. Adjective: turned on.",
       "localizations" : {
@@ -178029,6 +178069,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para removê-los, desative Mostrar cartões de pontuação em Seções."
+          }
+        }
+      }
+    },
+    "To retire these old schedule files, first turn the app's background item on under Login Items › Allow in the Background." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um diese alten Zeitplandateien stillzulegen, aktivieren Sie zuerst das Hintergrundobjekt der App unter Anmeldeobjekte › Im Hintergrund erlauben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para retirar estos archivos de programación antiguos, active primero el elemento en segundo plano de la app en Ítems de inicio › Permitir en segundo plano."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour retirer ces anciens fichiers de planification, activez d’abord l’élément en arrière-plan de l’app dans Ouverture › Autoriser en arrière-plan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per ritirare questi vecchi file di pianificazione, attivare prima l’elemento in background dell’app in Elementi login › Consenti in background."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらの古いスケジュールファイルを廃止するには、まずログイン項目 › バックグラウンドで許可 でアプリのバックグラウンド項目をオンにしてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para aposentar esses arquivos de agendamento antigos, ative primeiro o item em segundo plano do app em Itens de Início › Permitir em segundo plano."
           }
         }
       }

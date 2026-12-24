@@ -24,6 +24,20 @@ final class ScheduleConsolidationTests: XCTestCase {
         XCTAssertEqual(out.first?.coveredBy, "the JamfReports background item")
     }
 
+    /// With the background item off, the old files may be all that runs the schedules.
+    func testRetireIsNotOfferedWhileTheBackgroundItemIsNotEnabled() throws {
+        XCTAssertNil(ScheduleConsolidation.retireBlockedReason(.enabled))
+        for status in [TickerStatus.requiresApproval, .notRegistered, .unavailable] {
+            let reason = ScheduleConsolidation.retireBlockedReason(status)
+            XCTAssertEqual(reason?.contains("Login Items"), true, "\(status): \(reason ?? "nil")")
+        }
+        let source = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/AutomationView.swift")
+        let view = try String(contentsOf: source, encoding: .utf8)
+        XCTAssertTrue(view.contains("retireBlockedReason(workspace.tickerStatus)"))
+    }
+
     func testNoPlistsNoCandidates() {
         XCTAssertTrue(ScheduleConsolidation.stillLoaded(
             installed: [], storeLabels: ["x"], fileNames: []).isEmpty)
