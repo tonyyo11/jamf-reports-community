@@ -602,7 +602,10 @@ struct ReportEngine: Sendable {
                ).map({ var summary = $0; summary.attach(changes, under: config); return summary }),
                let existing = try? SummaryJSONParser.decode(existingData),
                Self.freshSummaryIsBetter(existing: existing, fresh: built) {
-                var fresh = built.filling(from: existing)
+                var fresh = built.filling(
+                    from: existing,
+                    keepingOlderScore: built.securityScoreBasis != existing.securityScoreBasis
+                        && Self.scoreLostASource())
                 fresh.collectionSources = Self.mergedSources(
                     existing: existing.collectionSources, fresh: built.collectionSources)
                 let upgradeMsg = "[info] summary_\(today).json rebuilt with fresher data"
@@ -727,6 +730,16 @@ struct ReportEngine: Sendable {
         // A later run landed a source: its numbers are newer, whatever the morning's said.
         if fresh.collectionSources?.values.contains("live") == true { return true }
         return false
+    }
+
+    /// A source the score reads was cut off or refused in this run, so a score that changed
+    /// its factors is short of one and is not the day's.
+    private static func scoreLostASource() -> Bool {
+        let kinds = [
+            "computers", "device-compliance", "ea-results", "patch-status", "security", "sofa",
+        ]
+        return BoundedFile.refusalSentence(forAnyOf: kinds) != nil
+            || kinds.contains { BoundedFile.partialSentence(kind: $0) != nil }
     }
 
     /// P9 fields: true when `fresh` measures one `existing` lacks (upgrade only).

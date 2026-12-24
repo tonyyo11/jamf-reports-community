@@ -1033,6 +1033,7 @@ versions in this repository map to git tags.
 - A file error in text the app shares or hands on now shows its code, not the sentence macOS wrote. The app and its own logs still show the sentence.
 - VoiceOver now reads the results and failures that appear on a screen, such as a saved or tested connection, a generated or exported report, a setup or sign-in error, and data that could not be read. The Backups label field has a clearer edge, the automation time field has a spoken name, and the reminder that a server address must use https:// is translated.
 - A notice at the bottom of the window no longer stays over another workspace's screens after you switch workspaces or turn demo mode on. A warning or error waiting to be dismissed is no longer replaced by a success message, which is still read out; a message saying why a click did nothing covers it and gives it back. The notice that some names may not be hidden is shown as a warning, not an error. The notice's close button is also easier to hit.
+- A later run on the same day no longer replaces that day's Security Score with one worked out without a source it could not read whole.
 - A report run no longer reports, in its log or as a Needs attention item, a file that a screen read while it ran.
 
 ## [2.12.0] - 2026-11-23

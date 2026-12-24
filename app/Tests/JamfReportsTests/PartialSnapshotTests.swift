@@ -140,6 +140,32 @@ final class PartialSnapshotTests: XCTestCase {
             "\(lines.all)")
     }
 
+    func testACutOffRunKeepsTheScoreTheDayAlreadyHas() throws {
+        let summaries = root.appendingPathComponent("summaries", isDirectory: true)
+        let day = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-12-20"))
+        let engine = ReportEngine(config: try config(), dataDir: dataDir)
+        func today() throws -> DailySummary {
+            let file = summaries.appendingPathComponent("summary_2026-12-20.json")
+            return try SummaryJSONParser.decode(Data(contentsOf: file))
+        }
+        try save("security", #"[{"section":"summary","data":"#
+            + #"{"total_devices":3,"filevault_encrypted":3}}]"#)
+        let row = #"{"device":"mac-1","ea_name":"Falcon State","value":"connected"}"#
+        // The morning's run reads the results whole, so its score counts the agent.
+        try save("ea-results", "[\(row)]")
+        XCTAssertEqual(engine.emitSummaryJSON(summariesDir: summaries, day: day), .wrote)
+        let morning = try today()
+        XCTAssertNotNil(morning.securityScore)
+
+        BoundedFile.resetSizeRefusals()
+        try save("ea-results", "[\(row),{\"dev")
+        XCTAssertEqual(
+            engine.emitSummaryJSON(summariesDir: summaries, liveKinds: ["security"], day: day),
+            .wrote)
+        XCTAssertEqual(try today().securityScore, morning.securityScore)
+        XCTAssertEqual(try today().securityScoreBasis, morning.securityScoreBasis)
+    }
+
     func testTheSecurityScoreMeasuresNothingFromACutOffFile() {
         let sources = SecurityScoreInputs.load(
             dataDir: dataDir,
