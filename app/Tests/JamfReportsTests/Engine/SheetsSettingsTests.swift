@@ -124,11 +124,15 @@ final class SheetsSettingsTests: XCTestCase {
     /// from before it dropped Jamf Pro, which no tab may show.
     private func protectOnlyData(in scratch: URL) throws -> URL {
         let dataDir = try fixtureData(["overview"], in: scratch)
+        try addProtectOverview(to: dataDir)
+        return dataDir
+    }
+
+    private func addProtectOverview(to dataDir: URL) throws {
         let folder = dataDir.appendingPathComponent("protect-overview", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(#"[{"resource":"Computers","section":"Endpoints","value":"1"}]"#.utf8)
             .write(to: folder.appendingPathComponent("protect-overview.json"))
-        return dataDir
     }
 
     func testAConfirmedProtectOnlyWorkbookHoldsTheCoverAndTheProtectTabsOnly() async throws {
@@ -232,6 +236,7 @@ final class SheetsSettingsTests: XCTestCase {
     func testAProtectOnlyWorkbookHasNoChartsTab() async throws {
         try await withScratch { scratch in
             let dataDir = try chartData(in: scratch, profile: "po")
+            try addProtectOverview(to: dataDir)
             let charts = "charts: {enabled: true, save_png: false}\n"
             _ = SharedConfigPin.check(profile: "po", appSupport: AppSupport.directory())
             func tabs(_ yaml: String) async throws -> [String] {
@@ -245,7 +250,8 @@ final class SheetsSettingsTests: XCTestCase {
             let jamfPro = try await tabs(charts)
             XCTAssertTrue(jamfPro.contains("Charts"), "control: this history makes a Charts tab")
             let protect = try await tabs(Self.protectOnly + charts)
-            XCTAssertEqual(protect, ["Cover"], "the summaries are Jamf Pro figures")
+            XCTAssertEqual(
+                protect, ["Cover", "Protect Overview"], "the summaries are Jamf Pro figures")
         }
     }
 

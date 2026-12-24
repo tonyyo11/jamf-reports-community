@@ -319,9 +319,63 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
               skip: [Protect Computers]
             """)
         let out = dataDir.deletingLastPathComponent().appendingPathComponent("school.xlsx")
+        let lines = Lines()
         let failures = try await ReportEngine.schoolGenerate(
-            config: config, dataDir: dataDir, outputURL: out)
+            config: config, dataDir: dataDir, outputURL: out, onLine: { lines.add($0.text) })
         XCTAssertEqual(failures.map(\.sheet), ["Protect agents"])
+        XCTAssertTrue(lines.all.contains { $0.contains("Protect agents left out") },
+                      "the Protect tabs' warnings reach the School run log: \(lines.all)")
+    }
+
+    /// `[]` and `null` are how jamf-cli prints an empty list: no Macs, not a damaged file.
+    func testAnEmptyProtectComputersListIsNotADamagedFile() async throws {
+        for text in ["[]", "null"] {
+            let (config, _, dataDir) = try makeWorkspace()
+            try put(text, "protect-computers.json", kind: "protect-computers", in: dataDir)
+            let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.xlsx")
+            let pro = try await ReportEngine(
+                config: config, dataDir: dataDir, workspace: WorkspaceID(ws))
+                .generate(outputURL: out,
+                          template: CustomTemplate(includedSheets: [.protectOverview]),
+                          locateJamfCLI: { nil })
+            XCTAssertEqual(pro.map(\.sheet), [], text)
+            let school = try await ReportEngine.schoolGenerate(
+                config: try ConfigLoader.loadFromString("""
+                    profiles:
+                      jamf_school: leftover
+                      protect: leftover-protect
+                    protect:
+                      enabled: true
+                    sheets:
+                      skip: [Protect Computers]
+                    """),
+                dataDir: dataDir, outputURL: out)
+            XCTAssertEqual(school.map(\.sheet), [], text)
+        }
+    }
+
+    /// A School workbook with no tab does not open, and would count as the newest report.
+    func testASchoolRunWithNothingToListSavesNoWorkbook() async throws {
+        let (_, _, dataDir) = try makeWorkspace()
+        try put("[]", "protect-alerts.json", kind: "protect-alerts", in: dataDir)
+        let config = try ConfigLoader.loadFromString("""
+            profiles:
+              jamf_school: leftover
+              protect: leftover-protect
+            protect:
+              enabled: true
+            sheets:
+              only: [Protect Alerts]
+            """)
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("school.xlsx")
+        do {
+            try await ReportEngine.schoolGenerate(
+                config: config, dataDir: dataDir, outputURL: out)
+            XCTFail("a workbook with no tab was saved")
+        } catch {
+            guard case ReportEngineError.noTabs = error else { return XCTFail("\(error)") }
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: out.path))
     }
 
     /// The PDF takes the sections the HTML report does: a template's Jamf Pro sections would be
@@ -472,6 +526,29 @@ final class ProtectOnlyLeftoverReadersTests: XCTestCase {
                                "the screens show this reason, not the exit code")
             }
             XCTAssertFalse(FileManager.default.fileExists(atPath: out.path), sheet.rawValue)
+        }
+    }
+
+    /// A Protect-only workspace keeps its old Jamf Pro folders: its tabs read none of them, so
+    /// with no Protect data the run says to collect, and the Cover alone is not a workbook.
+    func testJamfProLeftoversAreNotCollectedProtectData() async throws {
+        let (config, _, dataDir) = try makeWorkspace()
+        try FileManager.default.removeItem(
+            at: dataDir.appendingPathComponent("protect-overview", isDirectory: true))
+        let out = dataDir.deletingLastPathComponent().appendingPathComponent("report.xlsx")
+        for sheets in [[SheetID.protectAlerts], [.cover, .protectAlerts]] {
+            do {
+                try await ReportEngine(config: config, dataDir: dataDir, workspace: WorkspaceID(ws))
+                    .generate(outputURL: out,
+                              template: CustomTemplate(includedSheets: sheets),
+                              locateJamfCLI: { nil })
+                XCTFail("\(sheets.map(\.rawValue)): a workbook was saved")
+            } catch {
+                if case ReportEngineError.noCachedData = error {} else {
+                    XCTFail("\(sheets.map(\.rawValue)): \(error.localizedDescription)")
+                }
+            }
+            XCTAssertFalse(FileManager.default.fileExists(atPath: out.path))
         }
     }
 

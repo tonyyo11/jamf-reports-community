@@ -225,14 +225,16 @@ struct ReportEngine: Sendable {
         // A sheet that failed had data, so that run is not told to collect: `arrange` below ends it
         // with the sheets by name. A damaged computers file no sheet asked for is no data: this
         // error names it.
-        if writtenCore.isEmpty || Self.nothingCollected(in: dataDir),
+        // A Protect-only workspace keeps its old Jamf Pro folders, which none of its tabs read.
+        let nothing = Self.nothingCollected(
+            in: dataDir, of: protectOnly ? DataFreshnessHealth.protectKinds : nil)
+        if writtenCore.isEmpty || nothing,
            sheetFailures.isEmpty, eaWritten.isEmpty,
            workbook.sheet(named: Self.chartsSheetName) == nil
             || !sheets.keeps(Self.chartsSheetName) {
             let refused = BoundedFile.refusalSummary
             // The ticked tabs hold none of what was collected: "run collect" would be wrong.
-            if protectOnly, template.identifier == "custom", refused == nil,
-               !Self.nothingCollected(in: dataDir) {
+            if protectOnly, template.identifier == "custom", refused == nil, !nothing {
                 throw ReportEngineError.noTabs
             }
             throw ReportEngineError.noCachedData(dataDir, refused: refused)
@@ -269,7 +271,7 @@ struct ReportEngine: Sendable {
     /// app's own state and the public OS feeds are not data of this server. A folder that cannot
     /// be listed, and a link or a file at a source's name, is not "nothing": the tabs say why
     /// they could not read it.
-    static func nothingCollected(in dataDir: URL) -> Bool {
+    static func nothingCollected(in dataDir: URL, of kinds: [String]? = nil) -> Bool {
         guard let entries = FileManager.snapshotFolderEntries(
             in: dataDir.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)
         else { return !ConfigLoader.isPresent(dataDir) }
@@ -278,6 +280,7 @@ struct ReportEngine: Sendable {
             if SnapshotRetentionService.nonSnapshotSubdirs.contains(name) || name.hasPrefix("_") {
                 return true
             }
+            if let kinds, !kinds.contains(name) { return true }
             return FileManager.snapshotFolderEntries(
                 in: entry, includingPropertiesForKeys: nil)?.isEmpty == true
         }
@@ -5826,7 +5829,7 @@ struct ReportEngine: Sendable {
                 .map(SummaryJSONParser.parseDirectory) ?? [],
             rule: StaleRule(days: config.staleRule.days), dataDir: nil)
         let protect = CoreDashboard(
-            config: config, dataDir: dataDir, workbook: workbook, now: now)
+            config: config, dataDir: dataDir, workbook: workbook, onLine: onLine, now: now)
         var core = SchoolDashboard(
             config: config, dataDir: dataDir, workbook: workbook, summaries: summaries,
             now: now, collectSkip: workspace.map {
@@ -5848,6 +5851,12 @@ struct ReportEngine: Sendable {
         }
 
         try workbook.arrange(by: sheets, leavingOut: schoolFailures)
+        // As in the Jamf Pro engine: a workbook with no tab does not open.
+        guard workbook.firstSheet != nil else {
+            throw BoundedFile.refusalSummary.map {
+                ReportEngineError.noCachedData(dataDir, refused: $0)
+            } ?? ReportEngineError.noTabs
+        }
         workbook.noteLeftOut(schoolFailures)
         try workbook.write(to: outputURL)
         let folder = writeCSVFolder(

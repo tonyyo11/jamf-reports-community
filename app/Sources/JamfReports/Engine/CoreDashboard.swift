@@ -42,6 +42,8 @@ struct CoreDashboard: Sendable {
     private let snapshotData = SnapshotDataCache()
     /// Protect agent currency, measured once per report on the computers file the tabs read.
     private let protectAgents = OnceCache<ProtectAgentHealthLoader.Result?>()
+    /// Set when the computers file is there but did not decode.
+    private let protectAgentsUnread = OnceCache<Bool>()
     /// What the fleet scope counts (`CoreDashboard+FleetScope`), decided once per report; nil
     /// with the switch off, so a report with it off reads nothing extra.
     private let scopeRunCache = OnceCache<SummaryScopeRun?>()
@@ -2704,6 +2706,7 @@ struct CoreDashboard: Sendable {
                     BoundedFile.noteOtherRefusal(
                         kind: "protect-computers", reason: BoundedFile.notAListReason)
                 }
+                _ = protectAgentsUnread.value { true }
                 onLine?(.init(timestamp: Date(), level: .warn, text:
                     "[warn] Protect agents left out of the workbook: the newest "
                         + "protect-computers file could not be read"))
@@ -2717,11 +2720,11 @@ struct CoreDashboard: Sendable {
 
     /// Protect Overview's agents block reads `protect-computers` too. When a tab asked for it
     /// and that file is there but gave no agents, the run is partial whether or not the Protect
-    /// Computers tab, which fails on a damaged file by name, was ticked.
+    /// Computers tab, which fails by name on a file that is not JSON, was ticked.
     func damagedProtectAgentsFailure(alreadyNamed failures: [SheetFailure]) -> SheetFailure? {
         let names = ["protect-computers"]
-        guard case .some(.none) = protectAgents.built,
-              Self.newestSnapshot(names: names, dataDir: dataDir) != nil,
+        // Set only for a file that did not decode: an empty list gives no agents either.
+        guard protectAgentsUnread.built == true,
               !failures.contains(where: { $0.sheet == "Protect Computers" })
         else { return nil }
         let error = SnapshotUnreadableError(names: names)
