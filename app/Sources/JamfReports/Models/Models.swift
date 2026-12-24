@@ -1851,6 +1851,18 @@ struct MetricLabelInputs: Equatable, Sendable {
             }, uniquingKeysWith: { first, _ in first })
     }
 
+    /// One label per mSCP baseline listed side by side, numbered as `agentLabels` numbers
+    /// agents. Only the outer spaces are folded: another case is another row, with its own
+    /// columns, and is shown as written.
+    static func baselineLabels(names: [String]) -> [String: String] {
+        let trimmed = names.map(SecurityScoreInputs.agentKey).filter { !$0.isEmpty }
+        let numbered = ConfigSchema.distinctDisplayTexts(trimmed)
+        return Dictionary(
+            (names + trimmed).compactMap { name in
+                numbered[SecurityScoreInputs.agentKey(name)].map { (name, $0) }
+            }, uniquingKeysWith: { first, _ in first })
+    }
+
     /// What makes two `security_agents` names one agent: the name trimmed, in any case.
     static func agentIdentity(_ name: String) -> String {
         SecurityScoreInputs.agentKey(name).lowercased()

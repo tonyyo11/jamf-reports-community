@@ -494,7 +494,7 @@ struct TrendsHeroChart: View {
         names: [String], numberedFrom: [String], selected: String?,
         select: @escaping (String) -> Void
     ) -> some View {
-        let labels = ConfigSchema.distinctDisplayTexts(numberedFrom)
+        let labels = MetricLabelInputs.baselineLabels(names: numberedFrom)
         func label(_ name: String) -> String { labels[name] ?? ConfigSchema.displayText(name) }
         return Menu {
             ForEach(names, id: \.self) { name in

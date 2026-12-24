@@ -42,6 +42,27 @@ final class ConfigDistinctDisplayTextTests: XCTestCase {
         XCTAssertEqual(labels["Agent (2)"], "Agent (2) (2)")
     }
 
+    /// One counter per shown text: a long list of names that read alike is numbered in
+    /// one pass, not tried again from " (2)" for each.
+    func testEachLabelIsTriedOnce() {
+        let names = (1...200).map { stem + String($0) }
+        var tries = 0
+        let labels = ConfigSchema.distinctDisplayTexts(names) { tries += 1 }
+        XCTAssertEqual(Set(labels.values).count, 200)
+        XCTAssertLessThanOrEqual(tries, 400)
+    }
+
+    func testADevicesRiskLabelNumbersItsAgentAsTheScreensDo() {
+        let factor = DeviceRisk.Factor.securityAgentDisconnected
+        let shown = ConfigSchema.displayText(beta) + " (2)"
+        XCTAssertEqual(
+            factor.displayLabel(agentName: beta, agentNames: [alpha, beta]),
+            "\(shown) Disconnected")
+        XCTAssertEqual(
+            factor.remediation(agentName: beta, agentNames: [alpha, beta]),
+            "Re-link \(shown) via its deployment policy.")
+    }
+
     /// The agent picker and the metric labels number a look-alike agent from one list in
     /// config.yaml's order, whichever agent is the EDR one, so the same agent is never "X (2)"
     /// in one place and "X" in another.
@@ -100,7 +121,7 @@ final class DisplayCapLabelScanTests: XCTestCase {
 
     func testEveryPickerOverConfigNamesUsesTheDistinctLabels() throws {
         for (path, helper) in [
-            ("Views/TrendsHeroChart.swift", "ConfigSchema.distinctDisplayTexts("),
+            ("Views/TrendsHeroChart.swift", "MetricLabelInputs.baselineLabels("),
             ("Views/ConfigScoreFactorsCard.swift", "MetricLabelInputs.agentLabels("),
         ] {
             let text = try source(path)

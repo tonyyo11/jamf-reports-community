@@ -204,11 +204,18 @@ struct DeviceRisk: Sendable, Equatable {
         /// Tenant-specific label: the configured security agent's name (e.g.
         /// "Nessus Agent Disconnected") for `.securityAgentDisconnected`; the
         /// static label for everything else.
-        func displayLabel(agentName: String?) -> String {
+        func displayLabel(agentName: String?, agentNames: [String]) -> String {
             if case .securityAgentDisconnected = self, let name = agentName, !name.isEmpty {
-                return L("\(ConfigSchema.displayText(name)) Disconnected")
+                return L("\(Self.shownAgent(name, among: agentNames)) Disconnected")
             }
             return displayLabel
+        }
+
+        /// An agent's name numbered among `names`, the workspace's configured agents, as the
+        /// other screens number it.
+        private static func shownAgent(_ name: String, among names: [String]) -> String {
+            MetricLabelInputs.agentLabels(agentNames: names + [name])[name]
+                ?? ConfigSchema.displayText(name)
         }
 
         var remediation: String {
@@ -231,9 +238,9 @@ struct DeviceRisk: Sendable, Equatable {
 
         /// Tenant-specific remediation for `.securityAgentDisconnected`; the
         /// static remediation for everything else.
-        func remediation(agentName: String?) -> String {
+        func remediation(agentName: String?, agentNames: [String]) -> String {
             if case .securityAgentDisconnected = self, let name = agentName, !name.isEmpty {
-                return L("Re-link \(ConfigSchema.displayText(name)) via its deployment policy.")
+                return L("Re-link \(Self.shownAgent(name, among: agentNames)) via its deployment policy.")
             }
             return remediation
         }

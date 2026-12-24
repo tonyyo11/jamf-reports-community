@@ -1966,7 +1966,7 @@ struct ReportEngine: Sendable {
                 kind: "ea-results")
 
             // Per spec: all six legend rows rendered ("No Data: N (P%)", "Pass (0): N (P%)", …).
-            let shownName = ConfigSchema.displayText(result.name)
+            let shownName = result.displayName
             let donutTitle = "\(shownName) — compliance bands, all Macs"
             if let png = ChartRenderer.donutChart(slices: slices, title: donutTitle, footer: footer,
                                                   asOf: eaResultsDate) {
@@ -1982,16 +1982,17 @@ struct ReportEngine: Sendable {
         // Band trend stackplot — the first baseline with data (`evaluate` returns one result
         // per baseline, in order).
         guard trendEnabled,
-              let primaryBaseline = zip(baselines, mscpResults)
-                  .first(where: { $0.1.devicesWithData > 0 })?.0
+              let primary = zip(baselines, mscpResults)
+                  .first(where: { $0.1.devicesWithData > 0 })
         else { return embedRow }
+        let primaryBaseline = primary.0
 
         let points = MSCPChartDataBuilder.buildSeries(
             baseline: primaryBaseline, dataDir: dataDir, summaries: summaries)
         guard !points.isEmpty else { return embedRow }
 
         let stackSeries = MSCPChartDataBuilder.toStackedSeries(points: points)
-        let shownBaseline = ConfigSchema.displayText(primaryBaseline.name)
+        let shownBaseline = primary.1.displayName
         let trendTitle = "mSCP/STIG Compliance Trend — \(shownBaseline)"
         // The trend leaves No Data out (no area to stack it in); say how many, so its total
         // is not read against the donut's.

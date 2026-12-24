@@ -667,14 +667,18 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             before: before, basis: basis, date: scored[index].date) {
             return note
         }
+        let earlier = scored[index - 1].securityScoreBasis
+        // One numbering for both bases the sentence shows, the newer one's names first.
+        let numberedFrom = SecurityScoreFactor.configuredNames(
+            configured, adding: [basis, earlier].compactMap { $0 }, edrAgentName: edrAgentName)
         let named = { (basis: String) in
             SecurityScoreFactor.labels(
-                inBasis: basis, edrAgentName: edrAgentName, configured: configured
+                inBasis: basis, edrAgentName: edrAgentName, configured: numberedFrom
             ).joined(separator: ", ")
         }
         let counted = named(basis)
         // A score from before the basis was recorded weighed these three alone.
-        let before = scored[index - 1].securityScoreBasis.map(named)
+        let before = earlier.map(named)
             ?? L("FileVault, SIP and Firewall")
         return L("""
             The Security Score is measured differently from \(scored[index].date): it now weighs \

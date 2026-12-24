@@ -34,6 +34,81 @@ final class NameNumberingTests: XCTestCase {
         XCTAssertEqual(Set(labels).count, 3)
     }
 
+    /// The two kinds are numbered apart: an agent does not take the number off a baseline that
+    /// reads like it.
+    func testAnAgentNamedAsABaselineLeavesTheBaselinesNumber() {
+        let factors = [
+            SecurityScoreFactor(.mscp, weight: 10, target: first),
+            SecurityScoreFactor(.mscp, weight: 10, target: second),
+            SecurityScoreFactor(.agent, weight: 10, target: second),
+        ]
+        let configured = ConfiguredNames(agents: [second], baselines: [first, second])
+        let targets = SecurityScoreFactor.targetLabels(factors, configured: configured)
+        XCTAssertEqual(
+            factors.map { $0.label(targetLabels: targets) },
+            ["mSCP: \(cut)", "mSCP: \(cut) (2)", "\(cut) connected"])
+    }
+
+    /// Two baselines that differ only by case are two cards, each with the name as written.
+    func testBaselinesThatDifferOnlyByCaseStayApart() {
+        let row = EAResultRow(
+            computerId: nil, computerName: nil, serial: nil, eaId: nil, eaName: "Col",
+            device: "d1", value: AnyCodable(0))
+        let baselines = ["Tahoe", "tahoe"].map {
+            ComplianceBaselineConfig(name: $0, failuresCountColumn: "Col", ruleCount: nil)
+        }
+        let results = MSCPComplianceService.evaluate(rows: [row], baselines: baselines)
+        XCTAssertEqual(results.map(\.displayName), ["Tahoe", "tahoe"])
+    }
+
+    /// With no agent configured the two bases of one caption still number a name alike.
+    func testTheTrendNoteNumbersOneNameAlikeInBothBases() throws {
+        func day(_ date: String, _ basis: String) -> DailySummary {
+            DailySummary(
+                date: date, totalDevices: 10, fileVaultPct: nil, compliancePct: nil,
+                staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+                source: "jamf-cli", securityScore: 50, securityScoreBasis: basis)
+        }
+        let note = try XCTUnwrap(TrendStore.securityScoreDefinitionNote(
+            in: [
+                day("2026-10-01", "agent:\(second)=5"),
+                day("2026-10-02", "agent:\(first)=5,agent:\(second)=5"),
+            ],
+            edrAgentName: nil))
+        XCTAssertTrue(note.contains("now weighs \(cut) connected, \(cut) (2) connected."), note)
+        XCTAssertTrue(note.contains("Before, it weighed \(cut) (2) connected."), note)
+
+        let baselines = try XCTUnwrap(TrendStore.securityScoreDefinitionNote(
+            in: [
+                day("2026-10-01", "mscp:\(second)=5"),
+                day("2026-10-02", "mscp:\(first)=5,mscp:\(second)=5"),
+            ],
+            edrAgentName: nil))
+        XCTAssertTrue(baselines.contains("Before, it weighed mSCP: \(cut) (2)."), baselines)
+
+        let legacy = try XCTUnwrap(TrendStore.securityScoreDefinitionNote(
+            in: [
+                day("2026-10-01", "fileVault,crowdstrike"),
+                day("2026-10-02", "agent:\(first)=5"),
+            ],
+            edrAgentName: second))
+        XCTAssertTrue(legacy.contains("now weighs \(cut) connected."), legacy)
+        XCTAssertTrue(legacy.contains("\(cut) (2) connected. Its factors"), legacy)
+    }
+
+    /// A space before a name is not a different name to a reader, on a card as in Config Doctor.
+    func testASpacedBaselineCardIsNumberedAsTheDoctorNumbersIt() {
+        let row = EAResultRow(
+            computerId: nil, computerName: nil, serial: nil, eaId: nil, eaName: "Col",
+            device: "d1", value: AnyCodable(0))
+        let baselines = [" \(first)", second].map {
+            ComplianceBaselineConfig(name: $0, failuresCountColumn: "Col", ruleCount: nil)
+        }
+        let results = MSCPComplianceService.evaluate(rows: [row], baselines: baselines)
+        XCTAssertEqual(results.map(\.displayName), [cut, "\(cut) (2)"])
+        XCTAssertEqual(results.map(\.name), [" \(first)", second])
+    }
+
     func testAFactorWithNoNumberingIsShownCutAsBefore() {
         let factor = SecurityScoreFactor(.mscp, weight: 10, target: first)
         XCTAssertEqual(factor.label(), "mSCP: \(cut)")
@@ -95,10 +170,10 @@ final class NameNumberingTests: XCTestCase {
                 factor: one, measure: SecurityScoreMeasure(passing: 1, evaluated: 2), share: 50)],
             missing: [two])
         let labels = score.targetLabels(configured: ConfiguredNames())
-        XCTAssertEqual(labels[first], cut)
-        XCTAssertEqual(labels[second], "\(cut) (2)")
+        XCTAssertEqual(labels[one.id], cut)
+        XCTAssertEqual(labels[two.id], "\(cut) (2)")
         let alone = SecurityScoreFactor.targetLabels([two], configured: ConfiguredNames())
-        XCTAssertEqual(alone[second], cut,
+        XCTAssertEqual(alone[two.id], cut,
                        "set up: numbered alone, the missing one would read as the first")
     }
 
@@ -108,14 +183,14 @@ final class NameNumberingTests: XCTestCase {
         let configured = ConfiguredNames(agents: [first, second], baselines: [first, second])
         let picker = MetricLabelInputs.agentLabels(agentNames: [first, second])
         let reversed = [second, first].map { SecurityScoreFactor(.agent, weight: 10, target: $0) }
-        XCTAssertEqual(
-            SecurityScoreFactor.targetLabels(reversed, configured: configured)
-                .filter { picker[$0.key] != nil },
-            picker)
+        let numbered = SecurityScoreFactor.targetLabels(reversed, configured: configured)
+        for factor in reversed {
+            XCTAssertEqual(numbered[factor.id], factor.target.flatMap { picker[$0] })
+        }
         for kind in [SecurityScoreFactor.Kind.agent, .mscp] {
-            let alone = SecurityScoreFactor.targetLabels(
-                [SecurityScoreFactor(kind, weight: 10, target: second)], configured: configured)
-            XCTAssertEqual(alone[second], "\(cut) (2)", "\(kind)")
+            let factor = SecurityScoreFactor(kind, weight: 10, target: second)
+            let alone = SecurityScoreFactor.targetLabels([factor], configured: configured)
+            XCTAssertEqual(alone[factor.id], "\(cut) (2)", "\(kind)")
         }
     }
 
@@ -124,7 +199,7 @@ final class NameNumberingTests: XCTestCase {
         let spaced = ConfiguredNames(baselines: ["\(first) "])
         let factor = SecurityScoreFactor(.mscp, weight: 10, target: first)
         XCTAssertEqual(
-            SecurityScoreFactor.targetLabels([factor], configured: spaced)[first], cut)
+            SecurityScoreFactor.targetLabels([factor], configured: spaced)[factor.id], cut)
     }
 
     /// `agentMetrics` trims a name and `config.yaml` keeps its spaces; both number it alike.
@@ -269,6 +344,16 @@ final class ExtensionAttributesViewNameScanTests: XCTestCase {
 /// The report and workbook callers (`HtmlReport+Appendix`, `CoreDashboard`) are English
 /// contract outputs and are not screens.
 final class FactorLabelCallScanTests: XCTestCase {
+    /// The device page's two risk line calls hand on the names the line is numbered from.
+    func testTheDevicePageNumbersItsRiskLine() throws {
+        let file = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/DevicePageView+Guidance.swift")
+        let text = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertEqual(
+            text.components(separatedBy: "agentName: agentName, agentNames: agentNames").count, 3)
+    }
+
     func testEveryScreenThatLabelsAFactorPassesTheNumbering() throws {
         let views = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -366,6 +451,38 @@ final class NameNumberingScreenTests: XCTestCase {
         XCTAssertEqual(live.agentsWithoutValues, ["\(cut) (2)"])
     }
 
+    /// Trends numbers look-alikes as config.yaml orders them, whichever of them have history:
+    /// here only the second has bands.
+    func testTheTrendStoreNumbersBaselinesInTheConfiguredOrder() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JRC-Numbering-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let workspace = root.appendingPathComponent("acme", isDirectory: true)
+        let dir = workspace.appendingPathComponent("snapshots/summaries", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("""
+            compliance:
+              baselines:
+                - name: "\(baselines[0])"
+                  failures_count_column: "A"
+                - name: "\(baselines[1])"
+                  failures_count_column: "B"
+            """.utf8).write(to: workspace.appendingPathComponent("config.yaml"))
+        let bands = ["pass": 1, "low": 0, "medLow": 0, "medium": 0, "high": 0, "noData": 0]
+        try JSONSerialization.data(withJSONObject: [
+            "date": "2026-10-01", "totalDevices": 1, "source": "jamf-cli",
+            "mscpBands": [baselines[1]: bands],
+        ]).write(to: dir.appendingPathComponent("summary_2026-10-01.json"))
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+
+        let snapshot = TrendStore.computeSnapshot(profile: "acme")
+
+        XCTAssertEqual(snapshot.baselineNames, [baselines[1]], "the history must lack the first")
+        let labels = MetricLabelInputs.baselineLabels(names: snapshot.configuredBaselineNames)
+        XCTAssertEqual(labels[baselines[1]], "\(baselineCut) (2)")
+    }
+
     /// The Trends caption under a changed score definition, from the store and the view's inputs.
     func testTheTrendsCaptionNumbersAgentsAndBaselines() throws {
         func day(_ date: String, _ basis: String) -> DailySummary {
@@ -424,6 +541,7 @@ final class NameNumberingScreenTests: XCTestCase {
             ("ConfigScoreFactorsCard.swift", "options: options, targets: targets,"),
             ("ConfigScoreFactorsCard.swift", "option.label(targetLabels: targets)"),
             ("OverviewView+Layout.swift", "return Self.agentCards("),
+            ("TrendsHeroChart.swift", "MetricLabelInputs.baselineLabels(names: numberedFrom)"),
             ("TrendsSupport.swift", "agentNames: agentNames"),
             ("TrendsView.swift", "configuredBaselineNames: trendStore.configuredBaselineNames"),
         ] {

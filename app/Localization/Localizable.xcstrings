@@ -122913,6 +122913,46 @@
         }
       }
     },
+    "Not shown: more than 200 workspaces, too many to hide every name." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht angezeigt: mehr als 200 Arbeitsbereiche, zu viele, um jeden Namen auszublenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se muestra: hay más de 200 espacios de trabajo, demasiados para ocultar todos los nombres."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non affiché : plus de 200 espaces de travail, trop pour masquer tous les noms."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non mostrato: più di 200 spazi di lavoro, troppi per nascondere tutti i nomi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非表示: ワークスペースが200を超えるため、すべての名前を隠せません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não exibido: há mais de 200 espaços de trabalho, muitos para ocultar todos os nomes."
+          }
+        }
+      }
+    },
     "Not shown: something that lists names to hide could not be read." : {
       "localizations" : {
         "de" : {
@@ -172616,6 +172656,46 @@
         }
       }
     },
+    "There are more than 200 workspaces, so some names may not be hidden." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt mehr als 200 Arbeitsbereiche, daher sind manche Namen möglicherweise nicht ausgeblendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay más de 200 espacios de trabajo, por lo que puede que no se oculten algunos nombres."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il y a plus de 200 espaces de travail : certains noms peuvent ne pas être masqués."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ci sono più di 200 spazi di lavoro: alcuni nomi potrebbero non essere nascosti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースが200を超えるため、一部の名前が隠されていない可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Há mais de 200 espaços de trabalho; alguns nomes podem não ser ocultados."
+          }
+        }
+      }
+    },
     "There is no unfinished merge to resume." : {
       "localizations" : {
         "de" : {
@@ -205524,6 +205604,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "resposta mais lenta de pelo menos %@"
+          }
+        }
+      }
+    },
+    "slowest response at least %@ on %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "langsamste Antwort mindestens %@ bei %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "slowest response at least %1$@ on %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "respuesta más lenta: al menos %@ en %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "réponse la plus lente : au moins %@ sur %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "risposta più lenta almeno %@ su %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最も遅い応答 %@以上（%@）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "resposta mais lenta de pelo menos %@ em %@"
           }
         }
       }

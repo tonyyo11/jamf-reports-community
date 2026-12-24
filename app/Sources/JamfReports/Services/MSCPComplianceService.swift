@@ -67,7 +67,7 @@ struct MSCPComplianceService: Sendable {
         // baseline's rows appear in the total (consistent denominator).
         let allDeviceIds = allDistinctDeviceIds(in: rows)
 
-        let labels = ConfigSchema.distinctDisplayTexts(baselines.map(\.name))
+        let labels = MetricLabelInputs.baselineLabels(names: baselines.map(\.name))
         return baselines.map { baseline in
             var result = evaluateBaseline(baseline, rows: rows, universe: allDeviceIds)
             result.shownName = labels[baseline.name]

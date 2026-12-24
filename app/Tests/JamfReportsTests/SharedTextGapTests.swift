@@ -232,6 +232,70 @@ final class SharedTextGapTests: XCTestCase {
         XCTAssertTrue(forms.contains("peer119"))
     }
 
+    /// Over the cap every folder was read, so the note says there are too many workspaces, not
+    /// that a list went unread.
+    func testMoreThan200WorkspacesSaysTooManyNotUnread() throws {
+        let base = try XCTUnwrap(root)
+        let folders = (0..<201).map {
+            base.appendingPathComponent(String(format: "many%03d", $0), isDirectory: true)
+        }
+        // The next listing after they are gone clears the note for the tests that follow.
+        addTeardownBlock {
+            for folder in folders { try? FileManager.default.removeItem(at: folder) }
+            _ = LogRedactor.localWorkspaceNameForms()
+        }
+        for folder in folders {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("{}\n".utf8).write(to: folder.appendingPathComponent("config.yaml"))
+        }
+
+        let stored = AttentionItem.sanitized("a peer's line", profile: "many000")
+
+        XCTAssertEqual(stored, AttentionItem.withheldText)
+        XCTAssertTrue(stored.contains("more than 200"), stored)
+        XCTAssertEqual(
+            LogRedactor.gapWarning,
+            "There are more than 200 workspaces, so some names may not be hidden.")
+
+        for folder in folders { try FileManager.default.removeItem(at: folder) }
+        _ = LogRedactor.localWorkspaceNameForms()
+        XCTAssertFalse(LogRedactor.tooManyWorkspaces)
+        XCTAssertEqual(
+            LogRedactor.gapWarning,
+            "Something that lists names to hide could not be read, so some names may not be "
+                + "hidden.")
+    }
+
+    /// A run record keeps the sentence that was true when it was written, so the guard in front
+    /// of the model knows both.
+    func testAStoredWithheldLineIsSeenWhateverHoldsNow() {
+        for sentence in AttentionItem.withheldTexts {
+            let input = RunFailureInput.build(
+                label: "daily", exitCode: 1, runDate: Date(), rawLog: "[error] \(sentence)",
+                profile: nil)
+            XCTAssertEqual(input.withheldSentence, sentence)
+        }
+    }
+
+    /// The reason is spelled where it is chosen; a message that spells it again says the wrong
+    /// one with more than 200 workspaces.
+    func testNoMessageSpellsTheReasonOnItsOwn() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports")
+        let walker = try XCTUnwrap(FileManager.default.enumerator(
+            at: sources, includingPropertiesForKeys: nil))
+        var spelled = Set<String>()
+        for case let file as URL in walker where file.pathExtension == "swift" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            if text.lowercased().contains("lists names to hide could not be read") {
+                spelled.insert(file.lastPathComponent)
+            }
+        }
+        XCTAssertEqual(
+            spelled, ["AttentionItem.swift", "LogRedactor.swift", "SystemActions.swift"])
+    }
+
     /// A model's account of a withheld log would read as one of the run.
     func testTheModelIsNotRunOnAWithheldLog() async throws {
 #if canImport(FoundationModels) && compiler(>=6.4)

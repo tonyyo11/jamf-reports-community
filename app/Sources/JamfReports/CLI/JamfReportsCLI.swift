@@ -118,10 +118,7 @@ final class CheckMasker: @unchecked Sendable {
     var gap: String? {
         lock.lock()
         defer { lock.unlock() }
-        return unlisted
-            ? "Something that lists names to hide could not be read, so some names may not "
-                + "be hidden."
-            : nil
+        return unlisted ? LogRedactor.gapWarning : nil
     }
 
     /// `gap` as a line of a command's output.

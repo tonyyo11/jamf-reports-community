@@ -1567,10 +1567,7 @@ enum DiagnosticBundleService {
             "files": entries.map { $0.asDict() },
         ]
         if redactor != nil, LogRedactor.gapSoFar {
-            manifest["notes"] = [
-                "Something that lists names to hide could not be read, so some names may not "
-                    + "be hidden."
-            ]
+            manifest["notes"] = [LogRedactor.gapWarning]
         }
         return manifest
     }

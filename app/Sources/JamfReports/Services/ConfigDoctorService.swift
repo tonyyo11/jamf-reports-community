@@ -414,7 +414,7 @@ enum ConfigDoctorService {
         guard !eaCoverageNames.isEmpty else { return [] }
         let seen = Set(eaCoverageNames.map { $0.lowercased() })
         let baselines = config.compliance?.resolvedBaselines ?? []
-        let labels = MetricLabelInputs.agentLabels(agentNames: baselines.map(\.name))
+        let labels = MetricLabelInputs.baselineLabels(names: baselines.map(\.name))
         return baselines.compactMap { baseline -> DoctorRow? in
             let title = L("Baseline: \(labels[baseline.name] ?? ConfigSchema.displayText(baseline.name))")
             let column = baseline.failuresCountColumn.trimmingCharacters(in: .whitespaces)
@@ -1119,15 +1119,18 @@ extension ConfigDoctorService {
         let baselines = config.compliance?.resolvedBaselines ?? []
         let results = MSCPComplianceService.crossCheck(rows: eaRows, baselines: baselines)
         guard !results.isEmpty else { return [] }  // no list columns configured → skip
+        let labels = MetricLabelInputs.baselineLabels(names: baselines.map(\.name))
 
         return results.compactMap { result in
+            let shown = labels[result.baselineName]
+                ?? ConfigSchema.displayText(result.baselineName)
             guard let rate = result.disagreementRate else {
                 // Both columns configured but no device had both rows → nothing to
                 // compare; surface as a benign OK rather than a false alarm.
                 return DoctorRow(
                     id: "accuracy.cross_check.\(result.baselineName)", idParts: [result.baselineName],
                     severity: .pass,
-                    title: L("Baseline count vs list: \(ConfigSchema.displayText(result.baselineName))"),
+                    title: L("Baseline count vs list: \(shown)"),
                     detail: L("No devices had both a count and a list value to compare."),
                     hint: nil
                 )
@@ -1137,7 +1140,7 @@ extension ConfigDoctorService {
                 return DoctorRow(
                     id: "accuracy.cross_check.\(result.baselineName)", idParts: [result.baselineName],
                     severity: .warn,
-                    title: L("Baseline count vs list disagree: \(ConfigSchema.displayText(result.baselineName))"),
+                    title: L("Baseline count vs list disagree: \(shown)"),
                     detail: L("\(pct)% of \(result.devicesCompared) compared devices have a failure count that doesn't match their failure list length."),
                     hint: L("One EA is out of date — re-run the mSCP audit so both agree.")
                 )
@@ -1145,7 +1148,7 @@ extension ConfigDoctorService {
             return DoctorRow(
                 id: "accuracy.cross_check.\(result.baselineName)", idParts: [result.baselineName],
                     severity: .pass,
-                title: L("Baseline count vs list agree: \(ConfigSchema.displayText(result.baselineName))"),
+                title: L("Baseline count vs list agree: \(shown)"),
                 detail: L("Count and list agree on \(result.devicesCompared) compared devices."),
                 hint: nil
             )

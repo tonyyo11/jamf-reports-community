@@ -71,6 +71,13 @@ final class AttentionFixedMessageScanTests: XCTestCase {
         }
     }
 
+    /// A stored line keeps the sentence true when it was written, so both are fixed.
+    func testBothWithheldSentencesAreFixed() {
+        XCTAssertEqual(AttentionItem.withheldTexts.count, 2)
+        XCTAssertTrue(
+            Set(AttentionItem.withheldTexts).isSubset(of: AttentionItem.fixedMessages))
+    }
+
     func testEachNamedConstantIsALiteral() throws {
         for (name, (path, definition, text)) in Self.constants {
             XCTAssertTrue(

@@ -86,20 +86,24 @@ struct AttentionItem: Codable, Sendable, Equatable {
 
     /// Stored or handed on in place of text when a name to hide went unread. English, as what is
     /// stored is; `LShown` translates it on screen.
-    static var withheldText: String {
-        LK("Not shown: something that lists names to hide could not be read.")
+    static var withheldText: String { withheldTexts[LogRedactor.tooManyWorkspaces ? 1 : 0] }
+
+    /// Every sentence `withheldText` can read. A stored line keeps the one true when written.
+    static var withheldTexts: [String] {
+        [LK("Not shown: something that lists names to hide could not be read."),
+         LK("Not shown: more than 200 workspaces, too many to hide every name.")]
     }
 
     /// What the app stores in words of its own (`AttentionLog.raise(_:fixed:)`). A workspace can be
     /// named after a word in one. `AttentionFixedMessageScanTests` checks that none is missing.
-    static let fixedMessages: Set<String> = [
-        withheldText, ProBackup.unreadableChoiceMessage, SharedConfigPin.pinUnreadableItem,
+    static let fixedMessages: Set<String> = Set(withheldTexts).union([
+        ProBackup.unreadableChoiceMessage, SharedConfigPin.pinUnreadableItem,
         "jamf-cli has no profile for this workspace, so scheduled runs skip it",
         "Jamf School returned 0 devices",
         "Mobile device list not saved: lost-mode text not removed",
         "This run could not write its run log.",
         "Protect not backed up: config.yaml does not decode",
-    ]
+    ])
 
     /// Redacted as Run History's shared text is, any URL removed and the length capped. Other
     /// Macs read what is stored, so none of `text` is kept when a name to hide went unread.

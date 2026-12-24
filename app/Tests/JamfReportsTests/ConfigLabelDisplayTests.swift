@@ -49,9 +49,9 @@ final class ConfigLabelDisplayTests: XCTestCase {
         assertShown(agent.displayColumn)
         XCTAssertEqual(agent.id, hostile, "the name stays as written for identity")
         assertShown(DeviceRisk.Factor.securityAgentDisconnected
-            .displayLabel(agentName: hostile), extra: 20)
+            .displayLabel(agentName: hostile, agentNames: []), extra: 20)
         assertShown(DeviceRisk.Factor.securityAgentDisconnected
-            .remediation(agentName: hostile), extra: 40)
+            .remediation(agentName: hostile, agentNames: []), extra: 40)
     }
 
     /// A word wider than the row followed by 30,000 zero-width characters stays linear: the
