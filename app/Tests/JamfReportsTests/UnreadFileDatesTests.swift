@@ -129,6 +129,8 @@ final class UnreadFileDatesTests: XCTestCase {
         let mixed = ProtectDashboardService.load(
             overviewURL: overview, alertsURL: alerts, computersURL: nil)
         XCTAssertEqual(mixed.snapshotDate, try date(overview))
+        XCTAssertEqual(mixed.cacheSource, .stale(at: try date(overview)),
+                       "old data read beside an unread file is still old")
         let unread = ProtectDashboardService.load(
             overviewURL: nil, alertsURL: alerts, computersURL: nil)
         XCTAssertNil(unread.snapshotDate)

@@ -140,6 +140,17 @@ final class FleetDeviceStoreTests: XCTestCase {
             protect: .empty)
         XCTAssertEqual(facts.readWarnings,
                        ["Could not parse compliance.json", "Could not parse failures.json"])
+
+        var compliance = DeviceInventorySnapshot(
+            devices: [], patchTitles: [], sourceFiles: [],
+            warnings: ["Could not parse compliance.json"], generatedDate: nil, isDemo: false)
+        compliance.unreadable = ["device-compliance": "Could not parse compliance.json"]
+        var alone = FleetDeviceStore.Facts(source: source, stamps: [:])
+        FleetDeviceStore.jamfProFacts(
+            into: &alone, inventory: compliance, patchCollected: true, mobile: .empty, sites: [:],
+            protect: .empty)
+        XCTAssertEqual(alone.readWarnings, [], "its reason is the unreadable line's")
+        XCTAssertEqual(alone.unreadable[.jamfProComputer], "Could not parse compliance.json")
     }
 
     /// The names file is read for the sites, the one name the Mac section needs, so an unreadable

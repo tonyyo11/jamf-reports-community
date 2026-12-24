@@ -250,6 +250,10 @@ final class SchoolDeviceHealthTests: XCTestCase {
         }
         XCTAssertTrue(
             cells.contains("not shown, the School device list could not be read"), "\(cells)")
+        // With the scan unread as well, the list is not the one thing to name.
+        try writeUnreadable(SchoolFleetService.deviceDetailKind)
+        XCTAssertEqual(try XCTUnwrap(health()).detailLines,
+                       ["Per-device details could not be read"])
         XCTAssertNil(SchoolDeviceHealth(.empty, scanTurnedOff: true), "no fleet, no card")
     }
 
@@ -296,6 +300,19 @@ final class SchoolDeviceHealthWorkbookTests: XCTestCase {
             XCTAssertTrue($0 is SheetSkippable)
         }
         XCTAssertNil(book.sheet(named: "Device Health"))
+    }
+
+    /// A damaged scan with no other list: the skip line would claim that nothing was cached.
+    func test_tabIsWrittenForAnUnreadScanAlone() throws {
+        let dir = try tempDir()
+        let kind = SchoolFleetService.deviceDetailKind
+        let folder = dir.appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("not json".utf8)
+            .write(to: folder.appendingPathComponent("\(kind)_20261019T080000.json"))
+        let book = Workbook()
+        try dash(dir, book).writeSchoolDeviceHealth()
+        XCTAssertNotNil(book.sheet(named: "Device Health"))
     }
 
     /// With every figure unread the tab is written and says so: the skip line would claim that
