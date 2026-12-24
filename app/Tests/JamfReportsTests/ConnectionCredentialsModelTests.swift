@@ -228,6 +228,23 @@ final class ConnectionCredentialsModelTests: XCTestCase {
         XCTAssertEqual(members(h).map(\.profile), ["acme-prod"])
     }
 
+    /// An unreached server must not send the admin to a secret that is fine.
+    func testAnUnreachedServerIsNotBlamedOnTheCredentials() async throws {
+        let body = #"{"message":"getting auth token: token exchange request failed: Post "#
+            + #"\"https://us.api.jamfcloud.com/auth/token\": dial tcp: lookup "#
+            + #"us.api.jamfcloud.com: no such host"}"#
+        let unreached = ConnectionCheck.verdict(
+            version: (exitCode: 3, stdout: Data(body.utf8)), probe: nil)
+        let h = try harness(mode: .addEnvironments, verdicts: ["acme-slow": unreached])
+        fill(h.model, ids: "env-slow Slow")
+        await h.model.run()
+
+        let message = try XCTUnwrap(h.model.rows.first).message
+        XCTAssertTrue(message.contains(FailureCause.unreachableLabel), message)
+        XCTAssertFalse(message.contains("client ID, secret"), message)
+        XCTAssertTrue(message.contains("remove-profile"), message)
+    }
+
     func testAFailedRegistrationRunsNoCheck() async throws {
         let h = try harness(mode: .addEnvironments, failRegistration: ["acme-staging"])
         fill(h.model, ids: "env-stage Staging")

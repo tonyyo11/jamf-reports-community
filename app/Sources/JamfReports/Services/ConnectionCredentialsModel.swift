@@ -49,7 +49,7 @@ final class ConnectionCredentialsModel {
         case updated(jamfProVersion: String?)
         case notJamfPro
         case rejected(FailureCause.Kind)
-        case notConfirmed(exitCode: Int32?)
+        case notConfirmed(exitCode: Int32?, unreachable: Bool = false)
         /// The ID passed the gateway, but the integration lacks Jamf Pro access for it (HTTP 403).
         case missingPermission(names: [String])
         case skipped(String)
@@ -311,7 +311,8 @@ final class ConnectionCredentialsModel {
         case .noJamfPro: return .notJamfPro
         case .rejectedID(let kind): return .rejected(kind)
         case .missingPermission(let names): return .missingPermission(names: names)
-        case .undecided(let exitCode): return .notConfirmed(exitCode: exitCode)
+        case .undecided(let exitCode, let unreachable):
+            return .notConfirmed(exitCode: exitCode, unreachable: unreachable)
         }
     }
 
@@ -352,7 +353,8 @@ final class ConnectionCredentialsModel {
             return .notJamfPro
         case .rejectedID(let kind): return .rejected(kind)
         case .missingPermission(let names): return .missingPermission(names: names)
-        case .undecided(let exitCode): return .notConfirmed(exitCode: exitCode)
+        case .undecided(let exitCode, let unreachable):
+            return .notConfirmed(exitCode: exitCode, unreachable: unreachable)
         }
     }
 
@@ -401,7 +403,13 @@ extension ConnectionCredentialsModel.Row {
                 ? L("Not added to the connection. \(reason)\(removalHint)") : reason + removalHint
         case .rejected(let kind):
             return ConnectionCheck.Verdict.rejectedID(kind).message + " " + removalHint
-        case .notConfirmed(let exitCode):
+        case .notConfirmed(let exitCode, let unreachable):
+            // An unreached server says nothing about the credentials.
+            if unreachable {
+                return isNew
+                    ? L("Not added: \(FailureCause.unreachableLabel). \(removalHint)")
+                    : FailureCause.unreachableLabel
+            }
             let cause = exitCode == CLIBridge.exitCodeTimedOut
                 ? L("no answer within \(Int(ConnectionCheck.timeout)) seconds")
                 : exitCode.map { L("exit \($0)") } ?? L("jamf-cli did not run")

@@ -21,8 +21,9 @@ enum ConnectionCheck {
         /// needs (a plain HTTP 403, not `OWNERSHIP_FORBIDDEN`). `names` holds what jamf-cli's
         /// hint names, empty when it names none.
         case missingPermission(names: [String])
-        /// The check could not tell.
-        case undecided(exitCode: Int32?)
+        /// The check could not tell. `unreachable`: no call got an answer, so the ID and the
+        /// credentials are not in question.
+        case undecided(exitCode: Int32?, unreachable: Bool = false)
     }
 
     /// Needs no permission.
@@ -58,6 +59,9 @@ enum ConnectionCheck {
             return .rejectedID(first.kind)
         }
         if first.kind == .missingPermission { return .missingPermission(names: first.names) }
+        if first.kind == .serverUnreachable {
+            return .undecided(exitCode: version.exitCode, unreachable: true)
+        }
         guard needsProbe(version) else { return .undecided(exitCode: version.exitCode) }
         guard let probe else { return .undecided(exitCode: nil) }
         if probe.exitCode == CLIBridge.exitCodeTimedOut {
@@ -70,10 +74,11 @@ enum ConnectionCheck {
         // The version call answered 404 and the gateway resolved the scope for this one (it
         // checks scope before capability), so the ID is known and holds no Jamf Pro.
         case .missingPermission: return .noJamfPro
+        case .serverUnreachable:
+            return .undecided(exitCode: probe.exitCode, unreachable: true)
         case .edgeBlocked, .notServed, .noDeclarationData, .softwareUpdatePlansOff,
              .noConfiguredBenchmark, .retiredGateway, .keychainLocked, .notConfiguredOnServer,
-             .unexpectedOutput, .serverUnreachable,
-             .other:
+             .unexpectedOutput, .other:
             return namesNoTenant(probe.stdout) ? .noJamfPro : .undecided(exitCode: probe.exitCode)
         }
     }
@@ -165,8 +170,9 @@ extension ConnectionCheck.Verdict {
             return L("The gateway recognizes this ID, but no Jamf Pro server answers for it. This environment's MDM is probably Jamf School. \(ProductName.display) reads Jamf School with a School API key, so set it up as a Jamf School workspace (Settings › Add connection, then Jamf School). If it should be Jamf Pro, check that the ID is for the environment that holds your Jamf Pro tenant.")
         case .missingPermission(let names):
             return L("\(Self.missingPermissionText(names: names)) You can continue; data that needs the permission will not collect until it is granted.")
-        case .undecided(let exitCode):
-            let cause = exitCode == CLIBridge.exitCodeTimedOut
+        case .undecided(let exitCode, let unreachable):
+            let cause = unreachable ? FailureCause.unreachableLabel
+                : exitCode == CLIBridge.exitCodeTimedOut
                 ? L("no answer within \(Int(ConnectionCheck.timeout)) seconds")
                 : exitCode.map { L("exit \($0)") }
             guard let cause else {
