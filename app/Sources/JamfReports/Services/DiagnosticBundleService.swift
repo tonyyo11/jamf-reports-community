@@ -204,12 +204,13 @@ final class DiagnosticRedactor {
     /// A file error's sentence is macOS's, in the Mac's language, and can name folders in any
     /// words. Shared text keeps the error's domain and code; the screen and the run log keep the
     /// sentence. The cut runs to the line's last codes, since a file name can spell one, and a
-    /// line cut before its code loses the rest of itself.
+    /// line cut before its code loses the rest of itself. The space after the marker is required
+    /// and not consumed: text is cut more than once, and the second time a code starts there.
     private static let systemSentence: NSRegularExpression = {
         let code = #" \((?:NSCocoaErrorDomain|NSPOSIXErrorDomain) -?\d+\)"#
         let marker = NSRegularExpression.escapedPattern(for: Localization.systemSentenceMarker)
         return mustCompile(
-            "(\(marker)) (?:[^\\n]*?((?:\(code))+)(?![^\\n]*\(code))|[^\\n]*$)",
+            "(\(marker))(?= )(?:[^\\n]*?((?:\(code))+)(?![^\\n]*\(code))|[^\\n]*$)",
             .anchorsMatchLines)
     }()
 

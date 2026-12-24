@@ -155,6 +155,83 @@ final class SystemSentenceRedactionTests: XCTestCase {
         }
     }
 
+    /// `redactedForSharing` cuts before it hides names, then `redactText` cuts again, and shared
+    /// text can be shared again: the code stays.
+    func testTheCodeSurvivesASecondCut() {
+        let line = "[warn] CSV folder not written: "
+            + systemError(Self.german).englishDescription
+        let expected = "[warn] CSV folder not written: [macOS error] (NSCocoaErrorDomain 513)"
+
+        XCTAssertEqual(shared(line), expected)
+        XCTAssertEqual(
+            DiagnosticRedactor().redactText(DiagnosticRedactor().redactText(line)), expected)
+    }
+
+    func testCutTwiceEqualsCutOnce() {
+        let german = systemError(Self.german).englishDescription
+        let both = CocoaError(.fileWriteUnknown, userInfo: [
+            NSUnderlyingErrorKey: POSIXError(.ENOSPC)]).englishDescription
+        let lines: [(line: String, once: String)] = [
+            ("[warn] x: " + german, "[warn] x: [macOS error] (NSCocoaErrorDomain 513)"),
+            (both, "[macOS error] (NSCocoaErrorDomain 512) (NSPOSIXErrorDomain 28)"),
+            ("[warn] x: [macOS error] Sie haben keine Rechte.", "[warn] x: [macOS error]"),
+            (german + ". Open Settings.",
+             "[macOS error] (NSCocoaErrorDomain 513). Open Settings."),
+            ("[warn] x: " + systemError(
+                "„b (NSPOSIXErrorDomain 1).xlsx“ fehlt.").englishDescription,
+             "[warn] x: [macOS error] (NSCocoaErrorDomain 513)"),
+            ("[macOS error]", "[macOS error]"),
+        ]
+        for (line, once) in lines {
+            XCTAssertEqual(DiagnosticRedactor.cutSystemSentences(line), once, line)
+            XCTAssertEqual(DiagnosticRedactor.cutSystemSentences(once), once, line)
+            XCTAssertEqual(shared(line), once, line)
+            XCTAssertEqual(shared(shared(line)), once, line)
+        }
+    }
+
+    /// A folder named after the marker is a folder, not an error: its line keeps the closing
+    /// quote the folder rule needs.
+    func testAFolderNameHoldingTheMarkerIsStillHidden() {
+        let line = #"[warn] retention.archive_dir "/Volumes/Acme[macOS error]x" is not used: "#
+            + "a link. Archiving to _archive in the workspace instead."
+        let expected = #"[warn] retention.archive_dir "REDACTED_FOLDER" is not used: "#
+            + "a link. Archiving to _archive in the workspace instead."
+
+        XCTAssertEqual(DiagnosticRedactor().redactText(line), expected)
+        XCTAssertEqual(shared(line), expected)
+    }
+
+    /// The other passes `redactedForSharing` runs twice must not change their own output.
+    func testSharingSharedTextAgainChangesNothing() {
+        let lines = [
+            "[info] GET https://jss.example.org:8443/api/v1/computers Authorization: Bearer abc.def",
+            "[info] serial C02XG0FDH7JY id 7f1c2a9e-4b3d-4c8a-9e21-5d6f7a8b9c0d user@example.org",
+            "[warn] /Users/jdoe/Library/Logs: The folder “AcmeShare” doesn’t exist",
+            #"[warn] output_dir "/Volumes/Acme" is not used; client_secret=abc123"#,
+            "[info] host jss.example.org 10.1.2.3 +1 (555) 010-0100",
+            "[warn] AcmeCorp on C02XG0FDH7JY-mac: not collected",
+        ]
+        for line in lines {
+            let once = shared(line)
+            XCTAssertNotEqual(once, line, "the line holds something to hide")
+            XCTAssertEqual(unnumbered(shared(once)), unnumbered(once), line)
+        }
+    }
+
+    /// A second pass gives a `/Users/` account placeholder a new number: the path pattern cannot
+    /// tell it from an account name. Nothing more is shown.
+    private func unnumbered(_ text: String) -> String {
+        text.replacingOccurrences(
+            of: "(?<=/Users/user)-[0-9a-f]{8}", with: "-#", options: .regularExpression)
+    }
+
+    private func shared(_ text: String) -> String {
+        LogRedactor.redactedForSharing(
+            text, profiles: [], otherNames: ["AcmeCorp"], namesFirst: ["C02XG0FDH7JY-mac"],
+            localWorkspaces: { [] })
+    }
+
     func testAnotherSystemsSentenceIsLeftAsItIs() {
         let offline = systemError(
             "The Internet connection appears to be offline.", domain: NSURLErrorDomain,
