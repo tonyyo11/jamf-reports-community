@@ -142,6 +142,44 @@ final class StaleHealthReadTests: XCTestCase {
             AutomationHealthModel.shared.attentionItems.filter { $0.code == .backupStale }.count, 1)
     }
 
+    /// Dismiss hides what the banner named; what it only counted is named next.
+    func testDismissLeavesTheItemsTheBannerDidNotName() throws {
+        addTeardownBlock { @MainActor in
+            AutomationHealthModel.shared.clearWorkspaceState()
+            AppSupport.defaults.removeObject(forKey: AttentionDismissals.key)
+        }
+        let codes: [AttentionCode] = [
+            .webhookRejected, .protectBackupSkipped, .siteLimitedLogin, .snapshotNotRead,
+            .runLogNotWritten,
+        ]
+        let open = codes.map {
+            AttentionItem(
+                code: $0, message: $0.rawValue, firstSeen: .testNoon, lastSeen: .testNoon,
+                count: 1, profile: "alpha")
+        }
+        AutomationHealthModel.shared.attentionItems = open
+        let store = makeStore()
+        /// What the banner's button hands over.
+        func dismiss() {
+            let banner = GlobalHealthBanner(
+                freshnessIssues: [], automationIssues: [], isRemediating: false,
+                onOpenAutomation: {},
+                attentionItems: AutomationHealthModel.shared.attentionItems,
+                onDismissAttention: { store.dismissAttention($0) })
+            banner.dismissNamed()
+        }
+        dismiss()
+        let left = AutomationHealthModel.shared.attentionItems
+        XCTAssertEqual(left, Array(open.suffix(2)))
+        XCTAssertEqual(
+            open.map { AttentionDismissals.isDismissed($0) }, [true, true, true, false, false])
+        XCTAssertEqual(
+            GlobalHealthBanner.headline(freshness: [], automation: [], attention: left)?.detail,
+            "snapshotNotRead; runLogNotWritten")
+        dismiss()
+        XCTAssertTrue(AutomationHealthModel.shared.attentionItems.isEmpty)
+    }
+
     /// What a refresh no longer finds is no longer dismissed: the same thing back is listed again.
     func testARefreshEndsTheDismissalOfWhatWasPutRight() async throws {
         try useTemporaryRoot(creating: ["alpha"])
@@ -163,7 +201,7 @@ final class StaleHealthReadTests: XCTestCase {
                 .contains { $0.code == .environmentCannotRun }
         }
         let first = try await listed("profiles: {}\n")
-        store.dismissAttention()
+        store.dismissAttention(AutomationHealthModel.shared.attentionItems)
         store.profiles = []
         _ = try await listed("profiles:\n  jamf_pro: alpha\n")
         store.profiles = logins

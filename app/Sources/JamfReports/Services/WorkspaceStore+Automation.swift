@@ -916,10 +916,13 @@ extension WorkspaceStore {
          unreadable: check.unreadableConfig.map { ConfigLoader.screenText(for: $0) })
     }
 
-    /// The banner's Dismiss: hides the open items on this Mac until each is seen again.
-    func dismissAttention() {
-        AttentionDismissals.dismiss(AutomationHealthModel.shared.attentionItems)
-        AutomationHealthModel.shared.attentionItems = []
+    /// The banner's Dismiss: hides `named`, the items it names, on this Mac until each is seen
+    /// again. The "+N more" were not shown, so they stay and are named next.
+    func dismissAttention(_ named: [AttentionItem]) {
+        AttentionDismissals.dismiss(named)
+        AutomationHealthModel.shared.attentionItems.removeAll {
+            AttentionDismissals.isDismissed($0)
+        }
     }
 
     /// Pure-ish freshness read: state dir → states → issues. `nonisolated` so

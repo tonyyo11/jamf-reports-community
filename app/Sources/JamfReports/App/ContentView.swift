@@ -141,7 +141,7 @@ struct ContentView: View {
                                 AutomationHealthModel.shared.openRunLogRequested = log
                                 land(.runs)
                             },
-                            onDismissAttention: { workspace.dismissAttention() }
+                            onDismissAttention: { workspace.dismissAttention($0) }
                         )
                     }
                     // Reports a newer stable release; also in demo mode, since it is
