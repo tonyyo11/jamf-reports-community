@@ -195,12 +195,14 @@ struct AutomationView: View {
         }
         let (candidates, hasHandBuilt) = await Task.detached(priority: .utility) {
             let installed = LaunchAgentService.installedLegacy().schedules
-            let storeLabels = Set(ScheduleStore().loadOrEmpty().map(\.label))
+            let records = ScheduleStore().loadOrEmpty()
             let fileNames = Set((try? FileManager.default.contentsOfDirectory(
                 atPath: LaunchAgentService.agentsDir.path)) ?? [])
             return (ScheduleConsolidation.stillLoaded(
-                installed: installed, storeLabels: storeLabels, fileNames: fileNames),
-                !storeLabels.isEmpty)
+                installed: installed,
+                storeLabels: ScheduleConsolidation.reproducedLabels(
+                    records, agentsDir: LaunchAgentService.agentsDir),
+                fileNames: fileNames), !records.isEmpty)
         }.value
         hasHandBuiltSchedule = hasHandBuilt
         consolidationCandidates = candidates

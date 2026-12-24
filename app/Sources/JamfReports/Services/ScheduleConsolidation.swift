@@ -22,6 +22,19 @@ enum ScheduleConsolidation {
         var id: String { label }
     }
 
+    /// Labels whose `<label>.plist` runs at the times the app's record does. Retiring any other
+    /// would change when that schedule runs, so it is left to Config Doctor.
+    static func reproducedLabels(_ records: [ScheduleRecord], agentsDir: URL) -> Set<String> {
+        Set(records.filter { record in
+            guard LaunchAgentWriter.isValidLabel(record.label),
+                  let bytes = try? BoundedFile.read(
+                      agentsDir.appendingPathComponent("\(record.label).plist"),
+                      limit: BoundedFile.documentLimit, followSymlinks: false, inside: agentsDir)
+            else { return false }
+            return LegacyResidueCleanup.runsAt(record.schedule, bytes)
+        }.map(\.label))
+    }
+
     /// Imported hand-built plists that are still loaded by launchd. Until the
     /// operator retires them, each fires twice: once from launchd, once from
     /// the tick. Managed plists never appear here — the first launch removed them.

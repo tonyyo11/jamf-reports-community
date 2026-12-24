@@ -29,6 +29,33 @@ final class ScheduleConsolidationTests: XCTestCase {
             installed: [], storeLabels: ["x"], fileNames: []).isEmpty)
     }
 
+    /// The card offers to retire a file only when the app runs that schedule at the file's times.
+    func testOnlyAPlistTheRecordReproducesIsOffered() throws {
+        let agents = FileManager.default.temporaryDirectory
+            .appendingPathComponent("consolidate-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: agents) }
+        func record(_ name: String, _ time: String, fires: [String: Int]) throws -> ScheduleRecord {
+            let label = "\(LaunchAgentWriter.labelPrefix).alpha.\(name)"
+            try PropertyListSerialization.data(
+                fromPropertyList: ["Label": label, "StartCalendarInterval": fires],
+                format: .xml, options: 0)
+                .write(to: agents.appendingPathComponent("\(label).plist"))
+            return try XCTUnwrap(ScheduleRecord(schedule: Schedule(
+                name: name, profile: "alpha", schedule: time, cadence: "custom",
+                mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+                enabled: true, launchAgentLabel: label)))
+        }
+        let six = ["Hour": 6, "Minute": 0]
+        let records = try [
+            record("two", "2× weekly · Mon 08:00", fires: six),
+            record("hourly", "Daily 00:30", fires: ["Minute": 30]),
+            record("day", "Daily 06:00", fires: six),
+        ]
+        XCTAssertEqual(ScheduleConsolidation.reproducedLabels(records, agentsDir: agents),
+                       ["\(LaunchAgentWriter.labelPrefix).alpha.day"])
+    }
+
     /// The retire reads `<label>.plist` only, so a plist under another name is not offered
     /// (Config Doctor still names it).
     func testAPlistUnderAnotherFileNameIsNotOffered() {
