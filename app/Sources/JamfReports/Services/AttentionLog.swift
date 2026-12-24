@@ -163,31 +163,40 @@ final class AttentionLog: Sendable {
             ? folder.appendingPathComponent("\(WorkspaceStore.appCollectRunLabel)_status.json")
             : nil) else { return }
         let records = Self.records(inFolder: folder)
-        let newest = Self.newest(of: records)
+        let newest = Self.newest(of: records, now: now)
         let merged = AttentionItem.merging(
-            Self.kept(newest?.items ?? [], of: profile, now: now), changes, kinds: kinds,
-            profile: profile, runLog: record?.runLog, now: now)
+            Self.kept(Self.openSet(in: records, now: now), of: profile, now: now), changes,
+            kinds: kinds, profile: profile, runLog: record?.runLog, now: now)
         // Stamped after the set it merged, so a peer whose clock runs ahead cannot make this
         // commit read as older and lose it.
-        guard Self.write(
-            merged, at: max(now.timeIntervalSince1970, Self.after(newest?.at)), into: target),
-              let merges = newest?.at, Self.isAhead(merges, now: now) else { return }
+        let next = Self.after(newest.map { Self.rank($0.at, now: now) })
+        guard Self.write(merged, at: max(now.timeIntervalSince1970, next), into: target),
+              records.contains(where: { Self.isAhead($0.at, now: now) }) else { return }
         // A set stamped by a clock that is wrong is in this one now. Left there, it would be the
         // newest again once its day had come, over all that was raised and cleared since. Its
         // file gets the merged set too, so whichever a sync brings first holds all of it.
         let left = records.map(\.at).filter { !Self.isAhead($0, now: now) }.max()
         let real = max(now.timeIntervalSince1970, Self.after(left))
-        // The newest last: until then it stands before the older ones ahead.
+        // The newest last: until then it stands before the older ones ahead. One that cannot be
+        // rewritten keeps this commit's stamp after it, and the others get theirs.
         let ahead = records.filter { Self.isAhead($0.at, now: now) && $0.url != target }
             .sorted { $0.at < $1.at }
-        guard ahead.allSatisfy({ Self.write(merged, at: real, into: $0.url, over: $0.at) })
-        else { return }
+        let rewritten = ahead.map { Self.write(merged, at: real, into: $0.url, over: $0.at) }
+        guard !rewritten.contains(false) else { return }
         Self.write(merged, at: Self.after(real), into: target)
     }
 
-    /// The next stamp after `at`; a millisecond is lost in a very large one.
-    private static func after(_ at: Double?) -> Double {
-        at.map { max($0 + 0.001, $0.nextUp) } ?? 0
+    /// The next stamp after `at`.
+    private static func after(_ at: Double?) -> Double { at.map { $0 + 0.001 } ?? 0 }
+
+    /// What a stamp counts for beside others. More than a year ahead it stands behind them all: the
+    /// limit moves with the clock, so there is always a later stamp that counts.
+    private static func rank(_ at: Double, now: Date) -> Double {
+        isPastTheLimit(at, now: now) ? 0 : at
+    }
+
+    private static func isPastTheLimit(_ at: Double, now: Date) -> Bool {
+        at > now.timeIntervalSince1970 + 366 * 86_400
     }
 
     private static func isAhead(_ at: Double, now: Date) -> Bool {
@@ -201,8 +210,8 @@ final class AttentionLog: Sendable {
     static func openItems(profile: String, code: AttentionCode? = nil) -> [AttentionItem] {
         guard let workspace = ProfileService.workspaceURL(for: profile),
               let folder = existingAutomationFolder(in: workspace) else { return [] }
-        let items = newest(of: records(inFolder: folder))?.items ?? []
         let now = Date()
+        let items = openSet(in: records(inFolder: folder), now: now)
         // Picked first: cleaning one message reads several files.
         return onePerCode(items.filter { $0.profile == profile && code ?? $0.code == $0.code })
             .map { item in
@@ -220,8 +229,18 @@ final class AttentionLog: Sendable {
         let items: [AttentionItem]
     }
 
-    private static func newest(of records: [StoredRecord]) -> StoredRecord? {
-        records.max { $0.at < $1.at }
+    private static func newest(of records: [StoredRecord], now: Date) -> StoredRecord? {
+        records.max { (rank($0.at, now: now), $0.at) < (rank($1.at, now: now), $1.at) }
+    }
+
+    /// The newest set's items, then those of each set past the limit, which stands behind it until
+    /// a commit gives it the right date. To a clock years behind every set is past it, and only
+    /// the newest counts.
+    private static func openSet(in records: [StoredRecord], now: Date) -> [AttentionItem] {
+        guard let latest = newest(of: records, now: now) else { return [] }
+        guard !isPastTheLimit(latest.at, now: now) else { return latest.items }
+        return latest.items
+            + records.filter { isPastTheLimit($0.at, now: now) }.flatMap(\.items)
     }
 
     private static func records(inFolder folder: URL) -> [StoredRecord] {
@@ -255,13 +274,18 @@ final class AttentionLog: Sendable {
         return items.filter { seen.insert("\($0.code.rawValue)|\($0.profile)").inserted }
     }
 
+    /// `fields` without a value that a rewrite of the file could not write.
+    private static func writable(_ fields: [String: Any]) -> [String: Any] {
+        fields.filter { JSONSerialization.isValidJSONObject([$0.key: $0.value]) }
+    }
+
     /// The `attention` keys of the status file at `url`, for a rewrite to carry over.
     static func storedKeys(in url: URL) -> [String: Any] {
         guard let data = try? BoundedFile.read(
                   url, limit: BoundedFile.documentLimit, followSymlinks: false),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return [:] }
-        return json.filter { [attentionKey, attentionAtKey].contains($0.key) }
+        return writable(json.filter { [attentionKey, attentionAtKey].contains($0.key) })
     }
 
     private static let attentionKey = "attention"
@@ -311,9 +335,10 @@ final class AttentionLog: Sendable {
         if let data = try? BoundedFile.read(
                target, limit: BoundedFile.documentLimit, followSymlinks: false),
            let existing = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            payload = existing
+            payload = writable(existing)
         }
-        if let stamp, payload[attentionAtKey] as? Double != stamp { return false }
+        // Read as `stamp` was: the two JSON readers differ on a long number.
+        if let stamp, stored(in: target)?.at != stamp { return false }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         do {
