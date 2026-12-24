@@ -173,7 +173,7 @@ there. 2.12 exited 0. Choose before you upgrade a Mac that backs up on a schedul
 | `false` | Not backed up there | 0 |
 | `true`, confirmed on that Mac | Backed up there | 0 when the backup works |
 | `true`, not confirmed | Not backed up | 7 |
-| Not set; a backup schedule has succeeded on that Mac, and `backups/` still holds a scheduled backup it made, Jamf Pro part included | Backed up for three runs in all, then not | 0, then 7 |
+| Not set; a backup schedule for that workspace, or for several workspaces, has succeeded on that Mac, and `backups/` still holds a scheduled or command-line backup it made, Jamf Pro part included | Backed up for three runs in all, then not | 0, then 7 |
 | Not set, any other Mac | Not backed up | 7 |
 
 Each workspace has three such runs on each Mac. A run uses one when jamf-cli wrote a file to that
@@ -221,8 +221,8 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Jamf School **Device Health** tab | Also written when a per-device scan is all there is to show. 2.12 reported nothing cached. |
 | A tab that cannot be built | It is left out, and one new row below the Cover's list of tabs names it: "Not in this workbook: ...". The Jamf School workbook has the row below the School Overview table. No other row moves. If your sheet settings leave the Cover or School Overview out, only the exit code and the run log say so. It also names a failed tab that has no tab of its own to say so, such as one whose saved data holds only `null`. Read this row first when a tab you expect is missing. |
 | Every tab fails | No workbook, companion HTML or Latest copy is written. The run names the tabs and exits 1. The Cover counts as a tab: a workbook that still has its Cover is saved, and the run is Partial. |
-| Hardware Models | **Count** holds a dash, which is text, where a model's count could not be read. It held 0 or a sum that was too small. A computer model with a dash stands first in its list, so the limit of 20 models does not drop it. |
-| HTML report, **Mac count history** | A day with a macOS version count that could not be read gets no point, so its date is missing from the chart. The run log says which day, or how many saved points are left out. |
+| Hardware Models | **Count** holds a dash, which is text, where a model's count could not be read. It held 0 or a sum that was too small. A computer model with a dash stands first in its list, which still holds 20 models. |
+| HTML report, **Mac count history** | A run that could not read a macOS version count adds no point, and a saved point with such a count is left out. The date is missing from the chart only when no other point for that day can be read. The run log says which day, or how many saved points are left out. |
 | Jamf Protect only workspace | The workbook is now the Cover and Protect tabs. The HTML report and PDF hold the Protect sections only, whatever template you choose. Old Jamf Pro files in the data folder are no longer reported, so there is no inventory CSV, Period report or AI summary. |
 | Protect only, **Needs attention** in the HTML report | Counts open Protect alerts. Says which files were not collected or could not be read, which checks could not run, and how many Macs a check could not judge. |
 | Protect Computers | Three new columns at the end: Signatures Behind, Agent Behind, Disconnected Over 24 h. |
