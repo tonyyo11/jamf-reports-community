@@ -55,6 +55,25 @@ final class SourceTimingServiceTests: XCTestCase {
             "the record names the profile each command was started as")
     }
 
+    /// The action log is read from a date the run's own time sets, as in a collect. A query
+    /// dated otherwise asks the server for more and times a call collect does not make.
+    func testTheActionLogQueryIsDatedForTheRun() async throws {
+        _ = useTemporaryTickLock()
+        var inputs = CollectSourcesPlan.Inputs(product: .jamfPro, profile: "lab")
+        inputs.installedVersion = "1.40.0"
+        inputs.optInList = [ReportEngine.actionLogsKind]
+        let executor = StubTimingExecutor()
+        _ = try await run(
+            kinds: [ReportEngine.actionLogsKind], executor: executor,
+            dependencies: timingDependencies(
+                version: "1.40.0", plan: CollectSourcesPlan.build(inputs),
+                directory: try timingTempFolder()))
+        let argv = try XCTUnwrap(executor.asks.first?.command.argv)
+        // 31 days before the run's 2027-01-15: the 30-day window and the day before it.
+        XCTAssertTrue(
+            argv.contains { $0.hasPrefix("createdTime=ge=2026-12-15T00:00:00.000Z,") }, "\(argv)")
+    }
+
     /// The field is the `--profile` value and nothing else; a command nothing started has none,
     /// which reads as unknown and never as the workspace's login.
     func testOnlyAStartedCommandNamesALogin() async throws {
