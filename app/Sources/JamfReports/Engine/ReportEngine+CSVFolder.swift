@@ -54,25 +54,43 @@ extension Workbook {
     enum CSVFolderError: Error, LocalizedError {
         case stagingFolderNotMade(String)
         case folderNotReplaced(String)
+        case folderNotTrashed(String, holding: [String], reason: String)
 
         var errorDescription: String? {
             switch self {
             case .stagingFolderNotMade(let name): return "could not make a staging folder for \(name)"
             case .folderNotReplaced(let name):
                 return "\(name) already exists and holds more than CSV files; move it aside first"
+            case .folderNotTrashed(let name, let files, let reason):
+                return "\(name) already holds \(Workbook.listed(files)), which this run does not "
+                    + "write, and could not be moved to the Trash (\(reason)); move it aside first"
             }
         }
+    }
+
+    /// Moves a folder to the Trash. The call needs no window, so a scheduled run makes it too. It
+    /// goes to the person's own Trash whatever a test does with the home folder, so a test puts
+    /// its own step here and one that does not finds no Trash.
+    @TaskLocal static var trash: @Sendable (URL) throws -> Void = { url in
+        #if DEBUG
+        if NSClassFromString("XCTestCase") != nil { throw CocoaError(.featureUnsupported) }
+        #endif
+        try FileManager.default.trashItem(at: url, resultingItemURL: nil)
     }
 
     /// Writes one `<tab name>.csv` per tab into `folder`, replacing a folder of that name as a
     /// whole (`AtomicInstall`): the files are staged in a hidden sibling first, so a failure
     /// leaves the old folder and no half-written one, and a link at the folder's name is
-    /// replaced, never written through. Returns how many files were written; a workbook whose
+    /// replaced, never written through. A folder holding a file this run writes no name for goes
+    /// to the Trash first (`onTrashed` gets those names), and stays where it is when that fails:
+    /// it is never deleted. Returns how many files were written; a workbook whose
     /// tabs hold no cells writes nothing and leaves `folder` alone. Two tabs whose names differ
     /// only by case or accents get `_2`, `_3`, ... as tab names do, since the volume would
     /// otherwise make them one file.
     @discardableResult
-    func writeCSVFolder(to folder: URL, now: Date = Date()) throws -> Int {
+    func writeCSVFolder(
+        to folder: URL, now: Date = Date(), onTrashed: ([String]) -> Void = { _ in }
+    ) throws -> Int {
         let fm = FileManager.default
         let parent = folder.deletingLastPathComponent()
         try fm.createDirectory(at: parent, withIntermediateDirectories: true)
@@ -105,14 +123,41 @@ extension Workbook {
             throw CSVFolderError.stagingFolderNotMade(folder.lastPathComponent)
         }
 
+        if AtomicInstall.isRealFolder(folder), Self.holdsOnlyCSVFiles(folder) {
+            guard let lost = Self.files(in: folder, notIn: used) else {
+                throw CSVFolderError.folderNotReplaced(folder.lastPathComponent)
+            }
+            if !lost.isEmpty {
+                do { try Self.trash(folder) } catch {
+                    throw CSVFolderError.folderNotTrashed(
+                        folder.lastPathComponent, holding: lost, reason: error.englishDescription)
+                }
+                onTrashed(lost)
+            }
+        }
         do {
-            try AtomicInstall.install(
-                staging, at: folder, replacingFolderIf: Self.holdsOnlyCSVFiles)
+            // Asked again at the swap: a file that came in since is not lost with the folder.
+            try AtomicInstall.install(staging, at: folder) {
+                Self.holdsOnlyCSVFiles($0) && Self.files(in: $0, notIn: used) == []
+            }
         } catch let error as POSIXError where error.code == .ENOTEMPTY {
             throw CSVFolderError.folderNotReplaced(folder.lastPathComponent)
         }
         installed = true
         return written
+    }
+
+    /// The files in `folder` whose names, as the volume reads them, are not in `names`: what
+    /// replacing it would lose (Finder's `.DS_Store` aside). Nil when it cannot be listed.
+    private static func files(in folder: URL, notIn names: Set<String>) -> [String]? {
+        RunManifest.entries(of: folder)?.map(\.lastPathComponent)
+            .filter { !names.contains(ProfileName.folderKey($0)) }
+    }
+
+    /// Up to five names for one log line. Anyone who can write to the folder chose them.
+    static func listed(_ files: [String]) -> String {
+        let shown = files.prefix(5).map(ConfigSchema.displayText).joined(separator: ", ")
+        return files.count > 5 ? shown + " and \(files.count - 5) more" : shown
     }
 
     /// True for a folder an earlier run could have written: only regular `.csv` files (and
@@ -182,8 +227,8 @@ extension ReportEngine {
     /// Writes the CSV folder beside `workbookURL` when the caller asked (`requested`: the
     /// Generate sheet's format, the CLI flag) or `output.csv_folder` is on, from the tabs
     /// `workbook` holds. The workbook is already on disk when this runs, so a failure is one
-    /// `[warn]` line, never an error and never `[partial]` (a retry cannot help), as for the
-    /// companion HTML. Returns the folder written; a caller that asked decides on nil.
+    /// `[warn]` line and never an error, as for the companion HTML. Returns the folder written;
+    /// on nil a caller that asked for it ends its run short, and one that did not keeps its result.
     @discardableResult
     static func writeCSVFolder(
         of workbook: Workbook, besideWorkbook workbookURL: URL, requested: Bool,
@@ -193,7 +238,12 @@ extension ReportEngine {
         let folder = csvFolderURL(besideWorkbook: workbookURL)
         do {
             let count = try ReportWriteFailure.naming(folder) {
-                try workbook.writeCSVFolder(to: folder)
+                try workbook.writeCSVFolder(to: folder) { lost in
+                    onLine?(.init(
+                        timestamp: Date(), level: .info,
+                        text: "[info] moved the earlier \(folder.lastPathComponent) to the Trash: "
+                            + "this run does not write \(Workbook.listed(lost))"))
+                }
             }
             guard count > 0 else {
                 onLine?(.init(timestamp: Date(), level: .warn,

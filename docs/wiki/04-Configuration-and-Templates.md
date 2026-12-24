@@ -443,6 +443,14 @@ there and the app cannot write is reported as failed, and
 the run log says so and the exit code does not change. One cause, with `output.timestamp_outputs`
 off, is a folder of that name holding more than CSV files, which the app does not replace: move it
 aside.
+
+A run that reuses a file name (with `output.timestamp_outputs` off, or `--output` naming the same
+file) replaces the earlier CSV folder as a whole. When that folder holds a CSV the new one does not
+have, such as a file of yours or a tab you have since removed, it goes to the Trash and the run log
+names the files. Where it cannot go to the Trash, as on some network volumes, it stays as it is and
+the new folder is not written. A CSV of yours named like one of the workbook's tabs is replaced, so
+keep your own files in another folder.
+
 `output.latest_copy: true` (default off; Config › Output) also copies each file a run made
 (the workbook, its CSV folder, the HTML and PDF formats and the inventory CSV) into a `Latest`
 folder inside the reports folder, without the date and time in the name
