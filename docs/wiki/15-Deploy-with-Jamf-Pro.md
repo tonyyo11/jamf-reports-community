@@ -217,8 +217,8 @@ anything else that still installs 2.12.0, before or together with the 3.0 deploy
 
 **A Mac that has both apps.** Besides a 2.12.0 reinstall, the package leaves `JamfReports.app`
 in place when `Junco.app` is already there or the old copy fails the signature check. With an old
-copy still installed, the background item goes with whichever copy was opened last (seen on
-macOS 26), and scheduled runs with it. To find these Macs, use an extension attribute like this
+copy still installed, either copy can start the scheduled runs, and both can, so one workspace can
+get two runs (seen on macOS 26). Removing the old copy ends that. To find these Macs, use an extension attribute like this
 one. After a normal upgrade the old name is only a link, so it reports `none`:
 
 ```zsh
