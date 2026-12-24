@@ -428,7 +428,6 @@ final class FleetDeviceStore {
     /// The collect date of each layer's newest list.
     private nonisolated static func layerStamps(dataDir: URL) -> [SecurityLayer: Date] {
         var stamps: [SecurityLayer: Date] = [:]
-        stamps[.protect] = snapshotStamp(dataDir: dataDir, kinds: ["protect-computers"])
         stamps[.securityCloud] = snapshotStamp(
             dataDir: dataDir, kinds: [ReportEngine.securityRiskKind])
         return stamps
@@ -468,10 +467,10 @@ final class FleetDeviceStore {
         if source.securityCloud { facts.securityCloudRead = SecurityRiskRow.read(dataDir: dataDir) }
         facts.layerStamps = layerStamps(dataDir: dataDir)
         let protect = ProtectDashboardService.load(dataDir: dataDir)
-        // A list that was not read dates nothing.
-        if protect.unreadableKinds.contains("protect-computers") {
-            facts.layerStamps[.protect] = nil
-        }
+        // The Protect reader's own pick, which may be flat in the data folder. A list that was not
+        // read dates nothing.
+        facts.layerStamps[.protect] = protect.unreadableKinds.contains("protect-computers")
+            ? nil : protect.sourceDates["protect-computers"]
         if case .notCollected? = facts.securityCloudRead { facts.layerStamps[.securityCloud] = nil }
         if source.school {
             readSchool(into: &facts, dataDir: dataDir, protect: protect)

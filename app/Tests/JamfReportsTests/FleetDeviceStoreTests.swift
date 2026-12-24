@@ -1191,6 +1191,21 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertGreaterThan(store.revision, second.0)
     }
 
+    /// The Protect reader also takes a file flat in the data folder; the date is that file's.
+    func testTheProtectDateIsTheFileItsReaderPicked() async throws {
+        let profile = "fleetlayerflat"
+        _ = try layerWorkspace(profile)
+        let flat = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+            .appendingPathComponent(
+                "jamf-cli-data/protect-computers_\(protectNinetySixHoursLater).json")
+        try TestFixtures.copyFile(
+            TestFixtures.dir("jamf-cli-data/protect-computers/computers_happy.json"), to: flat)
+        let store = FleetDeviceStore()
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts)
+        XCTAssertEqual(store.layerDates[.protect], FileManager.snapshotDate(of: flat))
+    }
+
     /// The Protect and Security Cloud headers are dated by these.
     func testAnUnreadLayerListDatesNothing() async throws {
         let profile = "fleetlayerunread"
