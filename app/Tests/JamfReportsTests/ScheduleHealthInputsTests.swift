@@ -270,7 +270,50 @@ final class ScheduleHealthInputsTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports/Views/SchedulesView.swift")
         XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
-            .contains("LaunchAgentService.unreadableTimeReason(schedule.schedule)"))
+            .contains("unreadableTimeReason(schedule.schedule, label: schedule.launchAgentLabel)"))
+    }
+
+    /// A pre-2.8 plist with two calendar entries imports as a time the app cannot run, and the
+    /// import leaves the plist loaded: the words must not say the schedule is stopped.
+    func testAnImportedPlistStillThereIsSaidToRunStill() throws {
+        let agents = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: agents) }
+        let label = "\(LaunchAgentWriter.labelPrefix).alpha.two"
+        let file = agents.appendingPathComponent("\(label).plist")
+        let body: [String: Any] = [
+            "Label": label,
+            "ProgramArguments": [
+                "/Applications/JamfReports.app/Contents/MacOS/JamfReports", "--scheduled-run",
+                "--profile", "alpha", "--mode", "jamf-cli-only",
+            ],
+            "StartCalendarInterval": [
+                ["Weekday": 1, "Hour": 8, "Minute": 0], ["Weekday": 4, "Hour": 8, "Minute": 0],
+            ],
+        ]
+        try PropertyListSerialization.data(fromPropertyList: body, format: .xml, options: 0)
+            .write(to: file)
+        let imported = try XCTUnwrap(
+            LaunchAgentService.installedLegacy(in: agents).schedules.first)
+        XCTAssertTrue(imported.schedule.hasPrefix("2×"), imported.schedule)
+        func reason() -> String {
+            LaunchAgentService.healthInputs(
+                schedules: [imported], statusProfile: nil,
+                refusal: { _ in nil }, warning: { _ in nil }, agentsDir: agents
+            ).first?.refusal ?? ""
+        }
+
+        XCTAssertTrue(reason().contains("may still run it"), reason())
+        XCTAssertTrue(reason().contains("Config Doctor"), reason())
+        // The row those words point to is there, with its command.
+        let rows = ConfigDoctorService.legacyPlistRows(agentsDir: agents)
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertTrue(rows.first?.hint?.contains("launchctl bootout") == true)
+
+        try FileManager.default.removeItem(at: file)
+        XCTAssertFalse(reason().contains("may still run it"), reason())
+        XCTAssertTrue(reason().contains("cannot run on its schedule"), reason())
     }
 
     func testAnUnreadableTimeReachesTheFailingRow() throws {

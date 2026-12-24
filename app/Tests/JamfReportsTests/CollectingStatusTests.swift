@@ -237,7 +237,7 @@ final class CollectingStatusTests: XCTestCase {
         XCTAssertEqual(
             CollectingStatus.scheduleFaultText(
                 [issue(.failing, reason: "Bad time.", unreadableTime: true)], now: now),
-            "Daily collect can't run on schedule. Bad time.")
+            "Daily collect: Bad time.")
         XCTAssertEqual(
             CollectingStatus.scheduleFaultText(
                 [issue(.failing, name: "Managed Backup", multi: true, last: last)], now: now),

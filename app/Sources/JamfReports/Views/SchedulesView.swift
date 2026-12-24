@@ -137,7 +137,8 @@ struct SchedulesView: View {
             profileFilterStrip
             // This is the Automation screen while Manage automation is off, so it says why.
             ForEach(workspace.schedules.filter(\.enabled)) { schedule in
-                if let reason = LaunchAgentService.unreadableTimeReason(schedule.schedule) {
+                if let reason = LaunchAgentService
+                    .unreadableTimeReason(schedule.schedule, label: schedule.launchAgentLabel) {
                     InlineBanner(
                         icon: "exclamationmark.triangle", tone: .warn,
                         announcement: "\(schedule.name): \(reason)"

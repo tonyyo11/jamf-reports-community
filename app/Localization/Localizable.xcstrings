@@ -4012,52 +4012,6 @@
         }
       }
     },
-    "%@ can't run on schedule%@. %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kann%@ nicht nach Zeitplan ausgeführt werden. %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ can't run on schedule%2$@. %3$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ no se puede ejecutar según lo programado%@. %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ne peut pas s’exécuter à l’heure prévue%@. %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ non può essere eseguito come previsto%@. %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@はスケジュールどおりに実行できません%@。%@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ não pode ser executado no horário programado%@. %@"
-          }
-        }
-      }
-    },
     "%@ can't run%@. %@" : {
       "localizations" : {
         "de" : {
@@ -168067,6 +168021,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O app não consegue ler o horário deste agendamento, “%@”, portanto ele não pode ser executado no horário programado até que o horário seja corrigido; Executar agora continua funcionando. Exclua-o e adicione-o novamente."
+          }
+        }
+      }
+    },
+    "The app cannot read this schedule's time, “%@”, so it will not run it on schedule, but an older schedule file on this Mac may still run it. Run now still works. Config Doctor shows how to remove that file; then delete this schedule and add it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen und führt ihn deshalb nicht nach Zeitplan aus, aber eine ältere Zeitplandatei auf diesem Mac führt ihn möglicherweise noch aus. „Jetzt ausführen“ funktioniert weiterhin. Config Doctor zeigt, wie Sie diese Datei entfernen; löschen Sie dann diesen Zeitplan und fügen Sie ihn erneut hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no la ejecuta según lo programado, pero un archivo de programación más antiguo en este Mac puede seguir ejecutándola. Ejecutar ahora sigue funcionando. Config Doctor indica cómo eliminar ese archivo; después, elimine esta programación y vuelva a añadirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », et ne l’exécute donc pas à l’heure prévue, mais un ancien fichier de planification sur ce Mac peut encore l’exécuter. Exécuter maintenant fonctionne toujours. Config Doctor indique comment supprimer ce fichier ; supprimez ensuite cette planification et ajoutez-la de nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non la esegue come previsto, ma un file di pianificazione precedente su questo Mac potrebbe ancora eseguirla. Esegui ora funziona ancora. Config Doctor mostra come rimuovere quel file; eliminare poi questa pianificazione e aggiungerla di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、アプリはスケジュールどおりには実行しませんが、この Mac にある以前のスケジュールファイルがまだ実行する可能性があります。「今すぐ実行」は引き続き使えます。Config Doctor でそのファイルの削除方法を確認してから、このスケジュールを削除して、もう一度追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, por isso não o executa no horário programado, mas um arquivo de agendamento antigo neste Mac ainda pode executá-lo. Executar agora continua funcionando. O Config Doctor mostra como remover esse arquivo; depois, exclua este agendamento e adicione-o novamente."
           }
         }
       }

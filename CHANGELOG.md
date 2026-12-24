@@ -405,6 +405,8 @@ versions in this repository map to git tags.
   cannot read will not run on its schedule, and that Run now still runs it. The Overview no longer
   says such a schedule cannot run at all, and its failing row offers Run History only when there is a
   run to show.
+- When a schedule's time cannot be read and its old file from before 2.8 is still on the Mac, the app
+  now says that file may still run it, and points to Config Doctor for how to remove it.
 - A schedule with a time the app cannot read (one imported from before 2.8, or edited by hand) is
   now reported as failing: the app's banner names it, and Automation and the Overview say it will
   not run on schedule. Before, it was skipped without a word.
