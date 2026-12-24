@@ -74,9 +74,6 @@ struct AutomationView: View {
     // so the banner doesn't fire when nothing wants the ticker running. Refreshed
     // alongside `consolidationCandidates`, which already reads the same store.
     @State private var hasHandBuiltSchedule = false
-    // Other copies of the app on this Mac, read once when the screen appears.
-    @State private var otherCopies: [URL] = []
-    @State private var copiesTeamID = ""
 
     var body: some View {
         PageScaffold(spacing: 16) {
@@ -85,20 +82,11 @@ struct AutomationView: View {
                 title: L("Automation Policy"),
                 subtitle: L("Set how often data refreshes and reports generate — it applies to every profile automatically, adjusting as profiles are added or removed.")
             )
+            .modifier(AppCopyNotices())
             if workspace.demoMode {
                 Card { Text("Automation is unavailable in demo mode.")
                     .foregroundStyle(Theme.Colors.fgMuted) }
             } else {
-                if let warning = ManagedAutomation.bundleLocationWarning() {
-                    InlineBanner(icon: "exclamationmark.triangle", tone: .warn) {
-                        Text(warning).font(.callout)
-                    }
-                }
-                ForEach(otherCopies, id: \.self) { copy in
-                    OtherCopyBanner(copy: copy, teamID: copiesTeamID) {
-                        otherCopies.removeAll { $0 == copy }
-                    }
-                }
                 if tickerDisabledBannerShouldShow(
                     policy: policy, hasHandBuilt: hasHandBuiltSchedule,
                     tickerStatus: workspace.tickerStatus
@@ -142,7 +130,7 @@ struct AutomationView: View {
                         onAdd: addGroup
                     )
                 }
-                // About imported legacy plists, not the policy — shows in both modes.
+                // About imported legacy plists, so not gated on the policy. This screen is managed-only.
                 if !consolidationCandidates.isEmpty {
                     ConsolidationCard(
                         candidates: consolidationCandidates,
@@ -165,14 +153,6 @@ struct AutomationView: View {
         // Seed the decoded policy on first appearance (onChange only fires on
         // subsequent edits).
         .task { policy = AutomationPolicy.parse(policyRaw) }
-        .task(id: workspace.demoMode) {
-            // Cleared: a banner found before demo mode would still move a real app.
-            guard !workspace.demoMode else {
-                otherCopies = []
-                return
-            }
-            (otherCopies, copiesTeamID) = await RenameUpgrade.findOtherCopies()
-        }
         // Discover profiles off-main once per profile switch (subprocess + I/O).
         .task(id: workspace.profile) { await loadDiscoveredProfiles() }
     }

@@ -1085,6 +1085,11 @@ versions in this repository map to git tags.
 - When one month of the change log cannot be read, or would grow past what the app reads, no month is changed. The months before it were changed and its own new lines were left waiting.
 - Two messages are now translated: that no saved data could be read, and that a workspace merge did not start because its list of files is too long.
 - A Jamf School or Jamf Protect overview that read nothing (a refused key or password, or no connection) is no longer saved over yesterday's figures or dates the screen today. A run that read nothing at all now fails instead of reading as partial.
+- The warning that the app is running from outside `/Applications` now shows on the **Automation**
+  screen when **Manage automation** is off as well.
+- While an older copy of the app can still be the one that starts your scheduled runs, the
+  **Automation** screen now says so under the second-copy warning, and that **Move to Trash** there
+  moves them to this app.
 
 ## [2.12.0] - 2026-11-23
 

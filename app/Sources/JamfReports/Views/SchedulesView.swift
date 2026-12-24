@@ -106,6 +106,7 @@ struct SchedulesView: View {
     var body: some View {
         PageScaffold(spacing: 14) {
             header
+                .modifier(AppCopyNotices())
             // Demo mode leaves out what describes this Mac's automation: its
             // background item and its managed-automation policy.
             if !workspace.demoMode && tickerDisabledBannerShouldShow(

@@ -42,10 +42,10 @@ final class ResultAnnouncementScanTests: XCTestCase {
 
     /// Warning and failure banners that do not say themselves: the file and a piece of the banner.
     private static let quietBanners = [
-        "AutomationView.swift Text(warning)",  // where the app is installed: page content
         "BackupsView.swift proChoiceSection",  // a question the page asks
         "GenerateSheet.swift Text(message)",  // its callers say it, checked below
         "OnboardingView.swift Text(text)",  // its caller says it, checked below
+        "OtherCopyBanner.swift Text(warning)",  // where the app is installed: page content
         "OverviewView+Banners.swift clock.badge.exclamationmark",  // page content
     ]
 
