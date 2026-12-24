@@ -516,7 +516,7 @@ private struct HealthCard: View {
                 // A failing row now has somewhere to GO: the run log that
                 // explains the failure. Overdue rows have no log to read
                 // (nothing ran).
-                if issue.kind == .failing {
+                if issue.offersRunHistory {
                     runHistoryButton
                 }
             }

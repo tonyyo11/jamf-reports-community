@@ -387,6 +387,9 @@ versions in this repository map to git tags.
 - The Config screen's "saved" and "save failed" marks, and the result of Run now on the Schedules screen, are shown only for the workspace they belong to. Before, they stayed on screen after a switch to another workspace.
 - A scheduled run that left no status record is no longer shown as failed because a warning in
   its log quoted a custom field whose name holds “error:” or “[fail]”.
+- With Manage automation off, the Schedules screen now says why a schedule with a time the app
+  cannot read will not run on its schedule, and that Run now still runs it. The Overview no longer
+  says such a schedule cannot run at all, and its failing row no longer offers Run History.
 - A schedule with a time the app cannot read (one imported from before 2.8, or edited by hand) is
   now reported as failing: the app's banner names it, and Automation and the Overview say it will
   not run on schedule. Before, it was skipped without a word.

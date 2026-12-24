@@ -233,7 +233,7 @@ final class CollectingStatusTests: XCTestCase {
         XCTAssertEqual(
             CollectingStatus.scheduleFaultText(
                 [issue(.failing, reason: "This profile has no Jamf Pro login.")], now: now),
-            "Daily collect can't run. This profile has no Jamf Pro login.")
+            "Daily collect can't run on schedule. This profile has no Jamf Pro login.")
         XCTAssertEqual(
             CollectingStatus.scheduleFaultText(
                 [issue(.failing, name: "Managed Backup", multi: true, last: last)], now: now),
@@ -264,7 +264,7 @@ final class CollectingStatusTests: XCTestCase {
         }
         XCTAssertEqual(
             status?.sentence,
-            "Collecting now. Daily collect can't run. No login.")
+            "Collecting now. Daily collect can't run on schedule. No login.")
     }
 
     /// A summary written after the line's clock read is "now", never "in 23 seconds".

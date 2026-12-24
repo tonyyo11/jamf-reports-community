@@ -4012,48 +4012,48 @@
         }
       }
     },
-    "%@ can't run%@. %@" : {
+    "%@ can't run on schedule%@. %@" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kann%@ nicht ausgeführt werden. %@"
+            "value" : "%@ kann%@ nicht nach Zeitplan ausgeführt werden. %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ can't run%2$@. %3$@"
+            "value" : "%1$@ can't run on schedule%2$@. %3$@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ no se puede ejecutar%@. %@"
+            "value" : "%@ no se puede ejecutar según lo programado%@. %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ne peut pas s’exécuter%@. %@"
+            "value" : "%@ ne peut pas s’exécuter à l’heure prévue%@. %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non può essere eseguito%@. %@"
+            "value" : "%@ non può essere eseguito come previsto%@. %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は実行できません%@。%@"
+            "value" : "%@はスケジュールどおりに実行できません%@。%@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ não pode ser executado%@. %@"
+            "value" : "%@ não pode ser executado no horário programado%@. %@"
           }
         }
       }
@@ -167018,42 +167018,42 @@
         }
       }
     },
-    "The app cannot read this schedule's time, “%@”, so it will not run it on schedule. Delete it and add it again." : {
+    "The app cannot read this schedule's time, “%@”, so it cannot run on its schedule until the time is fixed; Run now still works. Delete it and add it again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen und führt ihn deshalb nicht nach Zeitplan aus. Löschen Sie ihn und fügen Sie ihn erneut hinzu."
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen; er kann deshalb erst nach Zeitplan ausgeführt werden, wenn die Uhrzeit korrigiert ist. „Jetzt ausführen“ funktioniert weiterhin. Löschen Sie ihn und fügen Sie ihn erneut hinzu."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no la ejecutará según lo programado. Elimínela y vuelva a añadirla."
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no puede ejecutarse según lo programado hasta que se corrija la hora; Ejecutar ahora sigue funcionando. Elimínela y vuelva a añadirla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », et ne l’exécutera donc pas à l’heure prévue. Supprimez-la et ajoutez-la de nouveau."
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », qui ne peut donc pas s’exécuter à l’heure prévue tant que l’heure n’est pas corrigée ; Exécuter maintenant fonctionne toujours. Supprimez-la et ajoutez-la de nouveau."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non la eseguirà come previsto. Eliminarla e aggiungerla di nuovo."
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non può essere eseguita come previsto finché l’orario non viene corretto; Esegui ora funziona ancora. Eliminarla e aggiungerla di nuovo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このスケジュールの時刻「%@」を読み取れないため、スケジュールどおりには実行されません。削除して、もう一度追加してください。"
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、時刻を直すまでスケジュールどおりには実行できません。「今すぐ実行」は引き続き使えます。削除して、もう一度追加してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O app não consegue ler o horário deste agendamento, “%@”, portanto não o executará no horário programado. Exclua-o e adicione-o novamente."
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, portanto ele não pode ser executado no horário programado até que o horário seja corrigido; Executar agora continua funcionando. Exclua-o e adicione-o novamente."
           }
         }
       }

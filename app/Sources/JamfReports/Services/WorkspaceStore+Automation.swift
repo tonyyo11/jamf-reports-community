@@ -83,6 +83,9 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
         self.folderNote = folderNote
     }
 
+    /// A row with a reason is a schedule that never comes due, so no run log explains it.
+    var offersRunHistory: Bool { kind == .failing && reason == nil }
+
     /// The failing run's cause in plain words: the recorded cause, else the exit code's, else
     /// nil (a record that carried neither).
     func failureCauseText(operation: String) -> String? {

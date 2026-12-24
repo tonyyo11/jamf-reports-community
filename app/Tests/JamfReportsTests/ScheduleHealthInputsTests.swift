@@ -258,4 +258,35 @@ final class ScheduleHealthInputsTests: XCTestCase {
         XCTAssertNil(fleetWide.first?.activeSince,
                      "a profile-less caller has no workspace to bound overdue with")
     }
+
+    /// With Manage automation off the Schedules screen is where an admin looks, so it shows the
+    /// sentence the health strip shows.
+    func testAnUnreadableTimeHasOneReasonAndTheSchedulesScreenShowsIt() throws {
+        let reason = try XCTUnwrap(LaunchAgentService.unreadableTimeReason("Fortnightly 06:00"))
+        XCTAssertTrue(reason.contains("Fortnightly 06:00"), reason)
+        XCTAssertTrue(reason.contains("Run now still works"), reason)
+        XCTAssertNil(LaunchAgentService.unreadableTimeReason("Daily 06:00"))
+        let view = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/SchedulesView.swift")
+        XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
+            .contains("LaunchAgentService.unreadableTimeReason(schedule.schedule)"))
+    }
+
+    /// A schedule that never comes due has no run log to open; a run that failed has one.
+    func testOnlyAFailedRunOffersRunHistory() throws {
+        func issue(_ kind: AutomationHealthIssue.Kind, reason: String?) -> AutomationHealthIssue {
+            AutomationHealthIssue(
+                label: "l", displayName: "n", kind: kind, expectedFire: nil,
+                lastRunFinishedAt: nil, reason: reason)
+        }
+        XCTAssertFalse(issue(.failing, reason: "why").offersRunHistory)
+        XCTAssertFalse(issue(.overdue, reason: nil).offersRunHistory)
+        XCTAssertTrue(issue(.failing, reason: nil).offersRunHistory)
+        let view = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/AutomationView.swift")
+        XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
+            .contains("if issue.offersRunHistory"))
+    }
 }

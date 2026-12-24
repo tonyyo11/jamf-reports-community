@@ -487,10 +487,7 @@ enum LaunchAgentService {
             let parsed = try? LaunchAgentWriter.calendarIntervals(for: schedule.schedule)
             let entries = parsed ?? []
             let expected = entries.isEmpty ? nil : lastScheduledFireDate(from: entries, before: now)
-            // A stored time nothing can parse never comes due: a fault to say, not to skip.
-            let shown = ConfigSchema.displayText(schedule.schedule)
-            let unreadable = parsed != nil ? nil
-                : L("The app cannot read this schedule's time, “\(shown)”, so it will not run it on schedule. Delete it and add it again.")
+            let unreadable = unreadableTimeReason(schedule.schedule)
             let status: ParsedRunStatus?
             if schedule.isMulti {
                 status = multiRunStatus(label: label, args: [], statusProfile: statusProfile)
@@ -520,6 +517,14 @@ enum LaunchAgentService {
                 },
                 nextFire: nextRunDate(from: entries, now: now))
         }
+    }
+
+    /// A stored time nothing can parse never comes due: a fault to say, not to skip. The words
+    /// the health strip and the Schedules screen show; nil for a time that reads.
+    static func unreadableTimeReason(_ cadence: String) -> String? {
+        if (try? LaunchAgentWriter.calendarIntervals(for: cadence)) != nil { return nil }
+        let shown = ConfigSchema.displayText(cadence)
+        return L("The app cannot read this schedule's time, “\(shown)”, so it cannot run on its schedule until the time is fixed; Run now still works. Delete it and add it again.")
     }
 
     /// Creation date of a profile's workspace directory; nil when it does not
