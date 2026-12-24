@@ -71,7 +71,7 @@ final class ProvenanceTests: XCTestCase {
         XCTAssertNil(prov.jamfTenantURL)
     }
 
-    func testTenantURLExtractedFromOverviewSnapshot() async throws {
+    func testTheServerAddressOfTodaysOverviewIsNotTaken() async throws {
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("ProvenanceTests-\(UUID().uuidString)", isDirectory: true)
         let overviewDir = tmp.appendingPathComponent("overview", isDirectory: true)
@@ -89,10 +89,9 @@ final class ProvenanceTests: XCTestCase {
             jamfCLIURL: nil,
             dataDir: tmp
         )
-        // The overview JSON above uses "value" which isn't a raw URL key; tenantURL may be nil
-        // because the reader looks for "jamf_url" or "url" keys. Verify no crash.
-        // This is a best-effort extraction — don't assert non-nil for this shape.
-        _ = prov.jamfTenantURL  // must not crash
+        // The shape jamf-cli prints: the address is a row's "value", which the reader leaves out,
+        // so a report does not carry the server's address.
+        XCTAssertNil(prov.jamfTenantURL)
     }
 
     func testTenantURLExtractedWhenJamfURLKeyPresent() async throws {
@@ -114,6 +113,42 @@ final class ProvenanceTests: XCTestCase {
             dataDir: tmp
         )
         XCTAssertEqual(prov.jamfTenantURL, "https://jamf.example.com")
+    }
+
+    private func tenantURL(_ files: [(name: String, text: String, modified: Date)]) async throws
+        -> String? {
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ProvenanceTests-\(UUID().uuidString)", isDirectory: true)
+        let folder = tmp.appendingPathComponent("overview", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        for file in files {
+            let url = folder.appendingPathComponent(file.name)
+            try Data(file.text.utf8).write(to: url)
+            try FileManager.default.setAttributes(
+                [.modificationDate: file.modified], ofItemAtPath: url.path)
+        }
+        return await Provenance.current(profile: "test", jamfCLIURL: nil, dataDir: tmp)
+            .jamfTenantURL
+    }
+
+    func testAnEnvelopedOverviewGivesTheSameTenantURLAsTheBareOne() async throws {
+        let row = #"[{"section":"Instance","jamf_url":"https://jamf.example.com"}]"#
+        for text in [row, #"{"totalCount": 1, "results": \#(row)}"#] {
+            let url = try await tenantURL([("overview_20260105T060000.json", text, Date())])
+            XCTAssertEqual(url, "https://jamf.example.com", text)
+        }
+    }
+
+    /// A sync provider restamps the file it copies: the stamp in the name says which is newest.
+    func testAnOlderOverviewWithANewerFileDateIsNotPicked() async throws {
+        let now = Date()
+        let url = try await tenantURL([
+            ("overview_20260105T060000.json", #"[{"jamf_url":"https://old.example.com"}]"#, now),
+            ("overview_20260305T060000.json", #"[{"jamf_url":"https://new.example.com"}]"#,
+             now.addingTimeInterval(-86_400)),
+        ])
+        XCTAssertEqual(url, "https://new.example.com")
     }
 
     // MARK: - Codable round-trip

@@ -98,33 +98,11 @@ extension Provenance {
             .map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
-    /// Reads the tenant URL from the cached `overview` JSON snapshot in `dataDir`.
-    /// Looks for `"jamf_url"` or `"url"` keys in any overview row.
+    /// The tenant URL of the newest `overview` snapshot, read as every other reader of it does: a
+    /// `"jamf_url"` or `"url"` key of any row. The overview jamf-cli prints today has the address
+    /// as the value of its "Server URL" row, which is not read: a report does not carry it.
     private static func readTenantURL(dataDir: URL) -> String? {
-        let fm = FileManager.default
-        let candidates: [URL] = {
-            var result: [URL] = []
-            let subdir = dataDir.appendingPathComponent("overview", isDirectory: true)
-            if let files = FileManager.snapshotFolderEntries(in: subdir) {
-                result.append(contentsOf: files.filter {
-                    $0.pathExtension.lowercased() == "json"
-                    && $0.lastPathComponent.lowercased() != SnapshotManifest.fileName
-                })
-            }
-            return result
-        }()
-
-        guard let newest = candidates.max(by: { lhs, rhs in
-            let lMod = (try? lhs.resourceValues(
-                forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
-            let rMod = (try? rhs.resourceValues(
-                forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
-            return lMod < rMod
-        }),
-              let data = BoundedFile.readLogged(newest, inside: dataDir),
-              let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
-        else { return nil }
-
+        let rows = SummaryScopeRun.overviewRows(dataDir: dataDir) as? [[String: Any]] ?? []
         for row in rows {
             if let url = row["jamf_url"] as? String, !url.isEmpty { return url }
             if let url = row["url"] as? String, !url.isEmpty, url.hasPrefix("http") { return url }

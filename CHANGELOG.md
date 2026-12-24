@@ -1091,6 +1091,7 @@ versions in this repository map to git tags.
   **Automation** screen now says so under the second-copy warning, which offers to move that copy
   to the Trash. The app cannot move a copy that a package installed: an administrator has to
   remove it.
+- When another Mac or a sync service puts a newer data file in place while a report is being written, the report now dates its figures by the file it read. The App Installers and patch policy dates, the dates in a report for a workspace with only Jamf Protect, and the workbook's "Data as of" could name the newer file over the older figures.
 
 ## [2.12.0] - 2026-11-23
 

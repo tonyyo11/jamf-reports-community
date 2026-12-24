@@ -408,6 +408,37 @@ final class FailedTabRunTests: AuditRunTestCase {
         }
     }
 
+    /// The Generate sheet's path, with a sheet that failed and an HTML that lacks a source: the
+    /// run is marked partial for the workbook's own sheets, and both causes are said.
+    @MainActor
+    func testTheGenerateRunMarksAWorkbookShortOfASheetPartial() async throws {
+        let config = Self.config(only: "\"Inventory Summary\", \"Check-in Health\"")
+            + "html:\n  with_workbook: true\n"
+        try await withWorkspace(config: config) { fixture in
+            try fixture.save("inventory-summary", "not json")
+            try fixture.save(
+                "device-compliance",
+                #"[{"id": "1", "name": "Mac-1", "serial": "S1", "managed": true}]"#)
+            try fixture.save("audit", "null")
+            try fixture.save("packages", "[]")
+            let bridge = CLIBridge()
+            let lines = Lines()
+            let result = await bridge.generateAll(
+                types: [.xlsx, .csvFolder], outputDir: nil, profile: Self.profile,
+                onLine: lines.add)
+            XCTAssertTrue(result.workbookLacksSheets, "\(lines.all)")
+            XCTAssertEqual(Set(result.partial), [.xlsx, .csvFolder], "\(lines.all)")
+            XCTAssertEqual(result.exitCode, CLIBridge.exitCodePartialFailure)
+            let audit = UnreadSource.auditSnapshot.sentence
+            XCTAssertEqual(
+                GenerateSheetState.summarize(result).message,
+                "Generated CSV folder and XLSX. \(CLIBridge.reportPartialNote) \(audit)")
+            XCTAssertEqual(
+                bridge.workbookPartialMessage(sheets: "Report without some sheets"),
+                "Report without some sheets. \(audit)")
+        }
+    }
+
     /// The sheet keeps one bridge: a run with no workbook step has no workbook failure to show.
     @MainActor
     func testAnHTMLOnlyRunDoesNotShowTheWorkbookFailureOfTheRunBefore() async throws {

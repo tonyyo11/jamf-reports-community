@@ -217,9 +217,10 @@ final class UnreadableAuditExitTests: AuditRunTestCase {
                     config: try ConfigLoader.loadFromString(config), dataDir: fixture.data,
                     template: FullInstanceTemplate())
                 XCTAssertEqual(outcome, partial ? .partial : .ok, text)
-                XCTAssertFalse(
-                    Generate.partialLine(profile: Self.profile).contains("sheet"),
-                    "the last line of this run, where no sheet failed")
+                // The last line of this run, where no sheet failed.
+                let last = Generate.partialLine(profile: Self.profile)
+                XCTAssertTrue(last.contains("'\(Self.profile)' is incomplete"), last)
+                XCTAssertFalse(last.contains("sheet"), last)
 
                 let schedule = Schedule(
                     name: "nightly", profile: Self.profile, schedule: "manual", cadence: "custom",

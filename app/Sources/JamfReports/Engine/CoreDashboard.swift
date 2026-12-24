@@ -4576,15 +4576,25 @@ struct CoreDashboard: Sendable {
     }
     #endif
 
-    /// Return the modification date of the newest snapshot file for `names`, or nil
-    /// when no file exists. Used by `snapshotSubtitle` to surface the data age.
+    /// The date of the newest file this run read for `names`, or of the newest on disk for a name
+    /// it has not read; nil with neither. Used by `snapshotSubtitle` to surface the data age.
     func latestSnapshotDate(names: [String]) -> Date? {
+        // The run's own picks: a file another Mac publishes after the rows were read would date
+        // them as its own. One whose read failed gave no rows, so it dates nothing.
+        let failed = snapshotData.failed.withLock { $0 }
+        let picks = snapshotData.urls.withLock { urls in
+            // The caller's own list first: another tab may have picked one spelling of it later.
+            urls[names].map { [names: $0] }
+                ?? urls.filter { !Set($0.key).isDisjoint(with: names) }
+        }
+        let unread = names.filter { name in !picks.keys.contains { $0.contains(name) } }
         // The file the sheet's rows came from (`newestSnapshot`, every spelling, both layouts),
         // by its filename stamp: the stamp is when the snapshot was collected; mtime is when the
         // sync provider last touched it. A "Data as of" caption reading the re-stamp, or an older
         // spelling's file, would contradict the sheet rendered right beside it.
-        Self.newestSnapshot(names: names, dataDir: dataDir)
-            .flatMap(FileManager.snapshotDate(of:))
+        let newest = unread.isEmpty ? nil : Self.newestSnapshot(names: unread, dataDir: dataDir)
+        return (picks.values.filter { !failed.contains($0) } + [newest].compactMap { $0 })
+            .compactMap { FileManager.snapshotDate(of: $0) }.max()
     }
 
     /// Build a sheet subtitle that includes a "Data as of" clause when the

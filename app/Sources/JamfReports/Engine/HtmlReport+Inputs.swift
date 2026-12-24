@@ -189,6 +189,10 @@ extension HtmlReport {
         var protectOnly = false
         /// Why the alerts file answered nothing, or nil when it did (or was not asked).
         var protectAlertsGap: ProtectAlertsGap?
+        /// The files a Protect-only report's figures and dates are from; the alerts section reads
+        /// its file again.
+        var protectAgentsFile: URL?
+        var protectAlertsFile: URL?
         var openProtectAlerts = 0
 
         /// The sources the report prints a "not read" sentence for, in the report's order, for the
@@ -337,6 +341,22 @@ extension HtmlReport {
         guard read else { return }
         sources.append(.init(
             label: label, kind: kind, date: FileManager.dateOfData(in: url, read: read)))
+    }
+
+    /// The deployment sources whose rows were read, each dated by the file they came from.
+    func deploymentSources(
+        _ states: [DeploymentHealth.Source: DeploymentHealth.SourceState],
+        files: [DeploymentHealth.Source: URL]
+    ) -> [DataSource] {
+        var sources: [DataSource] = []
+        for (label, source): (String, DeploymentHealth.Source) in [
+            ("App Installers deployments", .appInstallers), ("Patch policies", .patchPolicy),
+        ] {
+            var read = false
+            if case .rows? = states[source] { read = true }
+            recordSource(label, source.kind, files[source], read: read, into: &sources)
+        }
+        return sources
     }
 
     /// Loads what the sections in `sections` and the figures at the top need.
@@ -649,17 +669,10 @@ extension HtmlReport {
         inputs.siteScope = SiteScope.persisted(dataDir: dataDir)
         // The section and the attention sentences are its only readers.
         if sections.contains(.deploymentHealth) || sections.contains(.needsAttention) {
-            inputs.deployments = DeploymentHealth.load(
+            let loaded = DeploymentHealth.loadWithTitles(
                 dataDir: dataDir, now: now, maxAgeHours: ReportConfig.cacheAgeHours(config))
-            for (label, source): (String, DeploymentHealth.Source) in [
-                ("App Installers deployments", .appInstallers), ("Patch policies", .patchPolicy),
-            ] {
-                var read = false
-                if case .rows? = inputs.deployments[source] { read = true }
-                // The loader reads the kind's folder only, so a flat file dates nothing here.
-                let folder = dataDir.appendingPathComponent(source.kind, isDirectory: true)
-                track(label, source.kind, FileManager.newestJSONFile(in: folder), read: read)
-            }
+            inputs.deployments = loaded.states
+            sources += deploymentSources(loaded.states, files: loaded.files)
             inputs.deploymentLevels = config.thresholds?.resolvedDeploymentLevels ?? .defaults
         }
         inputs.summaries = loadDailySummaries()
@@ -814,37 +827,53 @@ extension HtmlReport {
         var inputs = Inputs()
         inputs.protectOnly = true
         let agents = sections.contains(.protectAgents) || sections.contains(.needsAttention)
-        if agents { inputs.protectAgents = loadProtectAgents() }
+        if agents, protectDir != nil {
+            inputs.protectAgentsFile = newestSnapshotURL(kind: "protect-computers")
+            inputs.protectAgents = loadProtectAgents(reading: inputs.protectAgentsFile)
+        }
         guard let dir = protectDir else { return inputs }
         let alerts = sections.contains(.protectAlerts) || sections.contains(.needsAttention)
         if alerts {
             if protectAlertsNeverCollected(dataDir: dir) {
                 inputs.protectAlertsGap = .notCollected
-            } else if let rows = loadProtectJSON(kind: "protect-alerts", dataDir: dir) {
-                inputs.openProtectAlerts = rows.filter {
-                    ProtectAlertRow.isOpen(status: $0["status"] as? String)
-                }.count
             } else {
-                inputs.protectAlertsGap = .unreadable
+                inputs.protectAlertsFile = CoreDashboard.newestSnapshot(
+                    names: ["protect-alerts"], dataDir: dir)
+                if let rows = loadProtectJSON(
+                    kind: "protect-alerts", dataDir: dir, reading: inputs.protectAlertsFile) {
+                    inputs.openProtectAlerts = rows.filter {
+                        ProtectAlertRow.isOpen(status: $0["status"] as? String)
+                    }.count
+                } else {
+                    inputs.protectAlertsGap = .unreadable
+                }
             }
         }
         // The appendix's rows and the header's dates come from the files this report read.
-        for (label, kind, read) in [
-            ("Protect agents", "protect-computers", inputs.protectAgents.fileRead),
-            ("Protect alerts", "protect-alerts", alerts && inputs.protectAlertsGap == nil),
-        ] {
-            recordSource(
-                label, kind, newestSnapshotURL(kind: kind), read: read, into: &inputs.sources)
-        }
+        inputs.sources = protectSources(inputs)
         inputs.staleSources = staleSources(in: inputs.sources)
         return inputs
     }
 
-    /// The newest `protect-computers` file through this report's picker, measured once; the
-    /// Protect agents section and the attention sentences both read it.
-    func loadProtectAgents() -> ProtectAgentsInput {
+    /// The Protect files a Protect-only report read, each dated by its own name.
+    func protectSources(_ inputs: Inputs) -> [DataSource] {
+        var sources: [DataSource] = []
+        recordSource(
+            "Protect agents", "protect-computers", inputs.protectAgentsFile,
+            read: inputs.protectAgents.fileRead, into: &sources)
+        recordSource(
+            "Protect alerts", "protect-alerts", inputs.protectAlertsFile,
+            read: inputs.protectAlertsFile != nil && inputs.protectAlertsGap == nil,
+            into: &sources)
+        return sources
+    }
+
+    /// The newest `protect-computers` file through this report's picker (`picked` when the caller
+    /// has it already), measured once; the Protect agents section and the attention sentences
+    /// both read it.
+    func loadProtectAgents(reading picked: URL? = nil) -> ProtectAgentsInput {
         guard let dir = protectDir else { return .notConfigured }
-        guard let file = newestSnapshotURL(kind: "protect-computers") else {
+        guard let file = picked ?? newestSnapshotURL(kind: "protect-computers") else {
             return BoundedFile.refusalSentence(forAnyOf: ["protect-computers"]) == nil
                 ? .notCollected : .unreadable
         }
