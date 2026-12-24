@@ -278,9 +278,11 @@ final class ProBackupTests: XCTestCase {
             XCTAssertEqual(run.exit, 0)
             let warn = try XCTUnwrap(run.lines.first { $0.contains("need a choice") })
             XCTAssertTrue(warn.hasPrefix("[warn]"), warn)
+            // The run that uses the last turn says what comes next, not "0 more backups run first".
             XCTAssertTrue(warn.hasSuffix(
-                ["; 0 more backups run", "; 1 more backup runs", "; 2 more backups run"][left - 1]
-                    + " first (scheduled or by command)"), warn)
+                ["; Jamf Pro backups are stopped until it is made",
+                 "; 1 more backup runs first (scheduled or by command)",
+                 "; 2 more backups run first (scheduled or by command)"][left - 1]), warn)
             XCTAssertFalse(run.lines.contains { $0.hasPrefix("[partial]") },
                            "grace runs back up fully: \(run.lines)")
             guard case .raised? = run.changes[.proBackupChoiceNeeded]
@@ -340,6 +342,15 @@ final class ProBackupTests: XCTestCase {
             asks(wrote ? all - 1 : all, failed.changes, "wrote a file: \(wrote)")
             XCTAssertEqual(
                 failed.lines.contains { $0.contains("does not count") }, !wrote, "\(failed.lines)")
+        }
+    }
+
+    func testNoRunLeftSaysThatBackupsAreStopped() {
+        for left in [nil, 0, -1] as [Int?] {
+            XCTAssertEqual(
+                ProBackup.choiceNeededMessage(place: "p", runsLeft: left),
+                "Jamf Pro backups on this workspace (p) need a choice in Backups; "
+                    + "Jamf Pro backups are stopped until it is made")
         }
     }
 

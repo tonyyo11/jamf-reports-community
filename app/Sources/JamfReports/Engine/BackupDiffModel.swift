@@ -134,8 +134,13 @@ enum BackupDiffModel {
                 old: old, new: new, change: verb, field: entry.field ?? "")
             if let field = entry.field, isSensitiveLeafKey(field, holding: [old, new]) {
                 changes = changes.map {
-                    Change(path: $0.path, old: $0.old.map { _ in redactedPlaceholder },
-                           new: $0.new.map { _ in redactedPlaceholder })
+                    // A path into an object has no field in it, and with its values hidden
+                    // nothing else says which secret changed.
+                    let isNamed = $0.path == field || $0.path.hasPrefix("\(field) ")
+                    return Change(
+                        path: isNamed ? $0.path : "\(field).\($0.path)",
+                        old: $0.old.map { _ in redactedPlaceholder },
+                        new: $0.new.map { _ in redactedPlaceholder })
                 }
             }
             return Item(

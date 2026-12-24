@@ -177,6 +177,53 @@ final class BackupMaintenanceTests: XCTestCase {
         XCTAssertNotNil(BackupsView.labelRefusal("  scheduled-x "), "a run trims it as well")
     }
 
+    /// Run History has no record of a backup made with New Backup, so no line sends a person
+    /// there for it.
+    func testTheLatestBackupsLinesNameRunHistoryOnlyWhereItHasTheRun() throws {
+        for (label, isRecorded) in [
+            ("scheduled-20260601", true), ("before upgrade", false), ("", false),
+        ] {
+            var latest = BackupRecord(
+                name: "20260601T010101", label: label, created: Date(), sizeBytes: 1,
+                fileCount: 1, url: backupsRoot)
+            XCTAssertNil(latest.missingProNote, label)
+            XCTAssertFalse(latest.hasProtectErrorInRunHistory, label)
+
+            latest.protect = BackupProductResult(state: .partial, exitCode: 7)
+            XCTAssertEqual(latest.hasProtectErrorInRunHistory, isRecorded, label)
+            latest.protect = BackupProductResult(state: .ok, exitCode: 0)
+            XCTAssertFalse(latest.hasProtectErrorInRunHistory, label)
+
+            latest.proSkipped = true
+            let skipped = try XCTUnwrap(latest.missingProNote)
+            XCTAssertEqual(skipped.contains("Run History"), isRecorded, skipped)
+            XCTAssertEqual(skipped.contains("manifest.json"), !isRecorded, skipped)
+            latest.noJamfPro = true
+            XCTAssertNil(latest.missingProNote, "a Jamf School workspace has no such part")
+
+            latest.proFailed = true
+            let failed = try XCTUnwrap(latest.missingProNote)
+            XCTAssertEqual(failed.contains("Run History"), isRecorded, failed)
+            XCTAssertEqual(failed.contains("Backup output"), !isRecorded, failed)
+        }
+    }
+
+    /// The screen asks the record above, and its error line has no button at all.
+    func testTheScreenOffersRunHistoryByWhatTheBackupSays() throws {
+        let view = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/BackupsView.swift"),
+            encoding: .utf8)
+        XCTAssertEqual(
+            view.components(separatedBy: "\n").filter { $0.contains("runHistoryAction") }
+                .map { $0.trimmingCharacters(in: .whitespaces) },
+            ["action: latest.isInRunHistory ? runHistoryAction : nil, announcement: note",
+             "action: latestBackup?.hasProtectErrorInRunHistory == true ? runHistoryAction : nil,",
+             "private var runHistoryAction: InlineBannerAction {"])
+        XCTAssertTrue(view.contains("BackupNameCell(backup: backup, notes: backup.rowNotes)"))
+    }
+
     /// The refusal comes before anything of the run, and the label it judges is the one passed on.
     func testNewBackupStartsNoRunForARefusedLabel() throws {
         let view = try String(
@@ -231,6 +278,17 @@ final class BackupMaintenanceTests: XCTestCase {
         try folder("20260603T010101", "{")
         let unread = BackupLibrary().list(profile: profile).first { $0.name == "20260603T010101" }
         XCTAssertEqual(unread?.notCurrentNote, "Its record file could not be read")
+        // Why it sorts last does not stand for what became of its Jamf Pro part.
+        var row = try XCTUnwrap(unread)
+        XCTAssertEqual(row.rowNotes, ["Its record file could not be read"])
+        row.proSkipped = true
+        XCTAssertEqual(
+            row.rowNotes, ["Its record file could not be read", "Jamf Pro part skipped"])
+        row.noJamfPro = true
+        XCTAssertEqual(row.rowNotes, ["Its record file could not be read"], "it never had one")
+        row.proFailed = true
+        row.notCurrent = nil
+        XCTAssertEqual(row.rowNotes, ["Jamf Pro part failed: Jamf Protect only"])
         XCTAssertEqual(
             unread?.accessibilityLabel.contains(", its record file could not be read"), true)
         XCTAssertEqual(

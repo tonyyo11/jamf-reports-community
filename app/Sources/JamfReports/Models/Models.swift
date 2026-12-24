@@ -427,6 +427,34 @@ struct BackupRecord: Identifiable, Sendable, Hashable {
         }
     }
 
+    /// The lines under its name in the table: why it sorts last, and what became of its Jamf Pro
+    /// part. One does not stand for the other.
+    var rowNotes: [String] {
+        let pro: String? = proFailed ? L("Jamf Pro part failed: Jamf Protect only")
+            : proSkipped && !noJamfPro ? L("Jamf Pro part skipped") : nil
+        return [notCurrentNote, pro].compactMap { $0 }
+    }
+
+    /// Scheduled and command-line backups, which share a label prefix, have a run record. One
+    /// made with New Backup has none.
+    var isInRunHistory: Bool { BackupMaintenance.isScheduledLabel(label) }
+
+    var hasProtectErrorInRunHistory: Bool { protect?.isIncomplete == true && isInRunHistory }
+
+    /// What the screen says when this is the latest backup and its Jamf Pro part is missing, and
+    /// where to read why; nil when it is not, or never was to be there.
+    var missingProNote: String? {
+        if proFailed {
+            return isInRunHistory
+                ? L("The latest backup's Jamf Pro part failed, so it holds only what Jamf Protect exported. Run History has the error; Diff compares Jamf Pro backups and skips this one.")
+                : L("The latest backup's Jamf Pro part failed, so it holds only what Jamf Protect exported. The error was shown under Backup output; if it is gone, try again with New Backup. Diff compares Jamf Pro backups and skips this one.")
+        }
+        guard proSkipped, !noJamfPro else { return nil }
+        return isInRunHistory
+            ? L("The latest backup has no Jamf Pro part: it was skipped. Run History has the reason; Diff compares Jamf Pro backups and skips this one.")
+            : L("The latest backup has no Jamf Pro part: it was skipped. manifest.json in the backup's folder gives the reason; Diff compares Jamf Pro backups and skips this one.")
+    }
+
     /// The newest finished backup of `backups`, which come newest first; nil when none is.
     static func latest(of backups: [BackupRecord]) -> BackupRecord? {
         backups.first { $0.isCurrent }

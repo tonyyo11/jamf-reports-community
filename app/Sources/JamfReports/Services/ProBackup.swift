@@ -157,11 +157,12 @@ enum ProBackup {
         + "is unknown. Repair the file, or run Config Doctor"
 
     static func choiceNeededMessage(place: String, runsLeft: Int?) -> String {
-        let tail = runsLeft.map {
-            // Short: the attention item cuts the sentence at `AttentionItem.maxMessageLength`.
-            $0 == 1 ? "; 1 more backup runs first (scheduled or by command)"
-                : "; \($0) more backups run first (scheduled or by command)"
-        } ?? "; Jamf Pro backups are stopped until it is made"
+        // Short: the attention item cuts the sentence at `AttentionItem.maxMessageLength`.
+        let tail = switch runsLeft ?? 0 {
+        case ...0: "; Jamf Pro backups are stopped until it is made"
+        case 1: "; 1 more backup runs first (scheduled or by command)"
+        case let left: "; \(left) more backups run first (scheduled or by command)"
+        }
         return "Jamf Pro backups on this workspace (\(place)) need a choice in Backups\(tail)"
     }
 

@@ -207,7 +207,9 @@ final class SharedConfigPinUnreadableAlertTests: XCTestCase {
         let files = try XCTUnwrap(
             FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
         var found: Set<String> = []
+        var read = 0
         for case let file as URL in files where file.pathExtension == "swift" {
+            read += 1
             let code = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
                 .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
                 .joined(separator: "\n")
@@ -216,6 +218,7 @@ final class SharedConfigPinUnreadableAlertTests: XCTestCase {
                 found.insert(file.lastPathComponent)
             }
         }
+        XCTAssertGreaterThan(read, 500, "it reads the sources")
         XCTAssertEqual(found, [])
     }
 

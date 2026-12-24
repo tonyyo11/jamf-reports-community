@@ -834,6 +834,24 @@ extension BackupDiffModelTests {
         XCTAssertEqual(changes.map(\.path), ["n"])
     }
 
+    /// The same key in two secret objects is two changes, each named by its field.
+    func testHiddenObjectsKeepTheirFields() throws {
+        let data = payload([
+            ("modified", "client_secret", "A", #"{"value":"a","n":1}"#, #"{"value":"b","n":1}"#),
+            ("modified", "bind_password", "A", #"{"value":"a"}"#, #"{"value":"b","at":"c"}"#),
+            ("modified", "general", "A", #"{"value":"a"}"#, #"{"value":"b"}"#),
+            ("modified", "psk", "A", #"{"psk":"a"}"#, #"{"psk":"b","psk2":"c"}"#),
+        ])
+        let items = try XCTUnwrap(BackupDiffModel.parse(data))
+        XCTAssertEqual(
+            items.map { $0.changes.map(\.path) },
+            [["client_secret.value"], ["bind_password.at added", "bind_password.value"], ["value"],
+             ["psk", "psk.psk2 added"]], "a path that is the field says it once")
+        XCTAssertEqual(items[2].changes.first?.old, "a", "an ordinary object is shown as before")
+        XCTAssertFalse(
+            items.prefix(2).flatMap(\.changes).contains { ($0.old ?? $0.new) != "<redacted>" })
+    }
+
     /// Values that read as JSON on their own, and lists, are named by their field as well.
     func testHiddenNumbersAndListsKeepTheirFields() throws {
         let data = payload([

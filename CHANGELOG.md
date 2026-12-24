@@ -379,11 +379,14 @@ versions in this repository map to git tags.
 - Copying or exporting a log, and the diagnostic bundle, no longer hang on a long run of letters and digits.
 - When a workspace is merged into another, a damaged run record is no longer copied along. It stays in the moved source folder.
 - The Summary of a backup diff, and what the Copy button takes from it or from Raw, hide more forms of passwords in scripts. The line above the diff now warns that Raw shows them.
+- The Summary of a backup diff says which secret changed when the secret has several parts, for example "client_secret.value". It named only the part, and two secrets could read as one change.
 - The HTML report's Mac count history leaves out a day on which a macOS version count could not be read, and the run log names the day. It showed too few Macs for that day.
 - Config Doctor, the Backups screen and Needs attention now say that backups from the command line, not only scheduled ones, use up the three that still run while nobody has chosen whether Jamf Pro may be backed up to shared storage.
 - Config Doctor and Data Sources no longer say that a shared setting was changed on another Mac when it only waits for your Confirm on this one.
 - On the Backups screen, a backup that was not finished, is dated in the future or has a record file that cannot be read says so in its row, for VoiceOver too. Such a backup sorts last, and nothing said why.
 - New Backup on the Backups screen refuses a label that begins with `scheduled-` and says why. The clean-up of old scheduled backups took such a backup for a scheduled one and could delete it. A backup already saved with such a label still counts as scheduled.
+- An error on the Backups screen after a backup, a diff, a delete or a changed choice no longer offers Open Run History, which has no record of it. When the latest backup was made with New Backup and its Jamf Pro or Jamf Protect part failed or was skipped, the lines about it no longer send you there either, and for Jamf Pro they say where to look instead.
+- When the last backup that runs while nobody has chosen whether Jamf Pro may be backed up to shared storage has used its turn, Needs attention and the run log say that Jamf Pro backups are stopped until the choice is made, instead of "0 more backups run first".
 - When the second try of a failed backup cannot be saved, it no longer runs after Run History said that it would not.
 - Needs attention items kept in a workspace are read more carefully. A list dated far ahead, from a Mac whose clock is wrong, is shown and then saved with the right date, so it cannot replace newer items later. A message is cleaned and cut when it is read as well as when it is written.
 - An item you dismissed in Needs attention, about a workspace nothing can run for, is listed again when what it is about changes or comes back.
