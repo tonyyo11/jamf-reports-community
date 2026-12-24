@@ -304,6 +304,8 @@ final class UnreadFileDatesTests: XCTestCase {
             "unread: auditNotRead)", "unread: hygieneNotRead)",
             #"auditSnapshots.first != nil || Self.holdsSnapshot(loadProfile, kind: "audit")"#,
             #"|| Self.holdsSnapshot(loadProfile, kind: "group-tools-analyze")"#,
+            // With no audit at all, an unread Platform checks file still gets its notice.
+            "Self.holdsSnapshot(loadProfile, kind: ReportEngine.platformAuditKind)",
         ] {
             XCTAssertTrue(source.contains(wiring), wiring)
         }

@@ -1804,6 +1804,11 @@ struct AuditView: View {
             platformStamp = stamp
             // Not read, so there is no run to date; the header says so.
             lastAuditDate = nil
+        } else if [.snapshot, .unknown].contains(platformSource), platformNow == nil,
+                  Self.holdsSnapshot(loadProfile, kind: ReportEngine.platformAuditKind) {
+            // No audit at all and the Platform checks' file is there unread: "none yet" alone
+            // would not say so.
+            platformChecksNotRead = true
         }
 
         commandFindings = commandHealthFindings(
