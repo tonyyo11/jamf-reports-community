@@ -2760,8 +2760,9 @@ try await ReportEngine.inventoryCSV(
 
     struct ProDecision: Sendable {
         var skip: ProSkip?
-        /// A run counted against the few that go on while nobody has chosen (`ProBackupGrace`).
-        var usedGrace = false
+        /// The name this run was counted under, one of the few that go on while nobody has chosen
+        /// (`ProBackupGrace`).
+        var graceRun: String?
     }
 
     /// The run is counted before jamf-cli starts, since it exports straight into the shared
@@ -2771,18 +2772,26 @@ try await ReportEngine.inventoryCSV(
         _ decision: ProDecision, staging: URL, profile: String, backupsRoot: URL,
         onLine: @Sendable (LogLine) -> Void
     ) async {
-        guard decision.usedGrace, Self.holdsNoFile(staging) else { return }
-        do { try ProBackupGrace.giveBack(profile: profile) } catch {
-            onLine(.init(timestamp: Date(), level: .warn,
-                         text: "[warn] this run wrote no backup but still counts: "
-                             + LogRedactor.redact(error.englishDescription)))
-            return
+        guard let run = decision.graceRun, Self.holdsNoFile(staging) else { return }
+        var stillCounts: String?
+        do {
+            if try !ProBackupGrace.giveBack(run, profile: profile) {
+                stillCounts = "the count kept on this Mac changed or could not be read"
+            }
+        } catch {
+            stillCounts = LogRedactor.redact(error.englishDescription)
         }
-        // Asked again: a choice made while the run went on ends the count for good.
+        if let stillCounts {
+            onLine(.init(
+                timestamp: Date(), level: .warn,
+                text: "[warn] this run wrote no backup but still counts: " + stillCounts))
+        }
+        // Asked again either way: a choice made while the run went on ends the count for good.
         let (plan, _, _) = await Task.detached(priority: .userInitiated) {
             Self.proBackupPlan(profile: profile, backupsRoot: backupsRoot)
         }.value
-        guard case .runWhileAsking(let place, let runsLeft) = plan else { return }
+        guard stillCounts == nil, case .runWhileAsking(let place, let runsLeft) = plan
+        else { return }
         let message = ProBackup.choiceNeededMessage(place: place, runsLeft: runsLeft)
         onLine(.init(timestamp: Date(), level: .info,
                      text: "[info] this run wrote no Jamf Pro file, so it does not count: \(message)"))
@@ -2882,9 +2891,10 @@ try await ReportEngine.inventoryCSV(
         case .runWhileAsking(let place, let runsLeft):
             // Only a scheduled run uses up the grace; a manual backup during it is free.
             var left = runsLeft
+            var graceRun: String?
             if isScheduled {
                 do {
-                    try ProBackupGrace.record(profile: profile)
+                    graceRun = try ProBackupGrace.record(profile: profile)
                     left -= 1
                 } catch {
                     // Not counting would keep Jamf Pro on shared storage for good. The manifest
@@ -2899,7 +2909,7 @@ try await ReportEngine.inventoryCSV(
             let message = ProBackup.choiceNeededMessage(place: place, runsLeft: left)
             onLine(.init(timestamp: Date(), level: .warn, text: "[warn] \(message)"))
             AttentionLog.raise(.proBackupChoiceNeeded, message)
-            return ProDecision(usedGrace: isScheduled)
+            return ProDecision(graceRun: graceRun)
         }
     }
 
