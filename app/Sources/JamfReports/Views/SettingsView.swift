@@ -1081,8 +1081,7 @@ struct SettingsView: View {
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
-                    // Jamf School and Protect-only reports have no summary section.
-                    if !workspace.isSchoolWorkspace, !workspace.environmentProducts.isProtectOnly {
+                    if Self.offersReportSummary(workspace) {
                         reportSummaryToggle
                     }
                 }
@@ -1117,6 +1116,11 @@ struct SettingsView: View {
             ? AIConfig() : AIConfigLoader.load(profile: workspace.profile)
         aiSaveMessage = nil
         aiSaveNote = nil
+    }
+
+    /// Jamf School and Protect-only reports have no summary section.
+    static func offersReportSummary(_ workspace: WorkspaceStore) -> Bool {
+        !workspace.isSchoolWorkspace && !workspace.environmentProducts.isProtectOnly
     }
 
     /// Which reports carry the paragraph, by the names the template picker shows.
