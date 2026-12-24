@@ -47,8 +47,8 @@ final class FleetMemberNoteTests: XCTestCase {
         var lines: [String] = []
         try emitFleetFiles(
             group: group, lookbackDays: 7, timestamp: "t",
-            outputDir: root.appendingPathComponent("out", isDirectory: true)
-        ) { lines.append($0) }
+            outputDir: root.appendingPathComponent("out", isDirectory: true),
+            say: { lines.append($0) }, log: { _ in })
         return lines
     }
 
@@ -115,8 +115,45 @@ final class FleetMemberNoteTests: XCTestCase {
 
         XCTAssertEqual(try printed(root), [
             "[warn] no consolidated fleet CSV for 'Prod Fleet': "
-                + "no workspace in it has fleet figures"
+                + "no workspace in it has fleet figures; "
+                + "alpha: Protect-only, so it has no fleet figures; "
+                + "beta: Protect-only, so it has no fleet figures"
         ])
+    }
+
+    /// The background item's output goes nowhere, so the line for a group with no file is kept,
+    /// without the workspace names the shared log hides.
+    func testAGroupWithNoFileSaysWhyAndKeepsTheLine() throws {
+        let root = try makeRoot()
+        try summary("2026-12-21", profile: "alpha", root: root, body: "{")
+        var said: [String] = []
+        var logged: [String] = []
+        try emitFleetFiles(
+            group: group, lookbackDays: 7, timestamp: "t",
+            outputDir: root.appendingPathComponent("out", isDirectory: true),
+            say: { said.append($0) }, log: { logged.append($0) })
+
+        let reason = "alpha: no daily summary could be read, so it is left out"
+        XCTAssertTrue(said.contains { $0.contains(reason) }, "\(said)")
+        XCTAssertEqual(logged.count, 1, "\(logged)")
+        let line = logged.first ?? ""
+        XCTAssertTrue(line.contains("no consolidated fleet CSV"), line)
+        XCTAssertFalse(line.contains("alpha"), line)
+    }
+
+    func testAWorkspaceWhoseSummariesFolderIsALinkIsNamed() throws {
+        let root = try makeRoot()
+        try summary("2026-12-21", profile: "beta", root: root)
+        let link = try WorkspacePaths.summariesDir(for: "alpha")
+        try FileManager.default.createDirectory(
+            at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: link, withDestinationURL: try WorkspacePaths.summariesDir(for: "beta"))
+
+        let note = "Note: alpha: its summaries folder could not be read, so it is left out"
+        let text = try csv(root)
+        XCTAssertTrue(text.contains(note), text)
+        XCTAssertTrue(try workbookText(root).contains(note))
     }
 
     /// A day dated too far ahead is left out on purpose, and a workspace never collected has no

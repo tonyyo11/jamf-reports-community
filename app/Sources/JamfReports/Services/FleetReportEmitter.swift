@@ -83,8 +83,8 @@ enum FleetReportEmitter {
     }
 
     /// One line per member whose fleet figures are not what a reader would take them for: it is
-    /// Protect-only and has none, or its newest summary file could not be read, so its figures are
-    /// an older day's or it adds none.
+    /// Protect-only and has none, or its summaries folder or newest summary file could not be
+    /// read, so its figures are an older day's or it adds none.
     static func memberNotes(
         _ members: [(profile: String, summaries: [DailySummary])], protectOnly: Set<String>,
         now: Date = Date()
@@ -94,11 +94,19 @@ enum FleetReportEmitter {
             if protectOnly.contains(member.profile) {
                 return "\(name): Protect-only, so it has no fleet figures"
             }
+            let noFolder = "\(name): its summaries folder could not be read, so it is left out"
             guard let dir = (try? WorkspacePaths.summariesDir(for: member.profile))
-                    ?? TrendStore.fallbackSummariesDir(for: member.profile),
-                  let files = FileManager.snapshotFolderEntries(
-                      in: dir, includingPropertiesForKeys: nil),
-                  let newest = SummaryJSONParser.newestSummaryFile(in: files, now: now)
+                    ?? TrendStore.fallbackSummariesDir(for: member.profile)
+            else { return noFolder }
+            guard let files = FileManager.snapshotFolderEntries(
+                in: dir, includingPropertiesForKeys: nil)
+            else {
+                // A workspace never collected has no folder, and says nothing.
+                let there = FileManager.isLink(dir)
+                    || FileManager.default.fileExists(atPath: dir.path)
+                return there ? noFolder : nil
+            }
+            guard let newest = SummaryJSONParser.newestSummaryFile(in: files, now: now)
             else { return nil }
             guard let day = member.summaries.last?.date else {
                 return "\(name): no daily summary could be read, so it is left out"
@@ -140,6 +148,20 @@ enum FleetReportEmitter {
             scope: scope)
     }
 
+    /// The group's workspaces with the summaries its CSV is built from, and those that are
+    /// Protect-only: they have no Jamf Pro figure to add, and an older day of theirs is not one.
+    static func members(
+        of group: ReportGroup, summariesFor: (String) -> [DailySummary] = defaultSummaries
+    ) -> (members: [(profile: String, summaries: [DailySummary])], protectOnly: Set<String>) {
+        let protectOnly = Set(group.workspaces.filter {
+            EnvironmentProfiles.showsProtectOnlyReport(workspace: $0)
+        })
+        let members = group.workspaces.map {
+            (profile: $0, summaries: protectOnly.contains($0) ? [] : summariesFor($0))
+        }
+        return (members, protectOnly)
+    }
+
     /// Load a group's summaries, compute the rollup, and write the consolidated
     /// CSV. Returns the written URL, or nil when no member profile has data.
     /// `summariesFor` is injectable for tests.
@@ -151,13 +173,7 @@ enum FleetReportEmitter {
         outputDir: URL? = nil,
         summariesFor: (String) -> [DailySummary] = defaultSummaries
     ) throws -> URL? {
-        // A Protect-only workspace has no Jamf Pro figure to add, and an older day of its is not one.
-        let protectOnly = Set(group.workspaces.filter {
-            EnvironmentProfiles.showsProtectOnlyReport(workspace: $0)
-        })
-        let members = group.workspaces.map {
-            (profile: $0, summaries: protectOnly.contains($0) ? [] : summariesFor($0))
-        }
+        let (members, protectOnly) = members(of: group, summariesFor: summariesFor)
         guard let rollup = rollup(
             for: group, summariesByProfile: members.map(\.summaries), lookbackDays: lookbackDays)
         else { return nil }
