@@ -530,6 +530,8 @@ tenant and environment IDs are removed. The server address is removed even for a
 on-premises host written without `https://` (for example `jss.example.org:8443`); it is read
 from the profile's entry in jamf-cli's config file. Phone numbers are masked too, in free
 text and under phone-number keys. The log on screen is not changed.
+Sharing text that was already shared once can give the placeholder for the account name in a
+home folder path a new number. Nothing more is shown.
 
 **IP addresses:** IPv4 addresses are redacted wherever they appear in the text, and so are
 the values of the last-reported-IP fields (`lastIpAddress`, `lastReportedIp`). That
