@@ -117550,25 +117550,25 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kein geplantes Jamf Pro-Backup von %@ läuft: Die App kann die Uhrzeit nicht lesen. Zeitplan löschen und neu hinzufügen."
+            "value" : "Kein geplantes Jamf Pro-Backup von %@ läuft: Die App kann die Uhrzeit des Zeitplans nicht lesen. Löschen Sie den Zeitplan und fügen Sie ihn erneut hinzu."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se hace ninguna copia programada de Jamf Pro de %@: la app no puede leer la hora. Elimine la programación y vuelva a añadirla."
+            "value" : "No se hace ninguna copia de seguridad programada de Jamf Pro de %@: la app no puede leer la hora de la programación. Elimine la programación y vuelva a añadirla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune sauvegarde Jamf Pro planifiée de %@ : l’app ne peut pas lire l’heure. Supprimez la planification et ajoutez-la de nouveau."
+            "value" : "Aucune sauvegarde Jamf Pro planifiée de %@ ne s’exécute : l’app ne peut pas lire l’heure de la planification. Supprimez la planification et ajoutez-la de nouveau."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessun backup pianificato di Jamf Pro di %@: l’app non può leggere l’orario. Eliminare la pianificazione e aggiungerla di nuovo."
+            "value" : "Nessun backup pianificato di Jamf Pro di %@ viene eseguito: l’app non può leggere l’orario della pianificazione. Eliminare la pianificazione e aggiungerla di nuovo."
           }
         },
         "ja" : {
@@ -117580,7 +117580,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhum backup agendado do Jamf Pro de %@ é feito: o app não consegue ler o horário. Exclua o agendamento e adicione-o novamente."
+            "value" : "Nenhum backup agendado do Jamf Pro de %@ é feito: o app não consegue ler o horário do agendamento. Exclua o agendamento e adicione-o novamente."
           }
         }
       }
@@ -155012,7 +155012,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gib eine ganze Zahl von 1 bis 100 an oder entferne den Schlüssel für den Standardwert."
+            "value" : "Geben Sie eine ganze Zahl von 1 bis 100 an oder entfernen Sie den Schlüssel für den Standardwert."
           }
         },
         "es" : {
@@ -156052,7 +156052,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setze die Warnung auf oder unter den kritischen Wert."
+            "value" : "Setzen Sie die Warnung auf oder unter den kritischen Wert."
           }
         },
         "es" : {
@@ -174766,7 +174766,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Mac konnte die Fixierung nicht schreiben, die festhält, was config.yaml enthielt, als er diesen Arbeitsbereich zum ersten Mal ansah. Deshalb bleiben die Einstellungen, die eine geteilte Datei umleiten könnte (wohin Dateien gehen, welcher Webhook verwendet wird, was gesichert oder erfasst wird), auf diesem Mac auf ihrem sicheren Wert, bis eine Fixierung gespeichert werden kann. Behebe das Problem mit dem Ordner, in dem dieser Mac seine Einstellungen speichert (schreibgeschützt oder voll), und bestätige dann: Die angezeigten Werte sind das, was config.yaml jetzt enthält."
+            "value" : "Dieser Mac konnte die Fixierung nicht schreiben, die festhält, was config.yaml enthielt, als er diesen Arbeitsbereich zum ersten Mal ansah. Deshalb bleiben die Einstellungen, die eine geteilte Datei umleiten könnte (wohin Dateien gehen, welcher Webhook verwendet wird, was gesichert oder erfasst wird), auf diesem Mac auf ihrem sicheren Wert, bis eine Fixierung gespeichert werden kann. Beheben Sie das Problem mit dem Ordner, in dem dieser Mac seine Einstellungen speichert (schreibgeschützt oder voll), und bestätigen Sie dann: Die angezeigten Werte sind das, was config.yaml jetzt enthält."
           }
         },
         "es" : {
