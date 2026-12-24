@@ -315,6 +315,16 @@ final class LaunchAgentServiceTests: XCTestCase {
         XCTAssertTrue(tail.hasFailureMarker)
     }
 
+    func testAWarningThatQuotesAMarkerIsNotAFailure() throws {
+        let warned = try writeLog(
+            "[warn] 1 date in 'Last error: [fail]' has a two-digit year and was not read\n")
+        XCTAssertFalse(LaunchAgentService.parseLogTail(from: warned).hasFailureMarker)
+        for marker in ["  [fail] Sheet: x", "[error] x", "[fatal] x", "Error: x", "Traceback:"] {
+            let log = try writeLog(marker + "\n[info] after\n")
+            XCTAssertTrue(LaunchAgentService.parseLogTail(from: log).hasFailureMarker, marker)
+        }
+    }
+
     func testParseMultiLaunchAgentReadsAggregateStatusFailure() throws {
         let label = "\(prefix).multi.failed-\(UUID().uuidString.lowercased())"
         let logDir = FileManager.default.homeDirectoryForCurrentUser

@@ -1156,13 +1156,12 @@ enum LaunchAgentService {
         // footer can read exactly like one.
         let parsedExitCode = RunHistoryService.footer(in: text)?.exitCode
         for line in text.components(separatedBy: "\n").reversed() {
-            let lower = line.lowercased()
+            // Only at the start of a line, where a marker is written: a warning that quotes a
+            // configured name holding "error:" is not a failed run.
+            let lower = line.drop(while: \.isWhitespace).lowercased()
             hasFailureMarker = hasFailureMarker
-                || lower.contains("[fatal]")
-                || lower.contains("[error]")
-                || lower.contains("[fail]")
-                || lower.contains("error:")
-                || lower.contains("traceback")
+                || ["[fatal]", "[error]", "[fail]", "error:", "traceback"]
+                    .contains(where: lower.hasPrefix)
             hasPartialMarker = hasPartialMarker || RunHistoryService.isPartialRun(logTailText: line)
         }
         return (parsedExitCode, hasFailureMarker, hasPartialMarker)
