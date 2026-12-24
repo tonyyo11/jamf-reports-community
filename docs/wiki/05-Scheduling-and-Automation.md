@@ -203,8 +203,8 @@ report fails, the run still succeeds and is not marked Partial; its log has one
 `[warn] HTML report not written` line. An HTML report that is written without a damaged
 computers list, the audit or its Platform API checks, the patch or update device failure scan or,
 in a Jamf Protect only
-workspace, a Protect file does make the run Partial (exit 7). Another file it cannot read does
-not.
+workspace, a Protect file does make the run Partial (exit 7). Another file it cannot read, such as
+the newest daily summary, does not.
 
 With `output.latest_copy: true` the modes that generate also copy each file the run made into the
 `Latest` folder inside the reports folder, named without the date. The schedule's artifacts list

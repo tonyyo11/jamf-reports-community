@@ -125,7 +125,8 @@ A few behaviors worth knowing:
   that is written without a damaged computers list, the audit or its Platform API checks, the
   patch or update device failure scan or, in a Jamf Protect only workspace, a
   Protect file makes `generate` exit `7`, even when
-  every tab of the workbook is whole; another file it cannot read does not. `html` is a
+  every tab of the workbook is whole; another file it cannot read, such as the
+  newest daily summary, does not. `html` is a
   separate command and always writes one HTML report.
 - `generate --csv-folder` (or `output.csv_folder: true` in `config.yaml`, which scheduled runs
   follow) also writes one CSV per workbook tab into a folder beside the workbook, named like
