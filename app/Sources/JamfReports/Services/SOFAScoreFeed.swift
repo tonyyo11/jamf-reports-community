@@ -27,35 +27,53 @@ struct SOFAScoreFeed: Sendable, Equatable {
     /// A cached feed that cannot answer a currency factor is logged, and recorded under `sofa`
     /// for a report run to name: the score drops the factor and is rescaled. A screen passes
     /// `recording: false`.
-    static func load(dataDir: URL, recording: Bool = true) -> SOFAScoreFeed? {
+    static func load(
+        dataDir: URL, recording: Bool = true,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
+    ) -> SOFAScoreFeed? {
         func refused(_ reason: String) {
             if recording { BoundedFile.noteOtherRefusal(kind: "sofa", reason: reason) }
         }
-        guard let folder = WorkspacePaths.confinedFolderOrWarn(["sofa"], under: dataDir) else {
+        func warn(_ text: String) {
+            let line = "[warn] \(text)"
+            AppLogger.collect.warning("\(line, privacy: .public)")
+            onLine?(.init(timestamp: Date(), level: .warn, text: line))
+        }
+        guard let folder = WorkspacePaths.confinedFolderOrWarn(
+            ["sofa"], under: dataDir, onLine: onLine ?? CLIBridge.noOpOnLine)
+        else {
             refused(BoundedFile.folderNotUsedReason)
             return nil
         }
         let url = folder.appendingPathComponent("macos_data_feed.json")
-        switch BoundedFile.readLoggedResult(url, sizeKind: "sofa", record: recording) {
+        let read = BoundedFile.readLoggedResult(
+            url, inside: folder.deletingLastPathComponent(), sizeKind: "sofa", record: recording)
+        switch read {
         case .success(let data):
             let feed = decode(data)
             if feed?.answersCurrency != true {
-                AppLogger.collect.warning("The SOFA feed cannot answer a currency factor")
+                warn("The SOFA feed cannot answer a currency factor")
                 refused(BoundedFile.unexpectedShapeReason)
             }
             return feed
-        case .failure(.unreadable(ENOENT)), .failure(.tooLarge):
-            return nil  // none cached; the reader records a size
+        case .failure(.unreadable(ENOENT)):
+            return nil  // none cached
         case .failure(let failure):
+            warn("The SOFA feed is not used: \(failure.refusalReason).")
+            if case .tooLarge = failure { return nil }  // the reader records a size
             refused(failure.refusalReason)
             return nil
         }
     }
 
     /// Both currency factors can be answered: there is an XProtect version, and a major whose
-    /// releases were read.
+    /// releases were read, one at least not dated ahead of now (`isCurrent`).
     var answersCurrency: Bool {
-        xprotectVersion != nil && !Set(releasesByMajor.keys).isSubset(of: unreadableMajors)
+        let now = Date()
+        return xprotectVersion != nil && releasesByMajor.contains { major, releases in
+            !unreadableMajors.contains(major)
+                && releases.contains { !Self.isFutureDated($0.date, now: now) }
+        }
     }
 
     static func decode(_ data: Data) -> SOFAScoreFeed? {

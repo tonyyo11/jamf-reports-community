@@ -742,7 +742,7 @@ struct ReportEngine: Sendable {
         return false
     }
 
-    /// The factors the config still lists that the day's score counted and this run's does not,
+    /// The factors the config still scores that the day's score counted and this run's does not,
     /// by basis id. A score without them is short of the day's, whatever kept it from them.
     private static func unmeasuredScoreFactors(
         day: String?, run: String?, listed: [SecurityScoreFactor]
@@ -752,7 +752,9 @@ struct ReportEngine: Sendable {
                 .split(separator: ",").map { String($0.prefix { $0 != "=" }) })
         }
         return ids(day).subtracting(ids(run))
-            .intersection(ids(SecurityScoreFactor.basis(listed))).sorted()
+            // Weight 0 switches a factor off (`SecurityScoreCalculator`): not one lost.
+            .intersection(ids(SecurityScoreFactor.basis(listed.filter { $0.weight > 0 })))
+            .sorted()
     }
 
     /// P9 fields: true when `fresh` measures one `existing` lacks (upgrade only).
@@ -1287,9 +1289,10 @@ struct ReportEngine: Sendable {
         let shareFleet = shares.fleet
         let shareTotal = shares.total
         let shareOn = shares.onCounts
-        // A run with no `security` counts has no basis of its own: the day's stands, so its
-        // shares are carried, and the `computers` factors below are counted as they were.
-        scopeRun.securityWholeFleet = securityOnCounts.isEmpty
+        // A run with no `security` share of its own has no basis of its own: the day's stands,
+        // so its shares are carried, and the `computers` factors below are counted as they were.
+        // With no counts the FileVault percentage is still a share this run measured.
+        scopeRun.securityWholeFleet = securityOnCounts.isEmpty && fileVaultPct == nil
             ? dayWholeFleet ?? shares.wholeFleet : shares.wholeFleet
         if shares.recounted {
             sipCount = shareOn[.sip]
@@ -1325,7 +1328,8 @@ struct ReportEngine: Sendable {
         var scoreSources = Self.scoreSources(
             dataDir: dataDir, computers: scoreComputers,
             patchRows: patchRows, complianceRows: securityScoped ? complianceRows : allComplianceRows,
-            eaRows: eaRows, computerDates: computerDates)
+            eaRows: eaRows, computerDates: computerDates,
+            onLine: turnedOff.contains(Self.sofaKind) ? nil : onLine)
         if turnedOff.contains(Self.sofaKind) { scoreSources.sofa = nil }
         // The agent factor stays over the whole fleet (its numerator counts every Mac that reports).
         let scoreMeasures = SecurityScoreInputs.measures(
@@ -1601,13 +1605,14 @@ struct ReportEngine: Sendable {
     private static func scoreSources(
         dataDir: URL, computers: Data?,
         patchRows: [PatchStatusRow]?, complianceRows: [DeviceComplianceRow]?,
-        eaRows: [EAResultRow]?, computerDates: ComputerDateIndex?
+        eaRows: [EAResultRow]?, computerDates: ComputerDateIndex?,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> SecurityScoreInputs.Sources {
         var sources = SecurityScoreInputs.Sources(
             patchRows: patchRows, complianceRows: complianceRows, computerDates: computerDates,
             eaRows: eaRows)
         sources.computers = computers.flatMap(ComputerScoreFacts.decodeSnapshot)
-        sources.sofa = SOFAScoreFeed.load(dataDir: dataDir)
+        sources.sofa = SOFAScoreFeed.load(dataDir: dataDir, onLine: onLine)
         return sources
     }
 

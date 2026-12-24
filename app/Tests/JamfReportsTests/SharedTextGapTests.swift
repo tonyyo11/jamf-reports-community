@@ -1,4 +1,5 @@
 import XCTest
+import os
 @testable import JamfReports
 
 /// Text the app stores or hands on with no one to tell is left out when something that names what
@@ -207,6 +208,62 @@ final class SharedTextGapTests: XCTestCase {
         XCTAssertEqual(
             consolidatedFailureLine(group: group, error: error),
             "[warn] consolidated report failed (t 1). " + AttentionItem.withheldText)
+    }
+
+    /// The group's label is hidden in the shared lines, as its members' names are.
+    func testTheFleetLogLinesHideTheGroupsLabel() throws {
+        let group = ReportGroup(name: "harbor-east", workspaces: ["acme"])
+        let folder = try XCTUnwrap(root).appendingPathComponent("_fleet-reports")
+        var logged: [String] = []
+        try emitFleetFiles(
+            group: group, lookbackDays: 7, timestamp: "t", outputDir: folder,
+            say: { _ in }, log: { logged.append($0) })
+        XCTAssertEqual(logged.count, 1, "\(logged)")
+        XCTAssertFalse(logged.joined().contains("harbor-east"), "\(logged)")
+
+        let failed = consolidatedFailureLine(group: group, error: NSError(domain: "t", code: 1))
+        XCTAssertTrue(failed.hasPrefix("[warn] consolidated report for "), failed)
+        XCTAssertFalse(failed.contains("harbor-east"), failed)
+    }
+
+    /// The line a failed run keeps and writes is the shared one, not the error as thrown.
+    func testAFailedConsolidatedReportKeepsAndLogsTheSharedLine() throws {
+        let summaries = workspace.appendingPathComponent("snapshots/summaries", isDirectory: true)
+        try FileManager.default.createDirectory(at: summaries, withIntermediateDirectories: true)
+        let day = DailySummary(
+            date: "2026-12-21", totalDevices: 10, fileVaultPct: 90, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli")
+        try JSONEncoder().encode(day)
+            .write(to: summaries.appendingPathComponent("summary_2026-12-21.json"))
+        // A folder that takes no new file fails the report; its log is there already.
+        let reports = try XCTUnwrap(root).appendingPathComponent("_fleet-reports")
+        try FileManager.default.createDirectory(at: reports, withIntermediateDirectories: true)
+        let log = reports.appendingPathComponent(FleetReportEmitter.logFileName)
+        try Data().write(to: log)
+        try XCTSkipIf(getuid() == 0, "a read-only folder does not stop root")
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o500], ofItemAtPath: reports.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: reports.path)
+        }
+        var policy = AutomationPolicy()
+        policy.reportGroups = [ReportGroup(name: "harbor-east", workspaces: ["acme"])]
+        let recorded = OSAllocatedUnfairLock(initialState: [String]())
+
+        emitConsolidatedReports(policy: policy) { line in recorded.withLock { $0.append(line) } }
+
+        let lines = recorded.withLock { $0 }
+        XCTAssertEqual(lines.count, 1, "\(lines)")
+        let line = lines.first ?? ""
+        XCTAssertTrue(line.hasPrefix("[warn] consolidated report for "), line)
+        let written = try String(contentsOf: log, encoding: .utf8)
+        XCTAssertTrue(written.contains(line), written)
+        // The system names the report file, which the app names after the group.
+        XCTAssertTrue(line.contains("fleet-REDACTED_GROUP-"), line)
+        XCTAssertFalse(line.contains("harbor-east"), line)
+        XCTAssertFalse(written.contains("harbor-east"), written)
     }
 
     /// The masks read 200 workspaces' names. One under both roots is one of them.

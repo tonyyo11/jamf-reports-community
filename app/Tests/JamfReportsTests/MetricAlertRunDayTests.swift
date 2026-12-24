@@ -63,6 +63,72 @@ final class MetricAlertRunDayTests: XCTestCase {
         XCTAssertTrue(WebhookCapture.posted.isEmpty)
     }
 
+    /// A day that kept its earlier Security Score, because a later run could not measure a
+    /// factor, sends no card and spends nothing, and a run that measures the score still alerts.
+    func testAKeptSecurityScoreSendsNoCardAndSpendsNoRule() async throws {
+        let configURL = workspace.appendingPathComponent("config.yaml")
+        try ("""
+            notify:
+              enabled: true
+              provider: teams
+              url: "\(WebhookCapture.webhookURL)"
+            alerts:
+              enabled: true
+              rules:
+                - {metric: "security_score", when: "below", threshold: 100}
+            security_policy:
+              score_factors:
+                - {factor: filevault, weight: 15}
+                - {factor: secure_boot, weight: 5}
+
+            """).write(to: configURL, atomically: true, encoding: .utf8)
+        let scored = try ConfigLoader.load(from: configURL)
+        let data = root.appendingPathComponent("data", isDirectory: true)
+        func save(_ kind: String, _ text: String) throws {
+            let folder = data.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try text.write(
+                to: folder.appendingPathComponent("\(kind)_20261220T080000.json"),
+                atomically: true, encoding: .utf8)
+        }
+        let summaries = try WorkspacePaths.summariesDir(for: profile)
+        let today = summaries.appendingPathComponent(
+            "summary_\(SummaryJSONParser.dateFormatter.string(from: .testNoon)).json")
+        try FileManager.default.removeItem(at: today)
+        let engine = ReportEngine(config: scored, dataDir: data)
+        func collect(_ live: Set<String>?) {
+            BoundedFile.resetSizeRefusals()
+            XCTAssertEqual(engine.emitSummaryJSON(
+                summariesDir: summaries, liveKinds: live, day: .testNoon), .wrote)
+        }
+        func alert() async {
+            await ScheduledRunSignals.notifyMetricAlerts(
+                config: scored, profile: profile, workspace: workspace, recorder: nil,
+                now: .testNoon)
+        }
+        try save("security", #"[{"section":"summary","data":"#
+            + #"{"total_devices":3,"filevault_encrypted":3}}]"#)
+        let computers = #"[{"id":"1","security":{"secureBootLevel":"MEDIUM_SECURITY"}}]"#
+        try save("computers", computers)
+        collect(nil)
+
+        try save("computers", #"[{"id":"1","security":{"secureBoot"#)
+        collect(["security"])
+        let kept = try SummaryJSONParser.decode(Data(contentsOf: today))
+        XCTAssertNotNil(kept.securityScore, "set up: the day kept it")
+        await alert()
+        XCTAssertTrue(WebhookCapture.posted.isEmpty, "\(WebhookCapture.posted)")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: AutomationStateFile.url(
+            named: ".metric-alerts-ledger.json", in: workspace).path), "nothing spent")
+        XCTAssertEqual(ScheduledRunSignals.waitingRuleLines(
+            rules: scored.alerts?.resolvedRules ?? [], current: kept).count, 1)
+
+        try save("computers", computers)
+        collect(["computers"])
+        await alert()
+        XCTAssertEqual(WebhookCapture.posted.count, 1, "the measured score still alerts")
+    }
+
     /// A summary dated after the run day (a clock set wrong on the machine that wrote it, a file
     /// put there) is a day that has not happened. It is neither today's figures nor a reason to
     /// skip them: the alert reads the day dated today.

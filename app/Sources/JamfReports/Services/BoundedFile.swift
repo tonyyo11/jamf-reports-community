@@ -488,6 +488,8 @@ enum BoundedFile {
     /// flat file sits in the data folder, not in a folder of its kind; a name with no stamp falls
     /// back to the folder. A peer's text reaches a log line from here: control characters and
     /// line breaks come out, as they do from the file name in the line `readLoggedResult` logs.
+    /// So does a `:`: the kept Needs attention item drops a name with one
+    /// (`ReportEngine.kindNames`), and would clear while the file was still refused.
     private static func snapshotKind(of url: URL) -> String {
         let stem = url.deletingPathExtension().lastPathComponent
         let text: String
@@ -499,6 +501,7 @@ enum BoundedFile {
             text = url.deletingLastPathComponent().lastPathComponent
         }
         return ConfigSchema.displayText(text).replacingOccurrences(of: "_", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
     }
 
     private static func noteSizeRefusal(_ url: URL, limit: Int, kind named: String?) {

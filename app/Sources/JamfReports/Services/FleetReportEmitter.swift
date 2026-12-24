@@ -83,8 +83,9 @@ enum FleetReportEmitter {
     }
 
     /// One line per member whose fleet figures are not what a reader would take them for: it is
-    /// Protect-only and has none, or its summaries folder or newest summary file could not be
-    /// read, so its figures are an older day's or it adds none.
+    /// Protect-only and has none, its summaries folder or newest summary file could not be read,
+    /// every summary is dated in the future, or the history folder config.yaml names is not
+    /// used.
     static func memberNotes(
         _ members: [(profile: String, summaries: [DailySummary])], protectOnly: Set<String>,
         now: Date = Date()
@@ -95,25 +96,44 @@ enum FleetReportEmitter {
                 return "\(name): Protect-only, so it has no fleet figures"
             }
             let noFolder = "\(name): its summaries folder could not be read, so it is left out"
-            guard let dir = (try? WorkspacePaths.summariesDir(for: member.profile))
-                    ?? TrendStore.fallbackSummariesDir(for: member.profile)
+            let configured = try? WorkspacePaths.summariesDir(for: member.profile)
+            guard let dir = configured ?? TrendStore.fallbackSummariesDir(for: member.profile)
             else { return noFolder }
+            let elsewhere: String? = configured != nil ? nil
+                : "\(name): the history folder config.yaml names is not used, "
+                    + (member.summaries.last.map {
+                        "so its figures are from its own summary of \($0.date)"
+                    } ?? "and it has no summary of its own, so it is left out")
+            // A note about the summaries says the same of a history folder that is not used.
+            let unused = configured != nil ? ""
+                : "; the history folder config.yaml names is not used"
             guard let files = FileManager.snapshotFolderEntries(
                 in: dir, includingPropertiesForKeys: nil)
             else {
                 // A workspace never collected has no folder, and says nothing.
                 let there = FileManager.isLink(dir)
                     || FileManager.default.fileExists(atPath: dir.path)
-                return there ? noFolder : nil
+                return there ? noFolder + unused : elsewhere
             }
             guard let newest = SummaryJSONParser.newestSummaryFile(in: files, now: now)
-            else { return nil }
-            guard let day = member.summaries.last?.date else {
-                return "\(name): no daily summary could be read, so it is left out"
+            else {
+                let dated = files.contains {
+                    CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent)
+                }
+                return dated
+                    ? "\(name): its daily summaries are dated in the future, so it is left out" + unused
+                    : elsewhere
             }
-            guard newest.lastPathComponent != "summary_\(day).json" else { return nil }
+            guard let day = member.summaries.last?.date else {
+                return "\(name): no daily summary could be read, so it is left out" + unused
+            }
+            guard newest.lastPathComponent != "summary_\(day).json" else { return elsewhere }
+            // One that arrived after the summaries were loaded was never tried: read it now.
+            let late = try? SummaryJSONParser.parse(
+                newest, inside: WorkspacePaths.readRoot(for: dir))
+            if let late, SummaryJSONParser.isDay(late.date, of: newest) { return elsewhere }
             return "\(name): the newest daily summary could not be read, "
-                + "so its figures are from \(day)"
+                + "so its figures are from \(day)" + unused
         }
     }
 

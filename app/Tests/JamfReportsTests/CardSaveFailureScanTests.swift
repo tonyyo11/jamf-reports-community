@@ -20,8 +20,6 @@ final class CardSaveFailureScanTests: XCTestCase {
         "SettingsView.swift:aiSaveMessage":
             "`loadAIConfig` clears it, and runs on every profile or demo change.",
         "AddSheet.swift:errorText": "A sheet over one add flow; closing it drops the message.",
-        "PeriodReportSheet.swift:errorText":
-            "A sheet over one report; closing it drops the message.",
         "EnvironmentCard.swift:actionError":
             "SourcesView builds the card with `.id(card.workspace)`, so a switch rebuilds it.",
         "EnvironmentCard.swift:backupNote":

@@ -121,6 +121,10 @@ enum SchoolFleetService {
         var isDetected: Bool { devicesDate != nil || depDate != nil || overviewDate != nil }
         /// No School list at all: one that could not be read is not one never collected.
         var nothingCollected: Bool { !isDetected && unreadable.isEmpty }
+        /// The data folder config.yaml names is not used, so nothing says a snapshot is there.
+        var dataFolderRefused = false
+        /// A School snapshot is there, read or not: the checklist's collect step.
+        var hasCollectedSnapshot: Bool { !nothingCollected && !dataFolderRefused }
         /// The newest snapshot's date: when School data was last collected.
         var collectedAt: Date? { [devicesDate, depDate, overviewDate].compactMap { $0 }.max() }
 
@@ -158,6 +162,7 @@ enum SchoolFleetService {
             // A refused data folder is lists that could not be read; no workspace collected none.
             guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
             var refused = Snapshot()
+            refused.dataFolderRefused = true
             refused.unreadable = [
                 devicesKind, depDevicesKind, overviewKind, usersKind, userGroupsKind, groupsKind,
                 classesKind, deviceDetailKind,
@@ -349,11 +354,23 @@ enum SchoolFleetService {
     private static func readRows(kind: String, in dataDir: URL) -> RowsRead {
         let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
         // A folder that cannot be read as one, or a newer link in it, is unread, not missing.
-        guard !FileManager.isUnreadableSnapshotFolder(dir) else { return .unreadable }
-        guard let file = FileManager.newestSnapshotFile(in: dir) else { return .missing }
-        guard let rows = decodedRows(at: file) else { return .unreadable }
+        guard !ServerHealth.newestIsPlanted(dataDir: dataDir, kind: kind) else {
+            return .unreadable
+        }
+        guard let file = FileManager.newestSnapshotFile(in: dir) else {
+            AttentionLog.noteNone([kind], in: dataDir)
+            return .missing
+        }
+        guard let data = BoundedFile.readNewestSnapshotLogged(file, kind: [kind], inside: dataDir)
+        else { return .unreadable }
+        guard let rows = listRows(from: data) else {
+            BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.notAListReason)
+            return .unreadable
+        }
         // No trusted date (a far-future stamp): not read, rather than dated 0001-01-01.
+        // Not recorded as a refusal: the workbook's School tabs read an undated list.
         guard let date = snapshotDate(of: file) else { return .unreadable }
+        AttentionLog.noteReadable([kind])
         return .rows(rows, date)
     }
 

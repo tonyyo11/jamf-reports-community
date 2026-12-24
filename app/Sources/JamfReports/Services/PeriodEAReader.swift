@@ -119,7 +119,7 @@ extension PeriodReportModel {
                    startValue: nil, endValue: nil, change: nil,
                    startDate: period.start.resolved, endDate: period.end.resolved,
                    startDistribution: start.kept, endDistribution: end.kept,
-                   omittedValueCount: max(start.omitted, end.omitted))
+                   startOmitted: start.omitted, endOmitted: end.omitted)
     }
 
     /// Most common values first, capped. Truncation is returned rather than

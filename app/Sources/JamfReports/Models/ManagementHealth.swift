@@ -292,14 +292,16 @@ struct ManagementHealth: Sendable {
         guard let data = BoundedFile.readNewestSnapshotLogged(
             file, kind: [ReportEngine.jamfProVersionKind], inside: dataDir)
         else { return nil }
-        guard let text = ConnectionCheck.jamfProVersion(in: data) else {
+        guard let text = ConnectionCheck.jamfProVersion(in: data),
+              let version = BinaryVersion(text)
+        else {
             BoundedFile.noteOtherRefusal(
                 kind: ReportEngine.jamfProVersionKind,
                 reason: BoundedFile.unexpectedShapeReason)
             return nil
         }
         AttentionLog.noteReadable([ReportEngine.jamfProVersionKind])
-        return BinaryVersion(text)
+        return version
     }
 
     /// Feeds `ManagementSummary`; a change to what counts here bumps its `definition`.

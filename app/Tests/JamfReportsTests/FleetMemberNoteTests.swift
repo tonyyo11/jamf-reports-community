@@ -170,4 +170,90 @@ final class FleetMemberNoteTests: XCTestCase {
         XCTAssertEqual(lines.count, 2, "\(lines)")
         XCTAssertTrue(lines.allSatisfy { $0.hasPrefix("[ok] consolidated fleet ") }, "\(lines)")
     }
+
+    /// A summary that arrived after the figures were loaded was not tried, so nothing says
+    /// it could not be read.
+    func testASummaryThatArrivedAfterTheLoadIsNotCalledUnreadable() throws {
+        let root = try makeRoot()
+        try summary("2026-12-20", profile: "alpha", root: root)
+        let loaded = TrendStore.readSummaries(profile: "alpha")
+        XCTAssertEqual(loaded.map(\.date), ["2026-12-20"])
+        try summary("2026-12-21", profile: "alpha", root: root)
+        XCTAssertEqual(
+            FleetReportEmitter.memberNotes([("alpha", loaded)], protectOnly: []), [])
+
+        // One whose date is not its file name's is no day of its own.
+        let dir = root.appendingPathComponent("alpha/snapshots/summaries", isDirectory: true)
+        try FileManager.default.copyItem(
+            at: dir.appendingPathComponent("summary_2026-12-20.json"),
+            to: dir.appendingPathComponent("summary_2026-12-22.json"))
+        XCTAssertEqual(
+            FleetReportEmitter.memberNotes([("alpha", loaded)], protectOnly: []),
+            ["alpha: the newest daily summary could not be read, "
+                + "so its figures are from 2026-12-20"])
+    }
+
+    func testAHistoryFolderThatIsNotUsedIsSaid() throws {
+        let root = try makeRoot()
+        try summary("2026-12-21", profile: "alpha", root: root)
+        try summary("2026-12-21", profile: "beta", root: root)
+        try "charts:\n  historical_csv_dir: /etc/snapshots\n".write(
+            to: root.appendingPathComponent("alpha/config.yaml"),
+            atomically: true, encoding: .utf8)
+
+        let unused = "Note: alpha: the history folder config.yaml names is not used, "
+        let note = unused + "so its figures are from its own summary of 2026-12-21"
+        let text = try csv(root)
+        XCTAssertTrue(text.contains(note), text)
+        XCTAssertFalse(text.contains("beta:"), text)
+        XCTAssertTrue(try workbookText(root).contains("history folder config.yaml names"))
+
+        // With no summaries of its own either, the workspace is still named.
+        try FileManager.default.removeItem(
+            at: root.appendingPathComponent("alpha/snapshots", isDirectory: true))
+        XCTAssertTrue(
+            try csv(root).contains(unused + "and it has no summary of its own, so it is left out"))
+
+        // The other notes about the summaries say it too.
+        let also = "; the history folder config.yaml names is not used"
+        try summary("2026-12-22", profile: "alpha", root: root, body: "{")
+        var later = try csv(root)
+        XCTAssertTrue(later.contains(
+            "alpha: no daily summary could be read, so it is left out" + also), later)
+        try summary("2026-12-21", profile: "alpha", root: root)
+        later = try csv(root)
+        XCTAssertTrue(later.contains("so its figures are from 2026-12-21" + also), later)
+        try FileManager.default.removeItem(
+            at: root.appendingPathComponent("alpha/snapshots", isDirectory: true))
+        try summary("2099-01-01", profile: "alpha", root: root)
+        later = try csv(root)
+        XCTAssertTrue(later.contains("dated in the future, so it is left out" + also), later)
+
+        // A summaries path that is a file is a folder that cannot be listed.
+        let summaries = root.appendingPathComponent("alpha/snapshots/summaries")
+        try FileManager.default.removeItem(at: summaries)
+        try Data().write(to: summaries)
+        later = try csv(root)
+        XCTAssertTrue(later.contains(
+            "alpha: its summaries folder could not be read, so it is left out" + also), later)
+    }
+
+    func testAStrayFileInTheSummariesFolderIsNotCalledFutureDated() throws {
+        let root = try makeRoot()
+        try summary("2026-12-21", profile: "beta", root: root)
+        let dir = root.appendingPathComponent("alpha/snapshots/summaries", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: dir.appendingPathComponent("notes.json"))
+        XCTAssertFalse(try csv(root).contains("dated in the future"))
+    }
+
+    func testAWorkspaceWithOnlyFutureDatedSummariesIsNamed() throws {
+        let root = try makeRoot()
+        try summary("2099-01-01", profile: "alpha", root: root)
+        try summary("2026-12-21", profile: "beta", root: root)
+
+        let note = "Note: alpha: its daily summaries are dated in the future, so it is left out"
+        let text = try csv(root)
+        XCTAssertTrue(text.contains(note), text)
+    }
 }

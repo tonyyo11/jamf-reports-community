@@ -77,7 +77,8 @@ struct SOFAFeedService: Sendable {
         func refused(_ reason: String) {
             if recording { BoundedFile.noteOtherRefusal(kind: "sofa", reason: reason) }
         }
-        guard let sofaDir = WorkspacePaths.confinedFolderOrWarn(["sofa"], under: dataDir) else {
+        guard let sofaDir = WorkspacePaths.confinedFolderOrWarn(["sofa"], under: dataDir),
+              FileManager.kindFolderProblem(sofaDir) == nil else {
             refused(BoundedFile.folderNotUsedReason)
             return .empty
         }
@@ -90,7 +91,9 @@ struct SOFAFeedService: Sendable {
             guard (try? FileManager.default.attributesOfItem(atPath: cacheURL.path)) != nil
             else { continue }
             found += 1
-            let read = BoundedFile.readLoggedResult(cacheURL, sizeKind: "sofa", record: recording)
+            let read = BoundedFile.readLoggedResult(
+                cacheURL, inside: sofaDir.deletingLastPathComponent(), sizeKind: "sofa",
+                record: recording)
             guard case .success(let data) = read,
                   let feed = try? JSONDecoder().decode(SOFAFeed.self, from: data)
             else {
@@ -184,7 +187,8 @@ struct SOFAFeedService: Sendable {
                 warnings.append(msg)
                 // Fall back to existing cache.
                 let cacheURL = sofaDir.appendingPathComponent("\(platform)_data_feed.json")
-                if let data = BoundedFile.readLogged(cacheURL),
+                if let data = BoundedFile.readLogged(
+                    cacheURL, inside: sofaDir.deletingLastPathComponent()),
                    let feed = try? JSONDecoder().decode(SOFAFeed.self, from: data) {
                     rows.append(contentsOf: normalizeFeed(platform: platform, feed: feed,
                                                           referenceDate: referenceDate))

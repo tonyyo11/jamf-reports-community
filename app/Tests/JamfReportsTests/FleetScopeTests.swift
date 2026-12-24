@@ -321,4 +321,16 @@ final class FleetScopeTests: XCTestCase {
         XCTAssertEqual(records.count, 30)
         XCTAssertEqual(records.filter(\.isBinaryMissing).count, 2)
     }
+
+    /// A serial several compliance rows share names no one Mac, so its contact is not counted.
+    func testASharedComplianceSerialIsNoContact() throws {
+        let computers = [computer(id: "1", serial: "A", remote: false)]
+        let row: [String: Any] = ["serial": "A", "days_since_contact": "2"]
+        func noBinary(_ compliance: [[String: Any]]) throws -> Int {
+            try XCTUnwrap(on.unmanagedKeys(computers: computers, compliance: compliance))
+                .unmanagedNoBinaryCount
+        }
+        XCTAssertEqual(try noBinary([row]), 0, "one row dates a contact")
+        XCTAssertEqual(try noBinary([row, row]), 1)
+    }
 }

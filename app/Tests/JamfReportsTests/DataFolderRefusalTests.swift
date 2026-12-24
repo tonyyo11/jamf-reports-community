@@ -215,6 +215,7 @@ final class DataFolderRefusalTests: XCTestCase {
         let school = SchoolFleetService.load(profile: profile)
         XCTAssertTrue(school.unreadable.contains(SchoolFleetService.devicesKind))
         XCTAssertFalse(school.nothingCollected)
+        XCTAssertFalse(school.hasCollectedSnapshot, "a refused folder proves no collect")
         XCTAssertNotNil(SchoolDeviceHealth(school, scanTurnedOff: false))
         XCTAssertTrue(MobileFleetService.load(profile: profile).inventoryUnreadable)
 

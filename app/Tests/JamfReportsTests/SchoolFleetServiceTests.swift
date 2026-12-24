@@ -34,6 +34,13 @@ final class SchoolFleetServiceTests: XCTestCase {
         let snapshot = SchoolFleetService.load(dataDir: dataDir)
         XCTAssertFalse(snapshot.isDetected)
         XCTAssertNil(snapshot.collectedAt)
+        XCTAssertFalse(snapshot.hasCollectedSnapshot, "never collected")
+    }
+
+    /// A list that is there and cannot be read was still collected.
+    func test_aListThatCannotBeReadWasStillCollected() throws {
+        try write("{", kind: SchoolFleetService.devicesKind)
+        XCTAssertTrue(SchoolFleetService.load(dataDir: dataDir).hasCollectedSnapshot)
     }
 
     func test_devices_readJamfCLIShape_andLeaveTrashOut() throws {
@@ -132,6 +139,45 @@ final class SchoolFleetServiceTests: XCTestCase {
     func test_tabs_theOneDevicesListServesSchool() {
         let school = TabVisibility().limited(to: SchoolWorkspaceTests.env(.jamfSchool))
         XCTAssertTrue(school.isVisible(.devices), "the one Devices list serves School too")
+    }
+
+    /// A list that was read is a snapshot collected.
+    func test_aListThatWasReadIsNotNothingCollected() throws {
+        try write(SchoolRows.json([SchoolRows.device(1)]), kind: SchoolFleetService.devicesKind)
+        let snapshot = SchoolFleetService.load(dataDir: dataDir)
+        XCTAssertFalse(snapshot.nothingCollected)
+        XCTAssertTrue(snapshot.hasCollectedSnapshot)
+    }
+
+    /// The record a report prints and clears its Needs attention item by.
+    func test_aSchoolListIsRecordedAsReadOrNot() async throws {
+        try write(#"{"not":"a list"}"#, kind: SchoolFleetService.devicesKind)
+        try write("[]", kind: SchoolFleetService.usersKind)
+        // A link where the newest file belongs, and a list with no usable date.
+        let outside = dataDir.appendingPathComponent("elsewhere.json")
+        try Data("[]".utf8).write(to: outside)
+        let linked = dataDir.appendingPathComponent(
+            SchoolFleetService.depDevicesKind, isDirectory: true)
+        try FileManager.default.createDirectory(at: linked, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: linked.appendingPathComponent(
+                "\(SchoolFleetService.depDevicesKind)_20261019T080000.json"),
+            withDestinationURL: outside)
+        try write("[]", kind: SchoolFleetService.overviewKind, stamp: "29990101T000000")
+        let folder = dataDir!
+        await AttentionLog.recording(profile: "school-record") {
+            _ = SchoolFleetService.load(dataDir: folder)
+            XCTAssertEqual(Set(BoundedFile.allOtherRefusals.map(\.kind)), [
+                SchoolFleetService.devicesKind, SchoolFleetService.depDevicesKind,
+            ])
+            XCTAssertFalse(
+                AttentionLog.wasReadable(anyOf: [SchoolFleetService.overviewKind]),
+                "no usable date: neither read nor refused")
+            XCTAssertFalse(AttentionLog.wasReadable(anyOf: [SchoolFleetService.devicesKind]))
+            XCTAssertTrue(AttentionLog.wasReadable(anyOf: [SchoolFleetService.usersKind]))
+            XCTAssertTrue(AttentionLog.wasReadable(anyOf: [SchoolFleetService.classesKind]),
+                          "looked for and not found")
+        }
     }
 }
 

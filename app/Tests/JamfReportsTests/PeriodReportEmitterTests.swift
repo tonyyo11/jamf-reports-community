@@ -145,10 +145,53 @@ final class PeriodReportEmitterTests: XCTestCase {
             }
             return false
         }
+        func number(_ row: Int, _ col: Int) -> Int? {
+            if case .int(let n)? = cells.first(where: { $0.row == row && $0.col == col })?.value {
+                return n
+            }
+            return nil
+        }
         // Rows 2 and 3 are v00, dropped from the start day, and v01, absent from the end day.
         XCTAssertTrue(isBlank(2, 1))
-        XCTAssertFalse(isBlank(2, 2))
-        XCTAssertFalse(isBlank(3, 2))
+        XCTAssertEqual(number(2, 2), 1)
+        XCTAssertEqual(number(3, 2), 0)
+    }
+
+    /// Each end keeps its own dropped values: a value absent from an end that kept all it had
+    /// is a known 0, though the other end was cut.
+    func testAnEndUnderTheCapGivesZeroWhereTheOtherEndWasCut() throws {
+        let start = d("2026-04-01"), end = d("2026-06-30")
+        let period = try XCTUnwrap(ReportPeriod.resolve(
+            kind: .explicit(start: start, end: end), availableDates: [start, end],
+            now: d("2026-07-15"), calendar: cal))
+        func values(_ count: Int) -> [String: String] {
+            Dictionary(uniqueKeysWithValues: (0..<count).map {
+                ("mac-\($0)", String(format: "v%02d", $0))
+            })
+        }
+        let model = PeriodReportModel.build(
+            period: period,
+            metrics: [PeriodMetric(
+                id: "ea:W", label: "W", unit: .distribution,
+                source: .extensionAttribute(name: "W", match: nil))],
+            summaries: [],
+            eaSnapshots: [
+                PeriodEASnapshot(date: start, valuesByEA: ["W": values(25)]),
+                PeriodEASnapshot(date: end, valuesByEA: ["W": values(26)]),
+            ],
+            profile: "acme-prod")
+        let cells = try XCTUnwrap(PeriodReportEmitter.workbook(for: model)
+            .sheet(named: "Value distributions")).dedupedCells
+        func value(_ row: Int, _ col: Int) -> CellValue? {
+            cells.first(where: { $0.row == row && $0.col == col })?.value
+        }
+        // Rows 2 to 27 are v00 to v25. The end drops v00; the start has no v25 and dropped none.
+        guard case .int(0)? = value(27, 1) else {
+            return XCTFail("start v25: \(String(describing: value(27, 1)))")
+        }
+        guard case .blank? = value(2, 2) else {
+            return XCTFail("end v00: \(String(describing: value(2, 2)))")
+        }
     }
 
     /// The filename carries the period so successive reports are

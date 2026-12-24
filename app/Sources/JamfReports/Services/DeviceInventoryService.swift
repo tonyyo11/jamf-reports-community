@@ -42,7 +42,7 @@ enum DeviceInventoryService {
         var unreadable: [String: String] = [:]
         if config.jamfCLIDataDir == nil { unreadable["computers"] = warnings.last }
         let folders = linkedFolderWarnings(config: config, root: root)
-        warnings.append(contentsOf: folders.all)
+        warnings.append(contentsOf: folders.map(\.text))
         var sourceFiles: [String] = []
         var newestSourceDate: Date?
         var computersDate: Date?
@@ -107,6 +107,7 @@ enum DeviceInventoryService {
             locations: locations, staleThresholdDays: config.staleDeviceDays,
             computersSource: computersSource, complianceSource: complianceSource)
 
+        var patchFailuresRead = false
         if let patchFailures = latestCachedJSON(
             dataDir: config.jamfCLIDataDir,
             names: ["patch-device-failures", "patch_device_failures"],
@@ -114,6 +115,7 @@ enum DeviceInventoryService {
         ) {
             let before = warnings.count
             if loadPatchFailures(patchFailures, root: root, into: &merger, warnings: &warnings) {
+                patchFailuresRead = true
                 newestSourceDate = maxDate(
                     newestSourceDate, FileManager.dateOfData(in: patchFailures, read: true))
             } else {
@@ -135,6 +137,11 @@ enum DeviceInventoryService {
         )
 
         warnings.append(contentsOf: leftOutWarnings(merger.leftOutRows))
+        // A folder warning about a kind that was read all the same is advice, not a failed read.
+        let kindRead = [
+            "computers": computerRows != nil, "device-compliance": complianceRows != nil,
+            "patch-device-failures": patchFailuresRead, "patch-status": patchTitles != nil,
+        ]
 
         let policy = SecurityPolicyConfigLoader.load(profile: profile)
         let staleRule = StaleRule(days: config.staleDeviceDays, basis: config.staleBasis)
@@ -158,10 +165,10 @@ enum DeviceInventoryService {
 
         return DeviceInventorySnapshot(
             devices: devices,
-            patchTitles: patchTitles,
+            patchTitles: patchTitles ?? [],
             sourceFiles: uniqueSources,
             warnings: warnings,
-            advisories: folders.passedOver,
+            advisories: Set(folders.filter { kindRead[$0.kind] == true }.map(\.text)),
             generatedDate: newestSourceDate,
             computersDate: computersDate,
             isDemo: false,
@@ -383,18 +390,16 @@ fileprivate extension DeviceInventoryService {
     ]
 
     /// One warning per folder Devices reads that is a link: `validatedDirectory` refuses it,
-    /// and without this the screen would go blank with no reason given. `passedOver` holds the
-    /// ones about a kind that was read all the same: advice, not a failed read.
+    /// and without this the screen would go blank with no reason given. Each comes with its
+    /// kind, so the caller can tell advice about a kind it read from a failed read.
     static func linkedFolderWarnings(
         config: ConfigHints, root: URL
-    ) -> (all: [String], passedOver: Set<String>) {
-        guard let dataDir = config.jamfCLIDataDir else { return ([], []) }
-        var linked: [String] = []
+    ) -> [(kind: String, text: String)] {
+        guard let dataDir = config.jamfCLIDataDir else { return [] }
+        var linked: [(kind: String, text: String)] = []
         // A plain file where a folder belongs, or a folder the app cannot list, reads as none.
-        var unusable: [String] = []
-        var passedOver: Set<String> = []
+        var unusable: [(kind: String, text: String)] = []
         for entry in snapshotKinds {
-            let read = latestCachedJSON(dataDir: dataDir, names: entry.names, root: root) != nil
             for name in entry.names {
                 let folder = dataDir.appendingPathComponent(name, isDirectory: true)
                 let shown = displayPath(folder, root: root)
@@ -405,20 +410,17 @@ fileprivate extension DeviceInventoryService {
                         real folders, since another Mac on a shared folder could plant a link. \
                         Replace it with the folder itself.
                         """)
-                    linked.append(warning)
+                    linked.append((entry.kind, warning))
                 } else if FileManager.kindFolderProblem(folder) != nil {
                     warning = L("""
                         Ignoring \(shown) — it is not a folder Devices can read (a plain \
                         file, or a folder it cannot list). Replace it with the folder itself.
                         """)
-                    unusable.append(warning)
-                } else {
-                    continue
+                    unusable.append((entry.kind, warning))
                 }
-                if read { passedOver.insert(warning) }
             }
         }
-        return (linked + unusable, passedOver)
+        return linked + unusable
     }
 
     /// Why a kind whose folders gave no file is not a kind never collected: one of its folders
@@ -744,18 +746,18 @@ private extension DeviceInventoryService {
         sourceFiles: inout [String],
         newestSourceDate: inout Date?,
         warnings: inout [String]
-    ) -> [PatchTitleSummary] {
+    ) -> [PatchTitleSummary]? {
         guard let url = latestCachedJSON(
             dataDir: dataDir,
             names: ["patch-status", "patch_status"],
             root: root
         ) else {
-            return []
+            return nil
         }
         sourceFiles.append(displayPath(url, root: root))
         // An unreadable file has already added its warning; `patchTitles` has no reader that
         // could tell it from an empty one. It dates nothing.
-        guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return [] }
+        guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return nil }
         newestSourceDate = maxDate(
             newestSourceDate, FileManager.dateOfData(in: url, read: true))
         return rows.map { item in

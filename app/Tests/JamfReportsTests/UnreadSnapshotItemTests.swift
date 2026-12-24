@@ -242,6 +242,7 @@ final class UnreadSnapshotItemTests: XCTestCase {
             ReportEngine.restrictedSoftwareKind: #"{"total":0}"#,
             "log-flushing": #"{"retentionPolicies":[]}"#,
             ReportEngine.jamfProVersionKind: #"{"version":"11.30"}"#,
+            "env-stats": #"{"policies":1}"#,
         ]
         try FileManager.default.removeItem(at: data)
         try save("overview", #"[{"section":"Jamf Pro","resource":"Version","value":"11.30"}]"#)
@@ -706,5 +707,156 @@ final class UnreadSnapshotItemTests: XCTestCase {
         XCTAssertEqual(codes(), [.eaSnapshotUnreadable])
         await run(customEATabs: false)
         XCTAssertEqual(codes(), [.eaSnapshotUnreadable])
+    }
+
+    /// An object with none of the counts the tab reads is not a read file.
+    func testAnEnvStatsFileWithNoCountsKeepsItsItem() async throws {
+        try save("env-stats", #""x""#)
+        try await workbookRun()
+        XCTAssertTrue(message()?.contains("env-stats") == true, "\(message() ?? "no item")")
+        for (text, stamp) in [
+            ("{}", "20261221T080000"), (#"{"foo":1}"#, "20261222T080000"),
+            (#"{"policies":null}"#, "20261222T090000"),
+        ] {
+            try save("env-stats", text, stamp: stamp)
+            try await workbookRun()
+            XCTAssertTrue(
+                message()?.contains("env-stats") == true, "\(text): \(message() ?? "no item")")
+        }
+        try save("env-stats", #"{"policies":3}"#, stamp: "20261223T080000")
+        try await workbookRun()
+        XCTAssertNil(message(), "\(message() ?? "")")
+    }
+
+    func testAVersionWithNoNumberIsNotReadAsAVersion() async throws {
+        try save(ReportEngine.jamfProVersionKind, #"{"version":"unknown"}"#)
+        let refused = try await AttentionLog.recording(profile: profile) {
+            XCTAssertNil(ManagementHealth.serverVersion(dataDir: data))
+            XCTAssertFalse(AttentionLog.wasReadable(anyOf: [ReportEngine.jamfProVersionKind]))
+            return BoundedFile.allOtherRefusals.map(\.kind)
+        }
+        XCTAssertEqual(refused, [ReportEngine.jamfProVersionKind])
+    }
+
+    /// A kind read row by row says it looked and found none, so a deleted file clears its item.
+    func testAKindRowThatFindsNoFileSaysSo() async throws {
+        try await AttentionLog.recording(profile: profile) {
+            for row in SnapshotKindRow.protect + [.patchReleaseDates] {
+                _ = row.readNewest(String.self, in: data)
+                XCTAssertTrue(AttentionLog.wasReadable(anyOf: [row.name]), row.name)
+            }
+        }
+    }
+
+    /// Two readers take the devices list: a file either of them can use is not refused.
+    func testAFileEitherMobileReaderCanUseIsNotRefused() async throws {
+        let inventoryOnly = #"[{"id":1,"mobileDeviceId":"1","general":{"managed":true}}]"#
+        let listOnly = #"[{"id":"1","general":"x"}]"#
+        for (text, expected) in [
+            (inventoryOnly, []), (listOnly, []),
+            (#"[{"id":1,"general":"x"}]"#, [MobileFleetService.deviceKind]),
+            // Decodes as inventory rows and holds none: neither reader can use it.
+            (#"[{"id":1}]"#, [MobileFleetService.deviceKind]),
+            // `deviceType` and `hardware` are list fields too, so they show no other reader.
+            (#"[{"id":1,"deviceType":"iOS","name":"x"}]"#, [MobileFleetService.deviceKind]),
+            (#"[{"id":1,"hardware":{"model":"iPad"}}]"#, [MobileFleetService.deviceKind]),
+            // Any one field no list row has is the inventory reader's.
+            (#"[{"id":1,"mobileDeviceId":"1"}]"#, []),
+            (#"[{"id":1,"general":{}}]"#, []),
+            (#"[{"id":1,"security":{}}]"#, []),
+            (#"[{"id":1,"userAndLocation":{}}]"#, []),
+            (#"[{"id":1,"applications":[]}]"#, []),
+        ] {
+            try save(MobileFleetService.deviceKind, text)
+            let refused = try await AttentionLog.recording(profile: profile) {
+                _ = MobileFleetService.load(dataDir: data)
+                return BoundedFile.allOtherRefusals.map(\.kind)
+            }
+            XCTAssertEqual(refused, expected, text)
+        }
+    }
+
+    /// A list the inventory reader could use is read, also when a newer file is the one used.
+    func testAListTheOtherReaderCouldUseIsMarkedRead() async throws {
+        let inventoryShape = #"[{"id":1,"mobileDeviceId":"1","general":{"managed":true}}]"#
+        try save(MobileFleetService.deviceKind, inventoryShape, stamp: "20261001T080000")
+        try save(MobileFleetService.legacyInventoryKind, inventoryShape, stamp: "20261002T080000")
+        try await AttentionLog.recording(profile: profile) {
+            _ = MobileFleetService.load(dataDir: data)
+            XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), [])
+            XCTAssertTrue(AttentionLog.wasReadable(anyOf: [MobileFleetService.deviceKind]))
+        }
+        try await AttentionLog.recording(profile: profile) {
+            let core = CoreDashboard(config: ReportConfig(), dataDir: data, workbook: Workbook())
+            _ = core.normalizeMobileInventory()
+            XCTAssertTrue(AttentionLog.wasReadable(anyOf: [MobileFleetService.deviceKind]))
+        }
+    }
+
+    func testTheWorkbookMobileSheetsDoNotRefuseAListReadAsInventory() throws {
+        try save(MobileFleetService.deviceKind,
+                 #"[{"id":1,"mobileDeviceId":"1","general":{"managed":true}}]"#)
+        let core = CoreDashboard(config: ReportConfig(), dataDir: data, workbook: Workbook())
+        XCTAssertEqual(core.normalizeMobileInventory().count, 1)
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), [])
+        try save(MobileFleetService.deviceKind, #"[{"id":1}]"#)
+        // A dashboard reads each file once, so the changed one needs a new dashboard.
+        let next = CoreDashboard(config: ReportConfig(), dataDir: data, workbook: Workbook())
+        XCTAssertEqual(next.normalizeMobileInventory().count, 0)
+        XCTAssertEqual(
+            BoundedFile.allOtherRefusals.map(\.kind), [MobileFleetService.deviceKind])
+
+        BoundedFile.resetSizeRefusals()
+        try save(MobileFleetService.deviceKind, #"[{"id":1,"deviceType":"iOS","name":"x"}]"#)
+        let damaged = CoreDashboard(config: ReportConfig(), dataDir: data, workbook: Workbook())
+        _ = damaged.normalizeMobileInventory()
+        XCTAssertEqual(
+            BoundedFile.allOtherRefusals.map(\.kind), [MobileFleetService.deviceKind])
+    }
+
+    /// A screen logs an unusable folder once; after a workspace switch the next workspace's
+    /// same problem gets its own line.
+    @MainActor
+    func testTheNextWorkspacesUnusableFolderIsLoggedAfterASwitch() throws {
+        let kind = "switch\(UUID().uuidString.prefix(8))".lowercased()
+        let line = "\(kind): the snapshot folder is a link, a plain file or cannot be listed, "
+            + "so no snapshot of it is read"
+        func unusableData(_ name: String) throws -> URL {
+            let folder = root.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data().write(to: folder.appendingPathComponent(kind))
+            return folder
+        }
+        func logged() -> Int {
+            LogBuffer.shared.snapshot(minLevel: .error, limit: 2000)
+                .filter { $0.message == line }.count
+        }
+        let first = try unusableData("first")
+        let second = try unusableData("second")
+        let store = WorkspaceStore(demoMode: true)
+        XCTAssertNil(CoreDashboard.newestSnapshot(names: [kind], dataDir: first))
+        XCTAssertNil(CoreDashboard.newestSnapshot(names: [kind], dataDir: second))
+        XCTAssertEqual(logged(), 1, "set up: one line for the process")
+        store.profile = "another-workspace"
+        XCTAssertNil(CoreDashboard.newestSnapshot(names: [kind], dataDir: second))
+        XCTAssertEqual(logged(), 2)
+    }
+
+    /// The kept item holds no name with a colon, so a file that has one is stored without it:
+    /// the item stays while a later run has not read that file.
+    func testATooLargeFileWithAColonInItsNameStaysTooLarge() async throws {
+        let folder = data.appendingPathComponent("odd", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent("odd:name_20261220T080000.json")
+        try Data(count: 2).write(to: file)
+        await AttentionLog.recording(profile: profile) {
+            XCTAssertNil(BoundedFile.readSnapshotLogged(file, limit: 1))
+            ReportEngine.reportSizeRefusals(artifact: "tabs") { _ in }
+        }
+        await runReading([])
+        XCTAssertEqual(
+            AttentionLog.openItems(profile: profile)
+                .first { $0.code == .snapshotTooLarge }?.kinds,
+            ["odd-name"])
     }
 }

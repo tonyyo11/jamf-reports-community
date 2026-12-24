@@ -223,6 +223,28 @@ final class DeviceInventoryLinkTests: XCTestCase {
             }, "\(snapshot.warnings)")
     }
 
+    /// A stray entry at a kind's other spelling is advice beside a file that was read, and
+    /// nothing beside one that was not: the failed read says it.
+    func testAFolderWarningIsAdviceOnlyWhenItsKindWasRead() throws {
+        for (kind, stray, readable) in [
+            ("computers", "computers-list", computers(named: "Mac-A", id: "1")),
+            ("device-compliance", "device_compliance",
+             #"[{"name":"Mac-A","serial":"SERA","days_since_checkin":3}]"#),
+            ("patch-device-failures", "patch_device_failures", "[]"),
+            ("patch-status", "patch_status", "[]"),
+        ] {
+            try? FileManager.default.removeItem(at: workspace)
+            try write("x", to: "jamf-cli-data/\(stray)")
+            try write("{", to: "jamf-cli-data/\(kind)/\(kind)_20261015T060000.json")
+            let unread = DeviceInventoryService.load(profile: profile, demoMode: false)
+            XCTAssertEqual(unread.advisories, [], kind)
+            XCTAssertTrue(unread.warnings.contains { $0.contains(stray) }, kind)
+            try write(readable, to: "jamf-cli-data/\(kind)/\(kind)_20261016T060000.json")
+            let read = DeviceInventoryService.load(profile: profile, demoMode: false)
+            XCTAssertEqual(read.advisories.count, 1, "\(kind): \(read.warnings)")
+        }
+    }
+
     /// The departments that name a Mac's department are there and cannot be read: said, where
     /// the names were blank without a word.
     func testALinkedDepartmentsFolderIsSaidNotRead() throws {

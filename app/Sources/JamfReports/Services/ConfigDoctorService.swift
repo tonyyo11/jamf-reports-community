@@ -351,9 +351,11 @@ enum ConfigDoctorService {
     /// The results file is there and was not read, so no custom EA or baseline was checked
     /// against it: one row, where a line for each would say nothing was collected.
     private static func unreadResultsRows(_ config: ReportConfig) -> [DoctorRow] {
-        guard !(config.customEas ?? []).isEmpty
-                || !(config.compliance?.resolvedBaselines ?? []).isEmpty
-        else { return [] }
+        let mapped = (config.customEas ?? []).contains { nonEmpty($0.column) != nil }
+            || (config.compliance?.resolvedBaselines ?? []).contains {
+                nonEmpty($0.failuresCountColumn) != nil || nonEmpty($0.failuresListColumn) != nil
+            }
+        guard mapped else { return [] }
         return [DoctorRow(
             id: "ea_results.unread", severity: .warn, title: L("Extension Attributes"),
             detail: L("The newest extension-attribute results file could not be read, so custom EAs and baselines were not checked. Run Collect again."),

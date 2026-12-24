@@ -2,6 +2,33 @@ import SwiftUI
 
 /// Builds a period report: choose a window, choose what goes in it, generate.
 /// Extension attributes start unselected — their values can identify a device.
+/// What the sheet says went wrong. The note about the attribute list belongs to the list, so a
+/// Generate replaces only the last one's error.
+struct PeriodReportMessages: Equatable {
+    var catalogNote: String?
+    var error: String?
+
+    mutating func startGenerate() { error = nil }
+
+    /// Set on every load, so a note goes when its reason does.
+    mutating func load(profile: String, preview: String? = nil) {
+        catalogNote = preview ?? Self.catalogNote(profile: profile)
+    }
+
+    static var unreadAttributesNote: String {
+        L("The newest extension-attribute results file could not be read, so no extension attribute is offered.")
+    }
+
+    /// Why the list offers less than it could, or nil.
+    static func catalogNote(profile: String) -> String? {
+        if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) {
+            return PeriodReportService.ServiceError.noJamfPro.errorDescription
+        }
+        return PeriodReportService.attributesUnread(profile: profile)
+            ? unreadAttributesNote : nil
+    }
+}
+
 struct PeriodReportSheet: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.dismiss) private var dismiss
@@ -13,8 +40,11 @@ struct PeriodReportSheet: View {
     @State private var catalog: [PeriodMetric] = []
     @State private var selected: Set<String> = []
     @State private var isGenerating = false
-    @State private var errorText: String?
+    @State private var messages = PeriodReportMessages()
     @State private var resultPath: String?
+
+    /// Set by a preview, which has no workspace with an unread results file.
+    var previewNote: String?
 
     // Resolving the period and the cardinality advisory both read snapshot
     // files from disk (and the config, for the synced-folder check). On a
@@ -73,13 +103,9 @@ struct PeriodReportSheet: View {
             periodPicker
             Divider().background(Theme.Hairline.standard)
             metricPicker
-            if let errorText {
-                Text(errorText)
-                    .font(Theme.Fonts.caption)
-                    .foregroundStyle(Theme.Colors.danger)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .announces(errorText)
-            }
+            // A list the app could not read is a warning; a failed Generate is an error.
+            messageLine(messages.catalogNote, Theme.Colors.warn)
+            messageLine(messages.error, Theme.Colors.danger)
             if let resultPath {
                 Text("Saved to \(resultPath)")
                     .font(Theme.Fonts.caption)
@@ -203,12 +229,8 @@ struct PeriodReportSheet: View {
         let profile = workspace.profile
         let found = PeriodReportService.catalog(profile: profile)
         catalog = found
-        // The list is then empty and Generate disabled; say why.
-        if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) {
-            errorText = PeriodReportService.ServiceError.noJamfPro.errorDescription
-        } else if PeriodReportService.attributesUnread(profile: profile) {
-            errorText = L("The newest extension-attribute results file could not be read, so no extension attribute is offered.")
-        }
+        // Say why a list is short or empty.
+        messages.load(profile: profile, preview: previewNote)
         if selected.isEmpty {
             selected = Set(PeriodReportService.defaultSelection(from: found))
         } else {
@@ -242,12 +264,23 @@ struct PeriodReportSheet: View {
         }
     }
 
+    @ViewBuilder
+    private func messageLine(_ text: String?, _ color: Color) -> some View {
+        if let text {
+            Text(text)
+                .font(Theme.Fonts.caption)
+                .foregroundStyle(color)
+                .fixedSize(horizontal: false, vertical: true)
+                .announces(text)
+        }
+    }
+
     private func generate() {
         // Same refusal as the other reports: a collect in flight replaces the snapshots the
         // summaries are read beside.
         guard !workspace.reportMustWait() else { return }
         isGenerating = true
-        errorText = nil
+        messages.startGenerate()
         resultPath = nil
         let profile = workspace.profile
         let kind = rangeChoice.kind(start: customStart, end: customEnd)
@@ -262,9 +295,18 @@ struct PeriodReportSheet: View {
                     workspace.toast = Toast(message: note, style: .warning)
                 }
             } catch {
-                errorText = error.localizedDescription
+                messages.error = error.localizedDescription
             }
             isGenerating = false
         }
     }
 }
+
+#if DEBUG
+#Preview("Period report: attributes unread") {
+    PeriodReportSheet(previewNote: PeriodReportMessages.unreadAttributesNote)
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: 520, height: 560)
+        .preferredColorScheme(.dark)
+}
+#endif

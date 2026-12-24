@@ -11,9 +11,13 @@ final class SchoolOverviewUnreadTests: XCTestCase {
 
     /// The Overview's text for a workspace holding `lists` (kind: file text).
     private func overview(
-        _ lists: [String: String], showing expected: String
+        _ lists: [String: String], config: String? = nil, showing expected: String
     ) async throws -> [String] {
         let fixture = try FleetScopeWorkspace(profile: "schoolunread", test: self)
+        if let config {
+            try Data(config.utf8)
+                .write(to: fixture.workspace.appendingPathComponent("config.yaml"))
+        }
         for (kind, text) in lists {
             let folder = fixture.dataDir.appendingPathComponent(kind, isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -65,6 +69,15 @@ final class SchoolOverviewUnreadTests: XCTestCase {
             [SchoolFleetService.overviewKind: "not json"], showing: "In Jamf School")
         XCTAssertTrue(saysUnread("In Jamf School", text), "\(text)")
         XCTAssertFalse(text.contains { $0.contains("No Jamf School data yet") }, "\(text)")
+    }
+
+    /// A data folder the path rules refuse proves no collect, so the step stays to do.
+    func testARefusedDataFolderDoesNotTickTheCollectStep() async throws {
+        let text = try await overview(
+            [:], config: "jamf_cli:\n  data_dir: \"/etc\"\n", showing: "could not be read")
+        XCTAssertTrue(
+            text.contains { $0.contains("incomplete. Pull a snapshot from Jamf School") },
+            "\(text)")
     }
 
     func testAWorkspaceThatCollectedNothingSaysNothingWasUnread() async throws {

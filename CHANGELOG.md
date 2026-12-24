@@ -1084,6 +1084,7 @@ versions in this repository map to git tags.
 - VoiceOver now reads the results and failures that appear on a screen, such as a saved or tested connection, a generated or exported report, a setup or sign-in error, and data that could not be read. The Backups label field has a clearer edge, the automation time field has a spoken name, and the reminder that a server address must use https:// is translated.
 - A notice at the bottom of the window no longer stays over another workspace's screens after you switch workspaces or turn demo mode on. A warning or error waiting to be dismissed is no longer replaced by a success message, which is still read out; a message saying why a click did nothing covers it and gives it back. The notice that some names may not be hidden is shown as a warning, not an error. The notice's close button is also easier to hit.
 - A later run on the same day no longer replaces that day's Security Score with one that leaves out a factor it could not measure.
+- A metric alert on the Security Score waits when the day kept a score from an earlier run because this one could not measure it, as the match share alerts do. The run log names the waiting rule, and a run that measures the score sends it.
 - A report run no longer reports, in its log or as a Needs attention item, a file that a screen read while it ran.
 - Config Doctor no longer says that a custom EA has no collected values, or drops the baseline checks, when the newest extension-attribute results file could not be read; one row says so, and "EA coverage stable" is not shown beside it.
 - The HTML report's Trends heading no longer calls an older day the latest when the newest daily summary could not be read.
@@ -1107,6 +1108,17 @@ versions in this repository map to git tags.
 - The Generate sheet's sign-in warning, and the placeholders for a blueprint with no name or source and a backup change with no path, are now translated.
 - When you tick the CSV folder in the Generate sheet and it cannot be written, for example because a folder of that name holds a file of yours, the sheet now says that it failed and points to the run's log. It said the folder was generated. The setting that adds the folder to every workbook, and `--csv-folder`, still print one warning.
 - A Generate run for the CSV folder alone no longer ends as a clean success when the HTML report written with it could not read one of its sources: it says which one.
+- A "could not be read" warning now stays while the file still cannot be used, such as a statistics file with none of its counts or a Jamf Pro version file with no number, and is no longer raised for a mobile device list that can still be used.
+- A report run now says when a Jamf School list could not be used, and the School setup checklist no longer ticks the collect step when the data folder named in the config file is not used.
+- The Fleet screen picks up a repaired snapshot folder without waiting for a newer file, and a warning about a linked folder is offered as advice only for data that was read.
+- In a period report, a value missing from one end of the period now shows 0 when that end was counted in full, even where the other end was cut short.
+- The HTML report names a daily summary dated on a day that does not exist, and a SOFA feed folder that is a plain file is reported as not read.
+- The fleet report says when a workspace's configured history folder is not used, and when a workspace is left out because its summaries are dated in the future.
+- The fleet report no longer calls a workspace's newest daily summary unreadable when that summary arrived while the report was being made.
+- A SOFA feed that cannot be opened, or cannot answer a currency factor (including one whose releases are all dated in the future), is now said in the run log.
+- The line a failed consolidated report leaves in the fleet reports log now hides the report group's name too.
+- The period report sheet's note that no extension attribute is offered, because the newest results file could not be read, now stays after Generate.
+- After you switch workspaces, the log names a snapshot folder it cannot use for the new workspace too.
 
 ## [2.12.0] - 2026-11-23
 

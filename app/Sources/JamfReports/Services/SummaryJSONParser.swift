@@ -96,7 +96,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
              // 3.0: which devices the figures counted; written only while unmanaged devices
              // are left out, so a day without it counted the whole fleet.
              fleetScope,
-             // 3.0: the match shares kept from an earlier run, so a rule on today's figure skips
+             // 3.0: the figures kept from an earlier run, so a rule on today's figure skips
              // them; absent on a day that kept none and on days written before it.
              matchesCarried
     }
@@ -383,7 +383,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
         if let protect { marks.protect = protect }
         if let securityCloud { marks.securityCloud = securityCloud }
         matchesCarried = marks.holding(
-            protect: protectMatched != nil, securityCloud: securityCloudMatched != nil)
+            protect: protectMatched != nil, securityCloud: securityCloudMatched != nil,
+            securityScore: securityScore != nil)
     }
 
     /// Each agent's coverage: this run's where it measured the agent, else the earlier one's.
@@ -512,7 +513,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
             protect: protectMatched == nil
                 ? protectShare != nil : matchesCarried?.protect ?? false,
             securityCloud: securityCloudMatched == nil
-                ? securityCloudShare != nil : matchesCarried?.securityCloud ?? false)
+                ? securityCloudShare != nil : matchesCarried?.securityCloud ?? false,
+            securityScore: scoreFromOlder || matchesCarried?.securityScore == true)
         // A breakdown comes with its total, never beside the other day's: the range check
         // rejects counts above the total. A `{met, of}` share stands alone.
         let protectAlertsFromOlder = protectOpenAlerts == nil && protectAlertCounts == nil
@@ -712,7 +714,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
     ) {
         self.fleetScope = fleetScope
         self.matchesCarried = matchesCarried?.holding(
-            protect: protectMatched != nil, securityCloud: securityCloudMatched != nil)
+            protect: protectMatched != nil, securityCloud: securityCloudMatched != nil,
+            securityScore: securityScore != nil)
         self.changes = changes
         // A rule or ages without the count they describe say nothing.
         self.staleRule = staleCount == nil ? nil : staleRule
@@ -875,7 +878,9 @@ struct DailySummary: Codable, Identifiable, Sendable {
         // A malformed mark reads as none: it must not hide the day.
         matchesCarried = ((try? container.decodeIfPresent(
             CarriedMatches.self, forKey: .matchesCarried)) ?? nil)?
-            .holding(protect: protectMatched != nil, securityCloud: securityCloudMatched != nil)
+            .holding(
+                protect: protectMatched != nil, securityCloud: securityCloudMatched != nil,
+                securityScore: securityScore != nil)
         // A malformed part costs that part, never the day.
         changes = (try? container.decodeIfPresent(FleetChangeSummary.self, forKey: .changes))?
             .flatMap { $0.validated() }
@@ -1147,6 +1152,12 @@ struct SummaryJSONParser {
         }.max { $0.lastPathComponent < $1.lastPathComponent }
     }
 
+    /// Whether the date inside a summary is the day its file name says, a real day: a name and
+    /// a body that disagree is a planted pair, and it is not that day's file.
+    static func isDay(_ date: String, of url: URL) -> Bool {
+        CloudStorage.summaryDate(of: url).map(dateFormatter.string(from:)) == date
+    }
+
     /// `parseDirectory`, plus the newest date among the days it left out for being dated past the
     /// limit (nil when none was), so a consumer that writes a run log can say it left a day out.
     static func parseDirectoryNoting(
@@ -1163,10 +1174,7 @@ struct SummaryJSONParser {
             .compactMap { url -> DailySummary? in
                 do {
                     let summary = try parse(url, inside: root)
-                    // The content date must be the day the file name says, or it is not
-                    // this file's day (a name and a body that disagree is a planted pair).
-                    guard CloudStorage.summaryDate(of: url).map(dateFormatter.string(from:))
-                            == summary.date else { return nil }
+                    guard isDay(summary.date, of: url) else { return nil }
                     return summary
                 } catch {
                     AppLogger.collect.warning(

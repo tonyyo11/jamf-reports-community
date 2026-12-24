@@ -783,7 +783,7 @@ extension HtmlReport {
         case .failure(let failure): return refused(failure.refusalReason)
         case .success(let data):
             guard let day = try? SummaryJSONParser.decode(data).date,
-                  newest.lastPathComponent == "summary_\(day).json"
+                  SummaryJSONParser.isDay(day, of: newest)
             else { return refused(BoundedFile.unexpectedShapeReason) }
             AttentionLog.noteReadable([kind])
             return false
