@@ -163,6 +163,28 @@ final class MetricAlertLedgerTests: XCTestCase {
         XCTAssertTrue(ledger.pendingCredentialHits([early]).isEmpty, "inside the cap")
     }
 
+    private func batch(_ name: String, _ count: Int) -> [MetricAlertHit] {
+        (0..<count).map { credentialHit(key: "\(name):\($0)") }
+    }
+
+    /// One run that sends very many at once: saved whole, the record would pass what is read, read
+    /// as none, and send every card again, the ones sent before that run included.
+    func testARunOfVeryManyCredentialsLeavesTheRecordReadable() {
+        ledger.recordCredentials(batch("run", 900), now: now)
+        XCTAssertEqual(ledger.pendingCredentialHits(batch("run", 900)).count, 700)
+    }
+
+    /// The record is cut by age, not by name: a new entry left out would be sent again.
+    func testTheRecordOfManyCredentialsDropsTheOldest() {
+        // Names that sort last are the oldest, so the order kept is by age and not by name.
+        ledger.recordCredentials(batch("z-oldest", 150), now: now)
+        for step in 0..<4 { ledger.recordCredentials(batch("m-\(step)", 100), now: now) }
+        ledger.recordCredentials(batch("a-newest", 150), now: now)
+        XCTAssertEqual(ledger.pendingCredentialHits(batch("a-newest", 150)).count, 0)
+        XCTAssertEqual(ledger.pendingCredentialHits(batch("m-3", 100)).count, 50)
+        XCTAssertEqual(ledger.pendingCredentialHits(batch("z-oldest", 150)).count, 150)
+    }
+
     func testAnEntryIsPrunedSixtyDaysAfterItsExpiryOnly() {
         let day = 86_400.0
         func stamp(_ days: Double) -> String { ISO8601Time.string(now.addingTimeInterval(days * day)) }

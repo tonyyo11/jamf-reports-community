@@ -144,7 +144,8 @@ func runTick(
         TickRunner.clearRunNowMarker(label: label, dir: environment.markerDir)
     }
 
-    var state = TickState.load(url: environment.stateURL)
+    let read = TickState.read(url: environment.stateURL)
+    var state = read.state
     let due = TickScheduler.due(
         schedules: schedules, state: state, runNowLabels: runNowLabels, now: now,
         nonCatchUpAnchor: TickScheduler.nonCatchUpAnchor(refusals: blocked, now: now),
@@ -155,10 +156,20 @@ func runTick(
     // so the run's own length never reads as the Mac being off.
     state.lastTick = now
     if !isRunNow { state.lastWake = now }
+    let copy = read.damaged.flatMap { copyDamagedState($0, of: environment.stateURL) }
+    // At the end of the wake, and only while the file still holds what was copied: saves that all
+    // fail would add a copy a wake, and one that fails here can be followed by one that works.
+    defer { if let copy { AtomicInstall.discardCopy(copy, of: environment.stateURL) } }
     saveLastTick(state, to: environment.stateURL)
     let failures = TickFailureLog(
         profiles: profiles, now: now, stampRoot: environment.stateURL.deletingLastPathComponent())
     defer { failures.finish() }
+    if read.damaged != nil {
+        let message = "tick-state.json, the record of when each schedule last ran, was damaged; "
+            + "every schedule that collects runs once more"
+        reportTickError(message)
+        failures.recordInEveryWorkspaceOncePerDay(message, marker: "tick-state-damaged")
+    }
     if stored == nil {
         let message = "schedules.json cannot be read; hand-built schedules did not run this wake"
         reportTickError(message)
@@ -338,6 +349,15 @@ func workspaces(
     return ProfileService.runnableWorkspaces(
         profiles(), excluding: Set(schedule.excludedProfiles ?? [])
     ).map(\.name)
+}
+
+/// Best effort: the wake goes on without a copy, since the schedules must run either way.
+private func copyDamagedState(_ bytes: Data, of url: URL) -> URL? {
+    do { return try AtomicInstall.copyAside(bytes, of: url) } catch {
+        AppLogger.schedule.error(
+            "tick: no copy of the damaged state: \(error.englishDescription, privacy: .private)")
+        return nil
+    }
 }
 
 private func saveLastTick(_ state: TickState, to url: URL) {

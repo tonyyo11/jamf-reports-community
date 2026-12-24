@@ -31,16 +31,24 @@ final class ConnectionStoreTests: XCTestCase {
 
     // MARK: Store
 
+    /// A save as "Start a connection" makes it, the one that may replace a damaged list.
+    @discardableResult
+    private func start(_ profile: String, in store: ConnectionStore) throws -> Connection {
+        try store.recordMember(
+            profile: profile, scopeID: Self.prodID, product: .pro, region: .eu,
+            level: .environment, replacingInvalid: true, now: Date(timeIntervalSince1970: 100))
+    }
+
     func testConnectionRoundTrip() throws {
         let store = try store()
-        let original = connection("Acme", profiles: Self.both)
-        try store.upsert(original)
-        XCTAssertEqual(store.load(), [original])
+        let first = try start("prod", in: store)
+        let second = try start("stage", in: store)
+        XCTAssertEqual(store.load(), [first, second])
     }
 
     func testConnectionFileIsOwnerOnly() throws {
         let store = try store()
-        try store.upsert(connection("Acme", profiles: [("prod", Self.prodID)]))
+        try start("prod", in: store)
         let attrs = try FileManager.default.attributesOfItem(atPath: store.url.path)
         XCTAssertEqual((attrs[.posixPermissions] as? NSNumber)?.int16Value, 0o600)
     }
@@ -158,7 +166,7 @@ final class ConnectionStoreTests: XCTestCase {
         try FileManager.default.createSymbolicLink(at: store.url, withDestinationURL: target)
         XCTAssertTrue(store.read().unreadable)
         XCTAssertThrowsError(try store.rename(id: UUID(), name: "x", labels: [:]))
-        XCTAssertThrowsError(try store.upsert(connection("One", profiles: Self.both)))
+        XCTAssertThrowsError(try start("One", in: store))
         XCTAssertEqual(
             try FileManager.default.destinationOfSymbolicLink(atPath: store.url.path), target.path)
     }
@@ -168,8 +176,8 @@ final class ConnectionStoreTests: XCTestCase {
     func testConnectionSaveCopiesAnInvalidFileAsideOnceThenReplacesIt() throws {
         let store = try store()
         try "{ not json".write(to: store.url, atomically: true, encoding: .utf8)
-        try store.upsert(connection("One", profiles: Self.both))
-        try store.upsert(connection("Two", profiles: [("lab", Self.stageID)], created: 200))
+        try start("One", in: store)
+        try start("Two", in: store)
         XCTAssertEqual(store.load().map(\.name), ["One", "Two"])
         XCTAssertFalse(store.read().unreadable)
         let kept = try copies(of: store)
@@ -210,7 +218,7 @@ final class ConnectionStoreTests: XCTestCase {
         }
         try lock(true)
         defer { try? lock(false) }
-        XCTAssertThrowsError(try store.upsert(connection("One", profiles: Self.both))) {
+        XCTAssertThrowsError(try start("One", in: store)) {
             XCTAssertNil($0 as? ConnectionStore.WriteFailure, "the write's own error")
         }
         XCTAssertEqual(try String(contentsOf: store.url, encoding: .utf8), "{ not json")
@@ -227,7 +235,7 @@ final class ConnectionStoreTests: XCTestCase {
             try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path)
         }
         func refused(_ why: String) {
-            XCTAssertThrowsError(try store.upsert(connection("One", profiles: Self.both)), why) {
+            XCTAssertThrowsError(try start("One", in: store), why) {
                 XCTAssertEqual($0 as? ConnectionStore.WriteFailure, .notReplaced, why)
             }
         }
@@ -242,14 +250,20 @@ final class ConnectionStoreTests: XCTestCase {
         XCTAssertEqual(try copies(of: store), [])
     }
 
-    func testConnectionUpsertMovesAProfileToItsNewConnection() throws {
+    /// The reader refuses a list past its limit, so one that would pass it is not saved, and
+    /// neither a sound list nor a damaged one is touched.
+    func testConnectionSaveThatWouldNotReadBackIsRefusedAndKeepsTheFile() throws {
         let store = try store()
-        try store.upsert(connection("One", profiles: Self.both))
-        try store.upsert(connection("Two", profiles: [("stage", Self.stageID)], created: 200))
-        let loaded = store.load()
-        XCTAssertEqual(loaded.map(\.name), ["One", "Two"])
-        XCTAssertEqual(loaded[0].members.map(\.profile), ["prod"])
-        XCTAssertEqual(loaded[1].members.map(\.profile), ["stage"])
+        let huge = String(repeating: "x", count: ScheduleStore.readLimit)
+        for old in ["[]", "{ not json"] {
+            try Data(old.utf8).write(to: store.url)
+            XCTAssertThrowsError(try start(huge, in: store), old) {
+                XCTAssertEqual($0 as? ConnectionStore.WriteFailure, .tooLarge)
+                XCTAssertTrue($0.localizedDescription.hasSuffix("The old list is kept."))
+            }
+            XCTAssertEqual(try String(contentsOf: store.url, encoding: .utf8), old)
+            XCTAssertEqual(try copies(of: store), [])
+        }
     }
 
     func testConnectionRemoveMemberDropsAnEmptyConnection() throws {
@@ -482,5 +496,16 @@ final class OnboardingConnectionRecordTests: XCTestCase {
         flow.proConnectionType = .oauth2
         flow.applyConnectionCheck(.accepted(jamfProVersion: nil))
         XCTAssertEqual(store.load(), [])
+    }
+}
+
+extension ConnectionStore {
+    /// Test setup: writes the file with `connection` after what it holds. The app has no such
+    /// call; a test of what a save does goes through one it has (`recordMember`).
+    func upsert(_ connection: Connection) throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(load().filter { $0.id != connection.id } + [connection])
+            .write(to: url, options: .atomic)
     }
 }

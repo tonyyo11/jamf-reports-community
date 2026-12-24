@@ -100,5 +100,9 @@ final class WorkspaceStoreHandBuiltUnreadableTests: XCTestCase {
 
         store.setDemoMode(false)
         XCTAssertNotNil(store.handBuiltUnreadable, "the live list is read again, unreadable")
+        let toast = try XCTUnwrap(store.toast)
+        XCTAssertTrue(
+            toast.message.contains("Could not remove the demo schedules"), toast.message)
+        XCTAssertEqual(toast.style, .warning, "a failure is not shown as a success")
     }
 }

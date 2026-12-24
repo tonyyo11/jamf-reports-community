@@ -87,15 +87,17 @@ struct MetricAlertLedger: Sendable {
         guard !added.isEmpty else { return }
         let url = fileURL
         let existing = load(from: url)
-        let kept = Set((existing?.credentialKeys ?? []) + added).filter { entry in
-            guard let left = CredentialExpiry(
+        // Newest first and cut where `load` cuts: the oldest go, since a new entry left out would
+        // be sent again, and one run's uncut list could outgrow what `load` reads at all.
+        var seen = Set<CredentialKey>()
+        let kept = (added + (existing?.credentialKeys ?? [])).filter { entry in
+            guard seen.insert(entry).inserted, let left = CredentialExpiry(
                 key: "", label: "", raw: entry.expires, warningDays: 0, now: now,
                 calendar: calendar).daysLeft else { return false }
             return left >= -Self.credentialRetentionDays
-        }
+        }.prefix(Self.maxCredentialKeys)
         save(Record(day: existing?.day ?? "", keys: existing?.keys ?? [],
-                    credentialKeys: kept.sorted { ($0.key, $0.expires, $0.rule, $0.state)
-                        < ($1.key, $1.expires, $1.rule, $1.state) }), to: url)
+                    credentialKeys: Array(kept)), to: url)
     }
 
     /// The file sits where a peer can write, so a credential list is bounded and an entry whose

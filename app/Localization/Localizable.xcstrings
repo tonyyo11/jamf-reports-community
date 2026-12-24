@@ -169756,6 +169756,46 @@
         }
       }
     },
+    "The list of connections on this Mac would be larger than the app reads, so the change was not saved. The old list is kept." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste der Verbindungen auf diesem Mac wäre größer, als die App liest, daher wurde die Änderung nicht gesichert. Die alte Liste bleibt erhalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lista de conexiones de este Mac sería más grande de lo que lee la app, así que el cambio no se guardó. Se conserva la lista anterior."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des connexions de ce Mac serait plus volumineuse que ce que l’app lit, la modification n’a donc pas été enregistrée. L’ancienne liste est conservée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’elenco delle connessioni su questo Mac sarebbe più grande di quanto l’app legge, quindi la modifica non è stata salvata. Il vecchio elenco viene conservato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの接続リストはアプリが読み込めるサイズを超えるため、変更は保存されませんでした。以前のリストはそのまま残っています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A lista de conexões deste Mac seria maior do que o app lê, então a alteração não foi salva. A lista antiga foi mantida."
+          }
+        }
+      }
+    },
     "The login keychain is locked" : {
       "localizations" : {
         "de" : {
@@ -192675,6 +192715,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "config.yaml define %@ como “%@”, mas este espaço de trabalho é “%@”."
+          }
+        }
+      }
+    },
+    "config.yaml would be larger than the app reads, so nothing was saved. The file is as it was." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml wäre größer, als die App liest, daher wurde nichts gesichert. Die Datei ist unverändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml sería más grande de lo que lee la app, así que no se guardó nada. El archivo está como estaba."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml serait plus volumineux que ce que l’app lit, rien n’a donc été enregistré. Le fichier est resté tel quel."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml sarebbe più grande di quanto l’app legge, quindi non è stato salvato nulla. Il file è rimasto com’era."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml はアプリが読み込めるサイズを超えるため、何も保存されませんでした。ファイルは元のままです。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O config.yaml seria maior do que o app lê, então nada foi salvo. O arquivo está como estava."
           }
         }
       }

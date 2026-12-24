@@ -16,13 +16,17 @@ struct ConnectionCard: View {
         var id: String { rawValue }
     }
 
-    private var activeProfile: JamfCLIProfile? {
+    private var activeProfile: JamfCLIProfile? { Self.activeProfile(in: workspace) }
+
+    private static func activeProfile(in workspace: WorkspaceStore) -> JamfCLIProfile? {
         workspace.profiles.first { $0.name == workspace.profile }
     }
 
-    private var state: ConnectionCardState {
+    private var state: ConnectionCardState { Self.state(in: workspace) }
+
+    static func state(in workspace: WorkspaceStore) -> ConnectionCardState {
         ConnectionCardState.resolve(
-            profile: workspace.profile, authMethod: activeProfile?.authMethod ?? "",
+            profile: workspace.profile, authMethod: activeProfile(in: workspace)?.authMethod ?? "",
             connections: workspace.activeConnections,
             unreadable: workspace.activeConnectionsUnreadable)
     }

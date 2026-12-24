@@ -989,6 +989,12 @@ final class WorkspaceStore {
             at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
     }
 
+    /// Writes the default config.yaml; false, and nothing written, when one is there by then.
+    static func writeDefaultConfig(profile: String) async throws -> Bool {
+        try await CLIBridge().ensureWorkspace(
+            profile: profile, leavingExistingAsIs: true, onLine: CLIBridge.noOpOnLine)
+    }
+
     /// Move an unparseable `config.yaml` aside and reseed the default from the
     /// bundled example — the "start from scratch" recovery for a config the
     /// engine cannot read (#181). The broken file is never deleted: it is kept
@@ -998,10 +1004,8 @@ final class WorkspaceStore {
     /// (false for a file another Mac put there first); a test passes one that fails. Returns a
     /// user-facing error message, or nil when the workspace has a config.yaml again.
     func restoreDefaultConfig(
-        reseed: @MainActor (_ profile: String) async throws -> Bool = {
-            try await CLIBridge().ensureWorkspace(
-                profile: $0, leavingExistingAsIs: true, onLine: CLIBridge.noOpOnLine)
-        }
+        reseed: @MainActor (_ profile: String) async throws -> Bool
+            = WorkspaceStore.writeDefaultConfig
     ) async -> String? {
         guard !demoMode else { return nil }
         guard let workspaceURL = ProfileService.workspaceURL(for: profile) else {
@@ -1057,15 +1061,15 @@ final class WorkspaceStore {
     }
 
     /// What a failed reset says. The user's file is put back under its own name only while that
-    /// name is free, in one step that never replaces what is there; the message always says where
-    /// the file is.
+    /// name is free, in one step that never replaces what is there; on a share without that step
+    /// it stays where it is. The message always says where the file is.
     private static func resetFailed(
         _ reason: String, putBack: Bool, config: URL, backupName: String
     ) -> String {
         guard putBack else { return reason }
         let backup = config.deletingLastPathComponent().appendingPathComponent(backupName)
         do {
-            try AtomicInstall.installExclusive(backup, at: config)
+            try AtomicInstall.installExclusive(backup, at: config, strict: true)
             return L("\(reason) Your old config.yaml was put back.")
         } catch let error as POSIXError where error.code == .EEXIST {
             return L("\(reason) A config.yaml is there now, so your old one stays as \(backupName).")

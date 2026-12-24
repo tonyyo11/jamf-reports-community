@@ -318,6 +318,20 @@ final class ChangeLogStoreTests: XCTestCase {
         XCTAssertEqual(try lines("2026-12", small), [dayLine("2026-12-05")])
     }
 
+    /// A month saved past what the reader takes would end the log for good: it is refused, and
+    /// the month keeps what it had.
+    func testAMonthThatWouldNotReadBackIsNotSaved() throws {
+        let small = store(limit: 120)
+        let first = change("2026-11-05", "udid:x")
+        try small.apply(edits([first]))
+        XCTAssertThrowsError(try small.apply(edits([
+            change("2026-11-06", "udid:y"), change("2026-11-07", "udid:z"),
+        ]))) {
+            XCTAssertEqual($0 as? ChangeLogStoreError, .tooLarge(month: "2026-11"))
+        }
+        XCTAssertEqual(try lines("2026-11", small), [first])
+    }
+
     func testBackupExclusionIsSet() throws {
         try store().apply(edits([dayLine("2026-12-11")]))
         let values = try logRoot.resourceValues(forKeys: [.isExcludedFromBackupKey])

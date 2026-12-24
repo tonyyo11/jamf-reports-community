@@ -97,6 +97,51 @@ final class ConnectionCardStateTests: XCTestCase {
         XCTAssertEqual(started.members.map(\.scopeID), [""])
     }
 
+    /// Starting one is the repair the card offers for a damaged list: it works, and the old file
+    /// is kept beside the new one, owner-only.
+    func testStartingReplacesADamagedListAndKeepsIt() throws {
+        let store = try store()
+        try "{ not json".write(to: store.url, atomically: true, encoding: .utf8)
+        try ConnectionStarter.start(
+            profile: "solo", storedURL: "eu.api.jamfcloud.com", configText: config, store: store)
+        XCTAssertEqual(store.load().map(\.name), ["solo"])
+        let folder = store.url.deletingLastPathComponent()
+        let kept = try XCTUnwrap(try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            .first { $0.hasPrefix("connections.json.broken-") })
+        let copy = folder.appendingPathComponent(kept)
+        XCTAssertEqual(try String(contentsOf: copy, encoding: .utf8), "{ not json")
+        let attrs = try FileManager.default.attributesOfItem(atPath: copy.path)
+        XCTAssertEqual((attrs[.posixPermissions] as? NSNumber)?.int16Value, 0o600)
+    }
+
+    /// The card reads the warning from the workspace: at launch, after each reload, and never in
+    /// demo mode, whose connections come from no file.
+    @MainActor
+    func testTheCardWarnsAtLaunchAndAfterAReloadAndNeverInDemoMode() throws {
+        let list = try store()
+        func damage() throws {
+            try "{ not json".write(to: list.url, atomically: true, encoding: .utf8)
+        }
+        try damage()
+        let workspace = WorkspaceStore(
+            demoMode: false, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] },
+            discoverProfiles: {
+                [JamfCLIProfile(
+                    name: "solo", url: "", schedules: 0, status: .idle, authMethod: "platform")]
+            },
+            jamfCLIInstallation: { nil }, connectionStore: list)
+        workspace.profile = "solo"
+        XCTAssertEqual(ConnectionCard.state(in: workspace), .unreadable, "launch")
+        try "[]".write(to: list.url, atomically: true, encoding: .utf8)
+        workspace.reloadConnections()
+        XCTAssertEqual(ConnectionCard.state(in: workspace), .canStart)
+        try damage()
+        workspace.reloadConnections()
+        XCTAssertEqual(ConnectionCard.state(in: workspace), .unreadable, "reload")
+        workspace.demoMode = true
+        XCTAssertFalse(workspace.activeConnectionsUnreadable, "demo")
+    }
+
     // MARK: Store edits
 
     func testRenameChangesDisplayNamesOnly() throws {

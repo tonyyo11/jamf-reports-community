@@ -67,11 +67,19 @@ struct TickState: Codable, Sendable {
             [String: Date].self, forKey: .backupRetriedOn)) ?? [:]
     }
 
-    static func load(url: URL = TickState.defaultURL) -> TickState {
-        guard let data = try? Data(contentsOf: url) else { return TickState() }
+    static func load(url: URL = TickState.defaultURL) -> TickState { read(url: url).state }
+
+    /// The state, and the bytes of a file that is there and is not this record: the state is then
+    /// empty, and the wake that saves over the file keeps a copy of it first.
+    /// shortcut: a file that cannot be read at all still reads as absent and is replaced; refusing
+    /// that save would stop every scheduled run (`TickLoop.runDue` skips a start it cannot save).
+    static func read(url: URL = TickState.defaultURL) -> (state: TickState, damaged: Data?) {
+        guard let data = try? Data(contentsOf: url) else { return (TickState(), nil) }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return (try? decoder.decode(TickState.self, from: data)) ?? TickState()
+        do { return (try decoder.decode(TickState.self, from: data), nil) } catch {
+            return (TickState(), data)
+        }
     }
 
     func save(url: URL = TickState.defaultURL) throws {

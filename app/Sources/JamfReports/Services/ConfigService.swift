@@ -331,6 +331,8 @@ enum ConfigService {
         case credentialKey(String)
         case invalidTopLevel
         case changedOnDisk
+        /// The new text is over `ConfigLoader.maxConfigBytes`, so no read would take it back.
+        case tooLarge
         /// The file does not load (`ConfigLoader.screenText` of why), so a block built from a
         /// read that fell back to defaults would overwrite the real values.
         case doesNotLoad(String)
@@ -390,6 +392,8 @@ enum ConfigService {
             case .credentialKey(let key): L("Refusing to load credential-shaped key: \(key)")
             case .invalidTopLevel: L("config.yaml must contain a top-level mapping.")
             case .changedOnDisk: L("config.yaml changed on disk since this screen loaded it.")
+            case .tooLarge:
+                L("config.yaml would be larger than the app reads, so nothing was saved. The file is as it was.")
             case .doesNotLoad(let detail):
                 L("config.yaml does not load, so nothing was saved: \(detail)")
             case .notASettingsBlock(let key):
@@ -493,10 +497,10 @@ enum ConfigService {
             ? ["devices"] : []
         let removed = Set(report.removedRetiredKeys).intersection(retiredTopLevelKeys)
             .union(emptied)
+        let encoded = try readableBack(YAMLCodec.encode(
+            document, replacingTopLevelKeys: keys, removingTopLevelKeys: removed))
         try backUpDropped(
             from: document, rewriting: keys, removing: emptied, at: url, into: &report)
-        let encoded = try YAMLCodec.encode(
-            document, replacingTopLevelKeys: keys, removingTopLevelKeys: removed)
         let writtenStamp = try replace(url, with: encoded)
 
         let written = try YAMLCodec.decode(encoded)
@@ -583,8 +587,9 @@ enum ConfigService {
         }
         document.root = .mapping(root)
         var report = ConfigSaveReport(removedRetiredKeys: removed)
+        let encoded = try readableBack(
+            YAMLCodec.encode(document, replacingTopLevelKeys: [key]))
         try backUpDropped(from: document, rewriting: [key], at: url, into: &report)
-        let encoded = try YAMLCodec.encode(document, replacingTopLevelKeys: [key])
         // The next base is the block as the file will hold it, not the values `apply` set: the
         // writer rewrites a value or key it cannot keep as typed, and a base that differs from
         // the file's block would refuse the form's next save.
@@ -711,6 +716,12 @@ enum ConfigService {
         case "security_policy": return L("Scoring save")
         default: return nil
         }
+    }
+
+    /// `encoded`, unless no read would take it back. Asked before a save copies or writes anything.
+    private static func readableBack(_ encoded: String) throws -> String {
+        guard encoded.utf8.count <= ConfigLoader.maxConfigBytes else { throw ConfigError.tooLarge }
+        return encoded
     }
 
     /// Replaces the file at `url` with `encoded` through a staged file beside it (keeping the
