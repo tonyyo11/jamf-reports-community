@@ -99,6 +99,7 @@ struct OutreachView: View {
             parts += DeviceListText.problemLines(
                 unreadable: [.jamfProComputer: why], warnings: [])
         }
+        parts += snapshot.otherUnreadLines
         return parts.joined(separator: " ")
     }
 
@@ -203,16 +204,25 @@ struct OutreachView: View {
     // MARK: - Sections
 
     /// Why the screen has no table: no inventory collected, the computers snapshot could not be
-    /// read (the loader's own sentence), or every Mac in it is left out by the unmanaged scope (a
-    /// Mac left out is still a Mac, so collecting again would change nothing).
-    enum EmptyKind: Equatable { case noInventory, everyMacLeftOut, notRead(String) }
+    /// read (the loader's own sentence), every Mac in it is left out by the unmanaged scope (a
+    /// Mac left out is still a Mac, so collecting again would change nothing), or no Mac was read
+    /// and another list could not be. The read-failed and left-out states name the other unread
+    /// lists too.
+    enum EmptyKind: Equatable {
+        case noInventory, everyMacLeftOut([String]), notRead(String), filesNotRead([String])
+    }
 
     nonisolated static func emptyKind(_ snapshot: StaleDeviceService.Snapshot) -> EmptyKind? {
         guard snapshot.totalDevices == 0, snapshot.binaryMissingCount == 0,
               snapshot.undatedCount == 0 else { return nil }
-        if let why = snapshot.notRead { return .notRead(why) }
-        return EnvironmentComposition.hasMacs(kept: 0, leftOut: snapshot.macsLeftOut)
-            ? .everyMacLeftOut : .noInventory
+        if let why = snapshot.notRead {
+            return .notRead(([why] + snapshot.otherUnreadLines).joined(separator: "\n"))
+        }
+        if EnvironmentComposition.hasMacs(kept: 0, leftOut: snapshot.macsLeftOut) {
+            return .everyMacLeftOut(snapshot.otherUnreadLines)
+        }
+        let unread = snapshot.otherUnreadLines
+        return unread.isEmpty ? .noInventory : .filesNotRead(unread)
     }
 
     @ViewBuilder
@@ -585,6 +595,12 @@ struct OutreachEmptyState: View {
     let macsLeftOut: Int
     let collect: @MainActor () -> Void
 
+    private var collectAction: EmptyStateAction? {
+        demoMode ? nil : EmptyStateAction(
+            label: isCollecting ? L("Collecting…") : L("Collect now"),
+            icon: "arrow.down.circle", action: collect)
+    }
+
     var body: some View {
         Card(padding: 24) {
             switch kind {
@@ -593,25 +609,33 @@ struct OutreachEmptyState: View {
                     systemImage: "envelope",
                     title: L("No computer inventory yet"),
                     message: L("Collect data for this screen — use the Collect now banner when shown, or run a scheduled collect — and it will populate."),
-                    primaryAction: demoMode ? nil : EmptyStateAction(
-                        label: isCollecting ? L("Collecting…") : L("Collect now"),
-                        icon: "arrow.down.circle", action: collect)
+                    primaryAction: collectAction
                 )
             case .notRead(let why):
                 EmptyStateView(
                     systemImage: "exclamationmark.triangle",
                     title: L("Computers snapshot: could not be read"),
-                    message: why)
+                    message: why,
+                    primaryAction: collectAction)
                 .announced()
-            case .everyMacLeftOut:
+            case .filesNotRead(let lines):
+                EmptyStateView(
+                    systemImage: "exclamationmark.triangle",
+                    title: L("A snapshot could not be read"),
+                    message: lines.joined(separator: "\n"),
+                    primaryAction: collectAction)
+                .announced()
+            case .everyMacLeftOut(let unread):
                 EmptyStateView(
                     systemImage: "envelope",
                     title: L("Every Mac is left out"),
-                    message: L("Every Mac in the inventory is unmanaged, and unmanaged devices are left out of this screen. The Devices list can show them."),
+                    message: ([L("Every Mac in the inventory is unmanaged, and unmanaged devices are left out of this screen. The Devices list can show them.")]
+                        + unread).joined(separator: "\n"),
                     primaryAction: opensDeviceList ? EmptyStateAction(
                         label: L("Open Devices"), icon: "desktopcomputer"
                     ) { OutreachView.everyMacQuery(macsLeftOut).open() } : nil
                 )
+                .announced(!unread.isEmpty)
             }
         }
     }
@@ -648,14 +672,28 @@ struct OutreachEmptyState: View {
 
 #Preview("Outreach: computers snapshot not read") {
     pagePreview(OutreachEmptyState(
-        kind: .notRead("The newest computers snapshot holds null instead of a list"),
+        kind: .notRead("The newest computers snapshot holds null instead of a list\n"
+            + "device-compliance could not be read: Could not parse device-compliance.json"),
+        demoMode: false, isCollecting: false, opensDeviceList: true,
+        macsLeftOut: 0, collect: {}).padding(24))
+}
+
+#Preview("Outreach: another list not read") {
+    pagePreview(OutreachEmptyState(
+        kind: .filesNotRead([
+            "device-compliance could not be read: Could not parse device-compliance.json",
+            "patch-device-failures could not be read: its folder is a link, a plain file or "
+                + "cannot be listed",
+        ]),
         demoMode: false, isCollecting: false, opensDeviceList: true,
         macsLeftOut: 0, collect: {}).padding(24))
 }
 
 #Preview("Outreach: every Mac left out") {
     pagePreview(OutreachEmptyState(
-        kind: .everyMacLeftOut, demoMode: true, isCollecting: false, opensDeviceList: true,
+        kind: .everyMacLeftOut([
+            "device-compliance could not be read: Could not parse device-compliance.json",
+        ]), demoMode: true, isCollecting: false, opensDeviceList: true,
         macsLeftOut: 4, collect: {}).padding(24))
 }
 

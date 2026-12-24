@@ -133,8 +133,8 @@ struct SchoolDashboard: Sendable {
         let off = collectSkip.contains(ReportEngine.schoolDeviceDetailKind)
         guard let health = SchoolDeviceHealth(
             SchoolFleetService.load(dataDir: dataDir), scanTurnedOff: off),
-              // An unread figure or scan is written as such: the skip says nothing was cached.
-              !health.items.isEmpty || health.detail.state == .unreadable else {
+              // A scan, or an unread figure or scan, is written: the skip says nothing was cached.
+              !health.items.isEmpty || [.unreadable, .scanned].contains(health.detail.state) else {
             throw SchoolDashboardError.noCachedData(names: [SchoolFleetService.depDevicesKind])
         }
         let ws = workbook.addSheet("Device Health")
@@ -194,7 +194,9 @@ struct SchoolDashboard: Sendable {
         switch detail.state {
         case .notCollected: note("Per-device details", "not collected yet")
         case .turnedOff: note("Per-device details", "turned off (jamf_cli.collect_skip)")
-        case .unreadable: note("Per-device details", "could not be read")
+        case .unreadable:
+            note("Per-device details", detail.deviceListUnread
+                ? "not shown, the School device list could not be read" : "could not be read")
         case .scanned:
             if let scanned = detail.scanned, let at = detail.scannedAt {
                 figure("Devices scanned (last scanned \(ISO8601Time.string(at)))",

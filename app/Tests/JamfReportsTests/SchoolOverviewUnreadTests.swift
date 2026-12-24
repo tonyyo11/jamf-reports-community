@@ -48,6 +48,17 @@ final class SchoolOverviewUnreadTests: XCTestCase {
         XCTAssertTrue(text.contains { $0.hasPrefix("Supervised") }, "\(text)")
     }
 
+    func testAnUnreadEnrollmentListKeepsItsCard() async throws {
+        let title = "Automated Device Enrollment"
+        let text = try await overview(
+            [SchoolFleetService.devicesKind: SchoolRows.json([SchoolRows.device(1)]),
+             SchoolFleetService.depDevicesKind: "not json"], showing: title)
+        // The Device health row starts with the same words; the card is the other element.
+        XCTAssertTrue(text.contains {
+            $0.hasPrefix(title) && $0.contains("could not be read") && !$0.contains("not enrolled")
+        }, "\(text)")
+    }
+
     /// With no other snapshot the unread overview is all there is, and it is not "no data".
     func testAnUnreadOverviewAloneSaysSoAndIsNotNeverCollected() async throws {
         let text = try await overview(

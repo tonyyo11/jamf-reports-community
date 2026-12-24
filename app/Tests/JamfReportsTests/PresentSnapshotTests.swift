@@ -250,6 +250,8 @@ final class PresentSnapshotTests: XCTestCase {
             XCTAssertNil(snap.school)
             XCTAssertEqual(snap.notShown.first?.name, "Devices")
             XCTAssertEqual(snap.notShown.first?.wording, .cannotShow)
+            XCTAssertEqual(
+                snap.notShown.first?.detail, "No Jamf School device list collected yet.")
         }
     }
 

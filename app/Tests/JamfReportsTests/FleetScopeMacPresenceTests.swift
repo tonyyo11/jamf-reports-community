@@ -79,7 +79,7 @@ final class FleetScopeMacPresenceTests: XCTestCase {
         let snapshot = StaleDeviceService.snapshot(
             from: records("Unmanaged", 3), dataCollectedDate: Date(),
             scope: FleetScopeWorkspace.on)
-        XCTAssertEqual(OutreachView.emptyKind(snapshot), .everyMacLeftOut)
+        XCTAssertEqual(OutreachView.emptyKind(snapshot), .everyMacLeftOut([]))
     }
 
     func testOutreachWithNoInventoryStillOffersTheCollect() {

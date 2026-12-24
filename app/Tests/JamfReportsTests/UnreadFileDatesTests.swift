@@ -82,6 +82,19 @@ final class UnreadFileDatesTests: XCTestCase {
         XCTAssertTrue(FileManager.holdsSnapshot(in: folder), "a link")
     }
 
+    /// The Audit's "not read" states ask each kind's own folder, not the data folder.
+    func testTheAuditAsksEachKindsOwnFolder() throws {
+        let fixture = try FleetScopeWorkspace(profile: "unreadaudit", test: self)
+        let folder = fixture.dataDir.appendingPathComponent("audit", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("{".utf8)
+            .write(to: folder.appendingPathComponent("audit_20261222T120000.json"))
+        let held = AuditView.heldSnapshots(fixture.profile)
+        XCTAssertTrue(held.audit)
+        XCTAssertFalse(held.platform)
+        XCTAssertFalse(held.hygiene)
+    }
+
     /// The Protect-only report builds its own source list.
     func testAProtectOnlyReportListsNoSourceItDidNotRead() throws {
         let config = try ConfigLoader.loadFromString("profiles:\n  protect: lab\n")
@@ -129,6 +142,8 @@ final class UnreadFileDatesTests: XCTestCase {
         let mixed = ProtectDashboardService.load(
             overviewURL: overview, alertsURL: alerts, computersURL: nil)
         XCTAssertEqual(mixed.snapshotDate, try date(overview))
+        XCTAssertEqual(mixed.cacheSource, .stale(at: try date(overview)),
+                       "old data read beside an unread file is still old")
         let unread = ProtectDashboardService.load(
             overviewURL: nil, alertsURL: alerts, computersURL: nil)
         XCTAssertNil(unread.snapshotDate)
@@ -302,8 +317,23 @@ final class UnreadFileDatesTests: XCTestCase {
             #"auditNotRead ? L("Last audit: not read")"#,
             #"hygieneNotRead ? L("Last analysis: not read")"#,
             "unread: auditNotRead)", "unread: hygieneNotRead)",
-            #"auditSnapshots.first != nil || Self.holdsSnapshot(loadProfile, kind: "audit")"#,
-            #"|| Self.holdsSnapshot(loadProfile, kind: "group-tools-analyze")"#,
+            "auditSnapshots.first != nil || held.audit",
+            "hygieneSnapshots.first != nil || held.hygiene",
+            // The folders are asked off the main thread, through the screens' one loader with the
+            // load's own `superseded()`: what a switch or a newer load left behind lands nothing
+            // (`ReadSequenceTests` holds the loader to that).
+            "guard let held = await ScreenLoad.paint( stillCurrent: { !superseded() }, "
+                + "read: { Self.heldSnapshots(loadProfile) } ) else { return }",
+            "nonisolated static func heldSnapshots(",
+            #"return (holds("audit"), holds(ReportEngine.platformAuditKind), "#
+                + #"holds("group-tools-analyze"))"#,
+            // With no audit at all, an unread Platform checks file still gets its notice.
+            // With no audit at all the Platform findings still show, and an unread file of
+            // theirs still gets its notice.
+            "findings = AuditRows.merged([], platform: platformNow ?? []) platformStamp = stamp "
+                + "platformChecksNotRead = [.snapshot, .unknown].contains(platformSource) "
+                + "&& platformNow == nil "
+                + "&& held.platform }",
         ] {
             XCTAssertTrue(source.contains(wiring), wiring)
         }

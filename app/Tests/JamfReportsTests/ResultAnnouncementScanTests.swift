@@ -86,6 +86,7 @@ final class ResultAnnouncementScanTests: XCTestCase {
             ("UpdatesView.swift", "announcement: note == notes.first"),
             ("PatchView.swift", ".announced(snapshot.summaryUnreadable)"),
             ("OutreachView.swift", ".announced()"),
+            ("OutreachView.swift", ".announced(!unread.isEmpty)"),
             ("PresentView.swift", ".announced()"),
             ("UpdatesView.swift", ".announced()"),
             ("SchoolPlatformFields.swift", "announcement: check.message"),

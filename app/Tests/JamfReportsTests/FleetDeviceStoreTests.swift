@@ -122,6 +122,37 @@ final class FleetDeviceStoreTests: XCTestCase {
                                    warnings: facts.readWarnings).unreadable, lines)
     }
 
+    /// The unreadable line shows one reason, the computers list's or else the compliance
+    /// list's: every other refused file keeps its own line.
+    func testEachUnreadInventoryFileKeepsItsReason() {
+        let source = FleetDeviceStore.Source(
+            workspace: "t", demoMode: false, school: false, protect: false)
+        var facts = FleetDeviceStore.Facts(source: source, stamps: [:])
+        let reasons = ["computers": "Could not parse computers.json",
+                       "device-compliance": "Could not parse compliance.json",
+                       "patch-device-failures": "Could not parse failures.json"]
+        var inventory = DeviceInventorySnapshot(
+            devices: [], patchTitles: [], sourceFiles: [], warnings: reasons.values.sorted(),
+            generatedDate: nil, isDemo: false)
+        inventory.unreadable = reasons
+        FleetDeviceStore.jamfProFacts(
+            into: &facts, inventory: inventory, patchCollected: true, mobile: .empty, sites: [:],
+            protect: .empty)
+        XCTAssertEqual(facts.readWarnings,
+                       ["Could not parse compliance.json", "Could not parse failures.json"])
+
+        var compliance = DeviceInventorySnapshot(
+            devices: [], patchTitles: [], sourceFiles: [],
+            warnings: ["Could not parse compliance.json"], generatedDate: nil, isDemo: false)
+        compliance.unreadable = ["device-compliance": "Could not parse compliance.json"]
+        var alone = FleetDeviceStore.Facts(source: source, stamps: [:])
+        FleetDeviceStore.jamfProFacts(
+            into: &alone, inventory: compliance, patchCollected: true, mobile: .empty, sites: [:],
+            protect: .empty)
+        XCTAssertEqual(alone.readWarnings, [], "its reason is the unreadable line's")
+        XCTAssertEqual(alone.unreadable[.jamfProComputer], "Could not parse compliance.json")
+    }
+
     /// The names file is read for the sites, the one name the Mac section needs, so an unreadable
     /// one is said once: by the load that reads it when there are no computers, and by the
     /// inventory's own load, not again, when there are.
@@ -1169,6 +1200,21 @@ final class FleetDeviceStoreTests: XCTestCase {
             maxCacheAgeHours: 500)
         XCTAssertEqual(store.factReads, second.1 + 1, "a new Protect file reads the facts again")
         XCTAssertGreaterThan(store.revision, second.0)
+    }
+
+    /// The Protect reader also takes a file flat in the data folder; the date is that file's.
+    func testTheProtectDateIsTheFileItsReaderPicked() async throws {
+        let profile = "fleetlayerflat"
+        _ = try layerWorkspace(profile)
+        let flat = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+            .appendingPathComponent(
+                "jamf-cli-data/protect-computers_\(protectNinetySixHoursLater).json")
+        try TestFixtures.copyFile(
+            TestFixtures.dir("jamf-cli-data/protect-computers/computers_happy.json"), to: flat)
+        let store = FleetDeviceStore()
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts)
+        XCTAssertEqual(store.layerDates[.protect], FileManager.snapshotDate(of: flat))
     }
 
     /// The Protect and Security Cloud headers are dated by these.

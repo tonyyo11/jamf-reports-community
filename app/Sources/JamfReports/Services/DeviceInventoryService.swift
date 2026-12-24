@@ -37,12 +37,15 @@ enum DeviceInventoryService {
         let now = Date()
         var warnings: [String] = []
         let config = loadConfigHints(root: root, warnings: &warnings)
+        // A refused data folder (the only nil, said by the last warning) leaves the computers
+        // file unread, which is not "none collected".
+        var unreadable: [String: String] = [:]
+        if config.jamfCLIDataDir == nil { unreadable["computers"] = warnings.last }
         let folders = linkedFolderWarnings(config: config, root: root)
         warnings.append(contentsOf: folders.all)
         var sourceFiles: [String] = []
         var newestSourceDate: Date?
         var computersDate: Date?
-        var unreadable: [String: String] = [:]
         // Nil for a file that is absent or unreadable, `[]` for one that read and held no rows:
         // the keys tell a missing source from an empty one (`UnmanagedKeys.make`).
         var computerRows: [[String: Any]]?

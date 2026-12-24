@@ -239,6 +239,19 @@ final class SchoolDeviceHealthTests: XCTestCase {
             SchoolDeviceHealth(SchoolFleetService.load(dataDir: dir), scanTurnedOff: true)?
                 .detailLines, ["Per-device details are turned off in Data Sources"])
         try write([["udid": "SCHOOL-UDID-001"]], SchoolFleetService.deviceDetailKind)
+        // The scan read; what did not is the list it joins to.
+        XCTAssertEqual(try XCTUnwrap(health()).detailLines,
+                       ["The School device snapshot could not be read"])
+        let book = Workbook()
+        try SchoolDashboard(config: ReportConfig(), dataDir: dir, workbook: book, now: .testNoon)
+            .writeSchoolDeviceHealth()
+        let cells = try XCTUnwrap(book.sheet(named: "Device Health")).dedupedCells.compactMap {
+            if case let .string(text) = $0.value { return text } else { return nil }
+        }
+        XCTAssertTrue(
+            cells.contains("not shown, the School device list could not be read"), "\(cells)")
+        // With the scan unread as well, the list is not the one thing to name.
+        try writeUnreadable(SchoolFleetService.deviceDetailKind)
         XCTAssertEqual(try XCTUnwrap(health()).detailLines,
                        ["Per-device details could not be read"])
         XCTAssertNil(SchoolDeviceHealth(.empty, scanTurnedOff: true), "no fleet, no card")
@@ -289,6 +302,19 @@ final class SchoolDeviceHealthWorkbookTests: XCTestCase {
         XCTAssertNil(book.sheet(named: "Device Health"))
     }
 
+    /// A damaged scan with no other list: the skip line would claim that nothing was cached.
+    func test_tabIsWrittenForAnUnreadScanAlone() throws {
+        let dir = try tempDir()
+        let kind = SchoolFleetService.deviceDetailKind
+        let folder = dir.appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("not json".utf8)
+            .write(to: folder.appendingPathComponent("\(kind)_20261019T080000.json"))
+        let book = Workbook()
+        try dash(dir, book).writeSchoolDeviceHealth()
+        XCTAssertNotNil(book.sheet(named: "Device Health"))
+    }
+
     /// With every figure unread the tab is written and says so: the skip line would claim that
     /// nothing was cached.
     func test_tabIsWrittenWhenEveryFigureIsUnread() throws {
@@ -305,6 +331,22 @@ final class SchoolDeviceHealthWorkbookTests: XCTestCase {
             if case let .string(text) = $0.value { return text } else { return nil }
         }
         XCTAssertTrue(cells.contains("could not be read"), "\(cells)")
+    }
+
+    /// A collected scan with no figure beside it is cached data: the skip line would say none is.
+    func test_tabIsWrittenForAScanWithNoFigure() throws {
+        let dir = try tempDir()
+        try SchoolRows.write(
+            [SchoolRows.row("school-devices", 1, ["udid": "SCHOOL-UDID-001"])],
+            kind: "school-devices", into: dir)
+        try SchoolRows.write(
+            [["udid": "SCHOOL-UDID-001"]], kind: SchoolFleetService.deviceDetailKind, into: dir)
+        let book = Workbook()
+        try dash(dir, book).writeSchoolDeviceHealth()
+        let cells = try XCTUnwrap(book.sheet(named: "Device Health")).dedupedCells.compactMap {
+            if case let .string(text) = $0.value { return text } else { return nil }
+        }
+        XCTAssertTrue(cells.contains { $0.hasPrefix("Devices scanned") }, "\(cells)")
     }
 
     /// The workbook's loader reads a `results` envelope as it reads a bare list and no other
