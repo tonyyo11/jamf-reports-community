@@ -6,6 +6,40 @@ import XCTest
 /// passthrough test that ensures the wrapper does not corrupt non-matching text.
 final class LogRedactorTests: XCTestCase {
 
+    // MARK: - Time
+
+    /// A long run without a break, and long dotted or dashed text, take no search from each
+    /// character: 12 KB took 15 s to 47 s, which froze Copy, Export and the bundle.
+    func testTheSharedRedactorReadsALongRunOnce() {
+        for (unit, length) in [
+            ("0123456789abcdef", 12_000), ("a.", 12_000), ("a-", 12_000), ("token", 60_000),
+        ] {
+            assertReadOnce("", unit, count: length / unit.count, within: .seconds(6)) {
+                _ = LogRedactor.redactedForSharing($0, profile: nil)
+            }
+        }
+    }
+
+    /// An address whose first part is longer than any valid one keeps its domain hidden.
+    func testAnOverlongAddressHidesItsDomain() {
+        for count in [10, 254, 255, 300, 700] {
+            for unit in ["a", "a."] {
+                let local = String(repeating: unit, count: count / unit.count) + "b"
+                let out = LogRedactor.redactedForSharing(
+                    "to \(local)@mail.corp.example.com now", profile: nil)
+                XCTAssertFalse(out.contains("corp"), "\(count) \(unit)")
+            }
+        }
+    }
+
+    /// A key that ends or starts in the words the pattern looks for keeps its whole name.
+    func testATokenKeepsItsNameWhateverStandsBeforeIt() {
+        for name in ["token", "access_token", "my_token_v2", "ssh_private_key", "private_key_pem"] {
+            let out = LogRedactor.redactedForSharing("\(name): abcdefgh12", profile: nil)
+            XCTAssertEqual(out, "\(name): REDACTED_TOKEN")
+        }
+    }
+
     // MARK: - client_secret
 
     func testRedactsClientSecretYAML() {
@@ -406,5 +440,26 @@ final class LogRedactorTests: XCTestCase {
         let other = LogRedactor.profileNameForms(
             of: "Example", environment: EnvironmentProfiles(jamfPro: "OtherMDM"))
         XCTAssertTrue(other.contains("OtherMDM"), "\(other)")
+    }
+}
+
+extension XCTestCase {
+    /// `read` on `start` and `count` of `unit`, in steps that double up to there. It fails at the
+    /// first step over `limit` and goes no further, so a search whose time grows with the square
+    /// of the length ends soon after the limit.
+    func assertReadOnce(
+        _ start: String, _ unit: String, count: Int, within limit: Duration,
+        file: StaticString = #filePath, line: UInt = #line, _ read: (String) -> Void
+    ) {
+        for halvings in (0...6).reversed() {
+            let text = start + String(repeating: unit, count: count >> halvings)
+            let started = ContinuousClock.now
+            read(text)
+            let took = ContinuousClock.now - started
+            guard took < limit else {
+                return XCTFail(
+                    "\(took) for \(count >> halvings) of \(unit)", file: file, line: line)
+            }
+        }
     }
 }

@@ -140,11 +140,14 @@ final class DiagnosticRedactor {
         self.secretPatterns = Self.buildSecretPatterns()
         self.hostnameURLRE = Self.mustCompile(
             #"(https?://)([a-z0-9][a-z0-9\-\.]{1,253}\.[a-z]{2,63})\b"#, [.caseInsensitive])
+        // This and the address below are held to the longest valid name and address, so a long
+        // dotted run is not read again from each of its parts.
         self.hostnameBareRE = Self.mustCompile(
-            #"\b((?:[a-z0-9][a-z0-9\-]{0,62}\.)+jamfcloud\.(?:com|io))\b"#,
+            #"\b((?:[a-z0-9][a-z0-9\-]{0,62}\.){1,126}jamfcloud\.(?:com|io))\b"#,
             [.caseInsensitive])
+        // Past that length the search may start inside the run, so its domain is still hidden.
         self.emailRE = Self.mustCompile(
-            #"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"#)
+            #"(?:\b|(?<=[A-Za-z0-9._%+\-])(?=\w))[A-Za-z0-9._%+\-]{1,254}+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"#)
         self.serialRE = Self.mustCompile(#"\b[B-DF-HJ-NP-TV-Z0-9]{10,12}\b"#)
         self.homePathRE = Self.mustCompile(#"(/Users/)([A-Za-z0-9._-]+)"#)
         self.otherHomeRE = home.count < 2 || home.hasPrefix("/Users/") ? nil : Self.mustCompile(
@@ -649,7 +652,9 @@ final class DiagnosticRedactor {
         add(#"(password["']?\s*[:=]\s*["']?)([^"'\s,}]{1,})(["']?)"#, "$1REDACTED_PASSWORD$3")
         add(#"(api_?key["']?\s*[:=]\s*["']?)([^"'\s,}]{8,})(["']?)"#, "$1REDACTED_API_KEY$3")
         // Key name and separator, then the value; the lookahead skips an already-masked value.
-        add(#"((?:\w*token\w*|\bpat|\w*private_key\w*)["']?\s*[:=]\s*["']?)"#
+        // A name is taken whole, from its first letter only: from each `token` in it, or with a
+        // `\w*` before it, a long run of letters is read again and again (21 s for 8 KB).
+        add(#"((?:(?<!\w)(?=\w*?(?:token|private_key))\w++|\bpat)["']?\s*[:=]\s*["']?)"#
             + #"(?!REDACTED)([^"'\s,}]{8,})(["']?)"#,
             "$1REDACTED_TOKEN$3")
         add(#"(Authorization:\s*Basic\s+)[A-Za-z0-9+/=]{8,}"#, "$1REDACTED_BASIC_CREDENTIAL")

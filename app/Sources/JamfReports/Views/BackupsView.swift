@@ -645,6 +645,11 @@ struct BackupsView: View {
                     )
                 }
             }
+            if !diffRawText.isEmpty {
+                Text("Copy hides the common forms of passwords and keys. Read a copy before you share it.")
+                    .font(Theme.Fonts.mono(10.5))
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 5) {
                     if isRunningDiff && diffGroups.isEmpty && diffRawText.isEmpty {
@@ -700,8 +705,8 @@ struct BackupsView: View {
             }
             if !diffParseFailed {
                 // The quotes inside new_value are jamf-cli's: it sends each changed field as
-                // a JSON string. Raw shows its output as received; Copy masks secrets.
-                Text("jamf-cli sends each changed field as a JSON string, so quotes inside it show escaped. Raw is its output unchanged; Copy masks secrets.")
+                // a JSON string. Raw shows its output as received.
+                Text("jamf-cli sends each changed field as a JSON string, so quotes inside it show escaped. Raw is its output unchanged.")
                     .font(Theme.Fonts.mono(10.5))
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .padding(.horizontal, 6)
@@ -1305,6 +1310,57 @@ private struct DiffValuePair: View {
             fileCount: 4, url: URL(fileURLWithPath: "/dev/null"), isCurrent: false)
     }
     sortedPagePreview(BackupsView(demoBackups: DemoData.backups + odd), sorts: [:])
+}
+/// The diff sheet, whose width is fixed: hidden values beside ordinary ones, and the raw text.
+#Preview("Backup diff, Summary") { BackupsView.summaryPreview.previewed() }
+#Preview("Backup diff, Raw") { BackupsView.rawPreview.previewed() }
+/// A preview shows English, so the catalog's longer captions stand in at the sheet's text width.
+#Preview("Backup diff, the caption in German, French, Portuguese and Japanese") {
+    VStack(alignment: .leading, spacing: 12) {
+        ForEach([
+            "„Kopieren“ blendet gängige Formen von Passwörtern und Schlüsseln aus. Lesen Sie eine "
+                + "Kopie, bevor Sie sie teilen.",
+            "Copier masque les formes courantes de mots de passe et de clés. Relisez une copie "
+                + "avant de la partager.",
+            "Copiar oculta as formas comuns de senhas e chaves. Leia a cópia antes de "
+                + "compartilhá-la.",
+            "コピーではパスワードやキーの一般的な形式が隠されます。共有する前にコピーの内容を確認してください。",
+        ], id: \.self) { text in
+            Text(verbatim: text).font(Theme.Fonts.mono(10.5))
+                .foregroundStyle(Theme.Colors.fg)
+                .frame(width: 716, alignment: .leading)
+        }
+    }
+    .padding(22)
+    .previewed()
+}
+private extension View {
+    func previewed() -> some View { background(Theme.Colors.winBG).preferredColorScheme(.dark) }
+}
+private extension BackupsView {
+    static var summaryPreview: some View { BackupsView(previewingDiff: .summary).diffSheet }
+    static var rawPreview: some View { BackupsView(previewingDiff: .raw).diffSheet }
+
+    private init(previewingDiff mode: DiffMode) {
+        self.init()
+        let entries: [[String: String]] = [
+            ("client_secret", "SSO", "old-value", "new-value"),
+            ("payload", "Office Wi-Fi", "<key>Password</key><string>a</string>",
+             "<key>Password</key><string>b</string>"),
+            ("general", "Password policy", #"{"passwordMinLength":8,"tokenExpiration":"2027"}"#,
+             #"{"passwordMinLength":12,"tokenExpiration":"2028"}"#),
+        ].map {
+            ["change": "modified", "resource": "policies", "field": $0.0, "name": $0.1,
+             "old_value": $0.2, "new_value": $0.3]
+        }
+        let data = (try? JSONEncoder().encode(entries)) ?? Data()
+        let items = BackupDiffModel.parse(data) ?? []
+        _diffGroups = State(initialValue: BackupDiffModel.group(items))
+        _diffHeadline = State(initialValue: BackupDiffModel.headline(items))
+        _diffRawText = State(initialValue: String(decoding: data, as: UTF8.self))
+        _diffMode = State(initialValue: mode)
+        _diffExitCode = State(initialValue: 0)
+    }
 }
 #Preview("Backups, sorted by files") {
     sortedPagePreview(BackupsView(), sorts: ["tableSort.backups": "files:asc"])
