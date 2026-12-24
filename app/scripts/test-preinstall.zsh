@@ -540,8 +540,8 @@ check "a dangling link at the old name: no links are redone" \
 held_by_a_restart
 ln -s "$root/nowhere" "$new"
 run
-check "a dangling link at the new name: the held one stays" held_app
-check "a dangling link at the new name: nothing at the old name" absent "$old"
+check "a dangling link at the new name: the held one goes back" is_app "$old"
+check "a dangling link at the new name: it is untouched" is_link_to "$new" "$root/nowhere"
 
 # A restart after the rename and before the links: the app is at the new name and the run's
 # holding folder is still there, empty.
