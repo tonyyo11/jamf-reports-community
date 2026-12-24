@@ -1268,6 +1268,23 @@ extension WorkspaceMergeExecutorTests {
         }
     }
 
+    /// The target's own record, written since the plan was made, is no copy of the source's: it
+    /// stays as it is, and nothing goes to the archive.
+    func testTheTargetsOwnStatusFileStaysWhenTheSourcesDoesNotParse() async throws {
+        let name = "automation/l.one_status.json"
+        try write("not json", src, name)
+        let merge = try journal()
+        let own = #"{"exit_code":0,"label":"l.one"}"#
+        try write(own, tgt, name)
+        let step = try XCTUnwrap(merge.plan.steps.first { $0.target == url(tgt, name).path })
+        try await WorkspaceMergeExecutor.run(merge, deps: deps())
+        XCTAssertEqual(read(url(tgt, name)), own)
+        XCTAssertFalse(fm.fileExists(atPath: try XCTUnwrap(step.archive)))
+        XCTAssertEqual(
+            read(URL(fileURLWithPath: merge.plan.mergedFolder)
+                .appendingPathComponent("workspace/\(name)")), "not json")
+    }
+
     /// Neither the archive's file nor the copy in the target is replaced or removed.
     func testAnEarlierCopyOfAStatusFileThatDoesNotParseStaysWhenTheArchiveHoldsOne() async throws {
         let name = "automation/l.one_status.json"

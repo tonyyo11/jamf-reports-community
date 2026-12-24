@@ -653,9 +653,8 @@ struct BackupsView: View {
                 }
             }
             if !diffRawText.isEmpty {
-                Text("Copy hides the common forms of passwords and keys. Read a copy before you share it.")
-                    .font(Theme.Fonts.mono(10.5))
-                    .foregroundStyle(Theme.Text.tertiary(contrast))
+                Self.sharingCaution(
+                    Text("The Summary and the Copy button hide the common forms of passwords and keys; Raw shows them. Read a copy before you share it."))
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 5) {
@@ -777,6 +776,20 @@ struct BackupsView: View {
         BackupMaintenance.isScheduledLabel(label.trimmingCharacters(in: .whitespacesAndNewlines))
             ? L("A label cannot begin with \"scheduled-\": the clean-up of old scheduled backups would delete this backup too. Type another label.")
             : nil
+    }
+
+    /// The line above the diff: a caution, so it has a mark and is not drawn like a note.
+    fileprivate static func sharingCaution(_ text: Text) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.caption)
+                .foregroundStyle(Theme.Colors.warn)
+                .accessibilityHidden(true)
+            text
+                .font(.callout)
+                .foregroundStyle(Theme.Text.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func runBackup() {
@@ -1340,17 +1353,8 @@ private struct DiffValuePair: View {
 /// A preview shows English, so the catalog's longer captions stand in at the sheet's text width.
 #Preview("Backup diff, the caption in German, French, Portuguese and Japanese") {
     VStack(alignment: .leading, spacing: 12) {
-        ForEach([
-            "„Kopieren“ blendet gängige Formen von Passwörtern und Schlüsseln aus. Lesen Sie eine "
-                + "Kopie, bevor Sie sie teilen.",
-            "Copier masque les formes courantes de mots de passe et de clés. Relisez une copie "
-                + "avant de la partager.",
-            "Copiar oculta as formas comuns de senhas e chaves. Leia a cópia antes de "
-                + "compartilhá-la.",
-            "コピーではパスワードやキーの一般的な形式が隠されます。共有する前にコピーの内容を確認してください。",
-        ], id: \.self) { text in
-            Text(verbatim: text).font(Theme.Fonts.mono(10.5))
-                .foregroundStyle(Theme.Colors.fg)
+        ForEach(BackupsView.longCautions, id: \.self) { text in
+            BackupsView.sharingCaution(Text(verbatim: text))
                 .frame(width: 716, alignment: .leading)
         }
     }
@@ -1363,6 +1367,26 @@ private extension View {
 private extension BackupsView {
     static var summaryPreview: some View { BackupsView(previewingDiff: .summary).diffSheet }
     static var rawPreview: some View { BackupsView(previewingDiff: .raw).diffSheet }
+    /// Whole literals of a stated type: joined with `+` inside the preview, an older compiler gave
+    /// up on them.
+    static let longCautions: [String] = [
+        """
+        „Zusammenfassung“ und die Taste „Kopieren“ blenden gängige Formen von Passwörtern und \
+        Schlüsseln aus, „Roh“ zeigt sie. Lesen Sie eine Kopie, bevor Sie sie teilen.
+        """,
+        """
+        « Résumé » et le bouton « Copier » masquent les formes courantes de mots de passe et de \
+        clés ; « Brut » les affiche. Relisez une copie avant de la partager.
+        """,
+        """
+        “Resumo” e o botão “Copiar” ocultam as formas comuns de senhas e chaves; “Bruto” as \
+        mostra. Leia a cópia antes de compartilhá-la.
+        """,
+        """
+        「サマリー」と「コピー」ボタンではパスワードやキーの一般的な形式が隠され、「Raw」ではそのまま表示されます。\
+        共有する前にコピーの内容を確認してください。
+        """,
+    ]
 
     private init(previewingDiff mode: DiffMode) {
         self.init()
