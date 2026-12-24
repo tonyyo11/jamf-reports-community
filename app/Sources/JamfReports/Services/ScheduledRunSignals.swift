@@ -1244,10 +1244,12 @@ struct CLIRunSignals: Sendable {
     /// command's exit code. A collect where nothing landed posts the failure card instead.
     @discardableResult
     func finishSuccess(
-        artifact: URL? = nil, sheetFailures: Int = 0, unreadSources: [UnreadSource] = []
+        artifact: URL? = nil, sheetFailures: Int = 0, unreadSources: [UnreadSource] = [],
+        csvFolderMissing: Bool = false
     ) async -> RunOutcome {
         let outcome = honesty.reportOutcome(
-            sheetFailures: sheetFailures, reportIncomplete: !unreadSources.isEmpty)
+            sheetFailures: sheetFailures,
+            reportIncomplete: !unreadSources.isEmpty || csvFolderMissing)
         let verb = kind == .collect ? "collect" : kind == .backup ? "backup" : "report"
         if let artifact {
             recorder?.record("[ok] \(verb) complete: \(artifact.lastPathComponent)")

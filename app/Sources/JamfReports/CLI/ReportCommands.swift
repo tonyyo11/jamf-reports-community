@@ -34,14 +34,15 @@ struct Generate: AsyncParsableCommand {
             try await write(config: config, dataDir: dataDir, template: resolved)
         }
         // After the lock is given back: `finish` can end the process. Sheet failures are
-        // partial (exit 7), and so is an HTML beside the workbook without a source it could not
-        // read: the workbook is still written and its path printed.
+        // partial (exit 7), and so are an HTML beside the workbook without a source it could not
+        // read and a `--csv-folder` that was not written: the workbook is still written and its
+        // path printed.
         try CLIRun.finish(
             outcome, partial: Self.partialLine(profile: profile),
             failed: "report for '\(profile)' failed")
     }
 
-    /// True of both ways a run ends partial; the lines above it name the sheets and the sources.
+    /// True of every way a run ends partial; the lines above it say what is missing.
     static func partialLine(profile: String) -> String {
         "report for '\(profile)' is incomplete; the lines above say what is missing (workbook "
             + "still written)"
@@ -111,7 +112,9 @@ struct Generate: AsyncParsableCommand {
             }
             return await signals.finishSuccess(
                 artifact: outputURL, sheetFailures: failures.count,
-                unreadSources: html.unreadSources)
+                unreadSources: html.unreadSources,
+                // Only when the flag asked: `output.csv_folder` alone keeps its `[warn]` line.
+                csvFolderMissing: csvFolder && generated.csvFolder == nil)
         } catch {
             await signals.finishFailure(error)
             throw error
