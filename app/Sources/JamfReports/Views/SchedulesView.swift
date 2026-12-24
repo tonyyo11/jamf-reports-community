@@ -137,7 +137,10 @@ struct SchedulesView: View {
             // This is the Automation screen while Manage automation is off, so it says why.
             ForEach(workspace.schedules.filter(\.enabled)) { schedule in
                 if let reason = LaunchAgentService.unreadableTimeReason(schedule.schedule) {
-                    InlineBanner(icon: "exclamationmark.triangle", tone: .warn) {
+                    InlineBanner(
+                        icon: "exclamationmark.triangle", tone: .warn,
+                        announcement: "\(schedule.name): \(reason)"
+                    ) {
                         Text(verbatim: "\(schedule.name): \(reason)").font(.callout)
                     }
                 }
