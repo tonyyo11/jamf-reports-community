@@ -253,6 +253,17 @@ final class PresentSnapshotTests: XCTestCase {
         }
     }
 
+    /// A device list that is there and does not read is not one never collected.
+    func testSchoolWithAnUnreadDeviceListSaysItCouldNotBeRead() {
+        var unread = SchoolFleetService.Snapshot.empty
+        unread.unreadable = [SchoolFleetService.devicesKind]
+        let snap = make(
+            days.map { summary($0) },
+            products: EnvironmentProducts(products: [.jamfSchool], composition: .macsOnly),
+            candidates: TrendSeries.Metric.schoolMetrics, school: unread)
+        XCTAssertEqual(snap.notShown.first?.detail, "The School device snapshot could not be read")
+    }
+
     func testTheAdoptionChartIsDrawnOnceIntoTheSnapshot() throws {
         let snap = make(days.map { summary($0) }, products: pro(.macsOnly))
         XCTAssertNotNil(snap.adoption)

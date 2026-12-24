@@ -50,12 +50,7 @@ struct SchoolOverviewView: View {
                     health: health, signals: collecting, isCollecting: isCollecting,
                     onCollect: collect, navigate: { navigate(to: $0) })
                 OverviewIssuesBlock(health: health) { navigate(to: $0) }
-                if snapshot.devicesDate != nil {
-                    let values = SchoolTileValues.make(
-                        snapshot: snapshot, staleDays: staleDays,
-                        now: workspace.demoMode ? DemoData.referenceDate : Date(), scope: scope)
-                    captioned { SchoolDeviceTiles(values: values) { values.query($0).open() } }
-                }
+                deviceTiles
                 if let changes {
                     captioned {
                         OverviewChangesCard(
@@ -73,7 +68,7 @@ struct SchoolOverviewView: View {
                 if !snapshot.depDevices.isEmpty {
                     captioned { SchoolADECard(devices: snapshot.depDevices) }
                 }
-                if !snapshot.overview.isEmpty { captioned { resourcesCard } }
+                resources
                 if snapshot.nothingCollected { emptyState }
             }
         }
@@ -92,6 +87,25 @@ struct SchoolOverviewView: View {
         @ViewBuilder _ content: () -> Content
     ) -> some View {
         AllPlatformsCaptioned(lensed: workspace.platformLens != nil, content: content)
+    }
+
+    @ViewBuilder private var deviceTiles: some View {
+        if snapshot.devicesDate != nil {
+            let values = SchoolTileValues.make(
+                snapshot: snapshot, staleDays: staleDays,
+                now: workspace.demoMode ? DemoData.referenceDate : Date(), scope: scope)
+            captioned { SchoolDeviceTiles(values: values) { values.query($0).open() } }
+        } else if snapshot.unreadable.contains(SchoolFleetService.devicesKind) {
+            captioned { SchoolUnreadCard(title: L("Devices")) }
+        }
+    }
+
+    @ViewBuilder private var resources: some View {
+        if snapshot.unreadable.contains(SchoolFleetService.overviewKind) {
+            captioned { SchoolUnreadCard(title: L("In Jamf School")) }
+        } else if !snapshot.overview.isEmpty {
+            captioned { resourcesCard }
+        }
     }
 
     private var emptyState: some View {
@@ -238,6 +252,21 @@ struct SchoolOverviewView: View {
     }
 }
 
+/// A list that did not read keeps its place on the page and says so.
+struct SchoolUnreadCard: View {
+    let title: String
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 4) {
+                SectionHeader(title: title)
+                Text(L("could not be read")).font(.caption).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
 #if DEBUG
 #Preview("School Overview") {
     sortedPagePreview(
@@ -249,6 +278,15 @@ struct SchoolOverviewView: View {
     let workspace = schoolPreviewWorkspace()
     workspace.configState.excludeUnmanaged = true
     return sortedPagePreview(SchoolOverviewView(), sorts: [:], height: 1_400, workspace: workspace)
+}
+
+#Preview("School Overview, device and overview lists not read") {
+    pagePreview(
+        VStack(spacing: Theme.Metrics.pagePadH) {
+            SchoolUnreadCard(title: L("Devices"))
+            SchoolUnreadCard(title: L("In Jamf School"))
+        }
+        .padding(Theme.Metrics.pagePadH))
 }
 
 #Preview("School Overview, enrollment sorted by status") {

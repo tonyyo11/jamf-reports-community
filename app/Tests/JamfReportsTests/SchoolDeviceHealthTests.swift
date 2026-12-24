@@ -229,6 +229,21 @@ final class SchoolDeviceHealthTests: XCTestCase {
         XCTAssertTrue(h.items.contains(.usersNoDevice))
     }
 
+    /// The scan joins to the device list, so a list that did not read leaves a collected scan
+    /// unshown, not uncollected.
+    func test_unreadableDevices_sayACollectedScanCouldNotBeRead() throws {
+        try writeUnreadable(SchoolFleetService.devicesKind)
+        XCTAssertEqual(try XCTUnwrap(health()).detailLines,
+                       ["Per-device details not collected yet"], "no scan is still said")
+        XCTAssertEqual(
+            SchoolDeviceHealth(SchoolFleetService.load(dataDir: dir), scanTurnedOff: true)?
+                .detailLines, ["Per-device details are turned off in Data Sources"])
+        try write([["udid": "SCHOOL-UDID-001"]], SchoolFleetService.deviceDetailKind)
+        XCTAssertEqual(try XCTUnwrap(health()).detailLines,
+                       ["Per-device details could not be read"])
+        XCTAssertNil(SchoolDeviceHealth(.empty, scanTurnedOff: true), "no fleet, no card")
+    }
+
     /// A user-groups snapshot that is present but undecodable leaves that one figure unread,
     /// never a class or another figure (`Item.kinds` names the kind of each item). A key that
     /// refuses the method lands no snapshot at all, so the row is left out instead.
@@ -272,6 +287,24 @@ final class SchoolDeviceHealthWorkbookTests: XCTestCase {
             XCTAssertTrue($0 is SheetSkippable)
         }
         XCTAssertNil(book.sheet(named: "Device Health"))
+    }
+
+    /// With every figure unread the tab is written and says so: the skip line would claim that
+    /// nothing was cached.
+    func test_tabIsWrittenWhenEveryFigureIsUnread() throws {
+        let dir = try tempDir()
+        let folder = dir.appendingPathComponent("school-devices", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("not json".utf8)
+            .write(to: folder.appendingPathComponent("school-devices_20261019T080000.json"))
+        try SchoolRows.write(
+            [SchoolRows.row("school-dep-devices", 1)], kind: "school-dep-devices", into: dir)
+        let book = Workbook()
+        try dash(dir, book).writeSchoolDeviceHealth()
+        let cells = try XCTUnwrap(book.sheet(named: "Device Health")).dedupedCells.compactMap {
+            if case let .string(text) = $0.value { return text } else { return nil }
+        }
+        XCTAssertTrue(cells.contains("could not be read"), "\(cells)")
     }
 
     /// The workbook's loader reads a `results` envelope as it reads a bare list and no other
