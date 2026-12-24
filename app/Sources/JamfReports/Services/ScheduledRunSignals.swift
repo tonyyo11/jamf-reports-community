@@ -25,6 +25,7 @@ func successFacts(
     changes: FleetChangeSummary? = nil,
     proBackup: String? = nil,
     unreadSources: [UnreadSource] = [],
+    csvFolderMissing: Bool = false,
     partial: Bool = false
 ) -> [WebhookNotifier.Fact] {
     let statusValue = partial || sheetFailures > 0 || !unreadSources.isEmpty
@@ -43,6 +44,7 @@ func successFacts(
             label: "Sources not read",
             value: unreadSources.map(\.logName).joined(separator: ", ")))
     }
+    if csvFolderMissing { facts.append(.init(label: "CSV folder", value: "Not written")) }
     if let artifact { facts.append(.init(label: "Report", value: artifact)) }
     if let products { facts.append(.init(label: "Products", value: products)) }
     if let proBackup { facts.append(.init(label: "Jamf Pro backup", value: proBackup)) }
@@ -296,6 +298,7 @@ enum ScheduledRunSignals {
         artifact: String?,
         sheetFailures: Int = 0,
         unreadSources: [UnreadSource] = [],
+        csvFolderMissing: Bool = false,
         partial: Bool,
         recorder: ScheduledRunRecorder?,
         now: Date = Date()
@@ -319,7 +322,7 @@ enum ScheduledRunSignals {
             scope: SiteScope.persisted(profile: profile).summary,
             changes: changes,
             proBackup: notify.resolvedDetail == .full ? ProBackup.cardValue(profile: profile) : nil,
-            unreadSources: unreadSources, partial: partial
+            unreadSources: unreadSources, csvFolderMissing: csvFolderMissing, partial: partial
         )
         let failure = WebhookNotifier.DeliveryFailure()
         let sent = await WebhookNotifier.send(
@@ -1277,8 +1280,8 @@ struct CLIRunSignals: Sendable {
             await ScheduledRunSignals.notifyScheduledRun(
                 config: config, profile: profile, mode: mode,
                 artifact: artifact?.lastPathComponent, sheetFailures: sheetFailures,
-                unreadSources: unreadSources, partial: outcome == .partial,
-                recorder: recorder, now: startedAt
+                unreadSources: unreadSources, csvFolderMissing: csvFolderMissing,
+                partial: outcome == .partial, recorder: recorder, now: startedAt
             )
         }
         // The alert rules ask their own question, as the scheduled runs' do: a collect whose

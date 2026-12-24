@@ -917,7 +917,7 @@ row_U8() {
   expect_workbook
   expect_log "/jamf_report_${JT_PROFILE}[.]xlsx\$"
   expect_log '\[warn\] CSV folder not written: '
-  expect_log '\[partial\]'
+  expect_log '\[partial\] report for .* is incomplete'
   expect_no_log '\[fail\]'
   jt_new U8b
   jt_stage_base

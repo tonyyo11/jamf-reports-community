@@ -570,18 +570,32 @@ final class FailedTabRunTests: AuditRunTestCase {
                 JSONSerialization.jsonObject(with: Data(contentsOf: record)) as? [String: Any])
             XCTAssertEqual(json["outcome"] as? String, "partial")
             XCTAssertEqual(json["sheet_failures"] as? Int, 0)
-            let logs = try FileManager.default.contentsOfDirectory(
-                at: record.deletingLastPathComponent().appendingPathComponent("logs"),
-                includingPropertiesForKeys: nil).map { try String(contentsOf: $0, encoding: .utf8) }
-            XCTAssertEqual(
-                logs.filter { $0.contains("[partial] CSV folder not written") }.count, 1, "\(logs)")
+            let logs = record.deletingLastPathComponent().appendingPathComponent("logs")
+            /// How many times the logs in the folder say `text`.
+            func logged(_ text: String) throws -> Int {
+                try FileManager.default.contentsOfDirectory(
+                    at: logs, includingPropertiesForKeys: nil)
+                    .map { try String(contentsOf: $0, encoding: .utf8) }
+                    .reduce(0) { $0 + $1.components(separatedBy: text).count - 1 }
+            }
+            XCTAssertEqual(try logged("[partial] CSV folder not written"), 1)
+            XCTAssertEqual(try logged(ReportEngine.csvFolderFailureMarker), 1)
             let card = try XCTUnwrap(WebhookCapture.posted.last, "\(WebhookCapture.posted)")
             XCTAssertTrue(card.contains("Partial"), card)
             XCTAssertFalse(card.contains("Sheets failed"), card)
+            XCTAssertTrue(card.contains("CSV folder") && card.contains("Not written"), card)
 
+            // Logs are named by the second, so a quick run can write over the one before.
+            for log in try FileManager.default.contentsOfDirectory(
+                at: logs, includingPropertiesForKeys: nil) {
+                try FileManager.default.removeItem(at: log)
+            }
             let bySetting = try await run(
                 [], setting: "output:\n  timestamp_outputs: false\n  csv_folder: true\n")
             XCTAssertEqual(bySetting, .ok, "by the setting alone")
+            XCTAssertEqual(
+                try logged(ReportEngine.csvFolderFailureMarker), 1, "the setting was followed")
+            XCTAssertEqual(try logged("[partial]"), 0)
         }
     }
 
