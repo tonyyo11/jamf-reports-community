@@ -7342,7 +7342,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ es un agente de automatización gestionado: desactive Gestionar automatización para quitarlo."
+            "value" : "%@ es un agente de automatización gestionado: desactive «Gestionar la automatización» para quitarlo."
           }
         },
         "fr" : {
@@ -7354,7 +7354,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ è un agente di automazione gestita: disattivare Gestisci automazione per rimuoverlo."
+            "value" : "%@ è un agente di automazione gestita: disattivare “Gestione automazione” per rimuoverlo."
           }
         },
         "ja" : {
@@ -40840,7 +40840,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réglez les poids des facteurs du score de sécurité (FileVault, SIP, pare-feu, EDR, mSCP, etc.) dans l’onglet Config → Score."
+            "value" : "Réglez les poids des facteurs du score de sécurité (FileVault, SIP, pare-feu, EDR, mSCP, etc.) dans l’onglet Config → Scoring."
           }
         },
         "it" : {
@@ -40852,13 +40852,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Security Scoreの要素の重み （FileVault、SIP、ファイアウォール、EDR、mSCPなど） は、設定 → スコアリングタブで調整します。"
+            "value" : "Security Scoreの要素の重み （FileVault、SIP、ファイアウォール、EDR、mSCPなど） は、構成 → スコアリングタブで調整します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajuste os pesos dos fatores da Pontuação de Segurança (FileVault, SIP, Firewall, EDR, mSCP e mais) na aba Config → Scoring."
+            "value" : "Ajuste os pesos dos fatores da Pontuação de Segurança (FileVault, SIP, Firewall, EDR, mSCP e mais) na aba Config → Pontuação."
           }
         }
       }
@@ -111555,7 +111555,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Homebrewがない場合は、jamf-cliのGitHubリリースページからインストーラパッケージ（.pkg）をダウンロードして実行し、上の“再確認”をクリックしてください。"
+            "value" : "Homebrewがない場合は、jamf-cliのGitHubリリースページからインストーラパッケージ（.pkg）をダウンロードして実行し、上の「再チェック」をクリックしてください。"
           }
         },
         "pt-BR" : {
@@ -198071,7 +198071,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-cliがインストールされていません。Homebrewまたはjamf-cliのGitHubリリースページからインストールしてから、上の“再確認”をクリックしてください。"
+            "value" : "jamf-cliがインストールされていません。Homebrewまたはjamf-cliのGitHubリリースページからインストールしてから、上の「再チェック」をクリックしてください。"
           }
         },
         "pt-BR" : {
