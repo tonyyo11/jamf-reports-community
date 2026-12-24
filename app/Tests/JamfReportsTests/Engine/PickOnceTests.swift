@@ -9,13 +9,13 @@ final class PickOnceTests: XCTestCase {
 
     private nonisolated(unsafe) var dataDir: URL!
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         dataDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("PickOnce_\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
     }
 
-    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: dataDir) }
+    override func tearDown() async throws { try? FileManager.default.removeItem(at: dataDir) }
 
     /// `flat` puts the file beside the kind folder, the layout the folder-only readers skip.
     @discardableResult
