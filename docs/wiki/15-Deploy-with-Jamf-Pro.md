@@ -47,7 +47,8 @@ to them directly. The app hands it to jamf-cli, which stores it in the keychain.
 Download both installers. Both are signed with a Developer ID and notarized by Apple.
 
 - `Junco-3.0.0.pkg`, from the Jamf Reports release. It installs `Junco.app` to
-  `/Applications`, and renames an installed `JamfReports.app` first. The package identifier is
+  `/Applications`, and renames an installed `JamfReports.app` first when that copy passes the signature
+  check and nothing is at the new name. The package identifier is
   `com.tonyyo.jamfreports.pkg`.
 - `jamf-cli-<version>.pkg`, from the jamf-cli release.
 
@@ -149,7 +150,7 @@ jamf-reports …`.
 
 Each person does this once:
 
-1. Open **Jamf Reports** from `/Applications` or Self Service.
+1. Open the app from `/Applications`, where the file is `Junco.app`, or from Self Service.
 2. Choose how to connect:
    - **Connect with Jamf Account** for the Platform API,
    - **Connect a Jamf Pro server** for an API client,

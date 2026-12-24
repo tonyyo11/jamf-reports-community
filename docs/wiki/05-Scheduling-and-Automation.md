@@ -230,8 +230,11 @@ first time it registers.
 The background item is registered when the app is launched from its bundle. Running the
 included CLI also attempts registration and runs the one-time import; if the CLI was
 installed as a symlink, confirm under **Login Items › Allow in the Background** that
-JamfReports is listed. Registration is idempotent, so moving the app or updating it
-re-binds the item on the next launch with no re-registration notification.
+the app is listed. Registration is idempotent, so an update in place keeps the item, with
+no new notification. The item keeps the path it was registered from, and registering again
+from somewhere else does not move it, so keep the app in `/Applications`. The first launch
+after the 3.0 rename moves it; see
+[Upgrading to 3.0](https://github.com/tonyyo11/jamf-reports-community/wiki/16-Upgrading-to-3.0).
 
 If you turn the item off there — or if macOS has not yet approved it — nothing runs until
 you turn it back on. The Overview banner says so directly, with an **Open Automation**

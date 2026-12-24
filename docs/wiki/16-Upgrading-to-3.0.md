@@ -39,7 +39,8 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 
 - **The old name.** After the package upgrade, `/Applications/JamfReports.app` is a link to
   the new file, so scheduled runs go on with nobody at the Mac. The first time an administrator
-  opens the app, it registers the background item again and removes the link. If a run is
+  opens the app, or runs a `jamf-reports` command other than `verify`, help and `--version`
+  from the new path, the app registers the background item again and removes the link. If a run is
   under way at that moment, or the background item is switched off in Login Items, this waits
   for a later launch. On a Mac with several accounts,
   open the app once in each account after the upgrade, or that account's scheduled runs stop
