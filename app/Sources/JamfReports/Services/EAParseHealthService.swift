@@ -301,7 +301,7 @@ struct EAParseHealthService {
             // A `null` day is passed over, as it was before `null` read as no rows: as a side it
             // would show every EA falling to 0%, the drift a partial day fabricates. `[]` is a
             // day with no results, which stays a side.
-            if data.nullAsEmptyList != data { continue }
+            if data.isJSONNull { continue }
             let decoded = EAResultRow.decodeSnapshot(data)
             if EAResultRow.isSalvageReason(decoded.reason) {
                 sawSalvage = true

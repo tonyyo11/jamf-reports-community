@@ -360,6 +360,7 @@ versions in this repository map to git tags.
 - The Jamf School workbook writes its Device Health tab even when all it can report is that the per-device details could not be read. Where a scan was collected and the device list did not read, that line says "could not be read" instead of "not collected yet".
 - A period report says when an extension-attribute results file could not be read whole: the Period report sheet says why no attribute is offered, and the workbook's About sheet names the date of the file whose values are left blank.
 - A count that cannot be read shows a dash, not 0, in the Hardware Models sheet and on the Policy & Profile Health screen, and a total that needs it does too.
+- The Cover's "Not in this workbook" row also names a sheet whose saved data holds `null` and that has no tab of its own to say so, such as Compliance Devices or MDM Command Health.
 
 ### Removed
 
@@ -1041,6 +1042,13 @@ versions in this repository map to git tags.
 - Config Doctor no longer says that a custom EA has no collected values, or drops the baseline checks, when the newest extension-attribute results file could not be read; one row says so, and "EA coverage stable" is not shown beside it.
 - The HTML report's Trends heading no longer calls an older day the latest when the newest daily summary could not be read.
 - A warning read back from a workspace's status file no longer repeats a web link or a path stored in it as a data source name.
+- A list saved in the `{"totalCount": n, "results": [...]}` form is now read everywhere the bare list is: the Device Compliance and two more workbook tabs, the day's summary, the security score, the recount of stale devices, the HTML report's lists, the Health Audit and Groups & Searches screens, and the others that read a saved list. Some of them called such a file missing or not read while another tab used it.
+- A custom extension attribute named "Computers snapshot" no longer loses its tab when the computers file cannot be read.
+- When only the HTML report beside a workbook lacks a source, the Generate sheet, the Overview and Trends name that source, and the last line of `jamf-reports generate` says to look above for what is missing. They said that sheets were missing or had failed.
+- OS Updates shows a dash for Update Statuses and Total Plans when the newest summary counts fewer than the failures an older scan lists, where it showed 0 above them.
+- Messages no longer send you to a log that does not exist: a report started from the Overview or Trends names the sheets that failed, a Needs attention item from such a run says what to check, and a refresh that waits for a run in another workspace says so.
+- When one month of the change log cannot be read, or would grow past what the app reads, no month is changed. The months before it were changed and its own new lines were left waiting.
+- Two messages are now translated: that no saved data could be read, and that a workspace merge did not start because its list of files is too long.
 
 ## [2.12.0] - 2026-11-23
 

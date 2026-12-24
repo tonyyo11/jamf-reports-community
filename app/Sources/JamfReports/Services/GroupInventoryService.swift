@@ -283,9 +283,10 @@ struct GroupInventoryService: Sendable {
             damage.note(url, kind: "advanced-mobile-device-searches")
             return []
         }
-        if let envelope = try? JSONDecoder().decode(AdvancedMobileSearchEnvelope.self, from: data) {
+        if let searches = try? JSONDecoder().decode(
+            [AdvancedMobileSearchRow].self, from: data.unwrappingResults) {
             success = true
-            return envelope.results
+            return searches
         }
         AppLogger.collect.warning(
             "GroupInventoryService: failed to decode advanced-mobile-device-searches at \(url.lastPathComponent, privacy: .private)"

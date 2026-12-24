@@ -1175,7 +1175,8 @@ struct ReportEngine: Sendable {
         // A `null` list stays unread, so the stale count stays nil: `[]` is a measured zero, and
         // `null` must not become that zero.
         if let compData = cachedData(kind: "device-compliance"),
-           let everyRow = try? JSONDecoder().decode([DeviceComplianceRow].self, from: compData) {
+           let everyRow = try? JSONDecoder().decode(
+               [DeviceComplianceRow].self, from: compData.unwrappingResults) {
             allComplianceRows = everyRow
             let rows = everyRow.filter {
                 macScope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: scopeKeys).isKept
@@ -1247,7 +1248,8 @@ struct ReportEngine: Sendable {
                 if !kept.isEmpty { osCurrentPct = osCurrent(counts: osCounts, of: kept.count) }
             }
         } else if let invData = cachedData(kind: "inventory-summary"),
-           let rows = try? JSONDecoder().decode([InventorySummaryRow].self, from: invData),
+           let rows = try? JSONDecoder().decode(
+               [InventorySummaryRow].self, from: invData.unwrappingResults),
            totalDevices > 0 {
             let osCounts = Dictionary(rows.map { ($0.osVersion, $0.count) }, uniquingKeysWith: +)
             osCurrentPct = osCurrent(counts: osCounts, of: totalDevices)
@@ -2317,7 +2319,8 @@ struct ReportEngine: Sendable {
     /// `data` for a decode of the list a snapshot of `kinds` holds: a `null` file reads as no rows
     /// except for a kind in `emptyIsNeverNullKinds`, which keeps its bytes and fails the decode.
     static func listBytes(_ data: Data, kinds: [String]) -> Data {
-        kinds.contains(where: emptyIsNeverNullKinds.contains) ? data : data.nullAsEmptyList
+        kinds.contains(where: emptyIsNeverNullKinds.contains)
+            ? data.unwrappingResults : data.nullAsEmptyList
     }
 
     /// Kinds Jamf Account cannot grant a tenant-level Platform API integration: it offers neither
@@ -3534,16 +3537,22 @@ struct ReportEngine: Sendable {
         for other in others { warn(other.sentence + left) }
         for refusal in refusals { warn(refusal.sentence + left) }
         for partial in partials { warn(partial.sentence + ": the figures from it are partial") }
+        // A run started from a button in the app keeps no log to send anyone to.
+        let keepsNoLog = AttentionLog.current?.usesAppRecord == true
+        let why = keepsNoLog
+            ? ". Collect again, or check the files in the data folder."
+            : ". See the run log for why."
         keepUnread(
             .snapshotNotRead, now: others.map(\.kind),
-            lead: "Not read, so left out of reports: ", tail: ". See the run log for why.")
+            lead: "Not read, so left out of reports: ", tail: why)
         keepUnread(
             .snapshotTooLarge, now: refusals.map(\.kind),
             lead: "Too large to read, so left out of reports: ",
-            tail: ". See the run log for sizes.")
+            tail: keepsNoLog
+                ? ". Check their sizes in the data folder." : ". See the run log for sizes.")
         keepUnread(
             .snapshotReadInPart, now: partials.map(\.kind),
-            lead: "Read only in part: ", tail: ". See the run log for why.")
+            lead: "Read only in part: ", tail: why)
     }
 
     /// One rule for every report: it raises `code` for the kinds `now`, and drops a kind the
@@ -4354,9 +4363,8 @@ struct ReportEngine: Sendable {
     /// `pro overview` exits 0 when the server cannot be reached, printing Health Status
     /// `offline` and `N/A` for every figure; saving it would count as a landed source.
     static func isOfflineOverview(_ payload: Data) -> Bool {
-        guard let rows = try? JSONSerialization.jsonObject(with: payload) as? [Any] else {
-            return false
-        }
+        guard let rows = try? JSONSerialization.jsonObject(
+            with: payload.unwrappingResults) as? [Any] else { return false }
         let offline = rows.contains {
             guard let row = $0 as? [String: Any] else { return false }
             return row["resource"] as? String == "Health Status"
@@ -4729,7 +4737,8 @@ struct ReportEngine: Sendable {
         // `.landed` when the merged snapshot was written, `.failed` when it was not.
         // Read patch-status snapshot to get title list.
         guard let patchData = try? loadLatestSnapshotData(kind: "patch-status", dataDir: dataDir),
-              let patchItems = try? JSONDecoder().decode([PatchStatusRow].self, from: patchData)
+              let patchItems = try? JSONDecoder().decode(
+                  [PatchStatusRow].self, from: patchData.unwrappingResults)
         else {
             // A `null` patch-status stays unread here: an empty title list would write an empty
             // patch-release-dates file and drop every carried patch-version-dates row.
@@ -6264,7 +6273,7 @@ struct ReportEngine: Sendable {
             }
             return reduced
         }
-        guard let rows = listRows(of: object), let reduced = reduce(rows) else { return nil }
+        guard let rows = pageRows(of: object), let reduced = reduce(rows) else { return nil }
         var result: Any = reduced
         if var envelope = object as? [String: Any] {
             envelope["results"] = reduced
@@ -6579,7 +6588,7 @@ struct ReportEngine: Sendable {
         dataDir: URL
     ) -> [[String: Any]] {
         guard let eaData = try? loadLatestSnapshotData(kind: "ea-results", dataDir: dataDir),
-              let eaRaw = try? JSONSerialization.jsonObject(with: eaData),
+              let eaRaw = try? JSONSerialization.jsonObject(with: eaData.unwrappingResults),
               let eaRows = eaRaw as? [[String: Any]] else {
             return rows
         }
@@ -6824,7 +6833,7 @@ enum ReportEngineError: Error, LocalizedError {
         case .noCachedData(let dir, let refused):
             // A snapshot the read refused is not a missing one: collecting again will not fix it.
             if let refused {
-                return "No cached jamf-cli data could be read in \(Self.shown(dir)): \(refused)."
+                return L("No cached jamf-cli data could be read in \(Self.shown(dir)): \(refused).")
             }
             return L("No cached jamf-cli data found in \(Self.shown(dir)). Run 'collect' first.")
         case .noSheetWritten(let sheets):

@@ -102,6 +102,8 @@ final class CollectOfflineServerTests: XCTestCase {
 
     func testTheOfflineOverviewShapeIsRecognisedAndARealOneIsNot() throws {
         XCTAssertTrue(ReportEngine.isOfflineOverview(Data(Self.offlineOverview.utf8)))
+        XCTAssertTrue(ReportEngine.isOfflineOverview(
+            Data(#"{"results": \#(Self.offlineOverview)}"#.utf8)), "in an envelope")
         let online = Self.offlineOverview
             .replacingOccurrences(of: #""value":"offline""#, with: #""value":"ok""#)
             .replacingOccurrences(of: #"Managed Computers","value":"N/A""#,

@@ -302,6 +302,10 @@ enum BoundedFile {
         let otherRefusals = Mutex<[String: OtherRefusal]>([:])
         let partialReads = Mutex<[String: PartialRead]>([:])
         let skippedFolders = Mutex<Set<String>>([])
+        /// The kinds whose newest file is one page of a longer list. The loader then finds no
+        /// list and says so in its own words; `noteOtherRefusal` puts this cause in their place,
+        /// so the file is not taken for a damaged one.
+        let onePageKinds = Mutex<Set<String>>([])
     }
 
     private static let sharedReads = Reads()
@@ -376,6 +380,7 @@ enum BoundedFile {
     static let folderNotUsedReason = "its folder is a link, a plain file or cannot be listed"
     static let nullListReason = "null where a list is expected"
     static let undatedReason = "its date cannot be trusted"
+    static let onePageReason = "one page of a longer list, not the whole of it"
 
     /// Files a refusal of the newest snapshot of `kind` that the read itself does not carry: a
     /// kind folder the picker cannot use, or a file that is not a list of rows. `reason` is fixed
@@ -383,6 +388,10 @@ enum BoundedFile {
     @discardableResult
     static func noteOtherRefusal(kind: String, reason: String) -> Bool {
         let name = kind.replacingOccurrences(of: "_", with: "-")
+        // Any other cause (a link, a folder not used, a file dated ahead) is not about the rows.
+        let aboutTheRows = reason == notAListReason || reason == unexpectedShapeReason
+        let reason = aboutTheRows && reads.onePageKinds.withLock { $0.contains(name) }
+            ? onePageReason : reason
         return reads.otherRefusals.withLock {
             let isNew = $0[name] == nil
             $0[name] = OtherRefusal(kind: name, reason: reason)
@@ -428,6 +437,7 @@ enum BoundedFile {
         reads.otherRefusals.withLock { $0.removeAll() }
         reads.skippedFolders.withLock { $0.removeAll() }
         reads.partialReads.withLock { $0.removeAll() }
+        reads.onePageKinds.withLock { $0.removeAll() }
     }
 
     /// `readLogged` for the newest snapshot of the kind `names` that a loader picked (a tab, or
@@ -455,6 +465,12 @@ enum BoundedFile {
            failure != .tooLarge, failure != .unreadable(ENOENT), let kind {
             reads.otherRefusals.withLock {
                 $0[kind] = OtherRefusal(kind: kind, reason: failure.refusalReason)
+            }
+        }
+        if let kind {
+            let onePage = (try? result.get())?.isOnePageOfALongerList ?? false
+            reads.onePageKinds.withLock {
+                if onePage { $0.insert(kind) } else { $0.remove(kind) }
             }
         }
         return result

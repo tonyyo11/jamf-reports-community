@@ -178,7 +178,7 @@ final class GroupInventoryUnreadableTests: XCTestCase {
 
     func testADamagedSearchesFileIsAFailureToo() throws {
         let made = try fixture()
-        try Data("[]".utf8).write(to: made.searches)
+        try Data(#"{"totalCount": 0, "results": "none"}"#.utf8).write(to: made.searches)
         let snapshot = GroupInventoryService.load(profile: profile)
         XCTAssertEqual(snapshot.loadError, .damaged(made.searches.lastPathComponent))
         XCTAssertEqual(snapshot.advancedSearchCount, 0)

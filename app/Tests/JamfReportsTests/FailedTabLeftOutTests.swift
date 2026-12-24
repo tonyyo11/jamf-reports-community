@@ -63,6 +63,23 @@ final class FailedTabLeftOutTests: XCTestCase {
         }
     }
 
+    /// A writer can throw its "not read" error before it adds a tab: the Cover then names the
+    /// sheet, since no tab says it. One that did write its note is not named.
+    func testTheCoverNamesASheetWhoseNoteTabWasNeverWritten() {
+        func note(tabWritten: Bool) -> [String] {
+            let workbook = Workbook()
+            let cover = workbook.addSheet("Cover")
+            if tabWritten { _ = workbook.addSheet("Compliance Devices") }
+            workbook.noteLeftOut([SheetRegistry.failure(
+                sheet: "Compliance Devices",
+                error: SnapshotHoldsNullError(names: ["compliance-devices"]))])
+            return cover.cells.map { "\($0.value)" }.filter { $0.contains("Not in this workbook") }
+        }
+        XCTAssertEqual(note(tabWritten: false).count, 1)
+        XCTAssertTrue(note(tabWritten: false).first?.contains("Compliance Devices") == true)
+        XCTAssertEqual(note(tabWritten: true), [])
+    }
+
     func testASheetThatFailedBeforeItWroteAnythingStillHasNoTab() throws {
         let result = try run([
             (.fleetOverview, { _ in throw Boom() }), (.securityPosture, Self.rows),
@@ -117,6 +134,7 @@ final class FailedTabLeftOutTests: XCTestCase {
         let workbook = Workbook()
         let cover = workbook.addSheet("Cover")
         cover.write("last", row: 4, col: 0, format: .cell)
+        _ = workbook.addSheet("Audit Summary")
         var file = SheetFailure(sheet: "Computers snapshot", error: "x")
         file.plain = "x"
         var kept = SheetFailure(sheet: "Audit Summary", error: "x")
@@ -175,6 +193,60 @@ final class FailedTabRunTests: AuditRunTestCase {
             let run = try await generate(failing: ["Patch Failures"], in: fixture)
             XCTAssertEqual(run.tabs, ["Audit Summary"])
             XCTAssertEqual(run.failed, ["Patch Failures"])
+        }
+    }
+
+    /// "Computers snapshot" is what the run calls a computers file it could not read. A custom EA
+    /// can have that name, and its tab, written from another file, stays.
+    func testACustomEATabNamedLikeADamagedFileIsKept() async throws {
+        let config = Self.proConfig
+            + "custom_eas:\n  - {name: Computers snapshot, column: Site, type: text}\n"
+        try await withWorkspace(config: config) { fixture in
+            try fixture.save(
+                "ea-results", #"[{"ea_name": "Site", "value": "HQ", "device": "Mac-1"}]"#)
+            try fixture.save("computers", "{}")
+            let run = try await generate(failing: [], in: fixture)
+            XCTAssertTrue(run.failed.contains("Computers snapshot"), "\(run.failed)")
+            XCTAssertTrue(run.tabs.contains("Computers snapshot"), "\(run.tabs)")
+        }
+    }
+
+    /// A writer that meets a `null` file before it adds its tab leaves none, so the Cover names
+    /// it; the audit's writes its tab with the note first, so that one is there and not named.
+    func testTheCoverNamesASheetThatMetANullFileBeforeItsTab() async throws {
+        let only = "\"Cover\", \"Audit Summary\", \"Device Security State\""
+        try await withWorkspace(config: Self.config(only: only)) { fixture in
+            try fixture.save("audit", "null")
+            try fixture.save("computers", "null")
+            let run = try await generate(failing: [], in: fixture)
+            XCTAssertEqual(Set(run.tabs), ["Cover", "Audit Summary"])
+            let notes = try Self.strings(of: run.url, tab: "Cover")
+                .filter { $0.hasPrefix("Not in this workbook") }
+            XCTAssertEqual(notes.count, 1)
+            XCTAssertTrue(notes[0].contains(": Device Security State ("), notes[0])
+        }
+    }
+
+    /// With the Cover left out by the settings the workbook has no word of a sheet that failed: the
+    /// exit code and the log do. A known limit, kept here as it is.
+    @MainActor
+    func testWithNoCoverOnlyTheRunSaysThatASheetFailed() async throws {
+        let config = Self.config(only: "\"Audit Summary\", \"Inventory Summary\"")
+        try await withWorkspace(config: config) { fixture in
+            try fixture.save("audit", #"[{"name": "No FileVault", "severity": "WARNING"}]"#)
+            try fixture.save("inventory-summary", "not json")
+            let lines = Lines()
+            let exit = try await CLIBridge().generate(profile: Self.profile, onLine: lines.add)
+            XCTAssertEqual(exit, CLIBridge.exitCodePartialFailure, "\(lines.all)")
+            XCTAssertTrue(
+                lines.all.contains { $0.contains("failed sheet: Inventory Summary") },
+                "\(lines.all)")
+            let name = try XCTUnwrap(fixture.workbooks.first)
+            let url = fixture.workspace.appendingPathComponent("Generated Reports/\(name)")
+            XCTAssertEqual(try SheetsSettingsTests.tabs(of: url), ["Audit Summary"])
+            XCTAssertFalse(try Self.strings(of: url, tab: "Audit Summary").contains {
+                $0.contains("Inventory Summary")
+            })
         }
     }
 
@@ -336,6 +408,22 @@ final class FailedTabRunTests: AuditRunTestCase {
         }
     }
 
+    /// The sheet keeps one bridge: a run with no workbook step has no workbook failure to show.
+    @MainActor
+    func testAnHTMLOnlyRunDoesNotShowTheWorkbookFailureOfTheRunBefore() async throws {
+        let config = Self.config(only: "\"Inventory Summary\"")
+        try await withWorkspace(config: config) { fixture in
+            try fixture.save("inventory-summary", "not json")
+            let bridge = CLIBridge()
+            let first = await bridge.generateAll(
+                types: [.xlsx], outputDir: nil, profile: Self.profile, onLine: Lines().add)
+            XCTAssertEqual(first.workbookFailure, Self.sentence)
+            let second = await bridge.generateAll(
+                types: [.html], outputDir: nil, profile: Self.profile, onLine: Lines().add)
+            XCTAssertNil(second.workbookFailure)
+        }
+    }
+
     /// The Overview's Generate Report and the Trends archive say the sentence for this failure,
     /// the collect's own reason when that stopped the run, and the exit code for any other.
     @MainActor
@@ -348,7 +436,9 @@ final class FailedTabRunTests: AuditRunTestCase {
             try fixture.save("inventory-summary", "not json")
             _ = try await bridge.generate(profile: Self.profile, onLine: Lines().add)
             XCTAssertEqual(
-                bridge.workbookFailedMessage(collectExit: nil, else: "exit 1"), Self.sentence)
+                bridge.workbookFailedMessage(collectExit: nil, else: "exit 1"),
+                "No sheet of this report could be written: Inventory Summary.",
+                "no word of a run log: a run started from a screen keeps none")
             XCTAssertEqual(
                 bridge.workbookFailedMessage(collectExit: 3, else: "exit 1"),
                 CLIBridge.collectStoppedMessage(3, else: "exit 1"))
@@ -696,7 +786,7 @@ final class FailedTabRunTests: AuditRunTestCase {
             try FileManager.default.createDirectory(
                 at: fixture.data.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? FileManager.default.removeItem(at: fixture.data)
-            try FileManager.default.copyItem(at: saved, to: fixture.data)
+            try TestFixtures.copyDir(saved, to: fixture.data)
             let lines = Lines()
             let exit = try await CLIBridge().generate(profile: Self.profile, onLine: lines.add)
             XCTAssertTrue([0, CLIBridge.exitCodePartialFailure].contains(exit), "\(lines.all)")

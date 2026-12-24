@@ -183,7 +183,7 @@ extension FileManager {
         }
         guard let data = BoundedFile.readNewestSnapshotLogged(url, kind: kinds, inside: dataDir),
               let object = try? JSONSerialization.jsonObject(
-                with: data, options: .fragmentsAllowed)
+                with: data.unwrappingResults, options: .fragmentsAllowed)
         else { return true }
         return !(object is [[String: Any]])
     }

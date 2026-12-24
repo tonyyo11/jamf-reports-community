@@ -939,7 +939,8 @@ struct HtmlReport: Sendable {
     func loadJSONList(kinds: [String]) -> [[String: Any]] {
         for kind in kinds {
             guard let data = loadJSONData(kind: kind) else { continue }
-            let object = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+            let object = try? JSONSerialization.jsonObject(
+                with: data.unwrappingResults, options: .fragmentsAllowed)
             if let result = object as? [[String: Any]] {
                 AttentionLog.noteReadable([kind])
                 if !result.isEmpty { return result }

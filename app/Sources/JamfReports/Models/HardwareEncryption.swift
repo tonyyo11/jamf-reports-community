@@ -95,7 +95,8 @@ enum HardwareEncryption {
         }
         guard let data = BoundedFile.readNewestSnapshotLogged(
                   url, kind: CoreDashboard.computersKinds, inside: dataDir),
-              let items = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
+              let items = (try? JSONSerialization.jsonObject(with: data.unwrappingResults))
+                  as? [[String: Any]]
         else {
             AppLogger.report.warning("""
                 Hardware encryption: could not read \(url.lastPathComponent, privacy: .private) \

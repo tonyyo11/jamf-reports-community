@@ -645,7 +645,8 @@ final class UnreadSnapshotItemTests: XCTestCase {
         await runReading(["computers"])
         XCTAssertEqual(storedKinds(), ["groups"])
         XCTAssertEqual(
-            message(), "Not read, so left out of reports: groups. See the run log for why.")
+            message(), "Not read, so left out of reports: groups. Collect again, or check the "
+                + "files in the data folder.")
         await runReading(["groups"])
         XCTAssertNil(message(), "\(message() ?? "")")
     }

@@ -56,7 +56,7 @@ struct EnrollmentTokenSnapshot: Sendable, Equatable {
         if object is NSNull { return [] }
         if let rows = object as? [[String: Any]] { return rows }
         if let envelope = object as? [String: Any] {
-            return envelope["results"] as? [[String: Any]]
+            return ReportEngine.wholeResults(envelope) as? [[String: Any]]
         }
         return nil
     }

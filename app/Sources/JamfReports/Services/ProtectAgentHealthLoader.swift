@@ -129,7 +129,8 @@ enum ProtectAgentHealthLoader {
     /// The `installerVersion` of each saved row; nil for anything but an array of objects, and
     /// for rows of which none holds one.
     static func installerVersions(_ data: Data) -> [String]? {
-        guard let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
+        guard let rows = (try? JSONSerialization.jsonObject(with: data.unwrappingResults))
+            as? [[String: Any]] else {
             return nil
         }
         let versions = rows.compactMap { $0["installerVersion"] as? String }

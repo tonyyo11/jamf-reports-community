@@ -197,7 +197,7 @@ struct WorkspaceMergeJournal: Equatable, Sendable {
     /// A plan the reader would refuse: an interrupted merge could then never be resumed.
     struct PlanTooLarge: LocalizedError {
         var errorDescription: String? {
-            "the list of files to merge is larger than the app reads; nothing was changed"
+            L("the list of files to merge is larger than the app reads; nothing was changed")
         }
     }
 

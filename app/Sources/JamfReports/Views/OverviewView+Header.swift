@@ -226,7 +226,8 @@ extension OverviewView {
                 // only its toast says what is missing.
                 workspace.toast = Toast.reportWritten(
                     exit: exit, success: message,
-                    withoutSomeSheets: L("Report generated without some sheets"))
+                    withoutSomeSheets: bridge.workbookPartialMessage(
+                        sheets: L("Report generated without some sheets")))
                 workspace.reloadFromDisk()
                 generatedHashes.removeAll()
                 await loadTrendsOffMain()

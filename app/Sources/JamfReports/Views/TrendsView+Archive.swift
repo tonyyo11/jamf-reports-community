@@ -151,7 +151,8 @@ extension TrendsView {
             if CLIBridge.reportWasWritten(exit: exit) {
                 workspaceStore.toast = Toast.reportWritten(
                     exit: exit, success: L("Archive generated successfully"),
-                    withoutSomeSheets: L("Archive generated without some sheets"))
+                    withoutSomeSheets: bridge.workbookPartialMessage(
+                        sheets: L("Archive generated without some sheets")))
                 // Archive just wrote new files on the same profile — force a
                 // re-scan, off-main like every other load (a sync reload here
                 // was the last surviving main-thread scan).

@@ -36,7 +36,7 @@ enum ServerHealthReduction {
         // An envelope with no `notAfter` of its own may hold the row in `results`.
         let dict = object as? [String: Any]
         let row = dict.flatMap { $0["notAfter"] != nil ? $0 : nil }
-            ?? (ReportEngine.listRows(of: object)?.first as? [String: Any]) ?? dict
+            ?? (ReportEngine.pageRows(of: object)?.first as? [String: Any]) ?? dict
         guard let row else { return nil }
         var kept: [String: Any] = [:]
         if let number = row["notAfter"] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
@@ -254,9 +254,26 @@ extension ReportEngine {
     /// The rows of a saved list: a bare list, jamf-cli's `null` for an empty one, or the
     /// `results` of an envelope. Nil for anything else.
     static func listRows(of object: Any) -> [Any]? {
+        if let envelope = object as? [String: Any], wholeResults(envelope) == nil { return nil }
+        return pageRows(of: object)
+    }
+
+    /// The rows a file or answer holds, whatever the envelope's count says: for a reader that
+    /// strips names from each row, or that asked for the first row alone. Never for a count.
+    static func pageRows(of object: Any) -> [Any]? {
         if object is NSNull { return [] }
-        if let rows = object as? [Any] { return rows }
-        return (object as? [String: Any])?["results"] as? [Any]
+        return object as? [Any] ?? (object as? [String: Any])?["results"] as? [Any]
+    }
+
+    /// The `results` of an envelope, the one spelling a saved list uses. Nil when that is no list,
+    /// and when the envelope's own `totalCount` is higher or is no count at all: one page of a
+    /// longer list is not read, never taken for the whole.
+    static func wholeResults(_ envelope: [String: Any]) -> [Any]? {
+        guard let rows = envelope["results"] as? [Any] else { return nil }
+        if let total = envelope["totalCount"], !(total is NSNull) {
+            guard let count = wholeCount(total), count <= rows.count else { return nil }
+        }
+        return rows
     }
 
     /// The rows of a saved list when every entry is a record, for a reduction that counts or
@@ -274,16 +291,45 @@ extension Data {
     /// A saved list that holds only `null`, as `[]`; any other bytes unchanged. A command can
     /// print `null` for an empty list (Jamf School's devices list does; Jamf Pro's computer list
     /// prints `[]`), so a typed list decode takes its input through this at each jamf-cli list
-    /// file. A byte check, not a parse: a truncated file, an object, text and a
-    /// string that merely starts with `null` stay as they are and fail the decode as before.
-    var nullAsEmptyList: Data { isJSONNull ? Data("[]".utf8) : self }
+    /// file. A list in its envelope is read too (`unwrappingResults`). A truncated file, any other
+    /// object, text and a string that merely starts with `null` stay as they are and fail the
+    /// decode as before.
+    var nullAsEmptyList: Data { isJSONNull ? Data("[]".utf8) : unwrappingResults }
+
+    /// The list of a `{"results": [...]}` file, a form a list can be saved in, as the bytes of a
+    /// bare list; any other bytes unchanged. For a reader that treats `null` its own way; the
+    /// others go through `nullAsEmptyList`. One page of a longer list stays as it is, so its
+    /// reader says the file was not read, and so does a list with a number JSON cannot hold: a
+    /// typed reader refuses the bare list too, and the `null` a write gives it can read as "none",
+    /// a failure scan with no failures. Only a file that starts as an object is parsed.
+    var unwrappingResults: Data {
+        guard let rows = envelope.flatMap(ReportEngine.wholeResults),
+              JSONSerialization.isValidJSONObject(rows),
+              let list = try? JSONSerialization.checkedData(withJSONObject: rows)
+        else { return self }
+        return list
+    }
+
+    /// The bytes are an envelope whose own count is higher than the rows it holds.
+    var isOnePageOfALongerList: Bool {
+        guard let envelope else { return false }
+        return envelope["results"] is [Any] && ReportEngine.wholeResults(envelope) == nil
+    }
+
+    private var envelope: [String: Any]? {
+        guard first(where: { !Self.jsonSpace.contains($0) }) == UInt8(ascii: "{")
+        else { return nil }
+        return try? JSONSerialization.jsonObject(with: self) as? [String: Any]
+    }
+
+    private static let jsonSpace: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]
 
     /// The bytes are `null` alone, in JSON whitespace. The detector behind `nullAsEmptyList`, for
     /// a caller that tells a damaged file from an empty list instead of reading it as one.
     var isJSONNull: Bool {
-        let space: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]
-        let body = drop { space.contains($0) }
-        return body.starts(with: "null".utf8) && body.dropFirst(4).allSatisfy { space.contains($0) }
+        let body = drop { Self.jsonSpace.contains($0) }
+        return body.starts(with: "null".utf8)
+            && body.dropFirst(4).allSatisfy { Self.jsonSpace.contains($0) }
     }
 }
 
@@ -346,11 +392,15 @@ extension ServerHealthReduction {
         }
         // jamf-cli prints an empty history as `null`: read, with no change.
         let answered = merged["historyError"] == nil || merged["historyError"] is NSNull
-        let rows = answered ? merged["history"].flatMap(ReportEngine.listRows(of:)) : nil
+        // One row was asked for, so an envelope counts more changes than it holds.
+        let rows = answered ? merged["history"].flatMap(ReportEngine.pageRows(of:)) : nil
         let date = ((rows?.first as? [String: Any])?["date"] as? String)
             .flatMap(ISO8601Time.strictText)
         // A newest row with no readable date says nothing about when: not read.
-        kept["historyRead"] = rows != nil && (rows?.isEmpty == true || date != nil)
+        // Empty by the whole-list rule: a page with no row of a longer history is not "no change".
+        let unchanged = answered
+            && merged["history"].flatMap(ReportEngine.listRows(of:))?.isEmpty == true
+        kept["historyRead"] = unchanged || date != nil
         if let date { kept["lastChanged"] = date }
         return try? JSONSerialization.checkedData(withJSONObject: kept, options: [.sortedKeys])
     }

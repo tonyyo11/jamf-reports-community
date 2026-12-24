@@ -831,7 +831,7 @@ final class JamfCLIDecoderTests: XCTestCase {
         XCTAssertEqual(rows.map(\.logLevel), ["ERROR", "DEBUG", "INFO"])
     }
 
-    // MARK: - AdvancedMobileSearchEnvelope / AdvancedMobileSearchRow
+    // MARK: - AdvancedMobileSearchRow
 
     func testAdvancedMobileSearchEnvelopeDecoding() throws {
         let json = """
@@ -858,39 +858,37 @@ final class JamfCLIDecoderTests: XCTestCase {
           ]
         }
         """
-        let envelope = try JSONDecoder().decode(
-            AdvancedMobileSearchEnvelope.self, from: Data(json.utf8))
-        XCTAssertEqual(envelope.totalCount, 2)
-        XCTAssertEqual(envelope.results.count, 2)
-        XCTAssertEqual(envelope.results[0].id, "211")
-        XCTAssertEqual(envelope.results[0].name, "iPads – No Passcode")
-        XCTAssertEqual(envelope.results[0].criteria?.count, 1)
-        XCTAssertEqual(envelope.results[0].criteria?[0].name, "Model")
-        XCTAssertEqual(envelope.results[0].criteria?[0].value, "iPad")
-        XCTAssertEqual(envelope.results[0].displayFields?.count, 2)
-        XCTAssertEqual(envelope.results[0].siteId, "-1")
-        XCTAssertEqual(envelope.results[1].id, "212")
-        XCTAssertEqual(envelope.results[1].criteria?.count, 0)
+        let searches = try JSONDecoder().decode(
+            [AdvancedMobileSearchRow].self, from: Data(json.utf8).unwrappingResults)
+        XCTAssertEqual(searches.count, 2)
+        XCTAssertEqual(searches[0].id, "211")
+        XCTAssertEqual(searches[0].name, "iPads – No Passcode")
+        XCTAssertEqual(searches[0].criteria?.count, 1)
+        XCTAssertEqual(searches[0].criteria?[0].name, "Model")
+        XCTAssertEqual(searches[0].criteria?[0].value, "iPad")
+        XCTAssertEqual(searches[0].displayFields?.count, 2)
+        XCTAssertEqual(searches[0].siteId, "-1")
+        XCTAssertEqual(searches[1].id, "212")
+        XCTAssertEqual(searches[1].criteria?.count, 0)
     }
 
     func testAdvancedMobileSearchEnvelopeEmptyResults() throws {
         let json = #"{"totalCount": 0, "results": []}"#
-        let envelope = try JSONDecoder().decode(
-            AdvancedMobileSearchEnvelope.self, from: Data(json.utf8))
-        XCTAssertEqual(envelope.totalCount, 0)
-        XCTAssertTrue(envelope.results.isEmpty)
+        let searches = try JSONDecoder().decode(
+            [AdvancedMobileSearchRow].self, from: Data(json.utf8).unwrappingResults)
+        XCTAssertTrue(searches.isEmpty)
     }
 
     func testAdvancedMobileSearchRowMissingOptionalFields() throws {
         // Minimal row — only name present. Should decode without throwing.
         let json = #"{"totalCount": 1, "results": [{"name": "Minimal Search"}]}"#
-        let envelope = try JSONDecoder().decode(
-            AdvancedMobileSearchEnvelope.self, from: Data(json.utf8))
-        XCTAssertEqual(envelope.results[0].name, "Minimal Search")
-        XCTAssertNil(envelope.results[0].id)
-        XCTAssertNil(envelope.results[0].criteria)
-        XCTAssertNil(envelope.results[0].displayFields)
-        XCTAssertNil(envelope.results[0].siteId)
+        let searches = try JSONDecoder().decode(
+            [AdvancedMobileSearchRow].self, from: Data(json.utf8).unwrappingResults)
+        XCTAssertEqual(searches[0].name, "Minimal Search")
+        XCTAssertNil(searches[0].id)
+        XCTAssertNil(searches[0].criteria)
+        XCTAssertNil(searches[0].displayFields)
+        XCTAssertNil(searches[0].siteId)
     }
 
     // MARK: - ClassicGroupRow

@@ -254,9 +254,10 @@ struct ChangeLogStore: Sendable {
         }
     }
 
-    /// The one write path for month files. Each touched month is read once, edited in memory
-    /// and written once; a month whose lines did not change is not written, and one left with
-    /// no line is removed. Returns the months written or removed.
+    /// The one write path for month files. A month whose lines did not change is not written, and
+    /// one left with no line is removed. Every month is judged before any is written, so an apply
+    /// that throws for one that cannot be read or would grow past the limit changes none.
+    /// Returns the months written or removed.
     @discardableResult
     func apply(_ edits: ChangeLogEdits) throws -> [String] {
         let added = try Self.addedByMonth(edits)
@@ -275,26 +276,31 @@ struct ChangeLogStore: Sendable {
         }
         guard !touched.isEmpty else { return [] }
         try prepare()
-        var written: [String] = []
-        for month in touched.sorted() {
-            let url = monthURL(month)
+        /// The month's new bytes: nil when nothing changed, empty when no line is left.
+        func edited(_ month: String) throws -> Data? {
             let old: [ChangeLogLine]
-            switch readMonth(url) {
+            switch readMonth(monthURL(month)) {
             case .success(let read): old = read.lines
             case .failure(let failure):
                 throw ChangeLogStoreError.unreadable(month: month, failure)
             }
             let new = Self.edited(old, edits, adding: added[month] ?? [])
-            guard new != old else { continue }
-            if new.isEmpty {
-                try FileManager.default.removeItem(at: url)
+            guard new != old else { return nil }
+            let body = new.map { $0.jsonLine() + Data([UInt8(ascii: "\n")]) }
+                .reduce(into: Data()) { $0.append($1) }
+            guard body.count <= monthLimit else { throw ChangeLogStoreError.tooLarge(month: month) }
+            return body
+        }
+        var changed = touched.sorted()
+        // Read again below, not held: a new key can touch every month of a large fleet.
+        if changed.count > 1 { changed = try changed.filter { try edited($0) != nil } }
+        var written: [String] = []
+        for month in changed {
+            guard let body = try edited(month) else { continue }
+            if body.isEmpty {
+                try FileManager.default.removeItem(at: monthURL(month))
             } else {
-                let body = new.map { $0.jsonLine() + Data([UInt8(ascii: "\n")]) }
-                    .reduce(into: Data()) { $0.append($1) }
-                guard body.count <= monthLimit else {
-                    throw ChangeLogStoreError.tooLarge(month: month)
-                }
-                try AtomicInstall.write(body, to: url, mode: 0o600, sweeping: nil)
+                try AtomicInstall.write(body, to: monthURL(month), mode: 0o600, sweeping: nil)
             }
             written.append(month)
         }

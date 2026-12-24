@@ -662,8 +662,9 @@ final class TickFailureLog {
 
 /// The unified log holds a failed write's description as private, which reads as hidden unless
 /// private logging is on, and the bundled agent's stderr goes nowhere: every failed tick-state.json
-/// write also logs the error's domain and code unredacted, and keeps the line for the app's own
-/// log viewer.
+/// write also logs the error's domain and code unredacted. The buffer is this process's own, as
+/// for every line `AppLogger.event` keeps: the background item's never reaches the app's log
+/// viewer, which is another process, so for that one the unified log is the record.
 private func logStateWriteFailure(_ error: Error) {
     let ns = error as NSError
     let line = "tick-state.json could not be written (\(ns.domain) \(ns.code))"

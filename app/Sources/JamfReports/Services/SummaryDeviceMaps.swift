@@ -147,7 +147,8 @@ enum SummaryDeviceMaps {
         var os: [String: Int] = [:]
         var versions: [String: Int] = [:]
         var seen = LastSeenBuckets()
-        if let all = computersData.flatMap({ try? JSONSerialization.jsonObject(with: $0) })
+        if let all = computersData.flatMap({
+            try? JSONSerialization.jsonObject(with: $0.unwrappingResults) })
             as? [[String: Any]], case let items = scope.keptComputers(all, keys: keys),
             !items.isEmpty {
             let result = computers(
@@ -193,7 +194,8 @@ enum SummaryDeviceMaps {
     private static func mobileRows(
         _ data: Data
     ) -> [(item: MobileDeviceInventoryItem, list: MobileDeviceListRow?)] {
-        guard let objects = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else {
+        guard let objects = (try? JSONSerialization.jsonObject(with: data.unwrappingResults))
+            as? [Any] else {
             return []
         }
         return objects.compactMap { object in

@@ -1256,9 +1256,10 @@ final class OnboardingFlow {
         if exit == 0 {
             await finishSetup(in: workspaceStore)
         } else if CLIBridge.reportWasWritten(exit: exit) {
-            // Written without some sheets: setup does not finish on a first report that is
-            // not whole, and Skip & finish stays open for the person who accepts that.
-            lastError = CLIBridge.reportPartialNote
+            // Written without some sheets, or with an HTML that lacks a source: setup does not
+            // finish on a first report that is not whole, and Skip & finish stays open for the
+            // person who accepts that. The log on this step names what is missing.
+            lastError = L("The report was written without some of its data. The log above says what is missing.")
         } else {
             lastError = L("Generate exited \(exit) — check the log above.")
         }

@@ -172,7 +172,10 @@ extension SummaryScopeRun {
     private static func newest(_ kinds: [String], in dataDir: URL) -> Any? {
         kinds.lazy
             .compactMap { try? ReportEngine.loadLatestSnapshotData(kind: $0, dataDir: dataDir) }
-            .compactMap { try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed) }
+            .compactMap {
+                try? JSONSerialization.jsonObject(
+                    with: $0.unwrappingResults, options: .fragmentsAllowed)
+            }
             .map { $0 is NSNull ? [Any]() : $0 }.first
     }
 }
@@ -197,7 +200,7 @@ extension ReportEngine {
             return kinds.contains(where: emptyIsNeverNullKinds.contains) ? nil : []
         }
         return (object as? [[String: Any]])
-            ?? (object as? [String: Any]).flatMap { $0["results"] as? [[String: Any]] }
+            ?? (object as? [String: Any]).flatMap { wholeResults($0) as? [[String: Any]] }
     }
 
     /// The `security` counts the shares and the score are taken over. `shares` is the recounted

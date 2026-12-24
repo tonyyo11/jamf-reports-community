@@ -17,7 +17,7 @@ final class NullListDecodeScanTests: XCTestCase {
         "Engine/ChangeFilterResolver.swift": (1, "patch-device-failures is written by the app, with `[]` for a clean scan, so `null` is a damaged file, not a scan with no failures"),
         "Engine/BackupDiffModel.swift": (1, "own rule: a non-array shows the raw output, not \"no changes\""),
         "Engine/DeviceScanDecoders.swift": (1, "a field inside an object, not a top-level list"),
-        "Engine/CoreDashboard.swift": (2, "isUpdateScan's decode of the update-failures envelope, from a tree `JSONSerialization.isValidJSONObject` accepted, which a `null` file is not (1); loadLatestTyped's second try, on a list it just wrote from the rows of an envelope, which prints `[]` for none, after the first try went through `listBytes` (1)"),
+        "Engine/CoreDashboard.swift": (1, "isUpdateScan's decode of the update-failures envelope, from a tree `JSONSerialization.isValidJSONObject` accepted, which a `null` file is not"),
         "Engine/DeviceScanPasses.swift": (1, "the scan's earlier rows, written by the app from an encoder, which prints `[]`"),
         "Engine/JamfCLIDecoder.swift": (4, "a field of an object (1); the two salvage slices the app trimmed and closed itself (2); LenientElement.rows(in:)'s own decode, where `rows(at:)` applies the helper for jamf-cli lists and the `rows(in:)` callers read app-written or already normalized data (1)"),
         "Engine/ReportEngine+LatestCopy.swift": (1, "Latest's list of copies, a dictionary the app "
@@ -33,7 +33,7 @@ final class NullListDecodeScanTests: XCTestCase {
         "Services/ConnectionStore.swift": (1, "an app-written file"),
         "Services/DuplicateSerialService.swift": (1, "duplicate-serials is captured printing `[]` for no duplicates, and \"no duplicates\" is a verdict the screen states, so a `null` file is unreadable"),
         "Services/DDMDeviceStatusService.swift": (1, "ddm-device-status is written by the app's device scan from an encoder, which prints `[]`"),
-        "Services/GroupInventoryService.swift": (1, "the Analyze Groups list has no captured empty form: `[]` is an analysis that found no unused group, and a `null` file is not read, never \"nothing unused\""),
+        "Services/GroupInventoryService.swift": (2, "the mobile searches print an envelope, so `null` is a damaged file (1); the Analyze Groups list has no captured empty form: `[]` is an analysis that found no unused group, and a `null` file is not read, never \"nothing unused\""),
         "Services/LegacyResidueLog.swift": (1, "an app-written dictionary, not a list"),
         "Services/MDMCommandHealthService.swift": (1, "mdm-command-health is written by the app's device scan from an encoder, which prints `[]`"),
         "Services/PatchReleaseDateService+Versions.swift": (1, "the patch-version-dates sidecar, written by the app from an encoder, where a `null` file must stay unreadable"),
@@ -57,7 +57,9 @@ final class NullListDecodeScanTests: XCTestCase {
     /// arguments never name `nullAsEmptyList` or `nullIsEmpty: true`. A comment line is not a
     /// decode. `listBytes` is the registry's own routing: no rows for `null`, except for a kind
     /// of `emptyIsNeverNullKinds`.
-    static func unroutedDecodes(in text: String) throws -> Int {
+    static func unroutedDecodes(
+        in text: String, routes: [String] = ["nullAsEmptyList", "listBytes", "nullIsEmpty: true"]
+    ) throws -> Int {
         let start = try NSRegularExpression(
             pattern: #"\.decode\(\s*(\[|[a-z]\w*\s*,\s*from:)|LenientElement<\w+>\.rows\("#)
         let ns = text as NSString
@@ -78,23 +80,64 @@ final class NullListDecodeScanTests: XCTestCase {
             }
             let call = ns.substring(with: NSRange(
                 location: match.range.location, length: end - match.range.location))
-            if !call.contains("nullAsEmptyList"), !call.contains("listBytes"),
-               !call.contains("nullIsEmpty: true") {
-                unrouted += 1
-            }
+            if !routes.contains(where: call.contains) { unrouted += 1 }
         }
         return unrouted
     }
 
-    func testEveryTypedListDecodeTakesNullAsEmptyOrIsListed() throws {
+    private func countsByFile(_ count: (String) throws -> Int) throws -> [String: Int] {
         let walker = try XCTUnwrap(FileManager.default.enumerator(atPath: sources.path))
         var found: [String: Int] = [:]
         for case let relative as String in walker where relative.hasSuffix(".swift") {
-            let text = try String(
-                contentsOf: sources.appendingPathComponent(relative), encoding: .utf8)
-            let count = try Self.unroutedDecodes(in: text)
+            let count = try count(String(
+                contentsOf: sources.appendingPathComponent(relative), encoding: .utf8))
             if count > 0 { found[relative] = count }
         }
+        return found
+    }
+
+    /// The decodes that take the bare list alone: a file the app writes, or no list of
+    /// jamf-cli's. The reasons are those of `strict`.
+    private static let bareOnly: [String: Int] = [
+        "Engine/BackupDiffModel.swift": 1,
+        "Engine/ChangeFilterResolver.swift": 1,
+        "Engine/CoreDashboard.swift": 1,
+        "Engine/DeviceScanDecoders.swift": 1,
+        "Engine/DeviceScanPasses.swift": 1,
+        "Engine/JamfCLIDecoder.swift": 3,
+        "Engine/PatchFailureDrift.swift": 1,
+        "Engine/ReportEngine+LatestCopy.swift": 1,
+        "Models/ChangeLog.swift": 1,
+        "Models/DemoData+Security.swift": 1,
+        "Models/SecurityCloudSummaryFigures.swift": 1,
+        "Services/CLIBridge.swift": 1,
+        "Services/CommandCatalog.swift": 1,
+        "Services/ConnectionStore.swift": 1,
+        "Services/DDMDeviceStatusService.swift": 1,
+        "Services/LegacyResidueLog.swift": 1,
+        "Services/MDMCommandHealthService.swift": 1,
+        "Services/PatchReleaseDateService.swift": 1,
+        "Services/PatchStatusService.swift": 1,
+        "Services/ProfileService.swift": 1,
+        "Services/ScheduleStore.swift": 1,
+        "Services/TrendStore+StaleRecount.swift": 1,
+    ]
+
+    /// Every other list decode also takes a list in its envelope. `LenientElement.rows` unwraps
+    /// one itself.
+    func testEveryTypedListDecodeTakesAnEnvelopeOrIsListed() throws {
+        let found = try countsByFile {
+            try Self.unroutedDecodes(in: $0, routes: [
+                "unwrappingResults", "nullAsEmptyList", "listBytes", "LenientElement<",
+            ])
+        }
+        XCTAssertEqual(
+            found, Self.bareOnly,
+            "a typed list decode that fails on an envelope: pass `data.unwrappingResults`")
+    }
+
+    func testEveryTypedListDecodeTakesNullAsEmptyOrIsListed() throws {
+        let found = try countsByFile { try Self.unroutedDecodes(in: $0) }
         let listed = Self.strict.mapValues(\.calls)
         let extra = found.filter { listed[$0.key] != $0.value }.keys.sorted()
         XCTAssertEqual(extra, [],

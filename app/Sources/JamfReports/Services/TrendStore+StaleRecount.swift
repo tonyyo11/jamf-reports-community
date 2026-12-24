@@ -304,7 +304,8 @@ extension TrendStore {
         guard case .success(let data) = read else { return refusedForGood(read) }
         // A `null` file is passed over for an earlier snapshot, as one that does not decode is,
         // instead of pinning the day to zero stale; `[]` stays a measured zero.
-        guard let rows = try? JSONDecoder().decode([DeviceComplianceRow].self, from: data)
+        guard let rows = try? JSONDecoder().decode(
+            [DeviceComplianceRow].self, from: data.unwrappingResults)
         else { return .some(nil) }
         var index: ComputerDateIndex?
         if let computers {
