@@ -358,8 +358,7 @@ struct LocalizationCatalogTests {
             guard url.pathExtension == "swift", url.lastPathComponent != "Localization.swift",
                   !url.lastPathComponent.hasPrefix("DemoData") else { continue }
             let source = try String(contentsOf: url, encoding: .utf8)
-            for match in source.matches(of: /\b(?:L|LK|Text)\("((?:[^"\\\n]|\\.)*)"\)/) {
-                let literal = String(match.output.1)
+            for literal in Self.localizedLiterals(in: source) {
                 let key = Self.unescaped(literal)
                 if literal.contains("\\(") {
                     let flattened = key.replacing(/\\\((?:[^()"]|"[^"]*"|\([^()]*\))*\)/, with: "\u{1}")
@@ -373,6 +372,21 @@ struct LocalizationCatalogTests {
             }
         }
         #expect(missing.isEmpty, "run scripts/sync-strings.zsh; \(missing.count): \(missing.prefix(40))")
+    }
+
+    /// The literals `L`, `LK` and `Text` are given, as the source spells them. A triple-quoted one
+    /// comes back joined as the compiler joins it, without its indentation and line continuations.
+    private static func localizedLiterals(in source: String) -> [String] {
+        let oneLine = /\b(?:L|LK|Text)\(\s*"((?:[^"\\\n]|\\.)*)"\s*\)/
+        let tripleQuoted = #/\b(?:L|LK|Text)\(\s*"""\n((?:(?!""")[\s\S])*?)\n([ \t]*)"""\s*\)/#
+        return source.matches(of: oneLine).map { String($0.output.1) }
+            + source.matches(of: tripleQuoted).map { match in
+                String(match.output.1)
+                    .split(separator: "\n", omittingEmptySubsequences: false)
+                    .map { $0.dropFirst(match.output.2.count) }
+                    .joined(separator: "\n")
+                    .replacing(/\\[ \t]*\n/, with: "")
+            }
     }
 
     /// `.help(demo ? DemoData.liveOnlyHelp : "…")` types the literal as a `String`, which SwiftUI
