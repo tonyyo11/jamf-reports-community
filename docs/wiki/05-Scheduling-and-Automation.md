@@ -201,7 +201,8 @@ With `html.with_workbook: true` in the profile's `config.yaml` (the Customize sc
 profile's HTML report beside the workbook, and the schedule's artifacts list both. If only the HTML
 report fails, the run still succeeds and is not marked Partial; its log has one
 `[warn] HTML report not written` line. An HTML report that is written without a damaged
-computers list, the audit or its Platform API checks, the patch or update device failure scan or,
+computers list, the audit or,
+in a report with the **Audit findings** section, its Platform API checks, the patch or update device failure scan or,
 in a Jamf Protect only
 workspace, a Protect file does make the run Partial (exit 7). Another file it cannot read, such as
 the newest daily summary, does not.

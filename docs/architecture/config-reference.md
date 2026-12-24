@@ -165,7 +165,7 @@ logs one `[warn] HTML report not written: <reason>` line (`htmlWithWorkbookFailu
 nothing else: never `[partial]`, which Run History reads as Partial and the tick answers with a
 same-day retry no retry could fix. The workbook, the exit code and the run's success stand. An
 HTML that was written without one of the sources it counts (a damaged computers snapshot, the
-audit or its Platform API checks, a patch or update device failure scan, or a Protect file in a Protect-only workspace) is
+audit or, in a report with the Audit findings section, its Platform API checks, a patch or update device failure scan, or a Protect file in a Protect-only workspace) is
 different: the helper returns its `unreadSources` beside the file, and the three callers end the run partial (exit 7) and name them,
 as for an HTML report on its own, with no same-day retry. Not
 covered: `schoolGenerate` (there is no School HTML report), `FleetWorkbookEmitter` and the

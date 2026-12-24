@@ -261,7 +261,7 @@ branding:
 #   already writes the HTML report as a format of its own writes that one only.
 #   If the HTML report cannot be written the workbook stays, and the log gets one
 #   [warn] line. An HTML report written without a damaged computers list, the audit
-#   or its Platform API checks, the patch or update device failure scan or, in a Jamf
+#   or, in a report with the Audit findings section, its Platform API checks, the patch or update device failure scan or, in a Jamf
 #   Protect only workspace, a Protect file makes the run partial (exit 7); another
 #   file it cannot read does not. track_history applies to it as to any HTML report.
 #   Default: false.

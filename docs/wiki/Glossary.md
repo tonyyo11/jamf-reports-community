@@ -529,7 +529,7 @@ is configured. *see also: mSCP, Compliance Band.*
 ### Needs attention
 An item in the health strip for something you have to act on: usually a warning a run
 logged, such as a rejected webhook or a skipped Protect backup, and also a scheduled
-backup that has stopped, a workspace where no backup schedule has a time that can be read or a
+backup that has stopped, a workspace that backup schedules cover, none of them with a time that can be read, or a
 workspace that nothing can run for. Most clear when the next
 run's check passes; one about data that could not be read clears only when a later report
 reads that data or finds no file. The one about the extension attribute files is an exception: with no custom extension

@@ -173,8 +173,9 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Check-in Health | **Checked In** now counts only the Macs in contact within the overdue days. A new "Not counted" row follows "Overdue" when there is one. |
 | Devices CSV export | Replaces the Computers export. It writes every column that applies to your devices, not only those the table has room for. It has no Email column and ends lines with CRLF. |
 | Jamf School workbook | A new **User Groups** tab after Users. Later tabs move one place right. |
-| A tab that cannot be built | It is left out, and one new row below the Cover's list of tabs names it: "Not in this workbook: ...". The Jamf School workbook has the row below the School Overview table. No other row moves. If your sheet settings leave the Cover or School Overview out, only the exit code and the run log say so. |
-| Every tab fails | No workbook, companion HTML or Latest copy is written. The run names the tabs. |
+| A tab that cannot be built | It is left out, and one new row below the Cover's list of tabs names it: "Not in this workbook: ...". The Jamf School workbook has the row below the School Overview table. No other row moves. If your sheet settings leave the Cover or School Overview out, only the exit code and the run log say so. It also names a failed tab that has no tab of its own to say so, such as one whose saved data holds only `null`. Read this row first when a tab you expect is missing. |
+| Every tab fails | No workbook, companion HTML or Latest copy is written. The run names the tabs and exits 1. The Cover counts as a tab: a workbook that still has its Cover is saved, and the run is Partial. |
+| Hardware Models | **Count** holds a dash, which is text, where a model's count could not be read. It held 0 or a sum that was too small. |
 | Jamf Protect only workspace | The workbook is now the Cover and Protect tabs. The HTML report and PDF hold the Protect sections only, whatever template you choose. Old Jamf Pro files in the data folder are no longer reported, so there is no inventory CSV, Period report or AI summary. |
 | Protect only, **Needs attention** in the HTML report | Counts open Protect alerts. Says which files were not collected or could not be read, which checks could not run, and how many Macs a check could not judge. |
 | Protect Computers | Three new columns at the end: Signatures Behind, Agent Behind, Disconnected Over 24 h. |
@@ -331,8 +332,8 @@ up. A workspace added after that schedule last started, with no backup yet, wait
 run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed. A
 schedule that picks its workspaces with a group filter is not checked.
 
-**A schedule time the app cannot read.** Such a schedule never runs. When no backup schedule
-that covers a workspace has a time the app can read, **Needs attention** says so, and with a
+**A schedule time the app cannot read.** Such a schedule never runs. When backup schedules cover a
+workspace and none of them has a time the app can read, **Needs attention** says so, and with a
 `notify` webhook one "Backup schedule not running" card is posted. Delete the schedule and add
 it again.
 
@@ -426,10 +427,16 @@ it or make sense of it. It is not the same as "not collected yet".
   computer, mobile device and extension attribute lists, and for the DDM status, MDM command
   and School device detail scans). It is
   **damaged** when it is cut off or is not a list.
+  A list may be bare, or under `results` beside a `totalCount`. When that count is higher than
+  the rows, or is not a count, the file holds one page of a longer list and is not read; the run
+  log and the reports say so.
   - **Computers list:** damaged exits 7. Refused exits 0.
   - **Audit, its Platform API checks, and the patch and update device failure scans:** refused
     or damaged exits 7, where
-    the report shows them.
+    the report shows them. An HTML or PDF report shows the Platform API checks only in its **Audit
+    findings** section (Full Instance, Compliance, Security Posture, and Custom with the Audit
+    Summary tab), so an Executive report does not end Partial for them; a workbook's Audit
+    Summary tab counts them in any template.
   - **Other files,** such as the security or patch status file: an HTML or PDF report exits 0. A
     workbook exits 7 if a tab fails.
   - **Protect files in a Protect only workspace:** an HTML or PDF report exits 7 if one is refused
@@ -452,7 +459,8 @@ it or make sense of it. It is not the same as "not collected yet".
     even when every tab of the workbook is whole, and the workbook is still written. A script
     that reads exit 7 as "no report" will reject it. With `notify.detail: full`, the success
     card of a scheduled run or of `jamf-reports generate` names the source under "Sources not
-    read".
+    read". The Generate sheet, the Overview and Trends name it too, and mention tabs only when one
+    failed.
   - The HTML cannot be written at all. That alone does not change the run's result; the run
     log gets one `[warn] HTML report not written` line.
 - **A cut-off extension attribute results file** is not left out whole: the rows before the cut
