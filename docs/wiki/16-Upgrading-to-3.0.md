@@ -160,7 +160,7 @@ there. 2.12 exited 0. Choose before you upgrade a Mac that backs up on a schedul
 | `false` | Not backed up there | 0 |
 | `true`, confirmed on that Mac | Backed up there | 0 when the backup works |
 | `true`, not confirmed | Not backed up | 7 |
-| Not set, and that Mac has already made a scheduled Jamf Pro backup of the workspace | Backed up for three runs in all, then not | 0, then 7 |
+| Not set; a backup schedule has succeeded on that Mac, and `backups/` still holds a scheduled backup it made, Jamf Pro part included | Backed up for three runs in all, then not | 0, then 7 |
 | Not set, any other Mac | Not backed up | 7 |
 
 Each workspace has three such runs on each Mac. A run uses one when jamf-cli wrote a file to that
@@ -223,7 +223,7 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Backup diff | The Summary and both copies hide passwords, keys and tokens in more forms. This is best effort: read a copy before you share it. |
 | Period report | A "Measured differently" column marks figures whose rule changed. "Managed Macs" is now "Macs". An extension attribute's start and end values now come from that day's collect. 2.12 almost always left them empty. It says when an extension attribute results file could not be read whole: the window explains why no attribute is offered, and the **About** sheet names the date of a file whose values are blank. |
 | Fleet workbook and fleet CSV | They say when a workspace's newest daily summary or summaries folder could not be read, and which day its figures are from instead or that it is left out, or that a workspace is Protect only and has none. A run that writes no fleet CSV for a group says why. Compliance chart titles number baselines whose names read alike. |
-| Security Score | A run that writes a workbook with an **Executive Summary** tab now says when the cached SOFA feed cannot give the macOS or XProtect currency figure. A later run on the same day no longer replaces that day's score with one that could not measure a factor it had counted, unless a change to **Leave unmanaged devices out** between them changed which Macs it counts. |
+| Security Score | A run that writes a workbook with an **Executive Summary** tab now says when the cached SOFA feed cannot give the macOS or XProtect currency figure. A later run on the same day no longer replaces that day's score with one that could not measure a factor it had counted, unless a change to **Leave unmanaged devices out** between them changed which Macs it counts. The kept score is the one in that day's saved history, which Trends reads. The Security Posture screen and the workbook's **Executive Summary** work the score out again from what they can read, so they can show a different one. |
 | Chart images | The footnote starts with "As of" and a date. |
 | Custom date fields | A value with a two-digit year keeps its text. "Days Until" is blank and "Status" is blank, or "Unknown" when the value names the month. The run log counts the numeric ones per field. |
 | HTML report exceptions | An expiry date the app cannot read is marked "Not valid". Config Doctor names the exception and the date. |

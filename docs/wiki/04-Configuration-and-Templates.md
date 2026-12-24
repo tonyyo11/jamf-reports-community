@@ -269,7 +269,9 @@ remove one, add one from the menu, or use the defaults. The list is saved in the
 score the same way. Weights need not add up to 100: a factor with no data drops out and the
 rest are rescaled. A later run on the same day keeps that day's score when it cannot measure a
 factor the score counted, unless a change to **Leave unmanaged devices out** between the two runs
-changed which Macs the score counts.
+changed which Macs the score counts. The kept score is the one in that day's saved history,
+which Trends reads. The Security Posture screen and the workbook's **Executive Summary** work the
+score out again from what they can read, so they can show a different one.
 
 | Factor | A Mac passes when |
 |---|---|
@@ -401,8 +403,9 @@ two workspaces).
 
 A Jamf Pro backup holds configuration that can contain secrets. On storage other Macs
 reach, `backup.pro_on_synced_storage` records your per-workspace choice: `true` backs Jamf Pro
-up there, `false` keeps it out, and leaving the key out asks (on a Mac where a backup schedule has
-already backed this workspace up, the next three scheduled or command-line backups that write
+up there, `false` keeps it out, and leaving the key out asks (on a Mac where a backup schedule that
+covers this workspace has succeeded, and `backups/` still holds a scheduled or command-line
+backup that this Mac made with its Jamf Pro part, the next three scheduled or command-line backups that write
 files there still run, then Jamf Pro is skipped until you choose; each Mac counts its own, a
 `jamf-reports backup` you type counts too, **New Backup** does not, and a run stopped hard after
 it was counted keeps its count. A run that writes no file gets its turn back if the app can list the run's
