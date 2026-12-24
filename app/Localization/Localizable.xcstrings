@@ -75949,7 +75949,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ogni chiave qui sotto attende una conferma: config.yaml è stato modificato su un Mac che condivide questo spazio di lavoro o qui, oppure un’esecuzione su questo Mac ha visto la chiave per prima. Finché non confermi, ogni schermata, report ed esecuzione su questo Mac usa il valore sicuro per ogni chiave (cartella Generated Reports dello spazio di lavoro, archiviazione invece di eliminazione, nessun invio webhook, nessuna raccolta Protect, nessuna raccolta Platform API, nessun logo, il file cronologia accanto al report, nessun timestamp nel report, nomi account rimossi dagli snapshot salvati, il prodotto fissato da questo Mac)."
+            "value" : "Ogni chiave qui sotto attende una conferma: config.yaml è stato modificato su un Mac che condivide questo spazio di lavoro o qui, oppure un’esecuzione su questo Mac ha visto la chiave per prima. Finché non si conferma, ogni schermata, report ed esecuzione su questo Mac usa il valore sicuro per ogni chiave (cartella Generated Reports dello spazio di lavoro, archiviazione invece di eliminazione, nessun invio webhook, nessuna raccolta Protect, nessuna raccolta Platform API, nessun logo, il file cronologia accanto al report, nessun timestamp nel report, nomi account rimossi dagli snapshot salvati, il prodotto fissato da questo Mac)."
           }
         },
         "ja" : {
@@ -90389,7 +90389,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nascondi i pannelli che non usi. Le schede principali (%@) non possono essere nascoste."
+            "value" : "Nascondi i pannelli inutilizzati. Le schede principali (%@) non possono essere nascoste."
           }
         },
         "ja" : {
@@ -106175,7 +106175,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unisci '%1$@' in '%2$@' da Origini dati › Ambiente › Unisci un altro spazio di lavoro in questo. '%3$@' continua a eseguire i comandi di Jamf Pro e '%4$@' diventa il suo profilo Platform API. Non viene modificato nulla finché non esegui l'unione."
+            "value" : "Unisci '%1$@' in '%2$@' da Origini dati › Ambiente › Unisci un altro spazio di lavoro in questo. '%3$@' continua a eseguire i comandi di Jamf Pro e '%4$@' diventa il suo profilo Platform API. Non viene modificato nulla finché non si esegue l'unione."
           }
         },
         "ja" : {
@@ -123892,7 +123892,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non risulta alcuna modifica. Finché non confermi, le impostazioni che un file condiviso potrebbe reindirizzare mantengono i valori sicuri su questo Mac, e il prodotto segue config.yaml. Controlla i valori che config.yaml contiene ora, poi conferma: questo sostituisce il registro."
+            "value" : "Non risulta alcuna modifica. Finché non si conferma, le impostazioni che un file condiviso potrebbe reindirizzare mantengono i valori sicuri su questo Mac, e il prodotto segue config.yaml. Controlla i valori che config.yaml contiene ora, poi conferma: questo sostituisce il registro."
           }
         },
         "ja" : {
@@ -130236,7 +130236,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Facoltativo, solo se attivi l’igiene amministrativa"
+            "value" : "Facoltativo, solo se si attiva l’igiene amministrativa"
           }
         },
         "ja" : {
@@ -189954,7 +189954,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disponibile: %@. Leggi le novità, quindi aggiorna quando preferisci."
+            "value" : "Disponibile: %@. Leggi le novità, quindi aggiorna quando è opportuno."
           }
         },
         "ja" : {
