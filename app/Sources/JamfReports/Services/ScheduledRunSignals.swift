@@ -502,6 +502,7 @@ enum ScheduledRunSignals {
             var mark = before
             mark.lookedOn = today
             if case .healthy(let newest) = look { mark.noteHealthy(newest) }
+            if case .readable = look { mark.noteTimeReadable() }
             // The day goes on disk before the send: a mark that cannot be kept would let every
             // later wake send again. What was sent goes in after it, so a card that did not go, or
             // a run that ended in between, is tried again tomorrow and never lost.

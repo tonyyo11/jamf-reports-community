@@ -34,6 +34,9 @@ struct StaleBackupMark: Equatable, Sendable {
     var timeUnreadIsNews: Bool { sentFor != Self.timeUnread }
     mutating func noteTimeUnreadSent() { sentFor = Self.timeUnread }
 
+    /// A time that reads again ends that spell and no other: a missing backup ends with a backup.
+    mutating func noteTimeReadable() { if sentFor == Self.timeUnread { sentFor = nil } }
+
     private static func seconds(_ newest: Date?) -> Int {
         newest.map { Int($0.timeIntervalSince1970) } ?? 0
     }

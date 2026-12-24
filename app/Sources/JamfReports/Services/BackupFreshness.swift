@@ -71,6 +71,9 @@ enum BackupFreshness {
     enum Look: Sendable {
         /// Nothing to say: none is promised or expected, or it cannot be told.
         case nothing
+        /// The schedule's time reads, and no backup is judged by it: a monthly one, or one that
+        /// has kept none and not run.
+        case readable
         /// The backups arrive.
         case healthy(newestKept: Date)
         /// None is kept and a run started less than `noneKeptGrace` ago: too early to say.
@@ -148,11 +151,11 @@ enum BackupFreshness {
         let covering = named.filter { !$0.isMulti || inMultiRuns }
         let times = covering.map { try? LaunchAgentWriter.calendarIntervals(for: $0.schedule) }
         let everyDays = times.compactMap { $0.flatMap(longestGapDays) }.min()
+        guard !covering.isEmpty else { return .nothing }
         // The scheduler skips a time it cannot read. A monthly one is read, and not judged.
-        let noneReadable = !times.isEmpty && times.allSatisfy { $0 == nil }
-        guard everyDays != nil || noneReadable, expectsJamfProBackup(profile: profile) else {
-            return .nothing
-        }
+        let noneReadable = times.allSatisfy { $0 == nil }
+        guard everyDays != nil || noneReadable else { return .readable }
+        guard expectsJamfProBackup(profile: profile) else { return .nothing }
         let newest = kept.max()
         let lastStarted = covering.compactMap { $0.launchAgentLabel }
             .compactMap { tickState.lastStarted[$0] }.max()
@@ -176,7 +179,7 @@ enum BackupFreshness {
         guard let stale = evaluate(
             newestKept: newest, lastStarted: lastStarted, everyDays: everyDays, now: now)
         else { return newest.map { .healthy(newestKept: $0) }
-            ?? (lastStarted == nil ? .nothing : .tooEarly) }
+            ?? (lastStarted == nil ? .readable : .tooEarly) }
         // The operator's no on shared storage is an answer: the old backups are meant to age.
         guard ProBackup.currentSkipKind(profile: profile) != .declined else { return .nothing }
         let item = AttentionItem(

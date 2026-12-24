@@ -145,6 +145,42 @@ final class StaleBackupCardTests: XCTestCase {
         XCTAssertEqual(WebhookCapture.posted.count, 4)
     }
 
+    /// A time that reads again ends the unreadable spell also where no backup is judged: a
+    /// monthly one, and one that has kept nothing and not run. A check that cannot read its inputs
+    /// ends nothing, so a folder that comes and goes sends no new card.
+    func testATimeThatReadsAgainEndsTheUnreadableSpellAndAFailedCheckDoesNot() async throws {
+        let login = JamfCLIProfile(name: workspaceName, url: "", schedules: 1, status: .ok)
+        let backups = root.appendingPathComponent("Jamf-Reports/\(workspaceName)/backups")
+        try FileManager.default.createDirectory(at: backups, withIntermediateDirectories: true)
+        addTeardownBlock { chmod(backups.path, 0o700) }
+        func look(_ time: String, _ days: Double) -> BackupFreshness.Look {
+            BackupFreshness.check(
+                profile: workspaceName, logins: .init([login]),
+                now: start.addingTimeInterval(days * day),
+                schedules: [Schedule(
+                    name: "backup", profile: workspaceName, schedule: time, cadence: "custom",
+                    mode: .backup, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+                    enabled: true, launchAgentLabel: "com.example.backup")],
+                tickState: TickState())
+        }
+        let unread = "3× weekly · Mon 08:00"
+
+        await wake(0, sees: look(unread, 0))
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        chmod(backups.path, 0o000)
+        await wake(1, sees: look(unread, 1))
+        chmod(backups.path, 0o700)
+        await wake(2, sees: look(unread, 2))
+        XCTAssertEqual(WebhookCapture.posted.count, 1, "a day it could not look sends no new card")
+
+        await wake(3, sees: look("1st 07:00", 3))
+        await wake(4, sees: look(unread, 4))
+        XCTAssertEqual(WebhookCapture.posted.count, 2, "after a monthly time")
+        await wake(5, sees: look("Mon 08:00", 5))
+        await wake(6, sees: look(unread, 6))
+        XCTAssertEqual(WebhookCapture.posted.count, 3, "after one that has not run")
+    }
+
     private func wake(_ days: Double, sees look: BackupFreshness.Look) async {
         await ScheduledRunSignals.notifyStaleBackups(
             profiles: [workspaceName], stateRoot: cards,

@@ -510,6 +510,7 @@ final class BackupFreshnessTests: XCTestCase {
                 tickState: { started })
             switch check(workspaceName, now) {
             case .nothing: return "nothing"
+            case .readable: return "readable"
             case .healthy: return "healthy"
             case .tooEarly: return "too early"
             case .stale: return "stale"
