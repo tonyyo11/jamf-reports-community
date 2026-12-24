@@ -228,18 +228,26 @@ if [[ -d $app && ! -L $app ]]; then echo "<result>old copy</result>"
 else echo "<result>none</result>"; fi
 ```
 
-**Removing the old copy stops scheduled runs.** For each account they do not start again before
-that person opens `Junco.app`: until then the next scheduled start fails, and after a restart the
-background item is not loaded (seen on macOS 26). Plan for that, and tell the people who use the
-app to open it once after the removal.
+**Removing the old copy stops scheduled runs unless a link is left at the old name.** The script
+below leaves one, and scheduled runs then go on from `Junco.app`, before and after a restart, with
+nobody opening it. Without the link they do not start again until each person opens `Junco.app`
+once: the next scheduled start fails, and after a restart the background item is not loaded.
+Opening the app brings them back, sometimes only after a restart (seen on macOS 26).
 
-To remove the old copy, run this from a policy scoped to those Macs:
+To remove the old copy, run this from a policy scoped to those Macs. It acts only where
+`Junco.app` is installed as a folder:
 
 ```zsh
 #!/bin/zsh
 app=/Applications/JamfReports.app
-if [[ -d $app && ! -L $app ]]; then rm -rf "$app"; fi
+new=/Applications/Junco.app
+if [[ -d $app && ! -L $app && -d $new && ! -L $new ]]; then
+  rm -rf "$app" && ln -s Junco.app "$app"
+fi
 ```
+
+Do not run the `ln` line on its own where the old name is still there: it then puts a link inside
+the app.
 
 ## Removing it
 
