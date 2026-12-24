@@ -358,7 +358,28 @@ enum WorkspaceMergeExecutor {
         switch step.action {
         case .copy:
             let isStatus = step.area == .runHistory && target.lastPathComponent.hasSuffix("_status.json")
-            if isStatus, let stripped = try strippedStatus(source) {
+            if isStatus {
+                guard let stripped = try strippedStatus(source) else {
+                    // It would bring the alerts it may hold along: they cannot be taken out.
+                    AppLogger.event(.collect, .notice,
+                        "merge: \(shown(source)) does not parse and stays in the moved source "
+                            + "folder")
+                    // An earlier build's copy, before the merge was resumed. Moved, never removed:
+                    // another Mac may write it meanwhile.
+                    if exists(target), sameBytes(target, source) {
+                        let archive = try required(archive)
+                        guard !exists(archive) else {
+                            AppLogger.event(.collect, .notice,
+                                "merge: \(shown(target)) is a copy of it that stays, since the "
+                                    + "archive holds one already")
+                            break
+                        }
+                        try requireNoLinkedAncestor(target)
+                        try prepareParent(of: archive)
+                        try FileManager.default.moveItem(at: target, to: archive)
+                    }
+                    break
+                }
                 if exists(target), !isRegular(target) || hash(target) != Self.sha256(stripped) {
                     try copyFallback(step, source: source, target: target, plan: plan)
                 } else if !exists(target) {
@@ -616,7 +637,7 @@ enum WorkspaceMergeExecutor {
 
     /// The source's status file without the open attention items: `AttentionLog` reads the
     /// newest file's set, so a copied one would replace the target's. Nil when the file is not a
-    /// JSON object (it is then copied as it is); a refusal to read it ends the step.
+    /// JSON object (it is then left out); a refusal to read it ends the step.
     private static func strippedStatus(_ source: URL) throws -> Data? {
         try requireNoLinkedAncestor(source)
         try requireRegular(source)

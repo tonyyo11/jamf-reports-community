@@ -1250,10 +1250,38 @@ extension WorkspaceMergeExecutorTests {
         XCTAssertFalse(fm.fileExists(atPath: url(tgt, rel).path))
     }
 
-    func testAStatusFileThatIsNotJSONIsCopiedAsItIs() async throws {
-        try write("not json", src, "automation/l.one_status.json")
-        try await WorkspaceMergeExecutor.run(try journal(), deps: deps())
-        XCTAssertEqual(read(url(tgt, "automation/l.one_status.json")), "not json")
+    /// Its attention items cannot be taken out, and another reader may still read them.
+    func testAStatusFileThatDoesNotParseIsLeftOut() async throws {
+        let odd = #"{"exit_code":0,"odd":1e999,"attention_at":1,"attention":[{"code":"x"}]}"#
+        try write(odd, src, "automation/l.one_status.json")
+        try write("not json", src, "automation/l.two_status.json")
+        let merge = try journal()
+        // As an earlier build left it: copied, and the merge then resumed.
+        try write(odd, tgt, "automation/l.one_status.json")
+        try await WorkspaceMergeExecutor.run(merge, deps: deps())
+        let moved = URL(fileURLWithPath: merge.plan.mergedFolder)
+            .appendingPathComponent("workspace/automation")
+        for (name, text) in [("l.one_status.json", odd), ("l.two_status.json", "not json")] {
+            XCTAssertFalse(fm.fileExists(atPath: url(tgt, "automation/\(name)").path), name)
+            XCTAssertEqual(
+                read(moved.appendingPathComponent(name)), text, "it stays with the source folder")
+        }
+    }
+
+    /// Neither the archive's file nor the copy in the target is replaced or removed.
+    func testAnEarlierCopyOfAStatusFileThatDoesNotParseStaysWhenTheArchiveHoldsOne() async throws {
+        let name = "automation/l.one_status.json"
+        try write("not json", src, name)
+        let merge = try journal()
+        try write("not json", tgt, name)
+        let step = try XCTUnwrap(merge.plan.steps.first { $0.target == url(tgt, name).path })
+        let archive = URL(fileURLWithPath: try XCTUnwrap(step.archive))
+        try fm.createDirectory(
+            at: archive.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "archived before".write(to: archive, atomically: true, encoding: .utf8)
+        try await WorkspaceMergeExecutor.run(merge, deps: deps())
+        XCTAssertEqual(read(archive), "archived before")
+        XCTAssertEqual(read(url(tgt, name)), "not json")
     }
 
     /// The source folder is swapped for a link after every earlier check, between the step's
