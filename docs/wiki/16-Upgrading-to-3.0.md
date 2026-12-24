@@ -275,10 +275,15 @@ A workspace is shared when another Mac or a sync provider can reach it.
   storage.
 - A **Needs attention** list saved by a Mac whose clock is more than a day ahead is still shown.
   The next run that raises or clears an item saves the list with the right date, so it cannot
-  replace newer items later. A Mac that is days fast and was offline still replaces, when it
-  syncs, what was raised meanwhile, until the checks run again. A Mac that is days slow writes
-  the list into other Macs' run records too, and through a sync client that can put back an
-  older version of one.
+  replace newer items later. A list dated more than a year ahead ranks behind the others, and
+  its items are still shown. A Mac that is days fast and was offline still replaces, when it
+  syncs, what was raised meanwhile, until the checks run again. A Mac whose clock is days slow
+  writes its list into the other Macs' run records too, and with a sync client that can put
+  back an older record of their run.
+- If a Mac may not rewrite a run record dated more than a year ahead, the items in it stay
+  listed until you dismiss them. Once that date is less than a year away, the record counts as
+  the newest again, over what was raised until then. In this case a Mac whose clock is more
+  than a year slow can lose warnings.
 
 The app makes a best effort at security, informed consent and alerting for a team. A
 compromised Mac or a badly set up repository is outside what it can handle, so limit who can
