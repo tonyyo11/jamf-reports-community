@@ -258,6 +258,24 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
         XCTAssertTrue(row.detail.contains("background item is off"), row.detail)
         XCTAssertTrue(row.hint?.contains("Login Items") == true, row.hint ?? "no hint")
         XCTAssertFalse(row.hint?.contains("launchctl") == true, row.hint ?? "")
+        // No record, no schedule list and a refused import may be all that runs too.
+        func hint(_ records: [ScheduleRecord]?) throws -> String {
+            try XCTUnwrap(ConfigDoctorService.legacyPlistRows(
+                agentsDir: agents, records: records, itemOn: false).first?.hint)
+        }
+        for text in [try hint([]), try hint(nil)] {
+            XCTAssertTrue(text.contains("Login Items"), text)
+            XCTAssertFalse(text.contains("launchctl"), text)
+        }
+        let refusedDir = try folder("Refused")
+        try plist("\(LaunchAgentWriter.labelPrefix).multi.bad",
+                  args: ["/Applications/JamfReports.app/Contents/MacOS/JamfReports",
+                         "multi", "--profiles", "prod,lab"],
+                  in: refusedDir)
+        let refused = try XCTUnwrap(ConfigDoctorService.legacyPlistRows(
+            agentsDir: refusedDir, records: [], itemOn: false).first)
+        XCTAssertTrue(refused.detail.contains("was not imported"), refused.detail)
+        XCTAssertFalse(refused.hint?.contains("launchctl") == true, refused.hint ?? "")
         let source = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent(

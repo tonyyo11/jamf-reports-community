@@ -152,6 +152,7 @@ extension ConfigDoctorService {
             if label == AutomationHealth.tickerLabel { continue }
             let plan = ScheduleImport.plan(installed: [schedule], unparseable: [])
             if let why = plan.refused.first?.reason {
+                if !itemOn { heldByItem.insert(file) }
                 entries.append((file, L("it was not imported because \(why)"), true, true))
             } else if !plan.managedLabels.isEmpty {
                 if !itemOn { heldByItem.insert(file) }
@@ -173,12 +174,14 @@ extension ConfigDoctorService {
                 let reason: String
                 var rebuild = false
                 if records == nil {
+                    if !itemOn { heldByItem.insert(file) }
                     // Nothing is known about what the app runs, so the file's times may be all.
                     timedOtherwise.insert(file)
                     reason = L("the app cannot read its schedule list, so this file may be the only thing that runs it")
                 } else if record == nil {
                     // Deleted in the app, or a file that arrived after the import.
                     rebuild = true
+                    if !itemOn { heldByItem.insert(file) }
                     reason = L("""
                         the app has no schedule for this file, so it may be the only thing that runs it
                         """)
