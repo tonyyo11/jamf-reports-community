@@ -771,10 +771,22 @@ struct BackupsView: View {
         }
     }
 
+    /// Why a typed label is refused, nil when it is not: the clean-up would take the backup for a
+    /// scheduled one.
+    nonisolated static func labelRefusal(_ label: String) -> String? {
+        BackupMaintenance.isScheduledLabel(label.trimmingCharacters(in: .whitespacesAndNewlines))
+            ? L("A label cannot begin with \"scheduled-\": the clean-up of old scheduled backups would delete this backup too. Type another label.")
+            : nil
+    }
+
     private func runBackup() {
         guard !workspace.demoMode else { return }
         let profile = workspace.profile
         let label = backupLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let refusal = Self.labelRefusal(label) {
+            errorNote = ProfileSaveNote(profile: profile, line: refusal)
+            return
+        }
         backupOutput.removeAll()
         backupReading = nil
         runProfile = profile

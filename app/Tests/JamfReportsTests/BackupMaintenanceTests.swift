@@ -160,6 +160,38 @@ final class BackupMaintenanceTests: XCTestCase {
             ["20260502T010101", "20260503T010101"])
     }
 
+    /// The screen refuses exactly the labels the clean-up deletes by.
+    func testALabelTheCleanUpWouldTakeForAScheduledOneIsRefusedOnTheScreen() throws {
+        for (label, refused) in [
+            ("scheduled-", true), ("scheduled-before upgrade", true), ("Scheduled-x", false),
+            ("scheduled", false), ("my scheduled-x", false), ("before upgrade", false), ("", false),
+        ] {
+            XCTAssertEqual(BackupsView.labelRefusal(label) != nil, refused, label)
+            let old = backupsRoot.appendingPathComponent("20260501T010101")
+            try makeBackup(name: old.lastPathComponent, label: label, age: 0)
+            try makeBackup(name: "20260601T010101", label: "scheduled-20260601", age: 0)
+            BackupMaintenance.pruneScheduledBackups(profile: profile, keep: 1)
+            XCTAssertEqual(FileManager.default.fileExists(atPath: old.path), !refused, label)
+            try FileManager.default.removeItem(at: backupsRoot)
+        }
+        XCTAssertNotNil(BackupsView.labelRefusal("  scheduled-x "), "a run trims it as well")
+    }
+
+    /// The refusal comes before anything of the run, and the label it judges is the one passed on.
+    func testNewBackupStartsNoRunForARefusedLabel() throws {
+        let view = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/BackupsView.swift"),
+            encoding: .utf8)
+        let run = try XCTUnwrap(view.components(separatedBy: "private func runBackup() {").last)
+        let refusal = try XCTUnwrap(run.range(of: "if let refusal = Self.labelRefusal(label) {"))
+        let start = try XCTUnwrap(run.range(of: "isRunningBackup = true"))
+        XCTAssertLessThan(refusal.lowerBound, start.lowerBound)
+        XCTAssertTrue(run[refusal.upperBound..<start.lowerBound].contains("return"))
+        XCTAssertTrue(run.contains("label: label.isEmpty ? nil : label"))
+    }
+
     /// The Backups screen's "latest", and what Diff compares with, is the first of the list.
     func testOnlyAFinishedCurrentBackupIsListedFirst() throws {
         func folder(_ name: String, _ manifest: String?) throws {

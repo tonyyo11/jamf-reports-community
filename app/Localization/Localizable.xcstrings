@@ -35750,6 +35750,46 @@
         }
       }
     },
+    "A label cannot begin with \"scheduled-\": the clean-up of old scheduled backups would delete this backup too. Type another label." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Bezeichnung darf nicht mit „scheduled-“ beginnen: Die Bereinigung alter geplanter Backups würde auch dieses Backup löschen. Geben Sie eine andere Bezeichnung ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una etiqueta no puede empezar por «scheduled-»: la limpieza de copias programadas antiguas eliminaría también esta copia de seguridad. Escriba otra etiqueta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un libellé ne peut pas commencer par « scheduled- » : le nettoyage des anciennes sauvegardes planifiées supprimerait aussi cette sauvegarde. Saisissez un autre libellé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un’etichetta non può iniziare con «scheduled-»: la pulizia dei vecchi backup pianificati eliminerebbe anche questo backup. Inserire un’altra etichetta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ラベルの先頭に「scheduled-」は使用できません。古いスケジュールバックアップの整理で、このバックアップも削除されるためです。別のラベルを入力してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um rótulo não pode começar com “scheduled-”: a limpeza de backups agendados antigos também excluiria este backup. Digite outro rótulo."
+          }
+        }
+      }
+    },
     "A later change to a pinned value waits for your Confirm." : {
       "localizations" : {
         "de" : {

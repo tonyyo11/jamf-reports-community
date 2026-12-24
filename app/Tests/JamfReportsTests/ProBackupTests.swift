@@ -537,7 +537,7 @@ final class ProBackupTests: XCTestCase {
     func test_backup_aManualBackupDuringGraceDoesNotUseItUp() async throws {
         let ctx = try makeContext(config: shared)
         try addHistory(ctx, "20260101T010101")
-        for _ in 0..<2 { _ = try await backup(ctx, label: nil) }
+        for label in [nil, "Scheduled-by hand"] { _ = try await backup(ctx, label: label) }
         XCTAssertEqual(try ctx.calls().count, 2)
         XCTAssertEqual(ProBackupGrace.used(profile: ctx.profile), 0)
     }
