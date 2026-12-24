@@ -539,6 +539,13 @@ struct ReportEngine: Sendable {
             return false
         }
         do {
+            // Only a CSV folder is a folder: a file somebody put in the archive's is not lost.
+            if AtomicInstall.isRealFolder(dest) {
+                let lost = try Workbook.trashIfLosing(dest, to: file)
+                if !lost.isEmpty {
+                    onLine?(Workbook.trashedLine(dest.lastPathComponent, holding: lost))
+                }
+            }
             if fm.fileExists(atPath: dest.path) {
                 try fm.removeItem(at: dest)
             }

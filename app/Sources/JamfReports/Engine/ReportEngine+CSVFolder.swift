@@ -60,22 +60,32 @@ extension Workbook {
             switch self {
             case .stagingFolderNotMade(let name): return "could not make a staging folder for \(name)"
             case .folderNotReplaced(let name):
-                return "\(name) already exists and holds more than CSV files; move it aside first"
+                return "\(name) already exists and holds files a run did not write, or could not "
+                    + "be read; move it aside first"
             case .folderNotTrashed(let name, let files, let reason):
-                return "\(name) already holds \(Workbook.listed(files)), which this run does not "
-                    + "write, and could not be moved to the Trash (\(reason)); move it aside first"
+                return "\(name) already holds \(Workbook.listed(files)), which the new one does "
+                    + "not have, and could not be moved to the Trash (\(reason)); move it aside "
+                    + "first"
             }
         }
     }
 
-    /// Moves a folder to the Trash. The call needs no window, so a scheduled run makes it too. It
-    /// goes to the person's own Trash whatever a test does with the home folder, so a test puts
-    /// its own step here and one that does not finds no Trash.
+    /// Moves a folder to the Trash and returns where it is there. The call needs no window, so a
+    /// scheduled run makes it too.
+    @discardableResult
+    static func moveToTrash(_ url: URL) throws -> URL? {
+        var landed: NSURL?
+        try FileManager.default.trashItem(at: url, resultingItemURL: &landed)
+        return landed as URL?
+    }
+
+    /// `moveToTrash`, which uses the person's own Trash whatever a test does with the home folder:
+    /// a test puts its own step here, and one that does not finds no Trash.
     @TaskLocal static var trash: @Sendable (URL) throws -> Void = { url in
         #if DEBUG
         if NSClassFromString("XCTestCase") != nil { throw CocoaError(.featureUnsupported) }
         #endif
-        try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+        try moveToTrash(url)
     }
 
     /// Writes one `<tab name>.csv` per tab into `folder`, replacing a folder of that name as a
@@ -123,22 +133,15 @@ extension Workbook {
             throw CSVFolderError.stagingFolderNotMade(folder.lastPathComponent)
         }
 
-        if AtomicInstall.isRealFolder(folder), Self.holdsOnlyCSVFiles(folder) {
-            guard let lost = Self.files(in: folder, notIn: used) else {
-                throw CSVFolderError.folderNotReplaced(folder.lastPathComponent)
-            }
-            if !lost.isEmpty {
-                do { try Self.trash(folder) } catch {
-                    throw CSVFolderError.folderNotTrashed(
-                        folder.lastPathComponent, holding: lost, reason: error.englishDescription)
-                }
-                onTrashed(lost)
-            }
+        // False for no folder and for a link, which the swap replaces as a link.
+        if Self.holdsOnlyCSVFiles(folder) {
+            let lost = try Self.trashIfLosing(folder, to: staging)
+            if !lost.isEmpty { onTrashed(lost) }
         }
         do {
             // Asked again at the swap: a file that came in since is not lost with the folder.
             try AtomicInstall.install(staging, at: folder) {
-                Self.holdsOnlyCSVFiles($0) && Self.files(in: $0, notIn: used) == []
+                Self.holdsOnlyCSVFiles($0) && Self.files(in: $0, missingFrom: staging) == []
             }
         } catch let error as POSIXError where error.code == .ENOTEMPTY {
             throw CSVFolderError.folderNotReplaced(folder.lastPathComponent)
@@ -147,11 +150,35 @@ extension Workbook {
         return written
     }
 
-    /// The files in `folder` whose names, as the volume reads them, are not in `names`: what
-    /// replacing it would lose (Finder's `.DS_Store` aside). Nil when it cannot be listed.
-    private static func files(in folder: URL, notIn names: Set<String>) -> [String]? {
-        RunManifest.entries(of: folder)?.map(\.lastPathComponent)
-            .filter { !names.contains(ProfileName.folderKey($0)) }
+    /// Moves `old` to the Trash when `new`, about to take its name, lacks a file it holds, and
+    /// returns those names: none when nothing is lost and `old` is still there to be replaced.
+    /// Throws with `old` as it was when it cannot be listed or moved.
+    static func trashIfLosing(_ old: URL, to new: URL) throws -> [String] {
+        guard let lost = files(in: old, missingFrom: new) else {
+            throw CSVFolderError.folderNotReplaced(old.lastPathComponent)
+        }
+        guard !lost.isEmpty else { return [] }
+        do { try trash(old) } catch {
+            throw CSVFolderError.folderNotTrashed(
+                old.lastPathComponent, holding: lost, reason: error.englishDescription)
+        }
+        return lost
+    }
+
+    /// The entries of `old` whose names `new` does not have, Finder's `.DS_Store` aside. The
+    /// volume is asked, so names that differ only by case are one name only where it says so.
+    /// Nil when `old` cannot be listed.
+    private static func files(in old: URL, missingFrom new: URL) -> [String]? {
+        RunManifest.entries(of: old)?.map(\.lastPathComponent).filter {
+            var info = stat()
+            return lstat(new.appendingPathComponent($0).path, &info) != 0
+        }
+    }
+
+    static func trashedLine(_ name: String, holding lost: [String]) -> CLIBridge.LogLine {
+        .init(timestamp: Date(), level: .info,
+              text: "[info] moved the earlier \(name) to the Trash: the new one does not have "
+                  + listed(lost))
     }
 
     /// Up to five names for one log line. Anyone who can write to the folder chose them.
@@ -239,10 +266,7 @@ extension ReportEngine {
         do {
             let count = try ReportWriteFailure.naming(folder) {
                 try workbook.writeCSVFolder(to: folder) { lost in
-                    onLine?(.init(
-                        timestamp: Date(), level: .info,
-                        text: "[info] moved the earlier \(folder.lastPathComponent) to the Trash: "
-                            + "this run does not write \(Workbook.listed(lost))"))
+                    onLine?(Workbook.trashedLine(folder.lastPathComponent, holding: lost))
                 }
             }
             guard count > 0 else {

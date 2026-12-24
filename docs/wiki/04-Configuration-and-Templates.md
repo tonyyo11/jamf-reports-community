@@ -448,8 +448,11 @@ A run that reuses a file name (with `output.timestamp_outputs` off, or `--output
 file) replaces the earlier CSV folder as a whole. When that folder holds a CSV the new one does not
 have, such as a file of yours or a tab you have since removed, it goes to the Trash and the run log
 names the files. Where it cannot go to the Trash, as on some network volumes, it stays as it is and
-the new folder is not written. A CSV of yours named like one of the workbook's tabs is replaced, so
-keep your own files in another folder.
+the new folder is not written; every run says so in its log until you move the old one aside or the
+missing tab is back. There, keep the date and time in the names: a tab that has no data one day is
+enough to cause it. A CSV of yours named like one of the workbook's tabs is replaced, so keep your
+own files in another folder. The same rule holds for a CSV folder of the same name in the archive
+folder.
 
 `output.latest_copy: true` (default off; Config › Output) also copies each file a run made
 (the workbook, its CSV folder, the HTML and PDF formats and the inventory CSV) into a `Latest`
