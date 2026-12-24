@@ -287,6 +287,8 @@ final class LogRedactorTests: XCTestCase {
         ] {
             let redacted = LogRedactor.redact(line)
             XCTAssertFalse(redacted.contains("secret-token"), redacted)
+            XCTAssertTrue(redacted.contains("/bin/app --notify"), redacted)
+            XCTAssertEqual(redacted.hasSuffix("--mode x"), line.hasSuffix("--mode x"), redacted)
             XCTAssertEqual(LogRedactor.redact(redacted), redacted, "redacting twice changes nothing")
         }
         XCTAssertTrue(LogRedactor.isKnownNotifyWebhookHost("outlook.office.com"))

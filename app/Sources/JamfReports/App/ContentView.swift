@@ -155,7 +155,7 @@ struct ContentView: View {
                             .background(Theme.Colors.winBG)
 
                         if let toast = workspace.toast {
-                            toastView(toast)
+                            toastView(toast, in: workspace)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
                                 .zIndex(100)
                         }
@@ -417,7 +417,7 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    fileprivate func toastView(_ toast: Toast) -> some View {
+    fileprivate func toastView(_ toast: Toast, in store: WorkspaceStore) -> some View {
         HStack(spacing: 12) {
             Image(systemName: toastIcon(toast.style))
                 .font(.system(size: 14, weight: .semibold))
@@ -433,12 +433,12 @@ struct ContentView: View {
                 PNPButton(title: action.label, style: .ghost, size: .sm) {
                     NotificationCenter.default.post(
                         name: .navigateToTab, object: nil, userInfo: action.navigation)
-                    workspace.toast = nil
+                    store.toast = nil
                 }
             }
 
             Button {
-                workspace.toast = nil
+                store.toast = nil
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .bold))
@@ -464,10 +464,7 @@ struct ContentView: View {
             if !toast.isReturn {
                 AccessibilityNotification.Announcement(toast.spoken).post()
             }
-            guard let seconds = toast.displaySeconds else { return }
-            try? await Task.sleep(for: .seconds(seconds))
-            guard !Task.isCancelled else { return }
-            workspace.dismissToast(ifShowing: toast.id)
+            await store.expireToast(toast)
         }
     }
 
@@ -558,14 +555,15 @@ private struct WorkspaceStatusBar: View {
 }
 
 #if DEBUG
-/// The notice alone: it reads the store only when a button is pressed.
+/// The notice alone, with a store of its own: a success times itself out through it.
 #Preview("Toast: a failure that waits, and a success") {
     let shell = ContentView()
+    let store = WorkspaceStore(demoMode: true, jamfCLIProfileNames: { [] })
     return VStack(spacing: 0) {
         shell.toastView(Toast(
             message: "Refresh failed for the workspace. See the run log.",
-            style: .danger, action: .runHistory))
-        shell.toastView(Toast(message: "Copied.", style: .success))
+            style: .danger, action: .runHistory), in: store)
+        shell.toastView(Toast(message: "Copied.", style: .success), in: store)
     }
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
     .background(Theme.Colors.winBG)

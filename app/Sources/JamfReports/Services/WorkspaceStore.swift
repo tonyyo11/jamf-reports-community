@@ -858,8 +858,10 @@ final class WorkspaceStore {
                 profile = next
                 switched = true
             }
-            if wasDemo || switched { clearWorkspaceState() }
-            if switched { dropToasts() }
+            if wasDemo || switched {
+                clearWorkspaceState()
+                dropToasts()
+            }
             org = Self.org(for: real.first(where: { $0.name == profile }))
             refreshEnvironmentProducts()
             Task { await refreshAuthStatus() }
@@ -2438,6 +2440,18 @@ extension WorkspaceStore {
     func dropToasts() {
         coveredToast = nil
         toast = nil
+    }
+
+    /// Waits out a toast's time, then takes it down. A warning, a failure and a toast with a
+    /// button have none: they stay until dismissed.
+    func expireToast(
+        _ shown: Toast,
+        sleep: @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) async {
+        guard let seconds = shown.displaySeconds else { return }
+        try? await sleep(.seconds(seconds))
+        guard !Task.isCancelled else { return }
+        dismissToast(ifShowing: shown.id)
     }
 
     /// Clears the toast only if it is still the one that was shown, so a timer that outlives

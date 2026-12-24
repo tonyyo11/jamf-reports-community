@@ -539,6 +539,29 @@ final class ConfigServiceTests: XCTestCase {
         )
     }
 
+    /// A file no read would take back is not written.
+    func testASaveTooLargeToReadBackIsRefusedAndLeavesTheFile() throws {
+        let root = try temporaryWorkspaceRoot()
+        let profile = "config-test-\(UUID().uuidString.lowercased())"
+        try writeConfig("output:\n  output_dir: Reports\n", profile: profile, root: root)
+        let loaded = try ConfigService.load(profile: profile, workspaceRoot: root)
+        var state = loaded.state
+        state.outputDir = String(repeating: "a", count: ConfigLoader.maxConfigBytes)
+        let url = try ConfigService.configURL(for: profile, workspaceRoot: root)
+        let before = try Data(contentsOf: url)
+
+        XCTAssertThrowsError(
+            try ConfigService.save(
+                profile: profile, state: state, existingDocument: loaded.document,
+                workspaceRoot: root)
+        ) { error in
+            guard case ConfigService.ConfigError.tooLarge = error else {
+                return XCTFail("\(error)")
+            }
+        }
+        XCTAssertEqual(try Data(contentsOf: url), before)
+    }
+
     func testSaveRejectsSymlinkedConfigYAML() throws {
         // Verify rejectSymlinkDestination uses lstat (never follows links) by
         // replacing config.yaml with a symlink and asserting save throws.

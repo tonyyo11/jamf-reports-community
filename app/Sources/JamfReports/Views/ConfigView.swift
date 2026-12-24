@@ -345,6 +345,7 @@ struct ConfigView: View {
                 }
             }
         }
+        .announces(([notice.title] + notice.lines).joined(separator: ". "))
     }
 
     /// Reads config.yaml again, dropping the edits not yet saved; the notice says so.

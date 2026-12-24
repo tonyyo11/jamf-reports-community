@@ -477,7 +477,9 @@ struct OutreachView: View {
     private func copyEmailList() {
         guard let devices = snapshot.devicesByTier[selectedTier] else { return }
         let recipients = StaleDeviceService.recipientList(from: devices.map(\.email))
-        copy(text: recipients.list, then: recipients.confirmation)
+        copy(
+            text: recipients.list, then: recipients.confirmation,
+            announcing: recipients.confirmation)
     }
 
     private func copyTableCSV() {
@@ -536,8 +538,8 @@ struct OutreachView: View {
         }
     }
 
-    private func copy(text: String, then confirmation: String) {
-        SystemActions.copyToClipboard(text)
+    private func copy(text: String, then confirmation: String, announcing: String = L("Copied")) {
+        SystemActions.copyToClipboard(text, announcing: announcing)
 
         copyConfirmation = confirmation
         Task { @MainActor in

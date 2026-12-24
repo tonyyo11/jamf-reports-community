@@ -527,7 +527,8 @@ final class SystemSentenceRedactionTests: XCTestCase {
         }
     }
 
-    /// Nothing of `parts` is shown, the marker stays, and sharing the result again changes nothing.
+    /// Nothing of `parts` is shown, the marker and the line's level stay, and sharing the result
+    /// again changes nothing.
     private func assertHidden(
         _ parts: [String], in line: String, file: StaticString = #filePath, at: UInt = #line,
         by share: (String) -> String
@@ -538,6 +539,9 @@ final class SystemSentenceRedactionTests: XCTestCase {
         }
         XCTAssertTrue(
             once.contains(Localization.systemSentenceMarker), "\(line) -> \(once)",
+            file: file, line: at)
+        XCTAssertTrue(
+            once.hasPrefix(String(line.prefix { $0 != " " })), "\(line) -> \(once)",
             file: file, line: at)
         XCTAssertEqual(unnumbered(share(once)), unnumbered(once), line, file: file, line: at)
     }
@@ -555,6 +559,7 @@ final class SystemSentenceRedactionTests: XCTestCase {
         for line in lines {
             let once = shared(line)
             XCTAssertNotEqual(once, line, "the line holds something to hide")
+            XCTAssertTrue(once.hasPrefix(String(line.prefix(7))), "\(line) -> \(once)")
             XCTAssertEqual(unnumbered(shared(once)), unnumbered(once), line)
         }
     }

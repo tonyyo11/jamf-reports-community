@@ -49,6 +49,8 @@ struct ReauthenticateSheet: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var flow = OnboardingFlow()
     @State private var didPrefill = false
+    /// This attempt wrote the credentials. `flow.profileRegistered` stays true from an earlier one.
+    @State private var savedThisAttempt = false
 
     // MARK: - Pure gating / prefill helpers (unit-tested)
 
@@ -412,11 +414,26 @@ struct ReauthenticateSheet: View {
 
     // MARK: - Result / validation output
 
+    /// One announcement for credentials saved that did not pass the check: separate ones cut
+    /// each other off, and the failure alone does not say anything was saved. Nil until this
+    /// attempt has saved and its check is over.
+    nonisolated static func savedButFailed(
+        saved: Bool, checking: Bool, details: [String?]
+    ) -> String? {
+        guard saved, !checking else { return nil }
+        return ([L("SAVED — VALIDATION FAILED, RETRY")] + details.compactMap { $0 })
+            .joined(separator: ". ")
+    }
+
     @ViewBuilder
     private var resultSection: some View {
+        // The pill below says the failure with what was saved; the banners then stay quiet.
+        let saidByPill = savedThisAttempt && !flow.connectionValidated
+
         if let error = flow.lastError {
             InlineBanner(
-                icon: "exclamationmark.triangle.fill", tone: .warn, announcement: error
+                icon: "exclamationmark.triangle.fill", tone: .warn,
+                announcement: saidByPill ? nil : error
             ) {
                 Text(error)
                     .font(.footnote)
@@ -426,7 +443,9 @@ struct ReauthenticateSheet: View {
         }
 
         if let check = flow.connectionCheck {
-            ConnectionCheckBanner(verdict: check, tenantLevel: flow.platformScope == .tenant)
+            ConnectionCheckBanner(
+                verdict: check, tenantLevel: flow.platformScope == .tenant,
+                announced: !saidByPill)
         }
 
         if flow.connectionValidated {
@@ -436,10 +455,13 @@ struct ReauthenticateSheet: View {
             // Credentials were written, but validation didn't pass — keep the
             // sheet open so the operator can correct and retry.
             Pill(text: L("SAVED — VALIDATION FAILED, RETRY"), tone: .warn, icon: "exclamationmark")
-                .announces(
-                    flow.isValidatingConnection || flow.lastError != nil
-                        || flow.connectionCheck != nil
-                        ? nil : L("SAVED — VALIDATION FAILED, RETRY"))
+                .announces(Self.savedButFailed(
+                    saved: savedThisAttempt, checking: flow.isValidatingConnection,
+                    details: [
+                        flow.lastError,
+                        flow.connectionCheck?.message(
+                            tenantLevel: flow.platformScope == .tenant),
+                    ]))
         }
 
         if !flow.validationOutput.isEmpty {
@@ -575,6 +597,9 @@ struct ReauthenticateSheet: View {
         // onboarding Authenticate step and ProductConnectSheetView.)
         NSApp.keyWindow?.makeFirstResponder(nil)
         flow.lastError = nil
+        // The last attempt's verdict is not this one's.
+        flow.connectionCheck = nil
+        savedThisAttempt = false
         if isSchool {
             // The School profile is the workspace's own (`connectSchoolAsPrimary`).
             Task {
@@ -586,6 +611,7 @@ struct ReauthenticateSheet: View {
         Task {
             do {
                 try await flow.registerJamfCLIProfile()
+                savedThisAttempt = true
                 // Same validation the onboarding Validate step runs. It sets
                 // connectionValidated / validationExitCode / lastError itself.
                 await flow.validateRegisteredProfile()

@@ -202,4 +202,24 @@ final class ToastDismissTests: XCTestCase {
         XCTAssertEqual(Toast.denied(["message": "No access."])?.style, .danger)
         XCTAssertNil(Toast.denied(nil))
     }
+
+    /// Nothing is timed out from under its reader: the choice is the store's, not the view's.
+    func testAWaitingToastIsNotTimedOutAndAPassingOneIs() async {
+        let waiting = [
+            Toast(message: "w", style: .warning), Toast(message: "d", style: .danger),
+            Toast(message: "b", style: .info, action: .runHistory),
+        ]
+        for shown in waiting {
+            let store = WorkspaceStore(demoMode: true)
+            store.toast = shown
+            await store.expireToast(shown) { _ in }
+            XCTAssertEqual(store.toast?.id, shown.id, shown.message)
+        }
+        let store = WorkspaceStore(demoMode: true)
+        let passing = Toast(message: "s", style: .success)
+        store.toast = passing
+        await store.expireToast(passing) { _ in }
+        XCTAssertNil(store.toast)
+    }
 }
+
