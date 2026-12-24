@@ -74,9 +74,14 @@ struct PresentSnapshotBuilder {
         case .school:
             left = Self.schoolLeftOut
             if schoolValues(kind) == nil {
+                // A list that is there and did not read is not one never collected.
+                let unread = load?.school?.unreadable
+                    .contains(SchoolFleetService.devicesKind) == true
                 left.insert(LeftOut(
                     name: L("Devices"), wording: .cannotShow,
-                    detail: L("No Jamf School device list collected yet.")), at: 0)
+                    detail: unread
+                        ? L("The School device snapshot could not be read")
+                        : L("No Jamf School device list collected yet.")), at: 0)
             }
         }
         let changes = changesFigures(kind: kind, composition: composition)

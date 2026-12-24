@@ -180,12 +180,16 @@ struct SchoolDeviceHealth: Sendable, Equatable {
                     count: udids.intersection(attempted).count, of: udids.count)
             }
         }
-        if snapshot.unreadable.contains(SchoolFleetService.deviceDetailKind) {
+        // The scan joins to the device list: with that unread, a collected scan cannot be shown,
+        // which is not the same as never collected.
+        let listUnread = snapshot.unreadable.contains(SchoolFleetService.devicesKind)
+        if snapshot.unreadable.contains(SchoolFleetService.deviceDetailKind)
+            || (listUnread && snapshot.deviceDetail != nil) {
             detail.state = .unreadable
             return
         }
         guard let scan = snapshot.deviceDetail, !snapshot.devices.isEmpty else {
-            if scanTurnedOff, !snapshot.devices.isEmpty { detail.state = .turnedOff }
+            if scanTurnedOff, listUnread || !snapshot.devices.isEmpty { detail.state = .turnedOff }
             return
         }
         detail.state = .scanned
