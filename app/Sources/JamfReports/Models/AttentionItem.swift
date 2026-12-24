@@ -93,11 +93,14 @@ struct AttentionItem: Codable, Sendable, Equatable {
     /// Redacted as Run History's shared text is, any URL removed and the length capped. Other
     /// Macs read what is stored, so none of `text` is kept when a name to hide went unread.
     static func sanitized(_ text: String, profile: String) -> String {
-        let (shared, listed) = LogRedactor.noticingGaps {
-            LogRedactor.redactedForSharing(text, profile: profile)
-        }
-        guard listed else { return withheldText }
-        let flat = shared
+        let (clean, listed) = LogRedactor.noticingGaps { cleaned(text, profile: profile) }
+        return listed ? clean : withheldText
+    }
+
+    /// `sanitized` for a message read back. What had to be held back was when it was written; done
+    /// again here, a name that cannot be read now would hide the app's own fixed messages.
+    static func cleaned(_ text: String, profile: String) -> String {
+        let flat = LogRedactor.redactedForSharing(text, profile: profile)
             .replacingOccurrences(
                 of: #"[A-Za-z][A-Za-z0-9+.-]*://\S+"#, with: "<url>", options: .regularExpression)
             .replacingOccurrences(of: #"\p{Cc}"#, with: " ", options: .regularExpression)
@@ -133,9 +136,14 @@ struct AttentionItem: Codable, Sendable, Equatable {
         return items
     }
 
-    /// Newest sighting first: the banner's button follows the first.
+    /// Newest sighting first: the banner's button follows the first. One worked out at this
+    /// refresh was seen now, so it stands before any logged date, one still to come too.
     static func ordered(_ items: [AttentionItem]) -> [AttentionItem] {
-        items.sorted { ($0.lastSeen, $1.code.rawValue) > ($1.lastSeen, $0.code.rawValue) }
+        let logged = items.filter { !AttentionDismissals.workedOut.contains($0.code) }
+        let now = items.filter { AttentionDismissals.workedOut.contains($0.code) }
+        return [now, logged].flatMap { part in
+            part.sorted { ($0.lastSeen, $1.code.rawValue) > ($1.lastSeen, $0.code.rawValue) }
+        }
     }
 }
 

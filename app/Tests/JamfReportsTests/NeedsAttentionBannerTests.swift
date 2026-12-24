@@ -61,6 +61,10 @@ final class NeedsAttentionBannerTests: XCTestCase {
             item(.schoolZeroDevices, "old", seen: 0), item(.webhookRejected, "new", seen: 60),
         ])
         XCTAssertEqual(ordered.map(\.code), [.webhookRejected, .schoolZeroDevices])
+        XCTAssertEqual(
+            AttentionItem.ordered([
+                item(.webhookRejected, "dated ahead", seen: 9e8), item(.backupStale, "now", seen: 60),
+            ]).map(\.code), [.backupStale, .webhookRejected])
     }
 
     func testDismissHidesAnItemUntilItClearsAndOpensAgain() throws {

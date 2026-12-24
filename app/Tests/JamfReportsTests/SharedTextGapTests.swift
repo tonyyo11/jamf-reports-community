@@ -319,6 +319,26 @@ final class SharedTextGapTests: XCTestCase {
             .raised(String(repeating: "x", count: AttentionItem.maxMessageLength)))
     }
 
+    /// Reading back cleans a message and holds none back: that was decided when it was written,
+    /// and a fixed one was kept in full because a name could not be read.
+    func testAStoredAlertReadsBackInFullWhileANameCannotBeRead() throws {
+        let folder = workspace.appendingPathComponent("automation", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try lockConfig()
+        let log = AttentionLog(profile: "acme", usesAppRecord: true)
+        AttentionLog.$current.withValue(log) {
+            AttentionLog.raise(.runLogNotWritten, fixed: LK("This run could not write its run log."))
+            AttentionLog.raise(.webhookRejected, "webhook rejected")
+        }
+        log.commit()
+
+        let read = Dictionary(
+            uniqueKeysWithValues: AttentionLog.openItems(profile: "acme").map { ($0.code, $0.message) })
+        XCTAssertEqual(read[.runLogNotWritten], "This run could not write its run log.")
+        XCTAssertEqual(read[.webhookRejected], AttentionItem.withheldText)
+        XCTAssertEqual(AttentionItem.cleaned("see https://x.example/y", profile: "acme"), "see <url>")
+    }
+
     private func record(_ write: (ScheduledRunRecorder) -> Void) throws -> String {
         let recorder = try XCTUnwrap(
             ScheduledRunRecorder(workspace: workspace, label: Self.label))

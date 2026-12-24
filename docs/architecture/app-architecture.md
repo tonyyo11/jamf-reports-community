@@ -188,7 +188,7 @@ and counts up, a cleared one is removed; the result goes into the run's status f
 record (`appCollectRunLabel`'s), stamped `max(now, newest attention_at + 1 ms)` so a peer whose
 clock runs ahead cannot make this Mac's later commit read as older. It never creates `automation/`. Items decode leniently: a file
 without the keys is no record, an unknown code is skipped. A peer can write these files, so a
-record stamped past `AttentionLog.maxAttentionAt` (the year 3000) is not read, a decoded `count`
+record stamped more than a day ahead is not read, a stored message is cleaned and cut on read too, a decoded `count`
 is held to 1...`AttentionItem.maxCount`, and counting up stops there instead of overflowing. The banner entry ranks below failing
 collects and the Doctor-driven entries, above stale data ("2 things need attention: …"); its
 button follows the newest item's code (`AttentionCode.destination`: Automation for the webhook,

@@ -193,6 +193,22 @@ final class AttentionLog: Sendable {
         return files.filter { $0.lastPathComponent.hasSuffix("_status.json") }
             .compactMap(stored(in:))
             .max { $0.at < $1.at }
+            .map { ($0.at, cleaned($0.items)) }
+    }
+
+    /// More than a workspace can have; cleaning one reads several files.
+    static let maxItems = 100
+
+    /// `items` as a commit writes them, since the file is the workspace's and not only this Mac's:
+    /// one for each workspace and code, the message redacted and cut.
+    private static func cleaned(_ items: [AttentionItem]) -> [AttentionItem] {
+        var seen = Set<String>()
+        return items.filter { seen.insert("\($0.code.rawValue)|\($0.profile)").inserted }
+            .prefix(maxItems).map { item in
+                var clean = item
+                clean.message = AttentionItem.cleaned(item.message, profile: item.profile)
+                return clean
+            }
     }
 
     /// The `attention` keys of the status file at `url`, for a rewrite to carry over.
@@ -203,10 +219,6 @@ final class AttentionLog: Sendable {
         else { return [:] }
         return json.filter { [attentionKey, attentionAtKey].contains($0.key) }
     }
-
-    /// The latest `attention_at` a record may carry (the year 3000). A peer that planted a
-    /// later one would otherwise stay newest for good: no later commit could pass it.
-    static let maxAttentionAt: Double = 32_503_680_000
 
     private static let attentionKey = "attention"
     private static let attentionAtKey = "attention_at"
@@ -234,8 +246,15 @@ final class AttentionLog: Sendable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard let stored = try? decoder.decode(Stored.self, from: data),
-              let at = stored.attentionAt, at <= maxAttentionAt, let items = stored.attention
-        else { return nil }
+              let at = stored.attentionAt, let items = stored.attention else { return nil }
+        // One from a clock that is wrong would stay the newest until its day had come.
+        guard !BackupMaintenance.isDatedAhead(Date(timeIntervalSince1970: at)) else {
+            AppLogger.schedule.warning("""
+                AttentionLog: \(url.lastPathComponent, privacy: .private) is dated more than a \
+                day ahead, so its items are not read
+                """)
+            return nil
+        }
         // One worked out at each refresh is never written here, whatever a file says.
         return (at, items.compactMap { $0.item?.clampingCount() }
             .filter { !AttentionDismissals.workedOut.contains($0.code) })
