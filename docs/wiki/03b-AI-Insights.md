@@ -76,8 +76,10 @@ Settings → **AI Insights** (only visible on a macOS Golden Gate 27 or later ho
 
 - **Enable AI insights** — the master toggle; off by default.
 - **Include the AI summary in reports** — shown once AI insights are on; off by default.
-  Adds the model-written paragraph to HTML reports generated from the app. A PDF does not
-  carry it.
+  Adds the model-written paragraph to the Jamf Pro workbook and HTML report you generate from
+  the app with the Executive or Full Instance template, or a custom one with the Executive
+  Summary sheet. A PDF does not carry it. The switch is not shown on a Jamf School or Jamf
+  Protect only workspace.
 - **On-Device Foundation Model (Apple Intelligence)** — a statement, not a control. The
   model runs entirely on this Mac. Each insight card's corner reads "On-Device · Apple
   Intelligence".

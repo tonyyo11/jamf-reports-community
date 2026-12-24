@@ -280,8 +280,8 @@ is writing any more (the Mac slept through it, or the app was quit) shows WARN, 
 are dated at the run's start.
 
 **"Refresh finished with warnings".** The collect exited 0 but a source did not land. The toast is
-amber, not red, and Run History has the `[partial]` line under "Manual collect"; if the run
-could not be recorded the toast says Settings → Logging instead.
+amber, not red, and stays until you dismiss it. Run History has the `[partial]` line under
+"Manual collect"; if the run could not be recorded the toast says Settings → Logging instead.
 
 **"config.yaml changed on disk since this screen loaded it".** The file changed after the
 Config screen loaded it, so the save was refused. Reload on the Config screen, then repeat

@@ -367,6 +367,10 @@ at 14:05" in the United Kingdom, "Dec 22, 2026 at 2:05 PM" in the United States.
 cadence reads as a sentence, such as "Every Monday at 07:30". Reports, logs, file names and
 command line output keep their fixed English form.
 
+**Messages that stay.** A toast that warns, reports a failure or carries a button now stays
+until you dismiss it. VoiceOver reads each toast as it appears, and more of the app's controls
+can be reached by keyboard and VoiceOver.
+
 **Partial runs.** A run ends as OK, Partial, Failed or Skipped. Partial means something did
 not arrive, and what did arrive is written. A collect where nothing arrives is Failed.
 
