@@ -587,6 +587,15 @@ struct MobileFleetService: Sendable {
         return rows
     }
 
+    /// A file the inventory reader takes instead of the list reader: some row holds a field
+    /// no list row has. `deviceType` and `hardware` are in both shapes.
+    static func isInventoryFile(_ data: Data) -> Bool {
+        (try? inventoryRows(decoding: data))?.contains {
+            $0.mobileDeviceId != nil || $0.general != nil || $0.security != nil
+                || $0.userAndLocation != nil || $0.applications != nil
+        } == true
+    }
+
     /// The light list's rows in a file's bytes; throws `.undecodable`.
     static func listRows(decoding data: Data) throws -> [MobileDeviceListRow] {
         guard let devices = try? JSONDecoder().decode(
@@ -737,7 +746,7 @@ struct MobileFleetService: Sendable {
         guard let devices = try? listRows(decoding: data) else {
             // A file in the inventory shape is used as inventory rows: refused only when
             // neither reader can use it.
-            if (try? inventoryRows(decoding: data))?.isEmpty == false {
+            if isInventoryFile(data) {
                 AttentionLog.noteReadable([deviceKind])
             } else {
                 BoundedFile.noteOtherRefusal(kind: deviceKind, reason: BoundedFile.notAListReason)

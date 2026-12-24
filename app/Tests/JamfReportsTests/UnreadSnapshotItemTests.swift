@@ -757,6 +757,9 @@ final class UnreadSnapshotItemTests: XCTestCase {
             (#"[{"id":1,"general":"x"}]"#, [MobileFleetService.deviceKind]),
             // Decodes as inventory rows and holds none: neither reader can use it.
             (#"[{"id":1}]"#, [MobileFleetService.deviceKind]),
+            // `deviceType` and `hardware` are list fields too, so they show no other reader.
+            (#"[{"id":1,"deviceType":"iOS","name":"x"}]"#, [MobileFleetService.deviceKind]),
+            (#"[{"id":1,"hardware":{"model":"iPad"}}]"#, [MobileFleetService.deviceKind]),
         ] {
             try save(MobileFleetService.deviceKind, text)
             let refused = try await AttentionLog.recording(profile: profile) {
@@ -794,6 +797,13 @@ final class UnreadSnapshotItemTests: XCTestCase {
         // A dashboard reads each file once, so the changed one needs a new dashboard.
         let next = CoreDashboard(config: ReportConfig(), dataDir: data, workbook: Workbook())
         XCTAssertEqual(next.normalizeMobileInventory().count, 0)
+        XCTAssertEqual(
+            BoundedFile.allOtherRefusals.map(\.kind), [MobileFleetService.deviceKind])
+
+        BoundedFile.resetSizeRefusals()
+        try save(MobileFleetService.deviceKind, #"[{"id":1,"deviceType":"iOS","name":"x"}]"#)
+        let damaged = CoreDashboard(config: ReportConfig(), dataDir: data, workbook: Workbook())
+        _ = damaged.normalizeMobileInventory()
         XCTAssertEqual(
             BoundedFile.allOtherRefusals.map(\.kind), [MobileFleetService.deviceKind])
     }

@@ -2220,9 +2220,7 @@ struct CoreDashboard: Sendable {
             names: ["mobile-devices-list", "mobile_devices_list"],
             as: [MobileDeviceListRow].self,
             // A list in the inventory shape is read by the inventory rows instead.
-            readOtherwise: {
-                (try? MobileFleetService.inventoryRows(decoding: $0))?.isEmpty == false
-            }) ?? []
+            readOtherwise: MobileFleetService.isInventoryFile) ?? []
     }
 
     /// The list rows keyed by id, the join `MobileFleetService.Snapshot` makes (first row wins).
