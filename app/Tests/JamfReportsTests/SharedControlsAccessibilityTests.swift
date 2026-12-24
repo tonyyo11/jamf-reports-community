@@ -60,6 +60,51 @@ final class SharedControlsAccessibilityTests: XCTestCase {
         XCTAssertEqual(node.placeholder, "Secret entered", "\(found)")
     }
 
+    /// Sets each value in turn and tells the coordinator, as typing into the field does.
+    private func typed(
+        _ values: [String], into field: NSSecureTextField,
+        of coordinator: SecureSecretField.Coordinator
+    ) {
+        for value in values {
+            field.stringValue = value
+            coordinator.controlTextDidChange(
+                Notification(name: NSControl.textDidChangeNotification, object: field))
+        }
+    }
+
+    func testAStoredSecretStillCountsAfterAReplacementIsTypedAndDeleted() {
+        var reported: [Bool] = []
+        let coordinator = SecureSecretField.Coordinator(
+            onFinalize: { _ in }, onTextChange: { reported.append($0) })
+        let field = NSSecureTextField()
+        typed(["first"], into: field, of: coordinator)
+        coordinator.controlTextDidEndEditing(
+            Notification(name: NSControl.textDidEndEditingNotification, object: field))
+        XCTAssertEqual(field.stringValue, "")
+
+        typed(["x", ""], into: field, of: coordinator)
+
+        XCTAssertEqual(reported.last, true, "\(reported)")
+    }
+
+    func testAWipedSecretIsForgottenAndARebuiltFieldRemembersOne() {
+        var reported: [Bool] = []
+        let coordinator = SecureSecretField.Coordinator(
+            onFinalize: { _ in }, onTextChange: { reported.append($0) })
+        let field = NSSecureTextField()
+        typed(["first"], into: field, of: coordinator)
+        coordinator.controlTextDidEndEditing(
+            Notification(name: NSControl.textDidEndEditingNotification, object: field))
+
+        coordinator.sync(holdsSecret: false, field: field)
+        typed(["x", ""], into: field, of: coordinator)
+        XCTAssertEqual(reported.last, false, "wiped: \(reported)")
+
+        coordinator.sync(holdsSecret: true, field: field)
+        typed(["y", ""], into: field, of: coordinator)
+        XCTAssertEqual(reported.last, true, "held: \(reported)")
+    }
+
     func testAStaleChipSaysSoAndOpensItsDetail() async throws {
         let row = FreshnessChipRow(
             sourceDates: ["computers": Date(timeIntervalSinceNow: -40 * 86_400)])

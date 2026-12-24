@@ -12,9 +12,10 @@ import SwiftUI
 /// the UTF-8 bytes, then immediately overwrites the field's `stringValue` to
 /// drop the temporary NSString copy.
 ///
-/// `onTextChange` receives a Bool (true if the field is non-empty) on every
-/// keystroke. This drives button-enabled state without ever exposing the
-/// in-progress string value to `@Observable` diffing (P9-A-07).
+/// `onTextChange` receives a Bool on every keystroke: true while a secret is typed or
+/// held. This drives button-enabled state without ever exposing the in-progress string
+/// value to `@Observable` diffing (P9-A-07). The caller sets `holdsSecret` false when it
+/// wipes the bytes it was handed.
 ///
 /// Usage in `OnboardingView`:
 /// ```swift
@@ -31,7 +32,7 @@ struct SecureSecretField: View {
     var placeholder: String = ""
     /// A secret is typed or held. The field empties when it loses focus, so it says so.
     let holdsSecret: Bool
-    /// Called on every keystroke with `true` if the field is non-empty.
+    /// Called on every keystroke with `true` while a secret is typed or held.
     /// The Bool is the ENTIRE payload — the string itself is never passed.
     var onTextChange: ((Bool) -> Void)?
     var onFinalize: (Data) -> Void
@@ -41,7 +42,7 @@ struct SecureSecretField: View {
     var body: some View {
         NativeField(
             label: label, placeholder: holdsSecret ? L("Secret entered") : placeholder,
-            onTextChange: onTextChange, onFinalize: onFinalize)
+            holdsSecret: holdsSecret, onTextChange: onTextChange, onFinalize: onFinalize)
             .padding(.horizontal, 10)
             .frame(height: 28)
             .background(
@@ -57,6 +58,7 @@ struct SecureSecretField: View {
     struct NativeField: NSViewRepresentable {
         var label: String
         var placeholder: String
+        var holdsSecret: Bool
         var onTextChange: ((Bool) -> Void)?
         var onFinalize: (Data) -> Void
 
@@ -80,6 +82,7 @@ struct SecureSecretField: View {
             nsView.cell?.setAccessibilityLabel(label)
             context.coordinator.onFinalize = onFinalize
             context.coordinator.onTextChange = onTextChange
+            context.coordinator.sync(holdsSecret: holdsSecret, field: nsView)
         }
 
         func makeCoordinator() -> Coordinator {
@@ -93,10 +96,18 @@ struct SecureSecretField: View {
     final class Coordinator: NSObject, NSTextFieldDelegate {
         var onFinalize: (Data) -> Void
         var onTextChange: ((Bool) -> Void)?
+        /// The caller has bytes from this field, or from the one it replaced.
+        private var handedOver = false
 
         init(onFinalize: @escaping (Data) -> Void, onTextChange: ((Bool) -> Void)? = nil) {
             self.onFinalize = onFinalize
             self.onTextChange = onTextChange
+        }
+
+        /// An empty field takes the caller's word for what it holds, so a rebuilt field
+        /// knows of earlier bytes and a wipe is forgotten.
+        func sync(holdsSecret: Bool, field: NSSecureTextField) {
+            if field.stringValue.isEmpty { handedOver = holdsSecret }
         }
 
         /// Called when the user presses Return (field's target-action).
@@ -110,11 +121,11 @@ struct SecureSecretField: View {
             finalize(field)
         }
 
-        /// Called on every keystroke. Delivers only a Bool (non-empty), never
-        /// the in-progress string content (P9-A-07).
+        /// Called on every keystroke. Delivers only a Bool, never the in-progress string
+        /// content (P9-A-07).
         func controlTextDidChange(_ obj: Notification) {
             guard let field = obj.object as? NSSecureTextField else { return }
-            onTextChange?(!field.stringValue.isEmpty)
+            onTextChange?(handedOver || !field.stringValue.isEmpty)
         }
 
         private func finalize(_ field: NSSecureTextField) {
@@ -124,7 +135,10 @@ struct SecureSecretField: View {
             // Overwrite the field immediately so the NSString copy in AppKit is
             // replaced before the caller's closure fires.
             field.stringValue = ""
+            handedOver = true
             onFinalize(bytes)
+            // A value set without a keystroke (autofill) is held all the same.
+            onTextChange?(true)
         }
     }
 }
