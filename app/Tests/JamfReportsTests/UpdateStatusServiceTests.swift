@@ -990,6 +990,30 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertNil(UpdatesView.unreadableScanNote(data), "the Error Devices tile says it")
     }
 
+    /// The card and the notes under it announced at once and cut each other off.
+    func testAnUnreadSummaryIsOneAnnouncementWithTheRecovery() {
+        var snapshot = UpdateStatusService.Snapshot.empty
+        snapshot.summaryUnreadable = true
+        snapshot.scanFailuresUnreadable = true
+        let spoken = UpdatesView.unreadableSummaryAnnouncement(snapshot)
+        XCTAssertTrue(spoken.contains(UpdatesView.unreadableSummaryMessage), spoken)
+        XCTAssertTrue(spoken.hasSuffix(" Failure scan could not be read"), spoken)
+        XCTAssertFalse(spoken.contains("Status summary could not be read"), spoken)
+        XCTAssertNil(UpdatesView.notesAnnouncement(snapshot))
+
+        // With figures on screen the notes speak for themselves.
+        var figures = UpdateStatusService.Snapshot(
+            total: 3, planTotal: 0, statusBreakdown: [], planStateBreakdown: [],
+            errorDevices: [], failedPlans: [], sourceFile: nil, snapshotDate: nil)
+        figures.summaryUnreadable = true
+        XCTAssertEqual(
+            UpdatesView.notesAnnouncement(figures), "Status summary could not be read")
+        // Never collected: the note is the only report of an unread failure scan.
+        var unrun = UpdateStatusService.Snapshot.empty
+        unrun.scanFailuresUnreadable = true
+        XCTAssertEqual(UpdatesView.notesAnnouncement(unrun), "Failure scan could not be read")
+    }
+
     /// The note functions above are tested alone, so removing the places that draw them would
     /// leave them green. The screen draws the notes under the two states that show no tile and
     /// above the tiles of the third, the chips take the kinds from `expectedKinds`, and the notes

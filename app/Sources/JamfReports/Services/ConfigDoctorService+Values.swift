@@ -38,7 +38,25 @@ extension ConfigDoctorService {
         rows += productValueRows(config, profile: profile)
         rows += displayValueRows(raw)
         rows += chartStyleValueRows(raw)
+        rows += dataDirRows(profile: profile)
         return rows
+    }
+
+    /// The screens send the reader here for why a `data_dir` is refused, so the check and its
+    /// words are theirs.
+    private static func dataDirRows(profile: String) -> [DoctorRow] {
+        do {
+            _ = try WorkspacePaths.dataDir(for: profile)
+            return []
+        } catch WorkspacePaths.PathError.invalidProfile {
+            return []
+        } catch {
+            let why = WorkspacePaths.refusal(
+                of: error, workspace: ProfileService.workspaceURL(for: profile))
+            return [valueRow(
+                "jamf_cli.data_dir", L("jamf_cli.data_dir is not used on this Mac: \(why)."),
+                L("Use a path inside the workspace, or an absolute path with output.allow_absolute_paths: true. System folders are always refused."))]
+        }
     }
 
     /// `charts.story` and `charts.palette` that are not one of their values read as the

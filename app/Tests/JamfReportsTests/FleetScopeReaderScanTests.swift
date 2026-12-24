@@ -58,6 +58,7 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Views/DDMBlueprintView.swift": "names the kinds a freshness chip lists",
         "Views/ExistingCLISetupView.swift": "a preview of an auth method",
         "Views/ExtensionAttributesView.swift": "names the kinds a freshness chip lists",
+        "Views/OutreachView.swift": "a preview names an unread list's key; it reads no rows",
         "Views/SecurityPostureView.swift": "names the kinds a freshness chip lists",
         "Views/CompliancePostureView.swift": "names the kinds a freshness chip lists",
         "Views/SourcesView.swift": "lists snapshots by kind",

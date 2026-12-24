@@ -379,6 +379,20 @@ final class UnreadFileDatesTests: XCTestCase {
         XCTAssertFalse(cells.contains { $0.contains("Data as of") }, "\(cells)")
     }
 
+    /// A group analysis that lands while the screen loads, and that the read rejects, is "not
+    /// read", not "Never": whether a file is there is asked after the read. The order sits inside
+    /// the view's own load, so the source is read.
+    func testAuditAsksForAGroupAnalysisFileAfterReadingIt() throws {
+        let view = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/AuditView.swift")
+        let source = try String(contentsOf: view, encoding: .utf8)
+        let read = try XCTUnwrap(source.range(of: #"type: "group-tools-analyze""#))
+        let after = source[read.upperBound...]
+        XCTAssertTrue(after.contains("Self.heldSnapshots(loadProfile)"))
+        XCTAssertTrue(after.contains("heldAfter.hygiene"))
+    }
+
     /// The two branches sit inside the view's own load, so the source is read.
     func testAuditKeepsNoRunDateForAFileItDidNotRead() throws {
         let view = URL(fileURLWithPath: #filePath)
@@ -400,15 +414,15 @@ final class UnreadFileDatesTests: XCTestCase {
             #"hygieneNotRead ? L("Last analysis: not read")"#,
             "unread: auditNotRead)", "unread: hygieneNotRead)",
             "auditSnapshots.first != nil || held.audit",
-            "hygieneSnapshots.first != nil || held.hygiene",
+            "hygieneSnapshots.first != nil || heldAfter.hygiene",
             // The folders are asked off the main thread, through the screens' one loader with the
             // load's own `superseded()`: what a switch or a newer load left behind lands nothing
             // (`ReadSequenceTests` holds the loader to that).
             "guard let held = await ScreenLoad.paint( stillCurrent: { !superseded() }, "
                 + "read: { Self.heldSnapshots(loadProfile) } ) else { return }",
             "nonisolated static func heldSnapshots(",
-            #"return (holds("audit"), holds(ReportEngine.platformAuditKind), "#
-                + #"holds("group-tools-analyze"))"#,
+            #"return ( holds("audit"), holds(ReportEngine.platformAuditKind), "#
+                + #"holds("group-tools-analyze"), nil)"#,
             // With no audit at all, an unread Platform checks file still gets its notice.
             // With no audit at all the Platform findings still show, and an unread file of
             // theirs still gets its notice.

@@ -474,6 +474,23 @@ final class PatchStatusServiceTests: XCTestCase {
         XCTAssertEqual(PatchView.unreadableNotes(snapshot), [])
     }
 
+    /// The card and the notes under it announced at once and cut each other off.
+    func testAnUnreadSummaryIsOneAnnouncementWithTheRecovery() {
+        var snapshot = PatchStatusService.Snapshot.empty
+        snapshot.summaryUnreadable = true
+        snapshot.failuresUnreadable = true
+        let spoken = PatchView.emptyAnnouncement(snapshot) ?? ""
+        XCTAssertTrue(spoken.contains(PatchView.emptyMessage(snapshot)), spoken)
+        XCTAssertTrue(spoken.hasSuffix(" Failure scan could not be read"), spoken)
+        XCTAssertFalse(spoken.contains("Status summary could not be read"), spoken)
+        XCTAssertNil(PatchView.notesAnnouncement(snapshot))
+
+        snapshot.summaryUnreadable = false
+        XCTAssertNil(PatchView.emptyAnnouncement(snapshot))
+        XCTAssertEqual(
+            PatchView.notesAnnouncement(snapshot), "Failure scan could not be read")
+    }
+
     /// The notes and the chips' kinds are tested as functions; this holds that the screen draws
     /// the notes under its empty state, the one place they show, and takes its chips from
     /// `expectedKinds` (the view is not rendered here).

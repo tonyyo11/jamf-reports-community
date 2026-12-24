@@ -245,6 +245,8 @@ struct AuditView: View {
     /// not an audit that found nothing.
     @State private var auditNotRead = false
     @State private var hygieneNotRead = false
+    /// The data folder itself was refused, so both "not read" banners name the folder setting.
+    @State private var dataFolderRefusal: WorkspacePaths.DataDirRefusal?
     @State private var platformStamp: AuditRows.PlatformStamp?
     /// A previous audit snapshot was read, so the two drift values above mean something.
     @State private var hasPreviousAudit = false
@@ -957,7 +959,8 @@ struct AuditView: View {
                 }
             }
             if auditNotRead {
-                UnreadSnapshotBanner(text: L("The latest audit snapshot could not be read, so its findings are not listed. Run an audit to replace it."))
+                UnreadSnapshotBanner(text: dataFolderRefusal.map { SourcesView.dataFolderNotUsedText($0) }
+                    ?? L("The latest audit snapshot could not be read, so its findings are not listed. Run an audit to replace it."))
             }
             if let platformStamp {
                 let date = FileDisplay.date(platformStamp.date)
@@ -1429,7 +1432,8 @@ struct AuditView: View {
     private var hygieneContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             if hygieneNotRead {
-                UnreadSnapshotBanner(text: L("The latest group analysis could not be read, so its result is not listed. Run Analyze Groups to replace it."))
+                UnreadSnapshotBanner(text: dataFolderRefusal.map { SourcesView.dataFolderNotUsedText($0) }
+                    ?? L("The latest group analysis could not be read, so its result is not listed. Run Analyze Groups to replace it."))
             } else if unusedGroups.isEmpty {
                 EmptyStateView(
                     systemImage: "wand.and.stars",
@@ -1631,14 +1635,19 @@ struct AuditView: View {
     /// a kind with a file is "not read", never "Never".
     nonisolated static func heldSnapshots(
         _ profile: String
-    ) -> (audit: Bool, platform: Bool, hygiene: Bool) {
-        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else {
-            return (false, false, false)
+    ) -> (audit: Bool, platform: Bool, hygiene: Bool, refused: WorkspacePaths.DataDirRefusal?) {
+        let dataDir: URL
+        switch WorkspacePaths.dataDirOrRefusal(for: profile, category: .ui) {
+        case .success(let dir)?: dataDir = dir
+        // A refused folder is every list unread, never one that holds nothing.
+        case .failure(let refused)?: return (true, true, true, refused)
+        case nil: return (false, false, false, nil)
         }
         func holds(_ kind: String) -> Bool {
             FileManager.holdsSnapshot(in: dataDir.appendingPathComponent(kind, isDirectory: true))
         }
-        return (holds("audit"), holds(ReportEngine.platformAuditKind), holds("group-tools-analyze"))
+        return (
+            holds("audit"), holds(ReportEngine.platformAuditKind), holds("group-tools-analyze"), nil)
     }
 
     /// The mobile findings and their scope note, which read the saved scope: also read again
@@ -1679,6 +1688,7 @@ struct AuditView: View {
             platformChecksNotRead = false
             auditNotRead = false
             hygieneNotRead = false
+            dataFolderRefusal = nil
             platformStamp = nil
             integritySummary = nil
             duplicateSerials = DemoData.duplicateSerialsSnapshot
@@ -1714,6 +1724,7 @@ struct AuditView: View {
         platformChecksNotRead = false
         auditNotRead = false
         hygieneNotRead = false
+        dataFolderRefusal = nil
         platformStamp = nil
         duplicateSerials = .empty
         commandHealth = .empty
@@ -1783,6 +1794,7 @@ struct AuditView: View {
         ) else { return }
         // A switch cancels this task but not its awaits: a stale load must not set the flags.
         guard !superseded() else { return }
+        dataFolderRefusal = held.refused
         let scanned = commandHealth.isDetected
         var failedCommandTotal: Int?
         if let current = auditSnapshots.first,
@@ -1907,10 +1919,18 @@ struct AuditView: View {
             guard !superseded() else { return }
             unusedGroups = UnusedGroup.merging(decoded, withGroupCounts: groupsSnapshots.first?.data)
             lastHygieneDate = latestHygiene.modified
-        } else if hygieneSnapshots.first != nil || held.hygiene {
-            hygieneNotRead = true
-            AppLogger.ui.warning("AuditView: newest group analysis is not a readable list")
-            lastHygieneDate = nil
+        } else {
+            // Asked again after the read: a file that landed since `held`, and that the read
+            // rejected, is "not read", not "Never".
+            guard let heldAfter = await ScreenLoad.paint(
+                stillCurrent: { !superseded() },
+                read: { Self.heldSnapshots(loadProfile) }
+            ) else { return }
+            if hygieneSnapshots.first != nil || heldAfter.hygiene {
+                hygieneNotRead = true
+                AppLogger.ui.warning("AuditView: newest group analysis is not a readable list")
+                lastHygieneDate = nil
+            }
         }
         loadedKey = key
         if scopeReloads.take() { await loadMobileFindings(profile: profile) }

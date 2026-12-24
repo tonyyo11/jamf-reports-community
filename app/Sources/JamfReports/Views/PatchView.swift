@@ -203,10 +203,32 @@ struct PatchView: View {
             : L("Collect data for this screen with the Collect now banner when it shows, or run this command.")
     }
 
-    private var emptyState: some View {
-        Self.emptyCard(
-            snapshot, profile: workspace.profile,
-            action: workspace.collectEmptyAction(tiers: [.refresh]))
+    /// The empty card's one announcement when the summary was not read: what failed, how to
+    /// fix it, and a failure scan not read either. Two posted at once cut each other off.
+    nonisolated static func emptyAnnouncement(
+        _ snapshot: PatchStatusService.Snapshot
+    ) -> String? {
+        guard snapshot.summaryUnreadable else { return nil }
+        // The first note is the summary, which the card's title and message already say.
+        return (["\(emptyTitle(snapshot)). \(emptyMessage(snapshot))"]
+            + unreadableNotes(snapshot).dropFirst()).joined(separator: " ")
+    }
+
+    /// What the notes under the card say: nothing when the card says it.
+    nonisolated static func notesAnnouncement(
+        _ snapshot: PatchStatusService.Snapshot
+    ) -> String? {
+        snapshot.summaryUnreadable ? nil : unreadableNotes(snapshot).joined(separator: " ")
+    }
+
+    @ViewBuilder private var emptyState: some View {
+        if let refusal = snapshot.folderRefusal {
+            ReadFailureCard(refusedFolder: refusal) { reloads += 1 }
+        } else {
+            Self.emptyCard(
+                snapshot, profile: workspace.profile,
+                action: workspace.collectEmptyAction(tiers: [.refresh]))
+        }
     }
 
     /// Takes what it draws, so a preview can draw it: the screen loads its own snapshot.
@@ -223,7 +245,7 @@ struct PatchView: View {
                     profile: profile, kinds: ["patch-status"])],
                 primaryAction: action
             )
-            .announced(snapshot.summaryUnreadable)
+            .announces(Self.emptyAnnouncement(snapshot))
         }
     }
 
@@ -980,7 +1002,7 @@ struct PatchUnreadableNotes: View {
             // One announcement for them all: several at once cut each other off.
             InlineBanner(
                 icon: "exclamationmark.triangle.fill", tone: .warn,
-                announcement: note == notes.first ? notes.joined(separator: " ") : nil
+                announcement: note == notes.first ? PatchView.notesAnnouncement(snapshot) : nil
             ) { Text(note) }
         }
     }

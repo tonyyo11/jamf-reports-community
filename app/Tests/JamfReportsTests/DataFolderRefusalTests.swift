@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import JamfReports
 
@@ -41,6 +42,76 @@ final class DataFolderRefusalTests: XCTestCase {
         try Data(#"[{"id":"1","general":{"name":"Planted"}}]"#.utf8).write(
             to: computers.appendingPathComponent("computers_20261101T060000.json"))
         return workspace
+    }
+
+    private func store() -> WorkspaceStore {
+        let store = WorkspaceStore(demoMode: false, tickerRegistrar: StubTickerRegistrar())
+        store.profile = profile
+        return store
+    }
+
+    /// A profile with no workspace is not a refused folder.
+    func testNoWorkspaceIsNotARefusedFolder() {
+        let none = AuditView.heldSnapshots("../escape")
+        XCTAssertFalse(none.audit || none.platform || none.hygiene)
+        XCTAssertNil(none.refused)
+    }
+
+    /// The screens send the reader to Config Doctor for why, so it has to say.
+    func testConfigDoctorSaysWhyTheDataFolderIsRefused() throws {
+        func row() -> DoctorRow? {
+            ConfigDoctorService.run(profile: profile, includeProbes: false)
+                .rows.first { $0.id == "config.value.jamf_cli.data_dir" }
+        }
+        _ = try workspace(dataDir: "jamf-cli-data")
+        XCTAssertNil(row())
+        _ = try workspace(dataDir: "/etc")
+        let refused = try XCTUnwrap(row())
+        XCTAssertEqual(refused.severity, .warn)
+        XCTAssertTrue(
+            refused.detail.contains("that folder is reserved by macOS or holds credentials"),
+            refused.detail)
+        XCTAssertEqual(refused.hint?.contains("allow_absolute_paths"), true)
+        _ = try workspace(dataDir: "../outside")
+        XCTAssertEqual(
+            row()?.detail.contains("a relative path must stay inside the workspace"), true)
+    }
+
+    /// A refused folder is findings nobody could read, not an audit or analysis never run.
+    func testTheAuditSaysTheFolderIsRefusedAndNotThatNothingRan() async throws {
+        _ = try workspace(dataDir: "/etc")
+        let refused = SourcesView.dataFolderNotUsedText(.folderNotUsed)
+        for (tab, header) in [(0, "Last audit: not read"), (1, "Last analysis: not read")] {
+            let text = try await AccessibilityTree.text(
+                of: AuditView(selectedTab: tab).environment(store()), showing: header)
+            XCTAssertTrue(text.contains { $0.contains(refused) }, "\(tab): \(text)")
+            XCTAssertTrue(text.contains { $0.contains(header) }, "\(tab): \(text)")
+            for claim in ["No audit findings yet", "No unused groups identified"] {
+                XCTAssertFalse(text.contains { $0.contains(claim) }, "\(tab): \(text)")
+            }
+        }
+    }
+
+    /// The collect refuses the same folder, so the screen names the setting and offers none.
+    private func assertNamesTheFolderAndOffersNoCollect(_ view: some View) async throws {
+        _ = try workspace(dataDir: "/etc")
+        let text = try await AccessibilityTree.text(
+            of: view.environment(store()), showing: "Data folder not read")
+        XCTAssertTrue(text.contains { $0.contains("Data folder not read") }, "\(text)")
+        XCTAssertTrue(text.contains { $0.contains("jamf_cli.data_dir is not used") }, "\(text)")
+        XCTAssertFalse(text.contains { $0.contains("Collect now") }, "\(text)")
+    }
+
+    func testOutreachOffersNoCollectForARefusedFolder() async throws {
+        try await assertNamesTheFolderAndOffersNoCollect(OutreachView())
+    }
+
+    func testPatchOffersNoCollectForARefusedFolder() async throws {
+        try await assertNamesTheFolderAndOffersNoCollect(PatchView())
+    }
+
+    func testUpdatesOffersNoCollectForARefusedFolder() async throws {
+        try await assertNamesTheFolderAndOffersNoCollect(UpdatesView())
     }
 
     func testRefusedDataFolderReadsNothingFromTheDefaultFolder() throws {
