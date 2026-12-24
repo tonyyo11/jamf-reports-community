@@ -39,6 +39,7 @@ final class DailySummaryPresentingTests: XCTestCase {
         "DailySummary.appInstallersHealth", "DailySummary.patchPolicyHealth",
         "DailySummary.changes", "DailySummary.fleetScope", "DailySummary.matchesCarried",
         "CarriedMatches.protect", "CarriedMatches.securityCloud",
+        "CarriedMatches.securityScore",
         "RecordedFleetScope.key", "RecordedFleetScope.macsKey", "RecordedFleetScope.mobileKey",
         "RecordedFleetScope.macsBase", "RecordedFleetScope.securityWholeFleet",
         "RecordedFleetScope.macsLeftOut", "RecordedFleetScope.mobileLeftOut",
@@ -237,7 +238,7 @@ final class DailySummaryPresentingTests: XCTestCase {
             ]),
             staleSource: StaleSource(snapshot: plant("snapshot"), measuredAt: Self.fixed),
             osVersionCounts: [plant("version"): 9],
-            matchesCarried: CarriedMatches(protect: true, securityCloud: true),
+            matchesCarried: CarriedMatches(protect: true, securityCloud: true, securityScore: true),
             fleetScope: RecordedFleetScope(
                 key: plant("key"), macsKey: plant("key"), mobileKey: plant("key"),
                 macsBase: plant("base"), securityWholeFleet: true, macsLeftOut: 2,

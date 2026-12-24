@@ -72,6 +72,18 @@ final class CarriedMatchShareTests: XCTestCase {
                      "no share, no mark")
     }
 
+    /// The environment rewrite marks through the same type, so it must not drop the score's mark.
+    func testAnEnvironmentRewriteKeepsTheScoresMark() {
+        let kept = DailySummary(
+            date: "2026-12-18", totalDevices: 10, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli", securityScore: 80,
+            matchesCarried: CarriedMatches(securityScore: true))
+        let rewritten = kept.withEnvironment(
+            products: nil, protect: protectFigures(matched: .init(met: 5, of: 5), withheld: false))
+        XCTAssertEqual(rewritten.matchesCarried, CarriedMatches(securityScore: true))
+    }
+
     func testAShareThatIsNotThereIsNeverMarkedAndAShareThisRunDoesNotTouchKeepsItsMark() {
         let none = day().withEnvironment(
             products: nil, protect: protectFigures(matched: nil, withheld: true))
@@ -201,7 +213,7 @@ final class CarriedMatchShareTests: XCTestCase {
         let rules = [below("protect_matched_pct"), below("file_vault_pct")]
         let kept = day(protect: .init(met: 1, of: 2), carried: CarriedMatches(protect: true))
         XCTAssertEqual(ScheduledRunSignals.waitingRuleLines(rules: rules, current: kept), [
-            "[info] alert rule for protect_matched_pct is waiting: its share was kept from "
+            "[info] alert rule for protect_matched_pct is waiting: its figure was kept from "
                 + "an earlier run today and no run has measured it since.",
         ])
         let measured = day(protect: .init(met: 1, of: 2))

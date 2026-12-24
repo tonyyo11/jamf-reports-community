@@ -719,15 +719,15 @@ enum ScheduledRunSignals {
             + "(see the line above)"
     }
 
-    /// One `[info]` line per rule whose match share the day kept from an earlier run. Such a rule
-    /// waits for a run that measures the share (`MetricAlertEvaluator`), and Run History says
+    /// One `[info]` line per rule whose figure the day kept from an earlier run. Such a rule
+    /// waits for a run that measures it (`MetricAlertEvaluator`), and Run History says
     /// which, so a rule that has not fired is told from one that has not been judged.
     static func waitingRuleLines(rules: [AlertRule], current: DailySummary) -> [String] {
         var seen = Set<AlertMetric>()
         return rules.compactMap { rule in
             guard let metric = rule.resolvedMetric, metric.isCarried(in: current),
                   seen.insert(metric).inserted else { return nil }
-            return "[info] alert rule for \(metric.rawValue) is waiting: its share was kept from "
+            return "[info] alert rule for \(metric.rawValue) is waiting: its figure was kept from "
                 + "an earlier run today and no run has measured it since."
         }
     }
