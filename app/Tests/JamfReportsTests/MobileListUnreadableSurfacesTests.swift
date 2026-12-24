@@ -184,6 +184,34 @@ final class MobileListUnreadableSurfacesTests: XCTestCase {
         }
     }
 
+    /// One id of another type, and neither mobile reader takes the list: no sheet is written
+    /// from it, so no row with a blank name or serial number.
+    func testNoMobileSheetIsWrittenFromAListWithAMistypedID() throws {
+        let typed = #"[{"id":1,"name":"A","serialNumber":"S1","deviceType":"iOS"},"#
+            + #"{"id":"2","name":"B","serialNumber":"S2","deviceType":"iOS"}]"#
+        let flat = typed.replacingOccurrences(of: "deviceType", with: "type")
+        for text in [typed, flat] {
+            try install(MobileFleetService.deviceKind, text)
+            let lines = LineBox()
+            let dash = dashboard(lines)
+            let writers: [(String, () throws -> Void)] = [
+                ("Mobile Inventory", dash.writeMobileInventory),
+                ("Mobile Supervision Status", dash.writeMobileSupervisionStatus),
+                ("Mobile Fleet Summary", dash.writeMobileFleetSummary),
+            ]
+            for (sheet, write) in writers {
+                XCTAssertThrowsError(try write(), "\(sheet): \(text)") { error in
+                    XCTAssertEqual((error as? CoreDashboardError)?.skipReason,
+                                   "The mobile device list could not be read", sheet)
+                }
+                XCTAssertNil(dash.workbook.sheet(named: sheet), "rows were written: \(text)")
+                XCTAssertTrue(lines.lines.contains {
+                    $0.contains("[warn]") && $0.contains(sheet) && $0.contains("could not be read")
+                }, "\(sheet): \(lines.lines)")
+            }
+        }
+    }
+
     func testAReadableEmptyListIsNotUnreadableAndLogsNoWarning() throws {
         try install(MobileFleetService.deviceKind, "[]")
         let lines = LineBox()

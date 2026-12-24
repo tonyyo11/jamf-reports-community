@@ -1066,6 +1066,11 @@ struct ScoreBreakdownList: View {
     exposurePreview(ExploitedExposure(exposed: [], judgedMacs: 97, unlistedMacs: 4))
 }
 
+/// The demo feed does not list macOS 12, so the demo's own figures hold both.
+#Preview("Security Posture: some Macs behind, some not judged") {
+    exposurePreview(DemoData.securityPostureSnapshot.exposure)
+}
+
 /// Nothing collected yet: the empty state, which is not the refused-folder state.
 #Preview("Security Posture: nothing collected yet") {
     SecurityPostureView(pinned: .empty)
