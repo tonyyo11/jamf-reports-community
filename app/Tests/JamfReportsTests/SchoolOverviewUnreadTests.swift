@@ -48,6 +48,14 @@ final class SchoolOverviewUnreadTests: XCTestCase {
         XCTAssertTrue(text.contains { $0.hasPrefix("Supervised") }, "\(text)")
     }
 
+    /// With no other snapshot the unread overview is all there is, and it is not "no data".
+    func testAnUnreadOverviewAloneSaysSoAndIsNotNeverCollected() async throws {
+        let text = try await overview(
+            [SchoolFleetService.overviewKind: "not json"], showing: "In Jamf School")
+        XCTAssertTrue(saysUnread("In Jamf School", text), "\(text)")
+        XCTAssertFalse(text.contains { $0.contains("No Jamf School data yet") }, "\(text)")
+    }
+
     func testAWorkspaceThatCollectedNothingSaysNothingWasUnread() async throws {
         let text = try await overview([:], showing: "No Jamf School data yet")
         XCTAssertTrue(text.contains { $0.contains("No Jamf School data yet") }, "\(text)")
