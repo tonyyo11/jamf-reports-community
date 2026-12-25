@@ -384,6 +384,12 @@ versions in this repository map to git tags.
 - A space typed before or after a custom attribute's true value or a current version in `config.yaml`
   no longer counts as part of it. The attribute's tab could show no Mac passing, or a current version
   as outdated.
+- A date shown or used beside collected data is now the date of the file that data was read from.
+  Before, another file could date it: one a sync service or another Mac added during a read, an
+  empty mobile inventory file beside a device list, a device list beside mobile inventory rows, or
+  an empty computer list beside compliance rows. A copy of a list saved outside its folder no
+  longer dates a credential expiry or clears earlier enrollment token expiries. With a cache age
+  limit set, a collect may now list an old, unreadable enrollment list under Needs attention.
 - **Install command-line tool** in Settings now replaces only a link this app made. A link to anything else is left where it is and named, and the message says when another `jamf-reports` may run instead of the new link.
 - **Install command-line tool** in Settings now needs the app to be in `/Applications`, and the
   reasons it gives when it cannot install are now translated.
