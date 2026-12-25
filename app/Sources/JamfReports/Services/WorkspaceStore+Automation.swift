@@ -589,21 +589,27 @@ extension WorkspaceStore {
     /// unregister would leave an item nothing removes later.
     private func alignTicker(_ mode: RegistrationMode) async {
         let registrar = tickerRegistrar
+        let moves = otherCopyMoves
         // register/unregister and the status read are blocking XPC calls into
         // the Login Items service — never on the main actor.
         let outcome = await Task.detached(priority: .utility) {
-            () -> (status: TickerStatus, wants: Bool, acted: Bool) in
+            () -> (status: TickerStatus, wants: Bool, acted: Bool, settled: Bool) in
             // Unknown (the store cannot be read): leave the item as it is, and report no step
             // taken, so the hand-over still registers once the file reads again.
             guard let wants = Self.currentWantsTicker() else {
-                return (registrar.status, false, false)
+                return (registrar.status, false, false, false)
             }
+            // Read here, next to the call: the user's choice in Login Items is never registered
+            // over, whoever asks (as `bootstrapTickerHeadless`).
+            let before = registrar.status
             do {
                 if wants {
-                    // Read here, next to the call: the user's choice in Login Items is never
-                    // registered over, whoever asks (as `bootstrapTickerHeadless`).
-                    if registrar.status != .requiresApproval { try registrar.register() }
+                    if before != .requiresApproval { try registrar.register() }
                 } else if mode == .apply {
+                    // First: the call throws for an item that is not registered. Left set, a
+                    // later command-line run would take it for an unfinished move and register
+                    // the item again.
+                    AppSupport.defaults.removeObject(forKey: RenameUpgrade.pendingKey)
                     try registrar.unregister()
                 }
             } catch {
@@ -614,10 +620,20 @@ extension WorkspaceStore {
                     """
                 )
             }
-            return (registrar.status, wants, wants || mode == .apply)
+            let after = registrar.status
+            // Nothing is owed for a removed copy once the item is made anew from this app:
+            // `register()` alone does not move one already registered. With automation off,
+            // once the item reads as not registered, there is nothing to move; `.unavailable`
+            // is not that reading (outside its bundle the app does not ask).
+            let settled = wants
+                ? before == .notRegistered && after == .enabled
+                : mode == .apply && after == .notRegistered
+            return (after, wants, wants || mode == .apply, settled)
         }.value
         tickerStatus = outcome.status
         if outcome.acted { appliedWantsTicker = outcome.wants }
+        // A copy removed while this ran is newer than what it read.
+        if outcome.settled, moves == otherCopyMoves { copyAwaitingTickerMove = nil }
     }
 
     /// A pass that finds the item unregistered, wanted, and not acted on by any registration

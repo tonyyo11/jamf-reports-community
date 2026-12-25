@@ -88,6 +88,9 @@ struct SMAppServiceRegistrar: TickerRegistrar {
 
     func register() throws {
         guard Self.isBundled() else { return }
+        guard !RenameUpgrade.startedFromOldName(executable: Bundle.main.executableURL) else {
+            throw OldNameStart()
+        }
         try service.register()
     }
 
@@ -101,6 +104,13 @@ struct SMAppServiceRegistrar: TickerRegistrar {
     }
 
     func openLoginItems() { SMAppService.openSystemSettingsLoginItems() }
+}
+
+/// Reaches the log and the command line, never a screen, so it stays English.
+struct OldNameStart: LocalizedError {
+    var errorDescription: String? {
+        "this run was started by the old app name. Open the app from Applications."
+    }
 }
 
 /// Test double; a mutex guards its state.

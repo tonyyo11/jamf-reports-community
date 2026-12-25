@@ -13,6 +13,13 @@ enum AccessibilityTree {
         var value = ""
         var title = ""
         var placeholder = ""
+        var enabled = true
+        var element: NSObject?
+
+        /// As VoiceOver presses it.
+        @MainActor func press() {
+            _ = (element as AnyObject).accessibilityPerformPress?()
+        }
 
         var texts: [String] { [label, value, title].filter { !$0.isEmpty } }
         var description: String {
@@ -70,7 +77,8 @@ enum AccessibilityTree {
             role: string("accessibilityRole"), subrole: string("accessibilitySubrole"),
             label: string("accessibilityLabel"), value: string("accessibilityValue"),
             title: string("accessibilityTitle"),
-            placeholder: string("accessibilityPlaceholderValue"))
+            placeholder: string("accessibilityPlaceholderValue"),
+            enabled: (node as AnyObject).isAccessibilityEnabled?() ?? true, element: node)
         let children = (value("accessibilityChildren") as? [Any]) ?? []
         return [own] + children.compactMap { $0 as? NSObject }.flatMap(read)
     }

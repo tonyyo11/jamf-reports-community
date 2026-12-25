@@ -27,6 +27,8 @@ struct GlobalHealthBanner: View {
     var automationFolderRefused = false
     /// Why schedules.json cannot be read, in the app's language; nil when it reads.
     var scheduleStoreUnreadable: String?
+    /// Another copy of the app on this Mac, and whether it can start the scheduled runs.
+    var otherCopy: RenameUpgrade.OtherCopyState?
     /// Opens the Automation screen, where the detail and the manual controls are.
     let onOpenAutomation: () -> Void
     /// Force-collects the tiers behind the freshness issues. Optional so a
@@ -55,13 +57,7 @@ struct GlobalHealthBanner: View {
                 detail: nil,
                 action: nil
             )
-        } else if let headline = Self.headline(
-            freshness: freshnessIssues, automation: automationIssues,
-            sharedConfig: sharedConfigKeys, sharedConfigUnreadable: sharedConfigUnreadable,
-            firstSightReview: firstSightReviewKeys,
-            automationFolderRefused: automationFolderRefused,
-            scheduleStoreUnreadable: scheduleStoreUnreadable, attention: attentionItems
-        ) {
+        } else if let headline = shownHeadline {
             banner(
                 icon: headline.icon,
                 tone: headline.tone,
@@ -76,6 +72,17 @@ struct GlobalHealthBanner: View {
                     ? onDismissAttention.map { _ in dismissNamed } : nil
             )
         }
+    }
+
+    /// What the strip says now.
+    var shownHeadline: Headline? {
+        Self.headline(
+            freshness: freshnessIssues, automation: automationIssues,
+            sharedConfig: sharedConfigKeys, sharedConfigUnreadable: sharedConfigUnreadable,
+            firstSightReview: firstSightReviewKeys,
+            automationFolderRefused: automationFolderRefused,
+            scheduleStoreUnreadable: scheduleStoreUnreadable, attention: attentionItems,
+            otherCopy: otherCopy)
     }
 
     func dismissNamed() {
@@ -307,6 +314,11 @@ struct GlobalHealthBanner: View {
         return Localization.joinedNarrow(issues.prefix(3).map(\.displayName))
     }
 
+    /// Written by hand at the rename, so once for both headlines.
+    nonisolated private static var notAllowed: String {
+        L("JamfReports is not allowed to run in the background")
+    }
+
     /// One line summarising the worst thing currently wrong, plus a detail line
     /// naming the specific kinds. Returns nil when everything is healthy.
     ///
@@ -324,7 +336,8 @@ struct GlobalHealthBanner: View {
         firstSightReview: [String] = [],
         automationFolderRefused: Bool = false,
         scheduleStoreUnreadable: String? = nil,
-        attention: [AttentionItem] = []
+        attention: [AttentionItem] = [],
+        otherCopy: RenameUpgrade.OtherCopyState? = nil
     ) -> Headline? {
         // A linked-folder note is neither a late run nor a failed one.
         let automation = automation.filter { $0.kind != .warning }
@@ -430,7 +443,7 @@ struct GlobalHealthBanner: View {
                 icon: "calendar.badge.exclamationmark",
                 tone: .warn,
                 text: L("Automation is off"),
-                detail: L("JamfReports is not allowed to run in the background")
+                detail: notAllowed
             )
         }
         if !automation.isEmpty {
@@ -463,6 +476,18 @@ struct GlobalHealthBanner: View {
                 tone: .info,
                 text: L("Shared config values to review on this Mac"),
                 detail: L("\(named) — in use now; review them in Config Doctor")
+            )
+        }
+        // Ranks last: a copy this account cannot remove stays for good, so it never takes the
+        // place of an entry that has something to do.
+        if let otherCopy {
+            return Headline(
+                icon: "square.on.square",
+                tone: .warn,
+                text: L("Another copy of this app is on this Mac"),
+                detail: otherCopy == .startsRuns
+                    ? L("Scheduled runs can still be started by that copy")
+                    : L("Both use one workspace and one background item")
             )
         }
         return nil
@@ -518,6 +543,15 @@ struct GlobalHealthBanner: View {
 }
 
 #if DEBUG
+#Preview("Another copy that starts nothing") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [], isRemediating: false,
+        otherCopy: .present, onOpenAutomation: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
 #Preview("First-sight review waiting") {
     GlobalHealthBanner(
         freshnessIssues: [], automationIssues: [], isRemediating: false,
@@ -675,6 +709,29 @@ private extension AutomationHealthIssue {
         scheduleStoreUnreadable: "schedules.json ist größer, als die App liest, und wurde "
             + "deshalb nicht gelesen. Stellen Sie eine Kopie der Datei wieder her.",
         onOpenAutomation: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Another copy that can start the runs") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [], isRemediating: false,
+        otherCopy: .startsRuns, onOpenAutomation: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// Both at once: the stale data leads and keeps Collect now.
+#Preview("A source far behind schedule, with another copy") {
+    GlobalHealthBanner(
+        freshnessIssues: [DataFreshnessIssue(
+            snapshotKind: "patch-status", tier: .refresh, kind: .stale,
+            lastSuccess: Date(timeIntervalSinceNow: -30 * 86_400), consecutiveFailures: 0,
+            lastFailure: nil)],
+        automationIssues: [], isRemediating: false,
+        otherCopy: .startsRuns, onOpenAutomation: {}, onCollectNow: {})
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)

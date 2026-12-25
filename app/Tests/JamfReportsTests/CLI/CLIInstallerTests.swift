@@ -573,6 +573,25 @@ final class CLIInstallerTests: XCTestCase {
         XCTAssertEqual(try target(of: dest), source.path)
     }
 
+    /// An earlier link to another copy of this app outside /Applications is said to run, and one
+    /// left by a copy since removed is not.
+    func testAnEarlierLinkToAnotherCopyOutsideApplicationsIsSaidToRun() throws {
+        let shared = try binFolder("shared")
+        let dest = shared.appendingPathComponent(CLIInstaller.linkName)
+        let other = try makeBundle("Other.app", identifier: Self.ourIdentifier)
+        try plant(dest, pointingAt: other)
+
+        guard case let .failed(reason) = installShared(shared, source: source)
+        else { return XCTFail("the link was repointed") }
+        XCTAssertTrue(reason.contains(dest.path), reason)
+        XCTAssertEqual(try target(of: dest), other.path)
+
+        try FileManager.default.removeItem(at: other)
+        guard case let .failed(gone) = installShared(shared, source: source)
+        else { return XCTFail("the link was repointed") }
+        XCTAssertFalse(gone.contains(dest.path), gone)
+    }
+
     func testTheFolderRuleIsSaidWhateverElseIsAtTheName() throws {
         let shared = try binFolder("shared")
         let dest = shared.appendingPathComponent(CLIInstaller.linkName)

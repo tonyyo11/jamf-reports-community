@@ -22,6 +22,7 @@ jr_rename_old() {
   local volume=$1 old=$2 new=$3 link=$4 holding=$5 team=$6 stage
 
   [[ $volume == / ]] || { jr_log "not the startup volume, nothing to rename"; return 0; }
+  jr_finish_earlier "$old" "$new" "$link" "$holding" "$team"
   [[ -d $old && ! -L $old ]] || { jr_log "no app folder at ${old}"; return 0; }
   [[ ! -e $new && ! -L $new ]] || { jr_log "something is already at ${new}, ${old} left"; return 0; }
 
@@ -46,15 +47,53 @@ jr_rename_old() {
   else
     jr_log "renamed ${old} to ${new}"
     jr_repoint "$link" "$old" "$new"
-    # Scheduled runs keep the old path until the app is opened once, so leave a link there.
-    if [[ ! -e $old && ! -L $old ]] && /bin/ln -sh "${new:t}" "$old"; then
-      jr_log "left a link at ${old}"
-    else
-      jr_log "no link left at ${old}"
-    fi
+    jr_leave_link "$old" "$new"
   fi
   /bin/rmdir "$stage" 2>/dev/null
   return 0
+}
+
+# jr_finish_earlier <old app> <new app> <command link> <holding folder> <team id>: a run that a
+# restart cut short leaves its holding folder behind. One that still holds our app, with nothing
+# at either name, gives it back and the rename goes on. An empty one, with our app already at the
+# new name, still owes the two links.
+jr_finish_earlier() {
+  local old=$1 new=$2 link=$3 holding=$4 team=$5 stage
+  local -a left
+  if [[ -e $old || -L $old ]]; then
+    # An empty one left by a cut-short run would later read as links still owed.
+    for stage in "$holding"/junco.*(N/); do
+      /bin/rmdir "$stage" 2>/dev/null || jr_log "an earlier run's holding folder is left: ${stage}"
+    done
+    return 0
+  fi
+  for stage in "$holding"/junco.*(N/); do
+    left=("$stage"/*(DN))
+    if [[ ! -e $new && ! -L $new && -d $stage/app && ! -L $stage/app ]]; then
+      jr_verify_old "$stage/app" "$team" \
+        || { jr_log "an earlier run's holding folder is left: ${stage}"; continue; }
+      jr_put_back "$stage/app" "$old" "found the app of an interrupted rename"
+    elif (( ! ${#left} )) && [[ -d $new && ! -L $new ]] && jr_verify_old "$new" "$team"; then
+      jr_log "finishing an interrupted rename"
+      jr_repoint "$link" "$old" "$new"
+      jr_leave_link "$old" "$new"
+    else
+      jr_log "an earlier run's holding folder is left: ${stage}"
+      continue
+    fi
+    /bin/rmdir "$stage" 2>/dev/null
+    return 0
+  done
+}
+
+# jr_leave_link <old app> <new app>: scheduled runs keep the old path until the app is opened
+# once, so leave a link there.
+jr_leave_link() {
+  if [[ ! -e $1 && ! -L $1 ]] && /bin/ln -sh "${2:t}" "$1"; then
+    jr_log "left a link at $1"
+  else
+    jr_log "no link left at $1"
+  fi
 }
 
 # jr_put_back <held app> <old app> <why>

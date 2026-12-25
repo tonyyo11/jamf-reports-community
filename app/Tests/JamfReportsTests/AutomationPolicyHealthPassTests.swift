@@ -146,6 +146,116 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertNotNil(stampedDay)
     }
 
+    /// A removed copy can leave the item unregistered. A registration by the policy makes it
+    /// again from this app, so nothing is still owed.
+    func testARegistrationByThePolicyEndsTheWaitForARemovedCopy() async {
+        let store = makeStore(registrar: StubTickerRegistrar(status: .notRegistered))
+        store.otherCopyTrashed(removedCopy, registered: false)
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertNil(store.copyAwaitingTickerMove)
+    }
+
+    /// `register()` does not move an item that is already registered, so the warning stays.
+    func testRegisteringAnItemAlreadyOnKeepsTheWaitForARemovedCopy() async {
+        let registrar = StubTickerRegistrar(status: .enabled)
+        let store = makeStore(registrar: registrar)
+        store.otherCopyTrashed(removedCopy, registered: false)
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(store.copyAwaitingTickerMove, removedCopy)
+    }
+
+    /// With automation off there are no scheduled runs to move.
+    func testTurningAutomationOffEndsTheWaitForARemovedCopy() async throws {
+        for record in try ScheduleStore().read() {
+            _ = try ScheduleStore().remove(label: record.label)
+        }
+        let store = makeStore(registrar: StubTickerRegistrar(status: .enabled))
+        store.otherCopyTrashed(removedCopy, registered: false)
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertNil(store.copyAwaitingTickerMove)
+    }
+
+    /// The item is still registered, perhaps to the copy in the Trash, so the warning stays.
+    func testAnUnregistrationThatFailsKeepsTheWaitForARemovedCopy() async throws {
+        for record in try ScheduleStore().read() {
+            _ = try ScheduleStore().remove(label: record.label)
+        }
+        let store = makeStore(registrar: StaysRegisteredRegistrar())
+        store.otherCopyTrashed(removedCopy, registered: false)
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertEqual(store.copyAwaitingTickerMove, removedCopy)
+    }
+
+    /// A copy removed while a registration is under way is newer than what that registration
+    /// read, so its warning stays.
+    func testARegistrationUnderWayKeepsTheWaitForACopyRemovedAfterItBegan() async throws {
+        let gate = RegistrationGate()
+        let store = makeStore(registrar: SettlingRegistrar(gate: gate))
+        let applying = Task { @MainActor in await store.applyAutomationPolicy() }
+        try await waitUntil { gate.hasStarted }
+
+        store.otherCopyTrashed(removedCopy, registered: false)
+        gate.release()
+        await applying.value
+
+        XCTAssertEqual(store.copyAwaitingTickerMove, removedCopy)
+    }
+
+    /// An unreadable status is not "nothing left registered": an app outside its bundle does
+    /// not ask Login Items.
+    func testAnUnreadableStatusKeepsTheWaitForARemovedCopy() async throws {
+        for record in try ScheduleStore().read() {
+            _ = try ScheduleStore().remove(label: record.label)
+        }
+        let store = makeStore(registrar: UnbundledRegistrar())
+        store.otherCopyTrashed(removedCopy, registered: false)
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertEqual(store.copyAwaitingTickerMove, removedCopy)
+    }
+
+    private var removedCopy: URL { URL(fileURLWithPath: "/Applications/JamfReports.app") }
+
+    /// Left set, the next command-line run would take it for a move still to finish and
+    /// register the item the user had just turned off.
+    func testTurningAutomationOffForgetsAnUnfinishedRegistration() async throws {
+        for record in try ScheduleStore().read() {
+            _ = try ScheduleStore().remove(label: record.label)
+        }
+        AppSupport.defaults.set(true, forKey: RenameUpgrade.pendingKey)
+        addTeardownBlock { AppSupport.defaults.removeObject(forKey: RenameUpgrade.pendingKey) }
+        let registrar = StubTickerRegistrar(status: .enabled)
+
+        await makeStore(registrar: registrar).applyAutomationPolicy()
+
+        XCTAssertEqual(registrar.unregisterCalls, 1)
+        XCTAssertFalse(AppSupport.defaults.bool(forKey: RenameUpgrade.pendingKey))
+    }
+
+    /// macOS refuses to unregister an item that is not registered, which is the state an
+    /// unfinished move leaves.
+    func testTurningAutomationOffForgetsItWhenThereIsNothingToUnregister() async throws {
+        for record in try ScheduleStore().read() {
+            _ = try ScheduleStore().remove(label: record.label)
+        }
+        AppSupport.defaults.set(true, forKey: RenameUpgrade.pendingKey)
+        addTeardownBlock { AppSupport.defaults.removeObject(forKey: RenameUpgrade.pendingKey) }
+
+        await makeStore(registrar: UnregisteredRegistrar()).applyAutomationPolicy()
+
+        XCTAssertFalse(AppSupport.defaults.bool(forKey: RenameUpgrade.pendingKey))
+    }
+
     /// The apply is a registration step like the hand-over: an item the user turned off in
     /// Login Items is not registered over, at launch or on any policy change, and the pass the
     /// call ends with reports it.
@@ -1194,6 +1304,22 @@ private final class FlippingRegistrar: TickerRegistrar, @unchecked Sendable {
     func openLoginItems() {}
 }
 
+/// What the real registrar answers outside a bundle.
+private struct UnbundledRegistrar: TickerRegistrar {
+    var status: TickerStatus { .unavailable }
+    func register() throws {}
+    func unregister() throws {}
+    func openLoginItems() {}
+}
+
+/// An item that is on and cannot be unregistered.
+private struct StaysRegisteredRegistrar: TickerRegistrar {
+    var status: TickerStatus { .enabled }
+    func register() throws {}
+    func unregister() throws { throw NSError(domain: "SMAppService", code: 1) }
+    func openLoginItems() {}
+}
+
 /// A flag a task sets and the test reads.
 private final class Flag: @unchecked Sendable {
     private let lock = NSLock()
@@ -1269,5 +1395,12 @@ private final class FirstStatusReadHangsRegistrar: TickerRegistrar, @unchecked S
 
     func register() throws {}
     func unregister() throws {}
+    func openLoginItems() {}
+}
+
+private struct UnregisteredRegistrar: TickerRegistrar {
+    var status: TickerStatus { .notRegistered }
+    func register() throws {}
+    func unregister() throws { throw NSError(domain: "SMAppService", code: 6) }
     func openLoginItems() {}
 }

@@ -1116,8 +1116,8 @@ versions in this repository map to git tags.
   screen when **Manage automation** is off as well.
 - While an older copy of the app can still be the one that starts your scheduled runs, the
   **Automation** screen now says so under the second-copy warning, which offers to move that copy
-  to the Trash. The app cannot move a copy that a package installed: an administrator has to
-  remove it.
+  to the Trash where this account can. A copy that a package installed it cannot move: an
+  administrator has to remove it.
 - When another Mac or a sync service puts a newer data file in place while a report is being written, the report now dates its figures by the file it read. The App Installers and patch policy dates, the dates in a report for a workspace with only Jamf Protect, and the workbook's "Data as of" could name the newer file over the older figures.
 - Add connection and the connection's ID check now say that the server could not be reached, or that the login keychain is locked, instead of an exit code or a request to check the client ID and secret.
 - The Generate sheet's sign-in warning, and the placeholders for a blueprint with no name or source and a backup change with no path, are now translated.
@@ -1140,6 +1140,12 @@ versions in this repository map to git tags.
 - Security Posture no longer says no Mac is behind a fix for an actively exploited vulnerability when the SOFA feed is empty or judged no Mac, and says how many Macs it could not judge when it judged only some, counting the Macs Jamf reports no macOS version for. Where some were not judged, the Macs behind a fix are counted out of the Macs judged.
 - Security Posture says when the cached SOFA feed could not be read, instead of that none is cached.
 - On Re-authenticate, a second save that fails no longer shows the earlier attempt's connection check beside the new error.
+- While another copy of the app is on the Mac, the health strip says so on every screen, and whether
+  that copy can still start the scheduled runs. Anything else the strip has to show, stale data
+  included, comes first. Opening this app moves the runs to it, but the other copy can take
+  them back until it is removed. If **Move to Trash** removes the copy but the background item cannot
+  be moved to this app, the warning stays and offers **Retry**. A copy that another account left
+  outside the Applications folders is not mentioned.
 
 ## [2.12.0] - 2026-11-23
 
