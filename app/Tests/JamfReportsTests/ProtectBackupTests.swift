@@ -469,10 +469,11 @@ final class ProtectBackupTests: XCTestCase {
         try make("20260502T010101", pro: proOK)
         try make("20260503T010101", pro: elsewhere)
         try make("20260504T010101", pro: elsewhere)
+        try make("20260505T010101", pro: elsewhere)
         BackupMaintenance.pruneScheduledBackups(profile: ctx.profile, keep: 2)
         XCTAssertEqual(
             try FileManager.default.contentsOfDirectory(atPath: backups.path).sorted(),
-            ["20260501T010101", "20260502T010101", "20260504T010101"])
+            ["20260501T010101", "20260502T010101", "20260504T010101", "20260505T010101"])
     }
 
     // MARK: - backup(): skipped
@@ -849,7 +850,185 @@ final class ProtectBackupTests: XCTestCase {
         }
     }
 
-    func test_pruneHoldsAProFailedBackupThenRemovesItWithoutCountingIt() throws {
+    /// Where Jamf Pro is declined on shared storage every backup is a Protect one: each new one
+    /// took the place of the one before, so a single one was ever kept.
+    func test_pruneKeepsTenBackupsOfAWorkspaceThatBacksUpProtectAlone() throws {
+        let ctx = try makeContext(config: connectedConfig, protect: .ok)
+        let backups = ctx.workspace.appendingPathComponent("backups", isDirectory: true)
+        let names = (1...11).map { String(format: "202605%02dT010101", $0) }
+        for (index, name) in names.enumerated() {
+            try makeBackup(name, in: backups, Kind(pro: "skipped"))
+            BackupMaintenance.pruneScheduledBackups(
+                profile: ctx.profile, keep: BackupMaintenance.defaultKeepCount)
+            XCTAssertEqual(
+                try FileManager.default.contentsOfDirectory(atPath: backups.path).sorted(),
+                Array(names[...index].suffix(10)), "after run \(index + 1)")
+        }
+    }
+
+    /// Those without a Jamf Pro part stay beside the ten with it, and go with the last of them:
+    /// nothing else would ever remove them once Jamf Pro is backed up again.
+    func test_pruneRemovesProtectBackupsOlderThanTheTenWithJamfPro() throws {
+        let ctx = try makeContext(config: connectedConfig, protect: .ok)
+        let backups = ctx.workspace.appendingPathComponent("backups", isDirectory: true)
+        let names = (1...24).map { String(format: "202605%02dT010101", $0) }
+        for (index, name) in names.enumerated() {
+            let isSkipped = (10...12).contains(index)
+            try makeBackup(name, in: backups, Kind(pro: isSkipped ? "skipped" : "ok"))
+            BackupMaintenance.pruneScheduledBackups(
+                profile: ctx.profile, keep: BackupMaintenance.defaultKeepCount)
+            let left = try FileManager.default.contentsOfDirectory(atPath: backups.path).sorted()
+            switch index {
+            case 12: XCTAssertEqual(left, Array(names[...12]), "three beside the ten")
+            case 21: XCTAssertEqual(left, Array(names[9...21]), "the tenth is older than they are")
+            case 22: XCTAssertEqual(left, Array(names[13...22]), "and here it is newer")
+            default: break
+            }
+        }
+    }
+
+    func test_pruneGivesNoPlaceToAProtectBackupWithoutFiles() throws {
+        try assertPrune(
+            [Kind(pro: "skipped"), Kind(pro: "skipped"), Kind(pro: "skipped", files: 0),
+             Kind(pro: "skipped", files: 0), Kind(pro: "skipped")],
+            keep: 2, leaves: [2, 5])
+    }
+
+    func test_pruneCountsAHeldProtectBackupAmongThoseItKeeps() throws {
+        let partial = Kind(pro: "skipped", protect: "partial")
+        try assertPrune(
+            [Kind(pro: "skipped"), Kind(pro: "skipped"), partial, partial],
+            keep: 2, leaves: [2, 3, 4])
+    }
+
+    /// Neither another Mac's nor one dated ahead takes a place from this Mac's.
+    func test_pruneCountsOnlyThisMacsProtectBackupsThatHaveTheirDate() throws {
+        let other = Kind(pro: "skipped", host: "another-mac")
+        try assertPrune(
+            [Kind(pro: "skipped"), Kind(pro: "skipped"), other, other, Kind(pro: "skipped"),
+             Kind(pro: "skipped", isAhead: true)],
+            keep: 2, leaves: [2, 3, 4, 5, 6], isShared: true)
+    }
+
+    /// Makes one backup a day from 1 May on; `leaves` names the days whose backup stays.
+    private func assertPrune(
+        _ kinds: [Kind], keep: Int, leaves: [Int], isShared: Bool = false,
+        line: UInt = #line
+    ) throws {
+        let ctx = try makeContext(config: connectedConfig, protect: .ok)
+        let backups = ctx.workspace.appendingPathComponent("backups", isDirectory: true)
+        let names = kinds.indices.map { String(format: "202605%02dT010101", $0 + 1) }
+        for (name, kind) in zip(names, kinds) { try makeBackup(name, in: backups, kind) }
+        BackupMaintenance.pruneScheduledBackups(
+            profile: ctx.profile, keep: keep, volumeIsLocal: { _ in !isShared })
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: backups.path).sorted(),
+            leaves.map { names[$0 - 1] }, line: line)
+    }
+
+    /// On any folder what goes is what the rule before took, less the newest of those without a
+    /// Jamf Pro part that hold files and are no older than the backups with one. A backup with one
+    /// goes or stays as before.
+    func test_pruneTakesWhatTheRuleBeforeTookLessThePlacesOfTheirOwn() throws {
+        let ctx = try makeContext(config: connectedConfig, protect: .ok)
+        let backups = ctx.workspace.appendingPathComponent("backups", isDirectory: true)
+        var state: UInt64 = 20_261_224
+        func pick<T>(_ all: [T]) -> T {
+            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return all[Int((state >> 33) % UInt64(all.count))]
+        }
+        let names = (1...15).map { String(format: "202605%02dT010101", $0) }
+        var (spared, agedOut) = (0, 0)
+        for round in 0..<36 {
+            let keep = [1, 2, 10][round % 3]
+            try? FileManager.default.removeItem(at: backups)
+            let made = try names.map { name in
+                let kind = Kind(
+                    pro: pick(["ok", "ok", "ok", "failed", "skipped", "skipped", "school"]),
+                    protect: pick(["ok", "ok", "ok", "partial", "failed"]),
+                    files: pick([3, 3, 3, 0]), isEdited: pick([false, false, false, true]))
+                try makeBackup(name, in: backups, kind)
+                return (name: name, kind: kind)
+            }
+            BackupMaintenance.pruneScheduledBackups(profile: ctx.profile, keep: keep)
+            let gone = Set(names).subtracting(
+                try FileManager.default.contentsOfDirectory(atPath: backups.path))
+            let expected = removed(made, keep: keep)
+            XCTAssertEqual(gone, expected.now, "keep \(keep): \(made)")
+            spared += expected.before.subtracting(expected.now).count
+            agedOut += expected.agedOut
+        }
+        XCTAssertGreaterThan(spared, 20, "it keeps more")
+        XCTAssertGreaterThan(agedOut, 5, "and some only for a time")
+    }
+
+    /// `before` is the rule of 2.11 and 2.12: one without a Jamf Pro part went as soon as a newer
+    /// Protect part was complete. `made` is oldest first.
+    private func removed(
+        _ made: [(name: String, kind: Kind)], keep: Int
+    ) -> (before: Set<String>, now: Set<String>, agedOut: Int) {
+        var (newerIsComplete, held, rank, places) = (false, 0, 0, 0)
+        var ordinary: [(name: String, index: Int, files: Int)] = []
+        var released: [(name: String, index: Int, rank: Int)] = []
+        for (index, backup) in made.reversed().enumerated() {
+            let kind = backup.kind
+            if kind.lacksJamfPro, !kind.isEdited, kind.files > 0 { rank += 1 }
+            let isHeld = !newerIsComplete && (kind.lacksJamfPro || kind.protect != "ok")
+                && held < max(keep, 10)
+            if kind.protect == "ok" { newerIsComplete = true }
+            if isHeld { held += 1; continue }
+            if !kind.lacksJamfPro {
+                ordinary.append((backup.name, index, kind.files))
+            } else if !kind.isEdited {
+                released.append((backup.name, index, kind.files > 0 ? rank : .max))
+            }
+        }
+        var (expired, lastPlace): (Set<String>, Int) = ([], made.count)
+        for backup in ordinary {
+            if places >= keep { expired.insert(backup.name); continue }
+            if backup.files > 0 { places += 1; if places == keep { lastPlace = backup.index } }
+        }
+        let now = released.filter { $0.rank > keep || $0.index > lastPlace }
+        return (expired.union(released.map(\.name)), expired.union(now.map(\.name)),
+                now.filter { $0.rank <= keep }.count)
+    }
+
+    private struct Kind {
+        var pro = "ok"
+        var protect = "ok"
+        var files = 3
+        /// The manifest says that Jamf Pro failed, and the folder holds its files.
+        var isEdited = false
+        var isAhead = false
+        var host = SharedWorkspace.currentHost.id
+        var lacksJamfPro: Bool { pro == "failed" || pro == "skipped" }
+    }
+
+    private func makeBackup(_ name: String, in backups: URL, _ kind: Kind) throws {
+        let dir = backups.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: dir.appendingPathComponent("protect"), withIntermediateDirectories: true)
+        if kind.pro == "ok" || (kind.lacksJamfPro && kind.isEdited) {
+            try write("{}", to: dir.appendingPathComponent("computers.json"))
+        }
+        var pro: [String: Any] = ["state": kind.pro, "exit_code": kind.pro == "ok" ? 0 : 1]
+        if kind.pro == "school" {
+            pro = ["state": "skipped", "reason": BackupProductResult.noJamfProReason]
+        }
+        try write(kind.host, to: dir.appendingPathComponent(".jrc-host"))
+        try JSONSerialization.data(withJSONObject: [
+            "label": "scheduled-x", "file_count": kind.files,
+            "created_at": kind.isAhead ? "2099-01-01T00:00:00Z" : "2026-05-01T01:01:01Z",
+            "products": [
+                "pro": pro,
+                "protect": [
+                    "state": kind.protect, "exit_code": kind.protect == "ok" ? 0 : 7,
+                    "object_counts": kind.protect == "failed" ? [:] : ["plans": 1],
+                ] as [String: Any]],
+        ]).write(to: dir.appendingPathComponent("manifest.json"))
+    }
+
+    func test_pruneHoldsAProFailedBackupThenGivesItAPlaceOfItsOwn() throws {
         let ctx = try makeContext(config: connectedConfig, protect: .ok)
         let backups = ctx.workspace.appendingPathComponent("backups", isDirectory: true)
         let ok = BackupProductResult(state: .ok, exitCode: 0, objectCounts: ["plans": 1])
@@ -866,13 +1045,15 @@ final class ProtectBackupTests: XCTestCase {
         try make("20260502T010101", pro: "ok")
         try make("20260503T010101", pro: "failed")
         try make("20260504T010101", pro: "failed")
+        try make("20260505T010101", pro: "failed")
 
         BackupMaintenance.pruneScheduledBackups(profile: ctx.profile, keep: 2)
 
         let left = try FileManager.default.contentsOfDirectory(atPath: backups.path).sorted()
-        XCTAssertEqual(left, ["20260501T010101", "20260502T010101", "20260504T010101"],
-                       "the newest Pro-failed one is held, the superseded one is removed, and "
-                       + "neither takes a place from the two Jamf Pro backups")
+        XCTAssertEqual(
+            left, ["20260501T010101", "20260502T010101", "20260504T010101", "20260505T010101"],
+            "the newest two Pro-failed ones are kept, the third is removed, and none takes a "
+                + "place from the two Jamf Pro backups")
     }
 
     func test_pruneKeepsAProFailedBackupThatHoldsJamfProFilesAndRemovesAGenuineOne() throws {
@@ -893,6 +1074,7 @@ final class ProtectBackupTests: XCTestCase {
                 .write(to: dir.appendingPathComponent("manifest.json"))
             try write("host", to: dir.appendingPathComponent(".jrc-host"))
         }
+        try make("20260430T010101", pro: "failed", extra: ["protect/plans"])
         try make("20260501T010101", pro: "ok", extra: ["computers"])
         try make("20260502T010101", pro: "failed", extra: ["protect/plans"])
         try make("20260503T010101", pro: "failed", extra: ["protect/plans", "computers"])
@@ -902,9 +1084,9 @@ final class ProtectBackupTests: XCTestCase {
         BackupMaintenance.pruneScheduledBackups(profile: ctx.profile, keep: 2, onLine: lines.append)
 
         let left = try FileManager.default.contentsOfDirectory(atPath: backups.path).sorted()
-        XCTAssertEqual(left, ["20260501T010101", "20260503T010101", "20260504T010101"],
-                       "the genuine Pro-failed backup is removed; the edited one is kept and "
-                       + "takes no place from the Jamf Pro backups")
+        XCTAssertEqual(left, ["01", "02", "03", "04"].map { "202605\($0)T010101" },
+                       "the genuine Pro-failed one older than both Jamf Pro backups is removed; the "
+                       + "edited one is kept and takes neither of the two kinds of place")
         XCTAssertTrue(lines.texts.contains(
             "[warn] backup 20260503T010101: manifest says the Jamf Pro part failed or was "
                 + "skipped but the folder holds Jamf Pro files — kept"), "\(lines.texts)")

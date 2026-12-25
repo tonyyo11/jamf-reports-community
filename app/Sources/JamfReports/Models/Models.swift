@@ -166,7 +166,7 @@ struct Schedule: Identifiable, Sendable {
             case .jamfCLIFull:
                 L("Runs collect to refresh jamf-cli data, then generates a workbook. Use this for a self-contained scheduled run.")
             case .backup:
-                L("Runs jamf-cli pro backup to export Jamf Pro configuration objects (policies, profiles, scripts, groups) into the workspace's backups folder. Keeps the last 10 scheduled backups. No data collection, no report.")
+                L("Runs jamf-cli pro backup to export Jamf Pro configuration objects (policies, profiles, scripts, groups) into the workspace's backups folder. Keeps the last 10 scheduled backups, and up to 10 more without a Jamf Pro part. No data collection, no report.")
             }
         }
 

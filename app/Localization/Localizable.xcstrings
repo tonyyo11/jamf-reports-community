@@ -149572,42 +149572,42 @@
         }
       }
     },
-    "Runs jamf-cli pro backup to export Jamf Pro configuration objects (policies, profiles, scripts, groups) into the workspace's backups folder. Keeps the last 10 scheduled backups. No data collection, no report." : {
+    "Runs jamf-cli pro backup to export Jamf Pro configuration objects (policies, profiles, scripts, groups) into the workspace's backups folder. Keeps the last 10 scheduled backups, and up to 10 more without a Jamf Pro part. No data collection, no report." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Führt jamf-cli pro backup aus, um Jamf Pro-Konfigurationsobjekte (Richtlinien, Profile, Skripte, Gruppen) in den Ordner backups des Arbeitsbereichs zu exportieren. Behält die letzten 10 geplanten Backups. Keine Datenerfassung, kein Bericht."
+            "value" : "Führt jamf-cli pro backup aus, um Jamf Pro-Konfigurationsobjekte (Richtlinien, Profile, Skripte, Gruppen) in den Ordner backups des Arbeitsbereichs zu exportieren. Behält die letzten 10 geplanten Backups und bis zu 10 weitere ohne Jamf Pro-Teil. Keine Datenerfassung, kein Bericht."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ejecuta jamf-cli pro backup para exportar los objetos de configuración de Jamf Pro (políticas, perfiles, scripts, grupos) a la carpeta backups del espacio de trabajo. Conserva las últimas 10 copias de seguridad programadas. Sin recopilación de datos ni informe."
+            "value" : "Ejecuta jamf-cli pro backup para exportar los objetos de configuración de Jamf Pro (políticas, perfiles, scripts, grupos) a la carpeta backups del espacio de trabajo. Conserva las últimas 10 copias de seguridad programadas y hasta 10 más sin la parte de Jamf Pro. Sin recopilación de datos ni informe."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exécute jamf-cli pro backup pour exporter les objets de configuration Jamf Pro (stratégies, profils, scripts, groupes) dans le dossier de sauvegardes de l’espace de travail. Conserve les 10 dernières sauvegardes planifiées. Aucune collecte de données, aucun rapport."
+            "value" : "Exécute jamf-cli pro backup pour exporter les objets de configuration Jamf Pro (stratégies, profils, scripts, groupes) dans le dossier de sauvegardes de l’espace de travail. Conserve les 10 dernières sauvegardes planifiées, et jusqu’à 10 autres sans la partie Jamf Pro. Aucune collecte de données, aucun rapport."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esegue jamf-cli pro backup per esportare gli oggetti di configurazione di Jamf Pro (policy, profili, script, gruppi) nella cartella backups dello spazio di lavoro. Conserva gli ultimi 10 backup pianificati. Nessuna raccolta dati, nessun report."
+            "value" : "Esegue jamf-cli pro backup per esportare gli oggetti di configurazione di Jamf Pro (policy, profili, script, gruppi) nella cartella backups dello spazio di lavoro. Conserva gli ultimi 10 backup pianificati e fino ad altri 10 senza la parte Jamf Pro. Nessuna raccolta dati, nessun report."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-cli pro backupを実行して、Jamf Proの構成オブジェクト（ポリシー、プロファイル、スクリプト、グループ）をワークスペースのbackupsフォルダに書き出します。スケジュールされたバックアップは直近10件を保持します。データ収集もレポートも行いません。"
+            "value" : "jamf-cli pro backupを実行して、Jamf Proの構成オブジェクト（ポリシー、プロファイル、スクリプト、グループ）をワークスペースのbackupsフォルダに書き出します。スケジュールされたバックアップは直近10件を保持し、Jamf Proの部分がないものはさらに最大10件を保持します。データ収集もレポートも行いません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Executa jamf-cli pro backup para exportar objetos de configuração do Jamf Pro (políticas, perfis, scripts, grupos) para a pasta de backups do espaço de trabalho. Mantém os últimos 10 backups agendados. Sem coleta de dados e sem relatório."
+            "value" : "Executa jamf-cli pro backup para exportar objetos de configuração do Jamf Pro (políticas, perfis, scripts, grupos) para a pasta de backups do espaço de trabalho. Mantém os últimos 10 backups agendados e até 10 outros sem a parte do Jamf Pro. Sem coleta de dados e sem relatório."
           }
         }
       }

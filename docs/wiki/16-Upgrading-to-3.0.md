@@ -374,8 +374,11 @@ Jamf Pro still waits for your choice is Partial and posts the failure card. With
 backups turned off on that Mac and only the Protect part waiting, no card is posted: **Needs
 attention** lists it. The app keeps the
 newest 10 scheduled Jamf Pro backups that hold files and are not dated in the future; an empty or
-unfinished folder takes none of those places. On shared storage it deletes only the ones this
-Mac made. Backups
+unfinished folder takes none of those places. Of the scheduled backups without a Jamf Pro part, where
+you declined it or it failed, it keeps the newest 10 beside them; once there are 10 Jamf Pro backups,
+one that is older than all of these goes too, unless it still waits for a later backup with a
+complete Protect part. After you turn Protect off, up to 10 of them can stay until you delete them.
+On shared storage it deletes only the ones this Mac made. Backups
 can contain secrets, so protect the folder. With jamf-cli 1.40.0 or later, a Jamf Pro backup also
 holds the action log, with names. A workspace with only Jamf Protect has no backup in this version.
 

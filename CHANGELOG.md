@@ -367,6 +367,7 @@ versions in this repository map to git tags.
 - A count that cannot be read shows a dash, not 0, in the Hardware Models sheet and on the Policy & Profile Health screen, and a total that needs it does too.
 - The Cover's "Not in this workbook" row also names a sheet whose saved data holds `null` and that has no tab of its own to say so, such as Compliance Devices or MDM Command Health.
 - The webhook card for a scheduled or command-line run that ends Partial (exit 7), such as one where a source did not land, now says Status: Partial in a warning colour instead of Success. If something matches on the card's status, expect Partial for these runs.
+- Scheduled backups without a Jamf Pro part, where Jamf Pro is declined on shared storage or its part failed, have ten places of their own. Each was deleted as soon as a newer one had a complete Jamf Protect part, so a workspace that backs up only Jamf Protect kept a single backup. They still take no place from the backups with a Jamf Pro part. One that is older than ten kept backups with a Jamf Pro part goes, unless it still waits for a later backup with a complete Jamf Protect part. No clean-up run deletes a backup that it would have kept before. After you turn Jamf Protect off, up to ten can stay until you delete them.
 
 ### Removed
 
