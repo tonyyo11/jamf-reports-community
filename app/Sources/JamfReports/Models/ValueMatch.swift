@@ -15,6 +15,12 @@ extension String {
         foldingDotlessI.containsValue(needle.foldingDotlessI)
     }
 
+    /// A configured value, or one from the data about to be compared with it: no space around
+    /// it, the four i's as one, lowercase. Compare two of these, never the raw texts.
+    var comparisonForm: String {
+        trimmingCharacters(in: .whitespacesAndNewlines).foldingDotlessI.lowercased()
+    }
+
     var foldingDotlessI: String {
         replacingOccurrences(of: "\u{131}", with: "i")
             .replacingOccurrences(of: "\u{130}", with: "i")

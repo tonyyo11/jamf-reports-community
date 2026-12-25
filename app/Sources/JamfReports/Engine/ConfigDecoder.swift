@@ -234,7 +234,8 @@ extension CustomEAConfig {
         name = try c.decode(String.self, forKey: .name)
         column = try c.decode(String.self, forKey: .column)
         type = try c.decode(EAType.self, forKey: .type)
-        trueValue = try c.decodeIfPresent(String.self, forKey: .trueValue)
+        trueValue = try c.decodeIfPresent(String.self, forKey: .trueValue)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         warningThreshold = try c.decodeIfPresent(Int.self, forKey: .warningThreshold)
         criticalThreshold = try c.decodeIfPresent(Int.self, forKey: .criticalThreshold)
         currentVersions = c.lenientStrings(forKey: .currentVersions)

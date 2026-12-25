@@ -379,6 +379,9 @@ versions in this repository map to git tags.
 - A value with a Turkish dotted or dotless i now matches what you typed in `config.yaml`: the on and
   off words of the security policy, and a yes-or-no custom attribute's true value. Such a value
   could be left unmeasured or counted as a fail, on any Mac.
+- A space typed before or after a custom attribute's true value or a current version in `config.yaml`
+  no longer counts as part of it. The attribute's tab could show no Mac passing, or a current version
+  as outdated.
 - **Install command-line tool** in Settings now replaces only a link this app made. A link to anything else is left where it is and named, and the message says when another `jamf-reports` may run instead of the new link.
 - **Install command-line tool** in Settings now needs the app to be in `/Applications`, and the
   reasons it gives when it cannot install are now translated.

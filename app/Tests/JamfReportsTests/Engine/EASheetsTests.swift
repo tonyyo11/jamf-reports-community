@@ -97,6 +97,30 @@ final class EASheetsTests: XCTestCase {
         XCTAssertEqual(try row(try grid(dotted, "Agent"), "AKT\u{130}F (pass)")[1], "2")
     }
 
+    /// A space quoted before or after a value in config.yaml is not part of it: the tab counted
+    /// no Mac for it while the period report, which trims, counted them.
+    func testASpaceAroundAConfiguredValueIsNotPartOfIt() throws {
+        let config = try ConfigLoader.loadFromString("""
+            custom_eas:
+              - name: Disk
+                column: Disk
+                type: boolean
+                true_value: " Encrypted "
+              - name: OS
+                column: OS
+                type: version
+                current_versions: [" 26", "15.7 ", "  "]
+            """)
+        try results([("A", "Disk", "Encrypted"), ("B", "Disk", "No"),
+                     ("A", "OS", "26.1"), ("B", "OS", "15.7.2"), ("C", "OS", "14.8")])
+        let (wb, _) = try write(try XCTUnwrap(config.customEas))
+        XCTAssertEqual(try row(try grid(wb, "Disk"), "Encrypted (pass)")[1], "1")
+        let versions = try grid(wb, "OS")
+        XCTAssertEqual(try row(versions, "26.1")[2], "Current")
+        XCTAssertEqual(try row(versions, "15.7.2")[2], "Current")
+        XCTAssertEqual(try row(versions, "14.8")[2], "Outdated")
+    }
+
     /// A blank is no value: the share is of the Macs that reported one, and with none there
     /// is no share at all.
     func testBooleanPercentLeavesBlanksOutOfTheShare() throws {

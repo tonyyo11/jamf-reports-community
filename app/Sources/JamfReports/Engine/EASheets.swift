@@ -50,12 +50,12 @@ struct EASheetWriter: Sendable {
         ws.setColumnWidth(0, 0, 24)
         ws.setColumnWidth(1, 1, 12)
 
-        let trueValue = (ea.trueValue ?? "true").foldingDotlessI.lowercased()
+        let wanted = (ea.trueValue ?? "true").comparisonForm
         var trueCount = 0, falseCount = 0, unknownCount = 0
         for entry in entries {
-            let val = entry.value.trimmingCharacters(in: .whitespaces)
+            let val = entry.value.comparisonForm
             if val.isEmpty { unknownCount += 1 }
-            else if val.foldingDotlessI.lowercased() == trueValue { trueCount += 1 }
+            else if val == wanted { trueCount += 1 }
             else { falseCount += 1 }
         }
         // A blank is no value: the share is of the Macs that reported one.
@@ -158,7 +158,8 @@ struct EASheetWriter: Sendable {
         ws.setColumnWidth(1, 1, 12)
         ws.setColumnWidth(2, 2, 12)
 
-        let currentVersions = ea.currentVersions?.map { $0.lowercased() } ?? []
+        // An entry that is only spaces is none: every version starts with an empty text.
+        let current = (ea.currentVersions ?? []).map(\.comparisonForm).filter { !$0.isEmpty }
         let (distribution, blank) = distribution(entries)
 
         ws.write("Version", row: row, col: 0, format: .header)
@@ -169,9 +170,9 @@ struct EASheetWriter: Sendable {
         for (ver, count) in distribution.sorted(by: { lhs, rhs in
             JamfCLIInstaller.compareVersions(lhs.key, rhs.key) == .orderedDescending
         }) {
-            let isCurrent = currentVersions.contains { ver.lowercased().hasPrefix($0) }
-            let fmt: CellFormat = isCurrent ? .green : currentVersions.isEmpty ? .cell : .yellow
-            let status = currentVersions.isEmpty ? "" : (isCurrent ? "Current" : "Outdated")
+            let isCurrent = current.contains { ver.comparisonForm.hasPrefix($0) }
+            let fmt: CellFormat = isCurrent ? .green : current.isEmpty ? .cell : .yellow
+            let status = current.isEmpty ? "" : (isCurrent ? "Current" : "Outdated")
             ws.write(ver, row: row, col: 0, format: fmt)
             ws.write(count, row: row, col: 1, format: fmt)
             ws.write(status, row: row, col: 2, format: fmt)

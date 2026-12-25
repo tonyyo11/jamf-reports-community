@@ -420,9 +420,7 @@ struct SecurityControlPolicy: Sendable, Equatable, Decodable {
     /// How a value is compared with a configured on or off value, and with the built-in
     /// vocabulary: trimmed, lowercase, `-` and `_` read as spaces, the four i's as one.
     static func normalizedValue(_ raw: String?) -> String {
-        (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            .foldingDotlessI
-            .lowercased()
+        (raw ?? "").comparisonForm
             .replacingOccurrences(of: "_", with: " ")
             .replacingOccurrences(of: "-", with: " ")
     }
