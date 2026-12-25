@@ -1152,6 +1152,8 @@ struct OnboardingView: View {
         case .workspace:
             do {
                 try flow.createWorkspace()
+                // The step moves on, so the pill that shows this is not where the reader is.
+                AccessibilityNotification.Announcement(L("CREATED")).post()
                 flow.nextStep()
             } catch {
                 failedSteps += 1
@@ -1166,6 +1168,7 @@ struct OnboardingView: View {
             Task {
                 do {
                     try await flow.registerJamfCLIProfile()
+                    AccessibilityNotification.Announcement(L("PROFILE REGISTERED")).post()
                     flow.nextStep()
                 } catch {
                     failedSteps += 1

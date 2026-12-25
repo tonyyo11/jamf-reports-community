@@ -278,7 +278,9 @@ final class ScheduleHealthInputsTests: XCTestCase {
         XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
             .contains("runNowWorks = found"))
         XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
-            .contains(#"Text(verbatim: "\(schedule.name): \(reason)")"#))
+            .contains(#"line: "\(schedule.name): \(reason)""#))
+        XCTAssertTrue(try String(contentsOf: view, encoding: .utf8)
+            .contains("Text(verbatim: problem.line)"))
     }
 
     /// The product guard refuses Run now too, so the note must not promise it.

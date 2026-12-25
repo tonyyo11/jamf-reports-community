@@ -272,15 +272,28 @@ struct NotificationsCard: View {
         } catch {
             AppLogger.ui.warning(
                 "NotificationsCard: save refused: \(error.englishDescription, privacy: .private)")
-            let refusal = L("Couldn't save notification settings: \(error.localizedDescription)")
-            workspace.notifySaveRefusals[edit.profile] = refusal
+            let detail = error.localizedDescription
+            workspace.notifySaveRefusals[edit.profile] =
+                L("Couldn't save notification settings: \(detail)")
             // Posted here: the next refusal usually carries the same words.
-            AccessibilityNotification.Announcement(refusal).post()
+            let spoken = spokenRefusal(
+                detail, profile: edit.profile, onScreen: workspace.profile)
+            AccessibilityNotification.Announcement(spoken).post()
             if case ConfigService.ConfigError.changedOnDisk = error {
                 return .refused(changedOnDisk: true)
             }
             return .refused(changedOnDisk: false)
         }
+    }
+
+    /// A switch of profile writes the edit left behind with the next profile on screen, so that
+    /// refusal is spoken with the profile's name.
+    nonisolated static func spokenRefusal(
+        _ detail: String, profile: String, onScreen: String
+    ) -> String {
+        profile == onScreen
+            ? L("Couldn't save notification settings: \(detail)")
+            : L("Couldn't save notification settings for \(profile): \(detail)")
     }
 
     /// Debounce URL-keystroke saves: each save is a full config.yaml

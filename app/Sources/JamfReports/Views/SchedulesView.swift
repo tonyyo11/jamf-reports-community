@@ -105,24 +105,53 @@ struct SchedulesView: View {
         return total == 1 ? L("\(total) schedule") : L("\(total) schedules")
     }
 
+    private struct TimeProblem: Identifiable {
+        let id: Schedule.ID
+        let line: String
+    }
+
+    /// Why nothing runs on its own, when the background item is off. Demo mode says nothing of
+    /// this Mac.
+    private var tickerOffNote: String? {
+        let off = !workspace.demoMode && tickerDisabledBannerShouldShow(
+            policy: AutomationPolicy.parse(automationPolicyRaw),
+            hasHandBuilt: !workspace.schedules.isEmpty,
+            tickerStatus: workspace.tickerStatus)
+        return off
+            ? L("Automation is off: JamfReports is not allowed to run in the background. Turn it on under Login Items › Allow in the Background.")
+            : nil
+    }
+
+    private var unreadableTimes: [TimeProblem] {
+        workspace.schedules.filter(\.enabled).compactMap { schedule in
+            LaunchAgentService.unreadableTimeReason(
+                schedule.schedule, label: schedule.launchAgentLabel,
+                runNowWorks: runNowWorks.contains(schedule.id)
+            ).map { reason in
+                TimeProblem(id: schedule.id, line: "\(schedule.name): \(reason)")
+            }
+        }
+    }
+
+    /// Several warnings at once cut each other off, so the first banner says them all.
+    private var spokenWarnings: String {
+        ((tickerOffNote.map { [$0] } ?? []) + unreadableTimes.map(\.line))
+            .joined(separator: " ")
+    }
+
     var body: some View {
         PageScaffold(spacing: 14) {
             header
                 .modifier(AppCopyNotices())
             // Demo mode leaves out what describes this Mac's automation: its
             // background item and its managed-automation policy.
-            if !workspace.demoMode && tickerDisabledBannerShouldShow(
-                policy: AutomationPolicy.parse(automationPolicyRaw),
-                hasHandBuilt: !workspace.schedules.isEmpty,
-                tickerStatus: workspace.tickerStatus
-            ) {
-                let note = L("Automation is off: JamfReports is not allowed to run in the background. Turn it on under Login Items › Allow in the Background.")
+            if let note = tickerOffNote {
                 InlineBanner(
                     icon: "exclamationmark.triangle", tone: .danger,
                     action: .init(label: L("Open Login Items")) {
                         workspace.tickerRegistrar.openLoginItems()
                     },
-                    announcement: note
+                    announcement: spokenWarnings
                 ) {
                     Text(note)
                         .font(.callout)
@@ -138,16 +167,13 @@ struct SchedulesView: View {
             }
             profileFilterStrip
             // This is the Automation screen while Manage automation is off, so it says why.
-            ForEach(workspace.schedules.filter(\.enabled)) { schedule in
-                if let reason = LaunchAgentService.unreadableTimeReason(
-                    schedule.schedule, label: schedule.launchAgentLabel,
-                    runNowWorks: runNowWorks.contains(schedule.id)) {
-                    InlineBanner(
-                        icon: "exclamationmark.triangle", tone: .warn,
-                        announcement: "\(schedule.name): \(reason)"
-                    ) {
-                        Text(verbatim: "\(schedule.name): \(reason)").font(.callout)
-                    }
+            ForEach(unreadableTimes) { problem in
+                InlineBanner(
+                    icon: "exclamationmark.triangle", tone: .warn,
+                    announcement: tickerOffNote == nil && problem.id == unreadableTimes.first?.id
+                        ? spokenWarnings : nil
+                ) {
+                    Text(verbatim: problem.line).font(.callout)
                 }
             }
             nextUpCallout

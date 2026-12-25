@@ -122,8 +122,17 @@ struct CompliancePostureView: View {
             CollectNowBanner(source: snapshot.cacheSource, tiers: [.inventory])
         }
 
-        if mscpUnreadable && Self.showsMSCPBanners(snapshot: snapshot, baselines: mscpResults) {
-            let note = L("The newest ea-results file could not be read, so the mSCP baselines are not shown. The file is named in Settings › Logging.")
+        let showsMSCP = Self.showsMSCPBanners(snapshot: snapshot, baselines: mscpResults)
+        let resultsNote: String? = mscpUnreadable && showsMSCP
+            ? L("The newest ea-results file could not be read, so the mSCP baselines are not shown. The file is named in Settings › Logging.")
+            : nil
+        let configNote: String? = mscpConfigUnreadable && showsMSCP
+            ? L("config.yaml could not be read, so the mSCP baselines it names are not shown. Config Doctor says why.")
+            : nil
+        // One announcement for both: two at once cut each other off.
+        let spoken = [resultsNote, configNote].compactMap { $0 }.joined(separator: " ")
+
+        if let note = resultsNote {
             InlineBanner(
                 icon: "exclamationmark.triangle.fill", tone: .warn,
                 action: InlineBannerAction(
@@ -134,17 +143,16 @@ struct CompliancePostureView: View {
                         name: .navigateToTab, object: nil,
                         userInfo: ["tab": Tab.settings.rawValue])
                 },
-                announcement: note
+                announcement: spoken
             ) {
                 Text(note)
             }
         }
 
-        if mscpConfigUnreadable
-            && Self.showsMSCPBanners(snapshot: snapshot, baselines: mscpResults) {
-            let note = L("config.yaml could not be read, so the mSCP baselines it names are not shown. Config Doctor says why.")
+        if let note = configNote {
             InlineBanner(
-                icon: "exclamationmark.triangle.fill", tone: .warn, announcement: note
+                icon: "exclamationmark.triangle.fill", tone: .warn,
+                announcement: resultsNote == nil ? spoken : nil
             ) {
                 Text(note)
             }

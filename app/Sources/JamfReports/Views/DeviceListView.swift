@@ -191,13 +191,25 @@ struct DeviceListView: View {
     /// The No prestage list when its source could not be loaded: the empty list is not "none".
     @ViewBuilder private func noPrestageBanner(_ computed: DeviceListComputed) -> some View {
         if computed.inputs.noPrestageUnavailable {
-            let note = L("The No prestage list is not available: the enrollment snapshot is not collected, could not be read or is out of date")
-            InlineBanner(icon: "exclamationmark.triangle", tone: .warn, announcement: note) {
+            let note = Self.noPrestageNote
+            InlineBanner(
+                icon: "exclamationmark.triangle", tone: .warn,
+                // With source problems above, their one announcement carries this note.
+                announcement: problemLines.isEmpty ? note : nil
+            ) {
                 Text(note)
                     .font(.footnote)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    private static var noPrestageNote: String {
+        L("The No prestage list is not available: the enrollment snapshot is not collected, could not be read or is out of date")
+    }
+
+    private var problemLines: [String] {
+        DeviceListText.problemLines(unreadable: store.unreadable, warnings: store.readWarnings)
     }
 
     /// An empty list means "nothing to do" only when Needs attention is all that narrows it.
@@ -251,13 +263,14 @@ struct DeviceListView: View {
 
     /// A source whose snapshot could not be read, and what reading skipped: above the rows.
     @ViewBuilder private var unreadableBanners: some View {
-        let lines = DeviceListText.problemLines(
-            unreadable: store.unreadable, warnings: store.readWarnings)
+        let lines = problemLines
+        let prestage = computed?.inputs.noPrestageUnavailable == true ? [Self.noPrestageNote] : []
+        // One announcement for them all: several at once cut each other off.
+        let spoken = (lines + prestage).joined(separator: " ")
         ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-            // One announcement for them all: several at once cut each other off.
             InlineBanner(
                 icon: "exclamationmark.triangle", tone: .warn,
-                announcement: index == 0 ? lines.joined(separator: " ") : nil
+                announcement: index == 0 ? spoken : nil
             ) {
                 Text(line)
                     .font(.footnote)

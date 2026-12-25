@@ -4,6 +4,7 @@ import XCTest
 
 /// A result or failure a screen shows away from the reader's focus is spoken (WCAG 4.1.3): the
 /// block that shows it calls `.announces` or passes `announcement:`.
+@MainActor
 final class ResultAnnouncementScanTests: XCTestCase {
 
     /// Shown in a block that does not say it itself.
@@ -82,118 +83,144 @@ final class ResultAnnouncementScanTests: XCTestCase {
         XCTAssertEqual(excused, Set(Self.quietBanners), "a quiet banner is gone")
     }
 
+    private static let otherLines: [(String, String)] = [
+        ("SchedulesView.swift", ".announces(lastRunMessage)"),
+        ("OutreachView.swift", "announcing: recipients.confirmation"),
+        ("OutreachView.swift", "copyToClipboard(text, announcing: announcing)"),
+        ("ConfigView.swift", "joined(separator: \". \"), event: saveAttempts)"),
+        ("ConfigView.swift", "saveAttempts += 1"),
+        ("CollectingLine.swift", ".onChange(of: status.changeKey)"),
+        ("CollectingLine.swift", "Announcement(status.announcement).post()"),
+        ("ReauthenticateSheet.swift", "let spoken = Self.savedResult("),
+        ("ReauthenticateSheet.swift", ".announces(spoken)"),
+        ("ReauthenticateSheet.swift", "let saidByPill = savedThisAttempt\n"),
+        ("ReauthenticateSheet.swift", "saved: savedThisAttempt,"),
+        ("ReauthenticateSheet.swift", "savedThisAttempt = false\n        if isSchool"),
+        ("ReauthenticateSheet.swift", "savedThisAttempt = true"),
+        ("ReauthenticateSheet.swift", "announcement: saidByPill ? nil : error"),
+        ("ReauthenticateSheet.swift", "announced: !saidByPill"),
+        ("ConnectionCheckBanner.swift",
+         "announcement: announced ? verdict.message(tenantLevel: tenantLevel) : nil"),
+        ("DeviceListView.swift", "announcement: index == 0 ? spoken : nil"),
+        ("DeviceListView.swift", "let spoken = (lines + prestage)"),
+        ("DeviceListView.swift", "announcement: problemLines.isEmpty ? note : nil"),
+        ("FleetView+Mobile.swift", "announcement: index == 0 ? counts.unreadable.joined"),
+        ("PatchView.swift",
+         "announcement: note == notes.first ? PatchView.notesAnnouncement(snapshot)"),
+        ("UpdatesView.swift",
+         "announcement: note == notes.first ? UpdatesView.notesAnnouncement(snapshot)"),
+        ("PatchView.swift", ".announces(Self.emptyAnnouncement(snapshot))"),
+        ("OutreachView.swift", ".announced()"),
+        ("OutreachView.swift", ".announced(!unread.isEmpty)"),
+        ("PresentView.swift", ".announced()"),
+        ("UpdatesView.swift", ".announces(announcement)"),
+        ("UpdatesView.swift", "announcement: Self.unreadableSummaryAnnouncement(snapshot)"),
+        ("SchoolPlatformFields.swift", "announcement: check.message"),
+        ("ReauthenticateSheet.swift",
+         "[L(\"CREDENTIALS SAVED\"), flow.schoolConfigNote]"),
+        ("SettingsView.swift",
+         "aiStatusLine(aiSaveMessage).announces(aiSaveMessage, event: aiSaveFailures)"),
+        ("SettingsView.swift", "aiStatusLine(line).announces(line, event: aiSaveNote?.id)"),
+        ("SettingsView.swift", "aiSaveFailures += 1"),
+        ("SettingsView.swift", "workspaceRootChoices += 1\n        do {"),
+        ("ConfigView.swift", "saveConfig()\n                saveAttempts += 1"),
+        ("ConfigView.swift", "changedOnDisk = true\n                saveAttempts += 1"),
+        ("SettingsView.swift", ".announces(msg, event: workspaceRootChoices)"),
+        ("SettingsView.swift", "\\(profileName): \\(L(\"CONNECTED\"))"),
+        ("SettingsView.swift", "Announcement(updates.statusText).post()"),
+        ("SettingsView.swift", ".announces(msg)"),
+        ("PlatformSlotConnectForm.swift", ".announces(text)"),
+        ("BackupsView.swift", "Announcement(Self.diffAnnouncement("),
+        ("BackupsView.swift", "if result.exitCode == 0 {\n                Accessibility"),
+        ("BackupsView.swift", "isSyncedStorageSkip($0) ? nil : $0 }"),
+        ("BackupsView.swift", "Self.bannerAnnouncement(old: old, new: new)"),
+        ("BackupsView.swift", "running: isRunningBackup || isSettlingBackup)"),
+        ("BackupsView.swift",
+         "isSettlingBackup = true\n            isRunningBackup = false"),
+        ("BackupsView.swift",
+         "so the banners are said once, with the error.\n            isSettlingBackup = false"),
+        ("ReauthenticateSheet.swift",
+         "icon: \"checkmark\")\n                .announces(spoken)"),
+        ("ReauthenticateSheet.swift",
+         "icon: \"exclamationmark\")\n                .announces(spoken)"),
+        ("ReauthenticateSheet.swift",
+         "passed: flow.connectionValidated,\n            details: [\n"
+         + "                flow.lastError,\n                flow.connectionCheck?.message("),
+        ("OnboardingView.swift", "connectedAnnouncement(note: note)\n        ).post()"),
+        ("CustomizeView.swift", "Announcement(L(\"Saved\")).post()"),
+        ("ProductConnectSheetView.swift", "guard flow.protectConnected else { return }"),
+        ("CustomizeView.swift", ".announces(err, event: saveError?.id)"),
+        ("CustomizeView.swift", ".announces(line, event: saveNote?.id)"),
+        ("NotificationsCard.swift", ".announces(line, event: notifySaveNote?.id)"),
+        ("SettingsView.swift", ".announces(msg, event: diagnosticBundleMessage?.id)"),
+        ("ConfigScoreFactorsCard.swift", ".announces(line, event: saveFailure?.id)"),
+        ("ConfigScoreFactorsCard.swift", ".announces(line, event: saveNote?.id)"),
+        ("ConfigScoringTab.swift", ".announces(line, event: saveFailure?.id)"),
+        ("ConfigScoringTab.swift", ".announces(line, event: saveNote?.id)"),
+        ("ProtectProductControl.swift", ".announces(line, event: errorText?.id)"),
+        ("ProtectProductControl.swift", ".announces(line, event: note?.id)"),
+        ("NotificationsCard.swift", ".announces(line, event: notifyTestResult?.id)"),
+        ("NotificationsCard.swift", "profile: edit.profile, onScreen: workspace.profile"),
+        ("NotificationsCard.swift", "Announcement(spoken).post()"),
+        ("ConnectionRenameSheet.swift", ".announces(saveError, event: failedSaves)"),
+        ("ConnectionRenameSheet.swift", "failedSaves += 1"),
+        ("EnvironmentCard.swift", "comes back.\n        checks[profile] = nil"),
+        ("EnvironmentCard.swift", ".announces(backupNote)"),
+        ("DeviceListView+Filters.swift", "exportError = nil\n        Task {"),
+        ("GenerateSheet.swift", ".announces(err, event: failedFolderPicks)"),
+        ("GenerateSheet.swift", "failedFolderPicks += 1"),
+        ("GenerateSheet.swift", ".announces(state.errorMessage == nil ? doneLine : nil)"),
+        ("CSVEAWalkthroughSheet.swift", ".announces(adoptError, event: adoptAttempt)"),
+        ("CSVEAWalkthroughSheet.swift", ".announces(confirmation, event: adoptAttempt)"),
+        ("CSVEAWalkthroughSheet.swift",
+         "confirmation = nil\n        adoptAttempt += 1"),
+        ("OnboardingView.swift", "announceConnected(flow.protectConfigNote)"),
+        ("OnboardingView.swift", "announceConnected(flow.schoolConfigNote)"),
+        ("OnboardingView.swift", "exit == 0 ? L(\"Report generated successfully\") : nil"),
+        ("ProductConnectSheetView.swift",
+         "Self.connectedAnnouncement(note: flow.protectConfigNote)"),
+        ("DevicePageView.swift", "Announcement(message).post()"),
+        ("SourcesView.swift", "Announcement(Self.doctorAnnouncement(outcome)).post()"),
+        ("SourceTimingCard.swift", ".announces(failure)"),
+        ("ExistingCLISetupView.swift",
+         ".onAppear { AccessibilityNotification.Announcement(spokenCompletion).post() }"),
+        ("PeriodReportSheet.swift", ".announces(saved)"),
+        ("RunsView.swift", ".announces(explanation.summary)"),
+        ("CustomizeView.swift", "if saveNote?.id == noteBefore {"),
+        ("ExistingCLISetupView.swift", ".announces(existingRootMessage)"),
+        ("DevicePageView.swift", ".announces(failure)"),
+        ("EnvironmentCard.swift", ".announces(verdict)"),
+        ("GenerateSheet.swift", "errorBanner(err).announces(err)"),
+        ("OnboardingView.swift",
+         "OnboardingErrorBanner(text: error).announces(error, event: failedSteps)"),
+        ("ConfigView.swift",
+         "saveReport?.notes.isEmpty == false ? nil : L(\"Saved\"), event: saveAttempts)"),
+        ("OnboardingView.swift",
+         "Announcement(L(\"CREATED\")).post()"),
+        ("OnboardingView.swift",
+         "Announcement(L(\"PROFILE REGISTERED\")).post()"),
+        ("CompliancePostureView.swift",
+         "announcement: spoken\n"),
+        ("CompliancePostureView.swift",
+         "announcement: resultsNote == nil ? spoken : nil"),
+        ("AuditView.swift",
+         "also: failedRun)"),
+        ("AuditView.swift",
+         "announcement: auditNotRead ? nil : failedRun"),
+        ("AuditView.swift",
+         "announcement: [text, also].compactMap"),
+        ("SchedulesView.swift",
+         "announcement: spokenWarnings"),
+        ("SchedulesView.swift",
+         "? spokenWarnings : nil"),
+        ("SchedulesView.swift",
+         "+ unreadableTimes.map(\\.line)"),
+    ]
+
     /// Results and failures that are not an `if let` of an error and not a warning banner.
     func testTheOtherResultLinesAreSaid() throws {
-        let expected: [(String, String)] = [
-            ("SchedulesView.swift", ".announces(lastRunMessage)"),
-            ("OutreachView.swift", "announcing: recipients.confirmation"),
-            ("OutreachView.swift", "copyToClipboard(text, announcing: announcing)"),
-            ("ConfigView.swift", "joined(separator: \". \"), event: saveAttempts)"),
-            ("ConfigView.swift", "saveAttempts += 1"),
-            ("CollectingLine.swift", ".onChange(of: status.changeKey)"),
-            ("CollectingLine.swift", "Announcement(status.announcement).post()"),
-            ("ReauthenticateSheet.swift", "let spoken = Self.savedResult("),
-            ("ReauthenticateSheet.swift", ".announces(spoken)"),
-            ("ReauthenticateSheet.swift", "let saidByPill = savedThisAttempt\n"),
-            ("ReauthenticateSheet.swift", "saved: savedThisAttempt,"),
-            ("ReauthenticateSheet.swift", "savedThisAttempt = false\n        if isSchool"),
-            ("ReauthenticateSheet.swift", "savedThisAttempt = true"),
-            ("ReauthenticateSheet.swift", "announcement: saidByPill ? nil : error"),
-            ("ReauthenticateSheet.swift", "announced: !saidByPill"),
-            ("ConnectionCheckBanner.swift",
-             "announcement: announced ? verdict.message(tenantLevel: tenantLevel) : nil"),
-            ("DeviceListView.swift", "announcement: index == 0 ? lines.joined"),
-            ("FleetView+Mobile.swift", "announcement: index == 0 ? counts.unreadable.joined"),
-            ("PatchView.swift",
-             "announcement: note == notes.first ? PatchView.notesAnnouncement(snapshot)"),
-            ("UpdatesView.swift",
-             "announcement: note == notes.first ? UpdatesView.notesAnnouncement(snapshot)"),
-            ("PatchView.swift", ".announces(Self.emptyAnnouncement(snapshot))"),
-            ("OutreachView.swift", ".announced()"),
-            ("OutreachView.swift", ".announced(!unread.isEmpty)"),
-            ("PresentView.swift", ".announced()"),
-            ("UpdatesView.swift", ".announces(announcement)"),
-            ("UpdatesView.swift", "announcement: Self.unreadableSummaryAnnouncement(snapshot)"),
-            ("SchoolPlatformFields.swift", "announcement: check.message"),
-            ("ReauthenticateSheet.swift",
-             "[L(\"CREDENTIALS SAVED\"), flow.schoolConfigNote]"),
-            ("SettingsView.swift",
-             "aiStatusLine(aiSaveMessage).announces(aiSaveMessage, event: aiSaveFailures)"),
-            ("SettingsView.swift", "aiStatusLine(line).announces(line, event: aiSaveNote?.id)"),
-            ("SettingsView.swift", "aiSaveFailures += 1"),
-            ("SettingsView.swift", "workspaceRootChoices += 1\n        do {"),
-            ("ConfigView.swift", "saveConfig()\n                saveAttempts += 1"),
-            ("ConfigView.swift", "changedOnDisk = true\n                saveAttempts += 1"),
-            ("SettingsView.swift", ".announces(msg, event: workspaceRootChoices)"),
-            ("SettingsView.swift", "\\(profileName): \\(L(\"CONNECTED\"))"),
-            ("SettingsView.swift", "Announcement(updates.statusText).post()"),
-            ("SettingsView.swift", ".announces(msg)"),
-            ("PlatformSlotConnectForm.swift", ".announces(text)"),
-            ("BackupsView.swift", "Announcement(Self.diffAnnouncement("),
-            ("BackupsView.swift", "if result.exitCode == 0 {\n                Accessibility"),
-            ("BackupsView.swift", "isSyncedStorageSkip($0) ? nil : $0 }"),
-            ("BackupsView.swift", "Self.bannerAnnouncement(old: old, new: new)"),
-            ("BackupsView.swift", "running: isRunningBackup || isSettlingBackup)"),
-            ("BackupsView.swift",
-             "isSettlingBackup = true\n            isRunningBackup = false"),
-            ("BackupsView.swift",
-             "so the banners are said once, with the error.\n            isSettlingBackup = false"),
-            ("ReauthenticateSheet.swift",
-             "icon: \"checkmark\")\n                .announces(spoken)"),
-            ("ReauthenticateSheet.swift",
-             "icon: \"exclamationmark\")\n                .announces(spoken)"),
-            ("ReauthenticateSheet.swift",
-             "passed: flow.connectionValidated,\n            details: [\n"
-             + "                flow.lastError,\n                flow.connectionCheck?.message("),
-            ("OnboardingView.swift", "connectedAnnouncement(note: note)\n        ).post()"),
-            ("CustomizeView.swift", "Announcement(L(\"Saved\")).post()"),
-            ("ProductConnectSheetView.swift", "guard flow.protectConnected else { return }"),
-            ("CustomizeView.swift", ".announces(err, event: saveError?.id)"),
-            ("CustomizeView.swift", ".announces(line, event: saveNote?.id)"),
-            ("NotificationsCard.swift", ".announces(line, event: notifySaveNote?.id)"),
-            ("SettingsView.swift", ".announces(msg, event: diagnosticBundleMessage?.id)"),
-            ("ConfigScoreFactorsCard.swift", ".announces(line, event: saveFailure?.id)"),
-            ("ConfigScoreFactorsCard.swift", ".announces(line, event: saveNote?.id)"),
-            ("ConfigScoringTab.swift", ".announces(line, event: saveFailure?.id)"),
-            ("ConfigScoringTab.swift", ".announces(line, event: saveNote?.id)"),
-            ("ProtectProductControl.swift", ".announces(line, event: errorText?.id)"),
-            ("ProtectProductControl.swift", ".announces(line, event: note?.id)"),
-            ("NotificationsCard.swift", ".announces(line, event: notifyTestResult?.id)"),
-            ("NotificationsCard.swift", "Announcement(refusal).post()"),
-            ("ConnectionRenameSheet.swift", ".announces(saveError, event: failedSaves)"),
-            ("ConnectionRenameSheet.swift", "failedSaves += 1"),
-            ("EnvironmentCard.swift", "comes back.\n        checks[profile] = nil"),
-            ("EnvironmentCard.swift", ".announces(backupNote)"),
-            ("DeviceListView+Filters.swift", "exportError = nil\n        Task {"),
-            ("GenerateSheet.swift", ".announces(err, event: failedFolderPicks)"),
-            ("GenerateSheet.swift", "failedFolderPicks += 1"),
-            ("GenerateSheet.swift", ".announces(state.errorMessage == nil ? doneLine : nil)"),
-            ("CSVEAWalkthroughSheet.swift", ".announces(adoptError, event: adoptAttempt)"),
-            ("CSVEAWalkthroughSheet.swift", ".announces(confirmation, event: adoptAttempt)"),
-            ("CSVEAWalkthroughSheet.swift",
-             "confirmation = nil\n        adoptAttempt += 1"),
-            ("OnboardingView.swift", "announceConnected(flow.protectConfigNote)"),
-            ("OnboardingView.swift", "announceConnected(flow.schoolConfigNote)"),
-            ("OnboardingView.swift", "exit == 0 ? L(\"Report generated successfully\") : nil"),
-            ("ProductConnectSheetView.swift",
-             "Self.connectedAnnouncement(note: flow.protectConfigNote)"),
-            ("DevicePageView.swift", "Announcement(message).post()"),
-            ("SourcesView.swift", "Announcement(Self.doctorAnnouncement(outcome)).post()"),
-            ("SourceTimingCard.swift", ".announces(failure)"),
-            ("ExistingCLISetupView.swift",
-             ".onAppear { AccessibilityNotification.Announcement(spokenCompletion).post() }"),
-            ("PeriodReportSheet.swift", ".announces(saved)"),
-            ("RunsView.swift", ".announces(explanation.summary)"),
-            ("CustomizeView.swift", "if saveNote?.id == noteBefore {"),
-            ("ExistingCLISetupView.swift", ".announces(existingRootMessage)"),
-            ("DevicePageView.swift", ".announces(failure)"),
-            ("EnvironmentCard.swift", ".announces(verdict)"),
-            ("GenerateSheet.swift", "errorBanner(err).announces(err)"),
-            ("OnboardingView.swift",
-             "OnboardingErrorBanner(text: error).announces(error, event: failedSteps)"),
-        ]
         let sources = Dictionary(try Self.sources(), uniquingKeysWith: { first, _ in first })
-        for (file, needle) in expected {
+        for (file, needle) in Self.otherLines {
             XCTAssertTrue(sources[file]?.contains(needle) == true, "\(file): \(needle)")
         }
     }
@@ -245,12 +272,31 @@ final class ResultAnnouncementScanTests: XCTestCase {
         XCTAssertEqual(said(running, noted), "Note.", "a run that ends with the same notes")
         XCTAssertNil(said(running, quiet))
 
+        // No notes: a run that ends with them says the line whatever the error did.
+        let alone = Banners(errorID: UUID(), error: "Failed.", notes: "")
+        var ran = alone
+        ran.running = true
+        XCTAssertEqual(said(ran, alone), "Failed.", "an error raised during a run")
+        var hidden = failed
+        hidden.error = nil
+        XCTAssertEqual(said(hidden, failed), "Failed. Note.", "an error that shows again")
+        XCTAssertNil(said(failed, hidden))
+
         let incomplete = BackupProductResult(state: .failed)
         XCTAssertEqual(
             BackupsView.problemNotes(proNote: "B.", protect: incomplete),
             "B. \(incomplete.protectSummary)")
         XCTAssertEqual(
             BackupsView.problemNotes(proNote: nil, protect: BackupProductResult(state: .ok)), "")
+    }
+
+    /// A switch of profile writes the edit left behind with the next profile on screen.
+    func testARefusalForAnotherProfileNamesIt() {
+        func said(onScreen: String) -> String {
+            NotificationsCard.spokenRefusal("no.", profile: "a", onScreen: onScreen)
+        }
+        XCTAssertEqual(said(onScreen: "a"), "Couldn't save notification settings: no.")
+        XCTAssertEqual(said(onScreen: "b"), "Couldn't save notification settings for a: no.")
     }
 
     func testTheDiffOutcomeThatIsSaid() {
@@ -292,7 +338,6 @@ final class ResultAnnouncementScanTests: XCTestCase {
         XCTAssertNotEqual(first.id, ProfileSaveNote(profile: "p", line: "could not").id)
     }
 
-    @MainActor
     func testTheSpokenConnectionLines() {
         XCTAssertEqual(ProductConnectSheetView.connectedAnnouncement(note: nil), "CONNECTED")
         XCTAssertEqual(

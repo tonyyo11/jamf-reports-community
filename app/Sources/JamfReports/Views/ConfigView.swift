@@ -445,6 +445,9 @@ struct ConfigView: View {
         switch shownSaveStatus {
         case .saved:
             Pill(text: "saved", tone: .teal, icon: "checkmark")
+                // A save with notes is said by the notice card; a clean one only shows this.
+                .announces(
+                    saveReport?.notes.isEmpty == false ? nil : L("Saved"), event: saveAttempts)
                 .transition(.opacity)
         case .error(let msg):
             // The message goes in the tooltip and a toast: Pill is fixed-size, so a

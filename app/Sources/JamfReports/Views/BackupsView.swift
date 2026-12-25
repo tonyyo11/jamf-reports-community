@@ -311,7 +311,8 @@ struct BackupsView: View {
     nonisolated static func bannerAnnouncement(old: Banners, new: Banners) -> String? {
         guard !new.running else { return nil }
         let first = old == new
-        let newError = new.error != nil && (first || old.errorID != new.errorID)
+        let newError = new.error != nil
+            && (first || old.running || old.errorID != new.errorID || old.error != new.error)
         let newNotes = !new.notes.isEmpty && (first || old.running || old.notes != new.notes)
         guard newError || newNotes else { return nil }
         return [new.error, new.notes.isEmpty ? nil : new.notes]

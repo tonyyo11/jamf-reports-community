@@ -1149,6 +1149,7 @@ versions in this repository map to git tags.
   be moved to this app, the warning stays and offers **Retry**. A copy that another account left
   outside the Applications folders is not mentioned.
 - In the CSV extension attribute sheet, a second Add that fails no longer shows the first one's success line beside the error.
+- VoiceOver now reads a clean Config save and setup's workspace and profile steps, and reads warnings that show together on Compliance, Audit, Devices and Schedules as one. A notification save that fails for a profile you just left names it.
 
 ## [2.12.0] - 2026-11-23
 
