@@ -1177,7 +1177,7 @@ final class ProBackupTests: XCTestCase {
         XCTAssertFalse(BackupRecord.canDiff(record, against: other))
     }
 
-    func test_prune_aSkippedPartIsHeldThenRemovedAndNeverCounted() throws {
+    func test_prune_aSkippedPartIsHeldThenKeptInAPlaceOfItsOwn() throws {
         let ctx = try makeContext(config: nil)
         let backups = ctx.workspace.appendingPathComponent("backups", isDirectory: true)
         func make(_ name: String, pro: String) throws {
@@ -1205,13 +1205,15 @@ final class ProBackupTests: XCTestCase {
         try make("20260502T010101", jamfPro: true)
         try make("20260503T010101", jamfPro: false)
         try make("20260504T010101", jamfPro: false)
+        try make("20260505T010101", jamfPro: false)
 
         BackupMaintenance.pruneScheduledBackups(profile: ctx.profile, keep: 2)
 
         let left = try FileManager.default.contentsOfDirectory(atPath: backups.path).sorted()
-        XCTAssertEqual(left, ["20260501T010101", "20260502T010101", "20260504T010101"],
-                       "the older skipped backup goes once a newer Protect part completed; the "
-                       + "newest is held; neither takes a place from the Jamf Pro backups")
+        XCTAssertEqual(
+            left, ["20260501T010101", "20260502T010101", "20260504T010101", "20260505T010101"],
+            "the newest two skipped ones are kept and the third goes; none takes a place from "
+                + "the Jamf Pro backups")
     }
 
     func test_prune_aSkippedManifestOverAFolderHoldingJamfProFilesIsKept() throws {

@@ -217,7 +217,11 @@ backup stands, Run History shows the run as Partial, `protect/_failures.yaml` li
 resources that failed, and that backup is kept from automatic pruning until a later backup's
 Protect part completes. Protect is backed up even when the Jamf Pro backup fails: the folder
 then holds only Protect, the run still reads as failed, and the Backups screen marks it and
-offers no diff for it. The app never runs `jamf-cli protect restore`.
+offers no diff for it. Of the scheduled backups that hold only Protect, the clean-up keeps the
+newest 10; once there are 10 Jamf Pro backups, one that is older than all of these goes too, unless
+it still waits for a later backup with a complete Protect part. After you turn Protect off, up to 10
+of them can stay until you delete them, and they can hold credentials. The app never runs
+`jamf-cli protect restore`.
 
 **Config copies.** Before a save or a scaffold drops text from config.yaml,
 the app copies it to `config.yaml.bak-<date-time>` beside it (the newest five
@@ -332,7 +336,8 @@ another workspace using the same data folder keeps account names). The pin stays
 stop: Config Doctor's "Stop treating as shared…" button (or `treat-as-shared --undo`, which lists
 what it releases and, with `--apply`, removes the pin only when no held value would take effect) shows the held values that then take
 effect from `config.yaml`, that backups and pruning treat the folder as local again (pruning then
-deletes the oldest scheduled backups beyond the newest 10 whoever wrote them) and that the next
+deletes the oldest scheduled backups beyond the newest 10, and beyond the newest 10 without a Jamf
+Pro part, whoever wrote them) and that the next
 collect can remove account names and purchasing details from snapshots saved before 2.12 again, when
 the folders are local, `jamf_cli.keep_account_names` is absent or `false` and no other workspace
 using the same data folder keeps account names (it cannot be undone), and is offered only for a folder the app does not see as shared, since a pin on one that

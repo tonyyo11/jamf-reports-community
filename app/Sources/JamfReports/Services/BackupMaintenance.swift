@@ -162,11 +162,13 @@ enum BackupMaintenance {
     /// A fourth rule (2.11): a backup whose manifest records a partial or failed Jamf
     /// Protect part is left out of the candidates until a newer candidate's Protect part is
     /// complete; from then on it is counted and pruned like any other. A backup whose Jamf
-    /// Pro part failed or was skipped (2.12) is held by the same rule and then removed without
-    /// being counted, except one recording `BackupProductResult.noJamfProReason` (a Jamf School
-    /// workspace's), which is counted like any other. At
-    /// most `keep` (and at least `maxHeldBackups`) are held; older ones are released the same
-    /// way.
+    /// Pro part failed or was skipped (2.12) is held by the same rule, and has `keep` places of
+    /// its own (3.0), so it never takes one from a Jamf Pro backup: where Jamf Pro is declined,
+    /// every backup is one of these. One without files takes no place and goes; another goes too
+    /// once it is older than the oldest of `keep` Jamf Pro backups, or it would stay for good when
+    /// those are made again. One recording `BackupProductResult.noJamfProReason` (a Jamf School
+    /// workspace's) is counted like any other. At most `keep` (and at least `maxHeldBackups`) are
+    /// held; older ones are released the same way.
     static let maxHeldBackups = 10
 
     static func pruneScheduledBackups(
@@ -238,18 +240,19 @@ enum BackupMaintenance {
         // A backup whose Protect part is partial or failed is the only copy of what did land,
         // so retention neither counts nor removes it until a newer Protect part completes. One
         // whose Jamf Pro part failed or was skipped holds only Protect objects: held the same
-        // way, then
-        // removed without counting, so a run of Jamf Pro failures or skips never displaces the
-        // newest Jamf Pro backups.
+        // way, then kept in places of its own, so a run of Jamf Pro failures or skips never
+        // displaces the newest Jamf Pro backups.
         var newerProtectComplete = false
         var held = 0
         var released = 0
-        var superseded: [URL] = []
-        // Counted like any other backup from here on; one without a Jamf Pro part is removed.
-        func release(_ url: URL, proMissing: Bool) -> Bool {
+        var superseded: [(url: URL, rank: Int)] = []
+        var protectOnly = 0
+        // Counted like any other backup from here on; one without a Jamf Pro part has its rank
+        // among those like it, or none (nil: the folder holds Jamf Pro files).
+        func release(_ url: URL, proMissing: Bool, rank: Int?) -> Bool {
             guard proMissing else { return true }
             // A manifest edited to say failed must not get a Jamf Pro backup removed.
-            guard holdsOnlyProtectPart(url) else {
+            guard let rank else {
                 onLine?(.init(
                     timestamp: Date(), level: .warn,
                     text: "[warn] backup \(url.lastPathComponent): manifest says the "
@@ -258,27 +261,36 @@ enum BackupMaintenance {
                 ))
                 return false
             }
-            superseded.append(url)
+            superseded.append((url, rank))
             return false
         }
-        let scheduled = current
+        let newestFirst = current
             .sorted { lhs, rhs in
                 lhs.key.0 == rhs.key.0 ? lhs.key.1 > rhs.key.1 : lhs.key.0 > rhs.key.0
             }
             .map(\.url)
+        let scheduled = newestFirst
             .filter { url in
                 let protect = BackupProductResult.protect(inBackup: url)
                 // A Jamf School backup is Protect alone and counts as an ordinary backup.
                 let pro = BackupProductResult.pro(inBackup: url)
                 let proMissing = pro?.leavesNoJamfProBackup == true && pro?.isNoJamfPro != true
+                var rank: Int?
+                if proMissing, holdsOnlyProtectPart(url) {
+                    let manifest = manifestObject(of: url) ?? [:]
+                    let hasFiles = isRecoveryPoint(url, manifest, now: now)
+                    if hasFiles { protectOnly += 1 }
+                    // One without files takes no place and gets none.
+                    rank = hasFiles ? protectOnly : .max
+                }
                 defer { if protect?.isComplete == true { newerProtectComplete = true } }
-                if newerProtectComplete { return release(url, proMissing: proMissing) }
+                if newerProtectComplete { return release(url, proMissing: proMissing, rank: rank) }
                 guard protect?.keepsBackupFromPruning == true || proMissing else { return true }
                 // Only the newest few are held, so a Protect part that fails every day cannot
                 // keep every backup forever.
                 guard held < max(keep, maxHeldBackups) else {
                     released += 1
-                    return release(url, proMissing: proMissing)
+                    return release(url, proMissing: proMissing, rank: rank)
                 }
                 held += 1
                 return false
@@ -295,21 +307,24 @@ enum BackupMaintenance {
             onLine?(.init(
                 timestamp: Date(), level: .info,
                 text: "[info] \(released) older backup(s) with an incomplete part are past the "
-                    + "\(held) held and are pruned as usual."
+                    + "\(held) held and are kept or pruned as usual."
             ))
         }
 
         // Only a recovery point takes one of the places. Another folder is left alone until the
         // places are full of newer ones, so it never costs a real backup and never stays for good.
         var kept = 0
+        var older: Set<URL> = []
         let expired = scheduled.filter { url in
             if kept >= keep { return true }
             if let manifest = manifestObject(of: url), isRecoveryPoint(url, manifest, now: now) {
                 kept += 1
+                if kept == keep { older = Set(newestFirst.drop { $0 != url }) }
             }
             return false
         }
-        for url in expired + superseded {
+        let outranked = superseded.filter { $0.rank > keep || older.contains($0.url) }.map(\.url)
+        for url in expired + outranked {
             do {
                 try fm.removeItem(at: url)
                 onLine?(.init(
