@@ -170,6 +170,26 @@ final class PickOnceTests: XCTestCase {
         let snapshot = MobileFleetService.load(dataDir: dataDir)
         XCTAssertEqual(snapshot.totalDevices, 1)
         XCTAssertEqual(snapshot.inventoryDate, CloudStorage.snapshotTimestamp(of: list))
+        // The kind the cache-age gate on device matching looks at.
+        XCTAssertEqual(snapshot.inventoryKind, MobileFleetService.deviceKind)
+    }
+
+    func testAPlantedNewerListIsUnreadableWhenTheOlderListSuppliesTheDevices() throws {
+        try put(
+            #"[{"id":"1","name":"iPad","type":"ios"}]"#,
+            kind: MobileFleetService.deviceKind, stamp: "20260101T000000")
+        try put("[]", kind: MobileFleetService.legacyInventoryKind, stamp: "20260305T060000")
+        let outside = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PickOnceOutside_\(UUID().uuidString).json")
+        try Data("[]".utf8).write(to: outside)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        let kind = MobileFleetService.deviceKind
+        try FileManager.default.createSymbolicLink(
+            at: dataDir.appendingPathComponent("\(kind)/\(kind)_20260310T060000.json"),
+            withDestinationURL: outside)
+        let snapshot = MobileFleetService.load(dataDir: dataDir)
+        XCTAssertEqual(snapshot.totalDevices, 1)
+        XCTAssertTrue(snapshot.inventoryUnreadable)
     }
 
     func testMobileRowsFromTheInventoryFileAreNotDatedByTheList() throws {
