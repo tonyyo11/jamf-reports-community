@@ -73,7 +73,6 @@ enum DeviceInventoryService {
             sourceFiles.append(displayPath(computers, root: root))
             // A file that did not read dates neither its rows nor the inventory.
             computersDate = FileManager.dateOfData(in: computers, read: computerRows != nil)
-            newestSourceDate = maxDate(newestSourceDate, computersDate)
         } else if let why = unusableFolderReason(
             dataDir: config.jamfCLIDataDir, names: ["computers-list", "computers_list", "computers"]
         ) {
@@ -168,6 +167,7 @@ enum DeviceInventoryService {
         // An empty computers list beside compliance rows supplies no Mac, so it dates none.
         let complianceSupplies = computerRows?.isEmpty == true && complianceRows?.isEmpty == false
         fileDates["computers"] = complianceSupplies ? nil : computersDate
+        newestSourceDate = maxDate(newestSourceDate, fileDates["computers"])
         fileDates["device-compliance"] = complianceDate
         fileDates["patch-device-failures"] = patchFailuresDate
 

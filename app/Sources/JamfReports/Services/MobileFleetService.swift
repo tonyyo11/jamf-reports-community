@@ -256,7 +256,8 @@ struct MobileFleetService: Sendable {
         /// on-disk kind names (`mobile-devices-list`, `classic-ios-profiles`); a
         /// kind absent from disk is absent from the map.
         var sourceDates: [String: Date] = [:]
-        /// The date of the read file the device rows came from: the list, else the inventory.
+        /// The date of the read file the device rows came from: the inventory's when its rows
+        /// are the devices, else the list's.
         var rowsDate: Date?
         /// A device snapshot was collected and read, whether or not it holds any device.
         var inventoryCollected = false
@@ -439,6 +440,10 @@ struct MobileFleetService: Sendable {
                 .sorted { MobileFleetService.osDistributionOrder($0, $1) }
             return sorted
         }
+
+        /// The date beside the devices: their own file's, or `snapshotDate` (the profiles') when
+        /// no device file was read. `snapshotDate` alone can be a file that held no device.
+        var devicesDate: Date? { inventoryCollected ? rowsDate : snapshotDate }
 
         /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind
         /// it reads (`CacheSource.from(snapshotDate:kind:)`).
@@ -721,10 +726,10 @@ struct MobileFleetService: Sendable {
             sourceDates[kind] = d
         }
 
-        // The file the devices come from: the inventory's when it has rows, else the list's
-        // when that has any, else whichever was read.
-        let rowsURL = inventoryRows?.isEmpty != false && !lightDevices.isEmpty
-            ? listURL : inventoryURL ?? listURL
+        // The inventory's file only when its rows were read and the list does not supply the
+        // devices: a file's name dates nothing that was not read.
+        let fromInventory = inventoryRows.map { !$0.isEmpty || lightDevices.isEmpty } ?? false
+        let rowsURL = fromInventory ? inventoryURL : listURL
 
         return Snapshot(
             isDetected: readSomething,
@@ -734,8 +739,7 @@ struct MobileFleetService: Sendable {
             sourceFile: sourceFile,
             snapshotDate: snapshotDate,
             sourceDates: sourceDates,
-            rowsDate: FileManager.dateOfData(
-                in: rowsURL, read: listRead || inventoryRows != nil),
+            rowsDate: FileManager.dateOfData(in: rowsURL, read: fromInventory || listRead),
             inventoryCollected: listRead || inventoryRows != nil
         )
     }

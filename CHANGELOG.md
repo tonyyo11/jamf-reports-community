@@ -388,8 +388,7 @@ versions in this repository map to git tags.
   Before, another file could date it: one a sync service or another Mac added during a read, an
   empty mobile inventory file beside a device list, a device list beside mobile inventory rows, or
   an empty computer list beside compliance rows. A copy of a list saved outside its folder no
-  longer dates a credential expiry or clears earlier enrollment token expiries. With a cache age
-  limit set, a collect may now list an old, unreadable enrollment list under Needs attention.
+  longer dates a credential expiry or clears earlier enrollment token expiries.
 - **Install command-line tool** in Settings now replaces only a link this app made. A link to anything else is left where it is and named, and the message says when another `jamf-reports` may run instead of the new link.
 - **Install command-line tool** in Settings now needs the app to be in `/Applications`, and the
   reasons it gives when it cannot install are now translated.

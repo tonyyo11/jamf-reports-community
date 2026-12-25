@@ -90,7 +90,7 @@ func mobileDevicesFindings(
         leftOut: leftOut, unknown: loaded.unknownManagedState(by: scope), scope: scope)
     guard snapshot.totalDevices > 0 || (scope.excludesUnmanaged && loaded.totalDevices > 0)
     else { return ([], note, loaded.inventoryUnreadable) }
-    let day = SummaryJSONParser.dateFormatter.string(from: snapshot.snapshotDate ?? now)
+    let day = SummaryJSONParser.dateFormatter.string(from: snapshot.devicesDate ?? now)
     // The change is read against a day counted over the same devices: the summaries' mobile
     // basis is "" for the whole fleet, the marker's key for kept devices, and "uncounted" when
     // the scope could not be applied.

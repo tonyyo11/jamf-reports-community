@@ -530,9 +530,9 @@ final class FleetDeviceStore {
 
         // The filename stamp where there is one; the loader's date is the same stamp, or the
         // file's modified time when the name has none.
-        let collected = facts.judgedAt[.jamfProMobile] ?? mobile.snapshotDate ?? Date.distantPast
+        let collected = facts.judgedAt[.jamfProMobile] ?? mobile.devicesDate ?? Date.distantPast
         // A profiles file that read does not date a device list that did not.
-        if let date = mobile.snapshotDate,
+        if let date = mobile.devicesDate,
            mobile.inventoryCollected || !mobile.inventoryUnreadable {
             facts.collected[.jamfProMobile] = date
         }
