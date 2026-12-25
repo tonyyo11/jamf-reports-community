@@ -33,10 +33,11 @@ enum SystemActions {
     /// Surface a refused reveal/open so the click isn't silently swallowed.
     /// Posts on the main queue; `ContentView` turns it into a toast.
     private static func notifyDenied(_ url: URL, verb: String) {
-        notify(refusalMessage(.outsideAllowedFolders, url: url, verb: verb))
+        notify(refusalMessage(.outsideAllowedFolders, url: url, verb: verb), style: .danger)
     }
 
-    private static func notify(_ message: String, style: Toast.Style = .danger) {
+    /// `style` has no default: VoiceOver reads the toast as it, and a warning is not "Error".
+    private static func notify(_ message: String, style: Toast.Style) {
         NotificationCenter.default.post(
             name: .systemActionDenied, object: nil,
             userInfo: ["message": message, "style": style])
@@ -109,14 +110,14 @@ enum SystemActions {
             return
         }
         guard FileManager.default.fileExists(atPath: resolved.path) else {
-            notify(refusalMessage(.missingFolder, url: url, verb: "open"))
+            notify(refusalMessage(.missingFolder, url: url, verb: "open"), style: .danger)
             return
         }
         // `open` launches whatever is at the path, so a file planted where a folder is expected,
         // or an app bundle, is refused.
         let kind = try? resolved.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
         guard kind?.isDirectory == true, kind?.isPackage != true else {
-            notify(refusalMessage(.notAFolder, url: url, verb: "open"))
+            notify(refusalMessage(.notAFolder, url: url, verb: "open"), style: .danger)
             return
         }
         NSWorkspace.shared.open(resolved)

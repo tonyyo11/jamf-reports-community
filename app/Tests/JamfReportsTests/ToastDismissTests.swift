@@ -195,7 +195,9 @@ final class ToastDismissTests: XCTestCase {
     /// The copy worked, so what goes with it is a warning, not an error.
     func testTheSharingGapNoticeIsAWarning() {
         let said = expectation(forNotification: .systemActionDenied, object: nil) {
+            // Spoken too: a warning after a copy that worked was read out as an error.
             Toast.denied($0.userInfo)?.style == .warning
+                && Toast.denied($0.userInfo)?.spoken.hasPrefix("Warning") == true
         }
         SystemActions.warnOfSharingGap(isListed: false)
         wait(for: [said], timeout: 2)

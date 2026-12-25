@@ -7,6 +7,9 @@ import XCTest
 @MainActor
 final class ResultAnnouncementScanTests: XCTestCase {
 
+    private static let rule = "Pass `announcement:` for the result and use the kind that "
+        + "matches it; where two can show together, post once."
+
     /// Shown in a block that does not say it itself.
     private static let saidElsewhere = [
         "ConnectionCredentialsSheet.swift error",  // errorBanner says it
@@ -37,8 +40,11 @@ final class ResultAnnouncementScanTests: XCTestCase {
                 shown += 1
                 // `PartialReadBanner` announces itself.
                 let said = block.contains("announc") || block.contains("artialReadBanner")
-                    || Self.saidElsewhere.contains("\(URL(fileURLWithPath: path).lastPathComponent) \(name)")
-                XCTAssertTrue(said, "\(path): \(name) is shown and never announced")
+                    || Self.saidElsewhere.contains(
+                        "\(URL(fileURLWithPath: path).lastPathComponent) \(name)")
+                let line = text[..<head.lowerBound].components(separatedBy: "\n").count
+                XCTAssertTrue(
+                    said, "\(path):\(line): \(name) is shown and never announced. \(Self.rule)")
             }
         }
         XCTAssertGreaterThanOrEqual(shown, 30, "the scan no longer finds the result lines")
@@ -75,7 +81,7 @@ final class ResultAnnouncementScanTests: XCTestCase {
                 }
                 if let quiet { excused.insert(quiet) } else {
                     let line = text[..<open.lowerBound].components(separatedBy: "\n").count
-                    XCTFail("\(file):\(line): a warning banner that VoiceOver is not told of")
+                    XCTFail("\(file):\(line): VoiceOver is not told of this banner. \(Self.rule)")
                 }
             }
         }
@@ -221,7 +227,9 @@ final class ResultAnnouncementScanTests: XCTestCase {
     func testTheOtherResultLinesAreSaid() throws {
         let sources = Dictionary(try Self.sources(), uniquingKeysWith: { first, _ in first })
         for (file, needle) in Self.otherLines {
-            XCTAssertTrue(sources[file]?.contains(needle) == true, "\(file): \(needle)")
+            XCTAssertTrue(
+                sources[file]?.contains(needle) == true,
+                "\(file): `\(needle)` is gone. \(Self.rule)")
         }
     }
 
@@ -351,6 +359,66 @@ final class ResultAnnouncementScanTests: XCTestCase {
         XCTAssertFalse(SourcesView.doctorAnnouncement(.report(report)).isEmpty)
         XCTAssertTrue(
             SourcesView.doctorAnnouncement(.notInstalled).hasPrefix("jamf-cli is not installed"))
+    }
+
+    /// Two banners that post in one state cut each other off. So at most one banner in a file
+    /// always speaks, and none that is drawn in a loop.
+    func testNoBannersPostOverEachOther() throws {
+        for (file, text) in try Self.sources() {
+            for line in Self.bannersPostingOver(text) {
+                XCTFail("\(file):\(line): this banner can post beside another. \(Self.rule)")
+            }
+        }
+    }
+
+    func testTheBannerScanSeesBannersPostingOver() {
+        let loud = "InlineBanner(announcement: note) { Text(note) }\n"
+        let quiet = "InlineBanner(announcement: first ? note : nil) { Text(note) }\n"
+        XCTAssertEqual(Self.bannersPostingOver(loud + quiet), [])
+        XCTAssertEqual(Self.bannersPostingOver(loud + loud), [2])
+        XCTAssertEqual(Self.bannersPostingOver("ForEach(rows) { row in\n" + loud + "}"), [2])
+        XCTAssertEqual(Self.bannersPostingOver("ForEach(rows) { row in\n" + quiet + "}"), [])
+    }
+
+    /// The lines of banners that can post beside another: each banner after the first whose
+    /// `announcement:` has no `nil` branch, and each such banner inside a `ForEach`.
+    private static func bannersPostingOver(_ text: String) -> [Int] {
+        let loops = opens(of: "ForEach(", in: text).map { start in
+            (start: start, length: call(at: start, in: text).all.count)
+        }
+        var speaking = 0
+        return opens(of: "InlineBanner(", in: text).compactMap { start in
+            guard alwaysSpeaks(call(at: start, in: text).arguments) else { return nil }
+            speaking += 1
+            let looped = loops.contains {
+                $0.start < start && text.distance(from: $0.start, to: start) < $0.length
+            }
+            guard speaking > 1 || looped else { return nil }
+            return text[..<start].components(separatedBy: "\n").count
+        }
+    }
+
+    /// Whether a call passes `announcement:` with no `nil` branch.
+    private static func alwaysSpeaks(_ arguments: String) -> Bool {
+        guard let label = arguments.range(of: "announcement:") else { return false }
+        var depth = 0
+        let value = arguments[label.upperBound...].prefix { character in
+            if "([{".contains(character) { depth += 1 }
+            if ")]}".contains(character) { depth -= 1 }
+            return depth > 0 || character != ","
+        }
+        return value.range(of: #"(^|[?:])\s*nil\b"#, options: .regularExpression) == nil
+    }
+
+    /// The index just inside the parenthesis of each call of `name`, which ends in "(".
+    private static func opens(of name: String, in text: String) -> [String.Index] {
+        var found: [String.Index] = []
+        var from = text.startIndex
+        while let open = text.range(of: name, range: from..<text.endIndex) {
+            from = open.upperBound
+            if !text[..<open.lowerBound].hasSuffix("struct ") { found.append(open.upperBound) }
+        }
+        return found
     }
 
     private static func sources() throws -> [(file: String, text: String)] {
