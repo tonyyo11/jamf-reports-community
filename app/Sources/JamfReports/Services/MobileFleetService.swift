@@ -514,22 +514,24 @@ struct MobileFleetService: Sendable {
         var snapshot = assemble(
             listURL: listURL, inventoryURL: source?.url, inventoryRows: source?.devices,
             profilesURL: profilesURL)
-        snapshot.inventoryKind = source?.url.deletingLastPathComponent().lastPathComponent
+        // A picked inventory file with no rows leaves the list's devices, so the list is named.
+        let pickedKind = source?.url.deletingLastPathComponent().lastPathComponent
+        let listSupplies = source?.devices.isEmpty == true && !snapshot.lightDevices.isEmpty
+        snapshot.inventoryKind = listSupplies ? deviceKind : pickedKind
         // The picker drops a link planted at the newest stamp, which would read as no devices or
         // let an older file of its kind stand in; the other readers ask `newestIsPlanted` first
         // too. Rows read from the other kind stay a read inventory, so only the kind the rows
-        // came from counts, or either kind when none were read.
+        // came from (and the picked file's) counts, or either kind when none were read.
         let planted = [deviceKind, legacyInventoryKind].contains {
-            (snapshot.inventoryKind == nil || snapshot.inventoryKind == $0)
+            (pickedKind == nil || pickedKind == $0 || snapshot.inventoryKind == $0)
                 && ServerHealth.newestIsPlanted(dataDir: dir, kind: $0)
         }
         snapshot.inventoryUnreadable = planted
             || (!candidates.isEmpty && !snapshot.inventoryCollected)
         let rowsKind = snapshot.inventoryKind ?? deviceKind
-        if snapshot.inventoryCollected, let file = source?.url ?? listURL,
-           !FileManager.isUnreadableSnapshotFolder(
-               dir.appendingPathComponent(rowsKind, isDirectory: true)) {
-            snapshot.inventoryDate = FileManager.snapshotDate(of: file)
+        if !FileManager.isUnreadableSnapshotFolder(
+            dir.appendingPathComponent(rowsKind, isDirectory: true)) {
+            snapshot.inventoryDate = snapshot.rowsDate
         }
         guard snapshot.isDetected else { return snapshot }
         snapshot.latestByFeed = SOFAFeedService.mobileLatestByMajor(
@@ -719,6 +721,11 @@ struct MobileFleetService: Sendable {
             sourceDates[kind] = d
         }
 
+        // The file the devices come from: the inventory's when it has rows, else the list's
+        // when that has any, else whichever was read.
+        let rowsURL = inventoryRows?.isEmpty != false && !lightDevices.isEmpty
+            ? listURL : inventoryURL ?? listURL
+
         return Snapshot(
             isDetected: readSomething,
             lightDevices: lightDevices,
@@ -728,7 +735,7 @@ struct MobileFleetService: Sendable {
             snapshotDate: snapshotDate,
             sourceDates: sourceDates,
             rowsDate: FileManager.dateOfData(
-                in: listRead ? listURL : inventoryURL, read: listRead || inventoryRows != nil),
+                in: rowsURL, read: listRead || inventoryRows != nil),
             inventoryCollected: listRead || inventoryRows != nil
         )
     }

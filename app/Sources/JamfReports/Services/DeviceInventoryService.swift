@@ -165,7 +165,9 @@ enum DeviceInventoryService {
         }
 
         var fileDates: [String: Date] = [:]
-        fileDates["computers"] = computersDate
+        // An empty computers list beside compliance rows supplies no Mac, so it dates none.
+        let complianceSupplies = computerRows?.isEmpty == true && complianceRows?.isEmpty == false
+        fileDates["computers"] = complianceSupplies ? nil : computersDate
         fileDates["device-compliance"] = complianceDate
         fileDates["patch-device-failures"] = patchFailuresDate
 
