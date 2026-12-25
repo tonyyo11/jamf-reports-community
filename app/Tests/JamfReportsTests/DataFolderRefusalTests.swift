@@ -441,10 +441,10 @@ final class DataFolderRefusalTests: XCTestCase {
                     NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
                     store.profile = other
                 }
-                return polls > 25
+                return polls > 45
             }
             // A run with no jamf-cli ends in a failure toast, so none means none started.
-            XCTAssertGreaterThan(polls, 25, "\(tab)")
+            XCTAssertGreaterThan(polls, 45, "\(tab)")
             XCTAssertNil(store.toast, "\(tab): \(store.toast?.message ?? "")")
         }
     }
@@ -465,6 +465,49 @@ final class DataFolderRefusalTests: XCTestCase {
                 return store.toast != nil
             }
             XCTAssertNotNil(store.toast, "\(tab)")
+        }
+    }
+
+    /// A collect that ends while the Refresh loads brings a newer load of the same workspace;
+    /// the run it was asked for still happens.
+    func testARefreshStillRunsWhenACollectEndsWhileItLoads() async throws {
+        for tab in [0, 1] {
+            _ = try workspace(dataDir: "jamf-cli-data")
+            let store = store()
+            var polls = 0
+            _ = try await AccessibilityTree.nodes(
+                of: AuditView(selectedTab: tab).environment(store)
+            ) { _ in
+                polls += 1
+                if polls == 10 {
+                    NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
+                    store.beginCollect(for: store.profile)
+                    store.endCollect(for: store.profile)
+                }
+                return store.toast != nil
+            }
+            XCTAssertNotNil(store.toast, "\(tab)")
+        }
+    }
+
+    /// Two Refreshes over a refused folder: the first one's load is replaced before it has read
+    /// the folder, and still nothing runs.
+    func testTwoRefreshesOverARefusedFolderRunNothing() async throws {
+        for tab in [0, 1] {
+            _ = try workspace(dataDir: "/etc")
+            let store = store()
+            var polls = 0
+            _ = try await AccessibilityTree.nodes(
+                of: AuditView(selectedTab: tab).environment(store)
+            ) { _ in
+                polls += 1
+                if polls == 10 {
+                    NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
+                    NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
+                }
+                return polls > 45
+            }
+            XCTAssertNil(store.toast, "\(tab): \(store.toast?.message ?? "")")
         }
     }
 
@@ -516,7 +559,7 @@ final class DataFolderRefusalTests: XCTestCase {
         }
         // (5) A managed change of hidden tabs rebuilds the checklist under the Overview.
         XCTAssertTrue(try sourceLines("Views/OverviewView.swift").contains(
-            ".onChange(of: hiddenTabsRaw)"))
+            ".onChange(of: hiddenTabsRaw) { _, _ in Task { await reloadChecklist() } }"))
     }
 
     /// A refused move to Health Audit must not leave Config Doctor asked for on a later visit.

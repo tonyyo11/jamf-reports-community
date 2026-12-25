@@ -1978,13 +1978,15 @@ struct AuditView: View {
         integritySummary = summary
     }
 
-    /// The load reads config.yaml again, so a mended data folder unblocks the run. Nothing runs
-    /// unless that load is still the one for the workspace the Refresh was asked in.
+    /// The load reads config.yaml again, so a mended data folder unblocks the run. The run is for
+    /// the workspace the Refresh was asked in. A newer load of it, as a collect ending brings,
+    /// does not cancel the run; that load may not have read the folder yet, so it is read here.
     private func reloadThenRun(_ run: @escaping @MainActor () -> Void) {
-        let asked = loadKey
+        let asked = workspace.profile
         Task {
             await loadCached()
-            guard asked == loadKey, loadedKey == asked else { return }
+            let refused = await Task.detached { Self.heldSnapshots(asked).refused }.value
+            guard workspace.profile == asked, refused == nil else { return }
             run()
         }
     }
