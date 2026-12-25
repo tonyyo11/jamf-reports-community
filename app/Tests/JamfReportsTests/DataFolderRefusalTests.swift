@@ -368,7 +368,7 @@ final class DataFolderRefusalTests: XCTestCase {
         XCTAssertTrue(source.contains(
             ".disabled(isRunningAudit || workspace.demoMode || dataFolderRefusal != nil)"))
         XCTAssertTrue(source.contains(
-            ".disabled(isRunningHygiene || workspace.demoMode || dataFolderRefusal != nil)"))
+            "isRunningHygiene || workspace.demoMode || dataFolderRefusal != nil)"))
         let guarded = "guard !workspace.demoMode, dataFolderRefusal == nil else { return }"
         XCTAssertEqual(source.components(separatedBy: guarded).count - 1, 2, "audit and analysis")
     }

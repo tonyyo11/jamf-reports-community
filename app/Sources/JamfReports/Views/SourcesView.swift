@@ -1157,7 +1157,10 @@ struct SourcesView: View {
         case (.configUnreadable, true):
             L("config.yaml could not be read, so the data folder is not known (Config Doctor says why)")
         case (.configUnreadable, false):
-            L("config.yaml could not be read, so the data folder is not known (Data Sources says why)")
+            L("""
+                config.yaml could not be read, so the data folder is not known (Data Sources \
+                says why)
+                """)
         case (.folderNotUsed, true):
             L("jamf_cli.data_dir is not used on this Mac (Config Doctor says why)")
         case (.folderNotUsed, false):
@@ -1172,7 +1175,10 @@ struct SourcesView: View {
             let rootPath = WorkspaceRootStore.displayPath(profile: profile)
             let why = WorkspacePaths.RefusalReason(
                 of: error, workspace: ProfileService.workspaceURL(for: profile)).shownText
-            return L("Couldn't resolve this profile's workspace folders: \(why). Check the profile name and that \(rootPath) exists and is writable.")
+            return L("""
+                Couldn't resolve this profile's workspace folders: \(why). Check the profile \
+                name and that \(rootPath) exists and is writable.
+                """)
         }
         do {
             _ = try WorkspacePaths.dataDir(for: profile)

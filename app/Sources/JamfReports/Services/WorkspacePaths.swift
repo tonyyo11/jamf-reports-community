@@ -125,7 +125,10 @@ enum WorkspacePaths {
             case .folderNotListed:
                 L("Give your account permission to read both folders.")
             default:
-                L("Use a path inside the workspace, or an absolute path with output.allow_absolute_paths: true. System folders are always refused.")
+                L("""
+                    Use a path inside the workspace, or an absolute path with \
+                    output.allow_absolute_paths: true. System folders are always refused.
+                    """)
             }
         }
 
@@ -152,9 +155,15 @@ enum WorkspacePaths {
             case .reserved: L("that folder is reserved by macOS or holds credentials")
             case .worldReadable: L("every account on this Mac can read it")
             case .unconfirmed:
-                L("output.allow_absolute_paths in the shared config.yaml is not confirmed on this Mac (Config Doctor)")
+                L("""
+                    output.allow_absolute_paths in the shared config.yaml is not confirmed on \
+                    this Mac (Config Doctor)
+                    """)
             case .unconfirmedRecordUnreadable:
-                L("output.allow_absolute_paths is not confirmed: this Mac cannot read its record of the shared settings it accepted (Config Doctor)")
+                L("""
+                    output.allow_absolute_paths is not confirmed: this Mac cannot read its \
+                    record of the shared settings it accepted (Config Doctor)
+                    """)
             case .outsideWorkspace:
                 L("it is outside the workspace and output.allow_absolute_paths is not true")
             case .escapes: L("a relative path must stay inside the workspace")

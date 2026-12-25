@@ -271,7 +271,8 @@ struct CollectingLineRow: View {
     let fault = AutomationHealthIssue(
         label: "l", displayName: "Daily collect", kind: .overdue, isMulti: false,
         expectedFire: Date().addingTimeInterval(-86_400 * 2),
-        lastRunFinishedAt: Date().addingTimeInterval(-86_400 * 5), lastRunExitCode: nil, reason: nil)
+        lastRunFinishedAt: Date().addingTimeInterval(-86_400 * 5), lastRunExitCode: nil,
+        reason: nil)
     let why = SourcesView.dataFolderNotUsedText(.folderNotUsed)
     let statuses = [[], [fault]].compactMap {
         CollectingStatus.build(CollectingStatus.Inputs(

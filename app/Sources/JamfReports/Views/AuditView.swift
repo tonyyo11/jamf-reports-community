@@ -559,7 +559,8 @@ struct AuditView: View {
                         ) {
                             runHygiene()
                         }
-                        .disabled(isRunningHygiene || workspace.demoMode || dataFolderRefusal != nil)
+                        .disabled(
+                            isRunningHygiene || workspace.demoMode || dataFolderRefusal != nil)
                         .help("Find computer groups not referenced by any policy or profile.")
                     } else {
                         PNPButton(title: L("Re-check"), icon: "arrow.clockwise", style: .gold) {
