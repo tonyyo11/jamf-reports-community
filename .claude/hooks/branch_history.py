@@ -40,8 +40,8 @@ def history(file: Path) -> str | None:
         name = file.relative_to(Path(top).resolve()).as_posix()
     except ValueError:
         return None
-    log = git(Path(top), "log", "--oneline", "--no-decorate", f"{BASE}..HEAD", "--",
-              f":(literal){name}")
+    log = git(Path(top), "log", "--oneline", "--no-decorate", "--no-show-signature",
+              f"{BASE}..HEAD", "--", f":(literal){name}")
     if log is None:
         return f"Branch history of {name} could not be read (is {BASE} fetched?)."
     commits = log.splitlines()

@@ -7,7 +7,9 @@ already too long reads as a new violation. This lints the base commit and the wo
 the working tree's app/.swiftlint.yml and compares the counts per file and rule instead:
 
 - a file may hold no more violations of a rule than it had at the base;
-- a violation whose line left another file (a move, a rename, a split) is not new.
+- a violation whose line left another file (a move, a rename, a split) is not new. Only a file
+  that lost violations of the rule can explain one elsewhere, and file_length, which is about
+  the file and not a line, moves only when the old file is gone.
 
 Warnings count like errors: the 100-column limit is a warning in the config.
 
@@ -32,6 +34,8 @@ from typing import NamedTuple
 
 SOURCES = "app/Sources"
 CONFIG = "app/.swiftlint.yml"
+# SwiftLint prints this, exits 0 and uses its own rules when it cannot read the config.
+CONFIG_IGNORED = b"Falling back to default configuration"
 
 
 class CheckError(Exception):
@@ -54,6 +58,8 @@ def run(args: list[str], cwd: Path, ok: tuple[int, ...] = (0,), stdin: bytes = b
     if done.returncode not in ok:
         tail = done.stderr.decode(errors="replace").strip()[-2000:]
         raise CheckError(f"{' '.join(args[:3])} exited {done.returncode}: {tail}")
+    if CONFIG_IGNORED in done.stderr:
+        raise CheckError(done.stderr.decode(errors="replace").strip()[-2000:])
     return done.stdout
 
 
@@ -83,8 +89,12 @@ def lint(swiftlint: str, root: Path) -> list[Violation]:
     return parse(run(args, root / "app", ok=(0, 2)), root)
 
 
-def new_violations(base: list[Violation], head: list[Violation]) -> list[Violation]:
-    """The head violations that the base does not account for, in path and line order."""
+def new_violations(base: list[Violation], head: list[Violation],
+                   gone: frozenset[str] = frozenset()) -> list[Violation]:
+    """The head violations that the base does not account for, in path and line order.
+
+    gone holds the paths that the change deleted or renamed.
+    """
     base_count = Counter((v.path, v.rule) for v in base)
     head_count = Counter((v.path, v.rule) for v in head)
 
@@ -97,10 +107,21 @@ def new_violations(base: list[Violation], head: list[Violation]) -> list[Violati
         else:
             candidates.append(violation)
 
-    # What left a file can turn up in another one.
-    moved_away: Counter[tuple[str, str]] = Counter()
-    for (_, rule, text), count in unmatched_base.items():
-        moved_away[(rule, text)] += count
+    # What left a file can turn up in another one, up to the number the file lost.
+    lost = base_count - head_count
+    sources: dict[tuple[str, str], list[str]] = defaultdict(list)
+    for (path, rule, text), count in unmatched_base.items():
+        if rule != "file_length" or path in gone:
+            sources[(rule, text)] += [path] * count
+
+    def take_move(violation: Violation) -> bool:
+        paths = sources[(violation.rule, violation.text)]
+        while paths:
+            source = (paths.pop(), violation.rule)
+            if lost[source] > 0:
+                lost[source] -= 1
+                return True
+        return False
 
     unexplained: dict[tuple[str, str], list[Violation]] = defaultdict(list)
     moved_in: Counter[tuple[str, str]] = Counter()
@@ -108,8 +129,7 @@ def new_violations(base: list[Violation], head: list[Violation]) -> list[Violati
         group = (violation.path, violation.rule)
         if head_count[group] <= base_count[group]:
             continue
-        if moved_away[(violation.rule, violation.text)] > 0:
-            moved_away[(violation.rule, violation.text)] -= 1
+        if take_move(violation):
             moved_in[group] += 1
         else:
             unexplained[group].append(violation)
@@ -165,7 +185,8 @@ def main() -> int:
         print(f"swiftlint_new: {error}", file=sys.stderr)
         return 2
 
-    found = new_violations(base, head)
+    gone = frozenset(v.path for v in base if not (repo / v.path).exists())
+    found = new_violations(base, head, gone)
     for violation in found:
         print(f"{violation.path}:{violation.line}: {violation.rule}: {violation.reason}")
         if os.environ.get("GITHUB_ACTIONS") == "true":

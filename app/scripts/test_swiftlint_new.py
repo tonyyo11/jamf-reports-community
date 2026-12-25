@@ -24,6 +24,8 @@ import json, pathlib, sys
 if pathlib.Path(".swiftlint.yml").read_text() == "crash":
     print("config is broken", file=sys.stderr)
     sys.exit(1)
+if pathlib.Path(".swiftlint.yml").read_text() == "malformed":
+    print("warning: Cannot parse \u2013 Falling back to default configuration", file=sys.stderr)
 rows = [
     {{"file": str(file.resolve()), "line": number, "rule_id": "bad", "reason": "is bad"}}
     for file in sorted(pathlib.Path("Sources").rglob("*.swift"))
@@ -72,6 +74,18 @@ class NewViolationTests(unittest.TestCase):
         moved = violation("B.swift", 3, "let a")
         self.assertEqual(lint.new_violations(base, [moved]), [])
         self.assertEqual(lint.new_violations(base, [*base, moved]), [moved])
+
+    def test_a_file_that_kept_its_count_does_not_pay_for_another_file(self) -> None:
+        base = [violation("A.swift", 1, "let a")]
+        added = violation("B.swift", 1, "let a")
+        head = [violation("A.swift", 1, "let b"), added]
+        self.assertEqual(lint.new_violations(base, head), [added])
+
+    def test_file_length_moves_only_with_a_file_that_is_gone(self) -> None:
+        base = [violation("A.swift", 403, "}", rule="file_length")]
+        head = [violation("B.swift", 403, "}", rule="file_length")]
+        self.assertEqual(lint.new_violations(base, head), head)
+        self.assertEqual(lint.new_violations(base, head, frozenset({"A.swift"})), [])
 
 
 class CommandTests(unittest.TestCase):
@@ -130,7 +144,9 @@ class CommandTests(unittest.TestCase):
         unknown = self.check("--base", "nowhere", "--swiftlint", str(self.stub))
         (self.repo / "app/.swiftlint.yml").write_text("crash")
         crashed = self.check()
-        self.assertEqual([d.returncode for d in (missing, unknown, crashed)], [2, 2, 2])
+        (self.repo / "app/.swiftlint.yml").write_text("malformed")
+        ignored = self.check()
+        self.assertEqual([d.returncode for d in (missing, unknown, crashed, ignored)], [2] * 4)
         self.assertIn("config is broken", crashed.stderr)
 
 
