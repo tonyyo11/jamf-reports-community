@@ -45,7 +45,7 @@ struct EnrollmentTokenSnapshot: Sendable, Equatable {
     /// True when a snapshot file exists but could not be read or decoded.
     let readFailed: Bool
     /// The date of the file the tokens were read from; nil when none was read or it has none.
-    var asOf: Date? = nil
+    var asOf: Date?
 
     static let empty = EnrollmentTokenSnapshot(tokens: [], isDetected: false, readFailed: false)
     static let unreadable = EnrollmentTokenSnapshot(tokens: [], isDetected: false, readFailed: true)

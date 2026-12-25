@@ -21,8 +21,9 @@ extension ReportEngine {
             dataDir: dataDir, warningDays: ManagementHealth.defaultWarningDays, now: now,
             calendar: calendar, optIn: landed.intersection([ServerHealth.lapsKind]))
         var expiries: [String: CredentialExpiryEntry] = [:]
-        let ca = health.credentials.first { $0.key == "ca" }
-        if let day = day(ca?.asOf), case .value(.credential(let credential), _)? = ca?.fact,
+        let authority = health.credentials.first { $0.key == "ca" }
+        if let day = day(authority?.asOf),
+           case .value(.credential(let credential), _)? = authority?.fact,
            let text = credential.expiresText {
             expiries["ca"] = .init(expires: text, asOf: day)
         }

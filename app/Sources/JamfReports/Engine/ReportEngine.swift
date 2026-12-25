@@ -6726,20 +6726,27 @@ struct ReportEngine: Sendable {
             names: CoreDashboard.spellings(of: kind), dataDir: dataDir)
     }
 
-    /// The newest snapshot's bytes, date and URL, from one pick, so what dates or names the
-    /// data does not look the file up again and get another.
+    /// One pick's bytes, date and file, so what dates or names the data does not look the file
+    /// up again and get another.
+    struct LoadedSnapshot {
+        let data: Data
+        let date: Date?
+        let url: URL
+    }
+
     static func loadLatestSnapshot(
         kind: String,
         dataDir: URL,
         maxCacheAgeHours: Int = 0,
         now: Date = Date()
-    ) throws -> (data: Data, date: Date?, url: URL) {
+    ) throws -> LoadedSnapshot {
         let url = try latestSnapshotURL(
             kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now)
         // Recorded under the loader's kind, so a refused newest file is not read as an absent one.
         let data = try BoundedFile.readNewestSnapshotResult(
             url, kind: CoreDashboard.spellings(of: kind), inside: dataDir).get()
-        return (data, FileManager.snapshotDate(of: url, now: now), url)
+        return LoadedSnapshot(
+            data: data, date: FileManager.snapshotDate(of: url, now: now), url: url)
     }
 
     /// Whole hours from `earlier` to `later`, truncated: the one age that `max_cache_age_hours`
