@@ -77,10 +77,8 @@ struct RiskScoringService: Sendable {
             guard trimmedValue.containsConfiguredValue(trimmedExpected) else {
                 return false
             }
-            // Folded like the match: "UNİNSTALLED" lowercases to a text no negation is found in.
-            let negated = SecurityControlPolicy.reading(trimmedValue.foldingDotlessI) == false
-            return !negated
-                || SecurityControlPolicy.reading(trimmedExpected.foldingDotlessI) == false
+            let negated = SecurityControlPolicy.reading(trimmedValue) == false
+            return !negated || SecurityControlPolicy.reading(trimmedExpected) == false
         }
     }
 
