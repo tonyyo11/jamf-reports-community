@@ -1,12 +1,20 @@
 # The functions of the package's preinstall, kept apart so scripts/test-preinstall.zsh can
 # run them against a fake root. build-pkg.sh copies this folder into the package.
 #
-# The script runs as root. It names only the paths it is given, deletes nothing (rmdir only
-# removes an empty folder) and reports every outcome as one line in the installer log.
+# The script runs as root. It names only the paths it is given and reports every outcome as one
+# line in the installer log. The one thing it deletes is a checked old copy of this app, from its
+# own holding folder, when the new app is already installed.
 
 jr_log() { print -r -- "junco-rename: $*"; }
 
 jr_codesign() { /usr/bin/codesign "$@"; }
+# Only ever run in the background: `exec` makes its process id lsof's own.
+jr_lsof() { exec $jr_lsof_path "$@"; }
+jr_lsof_path=/usr/sbin/lsof
+jr_lsof_limit=30  # seconds without a line before the answer is given up on
+# Every process by its program file's name, whatever it calls itself. No time limit: it reads
+# the kernel's process list and waits on no other process.
+jr_ps() { /bin/ps -axo ucomm=; }
 jr_stage() { /usr/bin/mktemp -d "$1/junco.XXXXXX"; }
 
 # jr_verify_old <bundle> <team id>: intact, signed by Apple's chain for our team, and ours.
@@ -19,12 +27,20 @@ jr_verify_old() {
 
 # jr_rename_old <target volume> <old app> <new app> <command link> <holding folder> <team id>
 jr_rename_old() {
-  local volume=$1 old=$2 new=$3 link=$4 holding=$5 team=$6 stage
+  local volume=$1 old=$2 new=$3 link=$4 holding=$5 team=$6 stage beside=0
 
   [[ $volume == / ]] || { jr_log "not the startup volume, nothing to rename"; return 0; }
   jr_finish_earlier "$old" "$new" "$link" "$holding" "$team"
   [[ -d $old && ! -L $old ]] || { jr_log "no app folder at ${old}"; return 0; }
-  [[ ! -e $new && ! -L $new ]] || { jr_log "something is already at ${new}, ${old} left"; return 0; }
+  if [[ -e $new || -L $new ]]; then
+    [[ -d $new && ! -L $new ]] && jr_verify_old "$new" "$team" \
+      || { jr_log "something is already at ${new}, ${old} left"; return 0; }
+    # Looked at before anything moves: a run under way loads its files by the old path.
+    # A folder without the executable runs nothing: the signature check names it.
+    [[ ! -e $old/Contents/MacOS/JamfReports ]] || jr_unused "$old/Contents/MacOS/JamfReports" \
+      || { jr_log "${jr_why}, ${old} left"; return 0; }
+    beside=1
+  fi
 
   # The app is checked after it has moved somewhere only root can write, so its path cannot be
   # swapped between the check and the rename.
@@ -40,6 +56,8 @@ jr_rename_old() {
     jr_put_back "$stage/app" "$old" "not an app folder"
   elif ! jr_verify_old "$stage/app" "$team"; then
     jr_put_back "$stage/app" "$old" "not our app"
+  elif (( beside )); then
+    jr_remove_old "$stage/app" "$old" "$new" "$link"
   elif ! /bin/mv -h "$stage/app" "$new"; then
     jr_put_back "$stage/app" "$old" "could not rename"
   elif [[ -e $new/app ]]; then
@@ -53,13 +71,93 @@ jr_rename_old() {
   return 0
 }
 
+# jr_remove_old <held app> <old app> <new app> <command link>: an old copy beside the installed
+# app, looked at again for a run that started before it moved. The link goes in first: without
+# it nothing is deleted, and an interrupted delete still leaves the scheduled runs a way to the
+# new app.
+jr_remove_old() {
+  local held=$1 old=$2 new=$3 link=$4
+  if ! jr_unused "$held/Contents/MacOS/JamfReports"; then
+    jr_put_back "$held" "$old" "$jr_why"
+    return 0
+  fi
+  jr_repoint "$link" "$old" "$new"
+  # With the old name taken, the runs that still name it have nothing to start: the copy stays.
+  jr_leave_link "$old" "$new" || { jr_log "the old app is kept in ${held}"; return 0; }
+  # Marked for deletion: a delete cut short from here on is finished by the next run.
+  local gone=${held:h}/gone
+  /bin/mv -h "$held" "$gone" || gone=$held
+  if /bin/rm -rfx "$gone"; then
+    jr_log "removed the old app at ${old}"
+  else
+    jr_log "could not delete all of the old app, left in ${gone}"
+  fi
+}
+
+# jr_unused <executable>: true only when lsof says no process has it and no process runs a
+# program of its name, else jr_why says why. lsof goes by the open file, since the scheduled
+# job's arguments do not carry its path. It exits 1 both for none and for an error, and says
+# nothing of a process it cannot look into, so its output decides and the process table is asked
+# too. No -b: with it lsof cannot look up a path at all. A call that stops answering is killed
+# and not waited for.
+jr_unused() {
+  local line text="" code="" pid=""
+  local -i fd
+  # Both streams into the pipe: what cannot be killed must not hold the ones Installer reads.
+  # zsh would renice the call, and where that is refused its message would be read as lsof's.
+  exec {fd}< <(unsetopt bg_nice; exec < /dev/null 2>&1
+    jr_lsof -w -t -- "$1" & print -r -- "pid $!"; wait $!
+    print -r -- "exit $?")
+  while read -r -t $jr_lsof_limit -u $fd line; do
+    case $line in
+      "pid "*) pid=${line#pid } ;;
+      "exit "*) code=${line#exit }; break ;;
+      *) text+=$line$'\n' ;;
+    esac
+  done
+  exec {fd}<&-
+  # Digits only: `kill -9 -1` would reach every process.
+  [[ -n $code || -z $pid || -n ${pid//[0-9]/} ]] || kill -9 $pid 2>/dev/null
+  local names
+  if [[ -n $text && -z ${text//[0-9$'\n']/} ]]; then
+    jr_why="the old app is running"
+  elif [[ -z $code ]]; then
+    jr_why="cannot tell whether the old app is running, lsof did not answer"
+  elif [[ -n $text || $code != 1 ]]; then
+    jr_why="cannot tell whether the old app is running, lsof exit ${code}: ${text%%$'\n'*}"
+  elif ! names=$(jr_ps) || [[ -z $names ]]; then
+    jr_why="cannot tell whether the old app is running, ps did not answer"
+  # Matched here, with no child and no temporary file: either could fail and read as "none".
+  elif [[ $'\n'$names$'\n' == *$'\n'"${1:t}"[[:space:]]* ]]; then
+    jr_why="cannot tell whether the old app is running, a program named ${1:t} is running"
+  else
+    return 0
+  fi
+  return 1
+}
+
 # jr_finish_earlier <old app> <new app> <command link> <holding folder> <team id>: a run that a
 # restart cut short leaves its holding folder behind. One that still holds our app, with nothing
-# at either name, gives it back and the rename goes on. An empty one, with our app already at the
+# at the old name, gives it back and the run goes on. An empty one, with our app already at the
 # new name, still owes the two links.
 jr_finish_earlier() {
   local old=$1 new=$2 link=$3 holding=$4 team=$5 stage
   local -a left
+  # `gone` was checked and meant for deletion, so only the delete is owed. Where the old name
+  # is free, the loop below makes the links.
+  for stage in "$holding"/junco.*(N/); do
+    stage=$stage/gone
+    [[ -d $stage && ! -L $stage ]] || continue
+    # `mktemp -d` makes these closed and owned by whoever runs this; anything else is left.
+    [[ $(/usr/bin/stat -f '%Lp %u' "${stage:h}") == "700 $EUID" ]] \
+      || { jr_log "${stage:h} is not a folder this script made, left"; continue; }
+    if /bin/rm -rfx "$stage"; then
+      jr_log "removed an old app left in ${stage:h}"
+      [[ ! -e $old && ! -L $old ]] || /bin/rmdir "${stage:h}" 2>/dev/null
+    else
+      jr_log "an old app is still held in ${stage}"
+    fi
+  done
   if [[ -e $old || -L $old ]]; then
     # An empty one left by a cut-short run would later read as links still owed.
     for stage in "$holding"/junco.*(N/); do
@@ -69,12 +167,12 @@ jr_finish_earlier() {
   fi
   for stage in "$holding"/junco.*(N/); do
     left=("$stage"/*(DN))
-    if [[ ! -e $new && ! -L $new && -d $stage/app && ! -L $stage/app ]]; then
+    if [[ -d $stage/app && ! -L $stage/app ]]; then
       jr_verify_old "$stage/app" "$team" \
         || { jr_log "an earlier run's holding folder is left: ${stage}"; continue; }
-      jr_put_back "$stage/app" "$old" "found the app of an interrupted rename"
+      jr_put_back "$stage/app" "$old" "found the app of an interrupted run"
     elif (( ! ${#left} )) && [[ -d $new && ! -L $new ]] && jr_verify_old "$new" "$team"; then
-      jr_log "finishing an interrupted rename"
+      jr_log "finishing an interrupted run"
       jr_repoint "$link" "$old" "$new"
       jr_leave_link "$old" "$new"
     else
@@ -87,12 +185,13 @@ jr_finish_earlier() {
 }
 
 # jr_leave_link <old app> <new app>: scheduled runs keep the old path until the app is opened
-# once, so leave a link there.
+# once, so leave a link there. False when there is none.
 jr_leave_link() {
   if [[ ! -e $1 && ! -L $1 ]] && /bin/ln -sh "${2:t}" "$1"; then
     jr_log "left a link at $1"
   else
     jr_log "no link left at $1"
+    return 1
   fi
 }
 

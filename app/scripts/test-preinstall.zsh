@@ -8,6 +8,11 @@ readonly HERE=${0:A:h}
 source "${HERE}/pkg-scripts/rename-lib.zsh" || exit 1
 # Kept under another name, so the stand-ins below still run the real one.
 functions -c jr_stage jr_stage_real
+functions -c jr_lsof jr_lsof_real 2>/dev/null
+functions -c jr_ps jr_ps_real 2>/dev/null
+# This Mac's own processes must not decide a case: a copy of the app may be running on it.
+jr_ps_stub() { print -rl -- launchd JamfReportsHelper Junco; }
+functions -c jr_ps_stub jr_ps
 
 readonly TEAM=TEAMABCDEF
 failures=0
@@ -109,6 +114,9 @@ check "the old app is asked for all three at once" test "$asked_requirement" = "
 fresh_root
 stage=$(jr_stage_real "$root/holding")
 check "the holding folder is where it was asked for" test "${stage:h}" = "$root/holding"
+# Owned by whoever runs the script, root under Installer, so what is held has no path for others.
+check "the holding folder is closed to everyone else" \
+  test "$(/usr/bin/stat -f '%Lp %u' "$stage")" = "700 $EUID"
 
 fresh_root
 make_app "$old"
@@ -141,14 +149,297 @@ run
 check "a link at the old name stays" is_link_to "$old" "$root/elsewhere.app"
 check "a link at the old name: nothing new" absent "$new"
 
+# A 2.x copy put back beside the installed app is removed, and the old name becomes a link.
 fresh_root
 make_app "$old"
 make_app "$new"
 print -r -- newer > "$new/marker"
+ln -s "$old/Contents/MacOS/JamfReports" "$link"
 run
-check "something at the new name: the old app stays" is_app "$old"
-check "something at the new name: it is untouched" test "$(<"$new/marker")" = newer
-check "something at the new name is the reason" logged "something is already at"
+check "an old copy beside the new app is removed" is_link_to "$old" Junco.app
+check "an old copy beside the new app: the new one is untouched" test "$(<"$new/marker")" = newer
+check "an old copy beside the new app: the command link follows" \
+  is_link_to "$link" "$new/Contents/MacOS/JamfReports"
+check "an old copy beside the new app: nothing is left held" holding_is_empty
+check "an old copy beside the new app is logged" logged "removed the old app"
+
+# What is at the new name is not our app: the old one is all there is, and it stays.
+kept() {  # <case> <new identifier> <new team>
+  fresh_root
+  make_app "$old"
+  make_app "$new" "$2" "$3"
+  run
+  check "$1: the old app stays" is_app "$old"
+  check "$1: the new name is untouched" is_app "$new"
+  check "$1 is the reason" logged "something is already at"
+}
+kept "another app at the new name" com.example.other "$TEAM"
+kept "another team's app at the new name" com.tonyyo.jamfreports OTHERTEAM0
+
+fresh_root
+make_app "$old"
+make_app "$root/elsewhere.app"
+ln -s "$root/elsewhere.app" "$new"
+run
+check "a link at the new name: the old app stays" is_app "$old"
+check "a link at the new name is the reason" logged "something is already at"
+
+fresh_root
+make_app "$old" com.example.other
+rm "$old/Contents/MacOS/JamfReports"
+make_app "$new"
+run
+check "a folder without our executable is moved back" test -d "$old" -a ! -L "$old"
+check "a folder without our executable is named as not ours" logged "not our app"
+
+fresh_root
+make_app "$old" com.example.other
+make_app "$new"
+run
+check "another app at the old name stays" is_app "$old"
+check "another app at the old name: nothing is left held" holding_is_empty
+check "another app at the old name is logged" logged "not our app"
+
+# A run under way keeps its app until the next install. This shell holds the file as one would,
+# and nothing is moved.
+beside() { fresh_root; make_app "$old"; make_app "$new"; }
+beside
+exec {in_use}< "$old/Contents/MacOS/JamfReports"
+run
+exec {in_use}<&-
+check "an old copy in use stays" is_app "$old"
+check "an old copy in use is logged" logged "is running, ${old} left"
+check "an old copy in use is not moved" test -z "$(grep 'moved back' "$root/log")"
+check "an old copy in use: nothing is left held" holding_is_empty
+
+# A run under way as a process: its executable is mapped, not open on a descriptor.
+beside
+print -r -- '#include <unistd.h>
+int main(void) { sleep(20); return 0; }' \
+  | /usr/bin/clang -x c - -o "$old/Contents/MacOS/JamfReports" || exit 1
+(exec -a other-name "$old/Contents/MacOS/JamfReports" --tick) &
+running=$!
+sleep 1
+run
+check "a running old app stays" is_app "$old"
+check "a running old app is logged" logged "is running, ${old} left"
+# `lsof` says nothing, with the same status, for a process it cannot look into: the real process
+# table is the second sign, by the program file's name and not the one the process gives itself.
+jr_lsof() { return 1; }
+functions -c jr_ps_real jr_ps 2>/dev/null
+run
+functions -c jr_ps_stub jr_ps
+kill $running
+wait $running 2>/dev/null
+check "a running old app that lsof does not see stays" is_app "$old"
+check "a running old app that lsof does not see is logged" \
+  logged "a program named JamfReports is running, ${old} left"
+functions -c jr_lsof_real jr_lsof
+
+# The link goes in while the copy is still there, so a delete cut short leaves the runs a way in.
+beside
+functions -c jr_leave_link jr_leave_link_real
+jr_leave_link() {
+  find "$root/holding" -path '*/junco.*/app' > "$root/held-at-link"
+  jr_leave_link_real "$@"
+}
+run
+functions -c jr_leave_link_real jr_leave_link
+check "the link is made before the delete" test -s "$root/held-at-link"
+
+# No link, no delete: the old name is taken once the app has left it.
+beside
+jr_leave_link() { mkdir "$old"; jr_leave_link_real "$@"; }
+run
+functions -c jr_leave_link_real jr_leave_link
+check "no link: the old app is kept" held_app
+check "no link is logged" logged "the old app is kept in ${root}/holding/"
+run
+check "no link: a later run does not delete it" held_app
+
+# A run that starts between the two looks: the second one, at the held app, puts it back.
+beside
+jr_lsof() { [[ ${argv[-1]} == "$root"/holding/* ]] && { print 4242; return 0; }; return 1; }
+run
+check "a run that starts during the move: the app is back" is_app "$old"
+check "a run that starts during the move is logged" logged "is running, moved back"
+check "a run that starts during the move: nothing is left held" holding_is_empty
+
+# No answer that reads as "none" is not "none": lsof exits 1 for an error too.
+cannot_tell() {  # <case> <log text>
+  beside
+  run
+  check "$1: the old app stays" is_app "$old"
+  check "$1: nothing is left held" holding_is_empty
+  check "$1 is logged" logged "$2"
+}
+jr_lsof() { print -u2 "lsof: status error"; return 1; }
+cannot_tell "lsof failing" "cannot tell .* lsof exit 1: lsof: status error"
+jr_lsof() { return 127; }
+cannot_tell "lsof missing" "cannot tell .* lsof exit 127"
+jr_lsof() { return 1; }
+jr_ps() { print -r -- launchd; return 1; }
+cannot_tell "ps failing" "cannot tell .* ps did not answer"
+# The match needs no file: a temporary folder it cannot write to must not read as "none".
+jr_ps() { print -rl -- launchd JamfReports; }
+tmp_prefix=$TMPPREFIX
+TMPPREFIX=/nonexistent/x
+cannot_tell "no temporary file for the match" "a program named JamfReports is running"
+TMPPREFIX=$tmp_prefix
+jr_ps() { :; }
+cannot_tell "ps saying nothing" "cannot tell .* ps did not answer"
+# A run `lsof` does not see that starts during the move: the second look puts the app back.
+beside
+jr_ps() { [[ -e "$root/asked" ]] && print JamfReports || print launchd; : > "$root/asked"; }
+run
+check "an unseen run that starts during the move: the app is back" is_app "$old"
+check "an unseen run that starts during the move is logged" \
+  logged "a program named JamfReports is running, moved back"
+functions -c jr_ps_stub jr_ps
+jr_lsof_limit=1
+jr_lsof() { exec /bin/sleep 4; }
+began=$SECONDS
+cannot_tell "lsof hanging" "lsof did not answer"
+check "lsof hanging is given up on" test $(( SECONDS - began )) -lt 4
+# A call that never returns is stopped, not left running as root. The real function, with a
+# tool that hangs in place of lsof.
+jr_lsof_limit=1
+fresh_root
+: > "$root/log"
+printf '%s\n' '#!/bin/sh' "echo \$\$ > '$root/pid'" 'exec /bin/sleep 30' > "$root/hang-tool"
+chmod +x "$root/hang-tool"
+functions -c jr_lsof_real jr_lsof
+jr_lsof_path="$root/hang-tool"
+began=$SECONDS
+jr_unused /etc/hosts
+answer=$?
+sleep 0.5
+check "a call that never returns ends within the bound" test $(( SECONDS - began )) -lt 5
+check "a call that never returns reads as cannot tell" \
+  test "$answer $jr_why" = "1 cannot tell whether the old app is running, lsof did not answer"
+check "a call that never returns is not left running" \
+  eval '[[ -n $(<"$root/pid") ]] && ! builtin kill -0 $(<"$root/pid") 2>/dev/null'
+jr_lsof_limit=30
+jr_lsof_path=/usr/sbin/lsof
+
+# A stand-in for `kill` records what it is asked: only a process id may ever reach the real one.
+zmodload zsh/system
+functions -c jr_lsof_real jr_lsof
+jr_lsof() { /bin/sleep 0.5; print -r -- "pid x"; exec /bin/sleep 3; }
+kill() { print -r -- "$*" >> "$root/killed"; }
+jr_lsof_limit=1
+fresh_root
+: > "$root/log"
+jr_unused /etc/hosts
+check "only a process id is ever killed" test ! -e "$root/killed"
+unfunction kill
+jr_lsof_limit=30
+
+# zsh lowers a background job's priority by default, and prints an error where it may not.
+jr_lsof() { [[ -o bg_nice ]] || : > "$root/no-nice"; return 1; }
+fresh_root
+: > "$root/log"
+jr_unused /etc/hosts
+check "the check does not run at a lowered priority" test -e "$root/no-nice"
+functions -c jr_lsof_real jr_lsof
+
+# Installer reads both streams to their end: a call that cannot be stopped must hold neither.
+# `kill` does nothing here, as for a call the kernel will not let go of.
+printf '%s\n' 'source "$1"; jr_lsof_limit=1; jr_lsof() { exec /bin/sleep 6; }' \
+  'kill() { :; }; jr_unused /etc/hosts' > "$root/hang.zsh"
+began=$SECONDS
+zsh -f "$root/hang.zsh" "${HERE}/pkg-scripts/rename-lib.zsh" 2>&1 | cat > "$root/log"
+check "a hung lsof keeps no reader of the output waiting" test $(( SECONDS - began )) -lt 5
+jr_lsof_limit=30
+
+beside
+jr_lsof() { [[ ${argv[-1]} == "$root"/holding/* ]] && { print -u2 "lsof: broken"; return 1; }; return 1; }
+run
+check "lsof failing after the move: the app is back" is_app "$old"
+check "lsof failing after the move is logged" logged "cannot tell .*, moved back"
+
+# The old name is taken while the app is held: it is left held, never deleted.
+beside
+jr_lsof() {
+  [[ ${argv[-1]} == "$root"/holding/* ]] || return 1
+  mkdir "$old"
+  print 4242
+}
+run
+check "a put-back that fails: the app is kept in the holding folder" held_app
+check "a put-back that fails is logged" logged "is running, left in ${root}/holding/"
+check "a put-back that fails: no link is made" test -d "$old" -a ! -L "$old"
+functions -c jr_lsof_real jr_lsof 2>/dev/null
+
+fresh_root
+make_app "$old"
+make_app "$new"
+chmod a-w "$root/Applications"
+run
+chmod u+w "$root/Applications"
+check "an old copy that cannot move stays" is_app "$old"
+check "an old copy that cannot move is logged" logged "could not move"
+
+fresh_root
+make_app "$old"
+make_app "$new"
+chflags uchg "$old/Contents/MacOS/JamfReports"
+run
+chflags -R nouchg "$root"
+check "a delete that fails is logged" logged "could not delete"
+check "a delete that fails still leaves the link" is_link_to "$old" Junco.app
+run
+check "a failed delete is finished by the next run" holding_is_empty
+check "a finished delete is logged" logged "removed an old app left in"
+
+beside
+chflags uchg "$old/Contents/MacOS/JamfReports"
+run
+run
+check "a delete that fails again is logged" logged "an old app is still held in"
+chflags -R nouchg "$root"
+
+# A restart during the delete leaves part of the copy, marked: nothing about it is checked again.
+cut_short() {
+  fresh_root
+  make_app "$new"
+  mkdir -p "$root/holding/junco.left/gone/Contents"
+  chmod 700 "$root/holding/junco.left"  # as `mktemp -d` leaves it
+  ln -s "$old/Contents/MacOS/JamfReports" "$link"
+}
+cut_short
+run
+check "a delete cut short is finished" holding_is_empty
+check "a delete cut short before the links: old name" is_link_to "$old" Junco.app
+check "a delete cut short before the links: command" \
+  is_link_to "$link" "$new/Contents/MacOS/JamfReports"
+
+cut_short
+ln -s Junco.app "$old"
+run
+check "a delete cut short after the links is finished" holding_is_empty
+check "a delete cut short after the links: the link stays" is_link_to "$old" Junco.app
+
+# The retry finds its target under the holding folder only, and only in one made as above.
+cut_short
+chmod 755 "$root/holding/junco.left"
+run
+check "a holding folder open to others is not deleted from" test -d "$root/holding/junco.left/gone"
+check "it is logged as not the script's" logged "is not a folder this script made"
+
+cut_short
+mkdir "$root/outside"; print -r -- keep > "$root/outside/marker"
+rm -r "$root/holding/junco.left/gone"
+ln -s "$root/outside" "$root/holding/junco.left/gone"
+run
+check "a link in the holding folder is not deleted through" test -f "$root/outside/marker"
+
+cut_short
+rm -r "$root/holding/junco.left"
+mkdir -p "$root/outside/gone"
+ln -s "$root/outside" "$root/holding/junco.left"
+run
+check "a linked holding folder is not deleted from" test -d "$root/outside/gone"
 
 fresh_root
 make_app "$old"
@@ -215,7 +506,7 @@ check "an interrupted rename: a link is left at the old name" is_link_to "$old" 
 check "an interrupted rename: the command link follows" \
   is_link_to "$link" "$new/Contents/MacOS/JamfReports"
 check "an interrupted rename: nothing is left in the holding folder" holding_is_empty
-check "an interrupted rename is logged" logged "interrupted rename"
+check "an interrupted rename is logged" logged "interrupted run"
 
 # Each guard of the finisher by its own case.
 renamed_then_restarted_early() { fresh_root; make_app "$new"; mkdir "$root/holding/junco.left"; }
@@ -230,7 +521,8 @@ check "another volume: nothing is recovered" held_app
 check "another volume: nothing at the new name" absent "$new"
 
 renamed_then_restarted_early
-make_app "$old"
+# Another app, which the removal leaves: ours would be removed and re-linked by that step.
+make_app "$old" com.example.other
 ln -s "$old/Contents/MacOS/JamfReports" "$link"
 run
 check "an app at the old name: no links are redone" \
@@ -260,12 +552,20 @@ check "a held app that is not ours stays held" held_app
 check "a held app that is not ours: nothing at the old name" absent "$old"
 check "a held app that is not ours: it is logged" logged "holding folder is left"
 
+# The held app goes back to its own name whatever is at the new one.
+held_by_a_restart
+make_app "$new" com.example.other
+run
+check "a held app goes back beside another app" is_app "$old"
+check "another app at the new name is left" is_app "$new"
+
 held_by_a_restart
 make_app "$new"
 run
-check "an app at the new name: the held one stays" held_app
-check "an app at the new name: nothing at the old name" absent "$old"
-check "a held app that stays is logged" logged "holding folder is left"
+check "an interrupted removal is finished" is_link_to "$old" Junco.app
+check "an interrupted removal: nothing is left held" holding_is_empty
+check "an interrupted removal: the command link follows" \
+  is_link_to "$link" "$new/Contents/MacOS/JamfReports"
 
 held_by_a_restart
 make_app "$old"
@@ -283,8 +583,8 @@ check "a dangling link at the old name: no links are redone" \
 held_by_a_restart
 ln -s "$root/nowhere" "$new"
 run
-check "a dangling link at the new name: the held one stays" held_app
-check "a dangling link at the new name: nothing at the old name" absent "$old"
+check "a dangling link at the new name: the held one goes back" is_app "$old"
+check "a dangling link at the new name: it is untouched" is_link_to "$new" "$root/nowhere"
 
 # A restart after the rename and before the links: the app is at the new name and the run's
 # holding folder is still there, empty.
