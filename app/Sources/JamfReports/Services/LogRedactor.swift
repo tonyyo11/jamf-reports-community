@@ -455,6 +455,21 @@ enum LogRedactor {
             && prefix.lowercased() != ExportNaming.defaultFilePrefix
     }
 
+    /// Where each rule of `redactedForSharing` for credentials finds a value in `text`, for a
+    /// caller that hides other parts first: a line that has changed can lack the name a rule needs.
+    static func credentialParts(in text: String) -> [[NSRange]] {
+        let whole = NSRange(text.startIndex..., in: text)
+        return (patterns.map(\.regex) + DiagnosticRedactor.secretPatterns.map(\.0)).map { regex in
+            regex.matches(in: text, range: whole).map { match in
+                // A rule keeps its first group if it has one, and its last where it has more.
+                let last = match.numberOfRanges - 1
+                let start = last > 0 ? NSMaxRange(match.range(at: 1)) : match.range.location
+                let end = last > 1 ? match.range(at: last).location : NSMaxRange(match.range)
+                return NSRange(location: start, length: end - start)
+            }
+        }
+    }
+
     /// Apply all credential patterns to a single line of text. Returns the
     /// redacted line; preserves input if no pattern matches.
     static func redact(_ text: String) -> String {

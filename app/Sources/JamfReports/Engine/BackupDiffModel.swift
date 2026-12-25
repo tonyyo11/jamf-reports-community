@@ -458,7 +458,8 @@ enum BackupDiffModel {
         else {
             if isBrokenJSON(text), namesACredential(text) { return redactedPlaceholder }
             return LogRedactor.redactedForSharing(
-                maskingCredentialText(text) ?? text, profile: profile, scopeIDs: scopeIDs)
+                maskingCredentialText(text, beforeLogRules: true) ?? text, profile: profile,
+                scopeIDs: scopeIDs)
         }
         guard changed else { return maskingRepeatedKeys(text) ?? text }
         // Failing to re-encode must not fall back to the unmasked text.
@@ -552,7 +553,9 @@ enum BackupDiffModel {
     /// quoted key and what follows it, XML elements and plist `<key>…</key><string>…</string>`
     /// pairs. `null` stays. Private keys and a script's own forms (`scriptPatterns`) go too; nil
     /// when nothing was masked.
-    private static func maskingCredentialText(_ text: String) -> String? {
+    private static func maskingCredentialText(
+        _ text: String, beforeLogRules: Bool = false
+    ) -> String? {
         // The plain names first, for themselves: a short name can take a line from them. Then the
         // keys: with a key's lines hidden, what stands behind it is on its name's line.
         var masked = MaskedText(text)
@@ -560,7 +563,43 @@ enum BackupDiffModel {
         masked.hide(privateKeys(in: masked.original))
         mask(&masked, by: credentialTextPatterns)
         mask(&masked, by: scriptPatterns, isScript: true)
+        if beforeLogRules, masked.isChanged { keepWhatLogRulesFind(in: &masked) }
         return masked.isChanged ? masked.text : nil
+    }
+
+    /// Hides what the rules for logs find in the text as it came, or in what is left of it, and
+    /// then find no more: a mark can take the name one of them needs. Each part hidden here can do
+    /// so again, so it looks again, and after a few rounds hides all they ever found.
+    private static func keepWhatLogRulesFind(in masked: inout MaskedText) {
+        func places(_ parts: [NSRange]) -> IndexSet {
+            parts.reduce(into: IndexSet()) { $0.insert(integersIn: Range($1) ?? 0..<0) }
+        }
+        // What starts in a hidden part whose end is known is hidden and would go on past that end.
+        // Of that only what stands right behind the closing tags is the rule's.
+        let closed = places(
+            masked.closedParts.map { NSRange(location: $0.location, length: $0.length + 1) })
+        let original = masked.original
+        var wanted = places(
+            LogRedactor.credentialParts(in: original as String).joined().compactMap { part in
+                guard closed.contains(part.location) else { return part }
+                let tag = original.range(of: "</", options: .literal, range: part).location
+                guard tag != NSNotFound else { return nil }
+                return behindTags?.firstMatch(
+                    in: original as String, options: .anchored,
+                    range: NSRange(location: tag, length: NSMaxRange(part) - tag))?.range(at: 1)
+            })
+        for _ in 0..<4 {
+            let found = LogRedactor.credentialParts(in: masked.text).reduce(into: IndexSet()) {
+                var after = masked
+                after.hide(inText: $1)
+                $0.formUnion(places(after.hidden))
+            }
+            wanted.formUnion(found)
+            let missing = wanted.subtracting(found)
+            guard !missing.isEmpty else { return }
+            masked.hide(missing.rangeView.map { NSRange($0) })
+        }
+        masked.hide(wanted.rangeView.map { NSRange($0) })
     }
 
     /// A text and which parts of it are hidden, by their places in the text as it came. A rule
@@ -569,7 +608,7 @@ enum BackupDiffModel {
     private struct MaskedText {
         let original: NSString
         /// In order and apart from each other.
-        private var hidden: [NSRange] = []
+        private(set) var hidden: [NSRange] = []
 
         init(_ text: String) { original = text as NSString }
 
@@ -691,8 +730,7 @@ enum BackupDiffModel {
     }
 
     /// What stands in each private key of `text`: up to its END, or for one that is cut off the
-    /// lines that look like a key's. No pattern spans a key: the regular expression engine gives
-    /// up on a long one, and it would stay readable without a word.
+    /// lines that look like a key's. No pattern spans a key, so that its length does not matter.
     private static func privateKeys(in text: NSString) -> [NSRange] {
         let whole = NSRange(location: 0, length: text.length)
         var parts: [NSRange] = []
@@ -748,10 +786,9 @@ enum BackupDiffModel {
                 continue
             }
             let run = units[first...].prefix { base64.contains($0) }
-            // Behind a line with more than the mark: a key starts with M, or b3Bl for OpenSSH's,
-            // and a command's path with neither.
+            // Behind a line with more than the mark a command can stand; a key starts like this.
             if least == 40, !content.hasPrefix("M"), !content.hasPrefix("b3Bl") { break }
-            // Only a key's last line is short, and one without padding can be a script's word.
+            // A script's word can stand behind a key.
             guard run.count >= least ?? 16 || (least == nil && run.last == 0x3D) else { break }
             end = place + run.endIndex
             least = nil
@@ -768,6 +805,11 @@ enum BackupDiffModel {
         return pattern?.firstMatch(in: text as String, options: .anchored, range: near) != nil
     }
 
+    /// Closing tags and what stands between them and the next tag. A `<` starts none when no `>`
+    /// follows it within the part.
+    private static let behindTags = compiled([
+        #"(?:</[^<>\s]*+>)++([^<]*+(?:<(?![/!?_A-Za-z][^<>]*+>)[^<]*+)*+)"#
+    ]).first
     private static let keyBegin = compiled(["-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----"]).first
     private static let keyEnd = compiled(["-----END [A-Z ]{0,40}PRIV"]).first
     /// A key on the line of its BEGIN, right behind it or after blanks or written-out line ends.
@@ -778,8 +820,7 @@ enum BackupDiffModel {
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=".utf16)
 
     /// For JSON in which the parse found nothing to mask: it keeps one of two equal keys, and the
-    /// text as it came holds both. Only a key counts, whose quotes are not escaped, never words
-    /// inside a string.
+    /// text as it came holds both. Only a key counts, not the words of a string.
     private static func maskingRepeatedKeys(_ text: String) -> String? {
         var masked = MaskedText(text)
         mask(&masked, by: repeatedKeyPatterns, isJSON: true, countsShortNames: false)
@@ -877,8 +918,7 @@ enum BackupDiffModel {
     /// Scripts, where a name need not come first on its line. The value is left to
     /// `openEndedValue`, but for a pattern that says where it ends. One with a single group has no
     /// name to judge: the `user:password` of an address or a request. A name is read a hundred
-    /// characters at a time: the engine gives up on a run of a few hundred thousand, and with it
-    /// on the text after it.
+    /// characters at a time, so that its length does not matter.
     private static let scriptPatterns = compiled([
         #"//[^\s/@:"']{0,80}+:([^\s/"']{1,200})@"#,
         #"(?<![A-Za-z0-9_.-])(?=[A-Za-z0-9_.-])((?:[A-Za-z0-9_.-]{100})*+[A-Za-z0-9_.-]{0,99}+)"#
