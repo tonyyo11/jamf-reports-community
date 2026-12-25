@@ -110,6 +110,10 @@ final class ResultAnnouncementScanTests: XCTestCase {
         ("DeviceListView.swift", "announcement: index == 0 ? spoken : nil"),
         ("DeviceListView.swift", "let spoken = (lines + prestage)"),
         ("DeviceListView.swift", "announcement: problemLines.isEmpty ? note : nil"),
+        // The note is said only while its own banner is drawn, and never another workspace's.
+        ("DeviceListView.swift",
+         "!store.devices.isEmpty && computed?.inputs.noPrestageUnavailable == true"),
+        ("DeviceListView.swift", "computed = nil\n"),
         ("FleetView+Mobile.swift", "announcement: index == 0 ? counts.unreadable.joined"),
         ("PatchView.swift",
          "announcement: note == notes.first ? PatchView.notesAnnouncement(snapshot)"),

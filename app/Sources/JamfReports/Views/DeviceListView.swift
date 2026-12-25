@@ -71,6 +71,8 @@ struct DeviceListView: View {
             linked = nil
             includesUnmanaged = false
             exportError = nil
+            // The store's next load recomputes it; until then nothing of the old workspace is said.
+            computed = nil
         }
         // A link's query, on appear or when a link arrives while the list is showing.
         .onChange(of: workspace.pendingDeviceQuery, initial: true) {
@@ -264,7 +266,9 @@ struct DeviceListView: View {
     /// A source whose snapshot could not be read, and what reading skipped: above the rows.
     @ViewBuilder private var unreadableBanners: some View {
         let lines = problemLines
-        let prestage = computed?.inputs.noPrestageUnavailable == true ? [Self.noPrestageNote] : []
+        // Only while its own banner is drawn: an emptied list has none under these.
+        let prestage = !store.devices.isEmpty && computed?.inputs.noPrestageUnavailable == true
+            ? [Self.noPrestageNote] : []
         // One announcement for them all: several at once cut each other off.
         let spoken = (lines + prestage).joined(separator: " ")
         ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
