@@ -82,7 +82,8 @@ enum ConfigDoctorService {
     /// Load `config.yaml` and cached EA coverage names for `profile`, then evaluate. Missing artifacts are non-fatal — their
     /// checks are skipped rather than crashing.
     static func run(
-        profile: String, workspaceRoot: URL? = nil, includeProbes: Bool = true
+        profile: String, workspaceRoot: URL? = nil, includeProbes: Bool = true,
+        schedules: [Schedule]? = nil
     ) -> DoctorReport {
         var config: ReportConfig?
         var parseError: String?
@@ -168,6 +169,7 @@ enum ConfigDoctorService {
         let workspace = (try? ConfigService.configURL(for: profile, workspaceRoot: workspaceRoot))?
             .deletingLastPathComponent()
         rows += automationFolderRows(workspace: workspace)
+        rows += backupsFolderRows(profile: profile, config: config, schedules: schedules)
         let root = workspaceRoot ?? ProfileService.workspacesRoot()
         rows += linkedFolderRows(
             workspace: WorkspaceID(profile).map { WorkspacePaths.workspaceURL(for: $0, under: root) },

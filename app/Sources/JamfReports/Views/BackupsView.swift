@@ -7,7 +7,11 @@ struct BackupsView: View {
     @State private var bridge = CLIBridge()
     /// What demo mode lists.
     var demoBackups = DemoData.backups
+    /// For a preview; demo mode has no folder that cannot be used.
+    var demoFolderProblem: BackupLibrary.FolderProblem?
     @State private var backups: [BackupRecord] = []
+    /// The folder is there and cannot be used, so an empty list does not mean "no backups".
+    @State private var folderProblem: BackupLibrary.FolderProblem?
     /// The `dataSource` `backups` was listed for; the list and its Delete and Diff wait for it.
     @State private var loadedSource: String?
     @State private var selectedBackups = Set<BackupRecord.ID>()
@@ -144,6 +148,7 @@ struct BackupsView: View {
             if loadedSource != dataSource {
                 loadedSource = nil
                 backups = []
+                folderProblem = nil
                 selectedBackups = []
             }
             // Sweep abandoned .tmp-* staging dirs (interrupted backups) before
@@ -169,7 +174,7 @@ struct BackupsView: View {
     private var header: some View {
         PageHeader(
             kicker: L("Configuration Backups"),
-            title: loadedSource == dataSource
+            title: loadedSource == dataSource && folderProblem == nil
                 ? (backups.count == 1 ? L("\(backups.count) backup") : L("\(backups.count) backups")) : L("Backups"),
             subtitle: backupsFolderDisplayPath,
             wrapsTrailing: true
@@ -210,8 +215,12 @@ struct BackupsView: View {
                 ) {
                     runBackup()
                 }
-                .disabled(workspace.demoMode || isRunningBackup || isRunningDiff)
-                .help(workspace.demoMode ? DemoData.liveOnlyHelp : "")
+                // With the workspaces folder away, a backup would make a new one in its place.
+                .disabled(
+                    workspace.demoMode || isRunningBackup || isRunningDiff
+                        || folderProblem == .away)
+                .help(workspace.demoMode ? DemoData.liveOnlyHelp
+                    : folderProblem == .away ? L("The backups folder is not available") : "")
             }
         }
     }
@@ -502,7 +511,32 @@ struct BackupsView: View {
         }
     }
 
+    @ViewBuilder
     private var emptyState: some View {
+        switch folderProblem {
+        case .unusable:
+            noList(L("The backups folder cannot be read"), BackupLibrary.folderUnusableText)
+        case .away:
+            noList(
+                L("The backups folder is not available"),
+                L("Its backups are listed here again when this Mac can reach it."))
+        case nil:
+            noBackupsYet
+        }
+    }
+
+    private func noList(_ title: String, _ message: String) -> some View {
+        EmptyStateView(
+            systemImage: "externaldrive.badge.exclamationmark", title: title, message: message,
+            // Nothing tells the screen that the folder is back.
+            primaryAction: EmptyStateAction(label: L("Refresh"), icon: "arrow.clockwise") {
+                Task { await reload() }
+            })
+            .frame(maxWidth: .infinity, minHeight: 360)
+            .padding(20)
+    }
+
+    private var noBackupsYet: some View {
         EmptyStateView(
             systemImage: "externaldrive",
             title: L("No backups yet"),
@@ -519,14 +553,19 @@ struct BackupsView: View {
 
     private var summary: some View {
         EqualHeightTileGrid(minTileWidth: 200) {
-            StatTile(label: L("Backups"), value: "\(backups.count)",
+            // A folder that cannot be read holds an unknown number, not none.
+            StatTile(label: L("Backups"), value: folderProblem == nil ? "\(backups.count)" : "—",
                      sub: L("Configuration snapshots"), fillsHeight: true)
-            StatTile(label: L("Disk used"), value: FileDisplay.size(totalBytes),
+            StatTile(label: L("Disk used"),
+                     value: folderProblem == nil ? FileDisplay.size(totalBytes) : "—",
                      sub: L("JSON backup files"), fillsHeight: true)
             StatTile(
-                label: L("Latest"), value: latestBackup.map { FileDisplay.day($0.created) } ?? L("None"),
+                label: L("Latest"),
+                value: latestBackup.map { FileDisplay.day($0.created) }
+                    ?? (folderProblem == nil ? L("None") : "—"),
                 sub: latestBackup?.name
-                    ?? (backups.isEmpty ? L("No backup") : L("No finished, current backup")),
+                    ?? (folderProblem != nil ? L("Folder cannot be read")
+                        : backups.isEmpty ? L("No backup") : L("No finished, current backup")),
                 fillsHeight: true,
                 action: latestBackup.map { latest in { selectedBackups = [latest.id] } },
                 actionHint: L("Selects the latest backup in the list"))
@@ -852,16 +891,17 @@ struct BackupsView: View {
         let source = dataSource
         let profile = workspace.profile
         // Walks every backup folder and reads its manifest, which can be slow on a synced share.
-        let listed: [BackupRecord]?
+        let listed: BackupLibrary.Listing?
         if workspace.demoMode {
-            listed = demoBackups
+            listed = .init(backups: demoBackups, problem: demoFolderProblem)
         } else {
             listed = await ScreenLoad.paint(
                 stillCurrent: { source == dataSource },
-                read: { BackupLibrary().list(profile: profile) })
+                read: { BackupLibrary().listing(profile: profile) })
         }
         guard let listed else { return }
-        backups = listed
+        backups = listed.backups
+        folderProblem = listed.problem
         selectedBackups = selectedBackups.intersection(Set(backups.map(\.id)))
         loadedSource = source
     }
@@ -971,6 +1011,37 @@ extension BackupsView {
 }
 
 struct BackupLibrary {
+    /// Why no backup can be listed, which is not that there is none.
+    enum FolderProblem: Sendable { case unusable, away }
+
+    struct Listing: Sendable {
+        var backups: [BackupRecord] = []
+        var problem: FolderProblem?
+    }
+
+    func listing(profile: String) -> Listing {
+        switch BackupMaintenance.backupsFolder(for: profile) {
+        case .usable: Listing(backups: list(profile: profile))
+        case .notMade: Listing()
+        case .unusable: Listing(problem: .unusable)
+        // A profile that has no workspace yet has nothing to list, and nothing is away.
+        case .away: Listing(problem: Self.isAway(profile) ? .away : nil)
+        }
+    }
+
+    private static func isAway(_ profile: String) -> Bool {
+        guard let workspace = ProfileService.workspaceURL(for: profile) else { return false }
+        return FileManager.default.fileExists(atPath: workspace.path)
+            || ConfigDoctorService.workspacesFolderIsMissing(workspace: workspace)
+    }
+
+    static var folderUnusableText: String {
+        L("""
+            It is a link, or this Mac may not open it, so the app can neither keep backups there \
+            nor list the ones it holds. Make it an ordinary folder this Mac can open.
+            """)
+    }
+
     /// Newest first, then the folders that are no finished backup or are dated ahead, so none of
     /// those is the "latest" one or what Diff compares with.
     func list(profile: String, now: Date = Date()) -> [BackupRecord] {
@@ -1345,6 +1416,12 @@ private struct BackupNameCell: View {
             notCurrent: $0.0.hasPrefix("2099") ? .datedAhead : .unfinished)
     }
     sortedPagePreview(BackupsView(demoBackups: DemoData.backups + odd), sorts: [:])
+}
+#Preview("Backups, the folder cannot be read") {
+    sortedPagePreview(BackupsView(demoBackups: [], demoFolderProblem: .unusable), sorts: [:])
+}
+#Preview("Backups, the folder is not available") {
+    sortedPagePreview(BackupsView(demoBackups: [], demoFolderProblem: .away), sorts: [:])
 }
 #Preview("Backups, the latest made by hand without its Jamf Pro part") {
     let latest = BackupRecord(

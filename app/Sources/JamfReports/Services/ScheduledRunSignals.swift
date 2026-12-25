@@ -502,36 +502,43 @@ enum ScheduledRunSignals {
             var mark = before
             mark.lookedOn = today
             if case .healthy(let newest) = look { mark.noteHealthy(newest) }
+            // The folder is looked at first, then the schedule's time: what comes after one of
+            // them says that it reads.
             switch look {
-            case .readable: mark.noteTimeReadable()
-            // A missing backup is judged by the schedule's time, so that time reads.
-            case .stale(let item, _) where item.code == .backupStale: mark.noteTimeReadable()
+            case .readable, .healthy: mark.standing = []
+            case .stale(let item, _) where item.code == .backupStale: mark.standing = []
+            case .stale(let item, _) where item.code == .backupTimeUnread:
+                mark.standing.remove(.folderUnread)
             default: break
             }
             // The day goes on disk before the send: a mark that cannot be kept would let every
             // later wake send again. What was sent goes in after it, so a card that did not go, or
             // a run that ended in between, is tried again tomorrow and never lost.
             guard file.write(mark), case .stale(let item, let newest) = look else { continue }
-            let timeUnread = item.code == .backupTimeUnread
-            guard timeUnread ? mark.timeUnreadIsNews : mark.isNews(newest, now: now)
+            let standing = StaleBackupMark.Standing(item.code)
+            guard standing.map({ !mark.standing.contains($0) }) ?? mark.isNews(newest, now: now)
             else { continue }
+            let (title, status) = switch standing {
+            case .timeUnread: ("Backup schedule not running", "Schedule time unreadable")
+            case .folderUnread: ("Backups folder cannot be read", "Backups folder unreadable")
+            case nil: ("No recent backup", "Backup missing")
+            }
             let failure = WebhookNotifier.DeliveryFailure()
             let sent = await AttentionLog.recording(profile: target.profile) {
                 let sent = await WebhookNotifier.sendFailed(
                     config: target.notify,
-                    title: (timeUnread ? "Backup schedule not running" : "No recent backup")
-                        + " — \(target.profile)",
+                    title: "\(title) — \(target.profile)",
                     facts: failureFacts(
                         detail: target.notify.resolvedDetail, profile: target.profile,
                         mode: .backup, errorDescription: item.message,
-                        status: timeUnread ? "Schedule time unreadable" : "Backup missing"),
+                        status: status),
                     organization: WebhookNotifier.organization(profile: target.profile),
                     failure: failure)
                 noteWebhook(sent ? .sent : .failed, failure: failure)
                 return sent
             }
             guard !sent else {
-                if timeUnread { mark.noteTimeUnreadSent() } else { mark.noteSent(newest) }
+                if let standing { mark.standing.insert(standing) } else { mark.noteSent(newest) }
                 file.write(mark, orElse: "the card that was sent may be sent again tomorrow")
                 continue
             }

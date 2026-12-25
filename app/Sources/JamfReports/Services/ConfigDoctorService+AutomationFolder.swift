@@ -16,6 +16,27 @@ extension ConfigDoctorService {
         )]
     }
 
+    /// A failure where a schedule on this Mac promises a Jamf Pro backup, as Needs attention
+    /// says it: none can be kept while it stands, and none that is there can be seen.
+    static func backupsFolderRows(
+        profile: String, config: ReportConfig?, schedules: [Schedule]? = nil
+    ) -> [DoctorRow] {
+        guard BackupMaintenance.backupsFolder(for: profile) == .unusable else { return [] }
+        let isSchool = ProfileProductType.detect(from: config, profile: profile).type == .jamfSchool
+        let login = JamfCLIProfile(
+            name: profile, url: "", schedules: 0, status: .ok,
+            product: isSchool ? .school : .unknown)
+        let item = BackupFreshness.item(
+            profile: profile, logins: .init([login]), schedules: schedules)
+        guard item?.code == .backupsFolderUnread else { return [] }
+        return [DoctorRow(
+            id: "backups.folder_unusable", severity: .fail,
+            title: L("The backups folder cannot be read"),
+            detail: BackupLibrary.folderUnusableText,
+            hint: L("Open the workspace folder in Finder and look at the item named backups.")
+        )]
+    }
+
     /// A `.warn` row for each linked folder a run warns about (`WorkspacePaths.linkedRunWarning`):
     /// the workspace's own inside a shared folder, or a link on the workspaces folder's path that
     /// sits in or leads to shared storage.

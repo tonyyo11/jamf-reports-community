@@ -49092,6 +49092,46 @@
         }
       }
     },
+    "Backups of %@ cannot be kept or checked: the backups folder is a link or cannot be read. See Config Doctor." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups von %@ können nicht abgelegt oder geprüft werden: Der Ordner „backups“ ist ein Link oder nicht lesbar. Siehe Config Doctor."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las copias de %@ no se pueden guardar ni comprobar: la carpeta backups es un enlace o no se puede leer. Consulte Config Doctor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les sauvegardes de %@ ne peuvent être ni conservées ni vérifiées : le dossier backups est un lien ou illisible. Voir Config Doctor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I backup di %@ non possono essere conservati né verificati: la cartella backups è un link o non è leggibile. Vedere Config Doctor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ のバックアップは保管も確認もできません。backupsフォルダがリンクであるか、読み取れません。Config Doctor を確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os backups de %@ não podem ser guardados nem verificados: a pasta backups é um link ou não pode ser lida. Veja o Config Doctor."
+          }
+        }
+      }
+    },
     "Backups run here as for a local workspace: the Jamf Pro and Jamf Protect backups run without asking, and pruning deletes the oldest scheduled backups beyond the newest %lld, whoever wrote them." : {
       "localizations" : {
         "de" : {
@@ -85887,6 +85927,46 @@
         }
       }
     },
+    "Folder cannot be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner nicht lesbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer la carpeta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossier illisible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartella non leggibile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダを読み取れません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler a pasta"
+          }
+        }
+      }
+    },
     "For on-prem, GovCloud or any Jamf Pro instance, with an API client (OAuth2). Walks you through jamf-cli auth and workspace setup." : {
       "localizations" : {
         "de" : {
@@ -95081,6 +95161,46 @@
         }
       }
     },
+    "It is a link, or this Mac may not open it, so the app can neither keep backups there nor list the ones it holds. Make it an ordinary folder this Mac can open." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er ist ein Link, oder dieser Mac darf ihn nicht öffnen. Die App kann dort deshalb weder Backups ablegen noch vorhandene auflisten. Er muss ein gewöhnlicher Ordner sein, den dieser Mac öffnen kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es un enlace o este Mac no puede abrirla, por lo que la app no puede guardar copias de seguridad en ella ni mostrar las que contiene. Debe ser una carpeta normal que este Mac pueda abrir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est un lien, ou ce Mac ne peut pas l’ouvrir : l’app ne peut donc ni y conserver de sauvegardes ni lister celles qu’il contient. Il doit s’agir d’un dossier ordinaire que ce Mac peut ouvrir."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È un link, oppure questo Mac non può aprirla, quindi l’app non può né conservarvi backup né elencare quelli che contiene. Deve essere una cartella normale che questo Mac possa aprire."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リンクであるか、このMacでは開けないため、バックアップを保管することも、中のバックアップを一覧にすることもできません。このMacで開ける通常のフォルダにしてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ela é um link ou este Mac não pode abri-la, portanto o app não consegue guardar backups nela nem listar os que ela contém. Ela deve ser uma pasta comum que este Mac possa abrir."
+          }
+        }
+      }
+    },
     "It is generated text." : {
       "localizations" : {
         "de" : {
@@ -95277,6 +95397,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Itens em diagnostics/ neste espaço de trabalho: %@. Versões anteriores gravavam aqui pacotes com menos ocultação de dados do que hoje."
+          }
+        }
+      }
+    },
+    "Its backups are listed here again when this Mac can reach it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seine Backups werden hier wieder aufgelistet, sobald dieser Mac ihn erreicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus copias de seguridad volverán a mostrarse aquí cuando este Mac pueda acceder a ella."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ses sauvegardes seront de nouveau listées ici lorsque ce Mac pourra y accéder."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I suoi backup verranno di nuovo elencati qui quando questo Mac potrà raggiungerla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacからアクセスできるようになると、バックアップが再びここに一覧表示されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seus backups voltarão a ser listados aqui quando este Mac puder acessá-la."
           }
         }
       }
@@ -130330,6 +130490,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abra o diretório onde ficam os snapshots summary.json arquivados."
+          }
+        }
+      }
+    },
+    "Open the workspace folder in Finder and look at the item named backups." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie den Ordner des Arbeitsbereichs im Finder und sehen Sie sich das Objekt „backups“ an."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra la carpeta del espacio de trabajo en el Finder y revise el elemento llamado backups."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez le dossier de l’espace de travail dans le Finder et vérifiez l’élément nommé backups."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprire la cartella dello spazio di lavoro nel Finder e controllare l’elemento chiamato backups."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finderでワークスペースのフォルダを開き、backupsという名前の項目を確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra a pasta do espaço de trabalho no Finder e verifique o item chamado backups."
           }
         }
       }
@@ -169239,6 +169439,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A pasta de automação é um link; a desduplicação de alertas é mantida neste Mac. Os registros do Histórico de execuções não são gravados até o link ser removido."
+          }
+        }
+      }
+    },
+    "The backups folder cannot be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner „backups“ kann nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer la carpeta backups"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier backups est illisible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella backups non è leggibile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "backupsフォルダを読み取れません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler a pasta backups"
+          }
+        }
+      }
+    },
+    "The backups folder is not available" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner „backups“ ist nicht verfügbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta backups no está disponible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier backups n’est pas disponible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella backups non è disponibile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "backupsフォルダが利用できません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta backups não está disponível"
           }
         }
       }

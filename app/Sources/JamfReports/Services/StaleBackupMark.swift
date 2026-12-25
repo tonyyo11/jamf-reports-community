@@ -7,12 +7,26 @@ import Foundation
 struct StaleBackupMark: Equatable, Sendable {
     /// Empty before the first look.
     var lookedOn = ""
-    /// Seconds since 1970 of the newest backup kept at the last card, 0 for none kept and
-    /// `timeUnread` for a schedule whose time cannot be read; nil when no card was sent.
+    /// Seconds since 1970 of the newest backup kept at the last card, 0 for none kept; nil when
+    /// no card was sent.
     var sentFor: Int?
+    /// What a card was sent for and is not put right. Beside `sentFor`, and more than one: a
+    /// folder that comes and goes repeats neither the card for a missing backup nor for a time.
+    var standing: Set<Standing> = []
 
-    /// Below every date: a schedule that works again and keeps nothing is news after it.
-    static let timeUnread = -1
+    /// What keeps every backup from being made, whatever is kept.
+    enum Standing: String, CaseIterable {
+        case timeUnread = "time"
+        case folderUnread = "folder"
+
+        init?(_ code: AttentionCode) {
+            switch code {
+            case .backupTimeUnread: self = .timeUnread
+            case .backupsFolderUnread: self = .folderUnread
+            default: return nil
+            }
+        }
+    }
 
     /// Whether a workspace whose newest backup is `newest` (nil for none kept) has not had its card.
     func isNews(_ newest: Date?, now: Date) -> Bool {
@@ -30,29 +44,29 @@ struct StaleBackupMark: Equatable, Sendable {
 
     mutating func noteSent(_ newest: Date?) { sentFor = Self.seconds(newest) }
 
-    /// The same two for a schedule whose time cannot be read, whatever backups are kept.
-    var timeUnreadIsNews: Bool { sentFor != Self.timeUnread }
-    mutating func noteTimeUnreadSent() { sentFor = Self.timeUnread }
-
-    /// A time that reads again ends that spell and no other: a missing backup ends with a backup.
-    mutating func noteTimeReadable() { if sentFor == Self.timeUnread { sentFor = nil } }
-
     private static func seconds(_ newest: Date?) -> Int {
         newest.map { Int($0.timeIntervalSince1970) } ?? 0
     }
 
-    var text: String { "\(lookedOn) \(sentFor.map(String.init) ?? "-")" }
+    var text: String {
+        ([lookedOn, sentFor.map(String.init) ?? "-"]
+            + Standing.allCases.filter(standing.contains).map(\.rawValue)).joined(separator: " ")
+    }
 
-    init(lookedOn: String = "", sentFor: Int? = nil) {
+    init(lookedOn: String = "", sentFor: Int? = nil, standing: Set<Standing> = []) {
         self.lookedOn = lookedOn
         self.sentFor = sentFor
+        self.standing = standing
     }
 
     init?(text: String) {
         let parts = text.split(separator: " ", omittingEmptySubsequences: false)
-        guard parts.count == 2, SummaryJSONParser.dateFormatter.date(from: String(parts[0])) != nil,
+        let standing = parts.dropFirst(2).compactMap { Standing(rawValue: String($0)) }
+        guard parts.count == standing.count + 2,
+              SummaryJSONParser.dateFormatter.date(from: String(parts[0])) != nil,
               parts[1] == "-" || Int(parts[1]) != nil else { return nil }
-        self.init(lookedOn: String(parts[0]), sentFor: Int(parts[1]))
+        self.init(
+            lookedOn: String(parts[0]), sentFor: Int(parts[1]), standing: Set(standing))
     }
 
     /// The mark's file. Both failures say so in one line and send nothing: a card repeated every

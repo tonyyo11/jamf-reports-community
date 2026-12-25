@@ -172,12 +172,13 @@ final class BackupFreshnessTests: XCTestCase {
             (BackupFreshness.timeUnreadMessage(profile: name, oldFile: false),
              "Delete the schedule and add it again."),
             (BackupFreshness.timeUnreadMessage(profile: name, oldFile: true), "See Config Doctor."),
+            (BackupFreshness.folderUnreadMessage(profile: name), "See Config Doctor."),
         ]
         for (message, ending) in messages {
             XCTAssertTrue(message.hasSuffix(ending), message)
             XCTAssertLessThanOrEqual(message.count, AttentionItem.maxMessageLength)
         }
-        XCTAssertTrue(messages[0].0.contains("www…") && messages[1].0.contains("www…"))
+        XCTAssertTrue(messages.allSatisfy { $0.0.contains("www…") })
     }
 
     /// English stays under the limit for the stale-backup sentence and the one for a workspace
@@ -185,7 +186,7 @@ final class BackupFreshnessTests: XCTestCase {
     func testTheOtherSentencesCutTheNameToo() throws {
         let app = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        for (file, uses) in [("BackupFreshness", 2), ("EnvironmentAttention", 1)] {
+        for (file, uses) in [("BackupFreshness", 3), ("EnvironmentAttention", 1)] {
             let source = try String(contentsOf: app.appendingPathComponent(
                 "Sources/JamfReports/Services/\(file).swift"), encoding: .utf8)
             XCTAssertEqual(
@@ -199,8 +200,9 @@ final class BackupFreshnessTests: XCTestCase {
         let sentences = LocalizationCatalogTests.translatable.filter {
             $0.key.contains("Jamf Pro backup of %@") || $0.key.contains("may still back up %@")
                 || $0.key.hasPrefix("Nothing runs for %@")
+                || $0.key.hasPrefix("Backups of %@ cannot")
         }
-        XCTAssertEqual(sentences.count, 9, "\(sentences.map(\.key))")
+        XCTAssertEqual(sentences.count, 10, "\(sentences.map(\.key))")
         for entry in sentences {
             for (language, units) in entry.units {
                 for unit in units {
@@ -240,6 +242,125 @@ final class BackupFreshnessTests: XCTestCase {
         XCTAssertNil(
             item([unread, schedule("1st 07:00", label: "com.example.second")]),
             "a monthly time is read, and not judged")
+    }
+
+    /// A backups folder that is there and cannot be used keeps no backup and shows none. That is
+    /// said; it is neither "none kept" nor nothing to say.
+    func testABackupsFolderThatCannotBeUsedIsSaid() throws {
+        let folder = workspace.appendingPathComponent("backups", isDirectory: true)
+        let away = root.appendingPathComponent("elsewhere", isDirectory: true)
+        let inside = workspace.appendingPathComponent("kept-here", isDirectory: true)
+        try backup("kept", daysAgo: 1)
+        XCTAssertNil(item([schedule()]), "a new one is kept")
+        XCTAssertEqual(doctorRows([schedule()]), [])
+        func assertSaid(_ what: String) throws {
+            XCTAssertEqual(BackupMaintenance.backupsFolder(for: workspaceName), .unusable, what)
+            let raised = try XCTUnwrap(item([schedule()]), what)
+            XCTAssertEqual(raised.code, .backupsFolderUnread, what)
+            XCTAssertEqual(raised.code.destination, .backups, what)
+            XCTAssertTrue(AttentionDismissals.workedOut.contains(raised.code), what)
+            XCTAssertEqual(
+                raised.message, "Backups of \(workspaceName) cannot be kept or checked: the "
+                    + "backups folder is a link or cannot be read. See Config Doctor.")
+            XCTAssertNotNil(item([schedule("1st 07:00")]), "whatever the schedule's time: \(what)")
+            XCTAssertNil(item([]), "no backup is scheduled here: \(what)")
+            let listing = BackupLibrary().listing(profile: workspaceName)
+            XCTAssertEqual(listing.problem, .unusable, what)
+            XCTAssertTrue(listing.backups.isEmpty, "none to delete through it: \(what)")
+            XCTAssertEqual(doctorRows([schedule()]), [.fail], what)
+            XCTAssertEqual(doctorRows([schedule(all: true)]), [.fail], "all workspaces: \(what)")
+            XCTAssertEqual(doctorRows([]), [], "none is expected: \(what)")
+            XCTAssertNil(
+                BackupFreshness.item(
+                    profile: workspaceName, logins: .init([]), now: now,
+                    schedules: [schedule(all: true)], tickState: TickState()),
+                "a run for all leaves out a workspace no login names: \(what)")
+        }
+        for (target, what) in [(away, "a link"), (inside, "a link inside the workspace")] {
+            try FileManager.default.moveItem(at: folder, to: target)
+            try FileManager.default.createSymbolicLink(at: folder, withDestinationURL: target)
+            try assertSaid(what)
+            try FileManager.default.removeItem(at: folder)
+            try FileManager.default.moveItem(at: target, to: folder)
+        }
+        try FileManager.default.moveItem(at: folder, to: away)
+        try Data("x".utf8).write(to: folder)
+        try assertSaid("a file")
+        try FileManager.default.removeItem(at: folder)
+
+        XCTAssertEqual(BackupMaintenance.backupsFolder(for: workspaceName), .notMade)
+        XCTAssertNil(item([schedule()]), "none yet, and no run has started")
+        XCTAssertNil(BackupLibrary().listing(profile: workspaceName).problem)
+        try FileManager.default.moveItem(at: away, to: folder)
+        XCTAssertEqual(BackupLibrary().listing(profile: workspaceName).backups.count, 1)
+        XCTAssertEqual(doctorRows([schedule()]), [])
+
+        chmod(folder.path, 0o000)
+        defer { chmod(folder.path, 0o700) }
+        try XCTSkipIf(
+            FileManager.default.isReadableFile(atPath: folder.path), "the folder stayed readable")
+        try assertSaid("one this Mac may not open")
+        chmod(workspace.path, 0o000)
+        defer { chmod(workspace.path, 0o700) }
+        XCTAssertEqual(
+            BackupMaintenance.backupsFolder(for: workspaceName), .unusable, "nor its workspace")
+    }
+
+    /// A workspace each: the app holds one to the product it first had.
+    func testAFolderThatCannotBeUsedIsSaidOnlyWhereABackupIsExpected() throws {
+        let shared = "shared_workspace:\n  enabled: true\nbackup:\n  pro_on_synced_storage: "
+        for (name, config, isSaid) in [
+            ("fresh-pro", "profiles:\n  jamf_pro: fresh-pro\n", true),
+            ("fresh-school", "profiles:\n  jamf_school: fresh-school\n", false),
+            ("fresh-protect", "profiles:\n  protect: fresh-protect-login\n", false),
+            ("fresh-chosen", shared + "true\n", true),
+            ("fresh-declined", shared + "false\n", false),
+        ] {
+            let folder = root.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try config.write(
+                to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+            try FileManager.default.createSymbolicLink(
+                at: folder.appendingPathComponent("backups"), withDestinationURL: workspace)
+            let made = [schedule(profile: name)]
+            XCTAssertEqual(BackupMaintenance.backupsFolder(for: name), .unusable, name)
+            let raised = BackupFreshness.item(
+                profile: name, logins: .init([listed(name)]), now: now, schedules: made,
+                tickState: TickState())
+            XCTAssertEqual(raised?.code, isSaid ? .backupsFolderUnread : nil, name)
+            XCTAssertEqual(doctorRows(made, of: name), isSaid ? [.fail] : [], name)
+        }
+    }
+
+    /// Config Doctor's rows about the folder, from a whole run.
+    private func doctorRows(
+        _ schedules: [Schedule], of profile: String? = nil
+    ) -> [DoctorSeverity] {
+        ConfigDoctorService.run(
+            profile: profile ?? workspaceName, includeProbes: false, schedules: schedules
+        ).rows.filter { $0.id == "backups.folder_unusable" }.map(\.severity)
+    }
+
+    /// With the share that holds the workspace away, nothing is known of its backups.
+    func testAWorkspaceThatIsAwayIsNotAnUnusableFolder() throws {
+        try FileManager.default.moveItem(
+            at: workspace, to: root.appendingPathComponent("unmounted", isDirectory: true))
+        XCTAssertEqual(BackupMaintenance.backupsFolder(for: workspaceName), .away)
+        XCTAssertNil(item([schedule()]))
+        XCTAssertNil(
+            BackupLibrary().listing(profile: workspaceName).problem, "it may have none yet")
+        XCTAssertEqual(doctorRows([schedule()]), [])
+        let parked = root.appendingPathExtension("parked")
+        try FileManager.default.moveItem(at: root, to: parked)
+        addTeardownBlock { try? FileManager.default.removeItem(at: parked) }
+        XCTAssertEqual(BackupLibrary().listing(profile: workspaceName).problem, .away)
+        try FileManager.default.moveItem(at: parked, to: root)
+        try FileManager.default.moveItem(
+            at: root.appendingPathComponent("unmounted"), to: workspace)
+        try backup("kept", daysAgo: 1)
+        let back = BackupLibrary().listing(profile: workspaceName)
+        XCTAssertNil(back.problem, "looked at again, it is there")
+        XCTAssertEqual(back.backups.count, 1)
     }
 
     // MARK: What is kept
@@ -321,21 +442,25 @@ final class BackupFreshnessTests: XCTestCase {
         chmod(folder.path, 0)
         try XCTSkipIf(
             FileManager.default.isReadableFile(atPath: folder.path), "root lists it anyway")
-        XCTAssertNil(item(
-            [schedule()], started: ["com.example.backup": now.addingTimeInterval(-2 * day)]))
+        let raised = item(
+            [schedule()], started: ["com.example.backup": now.addingTimeInterval(-2 * day)])
+        XCTAssertEqual(raised?.code, .backupsFolderUnread, "not one that keeps none")
     }
 
-    /// A folder that is refused, or a workspace that is not there, is not one that keeps none.
+    /// A folder that is refused has an item of its own; a workspace that is not there has none.
     func testNoneKeptIsSaidOnlyWhereTheFolderIsKnownToBeAbsent() throws {
         let started = ["com.example.backup": now.addingTimeInterval(-2 * day)]
         let folder = workspace.appendingPathComponent("backups")
         try FileManager.default.removeItem(at: folder)
-        XCTAssertNotNil(item([schedule()], started: started), "no folder: none is kept")
+        XCTAssertEqual(
+            item([schedule()], started: started)?.code, .backupStale, "no folder: none is kept")
 
         let elsewhere = root.appendingPathComponent("elsewhere")
         try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: folder, withDestinationURL: elsewhere)
-        XCTAssertNil(item([schedule()], started: started), "a link is refused, not read")
+        XCTAssertEqual(
+            item([schedule()], started: started)?.code, .backupsFolderUnread,
+            "a link is refused, not read")
 
         try FileManager.default.removeItem(at: workspace)
         XCTAssertNil(item([schedule()], started: started), "the workspace is not there")

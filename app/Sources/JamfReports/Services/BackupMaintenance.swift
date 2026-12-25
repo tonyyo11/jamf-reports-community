@@ -368,19 +368,35 @@ enum BackupMaintenance {
         schedules.filter { $0.mode == .backup && $0.runs(for: profile) }
     }
 
-    /// When each backup in `profile`'s backups folder that holds a Jamf Pro part was made. Empty
-    /// for a workspace that is there and has no such folder. Nil when that cannot be told (the
-    /// workspace is not there, or the folder is a refused link or cannot be listed): that is not
-    /// "none kept".
-    static func keptJamfProBackupDates(profile: String, now: Date = Date()) -> [Date]? {
-        guard let workspace = ProfileService.workspaceURL(for: profile) else { return nil }
+    /// What is at `profile`'s `backups/`. Every reader that says "no backup" asks this first.
+    enum BackupsFolder: Equatable, Sendable {
+        /// The workspace is not there, as with a share that is not mounted, or the folder did not
+        /// answer for a reason that can pass. Nothing is known of its backups.
+        case away
+        /// The workspace is there and has none yet.
+        case notMade
+        /// It is a link, not a folder, or this Mac may not open it: no backup can be kept in it,
+        /// and none it holds can be seen, until someone puts it right.
+        case unusable
+        case usable(URL)
+    }
+
+    static func backupsFolder(for profile: String) -> BackupsFolder {
+        guard let workspace = ProfileService.workspaceURL(for: profile),
+              FileManager.default.fileExists(atPath: workspace.path) else { return .away }
+        func refused(_ code: Int32) -> Bool { code == EACCES || code == EPERM }
+        let path = workspace.appendingPathComponent("backups").path
         var info = stat()
-        if lstat(workspace.appendingPathComponent("backups").path, &info) != 0 {
+        guard lstat(path, &info) == 0 else {
+            if refused(errno) { return .unusable }
+            // The share can go between the two looks, and takes the folder with it.
             return errno == ENOENT && FileManager.default.fileExists(atPath: workspace.path)
-                ? [] : nil
+                ? .notMade : .away
         }
-        guard let root = backupsRoot(for: profile) else { return nil }
-        return keptJamfProBackups(in: root, now: now)?.map(\.made)
+        guard info.st_mode & S_IFMT == S_IFDIR else { return .unusable }
+        guard let handle = opendir(path) else { return refused(errno) ? .unusable : .away }
+        closedir(handle)
+        return backupsRoot(for: profile).map { .usable($0) } ?? .away
     }
 
     /// Whether a backup's date is past tomorrow, so it comes from a clock that is wrong. One of

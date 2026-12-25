@@ -1093,16 +1093,16 @@ the app from making such a block out of a Protect-only one.
 **Backups that stopped arriving (3.0).** `BackupFreshness.item` is read at each refresh, for every
 workspace whichever is open, and shown under Needs attention as `AttentionCode.backupStale`; no run raises it and it is not in the
 workspace's `AttentionLog`. It judges the backups kept in the folder
-(`BackupMaintenance.keptJamfProBackupDates`: any Mac's, with a Jamf Pro part, not a failed or
+(`BackupMaintenance.keptJamfProBackups`: any Mac's, with a Jamf Pro part, not a failed or
 skipped one), not run records, against the most frequent enabled backup schedule on this Mac that
 covers the workspace (`backupSchedules(covering:in:)`): stale after two of its longest gaps, or,
 with none kept, `noneKeptGrace` after the schedule last started. A monthly schedule, one scoped by
 a group filter, a workspace with no Jamf Pro or
 whose operator declined Jamf Pro backups on shared storage, a config.yaml that cannot be read and
-a backups folder that cannot be listed raise nothing; a backup with no files or dated ahead is not one kept (`isRecoveryPoint`); a folder that is missing or refused as a link
-reads as none kept. When no covering schedule's time can be read, the item is `backupTimeUnread`
-instead, with one card. `ScheduledRunSignals.notifyStaleBackups` sends one webhook card for each
-stale spell from the background item, so it does not need the app open. `StaleBackupMark` (this Mac's
+a workspace that is not there raise nothing; a backup with no files or dated ahead is not one kept (`isRecoveryPoint`); a folder that is missing
+reads as none kept. One that is a link, not a folder, or may not be opened (`BackupMaintenance.backupsFolder(for:)`, `.unusable`) has an item and a card of its own (`AttentionCode.backupsFolderUnread`), a Config Doctor row where a backup is expected, and its own text and no rows on the Backups screen; any other error reads as `.away` and raises nothing. When no covering schedule's time can be read, the item is `backupTimeUnread`
+instead. `ScheduledRunSignals.notifyStaleBackups` sends one webhook card for each
+stale spell from the background item, so it does not need the app open. A schedule time or a backups folder that cannot be read is a `StaleBackupMark.Standing`, one card each until it is put right, kept beside the newest backup a card was sent for. `StaleBackupMark` (this Mac's
 Application Support, one per workspace) keeps the day it last looked, so it looks once a day, and the
 newest backup kept at the last card; only a newer one ends the spell, and deleted later it starts a new one. A look made too early to tell is not the day's look. It is written before the send,
 and a mark that cannot be read or written sends nothing; a card that was not delivered is tried again
