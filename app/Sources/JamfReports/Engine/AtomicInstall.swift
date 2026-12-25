@@ -157,10 +157,14 @@ enum AtomicInstall {
     /// Removes the entry `final` took the place of, now under a hidden name. A real folder is
     /// judged once more: with a file that came in after the first look, or one that cannot be
     /// removed, it is kept as `<name>.recovered-<stamp>`, and that place is returned.
-    private static func discardReplaced(
+    static func discardReplaced(
         _ old: URL, by final: URL, _ replaceable: (URL, URL) -> Bool
     ) -> URL? {
-        guard isRealFolder(old) else { discard(old); return nil }
+        guard isRealFolder(old) else {
+            guard isEntry(old) || hasGone(old) else { return recover(old, of: final) }
+            discard(old)
+            return nil
+        }
         let judged = RunManifest.entries(of: old)?.map(\.lastPathComponent) ?? []
         guard replaceable(old, final) else { return recover(old, of: final) }
         do { try removeFolder(old, holding: judged); return nil } catch {
@@ -170,11 +174,18 @@ enum AtomicInstall {
 
     /// Removes the files `names` from the real folder `url`, then the folder, which stays when
     /// it holds anything else: a writer that had it open can add a file at any moment. Through
-    /// the folder's descriptor, so a link put in its place cannot send the removal elsewhere.
-    static func removeFolder(_ url: URL, holding names: [String]) throws {
+    /// the folder's descriptor, so a link put in its place cannot send the removal elsewhere. One
+    /// that has gone meanwhile counts as removed. `removeEmpty` is the test seam.
+    static func removeFolder(
+        _ url: URL, holding names: [String], removeEmpty: (String) -> Int32 = { rmdir($0) }
+    ) throws {
         do {
             let folder = open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-            guard folder >= 0 else { throw posixError() }
+            guard folder >= 0 else {
+                let failure = posixError()
+                if hasGone(url) { return }
+                throw failure
+            }
             // Closed before the rmdir: a share can refuse to remove a folder that is open.
             defer { close(folder) }
             for name in names + [".DS_Store"] {
@@ -182,7 +193,17 @@ enum AtomicInstall {
                 guard removed || errno == ENOENT else { throw posixError() }
             }
         }
-        guard rmdir(url.path) == 0 else { throw posixError() }
+        guard removeEmpty(url.path) != 0 else { return }
+        let failure = posixError()
+        guard hasGone(url) else { throw failure }
+    }
+
+    /// Nothing is at `url` while the folder it was in still answers: an unmounted share has "no
+    /// such file" for everything on it, and a link to a folder there outlives it.
+    static func hasGone(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) != 0 && errno == ENOENT
+            && stat(url.deletingLastPathComponent().path, &info) == 0
     }
 
     private static func installByRename(

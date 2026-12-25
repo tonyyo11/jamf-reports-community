@@ -44,11 +44,13 @@ func successFacts(
             label: "Sources not read",
             value: unreadSources.map(\.logName).joined(separator: ", ")))
     }
-    if csvFolderMissing { facts.append(.init(label: "CSV folder", value: "Not written")) }
-    if let artifact { facts.append(.init(label: "Report", value: artifact)) }
-    if let products { facts.append(.init(label: "Products", value: products)) }
-    if let proBackup { facts.append(.init(label: "Jamf Pro backup", value: proBackup)) }
-    if let scope { facts.append(.init(label: "Scope", value: scope)) }
+    let given: [(label: String, value: String?)] = [
+        ("CSV folder", csvFolderMissing ? "Not written" : nil), ("Report", artifact),
+        ("Products", products), ("Jamf Pro backup", proBackup), ("Scope", scope)
+    ]
+    facts += given.compactMap { fact in
+        fact.value.map { WebhookNotifier.Fact(label: fact.label, value: $0) }
+    }
     if let changes, let text = ScheduledRunSignals.changesText(changes) {
         facts.append(.init(label: "Changes", value: text))
     }

@@ -620,7 +620,7 @@ struct ReportEngine: Sendable {
             + "not, or could not be checked. Compare the two before you remove either."
         let still = "was copied to the archive and is still in the report folder: "
         do { try AtomicInstall.installExclusive(folder, at: leaving) } catch {
-            return (error as? POSIXError)?.code == .ENOENT ? nil : still + error.englishDescription
+            return AtomicInstall.hasGone(folder) ? nil : still + error.englishDescription
         }
         if contents(of: leaving) == copied, Workbook.losesNothing(leaving, to: dest) {
             do { try remove(leaving, Array(copied.keys)); return nil } catch {
@@ -646,7 +646,7 @@ struct ReportEngine: Sendable {
             guard lstat(entry.path, &info) == 0 else { return nil }
             found[entry.lastPathComponent] = [
                 Int(info.st_mode & S_IFMT), Int(info.st_size),
-                info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec,
+                info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec
             ]
         }
         return found

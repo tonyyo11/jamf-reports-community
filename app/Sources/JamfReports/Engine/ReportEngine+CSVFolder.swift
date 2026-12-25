@@ -146,7 +146,15 @@ extension Workbook {
               held.st_ino == named.st_ino, held.st_dev == named.st_dev else {
             throw CSVFolderError.stagingFolderNotMade(folder.lastPathComponent)
         }
+        try Self.swapIn(staging, for: folder, note: note)
+        installed = true
+        return written
+    }
 
+    /// Puts `staging` at `folder`'s name, with the old folder in the Trash when it holds more.
+    private static func swapIn(
+        _ staging: URL, for folder: URL, note: (CLIBridge.LogLine) -> Void
+    ) throws {
         // False for no folder and for a link, which the swap replaces as a link.
         if Self.holdsOnlyCSVFiles(folder) {
             let lost = try Self.trashIfLosing(folder, to: staging)
@@ -161,8 +169,6 @@ extension Workbook {
         } catch let error as POSIXError where error.code == .ENOTEMPTY {
             throw CSVFolderError.folderNotReplaced(folder.lastPathComponent)
         }
-        installed = true
-        return written
     }
 
     /// Moves `old` to the Trash when `new`, about to take its name, lacks a file it holds, and
