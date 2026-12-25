@@ -1178,7 +1178,9 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var aiSaveStatus: some View {
-        if let aiSaveMessage { aiStatusLine(aiSaveMessage).announces(aiSaveMessage, event: aiSaveFailures) }
+        if let aiSaveMessage {
+            aiStatusLine(aiSaveMessage).announces(aiSaveMessage, event: aiSaveFailures)
+        }
         if let line = aiSaveNote?.line(for: workspace.profile) {
             aiStatusLine(line).announces(line, event: aiSaveNote?.id)
         }

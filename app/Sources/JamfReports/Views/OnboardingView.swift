@@ -1040,7 +1040,9 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var errorBanner: some View {
-        if let error = flow.lastError { OnboardingErrorBanner(text: error).announces(error, event: failedSteps) }
+        if let error = flow.lastError {
+            OnboardingErrorBanner(text: error).announces(error, event: failedSteps)
+        }
     }
 
     private var navigationButtons: some View {

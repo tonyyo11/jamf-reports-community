@@ -171,13 +171,6 @@ struct SecurityPolicyCard: View {
         }
     }
 
-    private func warnNote(_ text: String) -> some View {
-        Text(text)
-            .font(.caption)
-            .foregroundStyle(Theme.Colors.warn)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
     // MARK: Saving
 
     /// The binding a control's picker uses: it reads the store's policy and a change writes
@@ -315,6 +308,15 @@ struct SecurityPolicyCard: View {
     /// characters are removed again, or a long key such as `controls.screen_saver_lock` is cut.
     private static func shownPath(_ raw: String) -> String {
         SecurityPolicyConfigLoader.stripped(raw)
+    }
+}
+
+private extension SecurityPolicyCard {
+    func warnNote(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(Theme.Colors.warn)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
