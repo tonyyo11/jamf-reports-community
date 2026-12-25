@@ -54,6 +54,26 @@ final class DeviceInventoryPerFileTests: XCTestCase {
         XCTAssertEqual(inventory.fileDates["computers"], CloudStorage.snapshotTimestamp(of: read))
     }
 
+    func testMacsFromTheComplianceListAreNotDatedByAnEmptyComputersFile() throws {
+        var files: [String: URL] = [:]
+        for (kind, stamp, json) in [
+            ("computers", "20260905T090000", "[]"),
+            ("device-compliance", "20260901T090000",
+             #"[{"name":"Mac-1","serial":"C02A","days_since_contact":1}]"#),
+        ] {
+            let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            files[kind] = folder.appendingPathComponent("\(kind)_\(stamp).json")
+            try Data(json.utf8).write(to: XCTUnwrap(files[kind]))
+        }
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertEqual(snapshot.devices.count, 1)
+        XCTAssertNil(snapshot.fileDates["computers"])
+        XCTAssertEqual(
+            snapshot.fileDates["device-compliance"],
+            CloudStorage.snapshotTimestamp(of: try XCTUnwrap(files["device-compliance"])))
+    }
+
     /// Pinned on the code before `records` existed: the refactor moves the merge, not its result.
     func testNewestLoadIsUnchangedOnExistingFixtures() throws {
         try installCapturedFiles()

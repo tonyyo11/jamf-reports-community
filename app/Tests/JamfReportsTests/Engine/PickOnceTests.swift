@@ -160,6 +160,30 @@ final class PickOnceTests: XCTestCase {
                        CloudStorage.snapshotTimestamp(of: read))
     }
 
+    /// An older flat list's rows carry nothing the inventory reader keeps, so a newer legacy
+    /// file that lists no device is picked: the devices still come from the list.
+    func testMobileDevicesFromTheFlatListAreNotDatedByAnEmptyInventoryFile() throws {
+        let list = try put(
+            #"[{"id":"1","name":"iPad","type":"ios"}]"#,
+            kind: MobileFleetService.deviceKind, stamp: "20260101T000000")
+        try put("[]", kind: MobileFleetService.legacyInventoryKind, stamp: "20260305T060000")
+        let snapshot = MobileFleetService.load(dataDir: dataDir)
+        XCTAssertEqual(snapshot.totalDevices, 1)
+        XCTAssertEqual(snapshot.inventoryDate, CloudStorage.snapshotTimestamp(of: list))
+    }
+
+    func testMobileRowsFromTheInventoryFileAreNotDatedByTheList() throws {
+        try put(
+            #"[{"id":"1","name":"iPad","type":"ios"}]"#,
+            kind: MobileFleetService.deviceKind, stamp: "20260101T000000")
+        let inventory = try put(
+            #"[{"mobileDeviceId":"2","general":{"displayName":"Phone"}}]"#,
+            kind: MobileFleetService.legacyInventoryKind, stamp: "20260305T060000")
+        let snapshot = MobileFleetService.load(dataDir: dataDir)
+        XCTAssertEqual(snapshot.richDevices.count, 1)
+        XCTAssertEqual(snapshot.rowsDate, CloudStorage.snapshotTimestamp(of: inventory))
+    }
+
     func testTheDevicesListDatesSchoolDevicesFromTheSchoolLoad() throws {
         let body = try functionBody(
             "Services/FleetDeviceStore.swift", "private nonisolated static func readSchool(")
