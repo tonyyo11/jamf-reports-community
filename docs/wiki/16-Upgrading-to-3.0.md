@@ -17,11 +17,13 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   `jamf_cli.keep_account_names: true` in `config.yaml` before the first 3.0 collect.
 - **Check your policies and scripts.** See [What can break automation](#what-can-break-automation).
 - **Expect a new file name.** The app is now `/Applications/Junco.app`. The package renames
-  `/Applications/JamfReports.app`, so one app remains. It leaves the old app in place when
-  `Junco.app` is already there, or when the old copy fails the signature check, as a damaged
-  copy or one you built yourself does; the installer log says why, on a line beginning
-  `junco-rename:`. After installing by dragging from the disk
-  image, the old copy stays. Until it is removed, either copy can start the scheduled runs, and both
+  `/Applications/JamfReports.app`, so one app remains. Where `Junco.app` is already installed,
+  the package removes the old copy instead and leaves a link at the old name, so scheduled runs
+  go on. It leaves the old copy when that copy or `Junco.app` fails the signature check, as a
+  damaged copy or one you built yourself does, or when either may be running: quit Junco, let
+  any run finish, and install the package again. The installer log says why, on a line beginning
+  `junco-rename:`. After installing by dragging from the disk image, the old copy stays, until a
+  3.0 package is installed. Until it is removed, either copy can start the scheduled runs, and both
   can, so one workspace can get two runs. The
   **Automation** screen names it and says so, with **Manage automation** on or off.
   It names only a copy that passes the signature check and is signed as the new app is: a damaged
@@ -44,8 +46,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   signature check, the package receipt listed only it, the old name was a link to it and the
   Terminal command pointed at it.
 - **Stop installing 2.12.0.** Installing the 2.12.0 package on a Mac that has 3.0 is not
-  refused. It brings the old app back beside `Junco.app`, the package receipt then says 2.12.0,
-  and installing 3.0 again does not remove the old app. Before or with the 3.0 deployment,
+  refused. It brings the old app back beside `Junco.app`, and the package receipt then says
+  2.12.0. Installing a 3.0 package again removes the old app, unless either copy may be running;
+  a copy you put back on purpose goes too. Before or with the 3.0 deployment,
   retire or re-scope whatever still installs 2.12.0, such as a Jamf Pro policy or patch title.
 - **Check that `config.yaml` is a real file.** A `config.yaml` that is a symbolic link, or a
   file with a second hard link, is no longer read. Replace the link with a copy of the file.
