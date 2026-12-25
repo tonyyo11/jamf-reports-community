@@ -327,6 +327,10 @@ cd app && swift build --build-tests 2>&1 | grep "error:" || echo "OK"
 `.githooks/pre-push` runs the same check before every push once enabled with
 `git config core.hooksPath .githooks`; `git push --no-verify` skips it for one push.
 
+CI also runs SwiftLint (`app/.swiftlint.yml`) and fails only on violations a change adds; older
+ones do not count. With `swiftlint` installed, `python3 app/scripts/swiftlint_new.py` runs that
+check on the working tree against where it left `origin/development`.
+
 To catch isolation errors locally, install Xcode 16.4 alongside your
 current Xcode (Apple's older-releases page) and `sudo xcode-select -s
 /Applications/Xcode_16.4.app` before running `swift build`. SwiftUI

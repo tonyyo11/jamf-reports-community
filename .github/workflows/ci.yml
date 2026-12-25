@@ -231,3 +231,51 @@ jobs:
       # input shapes) need only python3, and node for the probes.js helpers, both on ubuntu-latest.
       - name: Test the persona review script
         run: python3 -I docs/superpowers/html-persona-review/scripts/persona_review.py selftest
+
+  # app/Sources holds thousands of older violations, so this fails only on what a change adds:
+  # it lints the commit before the change and the change itself, and compares (the script's
+  # header says how). There is no baseline file to regenerate. A pushed tag or a new branch
+  # has no commit before it to compare with.
+  swiftlint:
+    if: github.ref_type != 'tag' && !github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # No step pushes; keep the job token out of .git/config.
+          persist-credentials: false
+          # A pull request is checked out merged into its base, so the first parent is the base.
+          fetch-depth: 2
+
+      - name: Test the new-violation check
+        run: python3 app/scripts/test_swiftlint_new.py
+
+      # The static build needs no Swift toolchain. It cannot run the one enabled rule that uses
+      # SourceKit, statement_position. To update: change both values (Dependabot does not).
+      - name: Install SwiftLint
+        env:
+          VERSION: "0.65.1"
+          SHA256: caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o swiftlint.zip \
+            "https://github.com/realm/SwiftLint/releases/download/$VERSION/swiftlint_linux_amd64.zip"
+          echo "$SHA256  swiftlint.zip" | sha256sum --check
+          unzip -q swiftlint.zip swiftlint-static
+
+      - name: Check for new violations
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base="HEAD^1"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            git fetch --quiet --depth=1 origin "$BEFORE"
+            base="$BEFORE"
+          fi
+          python3 app/scripts/swiftlint_new.py --base "$base" \
+            --swiftlint "$RUNNER_TEMP/swiftlint-static"
