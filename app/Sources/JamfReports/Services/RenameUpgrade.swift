@@ -112,13 +112,18 @@ enum RenameUpgrade {
         }
         // Read again: the registration above can take as long as the Login Items limit.
         if linkIsOurs, (try? FileManager.default.destinationOfSymbolicLink(atPath: old)) == link {
-            if otherAccountsMayUseTheApp(homes: homes) {
-                AppLogger.schedule.notice("old-name link kept: another account may use the app")
-            } else if unlink(old) != 0 {
-                // A standard account: the link stays and scheduled runs go on through it.
-                let code = errno
-                AppLogger.schedule.notice("the link at the old app name stays: errno \(code)")
-            }
+            removeLink(at: old, homes: homes)
+        }
+    }
+
+    /// Removes the link at the old name, unless another account may start its runs through it.
+    private static func removeLink(at old: String, homes: URL) {
+        if otherAccountsMayUseTheApp(homes: homes) {
+            AppLogger.schedule.notice("old-name link kept: another account may use the app")
+        } else if unlink(old) != 0 {
+            // A standard account: the link stays and scheduled runs go on through it.
+            let code = errno
+            AppLogger.schedule.notice("the link at the old app name stays: errno \(code)")
         }
     }
 
