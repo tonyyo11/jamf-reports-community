@@ -53,6 +53,7 @@ final class ListRegionTests: XCTestCase {
             let text = try String(
                 contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
             XCTAssertFalse(text.contains(#"joined(separator: ", ")"#), file)
+            XCTAssertFalse(text.contains(".list(type: .and, width: .narrow"), file)
         }
         // These two English outputs read the same either way, so the source says it.
         let audit = try String(

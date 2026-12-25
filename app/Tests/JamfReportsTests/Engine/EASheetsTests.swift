@@ -89,6 +89,12 @@ final class EASheetsTests: XCTestCase {
             CustomEAConfig(name: "Disk", column: "Disk", type: .boolean, trueValue: "açık"),
         ])
         XCTAssertEqual(try row(try grid(wb, "Disk"), "açık (pass)")[1], "2")
+
+        try results([("a", "Agent", "aktif"), ("b", "Agent", "AKT\u{130}F")])
+        let (dotted, _) = try write([
+            CustomEAConfig(name: "Agent", column: "Agent", type: .boolean, trueValue: "AKT\u{130}F"),
+        ])
+        XCTAssertEqual(try row(try grid(dotted, "Agent"), "AKT\u{130}F (pass)")[1], "2")
     }
 
     /// A blank is no value: the share is of the Macs that reported one, and with none there
