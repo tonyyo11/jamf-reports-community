@@ -10,6 +10,8 @@ struct ContentView: View {
     /// freshly-onboarded workspace would otherwise land on an empty
     /// "No trend data yet" screen).
     @State private var tab: Tab = .overview
+    /// Keeps the Audit tab selected for the workspace Config Doctor was asked for.
+    @State private var configDoctorHold = Tab.ConfigDoctorHold()
     /// Tracks the chooser → OnboardingView handoff on a truly fresh
     /// install (no profiles, no persisted demo preference). Transient
     /// UI state — does not need to survive relaunch. If the user quits
@@ -218,6 +220,9 @@ struct ContentView: View {
             // Switching to a Jamf School workspace removes the Jamf Pro tabs, and disconnecting
             // Protect there removes the Protect tab; do not leave the detail pane on one.
             .onChange(of: workspace.environmentProducts) { _, _ in settleOnVisibleTab() }
+            // Two workspaces can have the same products, and then nothing else settles the switch:
+            // Audit, kept for one, stayed selected in the other.
+            .onChange(of: workspace.profile) { _, _ in settleOnVisibleTab() }
             // A managed `hiddenTabs` can change under the open window; Settings, where a person
             // edits it, is a core tab and never hides itself.
             .onChange(of: hiddenTabsRaw) { _, _ in settleOnVisibleTab() }
@@ -327,9 +332,11 @@ struct ContentView: View {
     /// row itself.
     /// Moves off a tab that the products or the hidden-tab choice just took out of the sidebar.
     private func settleOnVisibleTab() {
+        let requested = configDoctorHold.requested(settling: workspace.profile)
         tab = Tab.afterVisibilityChange(
             current: tab, visibility: workspace.tabVisibility(hiddenRaw: hiddenTabsRaw),
-            composition: workspace.environmentComposition)
+            composition: workspace.environmentComposition,
+            requested: requested)
     }
 
     /// The workspace a Needs attention item is about; nil is the open one.
@@ -344,11 +351,14 @@ struct ContentView: View {
 
     private func openConfigDoctor(of owner: String?) {
         openWorkspace(of: owner)
+        // Its products load after this: a refused Protect-only workspace has no Audit tab.
+        configDoctorHold.ask(for: workspace.profile)
         AutomationHealthModel.shared.openConfigDoctorRequested = true
         land(.audit)
     }
 
     private func land(_ target: Tab) {
+        configDoctorHold.landed(on: target)
         tab = Tab.landing(
             target, current: tab, visibility: workspace.tabVisibility(hiddenRaw: hiddenTabsRaw),
             composition: workspace.environmentComposition)

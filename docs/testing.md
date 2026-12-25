@@ -117,8 +117,9 @@ nothing.
 These pin what an admin's automation meets on upgrading, so an upgrade note can cite a row and a
 change that breaks one fails CI: B4 (a partial run exits 7, writes both reports and leaves out the
 tab it could not build), U1 (`--version`), U2 (`help`, `--help`, `-h`), U3 (a `collect` with no
-jamf-cli exits 1), U4 (`output.latest_copy`) and U5 (a failing scheduled run: exit 1, the recorded
-cause, one failure card tried). What no row can stage stays with unit tests:
+jamf-cli exits 1), U4 (`output.latest_copy`), U5 (a failing scheduled run: exit 1, the recorded
+cause, one failure card tried) and U8 (`generate --csv-folder` that cannot write the folder exits
+7). What no row can stage stays with unit tests:
 
 - Refusing to run as root: no row may run as root. `RootGuardTests` pins which entries are
   refused; no test reaches the exit in the entry point.

@@ -762,6 +762,48 @@ final class DiagnosticBundleServiceTests: XCTestCase {
             "the plan line and the seed use one placeholder")
     }
 
+    /// A login a saved result names and a Mac the collected data names, both made up.
+    func testAChosenNameIsHiddenWholeInABundle() throws {
+        let workspace = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace.root) }
+        var sources = workspace.sources
+        sources.cliProfile = "Acme-School"
+        sources.sourceTiming = try saveTimingResult(
+            logins: ["Cedar [macOS error] Ops"], profile: "Acme-School")
+        try #"[{"computerName": "Ridge [macOS error] Mac"}]"#.write(
+            to: sources.dataDir.appendingPathComponent("computers.json"),
+            atomically: true, encoding: .utf8)
+        // One log each: the first line cut short ends its log.
+        let logs = [
+            "collect.log": "[warn] Cedar [macOS error] Ops: not collected",
+            "device.log": "[warn] Ridge [macOS error] Mac: not collected",
+            "folder.log":
+                #"[warn] output_dir "/opt/Larch [macOS error] Share" is not used: a link."#,
+        ]
+        for (name, line) in logs {
+            try line.write(to: sources.logsDir.appendingPathComponent(name),
+                           atomically: true, encoding: .utf8)
+        }
+        let outputDir = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: outputDir) }
+
+        let zip = try DiagnosticBundleService.buildBundle(
+            sources: sources, outputDir: outputDir,
+            profileSlug: "acme-school", options: .init(), now: Date())
+        let extracted = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: extracted) }
+        try unzip(zip, into: extracted)
+
+        for name in logs.keys.sorted() {
+            let log = try String(
+                contentsOf: extracted.appendingPathComponent("logs/\(name)"), encoding: .utf8)
+            XCTAssertTrue(log.contains("[macOS error]"), "\(name): \(log)")
+            for part in ["Cedar", "Ops", "Ridge", "/opt/Larch", "Share"] {
+                XCTAssertFalse(log.contains(part), "\(name) \(part): \(log)")
+            }
+        }
+    }
+
     /// The mask reads the lines the engine writes (`collectPlanLines`), also after CRLF and for a
     /// login with spaces, and leaves a line it does not recognise to the seeds.
     func testThePlanLineMaskReadsTheEnginesOwnLines() {

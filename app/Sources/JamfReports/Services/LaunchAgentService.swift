@@ -488,14 +488,16 @@ enum LaunchAgentService {
         schedules: [Schedule], statusProfile: String?, now: Date = Date(),
         tickState: TickState = TickState(),
         refusal: (Schedule) -> String? = CollectRouter.scheduleRunRefusal,
-        warning: (Schedule) -> String? = CollectRouter.scheduleRunWarning
+        warning: (Schedule) -> String? = CollectRouter.scheduleRunWarning,
+        agentsDir: URL = agentsDir
     ) -> [ScheduleHealthInput] {
         schedules.compactMap { schedule in
             guard let label = schedule.launchAgentLabel else { return nil }
             let parsed = try? LaunchAgentWriter.calendarIntervals(for: schedule.schedule)
             let entries = parsed ?? []
             let expected = entries.isEmpty ? nil : lastScheduledFireDate(from: entries, before: now)
-            let unreadable = unreadableTimeReason(schedule.schedule)
+            let unreadable = unreadableTimeReason(
+                schedule.schedule, label: label, agentsDir: agentsDir)
             let status: ParsedRunStatus?
             if schedule.isMulti {
                 status = multiRunStatus(label: label, args: [], statusProfile: statusProfile)
@@ -531,11 +533,51 @@ enum LaunchAgentService {
     }
 
     /// A stored time nothing can parse never comes due: a fault to say, not to skip. The words
-    /// the health strip and the Schedules screen show; nil for a time that reads.
-    static func unreadableTimeReason(_ cadence: String) -> String? {
+    /// the health strip and the Schedules screen show; nil for a time that reads. An imported
+    /// pre-2.8 plist under the schedule's label stays loaded and may still fire, so they say so.
+    static func unreadableTimeReason(
+        _ cadence: String, label: String? = nil, runNowWorks: Bool = true,
+        agentsDir: URL = agentsDir
+    ) -> String? {
         if (try? LaunchAgentWriter.calendarIntervals(for: cadence)) != nil { return nil }
         let shown = ConfigSchema.displayText(cadence)
-        return L("The app cannot read this schedule's time, “\(shown)”, so it cannot run on its schedule until the time is fixed; Run now still works. Delete it and add it again.")
+        // shortcut: a plist under another file name is not seen here; Config Doctor lists it.
+        if let label, LaunchAgentWriter.isValidLabel(label),
+           FileManager.default.fileExists(
+               atPath: agentsDir.appendingPathComponent("\(label).plist").path) {
+            return runNowWorks
+                ? L("""
+                    The app cannot read this schedule's time, “\(shown)”, so it will not run it on \
+                    schedule, but an older schedule file on this Mac may still run it. Run now still \
+                    works. Config Doctor shows how to remove that file; note its times first, then \
+                    delete this schedule and add one for each time.
+                    """)
+                : L("""
+                    The app cannot read this schedule's time, “\(shown)”, so it will not run it on \
+                    schedule, but an older schedule file on this Mac may still run it. Config Doctor \
+                    shows how to remove that file; note its times first, then delete this schedule and \
+                    add one for each time.
+                    """)
+        }
+        return runNowWorks
+            ? L("""
+                The app cannot read this schedule's time, “\(shown)”, so it cannot run on its \
+                schedule; Run now still works. Delete the schedule and add it again.
+                """)
+            : L("""
+                The app cannot read this schedule's time, “\(shown)”, so it cannot run on its \
+                schedule. Delete the schedule and add it again.
+                """)
+    }
+
+    /// The unreadable-time schedules the product guard lets Run now start. Off the main actor:
+    /// the guard can spawn `jamf-cli config list`.
+    static func runNowStarts(
+        _ schedules: [Schedule],
+        refusal: (Schedule) -> String? = CollectRouter.scheduleRunRefusal
+    ) -> Set<Schedule.ID> {
+        Set(schedules.filter { unreadableTimeReason($0.schedule) != nil && refusal($0) == nil }
+            .map(\.id))
     }
 
     /// Creation date of a profile's workspace directory; nil when it does not

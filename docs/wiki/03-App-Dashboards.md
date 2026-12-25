@@ -557,7 +557,7 @@ Config, Customize, Data Sources, Backups and Settings.
   skips Jamf Pro without marking the run Partial. A backup whose Jamf Pro part was skipped is
   marked in the table and has no diff. A backup that is dated more than a day ahead, was not
   finished or has a record file that does not read says so under its name, is listed after the
-  others and is never the latest one. **New Backup** refuses a label that begins with
+  others (a sort by Backup, Files or Size can place it higher) and is never the latest one. **New Backup** refuses a label that begins with
   `scheduled-`, which is how the clean-up knows a scheduled backup. Diff
   compares Jamf Pro objects only, and its sheet says Protect is not compared.
   A Jamf School workspace with Jamf Protect shows Backups too and backs up Protect alone.

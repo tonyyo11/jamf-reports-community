@@ -18,6 +18,8 @@ final class OnboardingConnectionCheckTests: XCTestCase {
         let text = OnboardingView.skipFinishText(validated: true)
         let screen = "\(Tab.reportHistory.label) › \(Tab.reports.label)"
         XCTAssertTrue(text.contains(screen), text)
+        let unvalidated = OnboardingView.skipFinishText(validated: false)
+        XCTAssertTrue(unvalidated.contains(screen), unvalidated)
     }
 
     /// School has no Validate step: its Connect step is the check, so a connected School

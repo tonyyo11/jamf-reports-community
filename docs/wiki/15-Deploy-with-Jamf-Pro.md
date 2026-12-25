@@ -234,26 +234,46 @@ nobody opening it. Without the link they do not start again until each person op
 once: the next scheduled start fails, and after a restart the background item is not loaded.
 Opening the app brings them back, sometimes only after a restart (seen on macOS 26).
 
+On a Mac that several people use, the link may not stay for good. Opening `Junco.app` moves
+only that account's background item. Once an administrator who has had scheduled runs set up has
+opened it, the app can remove the link at the old name. Another person's scheduled runs then stop
+until that person opens `Junco.app` once: the next scheduled start fails, and after a restart the
+background item is not loaded.
+
 To remove the old copy, run this from a policy scoped to the Macs that had it, such as a static
 group of those that reported `old copy`, not to every Mac. It acts only where `Junco.app` is
-installed as a folder, and it makes the link wherever nothing is at the old name:
+installed as a folder and passes its signature check, and it makes the link wherever nothing is at
+the old name:
 
 ```zsh
 #!/bin/zsh
 app=/Applications/JamfReports.app
 new=/Applications/Junco.app
-if [[ -d $new && ! -L $new ]]; then
-  if [[ -d $app && ! -L $app ]]; then rm -rf "$app" || exit 1; fi
-  if [[ ! -e $app && ! -L $app ]]; then ln -s Junco.app "$app"; fi
+[[ -d $new && ! -L $new ]] || exit 0
+ours='identifier "com.tonyyo.jamfreports" and anchor apple generic and certificate leaf[subject.OU] = "HH6NWGU4G8"'
+if ! /usr/bin/codesign --verify --deep --strict -R="$ours" "$new"; then
+  echo "Junco.app failed its signature check; nothing was removed"
+  exit 1
 fi
+if [[ -d $app && ! -L $app ]]; then rm -rf "$app" || exit 1; fi
+if [[ ! -e $app && ! -L $app ]]; then ln -s Junco.app "$app"; fi
 ```
 
-If the removal or the link fails, the policy shows as failed; run it again. A static group keeps
+If the signature check, the removal or the link fails, the policy shows as failed. A failed check
+removes nothing: install 3.0 again, then run it. After another failure, run it again. A static group keeps
 the Mac in scope for that, where a smart group on this attribute drops it once the folder is gone.
-A link made by a second run has not been tried on a Mac.
+A second run makes the link.
+Scheduled runs go on again if the Mac has not restarted since the old copy went; after a restart,
+each person opens `Junco.app` once (seen on macOS 26).
+
+Where `Junco.app` is not installed yet, the script does nothing and the policy still reports
+success: run it on Macs that already have `Junco.app`, or run it again after the install.
 
 Do not run the `ln` line on its own where the old name is still there: it then puts a link inside
 the app.
+
+If someone installed the command-line tool and `/usr/local/bin/jamf-reports` still points into
+`JamfReports.app`, it works only through that link: have them install it again from **Settings**.
 
 ## Removing it
 

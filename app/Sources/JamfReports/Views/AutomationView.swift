@@ -131,7 +131,10 @@ struct AutomationView: View {
                     )
                 }
                 // About imported legacy plists, so not gated on the policy. This screen is managed-only.
-                if !consolidationCandidates.isEmpty {
+                if !consolidationCandidates.isEmpty, let reason =
+                    ScheduleConsolidation.retireBlockedReason(workspace.tickerStatus) {
+                    RetireBlockedCard(candidates: consolidationCandidates, reason: reason)
+                } else if !consolidationCandidates.isEmpty {
                     ConsolidationCard(
                         candidates: consolidationCandidates,
                         selectedForRemoval: $selectedForRemoval,
@@ -195,12 +198,14 @@ struct AutomationView: View {
         }
         let (candidates, hasHandBuilt) = await Task.detached(priority: .utility) {
             let installed = LaunchAgentService.installedLegacy().schedules
-            let storeLabels = Set(ScheduleStore().loadOrEmpty().map(\.label))
+            let records = ScheduleStore().loadOrEmpty()
             let fileNames = Set((try? FileManager.default.contentsOfDirectory(
                 atPath: LaunchAgentService.agentsDir.path)) ?? [])
             return (ScheduleConsolidation.stillLoaded(
-                installed: installed, storeLabels: storeLabels, fileNames: fileNames),
-                !storeLabels.isEmpty)
+                installed: installed,
+                storeLabels: ScheduleConsolidation.reproducedLabels(
+                    records, agentsDir: LaunchAgentService.agentsDir),
+                fileNames: fileNames), !records.isEmpty)
         }.value
         hasHandBuiltSchedule = hasHandBuilt
         consolidationCandidates = candidates
@@ -224,7 +229,7 @@ struct AutomationView: View {
         }
         await refreshConsolidationCandidates()
         let n = result.removed.count
-        let skipped = result.rejected.count
+        let skipped = result.rejected.count + result.declined.count
         let message: String
         switch (n == 1, skipped > 0) {
         case (true, false): message = L("Retired \(n) hand-built schedule — archived under Application Support/JamfReports/archived-launchagents")
@@ -234,7 +239,7 @@ struct AutomationView: View {
         }
         workspace.toast = Toast(
             message: message,
-            style: result.rejected.isEmpty ? .success : .danger
+            style: skipped == 0 ? .success : .danger
         )
     }
 
@@ -752,6 +757,34 @@ private struct ConsolidationCard: View {
         )
     }
 }
+
+/// The consolidation card while Retire is not offered: why, and which schedules it is about.
+private struct RetireBlockedCard: View {
+    let candidates: [ScheduleConsolidation.Candidate]
+    let reason: String
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                AutomationCardShared.sectionTitle(L("Old schedule files are still loaded"))
+                Text(verbatim: reason)
+                    .font(.footnote).foregroundStyle(Theme.Colors.fgMuted)
+                ForEach(candidates) { candidate in
+                    Text(verbatim: candidate.displayName).font(.callout.weight(.semibold))
+                }
+            }
+        }
+    }
+}
+
+#if DEBUG
+#Preview("Retire while the background item is off") {
+    pagePreview(RetireBlockedCard(
+        candidates: ["Nightly collect for the whole fleet, every workspace", "Weekly reports"]
+            .map { .init(label: $0, displayName: $0, mode: .jamfCLIFull, coveredBy: "") },
+        reason: ScheduleConsolidation.retireBlockedReason(.requiresApproval) ?? ""))
+}
+#endif
 
 // MARK: - Pure helpers (testable)
 

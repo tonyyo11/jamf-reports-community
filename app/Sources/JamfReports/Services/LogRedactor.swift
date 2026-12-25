@@ -262,7 +262,7 @@ enum LogRedactor {
         // Names the caller knows are in the text go before the generic patterns, which would
         // otherwise cut one (a Mac named after its serial) in two; the pass after this one
         // keeps its place for every other name, so a workspace name still never splits a host.
-        var staged = redact(DiagnosticRedactor.cutSystemSentences(text))
+        var staged = redact(redactor.cutSystemSentences(text, names: namesFirst))
         if !namesFirst.isEmpty {
             redactor.seedWorkspaceNames(namesFirst)
             staged = redactor.redactWorkspaceNames(in: staged)

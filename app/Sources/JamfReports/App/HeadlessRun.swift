@@ -826,7 +826,10 @@ private func scheduledRunSingleBody(
         // A collect that brought nothing to a workspace that holds nothing leaves no report to
         // make. The run ends with that cause: `generate` would refuse with "Run 'collect' first",
         // which is what this run just did.
-        if mode != .jamfCLIOnly, ReportEngine.nothingCollected(in: dataDir) {
+        // Over the kinds `generate` judges: a Protect-only report reads the Protect ones alone.
+        let kinds = EnvironmentProfiles.showsProtectOnlyReport(config: config, workspace: profile)
+            ? DataFreshnessHealth.protectKinds : nil
+        if mode != .jamfCLIOnly, ReportEngine.nothingCollected(in: dataDir, of: kinds) {
             let outcome = honesty.reportOutcome()
             if outcome == .failed || honesty.stoodDown {
                 let message = honesty.stoodDown

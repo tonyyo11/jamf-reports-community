@@ -54,15 +54,15 @@ enum EnvironmentAttention {
     }
 
     static func message(profile: String, refusal: EnvironmentProfiles.Refusal) -> String {
-        let name = ConfigSchema.displayText(profile)
-        let text = switch refusal {
-        case .twoMDMs:
-            L("Nothing runs for \(name): its config.yaml names both a Jamf Pro and a Jamf School login.")
-        case .noLogin:
-            L("Nothing runs for \(name): the profiles block in its config.yaml names no login.")
-        case .otherLogin(let key, _):
-            L("Nothing runs for \(name): \(key) in its config.yaml names another login.")
+        AttentionItem.message(naming: ConfigSchema.displayText(profile)) { name in
+            switch refusal {
+            case .twoMDMs:
+                L("Nothing runs for \(name): its config.yaml names both a Jamf Pro and a Jamf School login.")
+            case .noLogin:
+                L("Nothing runs for \(name): the profiles block in its config.yaml names no login.")
+            case .otherLogin(let key, _):
+                L("Nothing runs for \(name): \(key) in its config.yaml names another login.")
+            }
         }
-        return String(text.prefix(AttentionItem.maxMessageLength))
     }
 }

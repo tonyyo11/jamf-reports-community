@@ -142,8 +142,77 @@ final class BackupFreshnessTests: XCTestCase {
         XCTAssertTrue(AttentionDismissals.isDismissed(later, in: defaults))
     }
 
-    /// The scheduler skips a time it cannot read, so no backup comes from it, however new the ones
-    /// kept are. That is said, and never judged by a gap nobody wrote.
+    /// A file from before 2.8 under the schedule's label still fires, so "no backup runs" would
+    /// be untrue.
+    func testAnOldScheduleFileStillThereIsNotSaidToRunNothing() throws {
+        let agents = root.appendingPathComponent("LaunchAgents", isDirectory: true)
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        let label = "\(LaunchAgentWriter.labelPrefix).alpha.backup"
+        let unread = schedule("3× weekly · Mon 08:00", label: label)
+        func raised() -> AttentionItem? {
+            BackupFreshness.item(
+                profile: workspaceName, logins: .init([listed(workspaceName)]), now: now,
+                schedules: [unread], tickState: TickState(), agentsDir: agents)
+        }
+        func message() -> String? { raised()?.message }
+        let without = raised()?.dismissKey
+        XCTAssertEqual(message()?.hasPrefix("No Jamf Pro backup of"), true, message() ?? "nil")
+        try "x".write(
+            to: agents.appendingPathComponent("\(label).plist"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(
+            message(), "Only an old schedule file may still back up \(workspaceName): the app "
+                + "cannot read the schedule's time. See Config Doctor.")
+        XCTAssertNotEqual(raised()?.dismissKey, without, "dismissing one does not hide the other")
+    }
+
+    /// A long workspace name is what gets cut, never the sentence that says what to do.
+    func testALongNameNeverCutsTheSentence() {
+        let name = String(repeating: "w", count: 60)
+        let messages = [
+            (BackupFreshness.timeUnreadMessage(profile: name, oldFile: false),
+             "Delete the schedule and add it again."),
+            (BackupFreshness.timeUnreadMessage(profile: name, oldFile: true), "See Config Doctor."),
+        ]
+        for (message, ending) in messages {
+            XCTAssertTrue(message.hasSuffix(ending), message)
+            XCTAssertLessThanOrEqual(message.count, AttentionItem.maxMessageLength)
+        }
+        XCTAssertTrue(messages[0].0.contains("www…") && messages[1].0.contains("www…"))
+    }
+
+    /// English stays under the limit for the stale-backup sentence and the one for a workspace
+    /// that cannot run; other languages do not, so both are cut in the name the same way.
+    func testTheOtherSentencesCutTheNameToo() throws {
+        let app = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for (file, uses) in [("BackupFreshness", 2), ("EnvironmentAttention", 1)] {
+            let source = try String(contentsOf: app.appendingPathComponent(
+                "Sources/JamfReports/Services/\(file).swift"), encoding: .utf8)
+            XCTAssertEqual(
+                source.components(separatedBy: "AttentionItem.message(naming:").count - 1, uses,
+                file)
+        }
+    }
+
+    /// In every language each of those sentences leaves at least 30 characters for the name.
+    func testEveryBackupSentenceLeavesRoomForAName() {
+        let sentences = LocalizationCatalogTests.translatable.filter {
+            $0.key.contains("Jamf Pro backup of %@") || $0.key.contains("may still back up %@")
+                || $0.key.hasPrefix("Nothing runs for %@")
+        }
+        XCTAssertEqual(sentences.count, 9, "\(sentences.map(\.key))")
+        for entry in sentences {
+            for (language, units) in entry.units {
+                for unit in units {
+                    let room = AttentionItem.maxMessageLength - (unit.value.count - "%@".count)
+                    XCTAssertGreaterThanOrEqual(room, 30, "\(language): \(unit.value)")
+                }
+            }
+        }
+    }
+
+    /// The scheduler skips a time it cannot read, so no backup comes from it, however new the
+    /// ones kept are. That is said, and never judged by a gap nobody wrote.
     func testAScheduleWhoseTimeCannotBeReadIsSaid() throws {
         let unread = schedule("3× weekly · Mon 08:00")
         var keys: Set<String?> = []
@@ -154,8 +223,8 @@ final class BackupFreshnessTests: XCTestCase {
             XCTAssertEqual(raised.code, .backupTimeUnread, what)
             XCTAssertEqual(raised.code.destination, .automation, "where it is added again")
             XCTAssertEqual(
-                raised.message, "No scheduled Jamf Pro backup of \(workspaceName) runs: the app "
-                    + "cannot read the schedule's time. Delete the schedule and add it again.")
+                raised.message, "No Jamf Pro backup of \(workspaceName) runs: its schedule's time "
+                    + "cannot be read. Delete the schedule and add it again.")
             keys.insert(raised.dismissKey)
         }
         XCTAssertEqual(keys.count, 1, "a dismissal holds while other backups arrive")
@@ -487,6 +556,7 @@ final class BackupFreshnessTests: XCTestCase {
                 tickState: { started })
             switch check(workspaceName, now) {
             case .nothing: return "nothing"
+            case .readable: return "readable"
             case .healthy: return "healthy"
             case .tooEarly: return "too early"
             case .stale: return "stale"

@@ -57,6 +57,13 @@ final class ScreenDateRegionTests: XCTestCase {
             encoding: .utf8)
         let macs = "locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent)"
         XCTAssertEqual(source.components(separatedBy: macs).count - 1, 2)
+        XCTAssertEqual(
+            FileDisplay.date(moment),
+            FileDisplay.date(moment, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent))
+        XCTAssertEqual(
+            FileDisplay.shortDate(moment),
+            FileDisplay.shortDate(
+                moment, locale: .autoupdatingCurrent, timeZone: .autoupdatingCurrent))
     }
 
     /// A backup's row shows the table form, and Protect shows an old date as the region's day.

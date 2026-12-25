@@ -489,20 +489,13 @@ final class FailedTabRunTests: AuditRunTestCase {
             XCTAssertEqual(message(alone), Self.folderMissing)
             XCTAssertEqual(GenerateSheetState.summarize(alone).count, 1)
 
-            // By the setting, and by the command line's flag: one warning in the log and a clean
-            // run. For the flag that is what 2.12 released and documented, so its exit code is
-            // kept.
+            // By the setting alone: one warning in the log and a clean run.
             let lines = Lines()
             let unasked = await run([.xlsx], lines)
             XCTAssertEqual(unasked.exitCode, 0)
             XCTAssertEqual(unasked.succeeded, [.xlsx])
             let marker = ReportEngine.csvFolderFailureMarker
             XCTAssertEqual(lines.all.filter { $0.contains(marker) }.count, 1, "\(lines.all)")
-            let command = try Generate.parse(["--profile", Self.profile, "--csv-folder"])
-            let outcome = try await command.write(
-                config: try ConfigLoader.loadFromString(config), dataDir: fixture.data,
-                template: FullInstanceTemplate())
-            XCTAssertEqual(outcome, .ok)
 
             // With a sheet that failed as well, the folder is in one list only.
             try fixture.save("inventory-summary", "not json")
@@ -512,6 +505,83 @@ final class FailedTabRunTests: AuditRunTestCase {
             XCTAssertEqual(
                 message(short),
                 "Generated XLSX. \(Self.folderMissing) \(CLIBridge.reportPartialNote)")
+
+            // The folder asked for alone: no written format is left to carry the sheets' note.
+            let shortAlone = await run([.csvFolder])
+            XCTAssertEqual(shortAlone.partial, [])
+            XCTAssertEqual(
+                message(shortAlone), "\(Self.folderMissing) \(CLIBridge.reportPartialNote)")
+        }
+    }
+
+    /// `generate --csv-folder` asked for the folder, so a run that did not write it is partial
+    /// (exit 7) with the workbook in place, in its record and on its card, and no sheet is said to
+    /// have failed. The same command following `output.csv_folder` stays a clean run.
+    func testTheCSVFolderFlagEndsPartialWhenTheFolderIsNotWritten() async throws {
+        try await checkCSVFolderFlag(
+            config: Self.config(only: "\"Inventory Summary\""), report: "jamf_report_",
+            kind: "inventory-summary", rows: #"[{"model": "Mac", "count": 1}]"#)
+    }
+
+    /// The Jamf School workbook is written by its own call, which is told of the flag as well.
+    func testTheCSVFolderFlagEndsPartialOnASchoolWorkspaceToo() async throws {
+        try await checkCSVFolderFlag(
+            config: Self.config(only: "\"User Groups\"")
+                + "profiles:\n  jamf_school: \(Self.profile)\n",
+            report: "jamf_school_report_",
+            kind: SchoolFleetService.userGroupsKind, rows: #"[{"id": 1, "name": "Year 7"}]"#)
+    }
+
+    private func checkCSVFolderFlag(
+        config base: String, report prefix: String, kind: String, rows: String
+    ) async throws {
+        WebhookCapture.start()
+        addTeardownBlock { WebhookCapture.stop() }
+        let config = base
+            + "notify:\n  enabled: true\n  provider: teams\n"
+            + "  url: \"\(WebhookCapture.webhookURL)\"\n"
+        try await withWorkspace(config: config) { fixture in
+            try fixture.save(kind, rows)
+            func run(_ flags: [String], setting: String = "") async throws -> RunOutcome {
+                try await Generate.parse(["--profile", Self.profile] + flags).write(
+                    config: try ConfigLoader.loadFromString(config + setting),
+                    dataDir: fixture.data, template: FullInstanceTemplate())
+            }
+            let written = try await run(["--csv-folder"])
+            XCTAssertEqual(written, .ok, "the folder was written")
+
+            let workbook = try XCTUnwrap(fixture.workbooks.first)
+            XCTAssertTrue(workbook.hasPrefix(prefix), workbook)
+            let reports = fixture.workspace.appendingPathComponent("Generated Reports")
+            let book = reports.appendingPathComponent(workbook)
+            try Data("mine".utf8).write(to: ReportEngine.csvFolderURL(besideWorkbook: book)
+                .appendingPathComponent("notes.txt"))
+            try FileManager.default.removeItem(at: book)
+            let missing = try await run(["--csv-folder"])
+            XCTAssertEqual(missing, .partial)
+            XCTAssertEqual(missing.exitCode(passthrough: 0), 7)
+            XCTAssertEqual(fixture.workbooks, [workbook], "the workbook is still written")
+
+            let label = CLIRunSignals.cliLabel(
+                workspace: try XCTUnwrap(WorkspaceID(Self.profile)), kind: .generate)
+            let record = fixture.workspace.appendingPathComponent("automation")
+                .appendingPathComponent("\(label)_status.json")
+            let json = try XCTUnwrap(
+                JSONSerialization.jsonObject(with: Data(contentsOf: record)) as? [String: Any])
+            XCTAssertEqual(json["outcome"] as? String, "partial")
+            XCTAssertEqual(json["sheet_failures"] as? Int, 0)
+            let logs = try FileManager.default.contentsOfDirectory(
+                at: record.deletingLastPathComponent().appendingPathComponent("logs"),
+                includingPropertiesForKeys: nil).map { try String(contentsOf: $0, encoding: .utf8) }
+            XCTAssertEqual(
+                logs.filter { $0.contains("[partial] CSV folder not written") }.count, 1, "\(logs)")
+            let card = try XCTUnwrap(WebhookCapture.posted.last, "\(WebhookCapture.posted)")
+            XCTAssertTrue(card.contains("Partial"), card)
+            XCTAssertFalse(card.contains("Sheets failed"), card)
+
+            let bySetting = try await run(
+                [], setting: "output:\n  timestamp_outputs: false\n  csv_folder: true\n")
+            XCTAssertEqual(bySetting, .ok, "by the setting alone")
         }
     }
 
@@ -732,6 +802,36 @@ final class FailedTabRunTests: AuditRunTestCase {
             ofItemAtPath: closed.appendingPathComponent("computers").path)
     }
 
+    /// A snapshot saved beside the folders is read by its kind's reader, so it is collected
+    /// data when only that kind is asked about; another product's flat file is not.
+    func testAFlatFileOfAKindAskedAboutIsCollected() throws {
+        let files = FileManager.default
+        let data = files.temporaryDirectory.appendingPathComponent("jrc-flat-\(UUID().uuidString)")
+        try files.createDirectory(at: data, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: data) }
+        let kinds = DataFreshnessHealth.protectKinds
+        try Data("[]".utf8).write(
+            to: data.appendingPathComponent("computers_20200101T000000.json"))
+        XCTAssertTrue(ReportEngine.nothingCollected(in: data, of: kinds), "a Jamf Pro file")
+        try Data("[]".utf8).write(
+            to: data.appendingPathComponent("protect-alerts_20200101T000000.json"))
+        XCTAssertFalse(ReportEngine.nothingCollected(in: data, of: kinds))
+    }
+
+    /// The data folder itself: one that exists and cannot be listed is not an empty one.
+    func testADataFolderThatCannotBeListedIsNotNothingCollected() throws {
+        let files = FileManager.default
+        let data = files.temporaryDirectory.appendingPathComponent("jrc-shut-\(UUID().uuidString)")
+        try files.createDirectory(at: data, withIntermediateDirectories: true)
+        defer {
+            try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: data.path)
+            try? files.removeItem(at: data)
+        }
+        XCTAssertTrue(ReportEngine.nothingCollected(in: data), "positive control: empty")
+        try files.setAttributes([.posixPermissions: 0o000], ofItemAtPath: data.path)
+        XCTAssertFalse(ReportEngine.nothingCollected(in: data))
+    }
+
     /// The Cover and three more Jamf Pro tabs are written with no data at all, so a report of
     /// nothing but them was saved, ended as a success and became the newest one. Nothing
     /// collected (no folder, or folders with nothing in them) is refused under every template; one
@@ -857,6 +957,38 @@ final class FailedTabRunTests: AuditRunTestCase {
                 XCTAssertEqual(WebhookCapture.posted, [])
                 XCTAssertEqual(fixture.workbooks, [])
             }
+        }
+    }
+
+    /// A Protect-only workspace's old Jamf Pro folders are not collected data to the run either:
+    /// its check before `generate` asks the question `generate` asks, so a run that stood down
+    /// to another Mac does not fail on them.
+    @MainActor
+    func testAProtectOnlyRunThatStoodDownBesideJamfProLeftoversDoesNotFail() async throws {
+        _ = useTemporaryTickLock()
+        let config = "profiles:\n  protect: \(Self.profile)\n"
+            + "shared_workspace:\n  enabled: true\n"
+            + "notify:\n  enabled: true\n  provider: teams\n"
+            + "  url: \"\(WebhookCapture.webhookURL)\"\n"
+        WebhookCapture.start()
+        defer { WebhookCapture.stop() }
+        try await withWorkspace(config: config) { fixture in
+            // A shared workspace holds its Protect login until this Mac has confirmed it.
+            try SharedConfigPin.confirm(profile: Self.profile, keys: [.protectProfile])
+            try fixture.save("overview", "[]")
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let activity = SharedWorkspace.HostActivity(
+                host: SharedWorkspace.Host(id: "PEER", name: "peer-mac"),
+                lastCollectAt: Date().addingTimeInterval(-60), appVersion: "2.7.0")
+            let folder = fixture.workspace.appendingPathComponent("automation/hosts")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try encoder.encode(activity).write(to: folder.appendingPathComponent("PEER.json"))
+            let outcome = try await scheduledRun(fixture, script: "echo '[]'")
+            XCTAssertEqual(outcome.outcome, .skipped, "\(outcome)")
+            XCTAssertEqual(outcome.exitCode, 0, "\(outcome)")
+            XCTAssertEqual(WebhookCapture.posted, [])
+            XCTAssertEqual(fixture.workbooks, [])
         }
     }
 

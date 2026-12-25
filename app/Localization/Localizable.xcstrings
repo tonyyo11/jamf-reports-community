@@ -2598,42 +2598,42 @@
         }
       }
     },
-    "%@ Uncheck Collect fresh data first to generate from cached snapshots." : {
+    "%@ Uncheck “Collect fresh data first” to generate from cached snapshots." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Deaktivieren Sie zuerst „Aktuelle Daten erfassen“, um aus zwischengespeicherten Snapshots zu erstellen."
+            "value" : "%@ Deaktivieren Sie „Zuerst aktuelle Daten erfassen“, um aus zwischengespeicherten Snapshots zu erstellen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Desmarque primero Recopilar datos nuevos para generar a partir de instantáneas en caché."
+            "value" : "%@ Desmarque «Recopilar datos nuevos primero» para generar a partir de instantáneas en caché."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Décochez d’abord Collecter de nouvelles données pour générer à partir des instantanés en cache."
+            "value" : "%@ Décochez « Collecter d’abord de nouvelles données » pour générer à partir des instantanés en cache."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Deselezionare prima Raccogli dati aggiornati per generare dagli snapshot nella cache."
+            "value" : "%@ Deselezionare “Raccogli prima dati aggiornati” per generare dagli snapshot nella cache."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ キャッシュされたスナップショットから生成するには、先に“最新データを収集”をオフにしてください。"
+            "value" : "%@ キャッシュされたスナップショットから生成するには、「先に最新データを収集」をオフにしてください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Desmarque primeiro Coletar dados novos para gerar a partir de snapshots em cache."
+            "value" : "%@ Desmarque “Coletar dados novos primeiro” para gerar a partir de snapshots em cache."
           }
         }
       }
@@ -4008,52 +4008,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ não pode ser usado. %@"
-          }
-        }
-      }
-    },
-    "%@ can't run on schedule%@. %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kann%@ nicht nach Zeitplan ausgeführt werden. %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ can't run on schedule%2$@. %3$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ no se puede ejecutar según lo programado%@. %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ne peut pas s’exécuter à l’heure prévue%@. %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ non può essere eseguito come previsto%@. %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@はスケジュールどおりに実行できません%@。%@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ não pode ser executado no horário programado%@. %@"
           }
         }
       }
@@ -7342,7 +7296,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ es un agente de automatización gestionado: desactive Gestionar automatización para quitarlo."
+            "value" : "%@ es un agente de automatización gestionado: desactive «Gestionar la automatización» para quitarlo."
           }
         },
         "fr" : {
@@ -7354,7 +7308,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ è un agente di automazione gestita: disattivare Gestisci automazione per rimuoverlo."
+            "value" : "%@ è un agente di automazione gestita: disattivare “Gestione automazione” per rimuoverlo."
           }
         },
         "ja" : {
@@ -10897,48 +10851,82 @@
         }
       }
     },
-    "%@ sheet. %@" : {
+    "%@ sheet. Not selected" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@-Tabellenblatt. %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ sheet. %2$@"
+            "value" : "%@-Tabellenblatt. Nicht ausgewählt"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hoja %@. %@"
+            "value" : "Hoja %@. No seleccionada"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Feuille %@. %@"
+            "value" : "Feuille %@. Non sélectionnée"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Foglio %@. %@"
+            "value" : "Foglio %@. Non selezionato"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@シート。%@"
+            "value" : "%@シート。未選択"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Planilha %@. %@"
+            "value" : "Planilha %@. Não selecionada"
+          }
+        }
+      }
+    },
+    "%@ sheet. Selected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Tabellenblatt. Ausgewählt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoja %@. Seleccionada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feuille %@. Sélectionnée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foglio %@. Selezionato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@シート。選択済み"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planilha %@. Selecionada"
           }
         }
       }
@@ -12405,16 +12393,97 @@
         }
       }
     },
-    "%@ — %@. %@" : {
+    "%@ — %@. Not selected" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Nicht ausgewählt"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ — %2$@. %3$@"
+            "value" : "%1$@ — %2$@. Not selected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. No seleccionado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Non sélectionné"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Non selezionato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@。未選択"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Não selecionado"
           }
         }
-      },
-      "shouldTranslate" : false
+      }
+    },
+    "%@ — %@. Selected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Ausgewählt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ — %2$@. Selected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Seleccionado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Sélectionné"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Selezionato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@。選択済み"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@. Selecionado"
+          }
+        }
+      }
     },
     "%@ — a re-scan is needed" : {
       "localizations" : {
@@ -40840,7 +40909,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réglez les poids des facteurs du score de sécurité (FileVault, SIP, pare-feu, EDR, mSCP, etc.) dans l’onglet Config → Score."
+            "value" : "Réglez les poids des facteurs du score de sécurité (FileVault, SIP, pare-feu, EDR, mSCP, etc.) dans l’onglet Config → Scoring."
           }
         },
         "it" : {
@@ -40852,13 +40921,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Security Scoreの要素の重み （FileVault、SIP、ファイアウォール、EDR、mSCPなど） は、設定 → スコアリングタブで調整します。"
+            "value" : "Security Scoreの要素の重み （FileVault、SIP、ファイアウォール、EDR、mSCPなど） は、構成 → スコアリングタブで調整します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajuste os pesos dos fatores da Pontuação de Segurança (FileVault, SIP, Firewall, EDR, mSCP e mais) na aba Config → Scoring."
+            "value" : "Ajuste os pesos dos fatores da Pontuação de Segurança (FileVault, SIP, Firewall, EDR, mSCP e mais) na aba Config → Pontuação."
           }
         }
       }
@@ -56708,42 +56777,42 @@
         }
       }
     },
-    "Collecting fresh data will fail. Re-authenticate or disable “Collect fresh data”." : {
+    "Collecting fresh data will fail. Re-authenticate or disable “Collect fresh data first”." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Erfassen frischer Daten wird fehlschlagen. Authentifizieren Sie sich erneut oder deaktivieren Sie „Frische Daten erfassen“."
+            "value" : "Das Erfassen frischer Daten wird fehlschlagen. Authentifizieren Sie sich erneut oder deaktivieren Sie „Zuerst aktuelle Daten erfassen“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La recopilación de datos nuevos fallará. Vuelva a autenticarse o desactive «Recopilar datos nuevos»."
+            "value" : "La recopilación de datos nuevos fallará. Vuelva a autenticarse o desactive «Recopilar datos nuevos primero»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La collecte de données récentes échouera. Réauthentifiez-vous ou désactivez « Collecter de nouvelles données »."
+            "value" : "La collecte de données récentes échouera. Réauthentifiez-vous ou désactivez « Collecter d’abord de nouvelles données »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La raccolta di dati aggiornati non riuscirà. Esegui di nuovo l’autenticazione oppure disattiva “Raccogli dati aggiornati”."
+            "value" : "La raccolta di dati aggiornati non riuscirà. Esegui di nuovo l’autenticazione oppure disattiva “Raccogli prima dati aggiornati”."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最新データの収集は失敗します。再認証するか、「最新データの収集」をオフにしてください。"
+            "value" : "最新データの収集は失敗します。再認証するか、「先に最新データを収集」をオフにしてください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A coleta de dados atualizados falhará. Autentique-se novamente ou desative “Coletar dados novos”."
+            "value" : "A coleta de dados atualizados falhará. Autentique-se novamente ou desative “Coletar dados novos primeiro”."
           }
         }
       }
@@ -67696,6 +67765,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apenas contagens; cabe à sua organização decidir se um plano precisa deles."
+          }
+        }
+      }
+    },
+    "Cover and Protect sheets" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabellenblätter Cover und Protect"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hojas Cover y Protect"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feuilles Cover et Protect"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fogli Cover e Protect"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cover と Protect のシート"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planilhas Cover e Protect"
           }
         }
       }
@@ -92162,13 +92271,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn die Speicher- und Zugriffsrichtlinie Ihrer Organisation es erlaubt, aktivieren Sie unter „Backups“ die Option „Jamf Pro in diesem Ordner sichern“ (%@)."
+            "value" : "Wenn die Speicher- und Zugriffsrichtlinie Ihrer Organisation es erlaubt, aktivieren Sie unter „Backups“ die Option „Backup von Jamf Pro in diesem Ordner erstellen“ (%@)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si la política de almacenamiento y acceso de su organización lo permite, active “Back up Jamf Pro in this folder” en Copias de seguridad (%@)."
+            "value" : "Si la política de almacenamiento y acceso de su organización lo permite, active «Hacer copia de seguridad de Jamf Pro en esta carpeta» en Copias de seguridad (%@)."
           }
         },
         "fr" : {
@@ -92192,7 +92301,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se a política de armazenamento e acesso da sua organização permitir, ative \"Back up Jamf Pro in this folder\" em Backups (%@)."
+            "value" : "Se a política de armazenamento e acesso da sua organização permitir, ative “Fazer backup do Jamf Pro nesta pasta” em Backups (%@)."
           }
         }
       }
@@ -92202,13 +92311,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn die Speicher- und Zugriffsrichtlinie Ihrer Organisation es erlaubt, aktivieren Sie unter „Backups“ die Option „Jamf Pro in diesem Ordner sichern“ (%@); andernfalls setzen Sie sie auf false, um festzuhalten, dass Jamf Pro ausgeschlossen bleibt."
+            "value" : "Wenn die Speicher- und Zugriffsrichtlinie Ihrer Organisation es erlaubt, aktivieren Sie unter „Backups“ die Option „Backup von Jamf Pro in diesem Ordner erstellen“ (%@); andernfalls setzen Sie sie auf false, um festzuhalten, dass Jamf Pro ausgeschlossen bleibt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si la política de almacenamiento y acceso de su organización lo permite, active “Back up Jamf Pro in this folder” en Copias de seguridad (%@); de lo contrario, establézcalo en false para registrar que Jamf Pro queda fuera."
+            "value" : "Si la política de almacenamiento y acceso de su organización lo permite, active «Hacer copia de seguridad de Jamf Pro en esta carpeta» en Copias de seguridad (%@); de lo contrario, establézcalo en false para registrar que Jamf Pro queda fuera."
           }
         },
         "fr" : {
@@ -92232,7 +92341,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se a política de armazenamento e acesso da sua organização permitir, ative \"Back up Jamf Pro in this folder\" em Backups (%@); caso contrário, defina como false para registrar que o Jamf Pro fica de fora."
+            "value" : "Se a política de armazenamento e acesso da sua organização permitir, ative “Fazer backup do Jamf Pro nesta pasta” em Backups (%@); caso contrário, defina como false para registrar que o Jamf Pro fica de fora."
           }
         }
       }
@@ -92242,13 +92351,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn die Speicher- und Zugriffsrichtlinie Ihrer Organisation es erlaubt, aktivieren Sie unter „Backups“ die Option „Jamf Protect in diesem Ordner sichern“ (%@)."
+            "value" : "Wenn die Speicher- und Zugriffsrichtlinie Ihrer Organisation es erlaubt, aktivieren Sie unter „Backups“ die Option „Backup von Jamf Protect in diesem Ordner erstellen“ (%@)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si la política de almacenamiento y acceso de su organización lo permite, active “Back up Jamf Protect in this folder” en Copias de seguridad (%@)."
+            "value" : "Si la política de almacenamiento y acceso de su organización lo permite, active «Hacer copia de seguridad de Jamf Protect en esta carpeta» en Copias de seguridad (%@)."
           }
         },
         "fr" : {
@@ -92272,7 +92381,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se a política de armazenamento e acesso da sua organização permitir, ative \"Back up Jamf Protect in this folder\" em Backups (%@)."
+            "value" : "Se a política de armazenamento e acesso da sua organização permitir, ative “Fazer backup do Jamf Protect nesta pasta” em Backups (%@)."
           }
         }
       }
@@ -111555,7 +111664,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Homebrewがない場合は、jamf-cliのGitHubリリースページからインストーラパッケージ（.pkg）をダウンロードして実行し、上の“再確認”をクリックしてください。"
+            "value" : "Homebrewがない場合は、jamf-cliのGitHubリリースページからインストーラパッケージ（.pkg）をダウンロードして実行し、上の「再チェック」をクリックしてください。"
           }
         },
         "pt-BR" : {
@@ -111728,6 +111837,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum backup do Jamf Pro de %@ está guardado; este Mac tem um agendado para cada dia."
+          }
+        }
+      }
+    },
+    "No Jamf Pro backup of %@ runs: its schedule's time cannot be read. Delete the schedule and add it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für %@ läuft kein Jamf Pro-Backup: Die Zeit des Zeitplans ist nicht lesbar. Löschen Sie den Zeitplan und fügen Sie ihn erneut hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ejecuta la copia de seguridad de Jamf Pro de %@: hora de programación ilegible. Elimine la programación y vuelva a añadirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune sauvegarde Jamf Pro de %@ ne s’exécute : heure de planification illisible. Supprimez la planification et recréez-la."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non viene eseguito alcun backup Jamf Pro di %@: orario della pianificazione illeggibile. Eliminare la pianificazione e ricrearla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の Jamf Pro バックアップは実行されません。スケジュールの時刻を読み取れません。スケジュールを削除して、もう一度追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum backup do Jamf Pro de %@ é executado: o horário do agendamento é ilegível. Exclua o agendamento e adicione-o novamente."
           }
         }
       }
@@ -113220,6 +113369,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sem coleta em %@"
+          }
+        }
+      }
+    },
+    "No collected data falls inside that period, so there is nothing to report." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Zeitraum liegen keine erfassten Daten, daher gibt es nichts zu berichten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay datos recopilados dentro de ese periodo, así que no hay nada que informar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune donnée collectée ne se situe dans cette période : il n’y a rien à signaler."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun dato raccolto rientra in quel periodo, quindi non c’è nulla da riportare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その期間に収集されたデータがないため、レポートする内容はありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum dado coletado está dentro desse período, então não há nada a relatar."
           }
         }
       }
@@ -117396,46 +117585,6 @@
         }
       }
     },
-    "No scheduled Jamf Pro backup of %@ runs: the app cannot read the schedule's time. Delete the schedule and add it again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kein geplantes Jamf Pro-Backup von %@ läuft: Die App kann die Uhrzeit nicht lesen. Zeitplan löschen und neu hinzufügen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se hace ninguna copia programada de Jamf Pro de %@: la app no puede leer la hora. Elimine la programación y vuelva a añadirla."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune sauvegarde Jamf Pro planifiée de %@ : l’app ne peut pas lire l’heure. Supprimez la planification et ajoutez-la de nouveau."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun backup pianificato di Jamf Pro di %@: l’app non può leggere l’orario. Eliminare la pianificazione e aggiungerla di nuovo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ の Jamf Pro バックアップは予定どおり実行されません。スケジュールの時刻を読み取れないためです。スケジュールを削除して、もう一度追加してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum backup agendado do Jamf Pro de %@ é feito: o app não consegue ler o horário. Exclua o agendamento e adicione-o novamente."
-          }
-        }
-      }
-    },
     "No schedules enabled" : {
       "localizations" : {
         "de" : {
@@ -118805,6 +118954,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhuma com falha"
+          }
+        }
+      }
+    },
+    "None of the chosen sheets had anything to list, so no workbook was written." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keines der ausgewählten Tabellenblätter hatte Einträge, daher wurde keine Arbeitsmappe geschrieben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna de las hojas elegidas tenía nada que listar, así que no se creó ningún libro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune des feuilles choisies n’avait d’élément à lister : aucun classeur n’a été créé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuno dei fogli scelti aveva qualcosa da elencare, quindi non è stata creata alcuna cartella di lavoro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したシートに表示する項目がなかったため、ワークブックは作成されませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma das planilhas escolhidas tinha algo a listar, então nenhuma pasta de trabalho foi criada."
           }
         }
       }
@@ -123829,6 +124018,46 @@
         }
       }
     },
+    "Note the times in it before you remove it, and check that the schedule in the app has them. Then run: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notieren Sie die Uhrzeiten aus der Datei, bevor Sie sie entfernen, und prüfen Sie, ob der Zeitplan in der App diese Uhrzeiten enthält. Führen Sie dann aus: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anote las horas que contiene antes de eliminarlo y compruebe que la programación de la app las incluya. Después, ejecute: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notez les heures qu’il contient avant de le supprimer et vérifiez que la planification dans l’app les reprend. Exécutez ensuite : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annotare gli orari che contiene prima di rimuoverlo e verificare che la pianificazione nell’app li includa. Poi eseguire: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除する前にファイル内の時刻を控え、アプリのスケジュールに同じ時刻があることを確認してください。その後、次を実行します: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anote os horários contidos nele antes de removê-lo e verifique se o agendamento no app os inclui. Depois, execute: %@"
+          }
+        }
+      }
+    },
     "Nothing exists at %@. On a synced folder this usually means the provider has not finished mounting, you are signed out of it, or the share was renamed. Until it returns, no profile can be read or written." : {
       "localizations" : {
         "de" : {
@@ -126112,6 +126341,46 @@
         }
       }
     },
+    "Old schedule files are still loaded" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alte Zeitplandateien sind noch geladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún hay archivos de programación antiguos cargados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’anciens fichiers de planification sont encore chargés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I vecchi file di pianificazione sono ancora caricati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "古いスケジュールファイルがまだ読み込まれています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivos de agendamento antigos ainda estão carregados"
+          }
+        }
+      }
+    },
     "On" : {
       "comment" : "Toggle value. Adjective: turned on.",
       "localizations" : {
@@ -127128,6 +127397,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Só Jamf Protect ou Jamf Security Cloud? O Jamf Protect pode ser um ambiente próprio ou ser adicionado a um ambiente Jamf Pro ou Jamf School. O Jamf Security Cloud pode ser adicionado a um ambiente Jamf Pro ou Jamf School para suas contagens de risco; ele não é um espaço de trabalho próprio."
+          }
+        }
+      }
+    },
+    "Only an old schedule file may still back up %@: the app cannot read the schedule's time. See Config Doctor." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur eine alte Zeitplandatei sichert %@ eventuell noch: Die App kann die Uhrzeit des Zeitplans nicht lesen. Siehe Config Doctor."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo un archivo de programación antiguo puede seguir copiando %@: hora de programación ilegible. Consulte Config Doctor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul un ancien fichier de planification sauvegarde peut-être encore %@ : heure de la planification illisible. Voir Config Doctor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo un vecchio file di pianificazione può ancora eseguire il backup di %@: l’app non può leggere l’orario. Vedere Config Doctor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ のバックアップは古いスケジュールファイルだけが実行している可能性があります。スケジュールの時刻を読み取れません。Config Doctor を確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Talvez só um arquivo de agendamento antigo ainda faça backup de %@: o app não consegue ler o horário. Veja o Config Doctor."
           }
         }
       }
@@ -154823,7 +155132,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gib eine ganze Zahl von 1 bis 100 an oder entferne den Schlüssel für den Standardwert."
+            "value" : "Geben Sie eine ganze Zahl von 1 bis 100 an oder entfernen Sie den Schlüssel für den Standardwert."
           }
         },
         "es" : {
@@ -155223,7 +155532,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setze ihn auf false, um sie aus neuen Snapshots zu entfernen."
+            "value" : "Setzen Sie ihn auf false, um sie aus neuen Snapshots zu entfernen."
           }
         },
         "es" : {
@@ -155863,7 +156172,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setze die Warnung auf oder unter den kritischen Wert."
+            "value" : "Setzen Sie die Warnung auf oder unter den kritischen Wert."
           }
         },
         "es" : {
@@ -161023,6 +161332,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Atualizações de software (DDM)"
+          }
+        }
+      }
+    },
+    "Some Protect agent data could not be read, so some agent checks were left out." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Protect-Agentendaten konnten nicht gelesen werden, daher fehlen einige Agentenprüfungen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunos datos de los agentes de Protect no se pudieron leer, así que faltan algunas comprobaciones de agentes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certaines données des agents Protect sont illisibles : certaines vérifications des agents manquent."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alcuni dati degli agenti Protect non sono leggibili, quindi mancano alcuni controlli sugli agenti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部の Protect エージェントデータを読み取れなかったため、一部のエージェント確認が省略されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguns dados dos agentes do Protect não puderam ser lidos, então faltam algumas verificações de agentes."
           }
         }
       }
@@ -167756,42 +168105,162 @@
         }
       }
     },
-    "The app cannot read this schedule's time, “%@”, so it cannot run on its schedule until the time is fixed; Run now still works. Delete it and add it again." : {
+    "The app cannot read this schedule's time, “%@”, so it cannot run on its schedule. Delete the schedule and add it again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen; er kann deshalb erst nach Zeitplan ausgeführt werden, wenn die Uhrzeit korrigiert ist. „Jetzt ausführen“ funktioniert weiterhin. Löschen Sie ihn und fügen Sie ihn erneut hinzu."
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen; er kann deshalb nicht nach Zeitplan ausgeführt werden. Löschen Sie den Zeitplan und fügen Sie ihn erneut hinzu."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no puede ejecutarse según lo programado hasta que se corrija la hora; Ejecutar ahora sigue funcionando. Elimínela y vuelva a añadirla."
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no puede ejecutarse según lo programado. Elimine la programación y vuelva a añadirla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », qui ne peut donc pas s’exécuter à l’heure prévue tant que l’heure n’est pas corrigée ; Exécuter maintenant fonctionne toujours. Supprimez-la et ajoutez-la de nouveau."
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », qui ne peut donc pas s’exécuter à l’heure prévue. Supprimez la planification et ajoutez-la de nouveau."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non può essere eseguita come previsto finché l’orario non viene corretto; Esegui ora funziona ancora. Eliminarla e aggiungerla di nuovo."
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non può essere eseguita come previsto. Eliminare la pianificazione e aggiungerla di nuovo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このスケジュールの時刻「%@」を読み取れないため、時刻を直すまでスケジュールどおりには実行できません。「今すぐ実行」は引き続き使えます。削除して、もう一度追加してください。"
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、スケジュールどおりには実行できません。スケジュールを削除して、もう一度追加してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O app não consegue ler o horário deste agendamento, “%@”, portanto ele não pode ser executado no horário programado até que o horário seja corrigido; Executar agora continua funcionando. Exclua-o e adicione-o novamente."
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, portanto ele não pode ser executado no horário programado. Exclua o agendamento e adicione-o novamente."
+          }
+        }
+      }
+    },
+    "The app cannot read this schedule's time, “%@”, so it cannot run on its schedule; Run now still works. Delete the schedule and add it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen; er kann deshalb nicht nach Zeitplan ausgeführt werden. „Jetzt ausführen“ funktioniert weiterhin. Löschen Sie den Zeitplan und fügen Sie ihn erneut hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no puede ejecutarse según lo programado; Ejecutar ahora sigue funcionando. Elimine la programación y vuelva a añadirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », qui ne peut donc pas s’exécuter à l’heure prévue ; Exécuter maintenant fonctionne toujours. Supprimez la planification et ajoutez-la de nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non può essere eseguita come previsto; Esegui ora funziona ancora. Eliminare la pianificazione e aggiungerla di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、スケジュールどおりには実行できません。「今すぐ実行」は引き続き使えます。スケジュールを削除して、もう一度追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, portanto ele não pode ser executado no horário programado; Executar agora continua funcionando. Exclua o agendamento e adicione-o novamente."
+          }
+        }
+      }
+    },
+    "The app cannot read this schedule's time, “%@”, so it will not run it on schedule, but an older schedule file on this Mac may still run it. Config Doctor shows how to remove that file; note its times first, then delete this schedule and add one for each time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen und führt ihn deshalb nicht nach Zeitplan aus, aber eine ältere Zeitplandatei auf diesem Mac führt ihn möglicherweise noch aus. Config Doctor zeigt, wie Sie diese Datei entfernen; notieren Sie zuerst ihre Uhrzeiten, löschen Sie dann diesen Zeitplan und fügen Sie für jede Uhrzeit einen neuen hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no la ejecuta según lo programado, pero un archivo de programación más antiguo en este Mac puede seguir ejecutándola. Config Doctor indica cómo eliminar ese archivo; anote antes sus horas y, después, elimine esta programación y añada una para cada hora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », et ne l’exécute donc pas à l’heure prévue, mais un ancien fichier de planification sur ce Mac peut encore l’exécuter. Config Doctor indique comment supprimer ce fichier ; notez d’abord ses heures, puis supprimez cette planification et ajoutez-en une pour chaque heure."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non la esegue come previsto, ma un file di pianificazione precedente su questo Mac potrebbe ancora eseguirla. Config Doctor mostra come rimuovere quel file; annotare prima i suoi orari, poi eliminare questa pianificazione e aggiungerne una per ogni orario."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、アプリはスケジュールどおりには実行しませんが、この Mac にある以前のスケジュールファイルがまだ実行する可能性があります。Config Doctor でそのファイルの削除方法を確認してください。先にファイル内の時刻を控えてから、このスケジュールを削除し、時刻ごとに 1 つずつ追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, por isso não o executa no horário programado, mas um arquivo de agendamento antigo neste Mac ainda pode executá-lo. O Config Doctor mostra como remover esse arquivo; antes, anote os horários dele, depois exclua este agendamento e adicione um para cada horário."
+          }
+        }
+      }
+    },
+    "The app cannot read this schedule's time, “%@”, so it will not run it on schedule, but an older schedule file on this Mac may still run it. Run now still works. Config Doctor shows how to remove that file; note its times first, then delete this schedule and add one for each time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann die Uhrzeit dieses Zeitplans, „%@“, nicht lesen und führt ihn deshalb nicht nach Zeitplan aus, aber eine ältere Zeitplandatei auf diesem Mac führt ihn möglicherweise noch aus. „Jetzt ausführen“ funktioniert weiterhin. Config Doctor zeigt, wie Sie diese Datei entfernen; notieren Sie zuerst ihre Uhrzeiten, löschen Sie dann diesen Zeitplan und fügen Sie für jede Uhrzeit einen neuen hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede leer la hora de esta programación, “%@”, por lo que no la ejecuta según lo programado, pero un archivo de programación más antiguo en este Mac puede seguir ejecutándola. Ejecutar ahora sigue funcionando. Config Doctor indica cómo eliminar ese archivo; anote antes sus horas y, después, elimine esta programación y añada una para cada hora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas lire l’heure de cette planification, « %@ », et ne l’exécute donc pas à l’heure prévue, mais un ancien fichier de planification sur ce Mac peut encore l’exécuter. Exécuter maintenant fonctionne toujours. Config Doctor indique comment supprimer ce fichier ; notez d’abord ses heures, puis supprimez cette planification et ajoutez-en une pour chaque heure."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non riesce a leggere l’orario di questa pianificazione, “%@”, quindi non la esegue come previsto, ma un file di pianificazione precedente su questo Mac potrebbe ancora eseguirla. Esegui ora funziona ancora. Config Doctor mostra come rimuovere quel file; annotare prima i suoi orari, poi eliminare questa pianificazione e aggiungerne una per ogni orario."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスケジュールの時刻「%@」を読み取れないため、アプリはスケジュールどおりには実行しませんが、この Mac にある以前のスケジュールファイルがまだ実行する可能性があります。「今すぐ実行」は引き続き使えます。Config Doctor でそのファイルの削除方法を確認してください。先にファイル内の時刻を控えてから、このスケジュールを削除し、時刻ごとに 1 つずつ追加してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue ler o horário deste agendamento, “%@”, por isso não o executa no horário programado, mas um arquivo de agendamento antigo neste Mac ainda pode executá-lo. Executar agora continua funcionando. O Config Doctor mostra como remover esse arquivo; antes, anote os horários dele, depois exclua este agendamento e adicione um para cada horário."
           }
         }
       }
@@ -174497,7 +174966,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Mac konnte die Fixierung nicht schreiben, die festhält, was config.yaml enthielt, als er diesen Arbeitsbereich zum ersten Mal ansah. Deshalb bleiben die Einstellungen, die eine geteilte Datei umleiten könnte (wohin Dateien gehen, welcher Webhook verwendet wird, was gesichert oder erfasst wird), auf diesem Mac auf ihrem sicheren Wert, bis eine Fixierung gespeichert werden kann. Behebe das Problem mit dem Ordner, in dem dieser Mac seine Einstellungen speichert (schreibgeschützt oder voll), und bestätige dann: Die angezeigten Werte sind das, was config.yaml jetzt enthält."
+            "value" : "Dieser Mac konnte die Fixierung nicht schreiben, die festhält, was config.yaml enthielt, als er diesen Arbeitsbereich zum ersten Mal ansah. Deshalb bleiben die Einstellungen, die eine geteilte Datei umleiten könnte (wohin Dateien gehen, welcher Webhook verwendet wird, was gesichert oder erfasst wird), auf diesem Mac auf ihrem sicheren Wert, bis eine Fixierung gespeichert werden kann. Beheben Sie das Problem mit dem Ordner, in dem dieser Mac seine Einstellungen speichert (schreibgeschützt oder voll), und bestätigen Sie dann: Die angezeigten Werte sind das, was config.yaml jetzt enthält."
           }
         },
         "es" : {
@@ -176836,6 +177305,46 @@
         }
       }
     },
+    "This workspace reports on Jamf Protect only, and the period report is built from Jamf Pro figures." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Arbeitsbereich berichtet nur über Jamf Protect, und der Zeitraumbericht wird aus Jamf Pro-Werten erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espacio de trabajo informa solo sobre Jamf Protect, y el informe de periodo se elabora con cifras de Jamf Pro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet espace de travail ne porte que sur Jamf Protect, et le rapport de période est établi à partir des chiffres de Jamf Pro."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo spazio di lavoro riguarda solo Jamf Protect e il report periodico si basa sui dati di Jamf Pro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースのレポート対象は Jamf Protect のみで、期間レポートは Jamf Pro の数値から作成されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espaço de trabalho reporta somente o Jamf Protect, e o relatório de período é criado a partir de dados do Jamf Pro."
+          }
+        }
+      }
+    },
     "This workspace's data folder is reachable by other Macs or a sync provider, and %@ keeps account names in snapshots saved there." : {
       "localizations" : {
         "de" : {
@@ -177640,6 +178149,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para removê-los, desative Mostrar cartões de pontuação em Seções."
+          }
+        }
+      }
+    },
+    "To retire these old schedule files, first turn the app's background item on under Login Items › Allow in the Background." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um diese alten Zeitplandateien stillzulegen, aktivieren Sie zuerst das Hintergrundobjekt der App unter Anmeldeobjekte › Im Hintergrund erlauben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para retirar estos archivos de programación antiguos, active primero el elemento en segundo plano de la app en Ítems de inicio › Permitir en segundo plano."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour retirer ces anciens fichiers de planification, activez d’abord l’élément en arrière-plan de l’app dans Ouverture › Autoriser en arrière-plan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per ritirare questi vecchi file di pianificazione, attivare prima l’elemento in background dell’app in Elementi login › Consenti in background."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらの古いスケジュールファイルを廃止するには、まずログイン項目 › バックグラウンドで許可 でアプリのバックグラウンド項目をオンにしてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para aposentar esses arquivos de agendamento antigos, ative primeiro o item em segundo plano do app em Itens de Início › Permitir em segundo plano."
           }
         }
       }
@@ -181009,42 +181558,42 @@
         }
       }
     },
-    "Unlock the login keychain (open Keychain Access, or run `security unlock-keychain`), then try again, or disable “Collect fresh data”." : {
+    "Unlock the login keychain (open Keychain Access, or run `security unlock-keychain`), then try again, or disable “Collect fresh data first”." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entsperren Sie die Anmeldekeychain (öffnen Sie Schlüsselbundverwaltung oder führen Sie `security unlock-keychain` aus) und versuchen Sie es dann erneut, oder deaktivieren Sie „Frische Daten erfassen“."
+            "value" : "Entsperren Sie die Anmeldekeychain (öffnen Sie Schlüsselbundverwaltung oder führen Sie `security unlock-keychain` aus) und versuchen Sie es dann erneut, oder deaktivieren Sie „Zuerst aktuelle Daten erfassen“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desbloquee el llavero de inicio de sesión (abra Acceso a Llaveros o ejecute `security unlock-keychain`) y vuelva a intentarlo, o desactive «Recopilar datos nuevos»."
+            "value" : "Desbloquee el llavero de inicio de sesión (abra Acceso a Llaveros o ejecute `security unlock-keychain`) y vuelva a intentarlo, o desactive «Recopilar datos nuevos primero»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déverrouillez le trousseau de session (ouvrez Trousseaux d’accès, ou exécutez `security unlock-keychain`), puis réessayez, ou désactivez « Collecter de nouvelles données »."
+            "value" : "Déverrouillez le trousseau de session (ouvrez Trousseaux d’accès, ou exécutez `security unlock-keychain`), puis réessayez, ou désactivez « Collecter d’abord de nouvelles données »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sblocca il portachiavi di login (apri Accesso Portachiavi o esegui `security unlock-keychain`), quindi riprova, oppure disattiva “Raccogli dati aggiornati”."
+            "value" : "Sblocca il portachiavi di login (apri Accesso Portachiavi o esegui `security unlock-keychain`), quindi riprova, oppure disattiva “Raccogli prima dati aggiornati”."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ログインキーチェーンのロックを解除し（キーチェーンアクセスを開くか、`security unlock-keychain`を実行）、もう一度やり直すか、「最新データの収集」をオフにしてください。"
+            "value" : "ログインキーチェーンのロックを解除し（キーチェーンアクセスを開くか、`security unlock-keychain`を実行）、もう一度やり直すか、「先に最新データを収集」をオフにしてください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desbloqueie o keychain de login (abra o Acesso às Chaves ou execute `security unlock-keychain`) e tente novamente, ou desative “Coletar dados novos”."
+            "value" : "Desbloqueie o keychain de login (abra o Acesso às Chaves ou execute `security unlock-keychain`) e tente novamente, ou desative “Coletar dados novos primeiro”."
           }
         }
       }
@@ -186346,82 +186895,82 @@
         }
       }
     },
-    "Warning: auth may be expired for profile '%@'. Re-authenticate or disable collect fresh data." : {
+    "Warning: auth may be expired for profile '%@'. Re-authenticate or disable “Collect fresh data first”." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Warnung: Die Authentifizierung für Profil „%@“ ist möglicherweise abgelaufen. Authentifizieren Sie sich erneut oder deaktivieren Sie „Frische Daten erfassen“."
+            "value" : "Warnung: Die Authentifizierung für Profil „%@“ ist möglicherweise abgelaufen. Authentifizieren Sie sich erneut oder deaktivieren Sie „Zuerst aktuelle Daten erfassen“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Advertencia: la autenticación puede haber caducado para el perfil '%@'. Vuelva a autenticarse o desactive recopilar datos nuevos."
+            "value" : "Advertencia: la autenticación puede haber caducado para el perfil '%@'. Vuelva a autenticarse o desactive «Recopilar datos nuevos primero»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avertissement : l’authentification a peut-être expiré pour le profil « %@ ». Réauthentifiez-vous ou désactivez la collecte de données récentes."
+            "value" : "Avertissement : l’authentification a peut-être expiré pour le profil « %@ ». Réauthentifiez-vous ou désactivez « Collecter d’abord de nouvelles données »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avviso: l’autenticazione potrebbe essere scaduta per il profilo ‘%@’. Esegui di nuovo l’autenticazione oppure disattiva la raccolta di dati aggiornati."
+            "value" : "Avviso: l’autenticazione potrebbe essere scaduta per il profilo ‘%@’. Esegui di nuovo l’autenticazione oppure disattiva “Raccogli prima dati aggiornati”."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "警告: プロファイル'%@'の認証が期限切れの可能性があります。再認証するか、最新データの収集をオフにしてください。"
+            "value" : "警告: プロファイル'%@'の認証が期限切れの可能性があります。再認証するか、「先に最新データを収集」をオフにしてください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aviso: a autenticação pode ter expirado para o perfil '%@'. Autentique-se novamente ou desative a coleta de dados atualizados."
+            "value" : "Aviso: a autenticação pode ter expirado para o perfil '%@'. Autentique-se novamente ou desative “Coletar dados novos primeiro”."
           }
         }
       }
     },
-    "Warning: the login keychain is locked. Unlock it or disable collect fresh data." : {
+    "Warning: the login keychain is locked. Unlock it or disable “Collect fresh data first”." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Warnung: Die Anmeldekeychain ist gesperrt. Entsperren Sie sie oder deaktivieren Sie „Frische Daten erfassen“."
+            "value" : "Warnung: Die Anmeldekeychain ist gesperrt. Entsperren Sie sie oder deaktivieren Sie „Zuerst aktuelle Daten erfassen“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Advertencia: el llavero de inicio de sesión está bloqueado. Desbloquéelo o desactive recopilar datos nuevos."
+            "value" : "Advertencia: el llavero de inicio de sesión está bloqueado. Desbloquéelo o desactive «Recopilar datos nuevos primero»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avertissement : le trousseau de session est verrouillé. Déverrouillez-le ou désactivez la collecte de données récentes."
+            "value" : "Avertissement : le trousseau de session est verrouillé. Déverrouillez-le ou désactivez « Collecter d’abord de nouvelles données »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avviso: il portachiavi di login è bloccato. Sbloccarlo oppure disattivare la raccolta di dati aggiornati."
+            "value" : "Avviso: il portachiavi di login è bloccato. Sbloccarlo oppure disattivare “Raccogli prima dati aggiornati”."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "警告: ログインキーチェーンがロックされています。ロックを解除するか、最新データの収集をオフにしてください。"
+            "value" : "警告: ログインキーチェーンがロックされています。ロックを解除するか、「先に最新データを収集」をオフにしてください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aviso: o keychain de login está bloqueado. Desbloqueie-o ou desative a coleta de dados atualizados."
+            "value" : "Aviso: o keychain de login está bloqueado. Desbloqueie-o ou desative “Coletar dados novos primeiro”."
           }
         }
       }
@@ -190451,42 +191000,42 @@
         }
       }
     },
-    "Your workspace is saved, but the profile did not validate, so the first run will probably fail. Skip it, fix the connection from Data Sources, then run reports from the Reports tab." : {
+    "Your workspace is saved, but the profile did not validate, so the first run will probably fail. Skip it, fix the connection from Data Sources, then run reports from Report History › Generated." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ihr Arbeitsbereich ist gespeichert, aber das Profil wurde nicht validiert, daher schlägt der erste Lauf wahrscheinlich fehl. Überspringen Sie ihn, korrigieren Sie die Verbindung unter „Datenquellen“ und führen Sie dann Berichte im Tab „Berichte“ aus."
+            "value" : "Ihr Arbeitsbereich ist gespeichert, aber das Profil wurde nicht validiert, daher schlägt der erste Lauf wahrscheinlich fehl. Überspringen Sie ihn, korrigieren Sie die Verbindung unter „Datenquellen“ und führen Sie dann Berichte unter Berichtsverlauf › Erstellt aus."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Su espacio de trabajo se ha guardado, pero el perfil no se ha validado, por lo que es probable que la primera ejecución falle. Omita este paso, corrija la conexión desde Fuentes de datos y después ejecute los informes desde la pestaña Informes."
+            "value" : "Su espacio de trabajo se ha guardado, pero el perfil no se ha validado, por lo que es probable que la primera ejecución falle. Omita este paso, corrija la conexión desde Fuentes de datos y después ejecute los informes desde Historial de informes › Generado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre espace de travail est enregistré, mais le profil n’a pas été validé ; la première exécution échouera probablement. Ignorez-la, corrigez la connexion depuis Sources de données, puis lancez les rapports depuis l’onglet Rapports."
+            "value" : "Votre espace de travail est enregistré, mais le profil n’a pas été validé ; la première exécution échouera probablement. Ignorez-la, corrigez la connexion depuis Sources de données, puis lancez les rapports depuis Historique › Généré."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo spazio di lavoro è stato salvato, ma il profilo non ha superato la convalida, quindi la prima esecuzione probabilmente non riuscirà. Salta, correggi la connessione da Origini dati, quindi esegui i report dalla scheda Report."
+            "value" : "Lo spazio di lavoro è stato salvato, ma il profilo non ha superato la convalida, quindi la prima esecuzione probabilmente non riuscirà. Salta, correggi la connessione da Origini dati, quindi esegui i report da Cronologia report › Generato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ワークスペースは保存されましたが、プロファイルが検証されなかったため、最初の実行はおそらく失敗します。スキップして、データソースで接続を修正してから、レポートタブでレポートを実行してください。"
+            "value" : "ワークスペースは保存されましたが、プロファイルが検証されなかったため、最初の実行はおそらく失敗します。スキップして、データソースで接続を修正してから、「レポート履歴 › 生成済み」でレポートを実行してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seu espaço de trabalho foi salvo, mas o perfil não foi validado, então a primeira execução provavelmente falhará. Pule, corrija a conexão em Fontes de dados e depois execute os relatórios na aba Relatórios."
+            "value" : "Seu espaço de trabalho foi salvo, mas o perfil não foi validado, então a primeira execução provavelmente falhará. Pule, corrija a conexão em Fontes de dados e depois execute os relatórios em Histórico › Gerado."
           }
         }
       }
@@ -198071,7 +198620,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-cliがインストールされていません。Homebrewまたはjamf-cliのGitHubリリースページからインストールしてから、上の“再確認”をクリックしてください。"
+            "value" : "jamf-cliがインストールされていません。Homebrewまたはjamf-cliのGitHubリリースページからインストールしてから、上の「再チェック」をクリックしてください。"
           }
         },
         "pt-BR" : {
@@ -207308,6 +207857,86 @@
         }
       }
     },
+    "the app cannot read its schedule list, so this file may be the only thing that runs it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die App kann ihre Zeitplanliste nicht lesen, sodass möglicherweise nur noch diese Datei ihn ausführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app no puede leer su lista de programaciones, por lo que este archivo puede ser lo único que la ejecuta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app ne peut pas lire sa liste de planifications, donc ce fichier est peut-être le seul à l’exécuter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app non riesce a leggere il suo elenco di pianificazioni, quindi questo file potrebbe essere l’unico a eseguirla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリがスケジュール一覧を読み取れないため、このスケジュールを実行しているのはこのファイルだけである可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o app não consegue ler a lista de agendamentos dele, então este arquivo pode ser a única coisa que o executa"
+          }
+        }
+      }
+    },
+    "the app cannot read this schedule's time, so this file may be the only thing that runs it on schedule" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die App kann die Uhrzeit seines Zeitplans nicht lesen, sodass möglicherweise nur noch diese Datei ihn nach Zeitplan ausführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app no puede leer la hora de su programación, por lo que este archivo puede ser lo único que la ejecuta según lo programado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app ne peut pas lire l’heure de sa planification, donc ce fichier est peut-être le seul à l’exécuter à l’heure prévue"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app non riesce a leggere l’orario della sua pianificazione, quindi questo file potrebbe essere l’unico a eseguirla come previsto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリがこのスケジュールの時刻を読み取れないため、スケジュールどおりに実行しているのはこのファイルだけである可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o app não consegue ler o horário do agendamento dele, então este arquivo pode ser a única coisa que o executa no horário programado"
+          }
+        }
+      }
+    },
     "the app counts check_in" : {
       "localizations" : {
         "de" : {
@@ -207344,6 +207973,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "o app conta check_in"
+          }
+        }
+      }
+    },
+    "the app has no schedule for this file, so it may be the only thing that runs it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die App hat keinen Zeitplan für diese Datei, sodass möglicherweise nur noch diese Datei ihn ausführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app no tiene ninguna programación para este archivo, por lo que puede ser lo único que la ejecuta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app n’a aucune planification pour ce fichier, il est donc peut-être le seul à l’exécuter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’app non ha alcuna pianificazione per questo file, quindi potrebbe essere l’unico a eseguirla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリにはこのファイルのスケジュールがないため、実行しているのはこのファイルだけである可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o app não tem um agendamento para este arquivo, então ele pode ser a única coisa que o executa"
           }
         }
       }
@@ -207464,6 +208133,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "o app os ignora"
+          }
+        }
+      }
+    },
+    "the app's background item is off, so this file may be the only thing that runs it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "das Hintergrundobjekt der App ist aus, sodass möglicherweise nur noch diese Datei ihn ausführt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el elemento en segundo plano de la app está desactivado, por lo que este archivo puede ser lo único que la ejecuta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’élément en arrière-plan de l’app est désactivé, donc ce fichier est peut-être le seul à l’exécuter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’elemento in background dell’app è disattivato, quindi questo file potrebbe essere l’unico a eseguirla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリのバックグラウンド項目がオフのため、このスケジュールを実行しているのはこのファイルだけである可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o item em segundo plano do app está desativado, então este arquivo pode ser a única coisa que o executa"
           }
         }
       }
@@ -208590,6 +209299,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "este login não consegue ler %@; verifique os privilégios da função de API para isso"
+          }
+        }
+      }
+    },
+    "this schedule is off in the app, but launchd may still load this file and run it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dieser Zeitplan ist in der App ausgeschaltet, aber launchd kann diese Datei weiterhin laden und ihn ausführen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "esta programación está desactivada en la app, pero launchd aún puede cargar este archivo y ejecutarla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cette planification est désactivée dans l’app, mais launchd peut encore charger ce fichier et l’exécuter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "questa pianificazione è disattivata nell’app, ma launchd può ancora caricare questo file ed eseguirla"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスケジュールはアプリではオフですが、launchd がこのファイルを読み込んで実行する可能性があります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "este agendamento está desativado no app, mas o launchd ainda pode carregar este arquivo e executá-lo"
           }
         }
       }

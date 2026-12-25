@@ -22,6 +22,29 @@ enum ScheduleConsolidation {
         var id: String { label }
     }
 
+    /// Labels whose `<label>.plist` runs at the times the app's record does. Retiring any other
+    /// would change when that schedule runs, so it is left to Config Doctor.
+    static func reproducedLabels(_ records: [ScheduleRecord], agentsDir: URL) -> Set<String> {
+        Set(records.filter { record in
+            guard LaunchAgentWriter.isValidLabel(record.label),
+                  let bytes = try? BoundedFile.read(
+                      agentsDir.appendingPathComponent("\(record.label).plist"),
+                      limit: BoundedFile.documentLimit, followSymlinks: false, inside: agentsDir)
+            else { return false }
+            return reproduces(bytes, records: records)
+        }.map(\.label))
+    }
+
+    /// Whether the app runs this plist's schedule at the plist's times. A schedule that is off
+    /// is not run at all, so its file is all that runs it.
+    static func reproduces(_ plist: Data, records: [ScheduleRecord]) -> Bool {
+        let dict = try? PropertyListSerialization.propertyList(from: plist, format: nil)
+        let label = (dict as? [String: Any])?["Label"] as? String
+        return records.contains {
+            $0.label == label && $0.enabled && LegacyResidueCleanup.runsAt($0.schedule, plist)
+        }
+    }
+
     /// Imported hand-built plists that are still loaded by launchd. Until the
     /// operator retires them, each fires twice: once from launchd, once from
     /// the tick. Managed plists never appear here — the first launch removed them.
@@ -38,15 +61,50 @@ enum ScheduleConsolidation {
         }
     }
 
+    struct RetireBlocked: LocalizedError {
+        let errorDescription: String?
+    }
+
+    /// Why Retire is not offered, nil when it is: with the background item not enabled, the old
+    /// files may be all that runs these schedules.
+    static func retireBlockedReason(_ status: TickerStatus) -> String? {
+        status.isRunning ? nil
+            : L("To retire these old schedule files, first turn the app's background item on under Login Items › Allow in the Background.")
+    }
+
+    /// Asked again as they are removed: a file or its record may have changed since the listing.
+    /// A schedule list that cannot be read removes nothing and says why.
+    static func removeReproduced(
+        _ labels: [String], store: ScheduleStore = ScheduleStore(),
+        in agents: URL = LaunchAgentService.agentsDir,
+        archiveDir: URL = LaunchAgentService.archivedAgentsDir(),
+        itemStatus: () -> TickerStatus = {
+            LoginItemsCall.run { SMAppServiceRegistrar().status } ?? .unavailable
+        },
+        bootout: LaunchAgentService.LaunchctlCall = { LaunchAgentService.launchctl("bootout", $0) },
+        loadedState: LaunchAgentService.LaunchctlCall = {
+            LaunchAgentService.launchctl("print", $0)
+        }
+    ) throws -> LaunchAgentService.ConsolidationRemovalResult {
+        // Asked here too: the item can be turned off after the card listed the files.
+        if let reason = retireBlockedReason(itemStatus()) {
+            throw RetireBlocked(errorDescription: reason)
+        }
+        let records = try store.read()
+        return LaunchAgentService.archiveAndRemove(
+            labels: labels, in: agents, archiveDir: archiveDir, bootout: bootout,
+            loadedState: loadedState, accept: { reproduces($0, records: records) })
+    }
+
     /// The card's Retire: `remove` under a tick-lock hold of its own, so no job is booted out
     /// while a collect, a report or a scheduled run holds the lock (refused instead).
     static func retire(
         _ labels: [String],
-        remove: @escaping @Sendable ([String]) -> LaunchAgentService.ConsolidationRemovalResult
-            = { LaunchAgentService.archiveAndRemove(labels: $0) }
+        remove: @escaping @Sendable ([String]) throws -> LaunchAgentService.ConsolidationRemovalResult
+            = { try removeReproduced($0) }
     ) async throws -> LaunchAgentService.ConsolidationRemovalResult {
         try await CLIBridge.holdingTickLock(purpose: .retire) {
-            await Task.detached { remove(labels) }.value
+            try await Task.detached { try remove(labels) }.value
         }
     }
 }

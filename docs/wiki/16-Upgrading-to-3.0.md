@@ -62,8 +62,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 - **The old name.** After the package upgrade, `/Applications/JamfReports.app` is a link to
   the new file, so scheduled runs can go on with nobody
   at the Mac. The first time an administrator
-  opens the app, or runs a `jamf-reports` command other than `verify`, help and `--version`
-  from the new path, the app can register the background item again and then removes the link.
+  who has had scheduled runs set up opens the app, or runs a `jamf-reports` command other than
+  `verify`, help and `--version` from the new path,
+  the app can register the background item again and then removes the link.
   This waits for a later launch while a run is under way, while the background item is switched
   off in Login Items, or when the registration fails. On a Mac with several accounts,
   open the app once in each account after the upgrade, or that account's scheduled runs stop
@@ -82,8 +83,10 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   `config.yaml` backup copies, which releases before 2.10 could leave there. `config.yaml`
   itself is not touched.
 - **Old schedule files.** Archived schedule files left by earlier releases move out of the
-  workspaces folder, unless that folder is on shared storage. A schedule from before 2.8 that
-  the background item now runs no longer also runs from its old file.
+  workspaces folder, unless that folder is on shared storage. After the background item
+  has run a schedule from before 2.8 to the end, it removes the old file, so that the schedule
+  does not run twice. A file that runs at other times than the app's schedule is kept, as are a
+  few others; Config Doctor names each and says why.
 - **Stale device history.** Upgrading does not move the stale counts of past days. After the
   first collect, the app writes the stale rule into older daily summaries, so a later change
   of the rule can recount them. See [What to expect](#what-to-expect).
@@ -140,6 +143,7 @@ exited 64 before), so a version extension attribute can now use it. `sudo jamf-r
 | `generate`: some tabs failed | 1 | 7 |
 | `generate`: nothing has been collected yet | 0 | 1 |
 | `generate` with `html.with_workbook`: the HTML beside the workbook left out a source that counts (see **"Could not be read"**) | 0 | 7 |
+| `generate --csv-folder`: the CSV folder could not be written (the workbook is there) | 0 | 7 |
 | `backup`: the Jamf Protect part fell short, or Jamf Pro was held back with no choice made | 0 | 7 |
 | Unknown `--tiers` word | ignored | 64 |
 | A mistyped `--` option first, or `--scheduled-run` without `--profile` | opened the app window | 64 |
@@ -225,11 +229,12 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Every tab fails | No workbook, companion HTML or Latest copy is written. The run names the tabs and exits 1. The Cover counts as a tab: a workbook that still has its Cover is saved, and the run is Partial. |
 | Hardware Models | **Count** holds a dash, which is text, where a model's count could not be read. It held 0 or a sum that was too small. A computer model with a dash stands first in its list, which still holds 20 models. |
 | HTML report, **Mac count history** | A run that could not read a macOS version count adds no point, and a saved point with such a count is left out. The date is missing from the chart only when no other point for that day can be read. The run log says which day, or how many saved points are left out. |
-| Jamf Protect only workspace | The workbook is now the Cover and Protect tabs. The HTML report and PDF hold the Protect sections only, whatever template you choose. Old Jamf Pro files in the data folder are no longer reported, so there is no inventory CSV, Period report or AI summary. |
+| Jamf Protect only workspace | The workbook is now the Cover and Protect tabs. With the Custom template it holds the Protect tabs you tick; when none of them has anything to list, no workbook is written and the run says so. With no Protect data collected yet, the run asks you to collect, even where old Jamf Pro files are on disk. The HTML report and PDF hold the Protect sections only, whatever template you choose. Old Jamf Pro files in the data folder are no longer reported, so there is no inventory CSV, Period report or AI summary. |
 | Protect only, **Needs attention** in the HTML report | Counts open Protect alerts. Says which files were not collected or could not be read, which checks could not run, and how many Macs a check could not judge. |
 | Protect Computers | Three new columns at the end: Signatures Behind, Agent Behind, Disconnected Over 24 h. |
 | Protect Plans | New rows below the plans. |
 | Protect Overview | A new **Protect agents** block below the existing rows. |
+| A Jamf Protect computers file that cannot be read | A Jamf Pro or Jamf School workbook run that uses Protect is now Partial and names it. |
 | Management Health | Up to six new finding rows, where their data has been collected. |
 | Device counts | "Active (non-stale)" is now "Active (in contact)". A new "Not counted" row holds Macs that are neither active nor stale, such as a Mac with no usable date. |
 | Compliance Posture | A security row reads "Not counted" when most Macs did not report the control. |
@@ -365,7 +370,7 @@ nothing by your own choice is recorded as skipped. A scheduled backup that keeps
 Jamf Pro still waits for your choice is Partial and posts the failure card. With Jamf Pro
 backups turned off on that Mac and only the Protect part waiting, no card is posted: **Needs
 attention** lists it. The app keeps the
-newest 10 scheduled backups that hold files and are not dated in the future; an empty or
+newest 10 scheduled Jamf Pro backups that hold files and are not dated in the future; an empty or
 unfinished folder takes none of those places. On shared storage it deletes only the ones this
 Mac made. Backups
 can contain secrets, so protect the folder. With jamf-cli 1.40.0 or later, a Jamf Pro backup also
@@ -373,10 +378,10 @@ holds the action log, with names. A workspace with only Jamf Protect has no back
 
 **Backup labels and rows.** **New Backup** now refuses a label that begins with `scheduled-`
 (in lower case): the clean-up of old scheduled backups goes by that start. A backup already
-saved with such a label, in 2.12 for example, still counts as a scheduled one, so the clean-up
-can delete it once it is past the newest 10; move it out of `backups/` if you want to keep it. A
+saved with such a label, in 2.12 for example, still counts as a scheduled one, so the clean-up rule applies to it and can delete it; move it out of `backups/` if you want to keep it. A
 backup that is dated more than a day ahead, was not finished or has a record file that does not
-read says so under its name, is listed after the others and is never the latest one.
+read says so under its name, is listed after the others (a sort by Backup, Files or Size can place it higher) and is
+never the latest one.
 
 **Backups that stop.** **Needs attention** lists a scheduled Jamf Pro backup when the newest one
 kept is older than two of the schedule's intervals (14 days for weekly, 2 for daily), or when
@@ -386,12 +391,18 @@ stop, not one a day. A card that this Mac cannot record as sent, or that the web
 does not answer in time, can come again on later days. To clear it, get a backup kept: check the Backups screen and the last backup
 run in Run History. It covers the Jamf Pro workspaces that a backup schedule on this Mac backs
 up. A workspace added after that schedule last started, with no backup yet, waits for its next
-run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed.
+run. A workspace where you chose not to back up Jamf Pro on shared storage is not listed. An old
+schedule file that 3.0 did not import, for example one limited to a list of workspaces or picked by
+a group filter, is not watched either. Config Doctor lists it as **Old LaunchAgent plist**: build
+the schedule again in the app if you still need it, then remove the file with the command that
+row gives. While the app's background item is off the row gives none: turn the item on under
+Login Items first.
 
 **A schedule time the app cannot read.** Such a schedule never runs on its schedule. When backup schedules cover a
 workspace and none of them has a time the app can read, **Needs attention** says so, and with a
 `notify` webhook one "Backup schedule not running" card is posted. Delete the schedule and add
-it again.
+it again. An old schedule file from before 2.8 that is still on the Mac may go on running it;
+Config Doctor lists that file.
 
 **One more try.** A scheduled backup that fails because jamf-cli timed out, the login keychain was
 locked or the server could not be reached is tried once more the same day, at least an hour later,
@@ -553,7 +564,9 @@ for another reason, check the workspace folder, the folders set in `config.yaml`
 permissions. A report that cannot be written names the file, its folder and the system's reason
 in Run History. A failure card with `notify.detail: full` names the file, hides the folder's
 name and leaves macOS's reason out. For a CSV folder, a run
-manifest or the Latest folder it is a warning, and the report itself is there. A server that
+manifest or the Latest folder it is a warning, and the report itself is there;
+`generate --csv-folder` then also exits 7, and the **Generate** sheet lists the CSV folder as
+failed. A server that
 cannot be reached is named as such in the run's log and on a backup's Run History row, not as a
 rejected sign-in. A certificate the Mac cannot verify counts as this too, so check certificates
 and any proxy before you change a secret. So does a sign-in request that gets no answer. The

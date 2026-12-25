@@ -68,11 +68,18 @@ struct ProductConnectSheetView: View {
                 .accessibilityHidden(true)
         }
         .onAppear {
-            if flow.protectProfileName.isEmpty {
-                flow.protectProfileName = OnboardingFlow.suggestedProtectLogin(for: profileSlug)
-            }
             // Set the main profile so config writes target the right workspace.
             flow.profileName = profileSlug
+        }
+        // The suggestion reads config.yaml, which can be on shared storage.
+        .task(id: profileSlug) {
+            guard flow.protectProfileName.isEmpty else { return }
+            let workspace = profileSlug
+            let suggested = await Task.detached(priority: .userInitiated) {
+                OnboardingFlow.suggestedProtectLogin(for: workspace)
+            }.value
+            guard !Task.isCancelled, flow.protectProfileName.isEmpty else { return }
+            flow.protectProfileName = suggested
         }
     }
 

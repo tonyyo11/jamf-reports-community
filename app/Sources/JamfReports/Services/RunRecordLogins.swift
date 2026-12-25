@@ -28,6 +28,8 @@ struct RunRecordLogins: Sendable {
     }
 
     private let rules: [Rule]
+    /// What `hiding` matches; nothing for a set that withholds every line.
+    var expressions: [NSRegularExpression] { withholds ? [] : rules.map(\.expression) }
     /// Whether no line keeps its text: a login to hide went unread.
     private(set) var withholds = false
 

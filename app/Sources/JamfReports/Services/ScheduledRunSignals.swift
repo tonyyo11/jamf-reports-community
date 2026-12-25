@@ -502,6 +502,12 @@ enum ScheduledRunSignals {
             var mark = before
             mark.lookedOn = today
             if case .healthy(let newest) = look { mark.noteHealthy(newest) }
+            switch look {
+            case .readable: mark.noteTimeReadable()
+            // A missing backup is judged by the schedule's time, so that time reads.
+            case .stale(let item, _) where item.code == .backupStale: mark.noteTimeReadable()
+            default: break
+            }
             // The day goes on disk before the send: a mark that cannot be kept would let every
             // later wake send again. What was sent goes in after it, so a card that did not go, or
             // a run that ended in between, is tried again tomorrow and never lost.
@@ -1244,10 +1250,12 @@ struct CLIRunSignals: Sendable {
     /// command's exit code. A collect where nothing landed posts the failure card instead.
     @discardableResult
     func finishSuccess(
-        artifact: URL? = nil, sheetFailures: Int = 0, unreadSources: [UnreadSource] = []
+        artifact: URL? = nil, sheetFailures: Int = 0, unreadSources: [UnreadSource] = [],
+        csvFolderMissing: Bool = false
     ) async -> RunOutcome {
         let outcome = honesty.reportOutcome(
-            sheetFailures: sheetFailures, reportIncomplete: !unreadSources.isEmpty)
+            sheetFailures: sheetFailures,
+            reportIncomplete: !unreadSources.isEmpty || csvFolderMissing)
         let verb = kind == .collect ? "collect" : kind == .backup ? "backup" : "report"
         if let artifact {
             recorder?.record("[ok] \(verb) complete: \(artifact.lastPathComponent)")

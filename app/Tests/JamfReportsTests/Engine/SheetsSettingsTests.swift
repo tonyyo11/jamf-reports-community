@@ -124,11 +124,15 @@ final class SheetsSettingsTests: XCTestCase {
     /// from before it dropped Jamf Pro, which no tab may show.
     private func protectOnlyData(in scratch: URL) throws -> URL {
         let dataDir = try fixtureData(["overview"], in: scratch)
+        try addProtectOverview(to: dataDir)
+        return dataDir
+    }
+
+    private func addProtectOverview(to dataDir: URL) throws {
         let folder = dataDir.appendingPathComponent("protect-overview", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(#"[{"resource":"Computers","section":"Endpoints","value":"1"}]"#.utf8)
             .write(to: folder.appendingPathComponent("protect-overview.json"))
-        return dataDir
     }
 
     func testAConfirmedProtectOnlyWorkbookHoldsTheCoverAndTheProtectTabsOnly() async throws {
@@ -231,14 +235,23 @@ final class SheetsSettingsTests: XCTestCase {
 
     func testAProtectOnlyWorkbookHasNoChartsTab() async throws {
         try await withScratch { scratch in
-            let dataDir = try chartData(in: scratch)
-            let config = try ConfigLoader.loadFromString(
-                Self.protectOnly + "charts: {enabled: true, save_png: false}\n")
-            let out = scratch.appendingPathComponent("out-\(UUID().uuidString)/report.xlsx")
+            let dataDir = try chartData(in: scratch, profile: "po")
+            try addProtectOverview(to: dataDir)
+            let charts = "charts: {enabled: true, save_png: false}\n"
             _ = SharedConfigPin.check(profile: "po", appSupport: AppSupport.directory())
-            try await ReportEngine(config: config, dataDir: dataDir, workspace: WorkspaceID("po"))
-                .generate(outputURL: out, locateJamfCLI: { nil })
-            XCTAssertEqual(try Self.tabs(of: out), ["Cover"], "the summaries are Jamf Pro figures")
+            func tabs(_ yaml: String) async throws -> [String] {
+                let out = scratch.appendingPathComponent("out-\(UUID().uuidString)/report.xlsx")
+                try await ReportEngine(
+                    config: try ConfigLoader.loadFromString(yaml), dataDir: dataDir,
+                    workspace: WorkspaceID("po")
+                ).generate(outputURL: out, locateJamfCLI: { nil })
+                return try Self.tabs(of: out)
+            }
+            let jamfPro = try await tabs(charts)
+            XCTAssertTrue(jamfPro.contains("Charts"), "control: this history makes a Charts tab")
+            let protect = try await tabs(Self.protectOnly + charts)
+            XCTAssertEqual(
+                protect, ["Cover", "Protect Overview"], "the summaries are Jamf Pro figures")
         }
     }
 
@@ -307,9 +320,10 @@ final class SheetsSettingsTests: XCTestCase {
     }
 
     /// An empty data folder, with the summary fixtures as profile `charts`'s trend history.
-    private func chartData(in scratch: URL) throws -> URL {
-        try TestFixtures.copyDir("snapshots/computers/summaries",
-                                 to: scratch.appendingPathComponent("charts/snapshots/summaries"))
+    private func chartData(in scratch: URL, profile: String = "charts") throws -> URL {
+        try TestFixtures.copyDir(
+            "snapshots/computers/summaries",
+            to: scratch.appendingPathComponent("\(profile)/snapshots/summaries"))
         let dataDir = try fixtureData([], in: scratch)
         try TestFixtures.saveEmptyList(in: dataDir)
         return dataDir

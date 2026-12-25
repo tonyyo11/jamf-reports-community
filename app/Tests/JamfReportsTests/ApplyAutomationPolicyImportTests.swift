@@ -37,6 +37,18 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
         try await firstLaunchWithOnlyLegacyPlists(beforeTheApply: {})
     }
 
+    /// An upgrade from before 2.8 whose item waits in Login Items: the old schedules do not run
+    /// until it is approved, so the screens have to say the automation is off.
+    func testAFirstLaunchWaitingForApprovalShowsTheAutomationOffBanner() async throws {
+        let store = try await firstLaunchWithOnlyLegacyPlists(
+            registrar: StubTickerRegistrar(status: .requiresApproval), beforeTheApply: {})
+
+        XCTAssertEqual(store.tickerStatus, .requiresApproval)
+        XCTAssertTrue(tickerDisabledBannerShouldShow(
+            policy: AutomationPolicy(), hasHandBuilt: !(try ScheduleStore().read().isEmpty),
+            tickerStatus: store.tickerStatus))
+    }
+
     /// Every `swift test` on a Mac shares one preferences domain (the test tool's), so a second
     /// run in another checkout can set the "import done" flag between this test's setup and its
     /// apply. The flag this test reads is its own, so the other run changes nothing.
@@ -67,9 +79,11 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
         XCTAssertTrue(shared.bool(forKey: key), "the shared domain reads as already imported")
     }
 
+    @discardableResult
     private func firstLaunchWithOnlyLegacyPlists(
+        registrar: StubTickerRegistrar = StubTickerRegistrar(),
         beforeTheApply: () throws -> Void
-    ) async throws {
+    ) async throws -> WorkspaceStore {
         try prepare()
         let label = "\(LaunchAgentWriter.labelPrefix).alpha.daily-report"
         try PropertyListSerialization.data(fromPropertyList: [
@@ -81,7 +95,7 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
             "StartCalendarInterval": ["Hour": 6, "Minute": 0],
         ], format: .xml, options: 0).write(to: agents.appendingPathComponent("\(label).plist"))
         _ = useTemporaryTickLock()
-        let registrar = StubTickerRegistrar()
+        let approvalPending = registrar.status == .requiresApproval
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: registrar, jamfCLIProfileNames: { [] },
             discoverProfiles: { [] }, jamfCLIInstallation: { nil })
@@ -98,9 +112,10 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
         await store.applyAutomationPolicy()
 
         XCTAssertEqual(try ScheduleStore().read().map(\.label), [label])
-        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(registrar.registerCalls, approvalPending ? 0 : 1)
         XCTAssertEqual(registrar.unregisterCalls, 0)
         XCTAssertFalse(ranOnMain.withLock { $0 }, "the import runs off the main actor")
+        return store
     }
 
     /// Two overlapping calls share one import: the second awaits the one in flight.

@@ -31,6 +31,10 @@ struct TickEnvironment: Sendable {
     var retireLegacyPlist: @Sendable (Schedule, String?) -> Void = {
         TickEnvironment.retireLegacyPlist($0, keptBecause: $1)
     }
+    /// Whether the background item is on; asked before a plist is retired.
+    var itemIsRunning: @Sendable () -> Bool = {
+        LoginItemsCall.run { SMAppServiceRegistrar().status }?.isRunning == true
+    }
     var heartbeatEvery: Duration = TickLock.heartbeatInterval
     var heartbeatLimit: Duration = TickLock.heartbeatLimit
     var exit: @Sendable (Int32) -> Void = { Darwin.exit($0) }
@@ -55,7 +59,8 @@ struct TickEnvironment: Sendable {
         #endif
         guard let label = schedule.launchAgentLabel else { return }
         LegacyResidueCleanup.retireAfterSuccess(
-            label: label, enabled: schedule.enabled, keptBecause: keptBecause, deps: .live)
+            label: label, enabled: schedule.enabled, cadence: schedule.schedule,
+            keptBecause: keptBecause, deps: .live)
     }
 
     /// The stored policy. A test process shares its preferences across suites, so a policy one
@@ -206,10 +211,15 @@ func runTick(
         holdsLock: { hold.isHeld },
         // Inside the heartbeat like the runs: two bounded launchctl calls can take a minute.
         retireLegacyPlist: { schedule, kept in
+            // A Run now starts with the background item off too, when the old file may be all
+            // that would run the schedule again: only the item's own wake retires it.
+            guard !isRunNow else { return }
             await hold.keepingAlive(
                 every: environment.heartbeatEvery, limit: environment.heartbeatLimit,
                 onGiveUp: { exitAfterLockGiveUp(profiles: profiles, exit: environment.exit) }
             ) {
+                // A `--tick` run by hand works with the item off too.
+                guard environment.itemIsRunning() else { return }
                 environment.retireLegacyPlist(schedule, kept)
             }
         },

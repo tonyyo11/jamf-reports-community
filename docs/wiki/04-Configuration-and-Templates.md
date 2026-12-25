@@ -435,8 +435,14 @@ Reports and still move to the archive as new runs replace them.
 `output.csv_folder: true` (default off) also writes one CSV per workbook tab into a
 `<workbook name>_csv` folder beside every workbook, including a scheduled run's; the Generate
 sheet's **CSV folder** format and `jamf-reports generate --csv-folder` do it for one run.
-Where the workbook is whole, the CSV folder is not reported as partial, even when the HTML
-report beside it lacks a source.
+Where the workbook is whole, a CSV folder that `output.csv_folder` or `--csv-folder` adds is not
+reported as partial, even when the HTML report beside it lacks a source. A Generate sheet run for
+the **CSV folder** format alone does end partial then, and names the source. A CSV folder you tick
+there and the app cannot write is reported as failed, and
+`generate --csv-folder` that cannot write it exits 7 (partial). With only `output.csv_folder`,
+the run log says so and the exit code does not change. One cause, with `output.timestamp_outputs`
+off, is a folder of that name holding more than CSV files, which the app does not replace: move it
+aside.
 `output.latest_copy: true` (default off; Config › Output) also copies each file a run made
 (the workbook, its CSV folder, the HTML and PDF formats and the inventory CSV) into a `Latest`
 folder inside the reports folder, without the date and time in the name

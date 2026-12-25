@@ -151,9 +151,12 @@ struct ReportEngine: Sendable {
         // with a warning — they are engine-team follow-ups, not fatal errors.
         BoundedFile.resetSizeRefusals()
         // A Protect-only workbook ignores the template, as the Jamf School one does: every tab a
-        // template could name besides these reads Jamf Pro data.
+        // template could name besides these reads Jamf Pro data. The Custom checklist's ticks
+        // still pick among these.
         let sheetTemplate: any ReportTemplate = protectOnly
-            ? CustomTemplate(includedSheets: CoreDashboard.protectOnlySheetIDs) : template
+            ? CustomTemplate(includedSheets: CoreDashboard.protectOnlySheetIDs.filter {
+                template.identifier != "custom" || template.includedSheets.contains($0)
+            }) : template
         let chartsOn = config.charts?.isEnabled == true && !protectOnly
         let core = CoreDashboard(config: config, dataDir: dataDir, workbook: workbook,
                                  provenance: prov, aiNarrative: aiNarrative, onLine: onLine,
@@ -179,9 +182,12 @@ struct ReportEngine: Sendable {
         let (writtenCore, sheetFailures, unimplementedSheets) =
             registry.writeSelected(template: sheetTemplate, sheets: sheets, onLine: onLine)
         // Not a tab's verdict: a template with no tab that fails on the file still ends partial.
-        let fileFailure = core.damagedComputersFailure(alreadyNamed: sheetFailures)
-        if let fileFailure { SheetRegistry.emit(fileFailure, onLine: onLine) }
-        let coreFailures = sheetFailures + (fileFailure.map { [$0] } ?? [])
+        let fileFailures = [
+            core.damagedComputersFailure(alreadyNamed: sheetFailures),
+            core.damagedProtectAgentsFailure(alreadyNamed: sheetFailures),
+        ].compactMap { $0 }
+        fileFailures.forEach { SheetRegistry.emit($0, onLine: onLine) }
+        let coreFailures = sheetFailures + fileFailures
         for sheetID in unimplementedSheets {
             let msg = "[warn] template '\(template.identifier)': SheetID '\(sheetID.rawValue)' " +
                       "has no writer in CoreDashboard — skipped (engine follow-up required)"
@@ -219,15 +225,30 @@ struct ReportEngine: Sendable {
         // A sheet that failed had data, so that run is not told to collect: `arrange` below ends it
         // with the sheets by name. A damaged computers file no sheet asked for is no data: this
         // error names it.
-        if writtenCore.isEmpty || Self.nothingCollected(in: dataDir),
+        // A Protect-only workspace keeps its old Jamf Pro folders, which none of its tabs read.
+        let nothing = Self.nothingCollected(
+            in: dataDir, of: protectOnly ? DataFreshnessHealth.protectKinds : nil)
+        if writtenCore.isEmpty || nothing,
            sheetFailures.isEmpty, eaWritten.isEmpty,
            workbook.sheet(named: Self.chartsSheetName) == nil
             || !sheets.keeps(Self.chartsSheetName) {
-            throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
+            let refused = BoundedFile.refusalSummary
+            // The ticked tabs hold none of what was collected: "run collect" would be wrong.
+            if protectOnly, template.identifier == "custom", refused == nil, !nothing {
+                throw ReportEngineError.noTabs
+            }
+            throw ReportEngineError.noCachedData(dataDir, refused: refused)
         }
 
         // The tabs of every writer above, the Charts tab included, as one list.
         try workbook.arrange(by: sheets, leavingOut: coreFailures)
+        // No writer picked had anything to write, and a workbook with no tabs does not open. A
+        // file that could not be read is the reason before an empty list is.
+        guard workbook.firstSheet != nil else {
+            throw BoundedFile.refusalSummary.map {
+                ReportEngineError.noCachedData(dataDir, refused: $0)
+            } ?? ReportEngineError.noTabs
+        }
         CoreDashboard.writeCoverManifest(in: workbook, extra: Dictionary(
             (config.customEas ?? []).map { ($0.name, "Custom extension attribute: \($0.column)") },
             uniquingKeysWith: { first, _ in first }))
@@ -250,7 +271,7 @@ struct ReportEngine: Sendable {
     /// app's own state and the public OS feeds are not data of this server. A folder that cannot
     /// be listed, and a link or a file at a source's name, is not "nothing": the tabs say why
     /// they could not read it.
-    static func nothingCollected(in dataDir: URL) -> Bool {
+    static func nothingCollected(in dataDir: URL, of kinds: [String]? = nil) -> Bool {
         guard let entries = FileManager.snapshotFolderEntries(
             in: dataDir.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)
         else { return !ConfigLoader.isPresent(dataDir) }
@@ -259,6 +280,10 @@ struct ReportEngine: Sendable {
             if SnapshotRetentionService.nonSnapshotSubdirs.contains(name) || name.hasPrefix("_") {
                 return true
             }
+            // A kind's file may sit beside the folders (`<kind>_<stamp>.json`); readers take it.
+            if let kinds, !kinds.contains(where: {
+                name == $0 || (name.hasPrefix($0 + "_") && entry.pathExtension.lowercased() == "json")
+            }) { return true }
             return FileManager.snapshotFolderEntries(
                 in: entry, includingPropertiesForKeys: nil)?.isEmpty == true
         }
@@ -3589,7 +3614,10 @@ struct ReportEngine: Sendable {
         if all.isEmpty {
             if open != nil { AttentionLog.clear(code) }
         } else if !own.isEmpty || kept != (open?.kinds ?? listed) {
-            AttentionLog.raise(code, lead + all.joined(separator: ", ") + tail, kinds: all)
+            let message = AttentionItem.message(naming: all.joined(separator: ", ")) {
+                lead + $0 + tail
+            }
+            AttentionLog.raise(code, message, kinds: all)
         }
     }
 
@@ -3600,7 +3628,10 @@ struct ReportEngine: Sendable {
         let rest = message.dropFirst(lead.count)
         let names: [Substring]
         if let end = rest.range(of: ". ") {
-            names = rest[..<end.lowerBound].split(separator: ",")
+            // A list cut before the last sentence ends in part of a name, which is not one.
+            let list = rest[..<end.lowerBound]
+            let parts = list.split(separator: ",")
+            names = list.hasSuffix("…") ? Array(parts.dropLast()) : parts
         } else {
             names = Array(rest.split(separator: ",").dropLast())
         }
@@ -5806,22 +5837,35 @@ struct ReportEngine: Sendable {
             workspace.flatMap { try? WorkspacePaths.summariesDir(for: $0.name) }
                 .map(SummaryJSONParser.parseDirectory) ?? [],
             rule: StaleRule(days: config.staleRule.days), dataDir: nil)
-        let core = SchoolDashboard(
+        let protect = CoreDashboard(
+            config: config, dataDir: dataDir, workbook: workbook, onLine: onLine, now: now)
+        var core = SchoolDashboard(
             config: config, dataDir: dataDir, workbook: workbook, summaries: summaries,
             now: now, collectSkip: workspace.map {
                 SharedConfigPin.collectSkip(
                     configured: config.jamfCli?.collectSkip, profile: $0.name)
             } ?? [])
+        core.protect = protect
         let sheets = sheetSettings(config, tabs: core.sheetPlan.map(\.name), onLine: onLine)
-        let (written, schoolFailures) = core.writeAll(sheets: sheets, onLine: onLine)
+        let (written, ran) = core.writeAll(sheets: sheets, onLine: onLine)
+        // As in the Jamf Pro engine: a damaged agents file no tab threw for still ends partial.
+        let damaged = protect.damagedProtectAgentsFailure(alreadyNamed: ran)
+        if let damaged { SheetRegistry.emit(damaged, onLine: onLine) }
+        let schoolFailures = ran + [damaged].compactMap { $0 }
         reportSizeRefusals(artifact: "tabs", onLine: onLine)
         // Nothing to write, as in the Jamf Pro engine: a workbook with no tab would count as the
         // newest report.
-        if written.isEmpty, schoolFailures.isEmpty {
+        if written.isEmpty, ran.isEmpty {
             throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
         }
 
         try workbook.arrange(by: sheets, leavingOut: schoolFailures)
+        // As in the Jamf Pro engine: a workbook with no tab does not open.
+        guard workbook.firstSheet != nil else {
+            throw BoundedFile.refusalSummary.map {
+                ReportEngineError.noCachedData(dataDir, refused: $0)
+            } ?? ReportEngineError.noTabs
+        }
         workbook.noteLeftOut(schoolFailures)
         try workbook.write(to: outputURL)
         let folder = writeCSVFolder(
@@ -6819,6 +6863,8 @@ enum ReportEngineError: Error, LocalizedError {
     /// Every sheet failed and none left a note, so no workbook was saved. The sheets in workbook
     /// order.
     case noSheetWritten([String])
+    /// No sheet failed and none had a row to list, so no workbook was saved.
+    case noTabs
     /// No report folder for `profile`: its workspace is missing, or `Generated Reports` in it is a
     /// link or otherwise refused.
     case reportFolderUnavailable(String)
@@ -6879,6 +6925,8 @@ enum ReportEngineError: Error, LocalizedError {
                 return L("No cached jamf-cli data could be read in \(Self.shown(dir)): \(refused).")
             }
             return L("No cached jamf-cli data found in \(Self.shown(dir)). Run 'collect' first.")
+        case .noTabs:
+            return L("None of the chosen sheets had anything to list, so no workbook was written.")
         case .noSheetWritten(let sheets):
             return L("No sheet of this report could be written: \(sheets.joined(separator: ", ")). The run log says why.")
         case .reportFolderUnavailable(let profile):

@@ -184,6 +184,20 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         return formatter.string(from: Date())
     }
 
+    /// The screens ask whether this workspace has a schedule that can run, and a hand-built
+    /// one covers it with no automation policy.
+    func testAPassCountsTheWorkspacesOwnRunnableSchedule() async throws {
+        let store = makeStore(registrar: StubTickerRegistrar(status: .enabled))
+
+        await store.refreshAutomationHealth()
+        XCTAssertFalse(AutomationHealthModel.shared.scheduleCovered, "the one stored is off")
+
+        let on = dailyScheduleFiringAtTen(profile: "alpha")
+        _ = try ScheduleStore().upsert(XCTUnwrap(ScheduleRecord(schedule: on)))
+        await store.refreshAutomationHealth()
+        XCTAssertTrue(AutomationHealthModel.shared.scheduleCovered)
+    }
+
     /// Nothing is scheduled, so an unregistered item is the right state.
     private func scheduleNothing() throws { try ScheduleStore().save([]) }
 

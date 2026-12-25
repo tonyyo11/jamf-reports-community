@@ -15,6 +15,11 @@ or wire report generation into other automation.
 Open **Settings → Command-line tool → Install command-line tool**. The app links
 itself into `/usr/local/bin/jamf-reports` (on the default `PATH`).
 
+The app must be in `/Applications`, because every account on the Mac runs what that name points at.
+From anywhere else the button makes no link and shows no command, and says to move `Junco.app`
+there first. On a Mac that several people use, or one under management, install the app with the
+package before installing the command.
+
 The app never uses administrator rights. If `/usr/local/bin` isn't writable by
 your account, the button shows the exact command to run yourself, for example:
 
@@ -140,7 +145,8 @@ A few behaviors worth knowing:
   follow) also writes one CSV per workbook tab into a folder beside the workbook, named like
   it with `_csv` added. It holds the rows the workbook tabs hold, honours `sheets.only`,
   `skip` and `order`, and moves to the archive with its workbook. A failure prints a
-  `[warn] CSV folder not written: …` line and leaves the workbook as it is.
+  `[warn] CSV folder not written: …` line and leaves the workbook as it is. With `--csv-folder`
+  the run is then partial and exits `7` (2.12 exited `0`); with only the setting it exits `0`.
 - Every workbook run (`generate`, the app, a schedule) and every Generate run in the app also
   writes `<name>.manifest.json`, named after the workbook (else the run's first file): the size
   and SHA-256 of the workbook, its HTML report, each CSV in its CSV folder, and the HTML, PDF
@@ -356,7 +362,7 @@ exit code says which:
 | 0 | ok, or skipped (a scheduled run that its configuration says not to do: another product's profile, a peer collected recently, a School backup with no Protect part) |
 | 1 | failed (a collect where no source landed included), or a direct command refused for another product or for a `profiles:` block the app will not run, or run as root |
 | 2-6, 8 | `backup` only: jamf-cli's own code (3 = expired or invalid credentials; re-authenticate the profile) |
-| 7 | partial: some sources, sheets or a backup's Protect part (`backup` or a scheduled backup) did not land, and what did land is written. From a backup, 7 can also be jamf-cli's partial export, which is recorded as failed because it is not a restore point; `schedules run` of a backup names both. |
+| 7 | partial: some sources, sheets, the CSV folder that `--csv-folder` asked for or a backup's Protect part (`backup` or a scheduled backup) did not land, and what did land is written. From a backup, 7 can also be jamf-cli's partial export, which is recorded as failed because it is not a restore point; `schedules run` of a backup names both. |
 | 64 | usage |
 | 75 | not run: another collect, report or scheduled run holds the lock (`schedules run`: queued for the next wake) |
 
