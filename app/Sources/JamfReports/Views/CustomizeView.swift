@@ -142,10 +142,10 @@ struct CustomizeView: View {
                     .strokeBorder(Color.red.opacity(0.3), lineWidth: 0.5)
             )
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .announces(err)
+            .announces(err, event: saveError?.id)
         }
         if let line = saveNote?.line(for: workspace.profile) {
-            saveNoteLine(line).announces(line)
+            saveNoteLine(line).announces(line, event: saveNote?.id)
         }
     }
 
@@ -357,6 +357,7 @@ struct CustomizeView: View {
         let decimals = percentDecimals
         Task {
             var bases = optionBases
+            let noteBefore = saveNote?.id
             do {
                 // Only this screen's options. It edits nothing else, so it
                 // no longer saves the Config tab's unsaved edits along with them.
@@ -368,6 +369,10 @@ struct CustomizeView: View {
                 workspace.reloadPercentFormat()
                 workspace.applyChartOptions(chartOptions)
                 applySaved = true
+                // A new note says itself.
+                if saveNote?.id == noteBefore {
+                    AccessibilityNotification.Announcement(L("Saved")).post()
+                }
                 try? await Task.sleep(for: .seconds(2))
                 applySaved = false
             } catch {

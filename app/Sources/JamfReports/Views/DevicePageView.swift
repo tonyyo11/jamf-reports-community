@@ -345,6 +345,9 @@ struct DevicePageView: View {
             // Left the page, or switched workspace, while the call ran: drop the answer.
             guard !Task.isCancelled, profile == workspace.profile else { return }
             live = answer
+            if case .failed(let message) = answer {
+                AccessibilityNotification.Announcement(message).post()
+            }
         }
     }
 }

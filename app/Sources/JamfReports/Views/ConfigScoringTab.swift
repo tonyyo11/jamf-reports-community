@@ -58,10 +58,12 @@ struct SecurityPolicyCard: View {
             Text(line)
                 .font(.caption)
                 .foregroundStyle(Theme.Colors.danger)
-                .announces(line)
+                .announces(line, event: saveFailure?.id)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        if let line = saveNote?.line(for: workspace.profile) { warnNote(line).announces(line) }
+        if let line = saveNote?.line(for: workspace.profile) {
+            warnNote(line).announces(line, event: saveNote?.id)
+        }
     }
 
     private func controlRow(_ control: SecurityControl, issue: SecurityPolicyIssue?) -> some View {
@@ -167,13 +169,6 @@ struct SecurityPolicyCard: View {
             PNPButton(title: Self.writeTitle(for: level), size: .sm, action: write)
                 .accessibilityLabel("\(Self.writeTitle(for: level)) for \(setting)")
         }
-    }
-
-    private func warnNote(_ text: String) -> some View {
-        Text(text)
-            .font(.caption)
-            .foregroundStyle(Theme.Colors.warn)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Saving
@@ -313,6 +308,15 @@ struct SecurityPolicyCard: View {
     /// characters are removed again, or a long key such as `controls.screen_saver_lock` is cut.
     private static func shownPath(_ raw: String) -> String {
         SecurityPolicyConfigLoader.stripped(raw)
+    }
+}
+
+private extension SecurityPolicyCard {
+    func warnNote(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(Theme.Colors.warn)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

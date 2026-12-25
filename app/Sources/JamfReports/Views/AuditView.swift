@@ -958,18 +958,24 @@ struct AuditView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            // Said with the unread-audit warning when both show: two at once cut each other off.
+            let failedRun = platformStamp.flatMap { stamp -> String? in
+                guard stamp.lastRunFailed else { return nil }
+                let date = FileDisplay.date(stamp.date)
+                return L("The last run of the Platform API checks failed. Their findings are from \(date).")
+            }
             if auditNotRead {
-                UnreadSnapshotBanner(text: dataFolderRefusal.map { SourcesView.dataFolderNotUsedText($0) }
-                    ?? L("The latest audit snapshot could not be read, so its findings are not listed. Run an audit to replace it."))
+                UnreadSnapshotBanner(
+                    text: dataFolderRefusal.map { SourcesView.dataFolderNotUsedText($0) }
+                        ?? L("The latest audit snapshot could not be read, so its findings are not listed. Run an audit to replace it."),
+                    also: failedRun)
             }
             if let platformStamp {
                 let date = FileDisplay.date(platformStamp.date)
-                let note = platformStamp.lastRunFailed
-                    ? L("The last run of the Platform API checks failed. Their findings are from \(date).")
-                    : L("Platform API checks as of \(date).")
+                let note = failedRun ?? L("Platform API checks as of \(date).")
                 InlineBanner(icon: platformStamp.lastRunFailed ? "exclamationmark.triangle" : "info.circle",
                              tone: platformStamp.lastRunFailed ? .warn : .info,
-                             announcement: platformStamp.lastRunFailed ? note : nil) {
+                             announcement: auditNotRead ? nil : failedRun) {
                     Text(note)
                         .font(.footnote)
                         .foregroundStyle(Theme.Colors.fg2)
@@ -2535,9 +2541,14 @@ private func toneColor(_ tone: Pill.Tone) -> Color { StatusMark.color(for: tone)
 /// result that found nothing.
 private struct UnreadSnapshotBanner: View {
     let text: String
+    /// Said after `text`, for a second warning on screen at the same time.
+    var also: String?
 
     var body: some View {
-        InlineBanner(icon: "exclamationmark.triangle", tone: .warn, announcement: text) {
+        InlineBanner(
+            icon: "exclamationmark.triangle", tone: .warn,
+            announcement: [text, also].compactMap { $0 }.joined(separator: " ")
+        ) {
             Text(text)
                 .font(.footnote)
                 .foregroundStyle(Theme.Colors.fg2)

@@ -115,7 +115,7 @@ struct NotificationsCard: View {
                     if let line = notifyTestResult?.line(for: profile) {
                         Text(line)
                             .font(.caption).foregroundStyle(Theme.Colors.fgMuted)
-                            .announces(line)
+                            .announces(line, event: notifyTestResult?.id)
                     }
                 }
 
@@ -145,7 +145,7 @@ struct NotificationsCard: View {
             Text(line)
                 .font(.caption).foregroundStyle(Theme.Colors.warn)
                 .fixedSize(horizontal: false, vertical: true)
-                .announces(line)
+                .announces(line, event: notifySaveNote?.id)
         }
     }
 
@@ -272,13 +272,28 @@ struct NotificationsCard: View {
         } catch {
             AppLogger.ui.warning(
                 "NotificationsCard: save refused: \(error.englishDescription, privacy: .private)")
+            let detail = error.localizedDescription
             workspace.notifySaveRefusals[edit.profile] =
-                L("Couldn't save notification settings: \(error.localizedDescription)")
+                L("Couldn't save notification settings: \(detail)")
+            // Posted here: the next refusal usually carries the same words.
+            let spoken = spokenRefusal(
+                detail, profile: edit.profile, onScreen: workspace.profile)
+            AccessibilityNotification.Announcement(spoken).post()
             if case ConfigService.ConfigError.changedOnDisk = error {
                 return .refused(changedOnDisk: true)
             }
             return .refused(changedOnDisk: false)
         }
+    }
+
+    /// A switch of profile writes the edit left behind with the next profile on screen, so that
+    /// refusal is spoken with the profile's name.
+    nonisolated static func spokenRefusal(
+        _ detail: String, profile: String, onScreen: String
+    ) -> String {
+        profile == onScreen
+            ? L("Couldn't save notification settings: \(detail)")
+            : L("Couldn't save notification settings for \(profile): \(detail)")
     }
 
     /// Debounce URL-keystroke saves: each save is a full config.yaml

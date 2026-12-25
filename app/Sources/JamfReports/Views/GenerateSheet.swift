@@ -572,6 +572,7 @@ struct GenerateSheet: View {
     @State private var state: GenerateSheetState
     /// The footer's last read of `generateRefusalOffMain`; Generate re-checks on click.
     @State private var footerRefusal: CLIBridgeError?
+    @State private var failedFolderPicks = 0
 
     /// `freshness`, read by the presenter before the sheet opens, sets Collect fresh from the
     /// first frame; nil (demo mode) leaves it on.
@@ -1054,7 +1055,7 @@ struct GenerateSheet: View {
                         .font(Theme.Fonts.caption)
                         .foregroundStyle(Theme.Colors.danger)
                 }
-                    .announces(err)
+                    .announces(err, event: failedFolderPicks)
             }
         }
     }
@@ -1112,12 +1113,20 @@ struct GenerateSheet: View {
         }
     }
 
+    private var doneLine: String {
+        state.completedCount == 1
+            ? L("Done — \(state.completedCount) file generated")
+            : L("Done — \(state.completedCount) files generated")
+    }
+
     private var completionBanner: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(Theme.Colors.ok)
-                Text(state.completedCount == 1 ? L("Done — \(state.completedCount) file generated") : L("Done — \(state.completedCount) files generated"))
+                Text(doneLine)
+                    // The error's banner speaks instead, when both show.
+                    .announces(state.errorMessage == nil ? doneLine : nil)
                     .font(Theme.Fonts.bodyText.weight(.medium))
                     .foregroundStyle(Theme.Text.primary)
                 Spacer()
@@ -1239,6 +1248,7 @@ struct GenerateSheet: View {
             state.customOutputDir = url
             state.folderPickerError = nil
         } catch {
+            failedFolderPicks += 1
             state.folderPickerError = L("Cannot write to \(url.lastPathComponent): \(error.localizedDescription)")
         }
     }

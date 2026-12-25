@@ -24,14 +24,14 @@ struct ProtectProductControl: View {
             row
             caption(ProtectConnection.credentialsNote)
             if let line = note?.line(for: workspace) {
-                caption(line).textSelection(.enabled).announces(line)
+                caption(line).textSelection(.enabled).announces(line, event: note?.id)
             }
             if let line = errorText?.line(for: workspace) {
                 Text(line)
                     .font(.caption)
                     .foregroundStyle(Theme.Colors.danger)
                     .fixedSize(horizontal: false, vertical: true)
-                    .announces(line)
+                    .announces(line, event: errorText?.id)
             }
         }
         .confirmationDialog(

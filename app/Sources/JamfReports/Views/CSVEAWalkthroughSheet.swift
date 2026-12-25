@@ -46,6 +46,7 @@ struct CSVEAWalkthroughSheet: View {
     /// A collected file could not be read whole. Its own state: an adoption clears `adoptError`.
     @State private var loadWarning: String?
     @State private var adoptError: String?
+    @State private var adoptAttempt = 0
     @State private var confirmation: String?
     /// The save left notes (a block left as typed, a copy made), so the banner warns.
     @State private var confirmationHasNotes = false
@@ -88,10 +89,9 @@ struct CSVEAWalkthroughSheet: View {
         .frame(minWidth: 460, idealWidth: 540, minHeight: 420, idealHeight: 600)
         .background(Theme.Colors.winBG)
         .task { await load() }
-        // A banner appears mid-screen with no focus change, so VoiceOver would not say it.
-        .onChange(of: loadWarning) { _, text in announce(text) }
-        .onChange(of: adoptError) { _, text in announce(text) }
-        .onChange(of: confirmation) { _, text in announce(text) }
+        // These appear mid-screen with no focus change. The load warning's banner says itself.
+        .announces(adoptError, event: adoptAttempt)
+        .announces(confirmation, event: adoptAttempt)
         // Esc dismisses. Hidden zero-size button with .cancelAction is the
         // canonical SwiftUI pattern (see OverviewView's drill-down dismissal).
         .background {
@@ -580,12 +580,11 @@ struct CSVEAWalkthroughSheet: View {
         return ([head].compactMap { $0 } + notes).joined(separator: " ")
     }
 
-    private func announce(_ text: String?) {
-        if let text { AccessibilityNotification.Announcement(text).post() }
-    }
-
     private func adopt() {
         adoptError = nil
+        // The last Add's success is not this one's: it would be said beside the error.
+        confirmation = nil
+        adoptAttempt += 1
         let eas = selectedProposals.filter { !agentTargets.contains($0.id) }
             .map { applyingTypeOverride($0) }
         let agents = selectedProposals.filter { agentTargets.contains($0.id) }

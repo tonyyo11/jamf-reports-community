@@ -59,6 +59,7 @@ struct SettingsView: View {
     /// refused, not written with these older values.
     @State private var aiBase: ConfigBlockBase?
     @State private var aiSaveMessage: String? = nil
+    @State private var aiSaveFailures = 0
     /// What a save did not keep (a backup was made), shown while its profile is live.
     @State private var aiSaveNote: ProfileSaveNote?
 
@@ -68,6 +69,8 @@ struct SettingsView: View {
     /// Read off `body` by the location card's task: detection reads the folder and its parents.
     @State private var workspaceRootStorage: CloudStorage.SharedStorage?
     @State private var workspaceRootMessage: String? = nil
+    /// Counts folder choices, so a second one with the same message is spoken too.
+    @State private var workspaceRootChoices = 0
     @State private var pendingSharedRoot: URL? = nil
 
     init(bundleMessage: ProfileSaveNote? = nil) {
@@ -253,7 +256,7 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                         .fixedSize(horizontal: false, vertical: true)
-                        .announces(msg)
+                        .announces(msg, event: workspaceRootChoices)
                 }
             }
         }
@@ -288,6 +291,7 @@ struct SettingsView: View {
     /// them or copies them across themselves.
     private func applyWorkspaceRoot(_ url: URL?) {
         guard !workspace.demoMode else { return }
+        workspaceRootChoices += 1
         do {
             let applied = try WorkspaceRootStore.set(url)
             workspaceRootPath = applied.path
@@ -563,7 +567,10 @@ struct SettingsView: View {
             }
             timeoutTask.cancel()
             testResults[profileName] = exit == 0
-            if exit != 0 {
+            if exit == 0 {
+                // A failure's message says itself; success only changes an icon.
+                AccessibilityNotification.Announcement("\(profileName): \(L("CONNECTED"))").post()
+            } else {
                 let msg = buf.lines.filter { !$0.isEmpty }.joined(separator: "\n")
                 testErrors[profileName] = msg.isEmpty ? L("Connection failed (exit \(exit))") : msg
             }
@@ -677,7 +684,10 @@ struct SettingsView: View {
                             .help("Open the release notes on GitHub. Nothing is downloaded.")
                         }
                         PNPButton(title: L("Check now"), size: .sm) {
-                            Task { await updates.checkNow() }
+                            Task {
+                                await updates.checkNow()
+                                AccessibilityNotification.Announcement(updates.statusText).post()
+                            }
                         }
                         .disabled(!updates.isEnabled || updates.isChecking)
                         .help("Ask GitHub for the latest stable release now.")
@@ -937,7 +947,7 @@ struct SettingsView: View {
                         .font(.caption.monospaced())
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                         .fixedSize(horizontal: false, vertical: true)
-                        .announces(msg)
+                        .announces(msg, event: diagnosticBundleMessage?.id)
                 }
 
                 HStack(spacing: 8) {
@@ -1168,9 +1178,11 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var aiSaveStatus: some View {
-        if let aiSaveMessage { aiStatusLine(aiSaveMessage).announces(aiSaveMessage) }
+        if let aiSaveMessage {
+            aiStatusLine(aiSaveMessage).announces(aiSaveMessage, event: aiSaveFailures)
+        }
         if let line = aiSaveNote?.line(for: workspace.profile) {
-            aiStatusLine(line).announces(line)
+            aiStatusLine(line).announces(line, event: aiSaveNote?.id)
         }
     }
 
@@ -1193,6 +1205,7 @@ struct SettingsView: View {
         } catch {
             // The block changed since this panel read it: show the file, and say nothing was saved.
             if case ConfigService.ConfigError.changedOnDisk = error { loadAIConfig() }
+            aiSaveFailures += 1
             aiSaveMessage = L("Couldn't save AI settings: \(error.localizedDescription)")
         }
     }

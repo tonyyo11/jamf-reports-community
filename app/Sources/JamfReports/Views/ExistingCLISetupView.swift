@@ -427,6 +427,26 @@ struct ExistingCLISetupView: View {
             .foregroundStyle(
                 flow.selectionSummary.failed == 0 ? Theme.Colors.ok : Theme.Colors.warnSoft
             )
+            // Once per run: unticking a profile rewords the summary.
+            .onAppear { AccessibilityNotification.Announcement(spokenCompletion).post() }
+    }
+
+    /// The summary and each failure's reason: a row announcing itself would be cut off.
+    private var spokenCompletion: String {
+        Self.completionAnnouncement(
+            flow.completionText, names: flow.profileNames.filter(flow.selected.contains),
+            statuses: flow.statuses)
+    }
+
+    nonisolated static func completionAnnouncement(
+        _ summary: String, names: [String],
+        statuses: [String: ExistingCLISetupFlow.ProfileStatus]
+    ) -> String {
+        let failures = names.compactMap { name -> String? in
+            guard case .failed(let reason) = statuses[name] else { return nil }
+            return "\(name): \(reason)"
+        }
+        return ([summary] + failures).joined(separator: ". ")
     }
 
     private var skipFootnote: some View {

@@ -402,7 +402,9 @@ struct ReauthenticateSheet: View {
         }
         if flow.schoolConnected {
             Pill(text: L("CREDENTIALS SAVED"), tone: .teal, icon: "checkmark")
-                .announces(L("CREDENTIALS SAVED"))
+                .announces(
+                    [L("CREDENTIALS SAVED"), flow.schoolConfigNote]
+                        .compactMap { $0 }.joined(separator: ". "))
             if let note = flow.schoolConfigNote {
                 Text(note)
                     .font(.caption)
@@ -414,21 +416,28 @@ struct ReauthenticateSheet: View {
 
     // MARK: - Result / validation output
 
-    /// One announcement for credentials saved that did not pass the check: separate ones cut
-    /// each other off, and the failure alone does not say anything was saved. Nil until this
-    /// attempt has saved and its check is over.
-    nonisolated static func savedButFailed(
-        saved: Bool, checking: Bool, details: [String?]
+    /// One announcement for a saved attempt once its check is over: what was saved and what
+    /// the banners show, which separate posts would cut off. Nil until then.
+    nonisolated static func savedResult(
+        saved: Bool, checking: Bool, passed: Bool, details: [String?]
     ) -> String? {
         guard saved, !checking else { return nil }
-        return ([L("SAVED — VALIDATION FAILED, RETRY")] + details.compactMap { $0 })
-            .joined(separator: ". ")
+        let outcome = passed
+            ? L("CREDENTIALS VERIFIED & SAVED") : L("SAVED — VALIDATION FAILED, RETRY")
+        return ([outcome] + details.compactMap { $0 }).joined(separator: ". ")
     }
 
     @ViewBuilder
     private var resultSection: some View {
-        // The pill below says the failure with what was saved; the banners then stay quiet.
-        let saidByPill = savedThisAttempt && !flow.connectionValidated
+        // The pill below says what a saved attempt came to; the banners then stay quiet.
+        let saidByPill = savedThisAttempt
+        let spoken = Self.savedResult(
+            saved: savedThisAttempt, checking: flow.isValidatingConnection,
+            passed: flow.connectionValidated,
+            details: [
+                flow.lastError,
+                flow.connectionCheck?.message(tenantLevel: flow.platformScope == .tenant),
+            ])
 
         if let error = flow.lastError {
             InlineBanner(
@@ -450,18 +459,12 @@ struct ReauthenticateSheet: View {
 
         if flow.connectionValidated {
             Pill(text: L("CREDENTIALS VERIFIED & SAVED"), tone: .teal, icon: "checkmark")
-                .announces(L("CREDENTIALS VERIFIED & SAVED"))
+                .announces(spoken)
         } else if flow.profileRegistered {
             // Credentials were written, but validation didn't pass — keep the
             // sheet open so the operator can correct and retry.
             Pill(text: L("SAVED — VALIDATION FAILED, RETRY"), tone: .warn, icon: "exclamationmark")
-                .announces(Self.savedButFailed(
-                    saved: savedThisAttempt, checking: flow.isValidatingConnection,
-                    details: [
-                        flow.lastError,
-                        flow.connectionCheck?.message(
-                            tenantLevel: flow.platformScope == .tenant),
-                    ]))
+                .announces(spoken)
         }
 
         if !flow.validationOutput.isEmpty {
@@ -659,3 +662,13 @@ struct ReauthenticateSheet: View {
         )
     }
 }
+
+#if DEBUG
+#Preview("Re-authenticate: Jamf Pro") {
+    ReauthenticateSheet(profileSlug: "preview").preferredColorScheme(.dark)
+}
+
+#Preview("Re-authenticate: Jamf School") {
+    ReauthenticateSheet(profileSlug: "preview", isSchool: true).preferredColorScheme(.dark)
+}
+#endif

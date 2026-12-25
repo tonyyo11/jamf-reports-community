@@ -143,3 +143,15 @@ struct SecureSecretField: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Secret field: empty, and holding a secret") {
+    VStack(alignment: .leading, spacing: 12) {
+        SecureSecretField(label: "Client secret", holdsSecret: false) { _ in }
+        SecureSecretField(label: "Client secret", holdsSecret: true) { _ in }
+    }
+    .padding()
+    .frame(width: 420)
+    .preferredColorScheme(.dark)
+}
+#endif

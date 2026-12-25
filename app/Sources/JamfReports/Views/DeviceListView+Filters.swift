@@ -327,6 +327,7 @@ extension DeviceListView {
         let inputs = computed.inputs
         let noted = store.fileVaultNoted()
         let profile = workspace.profile
+        exportError = nil
         Task {
             // Built and written off the main actor: a large fleet's file would stall the window.
             let written = await Task.detached(priority: .userInitiated) {

@@ -12,6 +12,7 @@ struct ConnectionRenameSheet: View {
     @State private var name: String
     @State private var labels: [String: String]
     @State private var saveError: String?
+    @State private var failedSaves = 0
 
     init(connection: Connection, store: ConnectionStore, onSaved: @escaping () -> Void) {
         self.connection = connection
@@ -47,7 +48,7 @@ struct ConnectionRenameSheet: View {
             }
             if let saveError {
                 Text(saveError).font(.footnote).foregroundStyle(Theme.Colors.danger)
-                    .announces(saveError)
+                    .announces(saveError, event: failedSaves)
             }
             HStack {
                 PNPButton(title: L("Cancel"), style: .neutral, size: .md) { dismiss() }
@@ -72,6 +73,7 @@ struct ConnectionRenameSheet: View {
             onSaved()
             dismiss()
         } catch {
+            failedSaves += 1
             saveError = L("Could not save: \(error.localizedDescription)")
         }
     }

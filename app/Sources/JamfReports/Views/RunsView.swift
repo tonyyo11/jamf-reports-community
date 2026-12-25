@@ -312,6 +312,7 @@ struct RunsView: View {
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(Theme.Colors.fg)
                     .fixedSize(horizontal: false, vertical: true)
+                    .announces(explanation.summary)
                 if !explanation.likelyCause.isEmpty {
                     explainDetailRow(label: L("Likely cause"), text: explanation.likelyCause)
                 }

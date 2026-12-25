@@ -23,6 +23,10 @@ import XCTest
 /// `tearDown`. Swift 6.1 refuses that call in an async override of a `@MainActor` test class
 /// ("sending value of non-Sendable type 'XCTestCase'") and the host's compiler accepts it. It
 /// is checked in every file, whatever the class, because the line is wrong wherever it is.
+///
+/// A third rule: a test class that names a `View` type or a store is `@MainActor` on the class,
+/// not on single members, which the host's compiler accepts and 6.1 need not. Its baseline
+/// holds the classes of the day it landed.
 final class MainActorSetUpScanTests: XCTestCase {
     private static let tests = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent()
@@ -34,6 +38,9 @@ final class MainActorSetUpScanTests: XCTestCase {
         let superclass: String
         let mainActor: Bool
         var syncMethods: [String] = []
+        /// The first line of the body that isolates a member of its own.
+        var memberLine: Int?
+        var words: Set<String> = []
     }
 
     /// The reader's result and its place in the file.
@@ -42,12 +49,15 @@ final class MainActorSetUpScanTests: XCTestCase {
         var orphans: [String] = []
         private var inside = false
         private var attributed = false
+        private var number = 0
 
         /// Only a `}` at the left margin ends a class, so a margin line inside a body (a
         /// multi-line string, an `#if`) does not lose the place; a `}` there does, and the
         /// overrides after it count as orphans.
         mutating func read(_ line: String) {
+            number += 1
             guard let first = line.first, !first.isWhitespace else {
+                if inside { readMember(line) }
                 if let method = MainActorSetUpScanTests.synchronousSetUp(line) {
                     countSetUp(method)
                 }
@@ -79,6 +89,21 @@ final class MainActorSetUpScanTests: XCTestCase {
                    " " + String(line[line.index(after: brace)...])) {
                 classes[classes.count - 1].syncMethods.append(method)
             }
+        }
+
+        /// What an indented line of a class body says of its isolation and the names it uses.
+        private mutating func readMember(_ line: String) {
+            let code = line.drop(while: \.isWhitespace)
+            guard !code.hasPrefix("//") else { return }
+            let last = classes.count - 1
+            if code.hasPrefix("@MainActor") && classes[last].memberLine == nil {
+                classes[last].memberLine = number
+            }
+            // A source file's name in a string is not a use of the type.
+            let plain = code.replacingOccurrences(
+                of: #"[\w+]+\.swift\b"#, with: "", options: .regularExpression)
+            classes[last].words.formUnion(
+                plain.split { !($0.isLetter || $0.isNumber || $0 == "_") }.map(String.init))
         }
 
         private mutating func countSetUp(_ method: String) {
@@ -148,12 +173,8 @@ final class MainActorSetUpScanTests: XCTestCase {
                 byName[declared.name] = (source.file, declared)
             }
         }
-        func lineage(_ name: String, seen: Set<String> = []) -> [Declared] {
-            guard let entry = byName[name], !seen.contains(name) else { return [] }
-            return [entry.declared] + lineage(entry.declared.superclass, seen: seen.union([name]))
-        }
         for (name, entry) in byName where !entry.declared.syncMethods.isEmpty {
-            let chain = lineage(name)
+            let chain = lineage(name, in: byName)
             guard chain.contains(where: \.mainActor) else { continue }
             let root = chain.last?.superclass ?? ""
             let key = root == "XCTestCase"
@@ -161,6 +182,64 @@ final class MainActorSetUpScanTests: XCTestCase {
             found[key, default: []] += entry.declared.syncMethods
         }
         return found
+    }
+
+    /// The class and the superclasses the scan saw, nearest first.
+    private static func lineage(
+        _ name: String, in byName: [String: (file: String, declared: Declared)],
+        seen: Set<String> = []
+    ) -> [Declared] {
+        guard let entry = byName[name], !seen.contains(name) else { return [] }
+        return [entry.declared]
+            + lineage(entry.declared.superclass, in: byName, seen: seen.union([name]))
+    }
+
+    /// Test classes isolated one member at a time that name a `View` type or a store, keyed
+    /// "file:Class", each with where it is and what to do.
+    static func memberIsolated(
+        in sources: [(file: String, text: String)], naming types: Set<String>
+    ) -> [String: String] {
+        var byName: [String: (file: String, declared: Declared)] = [:]
+        for source in sources {
+            for declared in parse(source.text).classes {
+                byName[declared.name] = (source.file, declared)
+            }
+        }
+        var found: [String: String] = [:]
+        for (name, entry) in byName {
+            let chain = lineage(name, in: byName)
+            guard let line = entry.declared.memberLine,
+                  let type = entry.declared.words.intersection(types).min(),
+                  chain.last?.superclass == "XCTestCase",
+                  !chain.contains(where: \.mainActor) else { continue }
+            found["\(entry.file):\(name)"] = "\(entry.file):\(line): \(name) is `@MainActor` on a "
+                + "member only and names `\(type)`. Put `@MainActor` on the class; write set-up "
+                + "as `async throws` without a `super` call."
+        }
+        return found
+    }
+
+    private static let typeDeclaration = try! NSRegularExpression(
+        pattern: #"\bstruct\s+(\w+)(?:<[^>]*>)?\s*:\s*(?:[\w.]+\s*,\s*)*View\b"#
+            + #"|\bclass\s+(\w*Store)\b"#)
+
+    /// The `View` types and stores the app declares.
+    private static func viewAndStoreNames() throws -> Set<String> {
+        let app = tests.deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        let files = try XCTUnwrap(FileManager.default.enumerator(atPath: app.path))
+        var names: Set<String> = []
+        for case let path as String in files where path.hasSuffix(".swift") {
+            let text = try String(contentsOf: app.appendingPathComponent(path), encoding: .utf8)
+            let whole = NSRange(text.startIndex..., in: text)
+            for match in typeDeclaration.matches(in: text, range: whole) {
+                for group in 1...2 {
+                    guard let found = Range(match.range(at: group), in: text) else { continue }
+                    names.insert(String(text[found]))
+                }
+            }
+        }
+        return names
     }
 
     private static let awaitedSuper = try! NSRegularExpression(
@@ -478,6 +557,55 @@ final class MainActorSetUpScanTests: XCTestCase {
         "JamfReportsTests/WorkspaceStoreMobileCompositionTests.swift": 2,
         "JamfReportsTests/WorkspaceStorePlatformLensTests.swift": 2,
     ]
+
+    func testTheScanSeesAClassIsolatedOneMemberAtATime() {
+        func found(_ lines: String...) -> [String] {
+            Self.memberIsolated(
+                in: [("a.swift", lines.joined(separator: "\n"))], naming: ["HomeView"]
+            ).keys.sorted()
+        }
+        let uses = "    @MainActor func testA() { _ = HomeView.self }"
+        XCTAssertEqual(found(Self.decl, uses, "}"), ["a.swift:A"])
+        XCTAssertEqual(found(Self.marked, Self.decl, uses, "}"), [])
+        XCTAssertEqual(found(Self.decl, "    @MainActor func testA() {}", "}"), [])
+        XCTAssertEqual(found(Self.decl, "    func testA() { _ = HomeView.self }", "}"), [])
+        let reads = "    @MainActor func testA() { read(\"HomeView.swift\") }"
+        XCTAssertEqual(found(Self.decl, reads, "}"), [])
+        XCTAssertEqual(found("final class A: Helper {", uses, "}"), [])
+    }
+
+    /// The classes isolated member by member when this rule landed. It only gets shorter.
+    private static let memberIsolatedBaseline: Set<String> = [
+        "JamfReportsTests/CSVEAAdoptionTests.swift:CSVEAAdoptionTests",
+        "JamfReportsTests/CollectSkipSwitchTests.swift:CollectSkipSwitchTests",
+        "JamfReportsTests/CollectSourcesPlanTests.swift:CollectSourcesPlanTests",
+        "JamfReportsTests/ConnectionStoreTests.swift:ConnectionStoreTests",
+        "JamfReportsTests/Engine/CSVFolderTests.swift:CSVFolderTests",
+        "JamfReportsTests/FailedTabLeftOutTests.swift:FailedTabRunTests",
+        "JamfReportsTests/HeldProtectOnlyTests.swift:HeldProtectOnlyTests",
+        "JamfReportsTests/LaunchFreshnessTests.swift:LaunchFreshnessTests",
+        "JamfReportsTests/MacPresenceRuleTests.swift:MacPresenceRuleTests",
+        "JamfReportsTests/OlderFileRefusalTests.swift:OlderFileRefusalTests",
+        "JamfReportsTests/PageTableMetricsTests.swift:PageTableMetricsTests",
+        "JamfReportsTests/PerformanceRegressionTests.swift:PerformanceRegressionTests",
+        "JamfReportsTests/ProtectOnlyCollectTests.swift:ProtectOnlyCollectTests",
+        "JamfReportsTests/RunStopTests.swift:RunStopTests",
+        "JamfReportsTests/ScheduleConsolidationTests.swift:ScheduleConsolidationTests",
+        "JamfReportsTests/ScheduleImportTests.swift:ScheduleImportTests",
+        "JamfReportsTests/UnmanagedScopeBoundaryTests.swift:UnmanagedScopeBoundaryTests",
+        "JamfReportsTests/UnreadSnapshotItemTests.swift:UnreadSnapshotItemTests",
+    ]
+
+    func testNoNewTestClassIsIsolatedOneMemberAtATime() throws {
+        let found = Self.memberIsolated(
+            in: try Self.testSources(), naming: try Self.viewAndStoreNames())
+        for new in found.filter({ !Self.memberIsolatedBaseline.contains($0.key) }).values.sorted() {
+            XCTFail(new)
+        }
+        XCTAssertEqual(
+            Self.memberIsolatedBaseline.subtracting(found.keys).sorted(), [],
+            "These classes are fixed or renamed: remove their entries.")
+    }
 
     func testNoMainActorTestClassGainsASynchronousSetUp() throws {
         let found = Self.methods(in: try Self.testSources())

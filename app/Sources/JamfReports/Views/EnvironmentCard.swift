@@ -40,6 +40,7 @@ struct EnvironmentCard: View {
                     Text(backupNote).font(.caption)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                         .fixedSize(horizontal: false, vertical: true)
+                        .announces(backupNote)
                 }
                 if let actionError {
                     Text(actionError).font(.caption).foregroundStyle(Theme.Colors.danger)
@@ -267,6 +268,8 @@ struct EnvironmentCard: View {
         guard !demo, let profile = row.profile else { return }
         actionError = nil
         checking.insert(profile)
+        // The last verdict goes, so the same one is spoken again when it comes back.
+        checks[profile] = nil
         let started = state.workspace
         if row.slot == .securityCloud {
             Task {

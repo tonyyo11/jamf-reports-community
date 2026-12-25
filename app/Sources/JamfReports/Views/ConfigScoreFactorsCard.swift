@@ -237,14 +237,14 @@ struct ScoreFactorsCard: View {
             Text(line)
                 .font(.caption)
                 .foregroundStyle(Theme.Colors.danger)
-                .announces(line)
+                .announces(line, event: saveFailure?.id)
         }
         if let line = saveNote?.line(for: workspace.profile) {
             Text(line)
                 .font(.caption)
                 .foregroundStyle(Theme.Colors.warn)
                 .fixedSize(horizontal: false, vertical: true)
-                .announces(line)
+                .announces(line, event: saveNote?.id)
         }
     }
 

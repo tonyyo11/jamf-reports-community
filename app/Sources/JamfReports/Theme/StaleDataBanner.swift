@@ -38,12 +38,19 @@ enum InlineBannerTone {
 
 extension View {
     /// Speaks `text` when this view appears with it and when it changes: a result or a state
-    /// that arrives away from the reader's focus (WCAG 4.1.3).
-    func announces(_ text: String?) -> some View {
-        onChange(of: text, initial: true) { _, new in
-            if let new, !new.isEmpty { AccessibilityNotification.Announcement(new).post() }
+    /// that arrives away from the reader's focus (WCAG 4.1.3). A new `event` says the same words
+    /// again: the next attempt's result.
+    func announces<Event: Equatable>(_ text: String?, event: Event = 0) -> some View {
+        onChange(of: Spoken(text: text, event: event), initial: true) { _, new in
+            guard let text = new.text, !text.isEmpty else { return }
+            AccessibilityNotification.Announcement(text).post()
         }
     }
+}
+
+private struct Spoken<Event: Equatable>: Equatable {
+    let text: String?
+    let event: Event
 }
 
 struct InlineBanner<Content: View>: View {
