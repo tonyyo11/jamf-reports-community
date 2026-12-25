@@ -220,12 +220,72 @@ final class RenameUpgradeTests: XCTestCase {
         defaults.set(new.resolvingSymlinksInPath().path, forKey: RenameUpgrade.recordPathKey)
         defaults.set(1.0, forKey: RenameUpgrade.recordLinkKey)
         guard case .acquired(let run) = lock.claim() else { return XCTFail("the lock") }
-        defer { run.release() }
 
         move(StubTickerRegistrar(status: .enabled))
 
         XCTAssertTrue(linkExists)
         XCTAssertNil(storedPath)
+        XCTAssertTrue(
+            RenameUpgrade.mayStartScheduledRuns(
+                URL(fileURLWithPath: "/tmp/elsewhere/JamfReports.app"),
+                running: new.resolvingSymlinksInPath(), status: .enabled, defaults: defaults),
+            "a record not made yet is not this app's")
+
+        // With the record gone, a link removed by hand does not read as moved.
+        run.release()
+        try FileManager.default.removeItem(at: old)
+        let later = StubTickerRegistrar(status: .enabled)
+        move(later)
+        XCTAssertEqual(later.registerCalls, 1)
+        XCTAssertEqual(storedPath, new.resolvingSymlinksInPath().path)
+    }
+
+    /// Every way a launch can go, with a move due and an earlier answer on file. An
+    /// administrator reads that answer before removing the old-name link (wiki page 15), so it
+    /// is there afterwards only where this launch registered the item. The tick moves nothing
+    /// (`testOnlyALaunchAPersonMadeMovesTheRecord`).
+    func testNoWayOfStartingKeepsAnEarlierAnswer() throws {
+        let running = new.resolvingSymlinksInPath()
+        let own = running.appendingPathComponent("Contents/MacOS/x")
+        let oldPath = old.appendingPathComponent("Contents/MacOS/JamfReports")
+        let elsewhere = apps.appendingPathComponent("Downloads/Junco.app", isDirectory: true)
+        try makeApp(elsewhere)
+        struct Refused: Error {}
+        func launch(
+            _ name: String, copyAtOldName: Bool = false, running app: URL? = nil,
+            from executable: URL? = nil, status: TickerStatus = .enabled, fails: Bool = false,
+            held: Bool = false, keeps: Bool = false
+        ) throws {
+            try? FileManager.default.removeItem(at: old)
+            if copyAtOldName { try makeApp(old) } else { try leaveLink() }
+            let fresh = try XCTUnwrap(InMemoryDefaults(suiteName: "start-\(UUID().uuidString)"))
+            fresh.set(running.path, forKey: RenameUpgrade.recordPathKey)
+            fresh.set(1.0, forKey: RenameUpgrade.recordLinkKey)
+            let registrar = StubTickerRegistrar(status: status)
+            if fails { registrar.registerError = Refused() }
+            var run: TickLock.Claim?
+            if held { run = lock.claim() }
+            defer { if case .acquired(let hold)? = run { hold.release() } }
+
+            RenameUpgrade.moveTickerRecord(
+                running: app ?? running, launchedFrom: (executable ?? own).path, oldApp: old,
+                homes: homes, registrar: registrar, defaults: fresh, lock: lock)
+
+            XCTAssertEqual(
+                fresh.string(forKey: RenameUpgrade.recordPathKey), keeps ? running.path : nil,
+                name)
+            XCTAssertEqual(registrar.registerCalls > 0, keeps || fails, name)
+        }
+        try launch("by its own name", keeps: true)
+        try launch("by the old-name link", from: oldPath)
+        try launch("while a run holds the lock", held: true)
+        try launch("with a registration that fails", fails: true)
+        try launch("with the item switched off", status: .requiresApproval)
+        try launch("with the item unreadable", status: .unavailable)
+        try launch("from another folder", running: elsewhere, from: elsewhere)
+        try launch("with a copy at the old name", copyAtOldName: true)
+        try launch(
+            "as a copy under the old name", copyAtOldName: true, running: old, from: oldPath)
     }
 
     func testAnItemThatCannotBeReadIsNotCountedAsMoved() throws {

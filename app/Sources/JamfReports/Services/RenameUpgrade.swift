@@ -56,6 +56,16 @@ enum RenameUpgrade {
         }
     }
 
+    /// The one writer of the record an administrator reads before removing the old-name link
+    /// (wiki page 15). `nil` forgets it, which every reader takes as "not moved".
+    static func keepRecord(_ path: String?, in defaults: UserDefaults) {
+        if let path {
+            defaults.set(path, forKey: recordPathKey)
+        } else {
+            defaults.removeObject(forKey: recordPathKey)
+        }
+    }
+
     /// Moves this account's background item record to where the app now is, then removes the
     /// link. It unregisters first because after a rename in place `register()` alone left the
     /// item failing to start. With a second copy installed, `register()` does move the record to
@@ -68,6 +78,10 @@ enum RenameUpgrade {
         defaults: UserDefaults = AppSupport.defaults,
         lock: TickLock = TickLock(url: TickLock.defaultURL)
     ) {
+        // Forgotten before anything else: no way out of here, a hang included, leaves an old
+        // answer. It is written back once this launch knows it holds.
+        let recorded = defaults.string(forKey: recordPathKey)
+        keepRecord(nil, in: defaults)
         let old = oldApp.path
         let folder = { (url: URL) in url.deletingLastPathComponent().resolvingSymlinksInPath().path }
         // Registering from a process started by the old path would record the old path again.
@@ -80,22 +94,20 @@ enum RenameUpgrade {
         let linkIsOurs = isLink
             && oldApp.resolvingSymlinksInPath().path == running.resolvingSymlinksInPath().path
         let attributes = try? FileManager.default.attributesOfItem(atPath: old)
-        // A copy at the old name takes the record back when it runs: the move is due again.
-        if !isLink, attributes != nil { defaults.removeObject(forKey: recordPathKey) }
         // The link's own date; nil with no link of ours.
         let linkDate = linkIsOurs
             ? (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 : nil
-        let moved = defaults.string(forKey: recordPathKey) == running.path
+        // A copy at the old name takes the record back when it runs: the move is due again.
+        let taken = !isLink && attributes != nil
+        let moved = !taken && recorded == running.path
             && (linkDate == nil || linkDate == defaults.double(forKey: recordLinkKey))
+        if moved { keepRecord(running.path, in: defaults) }
         // A copy still at the old name owns the record until it is removed.
         guard linkIsOurs || (attributes == nil && !moved) else { return }
 
         if !moved {
-            // No record until it is made: an administrator reads this key before removing a
-            // kept link (wiki page 15).
-            defaults.removeObject(forKey: recordPathKey)
             guard registerAgain(registrar, defaults: defaults, lock: lock) else { return }
-            defaults.set(running.path, forKey: recordPathKey)
+            keepRecord(running.path, in: defaults)
             if let linkDate { defaults.set(linkDate, forKey: recordLinkKey) }
         }
         // Read again: the registration above can take as long as the Login Items limit.
@@ -252,7 +264,7 @@ enum RenameUpgrade {
         guard let running = bundle(holding: executable) else { return true }
         guard !startedFromOldName(executable: executable) else {
             // The next launch of this app by its own name moves it.
-            defaults.removeObject(forKey: recordPathKey)
+            keepRecord(nil, in: defaults)
             return false
         }
         guard !WorkspaceRootStore.isIsolatedTestRun() else { return true }
@@ -268,13 +280,11 @@ enum RenameUpgrade {
         running: URL, registrar: any TickerRegistrar = SMAppServiceRegistrar(),
         defaults: UserDefaults = AppSupport.defaults
     ) -> Bool {
-        let made = registerAgain(registrar, defaults: defaults, lock: nil)
-        if made {
-            defaults.set(running.path, forKey: recordPathKey)
-        } else {
-            defaults.removeObject(forKey: recordPathKey)
-        }
-        return made
+        // Forgotten before the call, which may never return.
+        keepRecord(nil, in: defaults)
+        guard registerAgain(registrar, defaults: defaults, lock: nil) else { return false }
+        keepRecord(running.path, in: defaults)
+        return true
     }
 
     /// Makes the background item again for a copy already in the Trash. What is at its path now
