@@ -63,6 +63,7 @@ the conversation. If the file has ≥3 commits on this branch, articulate
 explicitly: "I've touched this file N times on this branch. Today's
 change is X. This is not undoing my prior work because Y." If you can't
 write Y, reconsider whether the change is necessary. A `PreToolUse` hook
+(`.claude/hooks/branch_history.py`, registered in `.claude/settings.json`)
 auto-surfaces this history for every `Edit`/`Write` call — don't ignore
 the output.
 

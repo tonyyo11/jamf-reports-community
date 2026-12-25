@@ -227,6 +227,9 @@ jobs:
           (cd .claude/skills/changelog-union/scripts && python3 test_changelog_union.py)
           (cd .claude/skills/loop-eval/scripts && python3 test_loop_eval.py)
 
+      - name: Test the Claude Code branch-history hook
+        run: python3 .claude/hooks/test_branch_history.py
+
       # The HTML persona review script's own checks (its answer-key audit, manifest handling and
       # input shapes) need only python3, and node for the probes.js helpers, both on ubuntu-latest.
       - name: Test the persona review script
