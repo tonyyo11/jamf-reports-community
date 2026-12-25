@@ -540,7 +540,7 @@ struct ReportsView: View {
     }
 
     private func icon(for name: String) -> String {
-        if ReportEngine.isCSVFolderName(name) { return "folder" }
+        if ReportEngine.isCSVFolderName(ReportEngine.unrecoveredName(name)) { return "folder" }
         return switch URL(fileURLWithPath: name).pathExtension.lowercased() {
         case "xlsx": "tablecells"
         case "html": "safari"
@@ -745,6 +745,7 @@ struct ReportsView: View {
     /// the kinds that save into a reports folder: kinds and profiles both have hyphens.
     /// Nil for an unknown prefix or kind, or when no profile precedes the date.
     nonisolated static func profile(fromReportFilename filename: String) -> String? {
+        let filename = ReportEngine.unrecoveredName(filename)
         // A CSV folder has no extension to drop, and a dotted profile name must not read as one.
         let stem = ReportEngine.isCSVFolderName(filename)
             ? String(filename.dropLast(ReportEngine.csvFolderSuffix.count))

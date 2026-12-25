@@ -155,14 +155,31 @@ enum AtomicInstall {
     }
 
     /// Removes the entry `final` took the place of, now under a hidden name. A real folder is
-    /// judged once more: with a file that came in after the first look it is kept, as
-    /// `<name>.recovered-<stamp>`, and that place is returned.
+    /// judged once more: with a file that came in after the first look, or one that cannot be
+    /// removed, it is kept as `<name>.recovered-<stamp>`, and that place is returned.
     private static func discardReplaced(
         _ old: URL, by final: URL, _ replaceable: (URL, URL) -> Bool
     ) -> URL? {
-        if isRealFolder(old), !replaceable(old, final) { return recover(old, of: final) }
-        discard(old)
-        return nil
+        guard isRealFolder(old) else { discard(old); return nil }
+        let judged = RunManifest.entries(of: old)?.map(\.lastPathComponent) ?? []
+        guard replaceable(old, final) else { return recover(old, of: final) }
+        do { try removeFolder(old, holding: judged); return nil } catch {
+            return recover(old, of: final)
+        }
+    }
+
+    /// Removes the files `names` from the real folder `url`, then the folder, which stays when
+    /// it holds anything else: a writer that had it open can add a file at any moment. Through
+    /// the folder's descriptor, so a link put in its place cannot send the removal elsewhere.
+    static func removeFolder(_ url: URL, holding names: [String]) throws {
+        let folder = open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard folder >= 0 else { throw posixError() }
+        defer { close(folder) }
+        for name in names + [".DS_Store"] {
+            let removed = unlinkat(folder, name, 0) == 0
+            guard removed || errno == ENOENT else { throw posixError() }
+        }
+        guard rmdir(url.path) == 0 else { throw posixError() }
     }
 
     private static func installByRename(

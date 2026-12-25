@@ -498,27 +498,126 @@ final class CSVFolderTests: XCTestCase {
         }
     }
 
-    /// Another Mac adds a file to the run's folder once it has been copied.
-    func testAFileThatComesInDuringTheCopyKeepsTheRunsFolder() throws {
-        for archived in [true, false] {
-            try withArchive(holding: ["Data.csv"]) { folder, held, _ in
-                if !archived { try FileManager.default.removeItem(at: held) }
-                let lines = Lines()
-                try ReportEngine.archiveFolder(folder, as: held, onLine: lines.add) { from, to in
-                    try FileManager.default.copyItem(at: from, to: to)
-                    try "late".write(
-                        to: from.appendingPathComponent("late.csv"), atomically: true,
-                        encoding: .utf8)
-                }
-                XCTAssertEqual(try names(in: folder), ["Data.csv", "late.csv"])
-                XCTAssertEqual(try names(in: held), ["Data.csv"])
-                let data = held.appendingPathComponent("Data.csv")
-                XCTAssertNotEqual(try String(contentsOf: data, encoding: .utf8), "old")
-                XCTAssertEqual(lines.all.count, 1, "\(lines.all)")
-                XCTAssertTrue(
-                    lines.all.first?.contains("stays in the report folder: it holds something")
-                        == true, "\(lines.all)")
+    /// Another Mac adds a file to the run's folder, or writes one again, while it is copied: the
+    /// copy may be of neither state, so nothing changes.
+    func testAFolderThatChangesDuringTheCopyIsNotArchived() throws {
+        for name in ["late.csv", "Data.csv"] {
+            try withArchive(holding: ["Data.csv", "mine.csv"]) { folder, held, trash in
+                let file = folder.appendingPathComponent(name)
+                XCTAssertThrowsError(try ReportEngine.archiveFolder(folder, as: held, onLine: nil) {
+                    try FileManager.default.copyItem(at: $0, to: $1)
+                    try "theirs".write(to: file, atomically: true, encoding: .utf8)
+                })
+                XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "theirs")
+                XCTAssertEqual(try names(in: held), ["Data.csv", "mine.csv"])
+                XCTAssertEqual(try names(in: held.deletingLastPathComponent()), ["report_csv"])
+                XCTAssertEqual(try names(in: trash), [])
             }
+        }
+    }
+
+    /// The same once the copy is whole, while the archive's folder goes to the Trash.
+    func testAFileWrittenAgainBeforeTheRemovalIsNotLost() throws {
+        try withArchive(holding: ["mine.csv"]) { folder, held, _ in
+            let file = folder.appendingPathComponent("Data.csv")
+            let lines = Lines()
+            try ReportEngine.archiveFolder(folder, as: held, onLine: { line in
+                lines.add(line)
+                guard line.text.contains("to the Trash") else { return }
+                try? "theirs".write(to: file, atomically: true, encoding: .utf8)
+            })
+            XCTAssertEqual(try? String(contentsOf: file, encoding: .utf8), "theirs")
+            XCTAssertEqual(try names(in: held), ["Data.csv"])
+            XCTAssertTrue(
+                lines.all.last?.contains("stays in the report folder: it holds something") == true,
+                "\(lines.all)")
+        }
+    }
+
+    /// A file that comes in between the last look and the removal is not in what is removed.
+    func testAFileThatComesInAtTheRemovalIsNotLost() throws {
+        try withArchive(holding: ["Data.csv"]) { folder, held, _ in
+            let late = folder.appendingPathComponent("late.csv")
+            try ReportEngine.archiveFolder(folder, as: held, onLine: nil, remove: { url, _ in
+                try FileManager.default.createDirectory(
+                    at: folder, withIntermediateDirectories: true)
+                try "late".write(to: late, atomically: true, encoding: .utf8)
+                try FileManager.default.removeItem(at: url)
+            })
+            XCTAssertEqual(try? String(contentsOf: late, encoding: .utf8), "late")
+            XCTAssertEqual(try names(in: held), ["Data.csv"])
+        }
+    }
+
+    /// The same from a writer that had the folder open, so it writes to it under any name.
+    func testAFileWrittenIntoTheFolderBeingRemovedIsNotLost() throws {
+        try withArchive(holding: ["Data.csv"]) { folder, held, _ in
+            let lines = Lines()
+            try ReportEngine.archiveFolder(
+                folder, as: held, onLine: lines.add, remove: { url, names in
+                    try "late".write(
+                        to: url.appendingPathComponent("late.csv"), atomically: true,
+                        encoding: .utf8)
+                    try AtomicInstall.removeFolder(url, holding: names)
+                })
+            let late = folder.appendingPathComponent("late.csv")
+            XCTAssertEqual(try? String(contentsOf: late, encoding: .utf8), "late")
+            XCTAssertTrue(
+                lines.all.last?.contains("stays in the report folder: it holds something") == true,
+                "\(lines.all)")
+        }
+    }
+
+    /// A link in the place of the folder being removed does not cost the folder it points to.
+    func testRemovingAFolderDoesNotFollowALink() throws {
+        try withArchive(holding: ["Data.csv"]) { _, held, trash in
+            let link = trash.appendingPathComponent("link")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: held)
+            XCTAssertThrowsError(try AtomicInstall.removeFolder(link, holding: ["Data.csv"]))
+            XCTAssertEqual(try names(in: held), ["Data.csv"])
+            try AtomicInstall.removeFolder(held, holding: ["Data.csv"])
+            XCTAssertFalse(AtomicInstall.isEntry(held))
+        }
+    }
+
+    /// A report folder that stops answering is not one that is gone.
+    func testAFolderThatCannotBeLookedAtIsNotTakenForRemoved() throws {
+        try withArchive(holding: ["mine.csv"]) { folder, held, trash in
+            let share = trash.deletingLastPathComponent().appendingPathComponent("share")
+            try FileManager.default.createDirectory(at: share, withIntermediateDirectories: true)
+            let there = share.appendingPathComponent("report_csv")
+            try FileManager.default.moveItem(at: folder, to: there)
+            defer { chmod(share.path, 0o700) }
+            let lines = Lines()
+            try ReportEngine.archiveFolder(there, as: held, onLine: { line in
+                lines.add(line)
+                if line.text.contains("to the Trash") { chmod(share.path, 0) }
+            })
+            chmod(share.path, 0o700)
+            XCTAssertEqual(try names(in: there), ["Data.csv"])
+            XCTAssertEqual(lines.all.count, 2, "\(lines.all)")
+        }
+    }
+
+    /// Other Macs can write the manifest a name comes from: one name is one log line.
+    func testAFolderNameWithALineBreakStaysOnItsLine() throws {
+        try withArchive(holding: []) { folder, held, _ in
+            let odd = folder.deletingLastPathComponent()
+                .appendingPathComponent("a\n[ok] all is well_csv")
+            try FileManager.default.createSymbolicLink(at: odd, withDestinationURL: folder)
+            try FileManager.default.createDirectory(
+                at: held.deletingLastPathComponent().appendingPathComponent(odd.lastPathComponent),
+                withIntermediateDirectories: true)
+            let lines = Lines()
+            for replacing in [true, false] {
+                XCTAssertFalse(ReportEngine.moveToArchive(
+                    odd, archiveDir: held.deletingLastPathComponent(), replacing: replacing,
+                    onLine: lines.add))
+            }
+            XCTAssertFalse(ReportEngine.moveToArchive(
+                odd, archiveDir: odd.deletingLastPathComponent(), onLine: lines.add))
+            XCTAssertEqual(lines.all.count, 3)
+            XCTAssertFalse(lines.all.contains { $0.contains("\n") }, "\(lines.all)")
         }
     }
 
@@ -603,31 +702,36 @@ final class CSVFolderTests: XCTestCase {
         }
     }
 
-    /// A file that comes in after the last check, on the old folder the swap took out: that folder
-    /// is kept under a name of its own.
+    /// A file that comes in after the first look, or even after the second, on the old folder the
+    /// swap took out: that folder is kept under a name of its own.
     func testAFileThatComesInDuringTheSwapIsKept() throws {
-        try withTrash { report, _ in
-            let final = try XCTUnwrap(rerun(["Data"], at: report))
-            let staged = AtomicInstall.stagedURL(for: final, isDirectory: true)
-            try FileManager.default.createDirectory(at: staged, withIntermediateDirectories: true)
-            try "new".write(
-                to: staged.appendingPathComponent("Data.csv"), atomically: true, encoding: .utf8)
-            let place = try AtomicInstall.install(staged, at: final) { old, new in
-                guard old == final else { return Workbook.losesNothing(old, to: new) }
-                try? "late".write(
-                    to: final.appendingPathComponent("late.csv"), atomically: true, encoding: .utf8)
-                return true
+        for afterSecondLook in [false, true] {
+            try withTrash { report, _ in
+                let final = try XCTUnwrap(rerun(["Data"], at: report))
+                let staged = AtomicInstall.stagedURL(for: final, isDirectory: true)
+                try FileManager.default.createDirectory(
+                    at: staged, withIntermediateDirectories: true)
+                try "new".write(
+                    to: staged.appendingPathComponent("Data.csv"), atomically: true,
+                    encoding: .utf8)
+                let place = try AtomicInstall.install(staged, at: final) { old, new in
+                    let first = old == final
+                    guard first != afterSecondLook else {
+                        return first || Workbook.losesNothing(old, to: new)
+                    }
+                    try? "late".write(
+                        to: old.appendingPathComponent("late.csv"), atomically: true,
+                        encoding: .utf8)
+                    return true
+                }
+                XCTAssertEqual(try names(in: final), ["Data.csv"])
+                let kept = try XCTUnwrap(place, "after the second look: \(afterSecondLook)")
+                XCTAssertTrue(kept.lastPathComponent.hasPrefix("report_csv.recovered-"), kept.path)
+                XCTAssertTrue(try names(in: kept).contains("late.csv"))
+                XCTAssertTrue(
+                    Workbook.keptLine("report_csv", as: kept).text
+                        .hasSuffix("kept as \(kept.lastPathComponent)"))
             }
-            XCTAssertEqual(try names(in: final), ["Data.csv"])
-            let reports = final.deletingLastPathComponent()
-            let kept = try names(in: reports).filter { $0.hasPrefix("report_csv.recovered-") }
-            XCTAssertEqual(kept, [try XCTUnwrap(place).lastPathComponent], "and says where")
-            XCTAssertTrue(
-                Workbook.keptLine("report_csv", as: try XCTUnwrap(place)).text
-                    .hasSuffix("kept as \(kept[0])"))
-            XCTAssertEqual(
-                try names(in: reports.appendingPathComponent(kept.first ?? "")),
-                ["Data.csv", "late.csv"])
         }
     }
 
@@ -1045,23 +1149,26 @@ final class CSVFolderTests: XCTestCase {
     @MainActor
     func testADottedProfilesFolderIsListedByItsSuffixAndReadsBackItsProfile() throws {
         try withReportsFixture(profile: "acme.jamfcloud.com") { reports, library in
-            let name = "report_acme.jamfcloud.com_2026-10-04_091500_csv"
-            try FileManager.default.createDirectory(
-                at: reports.appendingPathComponent(name), withIntermediateDirectories: true)
-            try "x".write(to: reports.appendingPathComponent("\(name)/Cover.csv"),
-                          atomically: true, encoding: .utf8)
-
-            let rows = library.list(profile: "acme.jamfcloud.com")
-            let row = try XCTUnwrap(rows.first { $0.name == name }, "\(rows.map(\.name))")
-            XCTAssertEqual(row.source, "CSV folder")
-            XCTAssertEqual(row.size, FileDisplay.size(1))
-            XCTAssertEqual(library.url(profile: "acme.jamfcloud.com", reportName: name)?
-                .lastPathComponent, name)
-            XCTAssertEqual(ReportsView.profile(fromReportFilename: name), "acme.jamfcloud.com")
-            XCTAssertEqual(ReportsView.profile(
-                fromReportFilename: "report_acme.jamfcloud.com_2026-10-04_091500.xlsx"),
-                           "acme.jamfcloud.com")
-            XCTAssertEqual(ReportLibrary.kindLabel(forFilename: name), "CSV folder")
+            let own = "report_acme.jamfcloud.com_2026-10-04_091500_csv"
+            // The second as a folder that could not be put back under its name is kept.
+            for name in [own, own + ".recovered-1798158919"] {
+                try FileManager.default.createDirectory(
+                    at: reports.appendingPathComponent(name), withIntermediateDirectories: true)
+                try "x".write(to: reports.appendingPathComponent("\(name)/Cover.csv"),
+                              atomically: true, encoding: .utf8)
+    
+                let rows = library.list(profile: "acme.jamfcloud.com")
+                let row = try XCTUnwrap(rows.first { $0.name == name }, "\(rows.map(\.name))")
+                XCTAssertEqual(row.source, "CSV folder")
+                XCTAssertEqual(row.size, FileDisplay.size(1))
+                XCTAssertEqual(library.url(profile: "acme.jamfcloud.com", reportName: name)?
+                    .lastPathComponent, name)
+                XCTAssertEqual(ReportsView.profile(fromReportFilename: name), "acme.jamfcloud.com")
+                XCTAssertEqual(ReportsView.profile(
+                    fromReportFilename: "report_acme.jamfcloud.com_2026-10-04_091500.xlsx"),
+                               "acme.jamfcloud.com")
+                XCTAssertEqual(ReportLibrary.kindLabel(forFilename: name), "CSV folder")
+            }
         }
     }
 

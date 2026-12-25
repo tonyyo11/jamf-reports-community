@@ -261,9 +261,10 @@ struct ReportLibrary {
 
     /// The CSV folder a workbook run writes (`ReportEngine.csvFolderURL`): a real folder, not a
     /// link, whose name ends in `_csv`. Told by the name's suffix, never its extension: a
-    /// profile such as `acme.example.com` puts a dot in the name.
+    /// profile such as `acme.example.com` puts a dot in the name. One kept as
+    /// `<name>.recovered-<stamp>` is still one.
     static func isCSVFolder(_ url: URL) -> Bool {
-        guard ReportEngine.isCSVFolderName(url.lastPathComponent),
+        guard ReportEngine.isCSVFolderName(ReportEngine.unrecoveredName(url.lastPathComponent)),
               let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         else { return false }
         return values.isDirectory == true && values.isSymbolicLink != true
@@ -318,7 +319,9 @@ struct ReportLibrary {
         let parts = ExportNaming.reportNameParts(
             URL(fileURLWithPath: lowered).deletingPathExtension().lastPathComponent)
         if parts?.kind == .schoolReport { return L("Jamf School workbook") }
-        if ReportEngine.isCSVFolderName(lowered) { return L("CSV folder") }
+        if ReportEngine.isCSVFolderName(ReportEngine.unrecoveredName(lowered)) {
+            return L("CSV folder")
+        }
         switch URL(fileURLWithPath: lowered).pathExtension {
         case "xlsx": return L("Workbook")
         case "html": return L("HTML report")

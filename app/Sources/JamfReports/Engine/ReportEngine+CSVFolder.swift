@@ -56,6 +56,7 @@ extension Workbook {
         case folderNotReplaced(String)
         case folderNotTrashed(String, holding: [String], reason: String)
         case notInTrash
+        case changedMeanwhile
 
         var errorDescription: String? {
             switch self {
@@ -67,6 +68,7 @@ extension Workbook {
                 return "\(name) could not be moved to the Trash (\(reason)); move it aside first. "
                     + Workbook.onlyItHolds(files)
             case .notInTrash: return "macOS did not say where it put the folder"
+            case .changedMeanwhile: return "it changed while it was copied"
             }
         }
     }
@@ -202,7 +204,8 @@ extension Workbook {
     static func keptLine(_ name: String, as kept: URL) -> CLIBridge.LogLine {
         .init(timestamp: Date(), level: .warn,
               text: "[warn] the earlier \(name) got a file while it was being replaced, or could "
-                  + "not be checked, and was kept as \(kept.lastPathComponent)")
+                  + "not be checked or removed, and what is left of it was kept as "
+                  + SecurityPolicyConfigLoader.stripped(kept.lastPathComponent))
     }
 
     /// Ends a log line with up to five names. Anyone who can write to the folder chose them, and

@@ -525,14 +525,14 @@ struct ReportEngine: Sendable {
         let dest = archiveDir.appendingPathComponent(file.lastPathComponent)
         var held = stat()
         guard replacing || lstat(dest.path, &held) != 0 else {
-            let msg = "[warn] Could not archive \(label)\(file.lastPathComponent): the archive "
+            let msg = "[warn] Could not archive \(label)\(logName(file)): the archive "
                 + "already holds an entry of that name, so both are left in place."
             AppLogger.report.warning("\(msg, privacy: .private)")
             onLine?(.init(timestamp: Date(), level: .warn, text: msg))
             return false
         }
         guard !isSameFile(dest, file) else {
-            let msg = "[warn] Could not archive \(label)\(file.lastPathComponent): the archive "
+            let msg = "[warn] Could not archive \(label)\(logName(file)): the archive "
                 + "folder is the folder it is in."
             AppLogger.report.warning("\(msg, privacy: .private)")
             onLine?(.init(timestamp: Date(), level: .warn, text: msg))
@@ -550,7 +550,7 @@ struct ReportEngine: Sendable {
             try fm.moveItem(at: file, to: dest)
             return true
         } catch {
-            let msg = "[warn] Could not archive \(label)\(file.lastPathComponent): "
+            let msg = "[warn] Could not archive \(label)\(logName(file)): "
                 + error.englishDescription
             AppLogger.report.warning("\(msg, privacy: .private)")
             if let onLine {
@@ -566,21 +566,24 @@ struct ReportEngine: Sendable {
     /// replaces its folder when the archive has one of that name (`replacing` false: nothing that
     /// is there, or comes in meanwhile, is replaced). It is copied under a hidden name, swapped in,
     /// and removed from the report folder last: a move to another volume can stop with its files in
-    /// either place, and until the end the report folder has them all. `copy` is the test seam.
+    /// either place, and until the end the report folder has them all. A folder that changes while
+    /// it is copied is not archived. `copy` and `remove` are the test seams.
     static func archiveFolder(
         _ folder: URL, as dest: URL, replacing: Bool = true,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?,
-        copy: (URL, URL) throws -> Void = { try FileManager.default.copyItem(at: $0, to: $1) }
+        copy: (URL, URL) throws -> Void = { try FileManager.default.copyItem(at: $0, to: $1) },
+        remove: (URL, [String]) throws -> Void = { try AtomicInstall.removeFolder($0, holding: $1) }
     ) throws {
         guard AtomicInstall.isRealFolder(folder) else { throw POSIXError(.ENOTDIR) }
-        let name = dest.lastPathComponent
+        let name = logName(dest)
         let arriving = AtomicInstall.stagedURL(for: dest, isDirectory: true)
+        guard let before = contents(of: folder), !before.isEmpty else { throw POSIXError(.ENOENT) }
         do {
-            // Another Mac that archives the same run empties the folder while it is copied here.
-            let files = { Set((RunManifest.entries(of: folder) ?? []).map(\.lastPathComponent)) }
-            let before = files()
             try copy(folder, arriving)
-            guard !before.isEmpty, before.isSubset(of: files()) else { throw POSIXError(.ENOENT) }
+            // Another Mac can write to the folder, or archive the same run and empty it.
+            guard contents(of: folder) == before else {
+                throw Workbook.CSVFolderError.changedMeanwhile
+            }
             if replacing {
                 let lost = AtomicInstall.isRealFolder(dest)
                     ? try Workbook.trashIfLosing(dest, to: arriving) : []
@@ -595,29 +598,63 @@ struct ReportEngine: Sendable {
             AtomicInstall.discard(arriving)
             throw error
         }
-        removeArchived(folder, copiedTo: dest, onLine: onLine)
-    }
-
-    /// Removes a run's CSV folder that the archive has as `dest`. One that holds more than the
-    /// copy, or cannot be removed, stays, and a `[warn]` line says which it is.
-    private static func removeArchived(
-        _ folder: URL, copiedTo dest: URL, onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
-    ) {
-        guard AtomicInstall.isEntry(folder) else { return }
-        let message: String
-        // shortcut: looked at, then removed; a file that comes in between goes with it.
-        if Workbook.losesNothing(folder, to: dest) {
-            do { return try FileManager.default.removeItem(at: folder) } catch {
-                message = "[warn] \(dest.lastPathComponent) was copied to the archive and is still "
-                    + "in the report folder: \(error.englishDescription)"
-            }
-        } else {
-            message = "[warn] \(dest.lastPathComponent) stays in the report folder: it holds "
-                + "something its copy in the archive does not, or could not be checked. Compare "
-                + "the two before you remove either."
+        guard let left = removeArchived(folder, holding: before, copiedTo: dest, remove) else {
+            return
         }
+        let message = "[warn] \(logName(folder)) " + left
         AppLogger.report.warning("\(message, privacy: .private)")
         onLine?(.init(timestamp: Date(), level: .warn, text: message))
+    }
+
+    /// Removes a run's CSV folder that the archive has as `dest`; nil once it is gone, else what
+    /// to say of it. It is renamed first, to a name the staging sweep never matches, so a file
+    /// another Mac writes to its place from then on is not in what is removed, and one written
+    /// before is seen: only a folder that still is as it was copied (`holding`) goes.
+    private static func removeArchived(
+        _ folder: URL, holding copied: [String: [Int]], copiedTo dest: URL,
+        _ remove: (URL, [String]) throws -> Void
+    ) -> String? {
+        let leaving = folder.deletingLastPathComponent().appendingPathComponent(
+            "\(folder.lastPathComponent).recovered-\(Int(Date().timeIntervalSince1970))")
+        var why = "stays in the report folder: it holds something its copy in the archive does "
+            + "not, or could not be checked. Compare the two before you remove either."
+        let still = "was copied to the archive and is still in the report folder: "
+        do { try AtomicInstall.installExclusive(folder, at: leaving) } catch {
+            return (error as? POSIXError)?.code == .ENOENT ? nil : still + error.englishDescription
+        }
+        if contents(of: leaving) == copied, Workbook.losesNothing(leaving, to: dest) {
+            do { try remove(leaving, Array(copied.keys)); return nil } catch {
+                if (error as? POSIXError)?.code != .ENOTEMPTY {
+                    why = still + error.englishDescription
+                }
+            }
+        }
+        do { try AtomicInstall.installExclusive(leaving, at: folder); return why } catch {
+            return "could not be put back under its name, and is in the report folder as "
+                + logName(leaving) + ". Compare it with its copy in the archive before you remove "
+                + "either."
+        }
+    }
+
+    /// Each entry of `folder` with what tells a file written again: its kind, size and
+    /// modification time. Nil when the folder or an entry cannot be looked at.
+    private static func contents(of folder: URL) -> [String: [Int]]? {
+        guard let entries = RunManifest.entries(of: folder) else { return nil }
+        var found: [String: [Int]] = [:]
+        for entry in entries {
+            var info = stat()
+            guard lstat(entry.path, &info) == 0 else { return nil }
+            found[entry.lastPathComponent] = [
+                Int(info.st_mode & S_IFMT), Int(info.st_size),
+                info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec,
+            ]
+        }
+        return found
+    }
+
+    /// A file's name for a log line. Another Mac can have chosen it, in the run manifest.
+    private static func logName(_ url: URL) -> String {
+        SecurityPolicyConfigLoader.stripped(url.lastPathComponent)
     }
 
     // MARK: - Summary JSON emission (mirrors Python _build_summary_from_bridge)
