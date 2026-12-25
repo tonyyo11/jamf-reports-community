@@ -70,8 +70,57 @@ final class DeviceInventoryPerFileTests: XCTestCase {
         XCTAssertEqual(snapshot.devices.count, 1)
         XCTAssertNil(snapshot.fileDates["computers"])
         XCTAssertEqual(
+            snapshot.generatedDate,
+            CloudStorage.snapshotTimestamp(of: try XCTUnwrap(files["device-compliance"])))
+        XCTAssertEqual(
             snapshot.fileDates["device-compliance"],
             CloudStorage.snapshotTimestamp(of: try XCTUnwrap(files["device-compliance"])))
+    }
+
+    /// Every state of the computers and compliance lists, with either newer. The guard for the
+    /// merged Mac list: the date the screens judge by is of the file that supplied the Macs.
+    func testMacsAreDatedByTheFileThatSuppliedThem() throws {
+        let states = ["rows", "empty", "unreadable", "absent"]
+        let computers = [
+            "rows": #"[{"general":{"id":"1","name":"Mac-1"}}]"#, "empty": "[]", "unreadable": "{",
+        ]
+        let compliance = [
+            "rows": #"[{"name":"Mac-1","serial":"C02A","days_since_contact":1}]"#,
+            "empty": "[]", "unreadable": "{",
+        ]
+        for computersState in states {
+            for complianceState in states {
+                for computersNewer in [true, false] {
+                    try? FileManager.default.removeItem(at: dataDir)
+                    let put = { (kind: String, json: String?, stamp: String) throws -> Date? in
+                        guard let json else { return nil }
+                        let folder = self.dataDir.appendingPathComponent(kind, isDirectory: true)
+                        try FileManager.default.createDirectory(
+                            at: folder, withIntermediateDirectories: true)
+                        let file = folder.appendingPathComponent("\(kind)_\(stamp).json")
+                        try Data(json.utf8).write(to: file)
+                        return CloudStorage.snapshotTimestamp(of: file)
+                    }
+                    let computersDate = try put(
+                        "computers", computers[computersState],
+                        computersNewer ? "20260905T090000" : "20260801T090000")
+                    let complianceDate = try put(
+                        "device-compliance", compliance[complianceState], "20260901T090000")
+                    let date: Date? =
+                        computersState == "rows" ? computersDate
+                        : complianceState == "rows" ? complianceDate
+                        : computersState == "empty" ? computersDate
+                        : complianceState == "empty" ? complianceDate : nil
+                    let dates = DeviceInventoryService.load(profile: profile, demoMode: false)
+                        .fileDates
+                    XCTAssertEqual(
+                        dates["computers"] ?? dates["device-compliance"], date,
+                        "computers \(computersState), compliance \(complianceState), computers "
+                            + "newer \(computersNewer): take the date from the read that supplied "
+                            + "the rows (DeviceInventoryService.load); do not pick the file again")
+                }
+            }
+        }
     }
 
     /// Pinned on the code before `records` existed: the refactor moves the merge, not its result.

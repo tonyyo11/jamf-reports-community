@@ -170,6 +170,7 @@ final class PickOnceTests: XCTestCase {
         let snapshot = MobileFleetService.load(dataDir: dataDir)
         XCTAssertEqual(snapshot.totalDevices, 1)
         XCTAssertEqual(snapshot.inventoryDate, CloudStorage.snapshotTimestamp(of: list))
+        XCTAssertEqual(snapshot.rowsDate, snapshot.inventoryDate)
         // The kind the cache-age gate on device matching looks at.
         XCTAssertEqual(snapshot.inventoryKind, MobileFleetService.deviceKind)
     }
@@ -179,14 +180,7 @@ final class PickOnceTests: XCTestCase {
             #"[{"id":"1","name":"iPad","type":"ios"}]"#,
             kind: MobileFleetService.deviceKind, stamp: "20260101T000000")
         try put("[]", kind: MobileFleetService.legacyInventoryKind, stamp: "20260305T060000")
-        let outside = FileManager.default.temporaryDirectory
-            .appendingPathComponent("PickOnceOutside_\(UUID().uuidString).json")
-        try Data("[]".utf8).write(to: outside)
-        defer { try? FileManager.default.removeItem(at: outside) }
-        let kind = MobileFleetService.deviceKind
-        try FileManager.default.createSymbolicLink(
-            at: dataDir.appendingPathComponent("\(kind)/\(kind)_20260310T060000.json"),
-            withDestinationURL: outside)
+        try plantLink(in: MobileFleetService.deviceKind, stamp: "20260310T060000")
         let snapshot = MobileFleetService.load(dataDir: dataDir)
         XCTAssertEqual(snapshot.totalDevices, 1)
         XCTAssertTrue(snapshot.inventoryUnreadable)
@@ -202,6 +196,103 @@ final class PickOnceTests: XCTestCase {
         let snapshot = MobileFleetService.load(dataDir: dataDir)
         XCTAssertEqual(snapshot.richDevices.count, 1)
         XCTAssertEqual(snapshot.rowsDate, CloudStorage.snapshotTimestamp(of: inventory))
+    }
+
+    /// Every state of the two device lists, in either order. The guard for a merged list: a date
+    /// comes from the file that supplied the devices, or from one read that held none.
+    func testMobileDevicesAreDatedByTheFileThatSuppliedThem() throws {
+        let states = ["rows", "empty", "unreadable", "absent"]
+        let lists = [
+            "rows": #"[{"id":"1","name":"iPad","type":"ios"}]"#, "empty": "[]", "unreadable": "{",
+        ]
+        let inventories = [
+            "rows": #"[{"mobileDeviceId":"2","general":{"displayName":"Phone"}}]"#,
+            "empty": "[]", "unreadable": "{",
+        ]
+        for listState in states {
+            for inventoryState in states {
+                for listIsNewer in [true, false] {
+                    for kind in [
+                        MobileFleetService.deviceKind, MobileFleetService.legacyInventoryKind,
+                    ] {
+                        try? FileManager.default.removeItem(
+                            at: dataDir.appendingPathComponent(kind, isDirectory: true))
+                    }
+                    let list = try lists[listState].map {
+                        try put($0, kind: MobileFleetService.deviceKind,
+                                stamp: listIsNewer ? "20260305T000000" : "20260101T000000")
+                    }
+                    let inventory = try inventories[inventoryState].map {
+                        try put($0, kind: MobileFleetService.legacyInventoryKind,
+                                stamp: "20260201T000000")
+                    }
+                    var empties: [URL?] = [
+                        inventoryState == "empty" ? inventory : nil,
+                        listState == "empty" ? list : nil,
+                    ]
+                    if listIsNewer { empties.reverse() }
+                    let supplier = inventoryState == "rows" ? inventory
+                        : listState == "rows" ? list : empties.compactMap { $0 }.first
+                    let date = supplier.flatMap { CloudStorage.snapshotTimestamp(of: $0) }
+                    let snapshot = MobileFleetService.load(dataDir: dataDir, recordingFeed: false)
+                    let fix = "list \(listState), inventory \(inventoryState), "
+                        + "list newer \(listIsNewer): take the date from the read that supplied "
+                        + "the rows (MobileFleetService.assemble); do not pick the file again"
+                    XCTAssertEqual(snapshot.rowsDate, date, fix)
+                    XCTAssertEqual(snapshot.inventoryDate, date, fix)
+                }
+            }
+        }
+    }
+
+    func testAPlantedNewerInventoryFileIsUnreadableThoughTheListSuppliesTheDevices() throws {
+        try put(
+            #"[{"id":"1","name":"iPad","type":"ios"}]"#,
+            kind: MobileFleetService.deviceKind, stamp: "20260101T000000")
+        try put("[]", kind: MobileFleetService.legacyInventoryKind, stamp: "20260305T060000")
+        try plantLink(in: MobileFleetService.legacyInventoryKind, stamp: "20260310T060000")
+        let snapshot = MobileFleetService.load(dataDir: dataDir)
+        XCTAssertEqual(snapshot.totalDevices, 1)
+        XCTAssertTrue(snapshot.inventoryUnreadable)
+    }
+
+    /// A file that did not read dates no rows, whichever paths are handed in.
+    func testAMobileFileThatDidNotReadDatesNoRows() throws {
+        let device = #"[{"id":"1","name":"iPad","type":"ios"}]"#
+        // The list's bytes, the inventory file's, and which of the two dates the rows.
+        let cases: [(String, String, Int?)] = [
+            ("[]", "{", 0), (device, "{", 0), ("{", "[]", 1), ("{", "{", nil),
+        ]
+        for (index, (listText, inventoryText, dating)) in cases.enumerated() {
+            let files = [
+                try put(listText, kind: MobileFleetService.deviceKind,
+                        stamp: "2026010\(index + 1)T000000"),
+                try put(inventoryText, kind: MobileFleetService.legacyInventoryKind,
+                        stamp: "2026030\(index + 1)T060000"),
+            ]
+            let snapshot = MobileFleetService.load(
+                listURL: files[0], inventoryURL: files[1], profilesURL: nil)
+            XCTAssertEqual(
+                snapshot.rowsDate,
+                dating.flatMap { CloudStorage.snapshotTimestamp(of: files[$0]) }, "case \(index)")
+        }
+        // The app's own load picks no file it could not read.
+        let list = try put("[]", kind: MobileFleetService.deviceKind, stamp: "20260401T000000")
+        try put("{", kind: MobileFleetService.legacyInventoryKind, stamp: "20260501T000000")
+        let loaded = MobileFleetService.load(dataDir: dataDir)
+        XCTAssertEqual(loaded.rowsDate, CloudStorage.snapshotTimestamp(of: list))
+        XCTAssertEqual(loaded.inventoryDate, loaded.rowsDate)
+    }
+
+    /// A newer file of `kind` that is a link out of its folder.
+    private func plantLink(in kind: String, stamp: String) throws {
+        let outside = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PickOnceOutside_\(UUID().uuidString).json")
+        try Data("[]".utf8).write(to: outside)
+        addTeardownBlock { try? FileManager.default.removeItem(at: outside) }
+        try FileManager.default.createSymbolicLink(
+            at: dataDir.appendingPathComponent("\(kind)/\(kind)_\(stamp).json"),
+            withDestinationURL: outside)
     }
 
     func testTheDevicesListDatesSchoolDevicesFromTheSchoolLoad() throws {
