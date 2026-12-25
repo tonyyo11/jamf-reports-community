@@ -210,13 +210,17 @@ In the app:
 Each person's workspaces, history and credentials are kept across updates.
 
 **Stop installing 2.12.0 when you deploy 3.0.** Installing `JamfReports-2.12.0.pkg` on a Mac
-that has 3.0 is not refused. It brings the old app back beside `Junco.app`, the package receipt
-then says 2.12.0, and installing 3.0 again does not remove the old app. Retire or re-scope the
-policy, patch title or
+that has 3.0 is not refused. It brings the old app back beside `Junco.app`, and the package
+receipt then says 2.12.0. Installing a 3.0 package again removes the old app, unless either copy may
+be running, and a copy you put back on purpose goes too. Retire or re-scope the policy, patch title or
 anything else that still installs 2.12.0, before or together with the 3.0 deployment.
 
-**A Mac that has both apps.** Besides a 2.12.0 reinstall, the package leaves `JamfReports.app`
-in place when `Junco.app` is already there or the old copy fails the signature check. With an old
+**A Mac that has both apps.** A 2.12.0 reinstall leaves both, and so does dragging `Junco.app`
+in beside the old app. A 3.0 package installed on such a Mac removes the old copy and leaves a
+link at the old name. It leaves the old copy when that copy or `Junco.app` fails the signature
+check, or when either may be running: quit Junco, let any run finish, and install the package
+again. The installer log (`/var/log/install.log`) says why, on a line beginning `junco-rename:`.
+With an old
 copy still installed, either copy can start the scheduled runs, and both can, so one workspace can
 get two runs (seen on macOS 26). Removing the old copy ends that. To find these Macs, use an extension attribute like this
 one. After a normal upgrade the old name is only a link, so it reports `none`:
