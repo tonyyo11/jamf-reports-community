@@ -376,7 +376,7 @@ final class DataFolderRefusalTests: XCTestCase {
     /// Renders `view`, mends config.yaml once `why` shows, sends Refresh and returns the text
     /// of the screen after it.
     private func textAfterMendingAndRefresh(
-        _ view: some View, folder: URL, why: String
+        _ view: some View, folder: URL, why: String, loaded: ([String]) -> Bool
     ) async throws -> [String] {
         var mended = false
         let nodes = try await AccessibilityTree.nodes(of: view) { nodes in
@@ -389,7 +389,7 @@ final class DataFolderRefusalTests: XCTestCase {
                 NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
                 return false
             }
-            return mended && !refused
+            return mended && !refused && loaded(nodes.flatMap(\.texts))
         }
         XCTAssertTrue(mended, "the refusal never showed: \(why)")
         return nodes.flatMap(\.texts)
@@ -398,27 +398,81 @@ final class DataFolderRefusalTests: XCTestCase {
     /// Refresh reads config.yaml again, so a mended folder needs no reopening of the screen.
     func testRefreshOnAuditNoticesAMendedDataFolder() async throws {
         let why = SourcesView.dataFolderNotUsedText(.folderNotUsed)
-        for tab in [0, 1] {
+        for (tab, never) in [(0, "Last audit: Never"), (1, "Last analysis: Never")] {
             let folder = try workspace(dataDir: "/etc")
             let text = try await textAfterMendingAndRefresh(
-                AuditView(selectedTab: tab).environment(store()), folder: folder, why: why)
+                AuditView(selectedTab: tab).environment(store()), folder: folder, why: why,
+                loaded: { $0.contains(never) })
             XCTAssertFalse(text.contains { $0.contains(why) }, "\(tab): \(text)")
+            XCTAssertTrue(text.contains(never), "\(tab): \(text)")
         }
     }
 
     func testRefreshOnDataSourcesNoticesAMendedDataFolder() async throws {
         let folder = try workspace(dataDir: "/etc")
         let why = WorkspacePaths.RefusalReason.reserved.shownText
+        let cached = { (texts: [String]) in texts.contains { $0.contains("1 cached") } }
         let text = try await textAfterMendingAndRefresh(
-            SourcesView().environment(store()), folder: folder, why: why)
+            SourcesView().environment(store()), folder: folder, why: why, loaded: cached)
         XCTAssertFalse(text.contains { $0.contains(why) }, "\(text)")
+        XCTAssertTrue(cached(text), "\(text)")
+    }
+
+    /// A second workspace beside `folder`, with a usable data folder.
+    private func workspaceBeside(_ folder: URL) throws -> String {
+        let name = profile + "b"
+        let other = folder.deletingLastPathComponent().appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try "jamf_cli:\n  data_dir: \"jamf-cli-data\"\n".write(
+            to: other.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        return name
+    }
+
+    func testARefreshAskedInOneWorkspaceRunsNothingInTheNext() async throws {
+        for tab in [0, 1] {
+            let other = try workspaceBeside(try workspace(dataDir: "jamf-cli-data"))
+            let store = store()
+            var polls = 0
+            _ = try await AccessibilityTree.nodes(
+                of: AuditView(selectedTab: tab).environment(store)
+            ) { _ in
+                polls += 1
+                if polls == 10 {
+                    NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
+                    store.profile = other
+                }
+                return polls > 25
+            }
+            // A run with no jamf-cli ends in a failure toast, so none means none started.
+            XCTAssertGreaterThan(polls, 25, "\(tab)")
+            XCTAssertNil(store.toast, "\(tab): \(store.toast?.message ?? "")")
+        }
+    }
+
+    /// The control for the test above: the same Refresh with no switch does run.
+    func testARefreshOnAuditRunsInTheWorkspaceItWasAskedIn() async throws {
+        for tab in [0, 1] {
+            _ = try workspace(dataDir: "jamf-cli-data")
+            let store = store()
+            var polls = 0
+            _ = try await AccessibilityTree.nodes(
+                of: AuditView(selectedTab: tab).environment(store)
+            ) { _ in
+                polls += 1
+                if polls == 10 {
+                    NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
+                }
+                return store.toast != nil
+            }
+            XCTAssertNotNil(store.toast, "\(tab)")
+        }
     }
 
     func testAHiddenHealthAuditSendsTheRefusedCollectStepToDataSources() async throws {
         _ = try workspace(dataDir: "/etc")
-        let suite = "JRC-Refused-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(InMemoryDefaults(suiteName: suite))
-        defaults.set(Tab.audit.rawValue, forKey: "hiddenTabs")
+        let defaults = try healthAuditHidden()
+        AutomationHealthModel.shared.dataFolderRefusal = .folderNotUsed
+        defer { AutomationHealthModel.shared.dataFolderRefusal = nil }
         let store = store()
         store.profiles = [JamfCLIProfile(name: profile, url: "", schedules: 0, status: .idle)]
         let why = SourcesView.dataFolderNotUsedText(.folderNotUsed, doctorAvailable: false)
@@ -426,7 +480,43 @@ final class DataFolderRefusalTests: XCTestCase {
         let text = try await AccessibilityTree.text(of: view, showing: "incomplete. " + why)
         XCTAssertTrue(text.contains { $0.contains("incomplete. " + why) }, "\(text)")
         XCTAssertTrue(text.contains("Go to Sources"), "\(text)")
-        XCTAssertFalse(text.contains("Config Doctor"), "\(text)")
+        // The parenthesised form is the checklist's and the header line's own sentence; the
+        // cards' reasons are built in services that do not see hidden tabs.
+        XCTAssertFalse(text.contains { $0.contains("(Config Doctor says why)") }, "\(text)")
+    }
+
+    private func healthAuditHidden() throws -> UserDefaults {
+        let suite = "JRC-Refused-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(InMemoryDefaults(suiteName: suite))
+        defaults.set(Tab.audit.rawValue, forKey: "hiddenTabs")
+        return defaults
+    }
+
+    func testAHiddenHealthAuditKeepsDevicesAndDataSourcesFromConfigDoctor() async throws {
+        _ = try workspace(dataDir: "/etc")
+        let defaults = try healthAuditHidden()
+        let why = SourcesView.dataFolderNotUsedText(.folderNotUsed, doctorAvailable: false)
+        var text = try await AccessibilityTree.text(
+            of: DeviceListView().environment(store()).defaultAppStorage(defaults), showing: why)
+        XCTAssertTrue(text.contains { $0.contains(why) }, "\(text)")
+        XCTAssertFalse(text.contains { $0.contains("Config Doctor") }, "\(text)")
+        text = try await AccessibilityTree.text(
+            of: SourcesView().environment(store()).defaultAppStorage(defaults),
+            showing: "Data folder not read")
+        XCTAssertTrue(text.contains { $0.contains("Data folder not read") }, "\(text)")
+        XCTAssertFalse(text.contains { $0.contains("(Config Doctor says why)") }, "\(text)")
+    }
+
+    /// The other screens with the card share the view that reads tab visibility.
+    func testEveryRefusedFolderCardReadsTabVisibility() throws {
+        for name in ["DDMBlueprint", "DeviceList", "Outreach", "Patch", "Updates"] {
+            let source = try sourceLines("Views/\(name)View.swift")
+            XCTAssertTrue(source.contains("RefusedFolderCard("), name)
+            XCTAssertFalse(source.contains("ReadFailureCard(refusedFolder:"), name)
+        }
+        // (5) A managed change of hidden tabs rebuilds the checklist under the Overview.
+        XCTAssertTrue(try sourceLines("Views/OverviewView.swift").contains(
+            ".onChange(of: hiddenTabsRaw)"))
     }
 
     /// A refused move to Health Audit must not leave Config Doctor asked for on a later visit.

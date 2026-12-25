@@ -179,7 +179,7 @@ struct DDMBlueprintView: View {
     @ViewBuilder
     private var unreadableCard: some View {
         if let folderRefusal {
-            ReadFailureCard(refusedFolder: folderRefusal) { reloads += 1 }
+            RefusedFolderCard(refusal: folderRefusal) { reloads += 1 }
         } else {
             DDMUnreadableCard(
                 failure: unreadableBlueprintFailure,

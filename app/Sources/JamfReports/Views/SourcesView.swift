@@ -4,6 +4,7 @@ import TipKit
 
 struct SourcesView: View {
     @Environment(WorkspaceStore.self) private var workspace
+    @AppStorage("hiddenTabs") private var hiddenTabsRaw: String = ""
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var families: [SnapshotFamily] = []
     @State private var familyReloads = 0
@@ -1203,7 +1204,7 @@ struct SourcesView: View {
             dataDir = try WorkspacePaths.dataDir(for: workspace.profile)
         } catch {
             // Without Config Doctor the reason is on this screen, at the top.
-            return workspace.hasHealthAudit
+            return workspace.tabVisibility(hiddenRaw: hiddenTabsRaw).isVisible(.audit)
                 ? Self.dataFolderNotUsedText(WorkspacePaths.dataDirRefusalKind(error))
                 : L("Data folder not read")
         }

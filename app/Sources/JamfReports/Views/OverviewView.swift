@@ -49,7 +49,7 @@ struct OverviewView: View {
     /// root, silently swallowing tab-switch actions fired from inside it).
     @State var drill: OverviewDrillDown?
     @State private var checklist: GettingStartedChecklist?
-    @AppStorage("hiddenTabs") private var hiddenTabsRaw: String = ""
+    @AppStorage("hiddenTabs") var hiddenTabsRaw: String = ""
     @State var pendingSharedRoot: URL?
     var defaultTrendRange: TrendRange {
         TrendRange(rawValue: defaultTrendRangeRaw) ?? .w4
@@ -99,6 +99,8 @@ struct OverviewView: View {
         .tracksCollecting(into: $collecting)
         // A folder mended or refused while the screen is open changes the collect step.
         .onChange(of: collecting.folderRefusal) { _, _ in Task { await reloadChecklist() } }
+        // A managed preference can hide Health Audit while this screen is up.
+        .onChange(of: hiddenTabsRaw) { _, _ in Task { await reloadChecklist() } }
         .onAppear {
             // Kick the summaries + ea-results scan OFF the main thread so
             // navigating to Overview never freezes; cached data stays on screen

@@ -223,7 +223,7 @@ struct PatchView: View {
 
     @ViewBuilder private var emptyState: some View {
         if let refusal = snapshot.folderRefusal {
-            ReadFailureCard(refusedFolder: refusal) { reloads += 1 }
+            RefusedFolderCard(refusal: refusal) { reloads += 1 }
         } else {
             Self.emptyCard(
                 snapshot, profile: workspace.profile,

@@ -127,8 +127,7 @@ struct DeviceListView: View {
                 .padding(.top, 40)
         } else if store.devices.isEmpty {
             if let refused = store.folderRefusal {
-                ReadFailureCard(refusedFolder: refused,
-                                doctorAvailable: workspace.hasHealthAudit) {
+                RefusedFolderCard(refusal: refused) {
                     Task { await workspace.loadFleetDevices() }
                 }
             } else if store.unreadable.isEmpty {

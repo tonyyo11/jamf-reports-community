@@ -143,7 +143,9 @@ extension OverviewView {
         guard !workspace.demoMode else { return nil }
         // A refused data folder refuses a collect too: the folder is why a card is empty.
         let folder = AutomationHealthModel.shared.dataFolderRefusal.map {
-            SourcesView.dataFolderNotUsedText($0)
+            SourcesView.dataFolderNotUsedText(
+                $0, doctorAvailable: workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
+                    .isVisible(.audit))
         }
         switch section {
         case .managedDevices:

@@ -439,9 +439,8 @@ struct AuditView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             switch selectedTab {
-            // The load reads config.yaml again, so a mended data folder unblocks the run.
-            case 0: Task { await loadCached(); runAudit() }
-            case 1: Task { await loadCached(); runHygiene() }
+            case 0: reloadThenRun(runAudit)
+            case 1: reloadThenRun(runHygiene)
             default: loadDoctorReport()
             }
         }
@@ -1976,6 +1975,17 @@ struct AuditView: View {
         // The caller's ticket: a switch, a cancel or a newer load drops this scan's result.
         guard stillCurrent() else { return }
         integritySummary = summary
+    }
+
+    /// The load reads config.yaml again, so a mended data folder unblocks the run. Nothing runs
+    /// unless that load is still the one for the workspace the Refresh was asked in.
+    private func reloadThenRun(_ run: @escaping @MainActor () -> Void) {
+        let asked = loadKey
+        Task {
+            await loadCached()
+            guard asked == loadKey, loadedKey == asked else { return }
+            run()
+        }
     }
 
     private func runAudit() {
