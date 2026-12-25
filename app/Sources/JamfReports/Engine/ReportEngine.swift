@@ -539,12 +539,14 @@ struct ReportEngine: Sendable {
             return false
         }
         do {
-            if AtomicInstall.isRealFolder(dest) {
-                try replaceArchivedFolder(at: dest, with: file, onLine: onLine)
+            if AtomicInstall.isRealFolder(file) || AtomicInstall.isRealFolder(dest) {
+                try archiveFolder(file, as: dest, replacing: replacing, onLine: onLine)
                 return true
             }
             // Never a folder: one that came in since stops the move.
-            unlink(dest.path)
+            if replacing, unlink(dest.path) != 0, errno != ENOENT {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
             try fm.moveItem(at: file, to: dest)
             return true
         } catch {
@@ -560,29 +562,62 @@ struct ReportEngine: Sendable {
         }
     }
 
-    /// Moves the CSV folder `folder` to `dest`, where the archive has one of that name, by the rule
-    /// for a run that replaces its folder. The move, a slow copy when the archive is on another
-    /// volume, ends on a hidden name, so the archive's folder keeps its place until the swap.
-    private static func replaceArchivedFolder(
-        at dest: URL, with folder: URL, onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
+    /// Moves the CSV folder `folder` into the archive as `dest`, by the rule for a run that
+    /// replaces its folder when the archive has one of that name (`replacing` false: nothing that
+    /// is there, or comes in meanwhile, is replaced). It is copied under a hidden name, swapped in,
+    /// and removed from the report folder last: a move to another volume can stop with its files in
+    /// either place, and until the end the report folder has them all. `copy` is the test seam.
+    static func archiveFolder(
+        _ folder: URL, as dest: URL, replacing: Bool = true,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?,
+        copy: (URL, URL) throws -> Void = { try FileManager.default.copyItem(at: $0, to: $1) }
     ) throws {
         guard AtomicInstall.isRealFolder(folder) else { throw POSIXError(.ENOTDIR) }
-        let fm = FileManager.default
         let name = dest.lastPathComponent
         let arriving = AtomicInstall.stagedURL(for: dest, isDirectory: true)
-        try fm.moveItem(at: folder, to: arriving)
         do {
-            let lost = try Workbook.trashIfLosing(dest, to: arriving)
-            if !lost.isEmpty { onLine?(Workbook.trashedLine(name, holding: lost)) }
-            let kept = try AtomicInstall.install(
-                arriving, at: dest, replacingFolderIf: Workbook.losesNothing)
-            if let kept { onLine?(Workbook.keptLine(name, as: kept)) }
-        } catch {
-            do { try fm.moveItem(at: arriving, to: folder) } catch {
-                AtomicInstall.recover(arriving, of: dest)
+            // Another Mac that archives the same run empties the folder while it is copied here.
+            let files = { Set((RunManifest.entries(of: folder) ?? []).map(\.lastPathComponent)) }
+            let before = files()
+            try copy(folder, arriving)
+            guard !before.isEmpty, before.isSubset(of: files()) else { throw POSIXError(.ENOENT) }
+            if replacing {
+                let lost = AtomicInstall.isRealFolder(dest)
+                    ? try Workbook.trashIfLosing(dest, to: arriving) : []
+                if !lost.isEmpty { onLine?(Workbook.trashedLine(name, holding: lost)) }
+                let kept = try AtomicInstall.install(
+                    arriving, at: dest, replacingFolderIf: Workbook.losesNothing)
+                if let kept { onLine?(Workbook.keptLine(name, as: kept)) }
+            } else {
+                try AtomicInstall.installExclusive(arriving, at: dest)
             }
+        } catch {
+            AtomicInstall.discard(arriving)
             throw error
         }
+        removeArchived(folder, copiedTo: dest, onLine: onLine)
+    }
+
+    /// Removes a run's CSV folder that the archive has as `dest`. One that holds more than the
+    /// copy, or cannot be removed, stays, and a `[warn]` line says which it is.
+    private static func removeArchived(
+        _ folder: URL, copiedTo dest: URL, onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
+    ) {
+        guard AtomicInstall.isEntry(folder) else { return }
+        let message: String
+        // shortcut: looked at, then removed; a file that comes in between goes with it.
+        if Workbook.losesNothing(folder, to: dest) {
+            do { return try FileManager.default.removeItem(at: folder) } catch {
+                message = "[warn] \(dest.lastPathComponent) was copied to the archive and is still "
+                    + "in the report folder: \(error.englishDescription)"
+            }
+        } else {
+            message = "[warn] \(dest.lastPathComponent) stays in the report folder: it holds "
+                + "something its copy in the archive does not, or could not be checked. Compare "
+                + "the two before you remove either."
+        }
+        AppLogger.report.warning("\(message, privacy: .private)")
+        onLine?(.init(timestamp: Date(), level: .warn, text: message))
     }
 
     // MARK: - Summary JSON emission (mirrors Python _build_summary_from_bridge)

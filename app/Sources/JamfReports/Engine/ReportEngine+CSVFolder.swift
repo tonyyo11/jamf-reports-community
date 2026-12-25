@@ -201,8 +201,8 @@ extension Workbook {
 
     static func keptLine(_ name: String, as kept: URL) -> CLIBridge.LogLine {
         .init(timestamp: Date(), level: .warn,
-              text: "[warn] the earlier \(name) got a file while it was being replaced and was "
-                  + "kept as \(kept.lastPathComponent)")
+              text: "[warn] the earlier \(name) got a file while it was being replaced, or could "
+                  + "not be checked, and was kept as \(kept.lastPathComponent)")
     }
 
     /// Ends a log line with up to five names. Anyone who can write to the folder chose them, and
