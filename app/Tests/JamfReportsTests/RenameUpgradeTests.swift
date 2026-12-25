@@ -212,6 +212,22 @@ final class RenameUpgradeTests: XCTestCase {
         XCTAssertFalse(linkExists)
     }
 
+    /// An administrator reads this key before removing a kept link (wiki page 15), so it may
+    /// not outlive the move it recorded: here a later install made the link anew.
+    func testAMoveThatWaitsForgetsAnEarlierOne() throws {
+        XCTAssertEqual(RenameUpgrade.recordPathKey, "tickerRecordPath")
+        try leaveLink()
+        defaults.set(new.resolvingSymlinksInPath().path, forKey: RenameUpgrade.recordPathKey)
+        defaults.set(1.0, forKey: RenameUpgrade.recordLinkKey)
+        guard case .acquired(let run) = lock.claim() else { return XCTFail("the lock") }
+        defer { run.release() }
+
+        move(StubTickerRegistrar(status: .enabled))
+
+        XCTAssertTrue(linkExists)
+        XCTAssertNil(storedPath)
+    }
+
     func testAnItemThatCannotBeReadIsNotCountedAsMoved() throws {
         try leaveLink()
         let registrar = StubTickerRegistrar(status: .unavailable)

@@ -71,7 +71,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   that another account on the Mac has used the app.
   This waits for a later launch while a run is under way, while the background item is switched
   off in Login Items, or when the registration fails. On a Mac with several accounts,
-  open the app once in each account after the upgrade; then an administrator may remove the link.
+  open the app once in each account after the upgrade. Before an administrator removes the link,
+  check that each account's background item has moved
+  ([Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro) shows how).
   An account with a workspace folder of its own, or a home outside `/Users`, is not seen, and its
   scheduled runs stop when the link goes until it opens the app.
 - **Permissions.** Workspace folders become readable only by you. So does the default
@@ -126,7 +128,8 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
    `/Applications/Junco.app`. The link at the old name does not last: it goes when an
    administrator who has had scheduled runs set up opens Junco. It stays on a Mac where the app
    sees that another account has used it, or cannot look into a home folder, until an
-   administrator removes it, which is safe once everyone on that Mac has opened Junco.
+   administrator removes it, which is safe once the background item of every account that had
+   scheduled runs has moved ([how to check](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro)).
 
 ### The app no longer runs as root
 

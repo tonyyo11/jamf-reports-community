@@ -91,6 +91,9 @@ enum RenameUpgrade {
         guard linkIsOurs || (attributes == nil && !moved) else { return }
 
         if !moved {
+            // No record until it is made: an administrator reads this key before removing a
+            // kept link (wiki page 15).
+            defaults.removeObject(forKey: recordPathKey)
             guard registerAgain(registrar, defaults: defaults, lock: lock) else { return }
             defaults.set(running.path, forKey: recordPathKey)
             if let linkDate { defaults.set(linkDate, forKey: recordLinkKey) }

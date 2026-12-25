@@ -242,8 +242,19 @@ The app removes the link when an administrator who has had scheduled runs set up
 opening it moves only that account's background item. So it keeps the link where another account
 has used the app (its home holds a `Jamf-Reports` folder), where a home folder cannot be looked
 into, or where a configuration profile sets the workspace folder and there is a second account. An
-account left over from someone who has gone counts too. Once everyone on that Mac has opened
-`Junco.app`, with its background item on in Login Items, an administrator may remove the link:
+account left over from someone who has gone counts too.
+
+Before you remove the link, check each account that had scheduled runs. In that account, quit
+`Junco.app` if it is open, open it again, and then run:
+
+```zsh
+defaults read com.tonyyo.jamfreports tickerRecordPath
+```
+
+It prints `/Applications/Junco.app` once that account's background item has moved. Anything else,
+an error included, means it has not: the move waits while a run is under way, while the item is
+switched off in Login Items, or when the registration fails, and is tried again the next time the
+app opens. Once every such account prints that path, an administrator may remove the link:
 
 ```zsh
 app=/Applications/JamfReports.app
