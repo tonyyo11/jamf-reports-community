@@ -60,7 +60,7 @@ final class DiagnosticRedactor {
     private var workspaceNameRegex: NSRegularExpression?
     private var loginRules: [RunRecordLogins] = []
 
-    private let secretPatterns: [(NSRegularExpression, String)]
+    static let secretPatterns = buildSecretPatterns()
     private let hostnameURLRE: NSRegularExpression
     private let hostnameBareRE: NSRegularExpression
     private let emailRE: NSRegularExpression
@@ -137,7 +137,6 @@ final class DiagnosticRedactor {
         self.redactDeviceNames = redactDeviceNames
         self.redactUsernames = redactUsernames
         self.salt = SymmetricKey(size: .bits128)
-        self.secretPatterns = Self.buildSecretPatterns()
         self.hostnameURLRE = Self.mustCompile(
             #"(https?://)([a-z0-9][a-z0-9\-\.]{1,253}\.[a-z]{2,63})\b"#, [.caseInsensitive])
         // This and the address below are held to the longest valid name and address, so a long
@@ -277,7 +276,7 @@ final class DiagnosticRedactor {
                 .contains { $0.isLetter || $0.isNumber }
         }
         return Self.replacing(cuts, over: sentences, in: text, splitting: chosen) {
-            secretPatterns.flatMap { ranges($0.0) }
+            Self.secretPatterns.flatMap { ranges($0.0) }
         }
     }
 
@@ -351,7 +350,7 @@ final class DiagnosticRedactor {
     func redactText(_ text: String) -> String {
         // First, so no other pattern breaks the marker or runs on into the sentence.
         var out = cutSystemSentences(text)
-        for (re, template) in secretPatterns {
+        for (re, template) in Self.secretPatterns {
             out = re.stringByReplacingMatches(
                 in: out, range: NSRange(location: 0, length: (out as NSString).length),
                 withTemplate: template)
@@ -757,7 +756,7 @@ final class DiagnosticRedactor {
         return mutable as String
     }
 
-    static func buildSecretPatterns() -> [(NSRegularExpression, String)] {
+    private static func buildSecretPatterns() -> [(NSRegularExpression, String)] {
         var patterns: [(NSRegularExpression, String)] = []
         func add(_ pattern: String, _ template: String, ci: Bool = true) {
             patterns.append((mustCompile(pattern, ci ? [.caseInsensitive] : []), template))

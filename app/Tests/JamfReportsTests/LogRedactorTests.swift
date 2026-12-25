@@ -29,12 +29,22 @@ final class LogRedactorTests: XCTestCase {
             ("a Bearer hunter2hunter2hunter2 b", "hunter2hunter2hunter2"),
             ("a eyJhunter2hunter2.hunter2hunter2.hunter2hunter2 b",
              "eyJhunter2hunter2.hunter2hunter2.hunter2hunter2"),
-            ("password=hunter2, x", "hunter2"),
+            ("password=hunter2, x", "hunter2"), ("🔑 é password='hunter2' x", "hunter2"),
+            ("x api_key: \"hunter2hunter2\"", "hunter2hunter2"),
+            ("my_token = 'hunter2hunter2', x", "hunter2hunter2"),
+            ("Authorization: Basic hunter2hunter2hunter2 x", "hunter2hunter2hunter2"),
+            ("x --notify=hunter2 y", "hunter2"), ("https://h.example/a?sig=hunter2&b", "hunter2"),
+            ("url: \"https://h.example/hunter2\" x", "https://h.example/hunter2"),
+            ("webhook_url: https://h.example/hunter2 x", "https://h.example/hunter2"),
+            ("timestamp_authority: 'https://h.example/hunter2'", "https://h.example/hunter2"),
+            ("to https://hooks.slack.com/services/hunter2 x",
+             "https://hooks.slack.com/services/hunter2"),
         ] {
             let parts = LogRedactor.credentialParts(in: text).joined()
             XCTAssertEqual(
                 Set(parts.map { (text as NSString).substring(with: $0) }), [value], text)
-            XCTAssertFalse(LogRedactor.redact(text).contains("hunter2"), text)
+            XCTAssertFalse(
+                LogRedactor.redactedForSharing(text, profile: nil).contains("hunter2"), text)
         }
         XCTAssertTrue(LogRedactor.credentialParts(in: "nothing to hide: é 1").joined().isEmpty)
     }

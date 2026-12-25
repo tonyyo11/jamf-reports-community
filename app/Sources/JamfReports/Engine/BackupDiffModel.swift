@@ -574,8 +574,20 @@ enum BackupDiffModel {
         func places(_ parts: [NSRange]) -> IndexSet {
             parts.reduce(into: IndexSet()) { $0.insert(integersIn: Range($1) ?? 0..<0) }
         }
+        // What starts in a hidden part whose end is known is hidden and would go on past that end.
+        // Of that only what stands right behind the closing tags is the rule's.
+        let closed = places(
+            masked.closedParts.map { NSRange(location: $0.location, length: $0.length + 1) })
+        let original = masked.original
         var wanted = places(
-            LogRedactor.credentialParts(in: masked.original as String).flatMap { $0 })
+            LogRedactor.credentialParts(in: original as String).joined().compactMap { part in
+                guard closed.contains(part.location) else { return part }
+                let tag = original.range(of: "</", options: .literal, range: part).location
+                guard tag != NSNotFound else { return nil }
+                return behindTags?.firstMatch(
+                    in: original as String, options: .anchored,
+                    range: NSRange(location: tag, length: NSMaxRange(part) - tag))?.range(at: 1)
+            })
         for _ in 0..<4 {
             let found = LogRedactor.credentialParts(in: masked.text).reduce(into: IndexSet()) {
                 var after = masked
@@ -793,6 +805,11 @@ enum BackupDiffModel {
         return pattern?.firstMatch(in: text as String, options: .anchored, range: near) != nil
     }
 
+    /// Closing tags and what stands between them and the next tag. A `<` starts none when no `>`
+    /// follows it within the part.
+    private static let behindTags = compiled([
+        #"(?:</[^<>\s]*+>)++([^<]*+(?:<(?![/!?_A-Za-z][^<>]*+>)[^<]*+)*+)"#
+    ]).first
     private static let keyBegin = compiled(["-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----"]).first
     private static let keyEnd = compiled(["-----END [A-Z ]{0,40}PRIV"]).first
     /// A key on the line of its BEGIN, right behind it or after blanks or written-out line ends.

@@ -459,15 +459,12 @@ enum LogRedactor {
     /// caller that hides other parts first: a line that has changed can lack the name a rule needs.
     static func credentialParts(in text: String) -> [[NSRange]] {
         let whole = NSRange(text.startIndex..., in: text)
-        let rules = patterns.map { ($0.regex, $0.template) }
-            + DiagnosticRedactor.buildSecretPatterns()
-        return rules.map { regex, template in
+        return (patterns.map(\.regex) + DiagnosticRedactor.secretPatterns.map(\.0)).map { regex in
             regex.matches(in: text, range: whole).map { match in
-                // A template keeps the first group, and the last one when it ends with it.
+                // A rule keeps its first group if it has one, and its last where it has more.
                 let last = match.numberOfRanges - 1
                 let start = last > 0 ? NSMaxRange(match.range(at: 1)) : match.range.location
-                let end = last > 1 && template.hasSuffix("$\(last)")
-                    ? match.range(at: last).location : NSMaxRange(match.range)
+                let end = last > 1 ? match.range(at: last).location : NSMaxRange(match.range)
                 return NSRange(location: start, length: end - start)
             }
         }
