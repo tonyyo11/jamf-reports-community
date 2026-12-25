@@ -172,12 +172,15 @@ enum AtomicInstall {
     /// it holds anything else: a writer that had it open can add a file at any moment. Through
     /// the folder's descriptor, so a link put in its place cannot send the removal elsewhere.
     static func removeFolder(_ url: URL, holding names: [String]) throws {
-        let folder = open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-        guard folder >= 0 else { throw posixError() }
-        defer { close(folder) }
-        for name in names + [".DS_Store"] {
-            let removed = unlinkat(folder, name, 0) == 0
-            guard removed || errno == ENOENT else { throw posixError() }
+        do {
+            let folder = open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard folder >= 0 else { throw posixError() }
+            // Closed before the rmdir: a share can refuse to remove a folder that is open.
+            defer { close(folder) }
+            for name in names + [".DS_Store"] {
+                let removed = unlinkat(folder, name, 0) == 0
+                guard removed || errno == ENOENT else { throw posixError() }
+            }
         }
         guard rmdir(url.path) == 0 else { throw posixError() }
     }

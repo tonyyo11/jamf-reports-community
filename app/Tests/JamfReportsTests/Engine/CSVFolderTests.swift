@@ -588,6 +588,12 @@ final class CSVFolderTests: XCTestCase {
             let there = share.appendingPathComponent("report_csv")
             try FileManager.default.moveItem(at: folder, to: there)
             defer { chmod(share.path, 0o700) }
+            // Root is refused nothing.
+            chmod(share.path, 0)
+            var info = stat()
+            let refused = lstat(there.path, &info) != 0
+            chmod(share.path, 0o700)
+            try XCTSkipUnless(refused, "the folder could still be looked at")
             let lines = Lines()
             try ReportEngine.archiveFolder(there, as: held, onLine: { line in
                 lines.add(line)
