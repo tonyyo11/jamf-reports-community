@@ -459,7 +459,9 @@ final class SharedConfigPinTests: XCTestCase {
         XCTAssertNotNil(sendable())
         guard case .pin(let upgraded) = SharedConfigPin.read(
             profile: profile, appSupport: appSupport) else { return XCTFail("pin missing") }
-        XCTAssertEqual(Set(upgraded.pinnedKeys), Set(SharedConfigPin.Key.allCases.map(\.rawValue)))
+        XCTAssertEqual(
+            Set(upgraded.pinnedKeys),
+            Set(SharedConfigPin.Key.allCases.map(\.rawValue) + ["retention.limits"]))
         XCTAssertEqual(upgraded.protectProfile, "protect-a")
     }
 
@@ -814,7 +816,7 @@ final class SharedConfigPinTests: XCTestCase {
             "output.output_dir", "retention.mode", "retention.archive_dir", "notify.url",
         ])
         XCTAssertEqual(drifts[1].pinned, "archive")
-        XCTAssertEqual(drifts[1].current, "delete")
+        XCTAssertEqual(drifts[1].current, "delete (limits not recorded)")
         XCTAssertTrue(SharedConfigPin.diff(pinned: base, current: base).isEmpty)
     }
 
@@ -1347,7 +1349,8 @@ final class SharedConfigPinTests: XCTestCase {
         let drifts = check().drifts
         XCTAssertEqual(row.items.map(\.action), drifts.map { .confirmSharedConfig([$0]) })
         XCTAssertTrue(row.detail.contains(
-            "retention.mode\n  pinned: \"archive\"\n  now:    \"delete\""))
+            "retention.mode\n  pinned: \"archive\"\n  now:    \"delete (older than 30 days, "
+                + "newest 0 of a kind kept, summaries kept)\""))
         XCTAssertTrue(row.detail.contains("hooks.example.com"))
         XCTAssertTrue(row.detail.contains("collector.attacker.test"))
         XCTAssertFalse(row.detail.contains("secret-token"))

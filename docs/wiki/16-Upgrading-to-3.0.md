@@ -164,8 +164,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
    - `output.output_dir`: reports go to `Generated Reports` in the workspace.
    - `output.archive_dir`: older reports are not moved to an archive. They stay in the reports
      folder.
-   - `retention.archive_dir`: with `retention.mode: archive`, no old snapshots are cleaned up. The
-     one-time rewrite of Lost Mode text and account names in saved files is not marked as done.
+   - `retention.archive_dir`: with `retention.mode: archive`, or a `delete` this Mac has not
+     confirmed, no old snapshots are cleaned up. The one-time rewrite of Lost Mode text and account
+     names in saved files is not marked as done.
    - `charts.historical_csv_dir`: the daily summaries are written to and read from
      `snapshots/summaries` in the workspace, and none of them are cleaned up. Days written there do
      not move when you correct the line. The app lists no saved CSV snapshots meanwhile.

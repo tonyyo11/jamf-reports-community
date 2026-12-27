@@ -85,6 +85,59 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// `jamf_school`, `protect_only`), "" when config.yaml names none. Not a config key: the
     /// product is derived from the `profiles:` block or `school_cli` (`Key.product`).
     var product: String = ""
+    /// What `retention.mode: delete` deletes by, recorded with the mode: a Confirm of `delete`
+    /// accepts these too. Nil in a record saved by an app that does not know them.
+    var retentionLimits: RetentionLimits?
+
+    /// In `pinnedKeys` once the limits were recorded, in any mode. An older app that saves the
+    /// record drops the field and keeps this, so limits it dropped are not taken from config.yaml
+    /// a second time.
+    private static let limitsEntry = "retention.limits"
+
+    /// `retention`'s limits as `RetentionConfig` reads them.
+    struct RetentionLimits: Codable, Sendable, Equatable {
+        /// 0 for no age rule.
+        let days: Int
+        let count: Int
+        let summaries: Bool
+
+        init(_ config: RetentionConfig) {
+            days = max(0, config.keepDays)
+            count = config.keepCount
+            summaries = config.includesSummaries
+        }
+
+        fileprivate var text: String {
+            let age = days == 0 ? "any age" : "older than \(days) \(days == 1 ? "day" : "days")"
+            // `Policy.isActive`: with neither limit set nothing is swept.
+            let snapshots = days == 0 && count == 0
+                ? "no limit set, so nothing is deleted" : "\(age), newest \(count) of a kind kept"
+            return snapshots + ", summaries " + (summaries ? "too" : "kept")
+        }
+    }
+
+    /// The mode as a row shows it and a Confirm compares it: `delete` with its limits.
+    private var retentionText: String {
+        guard retentionMode == RetentionConfig.Mode.delete.rawValue else { return retentionMode }
+        return "\(retentionMode) (\(retentionLimits?.text ?? "limits not recorded"))"
+    }
+
+    /// Whether `config` has the recorded mode and, for `delete`, the recorded limits.
+    private func accepts(_ config: RetentionConfig) -> Bool {
+        config.resolvedMode.rawValue == retentionMode
+            && (config.resolvedMode != .delete || RetentionLimits(config) == retentionLimits)
+    }
+
+    /// Archives in place of deleting: by the accepted limits, so what is moved is what this Mac
+    /// would have deleted.
+    private func archiveInstead(_ config: inout RetentionConfig) {
+        config.mode = RetentionConfig.Mode.archive.rawValue
+        guard retentionMode == RetentionConfig.Mode.delete.rawValue,
+              let limits = retentionLimits else { return }
+        config.snapshotKeepDays = limits.days
+        config.snapshotKeepCount = limits.count
+        config.includeSummaries = limits.summaries
+    }
 
     /// One pinned key, named as it is written in config.yaml.
     enum Key: String, CaseIterable, Sendable {
@@ -146,7 +199,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             case .archiveDir: pin.archiveDir
             case .dataDir: pin.dataDir
             case .retentionEnabled: String(pin.retentionEnabled)
-            case .retentionMode: pin.retentionMode
+            case .retentionMode: pin.retentionText
             case .retentionArchiveDir: pin.retentionArchiveDir
             case .sharedEnabled: pin.sharedEnabled
             case .historicalDir: pin.historicalDir
@@ -182,7 +235,9 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             case .archiveDir: pin.archiveDir = source.archiveDir
             case .dataDir: pin.dataDir = source.dataDir
             case .retentionEnabled: pin.retentionEnabled = source.retentionEnabled
-            case .retentionMode: pin.retentionMode = source.retentionMode
+            case .retentionMode:
+                pin.retentionMode = source.retentionMode
+                pin.retentionLimits = source.retentionLimits
             case .retentionArchiveDir: pin.retentionArchiveDir = source.retentionArchiveDir
             case .sharedEnabled: pin.sharedEnabled = source.sharedEnabled
             case .historicalDir: pin.historicalDir = source.historicalDir
@@ -241,6 +296,13 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         unconfirmed.removeAll { $0 == key.rawValue }
         firstSightReview.removeAll { $0 == key.rawValue }
         heldAtUnattendedFirstSight.removeAll { $0 == key.rawValue }
+        if key == .retentionMode { noteLimitsRecorded() }
+    }
+
+    private var hasLimitsEntry: Bool { pinnedKeys.contains(Self.limitsEntry) }
+
+    private mutating func noteLimitsRecorded() {
+        if !hasLimitsEntry { pinnedKeys.append(Self.limitsEntry) }
     }
 
     /// Each key whose value differs, in `Key.allCases` order.
@@ -299,6 +361,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         // Nothing is opted in until a Confirm, whatever the shared file already lists.
         pin.collectOptIn = ""
         pin.pinnedKeys = Key.allCases.map(\.rawValue)
+        pin.noteLimitsRecorded()
         let held = unconfirmedKeys(
             current: current, workspace: workspace, profile: profile, among: Set(Key.allCases))
         // The one read of the origin: an unattended first sight also holds what nobody on this
@@ -412,6 +475,14 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 collectSkipNames(current.collectSkip).filter(legacyCollectSkipKinds.contains))
         }
         if missing.contains(.collectOptIn) { upgraded.collectOptIn = "" }
+        // The limits alone, never the mode beside them, and only those this Mac was using: beside
+        // another mode they wait for a Confirm of the mode, which records them itself.
+        if shown == nil, !pin.hasLimitsEntry {
+            if current.retentionMode == pin.retentionMode {
+                upgraded.retentionLimits = current.retentionLimits
+            }
+            upgraded.noteLimitsRecorded()
+        }
         upgraded.unconfirmed += unconfirmedKeys(
             current: current, workspace: workspace, profile: profile, among: missing
         ).map(\.rawValue)
@@ -518,8 +589,23 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 ConfigLoader.textValue(raw("output", "file_prefix"))) ?? "",
             product: profile.flatMap {
                 EnvironmentProfiles.product(fromRaw: root, workspace: $0)?.rawValue
-            } ?? ""
+            } ?? "",
+            retentionLimits: retentionLimits(fromRoot: root)
         )
+    }
+
+    /// Through the decoder, so the recorded limits are the ones a sweep would use, and without the
+    /// block's other keys, which the whole file's load reads less strictly. Nil when a limit does
+    /// not decode, which turns retention off: no number stands in for it.
+    private static func retentionLimits(fromRoot root: [String: Any]) -> RetentionLimits? {
+        let names = [RetentionConfig.CodingKeys.snapshotKeepDays, .snapshotKeepCount,
+                     .includeSummaries].map(\.rawValue)
+        let block = (ConfigLoader.rawValue(at: ["retention"], in: root) as? [String: Any] ?? [:])
+            .filter { names.contains($0.key) }
+        guard let data = try? JSONSerialization.checkedData(withJSONObject: block),
+              let config = try? JSONDecoder().decode(RetentionConfig.self, from: data)
+        else { return nil }
+        return RetentionLimits(config)
     }
 
     /// The pinned form of a `collect_skip` or `collect_opt_in` value: every typed name
@@ -1243,11 +1329,12 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     }
 
     /// The keys an upgrade took from config.yaml at first sight: the ones the stored pin did not
-    /// list, and the product when the stored pin had none.
+    /// list, the product when the stored pin had none, and the mode when it lacked the limits.
     private static func adoptedKeys(stored: SharedConfigPin, upgraded: SharedConfigPin) -> [Key] {
         Key.allCases.filter {
             !stored.pinnedKeys.contains($0.rawValue)
                 || ($0 == .product && stored.product.isEmpty && !upgraded.product.isEmpty)
+                || ($0 == .retentionMode && !stored.hasLimitsEntry)
         }
     }
 
@@ -1828,22 +1915,22 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
 
     // MARK: - Effective values
 
-    /// `retention` with the drifted keys put back to a safe value: a changed mode archives,
-    /// never deletes, a changed `enabled` keeps the pinned setting, and a changed
+    /// `retention` with the drifted keys put back to a safe value: a changed mode, or changed
+    /// limits of `delete`, archives by the limits this Mac accepted and never deletes, a changed
+    /// `enabled` keeps the pinned setting, and a changed
     /// `archive_dir` reads as the default `_archive` in the workspace. Each is judged on the
     /// value `config` holds as well as on the file `check` read, since the file can be back at
     /// the pinned value by the time the sweep runs.
     static func effectiveRetention(_ config: RetentionConfig?, check: Check) -> RetentionConfig? {
         guard var safe = config else { return config }
-        if check.isDrifted(.retentionMode) { safe.mode = RetentionConfig.Mode.archive.rawValue }
+        let isModeHeld = check.isDrifted(.retentionMode)
+        if isModeHeld { safe.mode = RetentionConfig.Mode.archive.rawValue }
         if check.isDrifted(.retentionEnabled) {
             safe.enabled = check.pinned?.retentionEnabled ?? false
         }
         if check.isDrifted(.retentionArchiveDir) { safe.archiveDir = nil }
         guard let pin = check.pinned else { return safe }
-        if safe.resolvedMode.rawValue != pin.retentionMode {
-            safe.mode = RetentionConfig.Mode.archive.rawValue
-        }
+        if isModeHeld || !pin.accepts(safe) { pin.archiveInstead(&safe) }
         if safe.isEnabled != pin.retentionEnabled { safe.enabled = pin.retentionEnabled }
         let held = (safe.archiveDir ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if WorkspacePaths.expandTilde(held) != pin.retentionArchiveDir { safe.archiveDir = nil }
@@ -2506,6 +2593,7 @@ extension SharedConfigPin {
         collectSkip = try c.decodeIfPresent(String.self, forKey: .collectSkip) ?? ""
         collectOptIn = try c.decodeIfPresent(String.self, forKey: .collectOptIn) ?? ""
         filePrefix = try c.decodeIfPresent(String.self, forKey: .filePrefix) ?? ""
+        retentionLimits = try c.decodeIfPresent(RetentionLimits.self, forKey: .retentionLimits)
         // Not in the earlier-pin fallback above, so a pin from before the key adopts it.
         product = try c.decodeIfPresent(String.self, forKey: .product) ?? ""
     }
