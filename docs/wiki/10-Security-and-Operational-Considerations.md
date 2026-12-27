@@ -439,11 +439,12 @@ collect time, not stored in the app. A shared workspace pins `retention.enabled`
 or to one of these limits while the mode is `delete`, archives on a Mac that has not confirmed it,
 by the limits that Mac accepted before; one Confirm of `retention.mode` in Config Doctor accepts
 the mode and the limits it shows. While a Mac waits for the Confirm, old snapshots collect in the
-archive folder (`_archive` in the workspace when none is set), and only that Mac's screens and run
-log say so. What was archived meanwhile stays there after the Confirm. On a local workspace the
-file is the only authority. `retention.enabled` is
-**off by default** — raw `jamf-cli-data/` snapshots are kept indefinitely until an admin opts
-in, so this risk only applies to workspaces that have already turned retention on.
+archive folder (`_archive` in the workspace when none is set), and only that Mac's screens and
+run log say so. What was archived meanwhile stays there after the Confirm. If its
+`retention.archive_dir` line is refused as mistyped, nothing is cleaned up while it waits. On a
+local workspace the file is the only authority. `retention.enabled` is **off by default** — raw
+`jamf-cli-data/` snapshots are kept indefinitely until an admin opts in, so this risk only
+applies to workspaces that have already turned retention on.
 
 **A peer who can write the shared `config.yaml` steers every Mac.** On a shared workspace
 each Mac reads the same file, so whoever can write the folder, or the sync account behind
