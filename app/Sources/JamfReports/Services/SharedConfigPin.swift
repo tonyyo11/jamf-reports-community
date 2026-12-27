@@ -1860,7 +1860,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     ) -> NotifyConfig? {
         guard var safe = notify else { return nil }
         let result = check(profile: profile, appSupport: appSupport)
-        if result.isDrifted(.notifyURL) { return nil }
+        if result.isDrifted(.notifyURL) { return shortCards(safe, while: result) }
         if result.isDrifted(.notifyDetail) { safe.detail = NotifyConfig.Detail.minimal.rawValue }
         if result.isDrifted(.notifyHeartbeat) {
             safe.heartbeat = result.pinned?.notifyHeartbeat ?? false
@@ -1874,6 +1874,17 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         }
         if (safe.heartbeat ?? false) != pin.notifyHeartbeat { safe.heartbeat = pin.notifyHeartbeat }
         return safe
+    }
+
+    /// `notify` with its least detail for a workspace with no pin that nothing marks as shared,
+    /// while its folder, or the one it is in, cannot be listed (`sharedCurrent`): its runs go on,
+    /// and one that fails with no card reaches nobody. Every other setting of it stays held, and
+    /// a webhook held for any other reason gets nil.
+    private static func shortCards(_ notify: NotifyConfig, while check: Check) -> NotifyConfig? {
+        guard case .folderNotListed? = check.unreadableConfig else { return nil }
+        var short = notify
+        short.detail = NotifyConfig.Detail.minimal.rawValue
+        return short
     }
 
     /// Whether this run may send to the authority it loaded, `typed` (`output.timestamp_authority`

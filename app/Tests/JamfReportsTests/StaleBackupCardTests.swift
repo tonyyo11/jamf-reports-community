@@ -353,6 +353,9 @@ final class StaleBackupCardTests: XCTestCase {
         try XCTSkipIf(getuid() == 0, "mode 0 does not stop root")
         let workspaces = try XCTUnwrap(ProfileService.workspaceURL(for: workspaceName))
             .deletingLastPathComponent().path
+        // Without a record of what this Mac accepted the card is the short one (the test below).
+        let shown = try XCTUnwrap(SharedConfigPin.previewTreatAsShared(profile: workspaceName))
+        try SharedConfigPin.treatAsShared(profile: workspaceName, shown: shown)
         // Readable by path and not listable: the workspace names in it cannot be hidden.
         chmod(workspaces, 0o300)
         defer { chmod(workspaces, 0o700) }
@@ -362,6 +365,21 @@ final class StaleBackupCardTests: XCTestCase {
         let card = try XCTUnwrap(WebhookCapture.posted.first)
         XCTAssertTrue(card.contains("Backup missing"), card)
         XCTAssertTrue(card.contains("names in the error could not be hidden"), card)
+        XCTAssertFalse(card.contains("peerteam"), card)
+    }
+
+    /// With no record and a folder that cannot be listed, the short card says a backup is missing.
+    func testAMissingBackupIsToldWhileTheFolderCannotBeListed() async throws {
+        try XCTSkipIf(getuid() == 0, "root lists any folder")
+        let workspaces = try XCTUnwrap(ProfileService.workspaceURL(for: workspaceName))
+            .deletingLastPathComponent().path
+        chmod(workspaces, 0o300)
+        await wake(0, finds: stale(newest: nil, "peerteam has no backup"))
+        chmod(workspaces, 0o700)
+        await wake(1, finds: stale(newest: nil, "peerteam has no backup"))
+        XCTAssertEqual(WebhookCapture.posted.count, 1, "said once")
+        let card = try XCTUnwrap(WebhookCapture.posted.first)
+        XCTAssertTrue(card.contains("Backup missing"), card)
         XCTAssertFalse(card.contains("peerteam"), card)
     }
 

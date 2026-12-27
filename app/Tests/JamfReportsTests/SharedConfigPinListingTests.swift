@@ -277,6 +277,31 @@ final class SharedConfigPinListingTests: XCTestCase {
         XCTAssertTrue(SharedConfigPin.check(profile: profile, appSupport: appSupport).isLocal)
     }
 
+    /// The one setting that is not held without a record: a run that fails has to be told. The
+    /// card has its least detail; the heartbeat is as typed, or its absence would be an alarm.
+    func testAWorkspaceWithoutARecordStillSendsTheShortCard() throws {
+        try write(folder: "ReportsHere", sharing: false)
+        let typed = NotifyConfig(
+            enabled: true, provider: "teams", url: "https://hooks.example.com/a", detail: "full",
+            heartbeat: true)
+        try unlisted {
+            let sent = try XCTUnwrap(SharedConfigPin.effectiveNotify(
+                typed, profile: profile, appSupport: appSupport))
+            XCTAssertEqual(sent.resolvedDetail, .minimal)
+            XCTAssertEqual(sent.resolvedURL, typed.resolvedURL)
+            XCTAssertTrue(sent.sendsHeartbeat)
+        }
+        XCTAssertFalse(SharedConfigPin.hasPin(profile: profile, appSupport: appSupport))
+        // One its own config.yaml marks as shared is held as at any unattended first look.
+        try write(folder: "ReportsHere", sharing: true)
+        try unlisted {
+            try SharedConfigPin.withFirstSightOrigin(.unattended) {
+                XCTAssertNil(SharedConfigPin.effectiveNotify(
+                    typed, profile: profile, appSupport: appSupport))
+            }
+        }
+    }
+
     private func oldSnapshots(in folder: String) throws -> [URL] {
         let kind = workspace.appendingPathComponent("\(folder)/computers-list", isDirectory: true)
         try fileManager.createDirectory(at: kind, withIntermediateDirectories: true)

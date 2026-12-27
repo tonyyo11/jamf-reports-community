@@ -176,6 +176,9 @@ final class ScheduledRunFailureCardTests: XCTestCase {
                 errorDescription: "the reason", recorder: recorder, scheduleKey: key,
                 stateRoot: state, now: now)
         }
+        // Without a record of what this Mac accepted the card is the short one (the test below).
+        let shown = try XCTUnwrap(SharedConfigPin.previewTreatAsShared(profile: profile))
+        try SharedConfigPin.treatAsShared(profile: profile, shown: shown)
         // Searchable and not listable: the workspace's files open, its neighbours' names do not.
         try FileManager.default.setAttributes(
             [.posixPermissions: 0o300], ofItemAtPath: workspaces.path)
@@ -207,6 +210,69 @@ final class ScheduledRunFailureCardTests: XCTestCase {
         let text = try String(contentsOf: recorder.logURL, encoding: .utf8)
         let said = "[warn] failure card for '\(profile)' sent without the error text"
         XCTAssertEqual(text.components(separatedBy: said).count - 1, 1, text)
+    }
+
+    /// With no record and a folder that cannot be listed, the app cannot tell whether the webhook
+    /// is a teammate's change. A failure is told all the same, in the short card, which is that
+    /// failure's one card of the day.
+    func testAFailureIsToldInTheShortCardWhileTheFolderCannotBeListed() async throws {
+        try XCTSkipIf(getuid() == 0, "root lists any folder")
+        let config = try loadConfig()
+        let state = root.appendingPathComponent("card-state")
+        let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        let reason = "jamf.example.com gave no answer for MAC-0042"
+        for (count, folder) in [workspaces, workspaces.appendingPathComponent(profile)].enumerated() {
+            chmod(folder.path, 0o300)
+            await post("\(count)", reason, state: state, at: .testNoon, config: config)
+            chmod(folder.path, 0o700)
+            XCTAssertEqual(WebhookCapture.posted.count, count + 1, folder.lastPathComponent)
+            await post("\(count)", reason, state: state, at: .testNoon, config: config)
+            XCTAssertEqual(WebhookCapture.posted.count, count + 1, "one card a day")
+        }
+        for card in WebhookCapture.posted {
+            XCTAssertTrue(card.contains("Failed") && card.contains(profile), card)
+            for detail in ["example.com", "MAC-0042", "no answer", "Error"] {
+                XCTAssertFalse(card.contains(detail), "\(detail): \(card)")
+            }
+        }
+    }
+
+    /// The text of this workspace's run logs, all of them.
+    private func runLogs() throws -> String {
+        let folder = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+            .appendingPathComponent("automation/logs")
+        return try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            .map { try String(contentsOf: folder.appendingPathComponent($0), encoding: .utf8) }
+            .joined(separator: "\n")
+    }
+
+    /// A webhook this Mac has not confirmed gets no card, and the log of the run that failed says
+    /// so: a scheduled run and a command alike.
+    func testAFailedRunSaysThatNoCardIsSent() async throws {
+        let shown = try XCTUnwrap(SharedConfigPin.previewTreatAsShared(profile: profile))
+        try SharedConfigPin.treatAsShared(profile: profile, shown: shown)
+        JamfCLIInstaller.installedVersionProbe = { "1.28.0" }
+        let said = "[warn] no card about this is sent for '\(profile)'"
+        _ = await runSchedule(schedule(.snapshotOnly), verbose: false)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertFalse(try runLogs().contains(said), "it was sent")
+
+        try writeConfig("notify:\n  enabled: true\n  provider: teams\n"
+            + "  url: \"\(WebhookCapture.webhookURL)/other\"\n")
+        _ = await runSchedule(schedule(.snapshotOnly), verbose: false)
+        XCTAssertEqual(try runLogs().components(separatedBy: said).count - 1, 1)
+        let config = try loadConfig()
+        _ = try await Collect.perform(
+            profile: profile, tiers: [.refresh], force: true, config: config,
+            proCollect: { _, _, _, _, _, _, onLine in
+                onLine(.init(
+                    timestamp: Date(), level: .fail,
+                    text: "\(ReportEngine.summaryNotWrittenMarker) "
+                        + ReportEngine.noSourceLandedReason))
+                return .collected
+            })
+        XCTAssertEqual(try runLogs().components(separatedBy: said).count - 1, 2)
+        XCTAssertEqual(WebhookCapture.posted.count, 1, "nothing more was sent")
     }
 
     func testAFailedSendStampsNothingSoTheNextPassRetries() async throws {

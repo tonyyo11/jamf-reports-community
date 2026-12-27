@@ -1165,7 +1165,7 @@ versions in this repository map to git tags.
   outside the Applications folders is not mentioned.
 - In the CSV extension attribute sheet, a second Add that fails no longer shows the first one's success line beside the error.
 - VoiceOver now reads a clean Config save and setup's workspace and profile steps, and reads warnings that show together on Compliance, Audit, Devices and Schedules as one. A notification save that fails for a profile you just left names it.
-- Settings of a shared config.yaml are used only when this Mac can check them against what it accepted. While it cannot list the workspace's folder or the one it is in, those it cannot check use their safe values, reports and data go to the workspace's own folders, no old snapshots are cleaned up, and the run says why. This holds for a workspace that is not shared too, since the app cannot tell then.
+- Settings of a shared config.yaml are used only when this Mac can check them against what it accepted. While it cannot list the workspace's folder or the one it is in, those it cannot check use their safe values, reports and data go to the workspace's own folders, no old snapshots are cleaned up, and the run says why. This holds for a workspace that is not shared too, since the app cannot tell then. Webhook cards of a workspace without a record of accepted settings on this Mac are the short ones meanwhile, without the error text. The log of a failed run now says when no card is sent because this Mac has not confirmed the webhook.
 
 ## [2.12.0] - 2026-11-23
 
