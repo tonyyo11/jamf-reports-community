@@ -225,6 +225,7 @@ final class TabDestinationScanTests: XCTestCase {
         XCTAssertEqual(Self.unaskedDoctorLines(in: "Checklist.build(connected: ok)"), [1])
         XCTAssertEqual(Self.unaskedDoctorLines(in: "Self.inputs(collecting: ok)"), [1])
         XCTAssertEqual(Self.doctorSentenceLines(in: #"Text("Confirm on Config Doctor")"#), [1])
+        XCTAssertEqual(Self.unaskedJumpLines(in: "ErrorStateView.open(tab)"), [1])
         XCTAssertEqual(
             Self.unaskedJumpLines(in: "isVisible(.audit)\npost(name: .navigateToTab)"), [])
     }

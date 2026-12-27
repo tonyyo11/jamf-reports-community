@@ -1978,15 +1978,22 @@ struct AuditView: View {
         integritySummary = summary
     }
 
+    /// Called when a Refresh has decided, whether or not it started a run. Tests wait on it.
+    static var refreshDecided: (() -> Void)?
+
     /// The load reads config.yaml again, so a mended data folder unblocks the run. The run is for
     /// the workspace the Refresh was asked in. A newer load of it, as a collect ending brings,
-    /// does not cancel the run; that load may not have read the folder yet, so it is read here.
+    /// does not cancel the run; that load may not have read the folder yet, so it is read here,
+    /// and stored, since the run functions ask the stored refusal.
     private func reloadThenRun(_ run: @escaping @MainActor () -> Void) {
         let asked = workspace.profile
         Task {
+            defer { Self.refreshDecided?() }
             await loadCached()
             let refused = await Task.detached { Self.heldSnapshots(asked).refused }.value
-            guard workspace.profile == asked, refused == nil else { return }
+            guard workspace.profile == asked else { return }
+            dataFolderRefusal = refused
+            guard refused == nil else { return }
             run()
         }
     }

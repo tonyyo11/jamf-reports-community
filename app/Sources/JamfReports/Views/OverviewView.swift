@@ -49,6 +49,8 @@ struct OverviewView: View {
     /// root, silently swallowing tab-switch actions fired from inside it).
     @State var drill: OverviewDrillDown?
     @State private var checklist: GettingStartedChecklist?
+    /// An older checklist read can resume after a newer one: only the newest assigns.
+    @State private var checklistTicket = 0
     @AppStorage("hiddenTabs") var hiddenTabsRaw: String = ""
     @State var pendingSharedRoot: URL?
     var defaultTrendRange: TrendRange {
@@ -225,6 +227,8 @@ struct OverviewView: View {
     func reloadChecklist() async {
         let profile = workspace.profile
         guard ProfileService.isValid(profile) else { return }
+        checklistTicket += 1
+        let ticket = checklistTicket
 
         let connected = !workspace.profiles.isEmpty
         // Check disk directly, not the in-memory store: the trend load is now
@@ -269,7 +273,8 @@ struct OverviewView: View {
         }.value
 
         // A read for a profile the sidebar has left must not become this one's checklist.
-        guard !Task.isCancelled, profile == workspace.profile, !workspace.demoMode else { return }
+        guard !Task.isCancelled, ticket == checklistTicket,
+              profile == workspace.profile, !workspace.demoMode else { return }
         let doctor = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw).isVisible(.audit)
         checklist = .build(
             connected: connected,

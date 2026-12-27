@@ -38,6 +38,8 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
     /// The profile belongs to another product, so a Jamf Pro command was not run; the text is
     /// the refusal (`ProfileAuthMethod.Resolved.proRefusal`).
     case wrongProduct(String)
+    /// `jamf_cli.data_dir` is refused, so a run that saves there did not start.
+    case dataFolderRefused(WorkspacePaths.RefusalReason)
     /// The named backup's Jamf Pro part failed or was skipped, so it holds at most Jamf Protect
     /// objects.
     case backupWithoutPro(String)
@@ -135,6 +137,8 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
             return L("Invalid argument: \(detail)")
         case .wrongProduct(let refusal):
             return refusal
+        case .dataFolderRefused(let why):
+            return L("jamf_cli.data_dir is not used on this Mac: \(why.shownText).")
         case .backupWithoutPro(let name):
             return L("Backup \(name) has no Jamf Pro part (its Jamf Pro backup failed or was skipped), so there is nothing to compare. Choose two backups that hold a Jamf Pro backup.")
         case .notEnoughSpace(let free, let need):

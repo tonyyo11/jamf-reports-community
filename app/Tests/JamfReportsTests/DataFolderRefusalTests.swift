@@ -370,11 +370,172 @@ final class DataFolderRefusalTests: XCTestCase {
         XCTAssertTrue(source.contains(
             "isRunningHygiene || workspace.demoMode || dataFolderRefusal != nil)"))
         // Each also refuses a second start: Refresh reaches them while a run goes.
+        // The flag is set on the next line, not inside the Task: two Refreshes arrive together.
         for flag in ["isRunningAudit", "isRunningHygiene"] {
             let guarded = "guard !workspace.demoMode, dataFolderRefusal == nil, !\(flag) "
-                + "else { return }"
+                + "else { return }\n\(flag) = true"
             XCTAssertTrue(source.contains(guarded), flag)
         }
+    }
+
+    /// A stand-in jamf-cli that only notes what it was asked, in `calls.log` beside it.
+    private func stubCLI(in folder: URL) throws -> URL {
+        let calls = folder.appendingPathComponent("calls.log")
+        let stub = folder.appendingPathComponent("stub-cli")
+        try "#!/bin/sh\necho \"$*\" >> '\(calls.path)'\n"
+            .write(to: stub, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
+        return stub
+    }
+
+    /// An audit, a group analysis and a collect save only under the data folder, so for a
+    /// refused one they stop before jamf-cli is run, the sign-in check included.
+    func testNoRunIsStartedForARefusedFolder() async throws {
+        let folder = try workspace(dataDir: "/etc")
+        _ = useTemporaryTickLock()
+        let stub = try stubCLI(in: folder)
+        let (profile, bridge) = (profile, CLIBridge())
+        await ExecutableLocator.$standIn.withValue(stub) {
+            for run in ["audit", "analyze", "collect"] {
+                do {
+                    switch run {
+                    case "audit":
+                        _ = try await bridge.audit(profile: profile, category: nil) { _ in }
+                    case "analyze":
+                        _ = try await bridge.groupHygiene(profile: profile) { _ in }
+                    default:
+                        _ = try await bridge.collect(profile: profile, force: true) { _ in }
+                    }
+                    XCTFail("\(run) ran")
+                } catch CLIBridgeError.dataFolderRefused {
+                } catch {
+                    XCTFail("\(run): \(error)")
+                }
+            }
+        }
+        let calls = folder.appendingPathComponent("calls.log")
+        XCTAssertEqual((try? String(contentsOf: calls, encoding: .utf8)) ?? "", "")
+    }
+
+    /// A workspace a collect has yet to create, or one with no config.yaml, is not refused.
+    func testAFirstCollectIsNotARefusedFolder() async throws {
+        let seeded = try workspace(dataDir: "jamf-cli-data")
+        let bare = seeded.deletingLastPathComponent().appendingPathComponent(profile + "bare")
+        try FileManager.default.createDirectory(at: bare, withIntermediateDirectories: true)
+        _ = useTemporaryTickLock()
+        let stub = try stubCLI(in: seeded)
+        let calls = seeded.appendingPathComponent("calls.log")
+        let (names, bridge) = ([profile + "new", profile + "bare"], CLIBridge())
+        await ExecutableLocator.$standIn.withValue(stub) {
+            for name in names {
+                try? FileManager.default.removeItem(at: calls)
+                do {
+                    _ = try await bridge.collect(profile: name, force: true) { _ in }
+                } catch CLIBridgeError.dataFolderRefused {
+                    XCTFail("\(name) was refused")
+                } catch {
+                    // The stub answers nothing; only the refusal matters here.
+                }
+                XCTAssertTrue(FileManager.default.fileExists(atPath: calls.path), name)
+            }
+        }
+    }
+
+    /// Peers read a run record and the card leaves the Mac, so neither quotes the folder or
+    /// the typed value, which the error's own description does.
+    func testARefusedFolderIsToldWithoutItsPathForARunRecord() {
+        let planted = URL(fileURLWithPath: "/Volumes/jrc-refused-planted/data")
+        let errors: [WorkspacePaths.PathError] = [
+            .disallowedAbsolutePath(planted), .worldReadableFolder(planted),
+            .resolutionEscaped("../jrc-refused-planted", planted),
+            .symlinkedSubfolder("jrc-refused-planted"),
+        ]
+        for error in errors {
+            let told = ConfigLoader.unreadableText(for: error)
+            XCTAssertFalse(told.contains("jrc-refused-planted"), told)
+            XCTAssertTrue(told.hasPrefix("the app does not use a folder this run needs: "), told)
+        }
+    }
+
+    /// The command line's collect: nothing is written to the refused folder or to the default
+    /// one, and the run record and the failure card say why without the path. A scheduled
+    /// collect takes the same `CollectRouter.run` and words its error the same way.
+    func testACommandLineCollectUnderARefusedFolderRecordsAndCardsWhy() async throws {
+        let folder = try workspace(dataDir: "jamf-cli-data")
+        let outside = folder.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("jrc-refused-planted", isDirectory: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        let configURL = folder.appendingPathComponent("config.yaml")
+        try ("jamf_cli:\n  data_dir: \"\(outside.path)\"\n"
+            + "notify:\n  enabled: true\n  provider: teams\n"
+            + "  url: \"\(WebhookCapture.webhookURL)\"\n")
+            .write(to: configURL, atomically: true, encoding: .utf8)
+        let config = try ConfigLoader.load(from: configURL)
+        _ = useTemporaryTickLock()
+        let stub = try stubCLI(in: folder)
+        WebhookCapture.start()
+        defer { WebhookCapture.stop() }
+        let recorder = try XCTUnwrap(
+            ScheduledRunRecorder(
+            workspace: folder, label: "com.github.tonyyo11.jamf-reports-community.refused.cli"))
+        let signals = CLIRunSignals(
+            profile: profile, workspace: folder, config: config,
+            mode: CLIRunSignals.mode(for: .collect), kind: .collect,
+            recorder: recorder, honesty: CollectHonestyWatcher(), startedAt: .testNoon)
+        let profile = profile
+        await ExecutableLocator.$standIn.withValue(stub) {
+            do {
+                try await CollectRouter.run(
+                    workspace: try WorkspaceID(validating: profile),
+                    tiers: Set(CollectionTier.allCases), force: true, config: config,
+                    now: .testNoon, onLine: { _ in })
+                XCTFail("collected")
+            } catch {
+                await signals.finishFailure(error)
+            }
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), [])
+        let fallback = folder.appendingPathComponent("jamf-cli-data")
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: fallback.path), ["computers"])
+        let log = try String(contentsOf: recorder.logURL, encoding: .utf8)
+        let card = WebhookCapture.posted.joined()
+        for told in [log, card] {
+            XCTAssertTrue(told.contains("the app does not use a folder this run needs"), told)
+            XCTAssertFalse(told.contains("jrc-refused-planted"), told)
+        }
+    }
+
+    /// The sidebar's line: the folder was not looked at, so nothing is said about syncing.
+    func testARefusedFolderIsNotNeverSynced() throws {
+        _ = try workspace(dataDir: "/etc")
+        let sync = WorkspaceStore.lastSync(profile: profile)
+        XCTAssertEqual(
+            WorkspaceStore.syncLabel(newest: sync.newest, refused: sync.refused),
+            L("Data folder not read"))
+        let sidebar = try sourceLines("Views/Sidebar.swift")
+        XCTAssertTrue(sidebar.contains("WorkspaceStore.lastSync(profile: profile)"))
+        XCTAssertTrue(sidebar.contains(
+            "syncLabel(\nnewest: sync.newest, refused: sync.refused, now: context.date)"))
+    }
+
+    /// The run functions ask the stored refusal, so the Refresh's own read has to update it: a
+    /// folder mended while the load went on would otherwise start nothing and say nothing.
+    func testTheRefreshReadUpdatesTheStoredRefusal() throws {
+        let source = try sourceLines("Views/AuditView.swift")
+        XCTAssertTrue(source.contains(
+            "guard workspace.profile == asked else { return }\n"
+                + "dataFolderRefusal = refused\n"
+                + "guard refused == nil else { return }\nrun()"))
+    }
+
+    /// An older checklist read can resume after a newer one, so only the newest assigns.
+    func testOnlyTheNewestChecklistReadAssigns() throws {
+        let source = try sourceLines("Views/OverviewView.swift")
+        XCTAssertTrue(source.contains(
+            "guard ProfileService.isValid(profile) else { return }\n"
+                + "checklistTicket += 1\nlet ticket = checklistTicket\n"))
+        XCTAssertTrue(source.contains("guard !Task.isCancelled, ticket == checklistTicket,"))
     }
 
     /// Renders `view`, mends config.yaml once `why` shows, sends Refresh and returns the text
@@ -432,42 +593,64 @@ final class DataFolderRefusalTests: XCTestCase {
         return name
     }
 
+    /// Shows an Audit tab, runs `act` once it has been up a moment, and returns the status line
+    /// each of the `asked` Refreshes left when it decided. A started run sets the line before
+    /// the decision is told, and is then waited for, so none outlives the test.
+    private func statusAfterRefresh(
+        tab: Int, store: WorkspaceStore, asked: Int = 1, act: () -> Void
+    ) async throws -> [String?] {
+        var decided: [String?] = []
+        AuditView.refreshDecided = { decided.append(store.globalStatus) }
+        defer { AuditView.refreshDecided = nil }
+        let host = NSHostingView(rootView: AuditView(selectedTab: tab).environment(store))
+        host.frame = NSRect(
+            x: 0, y: 0, width: PageScaffold<EmptyView>.minSupportedWidth, height: 3000)
+        let window = NSWindow(
+            contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        var turns = 0
+        let deadline = ContinuousClock.now + .seconds(60)
+        while decided.count < asked, ContinuousClock.now < deadline {
+            host.layoutSubtreeIfNeeded()
+            turns += 1
+            if turns == 10 { act() }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertEqual(decided.count, asked, "tab \(tab): the Refresh never decided")
+        while decided.contains(where: { $0 != nil }), store.toast == nil,
+              ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        return decided
+    }
+
+    private func refresh() {
+        NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
+    }
+
     func testARefreshAskedInOneWorkspaceRunsNothingInTheNext() async throws {
         for tab in [0, 1] {
             let other = try workspaceBeside(try workspace(dataDir: "jamf-cli-data"))
             let store = store()
-            var polls = 0
-            _ = try await AccessibilityTree.nodes(
-                of: AuditView(selectedTab: tab).environment(store)
-            ) { _ in
-                polls += 1
-                if polls == 10 {
-                    NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
-                    store.profile = other
-                }
-                return polls > 45
+            let status = try await statusAfterRefresh(tab: tab, store: store) {
+                refresh()
+                store.profile = other
             }
-            // A run with no jamf-cli ends in a failure toast, so none means none started.
-            XCTAssertGreaterThan(polls, 45, "\(tab)")
+            XCTAssertEqual(status, [nil], "\(tab)")
             XCTAssertNil(store.toast, "\(tab): \(store.toast?.message ?? "")")
         }
     }
 
     /// The control for the test above: the same Refresh with no switch does run.
     func testARefreshOnAuditRunsInTheWorkspaceItWasAskedIn() async throws {
-        for tab in [0, 1] {
+        for (tab, started) in [(0, "audit · "), (1, "group-tools analyze · ")] {
             _ = try workspace(dataDir: "jamf-cli-data")
             let store = store()
-            var polls = 0
-            _ = try await AccessibilityTree.nodes(
-                of: AuditView(selectedTab: tab).environment(store)
-            ) { _ in
-                polls += 1
-                if polls == 10 {
-                    NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
-                }
-                return store.toast != nil
-            }
+            let status = try await statusAfterRefresh(tab: tab, store: store) { refresh() }
+            XCTAssertEqual(status, [started + profile], "\(tab)")
+            // A run with no jamf-cli ends in a failure toast.
             XCTAssertNotNil(store.toast, "\(tab)")
         }
     }
@@ -475,21 +658,15 @@ final class DataFolderRefusalTests: XCTestCase {
     /// A collect that ends while the Refresh loads brings a newer load of the same workspace;
     /// the run it was asked for still happens.
     func testARefreshStillRunsWhenACollectEndsWhileItLoads() async throws {
-        for tab in [0, 1] {
+        for (tab, started) in [(0, "audit · "), (1, "group-tools analyze · ")] {
             _ = try workspace(dataDir: "jamf-cli-data")
             let store = store()
-            var polls = 0
-            _ = try await AccessibilityTree.nodes(
-                of: AuditView(selectedTab: tab).environment(store)
-            ) { _ in
-                polls += 1
-                if polls == 10 {
-                    NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
-                    store.beginCollect(for: store.profile)
-                    store.endCollect(for: store.profile)
-                }
-                return store.toast != nil
+            let status = try await statusAfterRefresh(tab: tab, store: store) {
+                refresh()
+                store.beginCollect(for: store.profile)
+                store.endCollect(for: store.profile)
             }
+            XCTAssertEqual(status, [started + profile], "\(tab)")
             XCTAssertNotNil(store.toast, "\(tab)")
         }
     }
@@ -500,17 +677,11 @@ final class DataFolderRefusalTests: XCTestCase {
         for tab in [0, 1] {
             _ = try workspace(dataDir: "/etc")
             let store = store()
-            var polls = 0
-            _ = try await AccessibilityTree.nodes(
-                of: AuditView(selectedTab: tab).environment(store)
-            ) { _ in
-                polls += 1
-                if polls == 10 {
-                    NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
-                    NotificationCenter.default.post(name: .refreshActiveTab, object: nil)
-                }
-                return polls > 45
+            let status = try await statusAfterRefresh(tab: tab, store: store, asked: 2) {
+                refresh()
+                refresh()
             }
+            XCTAssertEqual(status, [nil, nil], "\(tab)")
             XCTAssertNil(store.toast, "\(tab): \(store.toast?.message ?? "")")
         }
     }

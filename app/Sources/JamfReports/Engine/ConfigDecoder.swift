@@ -1705,6 +1705,18 @@ enum ConfigLoader {
     /// period, and the repair a person can do without the app's screens. A refused link keeps
     /// `logText`'s sentence; a decode error that names a key and any other error keep theirs.
     static func unreadableText(for error: Error) -> String {
+        // A refused folder's own text quotes the path or the typed value: peers read the record.
+        switch error as? WorkspacePaths.PathError {
+        case .resolutionEscaped, .disallowedAbsolutePath, .worldReadableFolder,
+             .symlinkedSubfolder:
+            let why = WorkspacePaths.RefusalReason(of: error)
+            // With no workspace, an opt-in held for confirmation reads as one not set.
+            return "the app does not use a folder this run needs: " + (why == .outsideWorkspace
+                ? "it is outside the workspace and not allowed on this Mac (Config Doctor)"
+                : why.logText)
+        case .invalidProfile, .configReadError, nil:
+            break
+        }
         switch error as? LoadError {
         case .fileNotFound?:
             return "config.yaml is missing, so the app did not read it; restore a copy of the file"

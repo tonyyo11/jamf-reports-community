@@ -823,6 +823,19 @@ try await ReportEngine.schoolGenerateReport(
         }
     }
 
+    /// Throws before a run signs in when `jamf_cli.data_dir` is refused: what it fetched would
+    /// have nowhere to be saved. Reads config.yaml, so off the main actor.
+    private nonisolated static func refuseDataFolder(profile: String) async throws {
+        try await Task.detached {
+            do {
+                _ = try WorkspacePaths.dataDir(for: profile)
+            } catch {
+                throw CLIBridgeError.dataFolderRefused(WorkspacePaths.RefusalReason(
+                    of: error, workspace: ProfileService.workspaceURL(for: profile)))
+            }
+        }.value
+    }
+
     private func collectHoldingTickLock(
         profile: String,
         tiers: Set<CollectionTier>,
@@ -833,6 +846,7 @@ try await ReportEngine.schoolGenerateReport(
         // A config.yaml that does not load is the first thing said: it is local and cheap, and
         // no login answer changes it.
         _ = try await Self.routingConfigOffMain(profile: profile, onLine: onLine)
+        try await Self.refuseDataFolder(profile: profile)
         guard await authGuard(profile: profile, onLine: onLine) else {
             return Self.exitCodeUnauthorized
         }
@@ -2090,6 +2104,7 @@ try await ReportEngine.inventoryCSV(
         ) {
             throw CLIBridgeError.wrongProduct(refusal)
         }
+        try await Self.refuseDataFolder(profile: profile)
         guard await authGuard(
             profile: profile, _testExecutable: _testExecutable, onLine: onLine
         ) else {
@@ -2215,6 +2230,7 @@ try await ReportEngine.inventoryCSV(
         ) {
             throw CLIBridgeError.wrongProduct(refusal)
         }
+        try await Self.refuseDataFolder(profile: profile)
         guard await authGuard(
             profile: profile, _testExecutable: _testExecutable, onLine: onLine
         ) else {

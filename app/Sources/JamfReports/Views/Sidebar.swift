@@ -27,7 +27,7 @@ struct Sidebar: View {
     @State private var liveTrendCount = 0
     @State private var liveReportCount = 0
     /// Newest data-folder mtime per profile, read off the main actor; an absent key is unread.
-    @State private var syncedDates: [String: Date?] = [:]
+    @State private var syncedDates: [String: (newest: Date?, refused: Bool)] = [:]
 
     private var visibility: TabVisibility {
         visibilityOverride ?? workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
@@ -294,9 +294,10 @@ struct Sidebar: View {
         if workspace.demoMode {
             // The demo was last synced by its Daily Snapshot Collection run.
             syncText(L("Synced Apr 25, 06:01"))
-        } else if let newest = syncedDates[workspace.profile] {
+        } else if let sync = syncedDates[workspace.profile] {
             TimelineView(.everyMinute) { context in
-                syncText(WorkspaceStore.syncLabel(newest: newest, now: context.date))
+                syncText(WorkspaceStore.syncLabel(
+                    newest: sync.newest, refused: sync.refused, now: context.date))
             }
         }
     }
@@ -319,10 +320,10 @@ struct Sidebar: View {
         liveTrendCount = counts.trends
         liveReportCount = counts.reports
         // After the badges, so the folder scan never delays them.
-        let newest = await Task.detached(priority: .utility) {
-            WorkspaceStore.newestSyncDate(profile: profile)
+        let sync = await Task.detached(priority: .utility) {
+            WorkspaceStore.lastSync(profile: profile)
         }.value
-        if !Task.isCancelled, badgeReads.isLatest(ticket) { syncedDates[profile] = .some(newest) }
+        if !Task.isCancelled, badgeReads.isLatest(ticket) { syncedDates[profile] = sync }
     }
 
     private nonisolated static func readBadgeCounts(
