@@ -356,8 +356,11 @@ writes them. A row for a platform that is not Apple's is counted apart and never
   SIP, firewall, Gatekeeper), prioritized action items, an Actively Exploited Vulnerabilities
   card, and an OS-version donut. The vulnerabilities card counts the Macs whose macOS
   version a later release of the same version fixed an actively exploited vulnerability in,
-  from the cached SOFA feed (CVE IDs and the newest release of that macOS version to update to; Macs on a
-  version the feed no longer lists are counted apart). The rest follows the workspace's security policy (Config → Scoring): a control set to warning
+  from the cached SOFA feed (CVE IDs and the newest release of that macOS version to update to).
+  A Mac with no reported macOS version, or one whose fixes the feed does not list, is not judged:
+  the card says how many, and counts the Macs behind a fix out of the Macs judged. Where the feed
+  lists no release or could judge no Mac, the card says exposure is not known.
+  The rest follows the workspace's security policy (Config → Scoring): a control set to warning
   is not a P0 or P1 gap, an ignored one is left out, hardware-encrypted Macs with
   FileVault off are counted apart, and Macs that did not report a control are left out
   of its counts with a "not reported: N" note. On macOS 27 an AI Posture Insight card says which

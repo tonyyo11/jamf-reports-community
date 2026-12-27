@@ -291,7 +291,9 @@ moved or deleted its `Jamf-Reports` folder, or whose home is outside `/Users`. T
 and that account's scheduled runs stop until it opens `Junco.app`: the next scheduled start fails,
 and after a restart the background item is not loaded.
 
-To remove the old copy, run this from a policy scoped to the Macs that had it, such as a static
+A 3.0 package removes a leftover old copy at its next install, unless one may be running or a copy
+fails its signature check, so this script is for Macs that get no new package. To remove the old
+copy, run this from a policy scoped to the Macs that had it, such as a static
 group of those that reported `old copy`, not to every Mac. It acts only where `Junco.app` is
 installed as a folder and passes its signature check, and it makes the link wherever nothing is at
 the old name:

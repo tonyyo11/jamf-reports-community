@@ -219,8 +219,11 @@ Protect part completes. Protect is backed up even when the Jamf Pro backup fails
 then holds only Protect, the run still reads as failed, and the Backups screen marks it and
 offers no diff for it. Of the scheduled backups that hold only Protect, the clean-up keeps the
 newest 10; once there are 10 Jamf Pro backups, one that is older than all of these goes too, unless
-it still waits for a later backup with a complete Protect part. After you turn Protect off, up to 10
-of them can stay until you delete them, and they can hold credentials. The app never runs
+it still waits for a later backup with a complete Protect part. After you turn Protect off, a
+backup without a Jamf Pro part is removed once 10 newer Jamf Pro backups are kept, unless it still
+waits for a later backup with a complete Protect part. Those still waiting, at most 10, stay until
+you delete them. If no Jamf Pro backups run either, nothing more is removed and up to 10 stay. The
+ones left can hold credentials. The app never runs
 `jamf-cli protect restore`.
 
 **Config copies.** Before a save or a scaffold drops text from config.yaml,

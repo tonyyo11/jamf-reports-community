@@ -358,6 +358,13 @@ workspaces. Data Sources › Environment card › **Resume** continues from wher
 per-workspace choice. Choose **Back up Jamf Pro in this folder** on the Backups screen, or set
 `backup.pro_on_synced_storage`.
 
+**"The backups folder is not available" or "cannot be read".** The Backups screen says the first
+when this Mac cannot reach the folder, as with a share that is not mounted. It says the second
+when `backups` is a link, is not a folder or may not be opened by this Mac: no backup can be kept
+there, so make it an ordinary folder this Mac can open. **Refresh** looks again. Config Doctor
+names the second too, where a backup schedule on this Mac covers the workspace and a Jamf Pro
+backup is expected.
+
 **A custom EA sheet is empty or missing.** Custom EA sheets are built from the extension
 attribute values jamf-cli collected, not from a CSV (retired in 2.11). Run a collect, then
 check the EA Warnings sheet and the Extension Attributes screen: the EA's name must match

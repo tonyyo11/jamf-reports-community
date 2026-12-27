@@ -133,7 +133,9 @@ finished, and a workspace it refuses or skips is not counted), it retires
 - the file has no `LimitLoadToSessionType`, or only `Aqua` (launchd is asked about your login
   session only, so a file for another session type is kept and logged);
 - the file runs at the times the app's schedule does and is started by nothing else, such as a
-  watched folder or an interval. A file at other times is kept, so no run time is lost.
+  watched folder or an interval. A file at other times is kept, so no run time is lost. This
+  condition does not apply to a file of a schedule that **Manage automation** runs: the policy
+  replaces it.
 
 Of the runs, only the background item's own retires a file: **Run now** never does, and neither
 does a run while the item is off in Login Items.
@@ -159,7 +161,9 @@ legacy file the background item has not retired yet, when it is at `<label>.plis
 name the retire reads; Config Doctor names a file under another name), its schedule is on in the
 app and it runs at the same times. Select it and confirm to retire it now. While the background
 item is off, the card says to turn it on first; while a collect, a report or a scheduled run is
-running, the retire is refused with a notice, so try again when that finishes. A retired file no
+running, the retire is refused with a notice, so try again when that finishes. If the item is
+turned off, or the schedule list can no longer be read, part-way through, the files left are kept
+and counted as skipped. A retired file no
 longer starts a run at login: the background item catches up a missed run instead.
 
 Config Doctor names each legacy file still there and says why. It gives a command to remove one
