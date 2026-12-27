@@ -554,6 +554,21 @@ final class ProtectBackupTests: XCTestCase {
             BackupProductResult.protect(inBackup: final)?.state, .skipped)
     }
 
+    /// The Jamf Pro backup stands, so the exit code says nothing: the run hands on what is missing.
+    func test_backupRun_saysThatProtectIsMissingFromABackupThatStands() async throws {
+        let ctx = try makeContext(
+            config: "shared_workspace:\n  enabled: true\n" + proOptIn + connectedConfig + "\n",
+            protect: .ok)
+        try confirmProOptIn(ctx)
+        let run = try await CLIBridge().backupRun(
+            profile: ctx.profile, label: nil, _testExecutable: ctx.stub) { _ in }
+        XCTAssertEqual(run.exit, 0)
+        XCTAssertNotNil(run.folder)
+        let reason = try XCTUnwrap(run.missing).reason
+        XCTAssertTrue(reason.hasPrefix("the backup is missing a part. Jamf Protect: "), reason)
+        XCTAssertTrue(reason.contains("protect.backup_on_synced_storage"), reason)
+    }
+
     /// The opt-in found already on at first sight waits for this Mac; once confirmed, the backup
     /// includes Protect and jamf-cli's 0600 on credential files survives.
     func test_backup_onSharedStorageRunsProtectOnlyOnceTheOptInIsConfirmed() async throws {

@@ -1097,6 +1097,15 @@ schedule on this Mac would run it (`Schedule.runs(for:)`; cached-only runs need 
 `backupStale` it is read at each refresh, not logged by a run. `ProfilesConfigWriter.refusal` keeps
 the app from making such a block out of a Protect-only one.
 
+A backup that did not fail and lacks a part (`CLIBridge.BackupRun.missing`, a `MissingPart` built by
+`missingPart(pro:protect:keptFolder:)`) is told by `ScheduledRunSignals.notifyMissingPart`, from the
+scheduled run and `CLIRunSignals.finishBackup` alike. A standing part (a skip, or a Jamf Pro choice
+still open beside a kept Protect part) is stamped with its reason and no day, in one folder for the
+workspace, so it is told once whichever schedule or command meets it; every backup without such a
+reason gives the stamp back. A Protect part that failed, and a backup that kept nothing, keep one
+card a day. A Jamf Pro part the operator turned off, and a Protect export with nothing in it, are not
+missing. Exit codes do not follow the card.
+
 **Backups that stopped arriving (3.0).** `BackupFreshness.item` is read at each refresh, for every
 workspace whichever is open, and shown under Needs attention as `AttentionCode.backupStale`; no run raises it and it is not in the
 workspace's `AttentionLog`. It judges the backups kept in the folder
@@ -1113,7 +1122,7 @@ instead. The folder is judged first: while `backups/` is unusable only `backupsF
 stale spell from the background item, so it does not need the app open. A schedule time or a backups folder that cannot be read is a `StaleBackupMark.Standing`, one card each until it is put right, kept beside the newest backup a card was sent for. `StaleBackupMark` (this Mac's
 Application Support, one per workspace) keeps the day it last looked, so it looks once a day, and the
 newest backup kept at the last card; only a newer one ends the spell, and deleted later it starts a new one. A look made too early to tell is not the day's look. It is written before the send,
-and a mark that cannot be read or written sends nothing; a card that was not delivered is tried again
+and a mark that cannot be read or written sends nothing; a card held with its webhook leaves a line in the output and is not counted as sent; a card that was not delivered is tried again
 the next day. The look reads files only. The item speaks for this Mac's schedules only and says "this Mac": another Mac on
 the workspace judges its own, and a Mac that is off tells nobody until it wakes.
 

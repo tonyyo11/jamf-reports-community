@@ -241,8 +241,9 @@ A few behaviors worth knowing:
 - `collect`, `generate`, `html` and `backup` surface the app's automation-trust signals. A
   successful `collect` evaluates metric alerts and posts the `notify:` webhook digest (just
   like a snapshot-only scheduled run); `generate` and `html` post their digest like a
-  jamf-cli-only run (from cache, so no alerts); a complete `backup` posts its digest, and one
-  that kept nothing (no Jamf Pro part and no Protect part) is recorded as skipped and posts
+  jamf-cli-only run (from cache, so no alerts); a complete `backup` posts its digest, one
+  that lacks a product's part posts a card that says which and why, and one that kept nothing
+  by your own choice (no Jamf Pro part and no Protect part) is recorded as skipped and posts
   none. All four record to Run History under a `cli-collect` / `cli-generate` / `cli-html` /
   `cli-backup` label, and a failure, or a collect where no source landed, posts the failure
   card. A `config.yaml` that does not decode stops `html` and `backup` before the record opens,

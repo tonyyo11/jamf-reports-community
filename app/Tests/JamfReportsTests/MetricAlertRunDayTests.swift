@@ -56,6 +56,34 @@ final class MetricAlertRunDayTests: XCTestCase {
         XCTAssertEqual(WebhookCapture.posted.count, 1)
     }
 
+    /// A webhook this Mac has not confirmed gets no alert, and the run's log says so; the rule
+    /// is not spent, so it alerts once the webhook is confirmed.
+    func testAHeldWebhookIsSaidInTheRunsLog() async throws {
+        let shown = try XCTUnwrap(SharedConfigPin.previewTreatAsShared(profile: profile))
+        try SharedConfigPin.treatAsShared(profile: profile, shown: shown)
+        let url = workspace.appendingPathComponent("config.yaml")
+        try String(contentsOf: url, encoding: .utf8)
+            .replacingOccurrences(of: "\"\nalerts", with: "/other\"\nalerts")
+            .write(to: url, atomically: true, encoding: .utf8)
+        let changed = try ConfigLoader.load(from: url)
+        let recorder = try XCTUnwrap(ScheduledRunRecorder(
+            workspace: workspace, label: "\(Self.labelPrefix).snapshot-only"))
+        await ScheduledRunSignals.notifyMetricAlerts(
+            config: changed, profile: profile, workspace: workspace, recorder: recorder,
+            now: .testNoon)
+        recorder.finish(outcome: .ok, exitCode: 0)
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+        let log = try String(contentsOf: recorder.logURL, encoding: .utf8)
+        XCTAssertTrue(
+            log.contains("[warn] no card about a metric alert is sent for '\(profile)'"), log)
+
+        try SharedConfigPin.confirm(profile: profile, keys: [.notifyURL])
+        await ScheduledRunSignals.notifyMetricAlerts(
+            config: changed, profile: profile, workspace: workspace, recorder: nil,
+            now: .testNoon)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+    }
+
     func testTheNextDaysClockSkipsThatSummary() async {
         await ScheduledRunSignals.notifyMetricAlerts(
             config: config, profile: profile, workspace: workspace, recorder: nil,

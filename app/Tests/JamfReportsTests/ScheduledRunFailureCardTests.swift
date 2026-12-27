@@ -237,6 +237,84 @@ final class ScheduledRunFailureCardTests: XCTestCase {
         }
     }
 
+    private func missing(
+        _ reason: String, kept: Bool = true, standing: Bool = true
+    ) -> CLIBridge.MissingPart {
+        .init(reason: reason, keptFolder: kept, isStanding: standing)
+    }
+
+    /// A `backup` command whose backup stands without one product's part says so in its last
+    /// line and in one card that does not call the run failed, and announces no success.
+    func testABackupWithoutAPartSendsOneCard() async throws {
+        for _ in 0..<2 {
+            let signals = CLIRunSignals.begin(profile: profile, kind: .backup)
+            let outcome = await signals.finishBackup(
+                code: 0, keptNothing: false, failureDetail: nil,
+                missing: missing("the backup is missing a part. Jamf Protect: not confirmed"))
+            XCTAssertEqual(outcome, .ok, "the exit code stays as it was")
+        }
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        let card = try XCTUnwrap(WebhookCapture.posted.first)
+        for text in ["Backup is missing a part", "Part missing", "Jamf Protect: not confirmed"] {
+            XCTAssertTrue(card.contains(text), "\(text): \(card)")
+        }
+        XCTAssertFalse(card.localizedCaseInsensitiveContains("failed"), card)
+        let ends = "[ok] backup complete for \(profile), without Jamf Protect"
+        let logs = try runLogs()
+        XCTAssertTrue(logs.contains(ends), logs)
+    }
+
+    /// A part held back by a setting is told once for the workspace, whichever schedule or command
+    /// meets it, and again when the reason changes or after a backup that had it.
+    func testAStandingReasonIsToldOnceUntilItChangesOrComesBack() async throws {
+        let config = try loadConfig()
+        let state = root.appendingPathComponent("card-state")
+        func backup(_ part: CLIBridge.MissingPart?, day: Double, key: String = "a") async -> Int {
+            await ScheduledRunSignals.notifyMissingPart(
+                part, config: config, profile: profile, fallbackNotify: nil, scheduleKey: key,
+                stateRoot: state, now: Date.testNoon.addingTimeInterval(day * 86_400))
+            return WebhookCapture.posted.count
+        }
+        let storage = missing("storage"), confirm = missing("not confirmed")
+        let failed = missing("its backup failed", standing: false)
+        for (step, expected) in [
+            (await backup(storage, day: 0), 1), (await backup(storage, day: 1), 1),
+            (await backup(storage, day: 1, key: "b"), 1), (await backup(confirm, day: 2), 2),
+            (await backup(confirm, day: 3), 2), (await backup(nil, day: 4), 2),
+            (await backup(confirm, day: 5), 3),
+            // A failure is told each day, and ends the standing reason.
+            (await backup(failed, day: 6), 4), (await backup(failed, day: 6), 4),
+            (await backup(failed, day: 7), 5), (await backup(confirm, day: 8), 6),
+        ] {
+            XCTAssertEqual(step, expected)
+        }
+    }
+
+    /// The short card says which kind of card it is, and nothing of the reason.
+    func testTheShortCardSaysAPartIsMissing() async throws {
+        try writeConfig(
+            "notify:\n  enabled: true\n  provider: teams\n  detail: minimal\n"
+                + "  url: \"\(WebhookCapture.webhookURL)\"\n")
+        await ScheduledRunSignals.notifyMissingPart(
+            missing("not confirmed"), config: try loadConfig(), profile: profile,
+            fallbackNotify: nil, scheduleKey: "a",
+            stateRoot: root.appendingPathComponent("card-state"))
+        let card = try XCTUnwrap(WebhookCapture.posted.first)
+        XCTAssertTrue(card.contains("Part missing"), card)
+        XCTAssertFalse(card.contains("not confirmed"), card)
+    }
+
+    /// A backup that kept nothing for want of an answer is told by a command as by a schedule.
+    func testACommandsBackupThatKeptNothingSendsACard() async throws {
+        let signals = CLIRunSignals.begin(profile: profile, kind: .backup)
+        _ = await signals.finishBackup(
+            code: 0, keptNothing: true, failureDetail: nil,
+            missing: missing(
+                "the backup kept nothing. Jamf Pro: needs a choice", kept: false, standing: false))
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertTrue(WebhookCapture.posted.first?.contains("kept nothing") == true)
+    }
+
     /// The text of this workspace's run logs, all of them.
     private func runLogs() throws -> String {
         let folder = try XCTUnwrap(ProfileService.workspaceURL(for: profile))

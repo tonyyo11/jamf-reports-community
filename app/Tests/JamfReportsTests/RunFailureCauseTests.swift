@@ -390,8 +390,11 @@ final class RunFailureCauseTests: XCTestCase {
         // The local `finish` hands the cause on to the recorder; a dropped argument would leave
         // every call site above writing nothing.
         XCTAssertTrue(source.contains("artifacts: artifacts, failureCause: failureCause)"))
-        // The failure card goes out for a backup that kept nothing and exited 0, too.
-        XCTAssertTrue(source.contains("if let failureDetail = failureDetail ?? run.nothingKeptReason {"))
+        // A backup that lacks a part and exited 0 is told, too.
+        XCTAssertTrue(source.contains(
+            "await ScheduledRunSignals.notifyMissingPart(\n                    run.missing,"))
+        // Its last line does not call a backup complete that lacks a part.
+        XCTAssertTrue(source.contains(", without Jamf Protect\""))
     }
 
     // MARK: - The reader decodes it

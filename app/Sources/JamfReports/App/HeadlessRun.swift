@@ -267,9 +267,10 @@ func postOverdueDigest(
 /// A target for each profile in `profiles` whose `config.yaml` `notify:` block is
 /// usable, in discovery order. Best-effort per profile — an unreadable config is left out; one
 /// that does not decode still contributes its `notify:` block. A case variant is left out: its
-/// path is another spelling's folder, whose webhook and day stamps are not its own.
+/// path is another spelling's folder, whose webhook and day stamps are not its own. `onHeld` gets
+/// a profile whose usable webhook `SharedConfigPin` holds, which is no target.
 func notifyTargets(
-    in profiles: [String], sentToday: (URL) -> Bool
+    in profiles: [String], sentToday: (URL) -> Bool, onHeld: (String) -> Void = { _ in }
 ) -> [OverdueDigestRouting.Target] {
     profiles.compactMap { profile in
         guard ProfileService.isValid(profile),
@@ -277,10 +278,12 @@ func notifyTargets(
               let workspace = ProfileService.workspaceURL(for: profile) else { return nil }
         let url = workspace.appendingPathComponent("config.yaml")
         guard FileManager.default.fileExists(atPath: url.path),
-              let notify = SharedConfigPin.effectiveNotify(
-                  NotifyConfigLoader.effective(at: url),
-                  profile: profile),
-              notify.isUsable else { return nil }
+              let configured = NotifyConfigLoader.effective(at: url) else { return nil }
+        guard let notify = SharedConfigPin.effectiveNotify(configured, profile: profile) else {
+            if configured.isUsable { onHeld(profile) }
+            return nil
+        }
+        guard notify.isUsable else { return nil }
         return OverdueDigestRouting.Target(
             profile: profile, notify: notify, workspace: workspace,
             sentToday: sentToday(workspace))
@@ -677,10 +680,11 @@ private func scheduledRunSingleBody(
                     : run.folder == nil
                     ? "[ok] scheduled backup ran for '\(profile)' and kept nothing: no Jamf Pro "
                         + "part was written and Jamf Protect left no objects"
-                    : "[ok] scheduled backup complete for '\(profile)'")
+                    : "[ok] scheduled backup complete for '\(profile)'"
+                        + (run.missing == nil ? "" : ", without Jamf Protect"))
             if failureDetail == nil { print(message) } else { fputs(message + "\n", stderr) }
             recorder?.record(message)
-            if failureDetail == nil, run.nothingKeptReason != nil { noteHeldCard() }
+            if failureDetail == nil, run.missing != nil { noteHeldCard() }
             // The CLI's rule. The tick's retries read the raw `exit` returned below.
             finish(
                 RunOutcome.backup(
@@ -692,12 +696,15 @@ private func scheduledRunSingleBody(
             // for every unattended backup failure and reads it as success.
             // Best-effort, after the recorder is finished so webhook latency
             // never blocks the exit path.
-            // A run that kept nothing for want of an answer exits 0, and is told the same way.
-            if exit != 0 {
+            if let failureDetail {
                 noteRetry(run.cause, exit: exit)
-            }
-            if let failureDetail = failureDetail ?? run.nothingKeptReason {
                 await sendCard(failureDetail)
+            } else {
+                // A run that lacks a part exits 0 and is told all the same.
+                await ScheduledRunSignals.notifyMissingPart(
+                    run.missing, config: routingConfig, profile: profile,
+                    fallbackNotify: routingNotify, scheduleKey: cardKey,
+                    cardDay: progress.scheduleStart)
             }
             return exit
         } catch {

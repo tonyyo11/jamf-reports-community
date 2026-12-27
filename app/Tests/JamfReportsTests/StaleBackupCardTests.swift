@@ -368,6 +368,39 @@ final class StaleBackupCardTests: XCTestCase {
         XCTAssertFalse(card.contains("peerteam"), card)
     }
 
+    /// A webhook this Mac has not confirmed gets no card, and the log says so once a day. The
+    /// card is not counted as sent, so it goes out once the webhook is confirmed.
+    func testAHeldWebhookIsSaidInTheLogAndTheCardFollowsTheConfirm() async throws {
+        let shown = try XCTUnwrap(SharedConfigPin.previewTreatAsShared(profile: workspaceName))
+        try SharedConfigPin.treatAsShared(profile: workspaceName, shown: shown)
+        let url = try XCTUnwrap(ProfileService.workspaceURL(for: workspaceName))
+            .appendingPathComponent("config.yaml")
+        try String(contentsOf: url, encoding: .utf8)
+            .replacingOccurrences(of: "\"\n", with: "/other\"\n")
+            .write(to: url, atomically: true, encoding: .utf8)
+
+        let log = root.appendingPathComponent("stderr.txt")
+        _ = FileManager.default.createFile(atPath: log.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: log)
+        fflush(stderr)
+        let saved = dup(2)
+        dup2(handle.fileDescriptor, 2)
+        await wake(0, finds: stale(newest: nil))
+        await wake(0.1, finds: stale(newest: nil))
+        await wake(1, finds: nil)
+        fflush(stderr)
+        dup2(saved, 2)
+        close(saved)
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+        let said = "[warn] no card about a missing backup is sent for '\(workspaceName)'"
+        let text = try String(contentsOf: log, encoding: .utf8)
+        XCTAssertEqual(text.components(separatedBy: said).count - 1, 1, text)
+
+        try SharedConfigPin.confirm(profile: workspaceName, keys: [.notifyURL])
+        await wake(2, finds: stale(newest: nil))
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+    }
+
     /// With no record and a folder that cannot be listed, the short card says a backup is missing.
     func testAMissingBackupIsToldWhileTheFolderCannotBeListed() async throws {
         try XCTSkipIf(getuid() == 0, "root lists any folder")
@@ -453,11 +486,12 @@ final class StaleBackupCardTests: XCTestCase {
     }
 
     /// A shared workspace's webhook this Mac has not confirmed carries no card, this one included.
+    /// It is looked at all the same: the log says that no card goes out.
     func testAWebhookThisMacHasNotConfirmedGetsNoCard() async throws {
         try write(extra: "shared_workspace:\n  enabled: true")
         _ = SharedConfigPin.check(profile: workspaceName, origin: .unattended)
         let looked = await wake(0, finds: stale(newest: nil))
-        XCTAssertFalse(looked)
+        XCTAssertTrue(looked)
         XCTAssertTrue(WebhookCapture.posted.isEmpty)
     }
 

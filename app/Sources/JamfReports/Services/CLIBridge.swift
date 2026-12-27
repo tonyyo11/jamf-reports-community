@@ -2333,8 +2333,8 @@ try await ReportEngine.inventoryCSV(
         var outage = false
         /// jamf-cli reports that the server refused the sign-in.
         var refusedSignIn = false
-        /// For a run that kept no folder and did not fail: which parts wait for an answer.
-        var nothingKeptReason: String?
+        /// For a run that did not fail: the part it lacks, for the card about it.
+        var missing: MissingPart?
 
         /// Why the run failed, for its record: nil when the exit code says it all.
         var cause: RunFailureCause? {
@@ -2352,6 +2352,16 @@ try await ReportEngine.inventoryCSV(
             cause?.text(operation: operation)
                 ?? CLIBridge.explainExit(exit, operation: operation)
         }
+    }
+
+    /// What a backup that did not fail lacks, and why.
+    struct MissingPart: Sendable, Equatable {
+        let reason: String
+        /// The rest of the backup was kept.
+        let keptFolder: Bool
+        /// Held back by a setting or an open choice until someone answers, which is told once; a
+        /// part that failed is told each day.
+        let isStanding: Bool
     }
 
     /// `backup`, with the folder it finished, for a caller that stamps and prunes it.
@@ -2630,7 +2640,8 @@ try await ReportEngine.inventoryCSV(
             return BackupRun(
                 exit: exit, folder: nil, keychainLocked: keychainLocked,
                 outage: outage, refusedSignIn: refusedSignIn,
-                nothingKeptReason: Self.nothingKeptReason(pro: proSkip, protect: protectResult))
+                missing: Self.missingPart(
+                    pro: proSkip, protect: protectResult, keptFolder: false))
         }
 
         // Rename temp dir to a timestamped final name.
@@ -2746,22 +2757,39 @@ try await ReportEngine.inventoryCSV(
         await tightenOnSuccess(exit, profile: profile)
         return BackupRun(
             exit: exit, folder: validatedFinal, keychainLocked: keychainLocked,
-            outage: outage, refusedSignIn: refusedSignIn)
+            outage: outage, refusedSignIn: refusedSignIn,
+            missing: Self.missingPart(pro: proSkip, protect: protectResult, keptFolder: true))
     }
 
-    /// The failure card's sentence for a backup that kept nothing because a part waits for an
-    /// answer; nil when there was nothing to keep, or when the operator turned Jamf Pro backups
-    /// off here: a Protect part held for the same storage then has its Needs attention item only.
-    nonisolated static func nothingKeptReason(
-        pro: ProSkip?, protect: BackupProductResult?
-    ) -> String? {
+    /// The part a backup lacks: one that waits for an answer, or a Protect part that failed or is
+    /// incomplete. Nil when nothing is missing, when Protect had nothing to export, and for a part
+    /// the operator turned off: with Jamf Pro backups off here, a Protect part held for the same
+    /// storage has its Needs attention item only.
+    nonisolated static func missingPart(
+        pro: ProSkip?, protect: BackupProductResult?, keptFolder: Bool
+    ) -> MissingPart? {
         var parts: [String] = []
-        if let pro, !pro.isPartial, pro.reason != BackupProductResult.noJamfProReason { return nil }
         if let pro, pro.isPartial { parts.append("Jamf Pro: \(pro.reason)") }
-        if let protect, protect.state == .skipped {
+        let isShort = protect.map { $0.isIncomplete && !$0.isEmptyExport } ?? false
+        let isTurnedOff = pro.map {
+            !$0.isPartial && $0.reason != BackupProductResult.noJamfProReason
+        } ?? false
+        if isShort, let protect {
+            parts.append("Jamf Protect: its backup \(shortText(protect))")
+        } else if let protect, protect.state == .skipped, !isTurnedOff {
             parts.append("Jamf Protect: \(protect.reason ?? "skipped")")
         }
-        return parts.isEmpty ? nil : (["the backup kept nothing"] + parts).joined(separator: ". ")
+        guard !parts.isEmpty else { return nil }
+        let lead = keptFolder ? "the backup is missing a part" : "the backup kept nothing"
+        return MissingPart(
+            reason: ([lead] + parts).joined(separator: ". "), keptFolder: keptFolder,
+            isStanding: keptFolder && !isShort)
+    }
+
+    nonisolated private static func shortText(_ protect: BackupProductResult) -> String {
+        if protect.exitCode == exitCodeTimedOut { return "timed out" }
+        guard protect.state == .failed else { return "is incomplete" }
+        return "failed" + (protect.exitCode.map { " (exit \($0))" } ?? "")
     }
 
     /// The line for a run that keeps no folder because Jamf Pro was left out and Protect left

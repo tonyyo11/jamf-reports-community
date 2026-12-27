@@ -332,7 +332,8 @@ notify:
 Five kinds of card are posted:
 
 - **Run digest** — after a successful scheduled run (report name, status, profile).
-- **Failure** — a run that errored, in a red/attention style.
+- **Failure** — a run that errored, or a backup that lacks a product's part, in a red/attention
+  style.
 - **Metric alert** — a tripped threshold, in an attention style with ⚠️.
 - **Overdue** — the dead-man digest when a schedule missed its run.
 - **Heartbeat** — with `notify.heartbeat: true` (off by default; the Notifications section's
@@ -348,9 +349,9 @@ must be `https://`; an `http://` URL is refused and the Notifications panel warn
 nothing will send.
 
 For a high-security or headless deployment, set `detail: "minimal"`. Minimal reduces every
-card to event facts — counts and statuses such as "2 alert rules tripped", "run failed", or
-"1 schedule overdue" — with no metric values, no error text, and no schedule names. The
-card becomes a signal that something happened, with the detail kept on the host.
+card to event facts — counts and statuses such as "2 alert rules tripped", "run failed",
+"CSV folder: Not written", or "1 schedule overdue" — with no metric values, no error text, and no
+schedule names. The card becomes a signal that something happened, with the detail kept on the host.
 
 ## See also
 

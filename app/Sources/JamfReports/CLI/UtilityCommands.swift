@@ -62,7 +62,7 @@ struct Backup: AsyncParsableCommand {
                 operation: "Backup for '\(profile)'")
             let outcome = await signals.finishBackup(
                 code: run.exit, keptNothing: run.folder == nil, failureDetail: detail,
-                failureCause: run.cause)
+                missing: run.missing, failureCause: run.cause)
             return (run.exit, outcome, detail)
         } catch {
             await signals.finishFailure(error)

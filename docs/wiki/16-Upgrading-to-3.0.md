@@ -502,7 +502,12 @@ backup is Failed: the files it returned are kept, but it is no restore point. A 
 Protect part falls short beside a stored Jamf Pro backup, or whose Jamf Pro part waits for your
 answer, is Partial. A backup that keeps
 nothing by your own choice is recorded as skipped. A scheduled backup that keeps nothing because
-Jamf Pro still waits for your choice is Partial and posts the failure card. With Jamf Pro
+Jamf Pro still waits for your choice is Partial and posts the failure card. A backup that was kept
+without its Jamf Protect or Jamf Pro part posts a "Backup is missing a part" card with the reason,
+from a schedule or from `jamf-reports backup`. When a setting or an open choice holds the part back,
+the card comes once, and again when the reason changes or comes back; for a Protect part that failed,
+once a day. The choice is under **Backups**, or in Config Doctor for a setting this Mac has not
+confirmed. A backup whose Protect part was skipped still exits 0. With Jamf Pro
 backups turned off on that Mac and only the Protect part waiting, no card is posted: **Needs
 attention** lists it. The app keeps the
 newest 10 scheduled Jamf Pro backups that hold files and are not dated in the future; an empty or
