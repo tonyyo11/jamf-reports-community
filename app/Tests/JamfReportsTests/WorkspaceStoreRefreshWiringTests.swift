@@ -54,6 +54,49 @@ final class WorkspaceStoreRefreshWiringTests: XCTestCase {
         )
     }
 
+    @MainActor private final class Flag { var set = false }
+
+    /// Waits for `refresh`, and past `limit` cancels it and still waits: nothing may run on into
+    /// the teardown that restores the shared workspace root. False when it had to cancel.
+    private func waitOut(_ refresh: Task<Void, Never>, within limit: Duration) async -> Bool {
+        let giveUp = Task {
+            try await Task.sleep(for: limit)
+            refresh.cancel()
+        }
+        await refresh.value
+        giveUp.cancel()
+        return !refresh.isCancelled
+    }
+
+    /// Left running, the refresh would go on under whichever test comes next.
+    func testAWaitThatGivesUpCancelsTheRefreshAndWaitsItOut() async throws {
+        let collectEnded = Flag()
+        let coordinator = RefreshCoordinator(isStale: { _, _ in true }) { _, _ in
+            do {
+                try await Task.sleep(for: .seconds(60))
+            } catch {
+                // Slow to stop, as a collect is that finishes its step first.
+                await Task.detached { try? await Task.sleep(for: .milliseconds(200)) }.value
+                collectEnded.set = true
+                throw error
+            }
+            return 0
+        }
+        let refresh = try XCTUnwrap(
+            coordinator.refreshIfStale(profile: "prodprofile", tier: .refresh))
+        let finished = await waitOut(refresh, within: .milliseconds(50))
+        XCTAssertFalse(finished)
+        XCTAssertTrue(collectEnded.set, "the wait returned with the collect still running")
+        XCTAssertFalse(coordinator.isRefreshing(profile: "prodprofile", tier: .refresh))
+    }
+
+    func testTheCoordinatorCollectsByDefaultInTheApp() {
+        XCTAssertTrue(
+            WorkspaceStore.coordinatorCollectsByDefault(underTest: false),
+            "off in the app would stop automatic collects without a word")
+        XCTAssertFalse(WorkspaceStore.coordinatorCollectsByDefault(underTest: true))
+    }
+
     /// A collect leaves a run record; the store's coordinator starts one only where a test asks.
     func testTheCoordinatorCollectsOnlyWhereATestTurnsItOn() async throws {
         let root = FileManager.default.temporaryDirectory
@@ -67,15 +110,16 @@ final class WorkspaceStoreRefreshWiringTests: XCTestCase {
             unsetenv("JRC_TEST_WORKSPACES_ROOT")
             try? FileManager.default.removeItem(at: root)
         }
+        // The collect stamps the lock's release; later tests must not read it as just held.
+        pinTickLockReleasedAt(nil)
         func runRecords(collects: Bool) async throws -> Int {
             let store = WorkspaceStore(demoMode: false)
             if collects { store.coordinatorCollects = true }
-            store.triggerRefresh(for: "prodprofile")
-            let deadline = ContinuousClock.now.advanced(by: .seconds(30))
-            while store.coordinator.isRefreshing(profile: "prodprofile", tier: .refresh),
-                  ContinuousClock.now < deadline {
-                try await Task.sleep(for: .milliseconds(10))
-            }
+            let refresh = try XCTUnwrap(
+                store.coordinator.refreshIfStale(profile: "prodprofile", tier: .refresh))
+            let finished = await waitOut(refresh, within: .seconds(30))
+            XCTAssertTrue(finished, "the refresh did not end in 30 s")
+            // Also keeps `store` alive: the coordinator's collect holds it only weakly.
             XCTAssertFalse(
                 store.coordinator.isRefreshing(profile: "prodprofile", tier: .refresh))
             let logs = try WorkspacePaths.runHistoryDir(for: "prodprofile")

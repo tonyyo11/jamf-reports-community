@@ -166,7 +166,10 @@ final class WorkspaceStore {
     var manualRefreshPoll: TimeInterval = 2
     /// Off under XCTest unless a test turns it on: the coordinator's collect outlives the test
     /// that started it and holds the collect lock under a later one.
-    var coordinatorCollects = NSClassFromString("XCTestCase") == nil
+    var coordinatorCollects = WorkspaceStore.coordinatorCollectsByDefault(
+        underTest: NSClassFromString("XCTestCase") != nil)
+    /// Split from the property so a test can reach the branch the app takes.
+    static func coordinatorCollectsByDefault(underTest: Bool) -> Bool { !underTest }
     var isWaitingForScheduledRun = false
     static var defaultManualRefreshWait: TimeInterval {
         #if DEBUG
