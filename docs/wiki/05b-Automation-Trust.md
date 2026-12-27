@@ -88,7 +88,10 @@ next collect fetches it.
   fetched again. If today's daily summary is still missing after those three retries, the
   collect keeps retrying every hour until midnight, so a laptop that was off the VPN until
   the afternoon still gets its day; it stops sooner when every source failed in a way another
-  try repeats (see the next item). Report-from-cache schedules
+  try repeats (see the next item). It also stops once the day has
+  a summary, which an Excel report can write from older data: during a long outage the schedule
+  can then be left with its three retries (about seven hours) until its next time
+  ([known limit](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends#known-limit-a-point-built-from-older-data)). Report-from-cache schedules
   are not retried. A backup is tried once more the same day, at least an hour later, when it timed
   out, the login keychain was locked or the server could not be reached; the failure card says so, except for
   a schedule that covers several workspaces.

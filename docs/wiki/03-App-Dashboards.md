@@ -119,7 +119,8 @@ Overview, Fleet, Devices, Trends and Health Audit: where the fleet stands and ho
   line under the title says what is happening with collecting: collecting now, no data
   collected yet, a scheduled run that is overdue or failing, data that is days old, no
   schedule set, or collecting on schedule. Behind it are the facts: when the last collect
-  was, the day the figures are from, how many sources came from cache or are missing, when
+  was (taken from when the newest daily summary was written, which can be a
+  [summary built from older data](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends#known-limit-a-point-built-from-older-data)), the day the figures are from, how many sources came from cache or are missing, when
   the next run is due, and, on a shared workspace, when another Mac is mid-run, so Refresh
   appearing to do nothing reads as "someone else is working" rather than a bug. Its buttons
   are Collect now and Open Automation, shown only where they help. The same line sits on the

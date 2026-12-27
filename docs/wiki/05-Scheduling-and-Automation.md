@@ -203,7 +203,7 @@ Each run mode is strict — it does exactly one thing:
 | Mode | Behavior | Trends updated |
 |---|---|---|
 | `snapshot-only` | Collect only — refreshes snapshots and writes `summary.json`, no workbook | Yes |
-| `jamf-cli-only` | Generate only, from the latest cached snapshots — no collect | No |
+| `jamf-cli-only` | Generate only, from the latest cached snapshots — no collect | Can add today's point, [from older data](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends#known-limit-a-point-built-from-older-data) |
 | `jamf-cli-full` | Collect + generate (**Refresh + Generate** in the app) | Yes |
 | `backup` | `jamf-cli pro backup` (and `protect backup` when Protect is connected) only — config objects to `backups/`, no collect, no report | No |
 

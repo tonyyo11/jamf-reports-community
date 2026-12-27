@@ -146,7 +146,8 @@ one, can change. One caveat: a
 generate-time rewrite does not know which inputs were fetched live, so an upgraded
 summary may omit the `collectionSources` map the morning collect recorded.
 
-This is not live data. It is a snapshot of the fleet state at the time of collection.
+This is not live data. It holds the newest data saved when it was written, which is not always data
+collected that day ([known limit](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends#known-limit-a-point-built-from-older-data)).
 
 The Devices list and the device page never show a missing value as zero or off. A reading
 is one of three things: a value the device reported (On, Off, or the value itself), **Not
@@ -230,7 +231,9 @@ not get a "never" chip.
 
 **`jamf_cli.max_cache_age_hours`** (default `168`, i.e. 7 days) governs how the Tier 3
 digest treats old cache: past this age, the daily digest reports the kind as absent
-instead of serving the old snapshot as if it were current. This only applies to the
+instead of serving the old snapshot as if it were current. Within the limit an older snapshot is
+used, also on a day when nothing new was collected
+([known limit](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends#known-limit-a-point-built-from-older-data)). This only applies to the
 digest — the xlsx/HTML report sheets still render whatever cache exists, with their own
 "data as of" subtitles, because a stale-but-complete report is more useful than an empty
 one. Set the value to `0` or below to disable the age check and keep cache forever.

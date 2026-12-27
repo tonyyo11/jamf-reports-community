@@ -114,7 +114,38 @@ for details on where each metric comes from.
 
 Because the cadence determines the granularity, **build the collection cadence first**
 (see [Scheduling & Automation](https://github.com/tonyyo11/jamf-reports-community/wiki/05-Scheduling-and-Automation)). Weekly collection produces
-weekly trend points; irregular collection produces irregular timelines.
+weekly trend points; irregular collection produces irregular timelines. An Excel report on a day
+with no collection can add a point too (see the known limit below).
+
+### Known limit: a point built from older data
+
+In a Jamf Pro workspace, a day can get its point, and its daily summary, from data saved earlier.
+
+- **A report while collecting fails.** When collecting brings nothing in and an Excel report is
+  made that day anyway, the report can add the point from the last data collected, and nothing on
+  the point says that it is old. With the default `jamf_cli.max_cache_age_hours` (`168`) that data
+  can be up to seven days old; `0` sets no limit.
+- **A report before the day's collection.** No failure is needed: an Excel report made before
+  anything has been collected that day can add the point the same way.
+- **A stopped collection.** A scheduled collection that is stopped before it has fetched anything,
+  for example by a refresh in the app, can add the point too. Overview and Trends then mark the
+  figures as cached while that day is the newest, and a later collection that day that brings in
+  data replaces them. A point that nothing replaces that day stays.
+
+What follows from such a point:
+
+- Overview dates the last collection from when the newest daily summary was written, so it can say
+  the last collection was moments ago although nothing was collected then.
+- Later that day, a collection of every tier that is not forced is skipped as already collected: a
+  **Refresh + Generate** schedule's, for one, or `jamf-reports collect` with neither `--tiers` nor
+  `--force`. So an early report can make that day's schedule skip its collection. Managed
+  Automation's runs collect by tier and are not stopped by this check.
+- The background item stops its hourly retries: see
+  [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
+
+To collect anyway, use **Refresh all** in the window toolbar, or run
+`jamf-reports collect --force`. The **Refresh** button on Overview or Fleet only re-reads what is
+on disk. **Data Sources** shows the date of each source's newest saved copy.
 
 ## Two historical stores
 
