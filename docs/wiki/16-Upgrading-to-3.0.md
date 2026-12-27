@@ -139,15 +139,30 @@ Installing 2.12.0 over 3.0 is not enough. The background item can still start `J
 if nobody opened 3.0, since a restart alone can move it there. Scheduled runs then stay on 3.0,
 and once `Junco.app` is removed none starts, also after another restart. Do all of these steps:
 
-1. In each account that had scheduled runs, write down your own schedules: step 3 removes them.
-2. Install the 2.12.0 package, then remove `/Applications/Junco.app`. While it stays, a
-   `jamf-reports` command moves scheduled runs to 3.0 again. `verify`, `help` or `--version` as
-   the first word, a mistyped word and a run as root do not.
-3. In each of those accounts, open the app, turn off **Manage automation** and remove your own
+1. In each account that had scheduled runs, write down your own schedules: step 5 removes them.
+2. Install the 2.12.0 package.
+3. Change every script, policy or extension attribute that names a path inside `Junco.app`, those
+   written from item 6 or the two examples under
+   [What can break automation](#what-can-break-automation) included. A program path becomes
+   `/Applications/JamfReports.app/Contents/MacOS/JamfReports`, in full: 2.12.0 has
+   no `Junco`, so changing only the app's name is not enough. Any other path inside `Junco.app`
+   takes `JamfReports.app` in its place. Where a policy also runs on Macs that stay on 3.0, make
+   the change in a copy scoped to the Macs you take back. Then check on a Mac that has done step 2.
+   This prints `ok`; if it prints nothing, stop here:
+
+   ```zsh
+   app=/Applications/JamfReports.app
+   [[ -d $app && ! -L $app && -x $app/Contents/MacOS/JamfReports ]] && echo ok
+   ```
+
+4. Remove `/Applications/Junco.app`. Until it is gone, a `jamf-reports` command moves scheduled
+   runs to 3.0 again. `verify`, `help` or `--version` as the first word, a mistyped word and a run
+   as root do not.
+5. In each of those accounts, open the app, turn off **Manage automation** and remove your own
    schedules. Quit the app and open it again.
-4. Set the schedules up again in each account, then restart the Mac. Runs do not start before
+6. Set the schedules up again in each account, then restart the Mac. Runs do not start before
    the restart.
-5. In each account, check what the background item starts. The line must name
+7. In each account, check what the background item starts. The line must name
    `Contents/MacOS/JamfReports`, not `Contents/MacOS/Junco`. It shows the registered path, not
    which app starts, so it is a check only once `Junco.app` is removed:
 
@@ -156,8 +171,18 @@ and once `Junco.app` is removed none starts, also after another restart. Do all 
      | grep 'program identifier'
    ```
 
-A `jamf-reports` command you had installed still points into `Junco.app`, so it fails once that
-is removed. Point it at the app again:
+A `jamf-reports` command that points into `Junco.app` fails once that is removed. Look at yours
+before you change it:
+
+```zsh
+ls -l /usr/local/bin/jamf-reports
+```
+
+Go on only if the line ends `-> /Applications/Junco.app/Contents/MacOS/JamfReports` (set by the
+package) or `-> /Applications/Junco.app/Contents/MacOS/Junco` (set from **Settings**). If it ends
+`-> /Applications/JamfReports.app/Contents/MacOS/JamfReports`
+it is already right, and if nothing is there you have no command: change nothing in either case.
+For anything else, a file or a link to another place, stop and leave it. To point the link at the app again:
 
 ```zsh
 sudo ln -sfn /Applications/JamfReports.app/Contents/MacOS/JamfReports /usr/local/bin/jamf-reports
@@ -229,6 +254,12 @@ user=$(stat -f %Su /dev/console)
 launchctl asuser "$(id -u "$user")" sudo -H -u "$user" \
   /Applications/Junco.app/Contents/MacOS/Junco collect --profile <profile>
 ```
+
+A Mac has `/usr/local/bin/jamf-reports` only where someone installed the command-line tool in
+**Settings** or made the link by hand; the package does not create it. Where it is there, these two
+examples can call it by that full path in place of the path inside the app. Such a script stays as
+it is on a way back to 2.12.0, once the link is pointed at the app again
+([Going back to 2.12.0](#going-back-to-2120)).
 
 `jamf-reports help`, `--help`, `-h` and `--version` work as root. `--version` is new in 3.0 (it
 exited 64 before), so a version extension attribute can now use it. `sudo jamf-reports schedules
