@@ -354,6 +354,118 @@ final class RenameUpgradeTests: XCTestCase {
         XCTAssertEqual(registrar.registerCalls, 2)
     }
 
+    // MARK: - An old window since the record was made
+
+    private var version: String? { defaults.string(forKey: WorkspaceMigration.sentinelKey) }
+
+    /// The record as a launch of this app left it, then a 2.x window: it writes its version.
+    private func openAnOldWindowAfterTheMove() {
+        defaults.set(new.resolvingSymlinksInPath().path, forKey: RenameUpgrade.recordPathKey)
+        defaults.set("2.12.0", forKey: WorkspaceMigration.sentinelKey)
+    }
+
+    /// That window may have taken the background item and been removed since, which
+    /// `register()` alone does not bring back until a restart. A working item is made again
+    /// too: the two cannot be told apart.
+    func testAnItemAnOldWindowMayHaveHadIsMadeAgainOnce() {
+        openAnOldWindowAfterTheMove()
+        let registrar = StubTickerRegistrar(status: .enabled)
+
+        move(registrar)
+        move(registrar)
+
+        XCTAssertEqual(registrar.unregisterCalls, 1)
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(storedPath, new.resolvingSymlinksInPath().path)
+        XCTAssertNil(version)
+    }
+
+    func testWithNoOldWindowTheRecordAndTheVersionStay() {
+        for written in [nil, "3.0.0"] {
+            defaults.set(new.resolvingSymlinksInPath().path, forKey: RenameUpgrade.recordPathKey)
+            defaults.set(written, forKey: WorkspaceMigration.sentinelKey)
+            let registrar = StubTickerRegistrar(status: .enabled)
+
+            move(registrar)
+
+            XCTAssertEqual(registrar.unregisterCalls + registrar.registerCalls, 0)
+            XCTAssertEqual(storedPath, new.resolvingSymlinksInPath().path)
+            XCTAssertEqual(version, written)
+        }
+    }
+
+    func testACopyStillAtTheOldNamePutsOffTheReload() throws {
+        openAnOldWindowAfterTheMove()
+        try makeApp(old)
+        let registrar = StubTickerRegistrar(status: .enabled)
+
+        move(registrar)
+
+        XCTAssertEqual(registrar.unregisterCalls + registrar.registerCalls, 0)
+        XCTAssertNil(storedPath)
+        XCTAssertEqual(version, "2.12.0")
+    }
+
+    func testARunUnderWayPutsOffTheReload() throws {
+        openAnOldWindowAfterTheMove()
+        let registrar = StubTickerRegistrar(status: .enabled)
+        guard case .acquired(let run) = lock.claim() else { return XCTFail("the lock") }
+
+        move(registrar)
+        XCTAssertEqual(registrar.unregisterCalls + registrar.registerCalls, 0)
+        XCTAssertNil(storedPath)
+
+        run.release()
+        move(registrar)
+        XCTAssertEqual(registrar.unregisterCalls, 1)
+        XCTAssertEqual(storedPath, new.resolvingSymlinksInPath().path)
+    }
+
+    func testASwitchedOffItemIsReloadedOnlyOnceItIsOnAgain() {
+        openAnOldWindowAfterTheMove()
+        let registrar = StubTickerRegistrar(status: .requiresApproval)
+
+        move(registrar)
+        XCTAssertEqual(registrar.unregisterCalls + registrar.registerCalls, 0)
+        XCTAssertNil(storedPath)
+
+        // This app's window has written its own version since.
+        defaults.set("3.0.0", forKey: WorkspaceMigration.sentinelKey)
+        registrar.status = .enabled
+        move(registrar)
+        XCTAssertEqual(registrar.unregisterCalls, 1)
+        XCTAssertEqual(registrar.registerCalls, 1)
+    }
+
+    func testAReloadThatCannotRegisterIsTriedAgain() {
+        openAnOldWindowAfterTheMove()
+        let registrar = StubTickerRegistrar(status: .enabled)
+        registrar.registerError = CocoaError(.fileWriteNoPermission)
+
+        move(registrar)
+        XCTAssertTrue(defaults.bool(forKey: RenameUpgrade.pendingKey))
+        XCTAssertNil(storedPath)
+
+        registrar.registerError = nil
+        defaults.set("3.0.0", forKey: WorkspaceMigration.sentinelKey)
+        move(registrar)
+        XCTAssertEqual(registrar.unregisterCalls, 1, "nothing is left to unregister")
+        XCTAssertEqual(registrar.registerCalls, 2)
+        XCTAssertEqual(storedPath, new.resolvingSymlinksInPath().path)
+    }
+
+    func testTheReloadAfterATrashIsNotRepeatedAtTheNextLaunch() {
+        openAnOldWindowAfterTheMove()
+        let registrar = StubTickerRegistrar(status: .enabled)
+
+        XCTAssertTrue(RenameUpgrade.registerAfterRemoval(
+            running: new.resolvingSymlinksInPath(), registrar: registrar, defaults: defaults))
+        XCTAssertNil(version)
+
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 1)
+    }
+
     func testACopyAtTheOldNameCanStillStartTheRunsUntilTheRecordIsThisApps() {
         let other = URL(fileURLWithPath: "/Applications/JamfReports.app")
         let running = URL(fileURLWithPath: "/Applications/Junco.app")

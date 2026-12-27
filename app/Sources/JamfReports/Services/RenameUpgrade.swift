@@ -41,7 +41,7 @@ enum RenameUpgrade {
 
     // MARK: - The background item and the link
 
-    /// Run at a launch a person made; the tick and a scheduled run leave the record alone.
+    /// Run at a launch a person made; the tick and a scheduled run never move the item.
     static func finishAtLaunch() {
         // A harness run registers nothing (as `JamfReportsCLI.bootstrapTicker`).
         guard !WorkspaceRootStore.isIsolatedTestRun() else { return }
@@ -57,13 +57,24 @@ enum RenameUpgrade {
     }
 
     /// The one writer of the record an administrator reads before removing the old-name link
-    /// (wiki page 15). `nil` forgets it, which every reader takes as "not moved".
+    /// (wiki page 15). `nil` forgets it, which every reader takes as "not moved". A path says
+    /// the item is this app's now, which answers an old window before it.
     static func keepRecord(_ path: String?, in defaults: UserDefaults) {
         if let path {
             defaults.set(path, forKey: recordPathKey)
+            if anOldWindowRan(defaults) {
+                defaults.removeObject(forKey: WorkspaceMigration.sentinelKey)
+            }
         } else {
             defaults.removeObject(forKey: recordPathKey)
         }
+    }
+
+    /// A 2.x window writes its version under `WorkspaceMigration.sentinelKey`. Since the record
+    /// was made it may have taken the background item and been removed, which leaves the item
+    /// failing to start until a restart while its status still reads enabled.
+    static func anOldWindowRan(_ defaults: UserDefaults) -> Bool {
+        defaults.string(forKey: WorkspaceMigration.sentinelKey)?.hasPrefix("2.") == true
     }
 
     /// Moves this account's background item record to where the app now is, then removes the
@@ -102,7 +113,7 @@ enum RenameUpgrade {
             ? (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 : nil
         // A copy at the old name takes the record back when it runs: the move is due again.
         let taken = !isLink && attributes != nil
-        let moved = !taken && recorded == running.path
+        let moved = !taken && !anOldWindowRan(defaults) && recorded == running.path
             && (linkDate == nil || linkDate == defaults.double(forKey: recordLinkKey))
         if moved { keepRecord(running.path, in: defaults) }
         // A copy still at the old name owns the record until it is removed.
