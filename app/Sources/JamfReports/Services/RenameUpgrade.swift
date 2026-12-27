@@ -128,9 +128,10 @@ enum RenameUpgrade {
             AppLogger.schedule.notice("old-name link kept: another account may use the app")
         } else if through?.hasPrefix(old + "/") == true {
             AppLogger.schedule.notice("old-name link kept: the command link reads through it")
-        } else if jobsMayStartTheApp(by: old, in: agents) {
+        } else if let job = jobThatMayStartTheApp(by: old, in: agents) {
+            let name = job.lastPathComponent
             AppLogger.schedule.notice(
-                "old-name link kept: a schedule file may start it, or cannot be read")
+                "old-name link kept: \(name, privacy: .private) may start it, or cannot be read")
         } else if (try? FileManager.default.destinationOfSymbolicLink(atPath: old)) == link,
                   // Read again: the registration and the reads above take time.
                   unlink(old) != 0 {
@@ -141,12 +142,15 @@ enum RenameUpgrade {
     }
 
     /// A schedule file from before 2.8 can start the app by the old name at times the app does
-    /// not run; a folder that cannot be listed counts as holding one.
-    private static func jobsMayStartTheApp(by old: String, in agents: URL) -> Bool {
+    /// not run. Returns the first such file, or the folder itself when it cannot be listed.
+    private static func jobThatMayStartTheApp(by old: String, in agents: URL) -> URL? {
         guard let files = FileManager.snapshotFolderEntries(
-            in: agents, includingPropertiesForKeys: nil
-        ) else { return FileManager.default.fileExists(atPath: agents.path) }
-        return files.filter { $0.pathExtension == "plist" }.contains { file in
+            in: agents, includingPropertiesForKeys: nil, options: []
+        ) else {
+            var entry = stat()
+            return lstat(agents.path, &entry) == 0 || errno != ENOENT ? agents : nil
+        }
+        return files.filter { $0.pathExtension == "plist" }.first { file in
             let data: Data
             do {
                 data = try BoundedFile.read(file, limit: BoundedFile.documentLimit)

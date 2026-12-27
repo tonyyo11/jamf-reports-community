@@ -88,6 +88,7 @@ final class RenameUpgradeTests: XCTestCase {
 
         move(registrar)
         XCTAssertEqual(registrar.registerCalls, 1, "once per account")
+        XCTAssertEqual(storedPath, new.resolvingSymlinksInPath().path, "still on record")
     }
 
     /// Another account's runs start by the old name until it opens the app, and it cannot be
@@ -446,8 +447,21 @@ final class RenameUpgradeTests: XCTestCase {
         // One that names the app as it is now needs no link.
         let now = new.appendingPathComponent("Contents/MacOS/JamfReports").path
         try (["ProgramArguments": [now]] as NSDictionary).write(to: file)
+        // A job link that leads nowhere is not a job.
+        let gone = agents.appendingPathComponent("gone.plist")
+        try FileManager.default.createSymbolicLink(
+            atPath: gone.path, withDestinationPath: "nowhere")
         move(StubTickerRegistrar(status: .enabled))
         XCTAssertFalse(linkExists)
+
+        // A hidden job is loaded like any other.
+        try FileManager.default.removeItem(at: gone)
+        try? FileManager.default.removeItem(at: old)
+        try leaveLink()
+        try (["ProgramArguments": [program]] as NSDictionary)
+            .write(to: agents.appendingPathComponent(".weekly.plist"))
+        move(StubTickerRegistrar(status: .enabled))
+        XCTAssertTrue(linkExists, "a hidden job")
     }
 
     /// What cannot be read may be what starts the app by its old name.
@@ -477,6 +491,14 @@ final class RenameUpgradeTests: XCTestCase {
         try (["ProgramArguments": [now]] as NSDictionary).write(to: file)
         move(StubTickerRegistrar(status: .enabled))
         XCTAssertFalse(linkExists)
+
+        // A folder link that leads nowhere may lead somewhere at the next login.
+        try FileManager.default.removeItem(at: agents)
+        try FileManager.default.createSymbolicLink(
+            atPath: agents.path, withDestinationPath: "unmounted")
+        try leaveLink()
+        move(StubTickerRegistrar(status: .enabled))
+        XCTAssertTrue(linkExists, "a folder link that leads nowhere")
     }
 
     /// The package re-points the command link; a link it could not, or one an administrator's
@@ -858,6 +880,13 @@ final class RenameUpgradeTests: XCTestCase {
         XCTAssertTrue(RenameUpgrade.registerAfterRemoval(
             running: new, registrar: registrar, defaults: defaults))
         XCTAssertEqual(storedPath, new.path)
+
+        // Forgotten before the call, which may never return.
+        nonisolated(unsafe) let store = defaults!
+        XCTAssertTrue(RenameUpgrade.registerAfterRemoval(
+            running: new, registrar: SwappingRegistrar(whileRegistering: {
+                XCTAssertNil(store.string(forKey: RenameUpgrade.recordPathKey))
+            }), defaults: defaults))
     }
 
     /// Retry registers and nothing else: it is given no path, so no copy is touched.
@@ -949,6 +978,9 @@ final class RenameUpgradeTests: XCTestCase {
             "afterRemoval: @MainActor () async -> Bool = { await registerFromRunningBundle() }",
             "moveTickerRecord(running: running, launchedFrom: launchedFrom)",
             "oldApp: URL = oldApp, homes: URL = homesFolder,",
+            "agents: URL = LaunchAgentService.agentsDir,",
+            "commandLink: URL = CLIInstaller.defaultTargetDir",
+            ".appendingPathComponent(CLIInstaller.linkName),",
             "rootIsManaged: Bool = ManagedPreference.isForced(WorkspaceRootStore.defaultsKey)",
             "LoginItemsCall.run { registerAfterRemoval(running: running) } ?? false",
             "guard !startedFromOldName(executable: executable) else {",

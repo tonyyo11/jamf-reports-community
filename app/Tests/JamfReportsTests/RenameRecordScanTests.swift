@@ -11,14 +11,14 @@ final class RenameRecordScanTests: XCTestCase {
     /// The line numbers of `source` that reach the record other than to read it, outside
     /// `keepRecord`.
     static func strayWrites(in source: String) -> [Int] {
-        var inside = false
+        var opened = 0  // the line `keepRecord` starts on, while inside it
         var found: [Int] = []
         for (index, raw) in source.components(separatedBy: "\n").enumerated() {
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.hasPrefix("//") || line.hasPrefix("static let recordPathKey =") { continue }
-            if line.contains("func keepRecord(") { inside = true }
-            if inside {
-                inside = raw != "    }"
+            if line.contains("func keepRecord(") { opened = index + 1 }
+            if opened > 0 {
+                if raw == "    }" { opened = 0 }
                 continue
             }
             let rest = line.replacingOccurrences(
@@ -28,6 +28,8 @@ final class RenameRecordScanTests: XCTestCase {
                 found.append(index + 1)
             }
         }
+        // Its end was not found, so nothing after it was read.
+        if opened > 0 { found.append(opened) }
         return found
     }
 
@@ -38,6 +40,8 @@ final class RenameRecordScanTests: XCTestCase {
         XCTAssertEqual(
             Self.strayWrites(in: keeper + "\nd.removeObject(forKey: recordPathKey)"), [4])
         XCTAssertEqual(Self.strayWrites(in: #"d.set(x, forKey: "tickerRecordPath")"#), [1])
+        // An end it cannot find leaves the rest unread, so that is reported too.
+        XCTAssertEqual(Self.strayWrites(in: "func keepRecord() {\n        }"), [1])
         XCTAssertEqual(
             Self.strayWrites(in: "d.set(d.string(forKey: recordPathKey), forKey: recordPathKey)"),
             [1])
