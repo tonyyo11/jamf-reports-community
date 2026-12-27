@@ -100,7 +100,12 @@ final class WorkspaceStore {
     var jamfCLIUpdateAvailable: Bool = false
     var isUpdatingJamfCLI: Bool = false
     var isInitializingWorkspace: Bool = false
-    var workspaceInitMessage: String?
+    /// The setup banner's line, kept with the workspace it was said about.
+    private var workspaceInitNote: (workspace: String, message: String)?
+    var workspaceInitMessage: String? {
+        get { workspaceInitNote?.workspace == profile ? workspaceInitNote?.message : nil }
+        set { workspaceInitNote = newValue.map { (profile, $0) } }
+    }
     /// Seam for tests; production uses the real SMAppService registrar.
     let tickerRegistrar: any TickerRegistrar
     /// This Mac's workspaces and jamf-cli profiles, and the installed jamf-cli. Both
@@ -1070,22 +1075,30 @@ final class WorkspaceStore {
                 profile: asked, onLine: CLIBridge.bufferingOnLine
             )
             guard exit == 0 else {
-                workspaceInitFailed(L("Workspace init failed · exit \(exit)"))
+                workspaceInitFailed(L("Workspace init failed · exit \(exit)"), of: asked)
                 return
             }
         } catch {
-            workspaceInitFailed(L("Workspace init failed · \(error.localizedDescription)"))
+            workspaceInitFailed(
+                L("Workspace init failed · \(error.localizedDescription)"), of: asked)
             return
         }
         globalStatus = nil
+        workspaceInitMessage = nil
         reloadFromDisk()
         // Setup suspends, and the collect it chains takes the workspace then shown.
         guard profile == asked, !demoMode else {
-            toast = Toast(
-                message: L("""
+            AppLogger.collect.notice(
+                "First collect skipped, workspace changed: \(asked, privacy: .private)")
+            // No workspace name over demo screens.
+            let message = demoMode
+                ? L("""
+                    The workspace changed before this collect could start, so it did not run.
+                    """)
+                : L("""
                     Initialized \(asked). The workspace changed, so its data was not collected.
-                    """),
-                style: .info)
+                    """)
+            toast = Toast(message: message, style: .info)
             return
         }
         guard bridge.isJamfCLIAvailable else {
@@ -1099,10 +1112,11 @@ final class WorkspaceStore {
         await runFirstCollect()
     }
 
-    private func workspaceInitFailed(_ message: String) {
+    private func workspaceInitFailed(_ message: String, of asked: String) {
         globalStatus = nil
-        workspaceInitMessage = message
-        toast = Toast(message: message, style: .danger)
+        workspaceInitNote = (asked, message)
+        // The banner keeps it for that workspace; a toast would sit over demo screens.
+        if !demoMode { toast = Toast(message: message, style: .danger) }
     }
 
     /// Point the app at a folder that already holds workspaces. Returns nil when

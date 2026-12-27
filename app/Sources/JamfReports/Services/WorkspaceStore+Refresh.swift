@@ -312,9 +312,9 @@ extension WorkspaceStore {
     // MARK: One collect at a time for manual collects
 
     /// The workspace a person asked to refresh, once a run in progress lets it start, or nil.
-    /// The wait can be long, so a workspace switch or a switch to demo mode ends it. A run that
-    /// already stopped for a dropped full request is not continued
-    /// (`SplitCollect.continuableStop`), so what it left waits for a later run.
+    /// The wait can be long, so a workspace switch or a switch to demo mode ends it. A
+    /// scheduled run of that workspace which already stopped for a dropped full request is not
+    /// continued (`SplitCollect.continuableStop`), so what it left waits for a later run.
     private func workspaceToRefresh(full: Bool) async -> String? {
         let asked = profile
         let mayStart = await manualCollectMayStart(

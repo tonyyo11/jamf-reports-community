@@ -60,10 +60,7 @@ final class RefreshAfterWaitTests: XCTestCase {
         try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
         try "jamf_cli:\n  profile: \"other\"\n".write(
             to: other.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
-        let store = WorkspaceStore(
-            demoMode: false, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIInstallation: { nil })
-        store.profile = "asked"
+        let store = setupStore(asking: "asked")
 
         let switcher = Task { @MainActor in store.profile = "other" }
         await store.initializeWorkspace()
@@ -75,6 +72,85 @@ final class RefreshAfterWaitTests: XCTestCase {
         let toast = store.toast?.message ?? ""
         XCTAssertTrue(toast.contains("Initialized asked"), toast)
         XCTAssertTrue(toast.contains("workspace changed"), toast)
+    }
+
+    func testTheSetupBannerLineStaysWithItsWorkspace() async throws {
+        _ = useTemporaryTickLock()
+        _ = try temporaryWorkspacesRoot()
+        let store = setupStore(asking: "asked")
+
+        let switcher = Task { @MainActor in store.profile = "other" }
+        await store.initializeWorkspace()
+        await switcher.value
+
+        XCTAssertNil(store.workspaceInitMessage, "carried to another workspace")
+        store.profile = "asked"
+        XCTAssertNil(store.workspaceInitMessage, "kept after a setup that worked")
+    }
+
+    func testAFailedSetupIsSaidOfItsOwnWorkspaceOnly() async throws {
+        _ = useTemporaryTickLock()
+        let root = try temporaryWorkspacesRoot()
+        // A file where the workspace folder should be.
+        try Data().write(to: root.appendingPathComponent("asked"))
+        let store = setupStore(asking: "asked")
+
+        let switcher = Task { @MainActor in store.profile = "other" }
+        await store.initializeWorkspace()
+        await switcher.value
+
+        XCTAssertEqual(store.profile, "other")
+        XCTAssertNil(store.workspaceInitMessage, "a failure carried to another workspace")
+        store.profile = "asked"
+        let line = store.workspaceInitMessage ?? ""
+        XCTAssertTrue(line.contains("failed"), line)
+    }
+
+    func testSetupOvertakenByDemoModeNamesNoWorkspaceAndCollectsNothing() async throws {
+        _ = useTemporaryTickLock()
+        addTeardownBlock {
+            AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+        }
+        _ = try temporaryWorkspacesRoot()
+        // The demo's own name too: only the demo check holds that one back.
+        for asked in ["asked", DemoData.org.profile] {
+            AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+            let store = setupStore(asking: asked)
+
+            let demo = Task { @MainActor in store.setDemoMode(true) }
+            await store.initializeWorkspace()
+            await demo.value
+
+            let toast = store.toast?.message ?? ""
+            XCTAssertTrue(toast.contains("workspace changed"), "\(asked): \(toast)")
+            XCTAssertFalse(toast.contains(asked), "\(asked): \(toast)")
+            XCTAssertEqual(store.profile, DemoData.org.profile)
+        }
+    }
+
+    func testAFailedSetupPostsNothingOverDemoScreens() async throws {
+        _ = useTemporaryTickLock()
+        addTeardownBlock {
+            AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+        }
+        let root = try temporaryWorkspacesRoot()
+        try Data().write(to: root.appendingPathComponent("asked"))
+        let store = setupStore(asking: "asked")
+
+        let demo = Task { @MainActor in store.setDemoMode(true) }
+        await store.initializeWorkspace()
+        await demo.value
+
+        XCTAssertTrue(store.demoMode)
+        XCTAssertNil(store.toast?.message)
+    }
+
+    private func setupStore(asking name: String) -> WorkspaceStore {
+        let store = WorkspaceStore(
+            demoMode: false, tickerRegistrar: StubTickerRegistrar(),
+            jamfCLIInstallation: { nil })
+        store.profile = name
+        return store
     }
 
     func testARefreshThatWaitedDoesNotCollectOnceDemoModeIsOn() async throws {
