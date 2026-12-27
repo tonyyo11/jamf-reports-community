@@ -238,11 +238,58 @@ nobody opening it. Without the link they do not start again until each person op
 once: the next scheduled start fails, and after a restart the background item is not loaded.
 Opening the app brings them back, sometimes only after a restart (seen on macOS 26).
 
-On a Mac that several people use, the link may not stay for good. Opening `Junco.app` moves
-only that account's background item. Once an administrator who has had scheduled runs set up has
-opened it, the app can remove the link at the old name. Another person's scheduled runs then stop
-until that person opens `Junco.app` once: the next scheduled start fails, and after a restart the
-background item is not loaded.
+The app removes the link when an administrator who has had scheduled runs set up opens it, but
+opening it moves only that account's background item. So it keeps the link where another account
+has used the app (its home holds a `Jamf-Reports` folder), where a home folder cannot be looked
+into, or where a configuration profile sets the workspace folder and there is a second account. An
+account left over from someone who has gone counts too.
+
+It also keeps the link while the account that opens it still uses the old name: a file in its
+`~/Library/LaunchAgents` that names `JamfReports.app` (a schedule file from before 2.8, which Config
+Doctor lists, or a job you wrote), a file there that cannot be read, or a
+`/usr/local/bin/jamf-reports` that still points into `JamfReports.app`. Once none of those is left,
+opening the app removes the link. The app reads only that command link's own text, and does not see
+a job or script kept anywhere else: point a link, job or script of your own at
+`/Applications/Junco.app` before you open 3.0.
+
+Before you remove the link, check each account that had scheduled runs. In that account, quit
+`Junco.app` if it is open, open it again, and then run:
+
+```zsh
+defaults read com.tonyyo.jamfreports tickerRecordPath
+```
+
+It prints `/Applications/Junco.app` once that account's background item has moved. Anything else,
+an error included, means it has not: the move waits while a run is under way, while the item is
+switched off in Login Items, or when the registration fails, and is tried again the next time the
+app opens. Once every such account prints that path, check that nothing else names the old one. In
+each of those accounts the first command prints nothing, and no line from the loop shows
+`JamfReports.app`. The loop prints where each link on the way from the command points, since a
+link of your own in between hides the old name from one `readlink`:
+
+```zsh
+grep -rl 'JamfReports\.app' ~/Library/LaunchAgents
+p=/usr/local/bin/jamf-reports
+while [[ -L $p ]]; do
+  t=$(/usr/bin/readlink $p); echo $t
+  [[ $t == /* ]] && p=$t || p=${p:h}/$t
+done
+```
+
+A file the first command lists may run at times the app's schedule does not: add the runs you still
+want to the app, or decide to drop them, before you delete it. Then an administrator may remove the
+link:
+
+```zsh
+app=/Applications/JamfReports.app
+if [[ -L $app && $(/usr/bin/readlink $app) == Junco.app ]]; then /bin/rm $app; fi
+```
+
+The app does not see an account that keeps its workspaces in a folder of its own choosing (from
+Settings, `JRC_WORKSPACES_ROOT` or a configuration profile scoped to that user alone), that has
+moved or deleted its `Jamf-Reports` folder, or whose home is outside `/Users`. There the link goes,
+and that account's scheduled runs stop until it opens `Junco.app`: the next scheduled start fails,
+and after a restart the background item is not loaded.
 
 To remove the old copy, run this from a policy scoped to the Macs that had it, such as a static
 group of those that reported `old copy`, not to every Mac. It acts only where `Junco.app` is

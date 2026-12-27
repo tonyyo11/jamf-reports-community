@@ -18,6 +18,22 @@ final class RenameUpgradeTests: XCTestCase {
         try makeApp(new)
         defaults = try XCTUnwrap(InMemoryDefaults(suiteName: "rename-\(UUID().uuidString)"))
         lock = TickLock(url: apps.appendingPathComponent("tick.lock"))
+        try FileManager.default.createDirectory(at: homes, withIntermediateDirectories: true)
+    }
+
+    /// Stands in for `/usr/local/bin/jamf-reports`, which no test touches.
+    private var commandLink: URL { apps.appendingPathComponent("jamf-reports") }
+
+    /// Stands in for `~/Library/LaunchAgents`.
+    private var agents: URL { apps.appendingPathComponent("LaunchAgents", isDirectory: true) }
+
+    /// Stands in for `/Users`, which each test fills.
+    private var homes: URL { apps.appendingPathComponent("Users", isDirectory: true) }
+
+    private func makeHome(_ name: String, usedTheApp: Bool) throws {
+        let folder = usedTheApp ? "\(name)/Jamf-Reports" : name
+        try FileManager.default.createDirectory(
+            at: homes.appendingPathComponent(folder), withIntermediateDirectories: true)
     }
 
     /// The temp folder is reached through the `/var` link, which no copy to be moved may be.
@@ -54,7 +70,9 @@ final class RenameUpgradeTests: XCTestCase {
         RenameUpgrade.moveTickerRecord(
             running: running,
             launchedFrom: (executable ?? running.appendingPathComponent("Contents/MacOS/x")).path,
-            oldApp: old, registrar: registrar, defaults: defaults, lock: lock)
+            oldApp: old, homes: homes, agents: agents, commandLink: commandLink,
+            registrar: registrar, defaults: defaults,
+            lock: lock)
     }
 
     private var storedPath: String? { defaults.string(forKey: RenameUpgrade.recordPathKey) }
@@ -70,6 +88,65 @@ final class RenameUpgradeTests: XCTestCase {
 
         move(registrar)
         XCTAssertEqual(registrar.registerCalls, 1, "once per account")
+        XCTAssertEqual(storedPath, new.resolvingSymlinksInPath().path, "still on record")
+    }
+
+    /// Another account's runs start by the old name until it opens the app, and it cannot be
+    /// asked: the link stays.
+    func testTheLinkStaysWhileAnotherAccountHasUsedTheApp() throws {
+        try leaveLink()
+        try makeHome("other", usedTheApp: true)
+        let registrar = StubTickerRegistrar(status: .enabled)
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 1, "this account's record still moves")
+        XCTAssertTrue(linkExists)
+        move(registrar)
+        XCTAssertEqual(registrar.registerCalls, 1, "once per account")
+    }
+
+    func testOnlyAnotherAccountThatMayUseTheAppKeepsTheLink() throws {
+        let manager = FileManager.default
+        func answer(managed: Bool = false) -> Bool {
+            RenameUpgrade.otherAccountsMayUseTheApp(
+                homes: homes, ownHome: homes.appendingPathComponent("me"), rootIsManaged: managed)
+        }
+        func link(_ name: String, to target: String) throws {
+            try manager.createSymbolicLink(
+                atPath: homes.appendingPathComponent(name).path, withDestinationPath: target)
+        }
+        for name in ["me", "Shared", "Guest"] { try makeHome(name, usedTheApp: true) }
+        try link("alias", to: "me")
+        try Data().write(to: homes.appendingPathComponent("notes"))
+        XCTAssertFalse(answer(), "this account by either name, the shared folders and a file")
+        XCTAssertFalse(answer(managed: true), "no other account")
+        // A home with a dot name is an account too: a hidden administrator.
+        try makeHome(".admin", usedTheApp: true)
+        XCTAssertTrue(answer())
+        try manager.removeItem(at: homes.appendingPathComponent(".admin"))
+
+        try makeHome("unused", usedTheApp: false)
+        XCTAssertFalse(answer(), "an account that never used the app")
+        XCTAssertTrue(answer(managed: true), "a profile puts every account's folder elsewhere")
+
+        // A home kept somewhere else, and one that is not there to look into.
+        try makeHome("me/elsewhere", usedTheApp: true)
+        try link("moved", to: "me/elsewhere")
+        XCTAssertTrue(answer())
+        try manager.removeItem(at: homes.appendingPathComponent("moved"))
+        try link("away", to: "/nowhere/home")
+        XCTAssertTrue(answer(), "a home that is not mounted")
+        try manager.removeItem(at: homes.appendingPathComponent("away"))
+        XCTAssertFalse(answer())
+
+        try makeHome("closed", usedTheApp: false)
+        let closed = homes.appendingPathComponent("closed").path
+        try manager.setAttributes([.posixPermissions: 0o000], ofItemAtPath: closed)
+        defer { try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: closed) }
+        XCTAssertTrue(answer(), "a home that cannot be looked into")
+        XCTAssertTrue(
+            RenameUpgrade.otherAccountsMayUseTheApp(
+                homes: apps.appendingPathComponent("none"), ownHome: homes, rootIsManaged: false),
+            "no list of homes")
     }
 
     func testASwitchedOffItemIsLeftWithItsLink() throws {
@@ -142,6 +219,83 @@ final class RenameUpgradeTests: XCTestCase {
         move(registrar)
         XCTAssertEqual(registrar.registerCalls, 1)
         XCTAssertFalse(linkExists)
+    }
+
+    /// An administrator reads this key before removing a kept link (wiki page 15), so it may
+    /// not outlive the move it recorded: here a later install made the link anew.
+    func testAMoveThatWaitsForgetsAnEarlierOne() throws {
+        XCTAssertEqual(RenameUpgrade.recordPathKey, "tickerRecordPath")
+        try leaveLink()
+        defaults.set(new.resolvingSymlinksInPath().path, forKey: RenameUpgrade.recordPathKey)
+        defaults.set(1.0, forKey: RenameUpgrade.recordLinkKey)
+        guard case .acquired(let run) = lock.claim() else { return XCTFail("the lock") }
+
+        move(StubTickerRegistrar(status: .enabled))
+
+        XCTAssertTrue(linkExists)
+        XCTAssertNil(storedPath)
+        XCTAssertTrue(
+            RenameUpgrade.mayStartScheduledRuns(
+                URL(fileURLWithPath: "/tmp/elsewhere/JamfReports.app"),
+                running: new.resolvingSymlinksInPath(), status: .enabled, defaults: defaults),
+            "a record not made yet is not this app's")
+
+        // With the record gone, a link removed by hand does not read as moved.
+        run.release()
+        try FileManager.default.removeItem(at: old)
+        let later = StubTickerRegistrar(status: .enabled)
+        move(later)
+        XCTAssertEqual(later.registerCalls, 1)
+        XCTAssertEqual(storedPath, new.resolvingSymlinksInPath().path)
+    }
+
+    /// Every way a launch can go, with a move due and an earlier answer on file. An
+    /// administrator reads that answer before removing the old-name link (wiki page 15), so it
+    /// is there afterwards only where this launch registered the item. The tick moves nothing
+    /// (`testOnlyALaunchAPersonMadeMovesTheRecord`).
+    func testNoWayOfStartingKeepsAnEarlierAnswer() throws {
+        let running = new.resolvingSymlinksInPath()
+        let own = running.appendingPathComponent("Contents/MacOS/x")
+        let oldPath = old.appendingPathComponent("Contents/MacOS/JamfReports")
+        let elsewhere = apps.appendingPathComponent("Downloads/Junco.app", isDirectory: true)
+        try makeApp(elsewhere)
+        struct Refused: Error {}
+        func launch(
+            _ name: String, copyAtOldName: Bool = false, running app: URL? = nil,
+            from executable: URL? = nil, status: TickerStatus = .enabled, fails: Bool = false,
+            held: Bool = false, keeps: Bool = false
+        ) throws {
+            try? FileManager.default.removeItem(at: old)
+            if copyAtOldName { try makeApp(old) } else { try leaveLink() }
+            let fresh = try XCTUnwrap(InMemoryDefaults(suiteName: "start-\(UUID().uuidString)"))
+            fresh.set(running.path, forKey: RenameUpgrade.recordPathKey)
+            fresh.set(1.0, forKey: RenameUpgrade.recordLinkKey)
+            let registrar = StubTickerRegistrar(status: status)
+            if fails { registrar.registerError = Refused() }
+            var run: TickLock.Claim?
+            if held { run = lock.claim() }
+            defer { if case .acquired(let hold)? = run { hold.release() } }
+
+            RenameUpgrade.moveTickerRecord(
+                running: app ?? running, launchedFrom: (executable ?? own).path, oldApp: old,
+                homes: homes, agents: agents, commandLink: commandLink,
+            registrar: registrar, defaults: fresh, lock: lock)
+
+            XCTAssertEqual(
+                fresh.string(forKey: RenameUpgrade.recordPathKey), keeps ? running.path : nil,
+                name)
+            XCTAssertEqual(registrar.registerCalls > 0, keeps || fails, name)
+        }
+        try launch("by its own name", keeps: true)
+        try launch("by the old-name link", from: oldPath)
+        try launch("while a run holds the lock", held: true)
+        try launch("with a registration that fails", fails: true)
+        try launch("with the item switched off", status: .requiresApproval)
+        try launch("with the item unreadable", status: .unavailable)
+        try launch("from another folder", running: elsewhere, from: elsewhere)
+        try launch("with a copy at the old name", copyAtOldName: true)
+        try launch(
+            "as a copy under the old name", copyAtOldName: true, running: old, from: oldPath)
     }
 
     func testAnItemThatCannotBeReadIsNotCountedAsMoved() throws {
@@ -255,9 +409,115 @@ final class RenameUpgradeTests: XCTestCase {
         RenameUpgrade.moveTickerRecord(
             running: running,
             launchedFrom: running.appendingPathComponent("Contents/MacOS/x").path,
-            oldApp: old, registrar: registrar, defaults: defaults, lock: lock)
+            oldApp: old, homes: homes, agents: agents, commandLink: commandLink,
+            registrar: registrar, defaults: defaults,
+            lock: lock)
         XCTAssertEqual(
             try FileManager.default.destinationOfSymbolicLink(atPath: old.path), "/usr/bin")
+    }
+
+    /// A schedule file from before 2.8 that starts the app by its old name runs only while the
+    /// link is there, and the app may not run its times.
+    func testTheLinkStaysWhileAnOldScheduleFileStartsTheAppByIt() throws {
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        let file = agents.appendingPathComponent("com.github.tonyyo11.weekly.plist")
+        let program = old.appendingPathComponent("Contents/MacOS/JamfReports").path
+        let jobs: [NSDictionary] = [
+            ["ProgramArguments": [program, "generate"]],
+            ["Program": program],
+            ["ProgramArguments": ["/bin/zsh", "-c", "'\(program)' collect"]],
+            ["ProgramArguments": ["/usr/bin/open", "-a", old.path]],
+            ["ProgramArguments": [program, 1]],
+        ]
+        for job in jobs {
+            try? FileManager.default.removeItem(at: old)
+            try leaveLink()
+            try job.write(to: file)
+            move(StubTickerRegistrar(status: .enabled))
+            XCTAssertTrue(linkExists, "\(job)")
+        }
+
+        // One launchd does not load holds nothing.
+        try FileManager.default.moveItem(at: file, to: file.appendingPathExtension("bak"))
+
+        // A folder by a job's name starts nothing.
+        try FileManager.default.createDirectory(
+            at: agents.appendingPathComponent("folder.plist"), withIntermediateDirectories: false)
+
+        // One that names the app as it is now needs no link.
+        let now = new.appendingPathComponent("Contents/MacOS/JamfReports").path
+        try (["ProgramArguments": [now]] as NSDictionary).write(to: file)
+        // A job link that leads nowhere is not a job.
+        let gone = agents.appendingPathComponent("gone.plist")
+        try FileManager.default.createSymbolicLink(
+            atPath: gone.path, withDestinationPath: "nowhere")
+        move(StubTickerRegistrar(status: .enabled))
+        XCTAssertFalse(linkExists)
+
+        // A hidden job is loaded like any other.
+        try FileManager.default.removeItem(at: gone)
+        try? FileManager.default.removeItem(at: old)
+        try leaveLink()
+        try (["ProgramArguments": [program]] as NSDictionary)
+            .write(to: agents.appendingPathComponent(".weekly.plist"))
+        move(StubTickerRegistrar(status: .enabled))
+        XCTAssertTrue(linkExists, "a hidden job")
+    }
+
+    /// What cannot be read may be what starts the app by its old name.
+    func testTheLinkStaysWhileAScheduleFileCannotBeRead() throws {
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        let file = agents.appendingPathComponent("com.github.tonyyo11.weekly.plist")
+        let now = new.appendingPathComponent("Contents/MacOS/JamfReports").path
+        try (["ProgramArguments": [now]] as NSDictionary).write(to: file)
+        for (item, mode) in [(file, 0o644), (agents, 0o755)] {
+            try? FileManager.default.removeItem(at: old)
+            try leaveLink()
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0], ofItemAtPath: item.path)
+            move(StubTickerRegistrar(status: .enabled))
+            XCTAssertTrue(linkExists, item.lastPathComponent)
+            try FileManager.default.setAttributes(
+                [.posixPermissions: mode], ofItemAtPath: item.path)
+        }
+        // Past the read limit it is not read either.
+        try Data(count: BoundedFile.documentLimit + 1).write(to: file)
+        try? FileManager.default.removeItem(at: old)
+        try leaveLink()
+        move(StubTickerRegistrar(status: .enabled))
+        XCTAssertTrue(linkExists, "a job over the read limit")
+
+        // The same file, readable again, names the app as it is now.
+        try (["ProgramArguments": [now]] as NSDictionary).write(to: file)
+        move(StubTickerRegistrar(status: .enabled))
+        XCTAssertFalse(linkExists)
+
+        // A folder link that leads nowhere may lead somewhere at the next login.
+        try FileManager.default.removeItem(at: agents)
+        try FileManager.default.createSymbolicLink(
+            atPath: agents.path, withDestinationPath: "unmounted")
+        try leaveLink()
+        move(StubTickerRegistrar(status: .enabled))
+        XCTAssertTrue(linkExists, "a folder link that leads nowhere")
+    }
+
+    /// The package re-points the command link; a link it could not, or one an administrator's
+    /// script left, works only while the old name does.
+    func testTheLinkStaysWhileTheCommandLinkReadsThroughIt() throws {
+        try leaveLink()
+        let executable = "Contents/MacOS/JamfReports"
+        try FileManager.default.createSymbolicLink(
+            atPath: commandLink.path,
+            withDestinationPath: old.appendingPathComponent(executable).path)
+        move(StubTickerRegistrar(status: .enabled))
+        XCTAssertTrue(linkExists)
+
+        try FileManager.default.removeItem(at: commandLink)
+        try FileManager.default.createSymbolicLink(
+            atPath: commandLink.path,
+            withDestinationPath: new.appendingPathComponent(executable).path)
+        move(StubTickerRegistrar(status: .enabled))
+        XCTAssertFalse(linkExists)
     }
 
     func testAProcessStartedByTheOldPathDoesNothing() throws {
@@ -620,6 +880,13 @@ final class RenameUpgradeTests: XCTestCase {
         XCTAssertTrue(RenameUpgrade.registerAfterRemoval(
             running: new, registrar: registrar, defaults: defaults))
         XCTAssertEqual(storedPath, new.path)
+
+        // Forgotten before the call, which may never return.
+        nonisolated(unsafe) let store = defaults!
+        XCTAssertTrue(RenameUpgrade.registerAfterRemoval(
+            running: new, registrar: SwappingRegistrar(whileRegistering: {
+                XCTAssertNil(store.string(forKey: RenameUpgrade.recordPathKey))
+            }), defaults: defaults))
     }
 
     /// Retry registers and nothing else: it is given no path, so no copy is touched.
@@ -710,6 +977,11 @@ final class RenameUpgradeTests: XCTestCase {
         for line in [
             "afterRemoval: @MainActor () async -> Bool = { await registerFromRunningBundle() }",
             "moveTickerRecord(running: running, launchedFrom: launchedFrom)",
+            "oldApp: URL = oldApp, homes: URL = homesFolder,",
+            "agents: URL = LaunchAgentService.agentsDir,",
+            "commandLink: URL = CLIInstaller.defaultTargetDir",
+            ".appendingPathComponent(CLIInstaller.linkName),",
+            "rootIsManaged: Bool = ManagedPreference.isForced(WorkspaceRootStore.defaultsKey)",
             "LoginItemsCall.run { registerAfterRemoval(running: running) } ?? false",
             "guard !startedFromOldName(executable: executable) else {",
             "executable: URL? = Bundle.main.executableURL, "

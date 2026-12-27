@@ -31,6 +31,8 @@ enum ChecklistScanBaselines {
         "Services/LogRedactor.swift": 1,
         "Services/ProfileService.swift": 2,
         "Services/ProtectBackup.swift": 1,
+        // Lists /Users for the old-name link: folder names only, no file is read.
+        "Services/RenameUpgrade.swift": 1,
         "Services/ReportLibrary.swift": 2,
         "Services/RunHistoryService.swift": 1,
         "Services/ScheduleStore.swift": 1,

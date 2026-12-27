@@ -56,18 +56,35 @@ enum RenameUpgrade {
         }
     }
 
+    /// The one writer of the record an administrator reads before removing the old-name link
+    /// (wiki page 15). `nil` forgets it, which every reader takes as "not moved".
+    static func keepRecord(_ path: String?, in defaults: UserDefaults) {
+        if let path {
+            defaults.set(path, forKey: recordPathKey)
+        } else {
+            defaults.removeObject(forKey: recordPathKey)
+        }
+    }
+
     /// Moves this account's background item record to where the app now is, then removes the
     /// link. It unregisters first because after a rename in place `register()` alone left the
     /// item failing to start. With a second copy installed, `register()` does move the record to
     /// the copy that calls it (`applyAutomationPolicy`, `bootstrapTickerHeadless`).
     /// The stored path is per account, so a second person on the Mac is handled when they open
-    /// the app, after the link is gone too.
+    /// the app. Until then the link stays for them where `otherAccountsMayUseTheApp` sees them.
     static func moveTickerRecord(
-        running: URL, launchedFrom: String, oldApp: URL = oldApp,
+        running: URL, launchedFrom: String, oldApp: URL = oldApp, homes: URL = homesFolder,
+        agents: URL = LaunchAgentService.agentsDir,
+        commandLink: URL = CLIInstaller.defaultTargetDir
+            .appendingPathComponent(CLIInstaller.linkName),
         registrar: any TickerRegistrar = SMAppServiceRegistrar(),
         defaults: UserDefaults = AppSupport.defaults,
         lock: TickLock = TickLock(url: TickLock.defaultURL)
     ) {
+        // Forgotten before anything else: no way out of here, a hang included, leaves an old
+        // answer. It is written back once this launch knows it holds.
+        let recorded = defaults.string(forKey: recordPathKey)
+        keepRecord(nil, in: defaults)
         let old = oldApp.path
         let folder = { (url: URL) in url.deletingLastPathComponent().resolvingSymlinksInPath().path }
         // Registering from a process started by the old path would record the old path again.
@@ -80,27 +97,102 @@ enum RenameUpgrade {
         let linkIsOurs = isLink
             && oldApp.resolvingSymlinksInPath().path == running.resolvingSymlinksInPath().path
         let attributes = try? FileManager.default.attributesOfItem(atPath: old)
-        // A copy at the old name takes the record back when it runs: the move is due again.
-        if !isLink, attributes != nil { defaults.removeObject(forKey: recordPathKey) }
         // The link's own date; nil with no link of ours.
         let linkDate = linkIsOurs
             ? (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 : nil
-        let moved = defaults.string(forKey: recordPathKey) == running.path
+        // A copy at the old name takes the record back when it runs: the move is due again.
+        let taken = !isLink && attributes != nil
+        let moved = !taken && recorded == running.path
             && (linkDate == nil || linkDate == defaults.double(forKey: recordLinkKey))
+        if moved { keepRecord(running.path, in: defaults) }
         // A copy still at the old name owns the record until it is removed.
         guard linkIsOurs || (attributes == nil && !moved) else { return }
 
         if !moved {
             guard registerAgain(registrar, defaults: defaults, lock: lock) else { return }
-            defaults.set(running.path, forKey: recordPathKey)
+            keepRecord(running.path, in: defaults)
             if let linkDate { defaults.set(linkDate, forKey: recordLinkKey) }
         }
-        // Read again: the registration above can take as long as the Login Items limit.
-        if linkIsOurs, (try? FileManager.default.destinationOfSymbolicLink(atPath: old)) == link,
-           unlink(old) != 0 {
+        if linkIsOurs {
+            removeLink(at: old, reading: link, homes: homes, agents: agents, command: commandLink)
+        }
+    }
+
+    /// Removes the link at the old name, unless something may still run through it.
+    private static func removeLink(
+        at old: String, reading link: String?, homes: URL, agents: URL, command: URL
+    ) {
+        // shortcut: the link's text only; follow a chain if the app ever writes one
+        let through = try? FileManager.default.destinationOfSymbolicLink(atPath: command.path)
+        if otherAccountsMayUseTheApp(homes: homes) {
+            AppLogger.schedule.notice("old-name link kept: another account may use the app")
+        } else if through?.hasPrefix(old + "/") == true {
+            AppLogger.schedule.notice("old-name link kept: the command link reads through it")
+        } else if let job = jobThatMayStartTheApp(by: old, in: agents) {
+            let name = job.lastPathComponent
+            AppLogger.schedule.notice(
+                "old-name link kept: \(name, privacy: .private) may start it, or cannot be read")
+        } else if (try? FileManager.default.destinationOfSymbolicLink(atPath: old)) == link,
+                  // Read again: the registration and the reads above take time.
+                  unlink(old) != 0 {
             // A standard account: the link stays and scheduled runs go on through it.
             let code = errno
             AppLogger.schedule.notice("the link at the old app name stays: errno \(code)")
+        }
+    }
+
+    /// A schedule file from before 2.8 can start the app by the old name at times the app does
+    /// not run. Returns the first such file, or the folder itself when it cannot be listed.
+    private static func jobThatMayStartTheApp(by old: String, in agents: URL) -> URL? {
+        guard let files = FileManager.snapshotFolderEntries(
+            in: agents, includingPropertiesForKeys: nil, options: []
+        ) else {
+            var entry = stat()
+            return lstat(agents.path, &entry) == 0 || errno != ENOENT ? agents : nil
+        }
+        return files.filter { $0.pathExtension == "plist" }.first { file in
+            let data: Data
+            do {
+                data = try BoundedFile.read(file, limit: BoundedFile.documentLimit)
+            } catch BoundedFile.Failure.unreadable(ENOENT), BoundedFile.Failure.notRegular {
+                return false  // gone, or nothing launchd would load
+            } catch {
+                return true  // what cannot be read may start it
+            }
+            guard let job = try? PropertyListSerialization.propertyList(from: data, format: nil)
+                    as? [String: Any]
+            else { return false }
+            let words = (job["ProgramArguments"] as? [Any] ?? []).compactMap { $0 as? String }
+            return (words + [job["Program"] as? String ?? ""]).contains { $0.contains(old) }
+        }
+    }
+
+    /// Where the accounts' home folders are.
+    static let homesFolder = URL(fileURLWithPath: "/Users", isDirectory: true)
+
+    /// Whether another account on this Mac may still start its runs by the old name: removing
+    /// the link stops them until that account opens the app, and after a restart the link does
+    /// not bring them back. Its home holds the app's folder, or cannot be looked into, or a
+    /// configuration profile puts every account's folder elsewhere.
+    static func otherAccountsMayUseTheApp(
+        homes: URL = homesFolder, ownHome: URL = FileManager.default.homeDirectoryForCurrentUser,
+        rootIsManaged: Bool = ManagedPreference.isForced(WorkspaceRootStore.defaultsKey)
+    ) -> Bool {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: homes.path)
+        else { return true }
+        let own = identity(ownHome)
+        let folder = WorkspaceRootStore.defaultRoot.lastPathComponent
+        return names.contains { name in
+            guard name != "Shared", name != "Guest" else { return false }
+            let home = homes.appendingPathComponent(name)
+            var entry = stat()
+            // Followed: a home may be a link to another volume, which may not be mounted.
+            guard stat(home.path, &entry) == 0 else { return true }
+            guard entry.st_mode & S_IFMT == S_IFDIR, identity(home) != own else { return false }
+            if rootIsManaged || lstat(home.appendingPathComponent(folder).path, &entry) == 0 {
+                return true
+            }
+            return errno != ENOENT
         }
     }
 
@@ -217,7 +309,7 @@ enum RenameUpgrade {
         guard let running = bundle(holding: executable) else { return true }
         guard !startedFromOldName(executable: executable) else {
             // The next launch of this app by its own name moves it.
-            defaults.removeObject(forKey: recordPathKey)
+            keepRecord(nil, in: defaults)
             return false
         }
         guard !WorkspaceRootStore.isIsolatedTestRun() else { return true }
@@ -233,13 +325,11 @@ enum RenameUpgrade {
         running: URL, registrar: any TickerRegistrar = SMAppServiceRegistrar(),
         defaults: UserDefaults = AppSupport.defaults
     ) -> Bool {
-        let made = registerAgain(registrar, defaults: defaults, lock: nil)
-        if made {
-            defaults.set(running.path, forKey: recordPathKey)
-        } else {
-            defaults.removeObject(forKey: recordPathKey)
-        }
-        return made
+        // Forgotten before the call, which may never return.
+        keepRecord(nil, in: defaults)
+        guard registerAgain(registrar, defaults: defaults, lock: nil) else { return false }
+        keepRecord(running.path, in: defaults)
+        return true
     }
 
     /// Makes the background item again for a copy already in the Trash. What is at its path now
