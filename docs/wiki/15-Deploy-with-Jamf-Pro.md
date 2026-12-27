@@ -222,7 +222,7 @@ again before you restart the Mac, then check that `/Applications/JamfReports.app
 leads to `Junco.app`: `ls -l` on it ends with `-> Junco.app`. The install can succeed without making
 the link. If it is not there, read the installer log for a `junco-rename: no link left` line, then
 open `Junco.app` and restart the Mac. Do the same if the Mac had already been restarted. Opening
-`Junco.app` alone does not bring scheduled runs back.
+`Junco.app` alone is not always enough.
 
 **A Mac that has both apps.** A 2.12.0 reinstall leaves both, and so does dragging `Junco.app`
 in beside the old app. A 3.0 package installed on such a Mac removes the old copy and leaves a
@@ -245,9 +245,8 @@ else echo "<result>none</result>"; fi
 
 **Removing the old copy stops scheduled runs unless a link is left at the old name.** The script
 below leaves one, and scheduled runs then go on from `Junco.app`, before and after a restart, with
-nobody opening it. Without the link they do not start again until each person opens `Junco.app`
-once: the next scheduled start fails, and after a restart the background item is not loaded.
-Opening the app brings them back, sometimes only after a restart (seen on macOS 26).
+nobody opening it. Without the link they stop: the scheduled start fails, and a restart alone does
+not bring them back. Each person then opens `Junco.app` and restarts the Mac (seen on macOS 26).
 
 The app removes the link when an administrator who has had scheduled runs set up opens it, or
 runs a `jamf-reports` command other than `verify`, help and `--version` from the new path. Either
@@ -347,8 +346,7 @@ removes nothing: install 3.0 again, then run it. After another failure, run it a
 the Mac in scope for that, where a smart group on this attribute drops it once the folder is gone.
 A second run tries the link again.
 Scheduled runs go on again if the Mac has not restarted since the old copy went; after a restart,
-each person opens `Junco.app` once (seen on macOS 26). If scheduled runs still show as overdue,
-restart the Mac.
+each person opens `Junco.app`, then restarts the Mac (seen on macOS 26).
 
 Where `Junco.app` is not installed yet, the script does nothing and the policy still reports
 success: run it on Macs that already have `Junco.app`, or run it again after the install.

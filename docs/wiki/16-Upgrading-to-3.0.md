@@ -29,8 +29,11 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   the package again before you restart the Mac, then check that `/Applications/JamfReports.app` is
   a link that leads to `Junco.app`; the install can succeed without making it. If it is not there,
   read the installer log for a `junco-rename: no link left` line, then open Junco and restart the
-  Mac. Do the same if the Mac had already been restarted. Opening Junco alone does not bring
-  scheduled runs back. A normal upgrade leaves the link.
+  Mac. Do the same if the Mac had already been restarted. Opening Junco alone is not always
+  enough. `jamf-reports schedules list` can print a `[warn] ticker:` line that says to log out
+  and in, or restart, when no wake of the background item has been recorded for ten minutes. A
+  line without `[warn]` does not show that runs work: with only managed schedules it may never
+  warn. A normal upgrade leaves the link.
   After installing by dragging from the disk image, the old copy stays, until a
   3.0 package is installed. Until it is removed, either copy can start the scheduled runs, and both
   can, so one workspace can get two runs. The
@@ -42,14 +45,13 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   **Move to Trash** there removes a copy you dragged in and can then make the background item
   again from the new app, though not while the item is switched off in Login Items. The app cannot move a copy that a package installed, such as 2.12.0's (refused in
   a test run on macOS 26, for an administrator account too): an administrator removes
-  `/Applications/JamfReports.app`, for example with the management tool that installed it, and
-  then you open `Junco.app` once: scheduled runs do not start again before you do (seen on
-  macOS 26), unless a link is left at the old name, as the script in
-  [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro)
-  does. If you use `jamf-reports` in Terminal, install the
-  command-line tool again in **Settings** after the old copy is gone.
-  If an older copy had been opened before it was removed, open Junco once. If scheduled runs still
-  show as overdue, restart the Mac.
+  `/Applications/JamfReports.app`, for example with the management tool that installed it, or with
+  the script in
+  [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro),
+  which leaves a link at the old name. Where the old copy goes and no link is left there, open
+  `Junco.app` after the removal, then restart the Mac: scheduled runs can stay stopped until both
+  are done (seen on macOS 26). If you use `jamf-reports` in Terminal, install the command-line tool
+  again in **Settings** after the old copy is gone.
 - **Remove an older copy soon.** Runs from a 2.12 copy use the same workspace and can change
   what 3.0 shows. 2.12 does not know the settings 3.0 added, so its figures can include
   unmanaged Macs that you leave out. The daily summaries it writes lack what 3.0 added, and it
