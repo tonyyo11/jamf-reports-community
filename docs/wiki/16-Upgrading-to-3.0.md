@@ -94,9 +94,10 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   workspaces folder, unless that folder is on shared storage. After the background item
   has run a schedule from before 2.8 to the end, it removes the old file, so that the schedule
   does not run twice. A file that runs at other times than the app's schedule is kept, as are a
-  few others; Config Doctor names each and says why. Once the link at the old app name is
-  removed, an old file that names the old app cannot start, so a schedule the app says it will
-  not run does not run from that file.
+  few others; Config Doctor names each and says why. Junco keeps the link at the old name
+  while such a file in your account names the old app, so that file can still run, even for a
+  schedule the app says it will not run. Once the app's own schedule does the job, delete the
+  file and open Junco to let the link go.
 - **Stale device history.** Upgrading does not move the stale counts of past days. After the
   first collect, the app writes the stale rule into older daily summaries, so a later change
   of the rule can recount them. See [What to expect](#what-to-expect).

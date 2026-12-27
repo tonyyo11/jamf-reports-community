@@ -118,7 +118,7 @@ enum RenameUpgrade {
         }
     }
 
-    /// Removes the link at the old name, unless something may still start runs through it.
+    /// Removes the link at the old name, unless something may still run through it.
     private static func removeLink(
         at old: String, reading link: String?, homes: URL, agents: URL, command: URL
     ) {
