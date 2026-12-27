@@ -573,6 +573,10 @@ extension BackupDiffModelTests {
             ("x ", "//a:b@", 400_000),
             ("", #"-----BEGIN PRIVATE KEY-----\n"#, 20_000), (#"echo \""#, "-H", 60_000),
             (#"echo \""#, "--header", 30_000), ("a", " ", 40_000),
+            ("-----BEGIN PRIVATE KEY-----", " ", 400_000),
+            ("-----BEGIN PRIVATE KEY-----", #"\\n"#, 200_000),
+            ("-----BEGIN PRIVATE KEY-----", #"\\"#, 200_000),
+            ("", "-----BEGIN PRIVATE KEY-----          ", 20_000),
         ] {
             assertReadOnce(start, unit, count: count, within: .seconds(10)) {
                 _ = BackupDiffModel.redactedRawText(#"[{"v":"\#($0)"}]"#, profile: nil)
@@ -990,6 +994,34 @@ extension BackupDiffModelTests {
             "-----BEGIN PRIVATE KEY-----\n\(body)",
         ] {
             for copied in try copies("", text) { XCTAssertFalse(copied.contains("hunter2")) }
+        }
+    }
+
+    /// A key that is cut off is found on the line of its BEGIN, whatever number of blanks and
+    /// written-out line ends stands before it, with the lines and headers that follow.
+    func testACutOffPrivateKeyIsFoundBehindAnyGap() throws {
+        let begin = "-----BEGIN PRIVATE KEY-----"
+        let body = "MIIEowIBAAKCAQEAhunter2MIIEowIBAAKCAQEAx"
+        XCTAssertEqual(body.count, 40)
+        let gaps = [
+            "", "    ", "     ", String(repeating: " ", count: 60), "\t\t\t\t\t\t",
+            #"\n\n\n\n\n"#, #"\r\n\r\n\r\n"#, #"\t"#, #"\\n"#, " \t\\n \\\\r\\n  ",
+        ]
+        for gap in gaps {
+            for text in [
+                "\(begin)\(gap)\(body)", "\(begin)\(gap)/\(body)",
+                "\(begin)\(gap)\(body)\nQIDAQABhunter2AoI",
+                "\(begin)\(gap)\(body)\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES\n\n\(body)",
+            ] {
+                for copied in try copies("", "\(text)\nexit 1") {
+                    XCTAssertFalse(copied.contains("hunter2"), "\(text)\n\(copied)")
+                    XCTAssertTrue(copied.contains("exit 1"), "\(text)\n\(copied)")
+                }
+            }
+            // One letter less is a word, not a key.
+            for copied in try copies("", "echo \(begin)\(gap)\(body.dropLast())\nexit 1") {
+                XCTAssertTrue(copied.contains("hunter2"), "\(gap)\n\(copied)")
+            }
         }
     }
 
