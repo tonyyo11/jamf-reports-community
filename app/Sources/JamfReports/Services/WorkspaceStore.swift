@@ -931,7 +931,8 @@ final class WorkspaceStore {
             applyDemoConfig()
         } else {
             // Back to the workspace open before the demo; the reload keeps it if it still exists.
-            if let previous = profileBeforeDemo { profile = previous }
+            // A demo the app started in has none, so the reload picks as a launch does.
+            profile = profileBeforeDemo ?? ""
             profileBeforeDemo = nil
             reloadFromDisk()
         }

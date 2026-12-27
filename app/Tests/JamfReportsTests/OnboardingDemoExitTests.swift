@@ -64,6 +64,18 @@ final class OnboardingDemoExitTests: XCTestCase {
         XCTAssertEqual(schedules.loadOrEmpty().map(\.workspace), [DemoData.org.profile])
     }
 
+    /// An app that started in demo mode has no workspace to go back to.
+    func testLeavingADemoTheAppStartedInPicksARealWorkspaceOverADemoNamedOne() throws {
+        _ = try makeWorkspace("acme", withConfig: true)
+        _ = try makeWorkspace(DemoData.org.profile, withConfig: true)
+        let store = WorkspaceStore(demoMode: true)
+
+        store.setDemoMode(false)
+
+        XCTAssertFalse(store.demoMode)
+        XCTAssertEqual(store.profile, "acme")
+    }
+
     func testFinishingSetupFromDemoOpensTheNewWorkspace() async throws {
         _ = try makeWorkspace("acme", withConfig: true)
         _ = try makeWorkspace("beta", withConfig: true)
