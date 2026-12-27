@@ -284,8 +284,11 @@ read", "Jamf Pro backup" and "Changes".
 - `jamf-reports check` now tells apart two security agents, or two mSCP baselines, whose long
   names read alike once cut: the later one ends with ` (2)`, as on the screens. A script that
   matches a check line by name sees the new ending.
-- `jamf-reports check` has three new finding ids: `environment.no_login` and
-  `environment.other_login` (fail), and `environment.profile_shared_unchecked` (warn).
+- `jamf-reports check` has new finding ids. Three are failures, so the command exits `1`:
+  `environment.no_login`, `environment.other_login` and `backups.folder_unusable` (a backup
+  schedule on this Mac covers the workspace, a Jamf Pro backup is expected, and `backups` is a
+  link, is not a folder or cannot be read). The new warnings and suggestions,
+  `environment.profile_shared_unchecked` among them, leave the exit code alone.
 - A Protect only workspace no longer offers **Remove** or **Disconnect** for its login. Setting up
   a login under a name that jamf-cli already has for a different Jamf service is refused.
 - `html` and `backup` now write a Run History record and post the `notify:` cards, as
@@ -700,3 +703,5 @@ recounted.
   Jamf Pro, can open Overview instead. Choose **Backups** in the sidebar.
 - A diagnostic bundle can take longer to build when one log line holds many unclosed quoted folder
   names.
+- **Move to Trash** for another copy of the app has no time limit on the move itself. A move that
+  does not end keeps scheduled runs turned away, and they show as overdue an hour after their time.

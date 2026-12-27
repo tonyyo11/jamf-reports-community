@@ -953,7 +953,10 @@ failed exit, and returns -2, which `backupOutputIsPrunable` refuses), and `Defau
 `CLIExecutorError.nonZeroExit(code: -2, ...)` naming the limit). Left unbounded by decision: backup
 diff (local only), the multi-profile command, onboarding and Settings Validate (`config validate`
 sends no requests without `--auth` or `--connectivity`, and the app passes neither), the app's own
-`--tick` child (every jamf-cli call it makes has its kind's limit) and the two semaphore waits. The
+`--tick` child (every jamf-cli call it makes has its kind's limit) and the two semaphore waits. One unbounded step is not a jamf-cli
+call: the move of another copy of the app to the Trash (`RenameUpgrade.remove`), which holds the tick
+lock over it; the signature check before it and the registration after it have
+`LoginItemsCall.limit`. The
 Health Audit's `pro audit` and its Platform checks (`CLIBridge.audit`) take `collectKindTimeout`,
 since the launch sweep runs them unattended. Correction (2026-12-22): the group-hygiene run
 (`CLIBridge.groupHygiene`) was listed here as unbounded by decision, which held while it held
