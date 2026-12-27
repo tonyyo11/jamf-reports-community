@@ -463,7 +463,9 @@ you do. A file that has the CSV folder's name is kept in the same way.
 
 If a network share removes a file (a workbook, a run manifest, `config.yaml`) and then refuses the new
 one twice, the new one is kept beside it as `<name>.recovered-<number>` and the error names it. Rename
-it to the name it should have.
+it to the name it should have. If the share refuses that name too, the new file stays in the same
+folder as a hidden file for at least a day, and the error says how its name starts. It may be the only
+copy, so rename it before then (in Finder, Command-Shift-Period shows hidden files).
 
 The same rule holds for a CSV folder of the same name in the archive folder. A CSV folder is copied
 there first and removed from the reports folder last, so on a drive that cannot clone files the
@@ -473,9 +475,16 @@ been archived the app does not try that folder again, so move it yourself. One t
 it is archived, or cannot be removed, stays too, with a line that says why. If its name has been
 taken meanwhile, it stays as `<name>.recovered-<number>`. Before the folder leaves the reports folder,
 each file is compared with its copy in the archive. That reads both once more, which takes longer when
-they are on a network share. With the archive on another drive, workbooks and other files are copied
-and compared in the same way. If the app is stopped during such a copy, a hidden file or folder whose
-name contains `.tmp-` can stay in the archive folder; it is safe to remove.
+they are on a network share. With the archive on another drive, the workbook and the HTML file with its
+name are copied and compared in the same way. If the app is stopped during such a copy, a hidden file
+or folder whose name contains `.tmp-` can stay in the archive folder; it is safe to remove.
+
+A run's PDF and CSV files, and an HTML file with another name than the workbook's, are not compared. On
+another drive, a change made to one of them while it is being copied is not carried over, so do not
+edit an old report while a run may be archiving it. If the archive drive drops out during the copy, a
+cut-off file can stay in the archive under the real name. The original is then still in the reports
+folder and the run log says "Could not archive": remove the cut-off file and move the original there
+yourself.
 
 `output.latest_copy: true` (default off; Config › Output) also copies each file a run made
 (the workbook, its CSV folder, the HTML and PDF formats and the inventory CSV) into a `Latest`
