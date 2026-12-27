@@ -274,14 +274,15 @@ source served cached data, the run stood down for another Mac on a shared worksp
 the day's summary could not be written. The line names which.
 
 **"A scheduled run is in progress".** A background run holds the lock the app takes for
-every collect it starts. Wait for it to finish, then try again; the app starts nothing
-while the lock is held.
+every collect it starts. Wait for it to finish, then try again. Refresh and Collect now instead
+ask the run to stop at its next source and wait for it, for up to 30 minutes, and stop waiting if
+you switch workspace or turn on demo mode.
 
 **"A refresh is already running".** The app runs one collect at a time, for every profile, so
 a second Refresh, Collect now, scan prompt, Generate with fresh data or first collect is turned
 away rather than started beside the first, which would double the load on the Jamf server. The
-status bar names the collect that is running. Wait for it to finish, then try again; nothing is
-queued, and the click leaves no Run History entry.
+status bar names the collect that is running, except in demo mode. Wait for it to finish, then
+try again; nothing is queued, and the click leaves no Run History entry.
 
 **"jamf-cli is being updated".** An update of jamf-cli holds the same lock as a collect, so
 neither starts while the other runs and the binary never changes under a collect. Updating from

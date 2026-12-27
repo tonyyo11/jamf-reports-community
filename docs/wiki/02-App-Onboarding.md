@@ -21,7 +21,11 @@ four cards:
   dedicated **Connect School** step instead. No Jamf Pro placeholder credentials required.
 - **Try the demo first** — loads the fictional "Meridian Health" tenant so you can explore
   every screen before connecting anything. Demo mode is not a real workspace; switch back
-  to a real connection anytime from **Settings → jamf-cli → Demo mode**.
+  to a real connection anytime from **Settings → jamf-cli → Demo mode**. Leaving demo mode
+  removes nothing from disk. If a workspace named `meridian-prod`, the demo's own name, is left
+  over from an earlier version's demo mode and holds nothing you use, turn demo mode off, select
+  it, delete any schedule for it in **Automation**, choose **Reveal Workspace** in **Settings**,
+  and move that folder to the Trash.
 
 Until setup finishes, **Start over** (and **Back** on the first step) returns to the chooser
 so you can pick another card. If setup has already created the workspace folder or a jamf-cli

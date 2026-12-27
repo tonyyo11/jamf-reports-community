@@ -211,8 +211,9 @@ Each person's workspaces, history and credentials are kept across updates.
 
 **Stop installing 2.12.0 when you deploy 3.0.** Installing `JamfReports-2.12.0.pkg` on a Mac
 that has 3.0 is not refused. It brings the old app back beside `Junco.app`, and the package
-receipt then says 2.12.0. Installing a 3.0 package again removes the old app, unless either copy may
-be running or no link can be left, and a copy you put back on purpose goes too. Retire or re-scope the policy, patch title or
+receipt then says 2.12.0. Installing a 3.0 package again removes the old app, unless the old app
+may be running, either copy fails the signature check or no link can be left, and a copy you put
+back on purpose goes too. Retire or re-scope the policy, patch title or
 anything else that still installs 2.12.0, before or together with the 3.0 deployment.
 
 **A Mac where the install left no link.** If the installer log says
@@ -226,7 +227,7 @@ open `Junco.app` and restart the Mac. Do the same if the Mac had already been re
 **A Mac that has both apps.** A 2.12.0 reinstall leaves both, and so does dragging `Junco.app`
 in beside the old app. A 3.0 package installed on such a Mac removes the old copy and leaves a
 link at the old name. It leaves the old copy when that copy or `Junco.app` fails the signature
-check, or when either may be running: quit Junco, let any run finish, and install the package
+check, or when the old app may be running: quit it, let any run finish, and install the package
 again. When it cannot leave the link, it does not delete the old copy either: the copy goes back to
 its name unless something else has taken it. The installer log (`/var/log/install.log`) says why,
 on a line beginning `junco-rename:`.
@@ -320,8 +321,8 @@ and that account's scheduled runs stop until it opens `Junco.app`: the next sche
 and after a restart the background item is not loaded. If the runs still show as overdue after the
 account has opened it, restart the Mac.
 
-A 3.0 package removes a leftover old copy at its next install, unless one may be running, a copy
-fails its signature check or no link can be left, so this script is for Macs that get no new
+A 3.0 package removes a leftover old copy at its next install, unless the old app may be running,
+a copy fails its signature check or no link can be left, so this script is for Macs that get no new
 package. To remove the old copy, run this from a policy scoped to the Macs that had it, such as a static
 group of those that reported `old copy`, not to every Mac. It acts only where `Junco.app` is
 installed as a folder and passes its signature check, and it makes the link wherever nothing is at

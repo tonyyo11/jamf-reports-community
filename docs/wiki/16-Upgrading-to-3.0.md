@@ -20,7 +20,7 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   `/Applications/JamfReports.app`, so one app remains. Where `Junco.app` is already installed,
   the package removes the old copy instead and leaves a link at the old name, so scheduled runs
   go on. It leaves the old copy when that copy or `Junco.app` fails the signature check, as a
-  damaged copy or one you built yourself does, or when either may be running: quit Junco, let
+  damaged copy or one you built yourself does, or when the old app may be running: quit it, let
   any run finish, and install the package again. When it cannot leave the link, it does not
   delete the old copy either: the copy goes back to its name unless something else has taken it.
   The installer log says why, on a line beginning `junco-rename:`. If a restart interrupts the
@@ -60,8 +60,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   Terminal command pointed at it.
 - **Stop installing 2.12.0.** Installing the 2.12.0 package on a Mac that has 3.0 is not
   refused. It brings the old app back beside `Junco.app`, and the package receipt then says
-  2.12.0. Installing a 3.0 package again removes the old app, unless either copy may be running;
-  a copy you put back on purpose goes too. Before or with the 3.0 deployment,
+  2.12.0. Installing a 3.0 package again removes the old app, unless the old app may be running,
+  either copy fails the signature check or no link can be left; a copy you put back on purpose
+  goes too. Before or with the 3.0 deployment,
   retire or re-scope whatever still installs 2.12.0, such as a Jamf Pro policy or patch title.
 - **Check that `config.yaml` is a real file.** A `config.yaml` that is a symbolic link, or a
   file with a second hard link, is no longer read. Replace the link with a copy of the file.
@@ -137,14 +138,16 @@ if nobody opened 3.0, since a restart alone can move it there. Scheduled runs th
 and once `Junco.app` is removed none starts, also after another restart. Do all of these steps:
 
 1. In each account that had scheduled runs, write down your own schedules: step 3 removes them.
-2. Install the 2.12.0 package, then remove `/Applications/Junco.app`. While it stays, the next
-   `jamf-reports` command moves scheduled runs to 3.0 again.
+2. Install the 2.12.0 package, then remove `/Applications/Junco.app`. While it stays, a
+   `jamf-reports` command moves scheduled runs to 3.0 again. `verify`, `help` or `--version` as
+   the first word, a mistyped word and a run as root do not.
 3. In each of those accounts, open the app, turn off **Manage automation** and remove your own
    schedules. Quit the app and open it again.
 4. Set the schedules up again in each account, then restart the Mac. Runs do not start before
    the restart.
 5. In each account, check what the background item starts. The line must name
-   `Contents/MacOS/JamfReports`, not `Contents/MacOS/Junco`:
+   `Contents/MacOS/JamfReports`, not `Contents/MacOS/Junco`. It shows the registered path, not
+   which app starts, so it is a check only once `Junco.app` is removed:
 
    ```zsh
    launchctl print gui/$(id -u)/com.github.tonyyo11.jamf-reports-community.tick \

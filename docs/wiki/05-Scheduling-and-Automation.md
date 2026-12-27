@@ -316,8 +316,12 @@ the same schedule until it finishes.
 
 **Manual collects and the background item.** The app takes the same lock for every collect
 you start: Refresh, Collect now, the health strip's action, Generate with fresh data,
-Archive now, a device page's Refresh from server and setup. If a scheduled run holds it, the app says "A
-scheduled run is in progress — try again when it finishes" and starts nothing. A scheduled
+Archive now and setup. If a scheduled run holds it, Refresh, Collect now and the health strip's
+action ask that run to stop at its next source and wait for it, for up to 30 minutes. They stop
+waiting, and say so, if you switch workspace or turn on demo mode. Setting up workspaces from
+profiles jamf-cli already has waits too. Generate with fresh data and Archive now do not wait:
+they say "A scheduled run is in progress — try again when it finishes" and start nothing. A
+device page's **Refresh from server** reads one device and does not take the lock. A scheduled
 run that comes due while you collect waits for the next wake, and the overdue banner does
 not call it missed. The app's own automatic re-collects (the hourly repair and the
 catch-up on wake) hold the lock too. A manual collect that finishes with a source missing

@@ -437,10 +437,13 @@ time, not stored in the app. A shared workspace pins `retention.enabled` and `re
 per Mac (above), and with `delete` the limits it deletes by: `snapshot_keep_days`,
 `snapshot_keep_count` and `include_summaries`. A peer's change to `delete`, or to one of these
 limits while the mode is `delete`, archives on a Mac that has not confirmed it. A Mac that had
-accepted `delete` archives by the limits it accepted (by those in `config.yaml` if none were
-recorded); one that had accepted `archive` holds no limits and archives by those in
-`config.yaml`, a changed one at once. One Confirm of `retention.mode` in Config Doctor accepts
-the mode and the limits it shows. While a Mac waits for the Confirm, old snapshots collect in
+accepted `delete`, or found `delete` when it first saw the workspace and has not confirmed it,
+archives by the limits it recorded then (by those in `config.yaml` if none were recorded); one
+that had accepted `archive` uses the limits in `config.yaml`, a changed one at once. One Confirm
+of `retention.mode` in Config Doctor accepts the mode and the limits it shows. Known limit: a
+Mac that had confirmed `delete` in 2.12 while retention was off was not shown the limits it now
+holds, and the Confirm that turns retention on does not show them either, so read them in
+`config.yaml` before you confirm. While a Mac waits for the Confirm, old snapshots collect in
 the archive folder (`_archive` in the workspace when none is set), and only that Mac's screens
 and run log say so. What was archived meanwhile stays there after the Confirm. If its
 `retention.archive_dir` line is refused as mistyped, nothing is cleaned up while it waits. On a
