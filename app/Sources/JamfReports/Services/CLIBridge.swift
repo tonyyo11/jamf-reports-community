@@ -3383,10 +3383,12 @@ try await ReportEngine.inventoryCSV(
     }
 
     /// The run log is shared, so a refused link is named by its folder, not its path, a config.yaml
-    /// that did not load is told by its reason (`LoadError`'s own text names the file's path),
+    /// that did not load or a refused folder is told by its reason (their own text names a path),
     /// and the lines that report a workspace or its config.yaml name it the same way.
     private static func runLogReason(_ error: Error) -> String {
-        if error is ConfigLoader.LoadError { return ConfigLoader.unreadableText(for: error) }
+        if error is ConfigLoader.LoadError || error is WorkspacePaths.PathError {
+            return ConfigLoader.unreadableText(for: error)
+        }
         let reason = error.englishDescription
         guard case ConfigService.ConfigError.symlinkDestination(let link) = error else { return reason }
         return reason.replacingOccurrences(of: link.path, with: link.lastPathComponent)

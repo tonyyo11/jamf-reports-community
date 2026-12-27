@@ -457,6 +457,38 @@ final class DataFolderRefusalTests: XCTestCase {
         }
     }
 
+    /// config.yaml can arrive while a collect signs in (a shared folder syncing), after the
+    /// folder was asked about. The collect's own read then refuses, and peers read its record.
+    func testAFolderRefusedDuringSignInKeepsItsPathOutOfTheRunRecord() async throws {
+        let folder = try workspace(dataDir: "jamf-cli-data")
+        let planted = folder.deletingLastPathComponent()
+            .appendingPathComponent("jrc-refused-planted").path
+        let stub = folder.appendingPathComponent("stub-cli")
+        try """
+        #!/bin/sh
+        printf 'jamf_cli:\\n  data_dir: "%s"\\n' '\(planted)' > '\(folder.path)/config.yaml'
+        echo '{"token":"stub"}'
+        """.write(to: stub, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
+        _ = useTemporaryTickLock()
+        let (profile, bridge) = (profile, CLIBridge())
+        try await ExecutableLocator.$standIn.withValue(stub) {
+            _ = try await WorkspaceStore.recordingCollect(
+                profile: profile, honesty: CollectHonestyWatcher()
+            ) { recorded in
+                try await bridge.collect(profile: profile, force: true, onLine: recorded)
+            }
+        }
+        let automation = folder.appendingPathComponent("automation")
+        let record = try XCTUnwrap(FileManager.default.enumerator(atPath: automation.path))
+            .compactMap { $0 as? String }
+            .compactMap { try? String(contentsOf: automation.appendingPathComponent($0),
+                                      encoding: .utf8) }
+            .joined()
+        XCTAssertTrue(record.contains("collect failed: the app does not use a folder"), record)
+        XCTAssertFalse(record.contains("jrc-refused-planted"), record)
+    }
+
     /// The command line's collect: nothing is written to the refused folder or to the default
     /// one, and the run record and the failure card say why without the path. A scheduled
     /// collect takes the same `CollectRouter.run` and words its error the same way.
