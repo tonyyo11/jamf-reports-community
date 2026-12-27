@@ -372,6 +372,22 @@ versions in this repository map to git tags.
 - Scheduled backups without a Jamf Pro part, where Jamf Pro is declined on shared storage or its part failed, have ten places of their own. Each was deleted as soon as a newer one had a complete Jamf Protect part, so a workspace that backs up only Jamf Protect kept a single backup. They still take no place from the backups with a Jamf Pro part. One that is older than ten kept backups with a Jamf Pro part goes, unless it still waits for a later backup with a complete Jamf Protect part. No clean-up run deletes a backup that it would have kept before. After you turn Jamf Protect off, up to ten can stay until you delete them.
 - `jamf-reports check` now exits 1 where a backup schedule on this Mac covers a workspace, a Jamf Pro backup is expected, and its `backups` folder is a link, is not a folder or cannot be read. The finding's id is `backups.folder_unusable`.
 - `jamf-reports check` has new finding ids. Three of them are failures and make it exit 1: `environment.no_login`, `environment.other_login` and `backups.folder_unusable`. The upgrade guide lists every new id with its level, under New check finding ids.
+- The webhook card has a new line, `CSV folder: Not written`, at full detail: on a
+  `generate --csv-folder` run whose CSV folder is not written, and on a scheduled run with
+  `output.csv_folder` on whose folder is not written.
+- The run log has two new line forms for a CSV folder that is replaced:
+  `[info] moved the earlier <name> to the Trash. Files only it holds: <files>`
+  (up to five names, then `and <n> more`), and
+  `[warn] the earlier <name> got a file while it was being replaced, or could not be checked or removed, and what is left of it was kept as <new name>`
+- A replaced CSV folder that got a file while it was being replaced, or could not be checked or
+  removed, is now kept as `<workbook name>_csv.recovered-<number>`, which can appear in the reports
+  folder or in the archive.
+- On an attribute's tab, the `(pass)` row label now shows the `true_value` from `config.yaml`
+  without the spaces before and after it.
+- Counts for a yes-or-no attribute, and which versions a version attribute's tab marks Current or
+  Outdated, may differ on the next report. This is where `true_value` or a current version has a
+  space before or after it, where `current_versions` holds an empty entry, or where `true_value`,
+  a current version or a collected value has a Turkish dotted or dotless i.
 
 ### Removed
 
@@ -395,6 +411,11 @@ versions in this repository map to git tags.
 - **Install command-line tool** in Settings now replaces only a link this app made. A link to anything else is left where it is and named, and the message says when another `jamf-reports` may run instead of the new link.
 - **Install command-line tool** in Settings now needs the app to be in `/Applications`, and the
   reasons it gives when it cannot install are now translated.
+- **Install command-line tool** in Settings now writes the `jamf-reports` link again when the link
+  is this app's own but does not name the app's program directly, such as one that goes by way of
+  the old `JamfReports.app` name, or a relative link. It reported such a link as already installed,
+  and one by way of the old name stops working when the link at that name goes. Where the app
+  cannot write the folder, it shows the command to run.
 - The app no longer closes when it reads a damaged file and saves it again.
 - A damaged run record in a workspace no longer stops the runs after it.
 - Shared logs and diagnostic bundles now hide a long workspace or login name where a message shortens it.

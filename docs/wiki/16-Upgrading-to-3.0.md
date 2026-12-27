@@ -136,9 +136,13 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 6. A script or policy that names `/Applications/JamfReports.app` needs
    `/Applications/Junco.app`. The link at the old name does not last: it goes when an
    administrator who has had scheduled runs set up opens Junco. It stays on a Mac where the app
-   sees that another account has used it, or cannot look into a home folder, until an
-   administrator removes it, which is safe once the background item of every account that had
-   scheduled runs has moved ([how to check](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro)).
+   sees that another account has used it, cannot look into a home folder, or finds a second account
+   where a configuration profile sets the workspace folder. There it stays until an administrator
+   removes it, which is safe once the background item of every account that had scheduled runs has
+   moved ([how to check](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro)).
+   It also stays while the account that opens Junco still uses the old name: the `jamf-reports`
+   command link points into `JamfReports.app`, or a file in its `~/Library/LaunchAgents` names it
+   or cannot be read. Once none of those is left, opening Junco removes the link.
 
 ### The app no longer runs as root
 
