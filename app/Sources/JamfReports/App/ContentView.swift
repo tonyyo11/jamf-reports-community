@@ -126,6 +126,8 @@ struct ContentView: View {
                             sharedConfigKeys: AutomationHealthModel.shared.sharedConfigKeys,
                             sharedConfigUnreadable:
                                 AutomationHealthModel.shared.sharedConfigUnreadable,
+                            sharedFolderUnlisted:
+                                AutomationHealthModel.shared.sharedFolderUnlisted,
                             firstSightReviewKeys:
                                 AutomationHealthModel.shared.firstSightReviewKeys,
                             automationFolderRefused:

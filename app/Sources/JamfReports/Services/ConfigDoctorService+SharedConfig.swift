@@ -15,12 +15,20 @@ extension ConfigDoctorService {
         profile: String, appSupport: URL = AppSupport.directory(), parseRowShown: Bool = true
     ) -> [DoctorRow] {
         let check = SharedConfigPin.check(profile: profile, appSupport: appSupport)
+        var folderRow: [DoctorRow] = []
+        if SharedConfigPin.folderUnlisted(check) {
+            let text = parseText(for: .folderNotListed)
+            folderRow = [parseRow(
+                detail: text.detail, hint: text.hint,
+                title: L("The workspace's folder cannot be listed"), id: "shared.folder")]
+            guard check.unreadableConfig == nil else { return folderRow }
+        }
         if let reason = check.unreadableConfig {
             guard !parseRowShown else { return [] }
             let text = parseText(for: reason)
             return [parseRow(detail: text.detail, hint: text.hint)]
         }
-        return driftRows(check) + firstSightReviewRows(check)
+        return folderRow + driftRows(check) + firstSightReviewRows(check)
             + treatAsSharedRows(check, profile: profile, appSupport: appSupport)
     }
 

@@ -442,6 +442,10 @@ private func scheduledRunSingleBody(
                 }
             }
             refusedRecorder.record(message)
+            if caseVariant == nil {
+                ScheduledRunSignals.noteHeldCard(
+                    earlyConfig?.notify, profile: profile, recorder: refusedRecorder)
+            }
             refusedRecorder.finish(outcome: .skipped, refused: true)
         }
         progress.refused = true
@@ -468,6 +472,10 @@ private func scheduledRunSingleBody(
         fputs("[warn] could not open run record in automation/logs — run will not appear in Run History\n", stderr)
         AttentionLog.raiseRunLogNotWritten(workspace: workspace, label: runLabel)
     }
+    func noteHeldCard() {
+        ScheduledRunSignals.noteHeldCard(
+            earlyConfig?.notify ?? routingNotify, profile: profile, recorder: recorder)
+    }
     // Every finish below goes through here, so the record and the outcome the tick carries to
     // the process exit agree, a run with no record included.
     // A failed run says why when its error names a cause (`RunFailureCause`), so the schedule's row
@@ -477,6 +485,7 @@ private func scheduledRunSingleBody(
         failureCause: RunFailureCause? = nil
     ) {
         progress.outcome = outcome
+        if outcome == .failed { noteHeldCard() }
         recorder?.finish(
             outcome: outcome, exitCode: exitCode, sheetFailures: sheetFailures,
             artifacts: artifacts, failureCause: failureCause)
@@ -671,6 +680,7 @@ private func scheduledRunSingleBody(
                     : "[ok] scheduled backup complete for '\(profile)'")
             if failureDetail == nil { print(message) } else { fputs(message + "\n", stderr) }
             recorder?.record(message)
+            if failureDetail == nil, run.nothingKeptReason != nil { noteHeldCard() }
             // The CLI's rule. The tick's retries read the raw `exit` returned below.
             finish(
                 RunOutcome.backup(

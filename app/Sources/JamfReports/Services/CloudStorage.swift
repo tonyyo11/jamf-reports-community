@@ -267,6 +267,13 @@ enum CloudStorage {
             || ((name.hasPrefix(".sync_") || name.hasPrefix("._sync_")) && name.hasSuffix(".db"))
     }
 
+    /// Whether `folder` is there and cannot be listed: a look for a sync marker proves nothing.
+    static func isUnlisted(_ folder: URL) -> Bool {
+        guard let dir = opendir(folder.path) else { return ConfigLoader.isPresent(folder) }
+        closedir(dir)
+        return false
+    }
+
     /// Entry names in `path`, hidden ones included. `readdir` rather than `FileManager`, which
     /// leaves out `._` names, the form of Nextcloud's `._sync_<id>.db`.
     private static func entryNames(in path: String) -> [String] {

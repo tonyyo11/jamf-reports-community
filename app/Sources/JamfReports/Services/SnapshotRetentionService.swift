@@ -99,6 +99,15 @@ enum SnapshotRetentionService {
         if BoundedFile.stateText(marker)?
             .trimmingCharacters(in: .whitespacesAndNewlines) == today { return 0 }
 
+        // Neither the folder config.yaml names nor the default one in its place: which of them
+        // is this workspace's cannot be told now. No marker, so the next collect asks again.
+        guard !SharedConfigPin.pathOverrides(workspace: workspace).foldersUnlisted else {
+            let msg = "[warn] retention: no snapshots are removed, because "
+                + ConfigLoader.unreadableText(for: ConfigLoader.LoadError.folderNotListed)
+            AppLogger.collect.warning("\(msg, privacy: .private)")
+            onLine(.init(timestamp: now, level: .warn, text: msg))
+            return 0
+        }
         guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return 0 }
         let archiveRoot = resolvedArchiveRoot(config: config, workspace: workspace, onLine: onLine)
         // The default `_archive` as a symlink would carry archived snapshots to a peer's folder.

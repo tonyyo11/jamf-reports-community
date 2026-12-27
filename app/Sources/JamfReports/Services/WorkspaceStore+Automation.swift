@@ -323,6 +323,9 @@ final class AutomationHealthModel {
     /// reads as changed). In the app's language; nil when the file reads.
     var sharedConfigUnreadable: String?
 
+    /// `sharedConfigUnreadable` is about the workspace's folder, not config.yaml, which reads.
+    var sharedFolderUnlisted = false
+
     /// Shared-config keys this Mac took from config.yaml at first sight and still uses, waiting
     /// for one acknowledgement in Config Doctor, for the ACTIVE profile.
     var firstSightReviewKeys: [String] = []
@@ -924,6 +927,7 @@ extension WorkspaceStore {
         AutomationHealthModel.shared.freshnessIssues = issues
         AutomationHealthModel.shared.sharedConfigKeys = sharedConfig.held
         AutomationHealthModel.shared.sharedConfigUnreadable = sharedConfig.unreadable
+        AutomationHealthModel.shared.sharedFolderUnlisted = sharedConfig.folderUnlisted
         AutomationHealthModel.shared.firstSightReviewKeys = sharedConfig.review
         AutomationHealthModel.shared.automationFolderRefused = folderRefused
         // With no list of logins, what an all-workspaces schedule covers is not known.
@@ -939,9 +943,16 @@ extension WorkspaceStore {
     /// changed), the reason in the app's language.
     nonisolated static func sharedConfigBanner(
         check: SharedConfigPin.Check
-    ) -> (held: [String], review: [String], unreadable: String?) {
-        (held: check.drifts.map(\.key.rawValue), review: check.review.map(\.key.rawValue),
-         unreadable: check.unreadableConfig.map { ConfigLoader.screenText(for: $0) })
+    ) -> (held: [String], review: [String], unreadable: String?, folderUnlisted: Bool) {
+        let folderUnlisted = SharedConfigPin.folderUnlisted(check)
+        let reason = folderUnlisted ? .folderNotListed : check.unreadableConfig
+        let held = SharedConfigPin.Key.allCases.filter {
+            check.isDrifted($0)
+                || (folderUnlisted && SharedConfigPin.PathOverrides.keys.contains($0))
+        }
+        return (held: held.map(\.rawValue), review: check.review.map(\.key.rawValue),
+                unreadable: reason.map { ConfigLoader.screenText(for: $0) },
+                folderUnlisted: folderUnlisted)
     }
 
     /// The banner's Dismiss: hides `named`, the items it names, on this Mac until each is seen

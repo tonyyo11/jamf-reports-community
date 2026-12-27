@@ -20,6 +20,8 @@ struct GlobalHealthBanner: View {
     var sharedConfigKeys: [String] = []
     /// Why config.yaml cannot be read, when that is why every key waits (nothing to confirm).
     var sharedConfigUnreadable: String?
+    /// `sharedConfigUnreadable` is about the workspace's folder, not config.yaml, which reads.
+    var sharedFolderUnlisted = false
     /// Shared-config keys this Mac took at first sight and uses now, waiting for one
     /// acknowledgement in Config Doctor.
     var firstSightReviewKeys: [String] = []
@@ -79,6 +81,7 @@ struct GlobalHealthBanner: View {
         Self.headline(
             freshness: freshnessIssues, automation: automationIssues,
             sharedConfig: sharedConfigKeys, sharedConfigUnreadable: sharedConfigUnreadable,
+            sharedFolderUnlisted: sharedFolderUnlisted,
             firstSightReview: firstSightReviewKeys,
             automationFolderRefused: automationFolderRefused,
             scheduleStoreUnreadable: scheduleStoreUnreadable, attention: attentionItems,
@@ -333,6 +336,7 @@ struct GlobalHealthBanner: View {
         automation: [AutomationHealthIssue],
         sharedConfig: [String] = [],
         sharedConfigUnreadable: String? = nil,
+        sharedFolderUnlisted: Bool = false,
         firstSightReview: [String] = [],
         automationFolderRefused: Bool = false,
         scheduleStoreUnreadable: String? = nil,
@@ -362,8 +366,10 @@ struct GlobalHealthBanner: View {
             return Headline(
                 icon: "lock.trianglebadge.exclamationmark",
                 tone: .warn,
-                text: L("config.yaml could not be read"),
-                detail: L("\(sharedConfigUnreadable) Until it reads, runs on this Mac that need it stop, and every shared setting uses its safe value.")
+                text: sharedFolderUnlisted
+                    ? L("The workspace's folder cannot be listed")
+                    : L("config.yaml could not be read"),
+                detail: sharedFolderUnlisted ? sharedConfigUnreadable : L("\(sharedConfigUnreadable) Until it reads, runs on this Mac that need it stop, and every shared setting uses its safe value.")
             )
         }
         if !sharedConfig.isEmpty {

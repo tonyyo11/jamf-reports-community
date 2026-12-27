@@ -418,6 +418,21 @@ enum ScheduledRunSignals {
         noteWebhook(outcome, failure: failure)
     }
 
+    /// Says in the run's log that a card about its failure is not sent, when config.yaml names a
+    /// usable webhook that `SharedConfigPin.effectiveNotify` holds. Called before the record is
+    /// closed: the card itself is tried after that.
+    static func noteHeldCard(
+        _ notify: NotifyConfig?, profile: String, recorder: ScheduledRunRecorder?
+    ) {
+        guard let notify, notify.isUsable,
+              SharedConfigPin.effectiveNotify(notify, profile: profile) == nil else { return }
+        let message = "[warn] no card about this is sent for '\(profile)': this Mac has not "
+            + "confirmed the webhook in config.yaml, or cannot check it (Config Doctor)"
+        fputs(message + "\n", stderr)
+        recorder?.record(message)
+        AppLogger.webhook.warning("\(message, privacy: .private)")
+    }
+
     /// Eight hex characters naming a failure: digit runs (durations, counts, ports) are
     /// flattened so the same failure with a different number is still the same failure.
     /// shortcut: one stamp per schedule holds the latest failure only, so A, B, A posts A twice.
@@ -1299,6 +1314,7 @@ struct CLIRunSignals: Sendable {
                 recorder?.record(held)
             }
         }
+        if outcome == .failed { noteHeldCard() }
         recorder?.finish(
             outcome: outcome, sheetFailures: sheetFailures,
             artifacts: artifact.map { [$0] } ?? [])
@@ -1309,6 +1325,11 @@ struct CLIRunSignals: Sendable {
                 fallbackNotify: fallbackNotify, scheduleKey: "cli.\(kind).\(profile)")
         }
         return outcome
+    }
+
+    private func noteHeldCard() {
+        ScheduledRunSignals.noteHeldCard(
+            config?.notify ?? fallbackNotify, profile: profile, recorder: recorder)
     }
 
     /// Record the error, close the run record at exit 1, and post the failure
@@ -1324,6 +1345,7 @@ struct CLIRunSignals: Sendable {
         // only the webhook egress below is LogRedactor/DiagnosticRedactor-
         // scrubbed, inside notifyScheduledRunFailure.
         recorder?.record("[error] \(desc)")
+        noteHeldCard()
         recorder?.finish(
             outcome: .failed, exitCode: 1, failureCause: RunFailureCause(error: error))
         await ScheduledRunSignals.notifyScheduledRunFailure(
@@ -1361,6 +1383,7 @@ struct CLIRunSignals: Sendable {
                 config: config, profile: profile, mode: mode, artifact: nil, partial: false,
                 recorder: recorder, now: startedAt)
         }
+        if outcome == .failed { noteHeldCard() }
         recorder?.finish(outcome: outcome, exitCode: code, failureCause: failureCause)
         if outcome == .failed {
             await ScheduledRunSignals.notifyScheduledRunFailure(

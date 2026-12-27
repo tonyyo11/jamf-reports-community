@@ -89360,6 +89360,46 @@
         }
       }
     },
+    "Give your account permission to read both folders." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geben Sie Ihrem Benutzerkonto die Berechtigung, beide Ordner zu lesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dé permiso a su cuenta para leer ambas carpetas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisez votre compte à lire les deux dossiers."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conceda al suo account il permesso di leggere entrambe le cartelle."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お使いのアカウントに、両方のフォルダを読み取る権限を与えてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dê à sua conta permissão para ler as duas pastas."
+          }
+        }
+      }
+    },
     "Globs" : {
       "localizations" : {
         "de" : {
@@ -174905,6 +174945,46 @@
         }
       }
     },
+    "The workspace's folder cannot be listed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner des Arbeitsbereichs kann nicht aufgelistet werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede mostrar el contenido de la carpeta del espacio de trabajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lister le dossier de l’espace de travail"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile elencare la cartella dello spazio di lavoro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースのフォルダの内容を一覧表示できません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível listar a pasta do espaço de trabalho"
+          }
+        }
+      }
+    },
     "The workspaces folder could not be read, so the logins of this workspace were not compared with the others'." : {
       "localizations" : {
         "de" : {
@@ -175901,6 +175981,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este login do Jamf Protect é um ambiente próprio."
+          }
+        }
+      }
+    },
+    "This Mac cannot list the workspace's folder, or the one it is in. Shared settings it cannot check use their safe values." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac kann den Ordner des Arbeitsbereichs oder den übergeordneten Ordner nicht auflisten. Für gemeinsame Einstellungen, die er nicht prüfen kann, gelten die sicheren Werte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no puede mostrar el contenido de la carpeta del espacio de trabajo o de la que la contiene. Los ajustes compartidos que no puede comprobar usan sus valores seguros."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac ne peut pas lister le dossier de l’espace de travail ou celui qui le contient. Les réglages partagés qu’il ne peut pas vérifier utilisent leurs valeurs sûres."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo Mac non può elencare la cartella dello spazio di lavoro o quella che la contiene. Le impostazioni condivise che non può verificare usano i valori sicuri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacはワークスペースのフォルダ、またはその親フォルダの内容を一覧表示できません。確認できない共有設定には安全な値が使われます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac não consegue listar a pasta do espaço de trabalho ou a pasta que a contém. Os ajustes compartilhados que ele não consegue verificar usam seus valores seguros."
           }
         }
       }
