@@ -426,26 +426,54 @@ final class AtomicInstallWritersTests: XCTestCase {
         let final = root.appendingPathComponent("state.json")
         let aside = AtomicInstall.stagedURL(for: final)
         try Data("old".utf8).write(to: aside)
-        let kept = AtomicInstall.recover(aside, of: final, because: "a test",
-            now: Date(timeIntervalSince1970: 1_800_000_000))
+        let kept = AtomicInstall.$recoveryNumber.withValue({ Int($0.timeIntervalSince1970) }) {
+            AtomicInstall.recover(aside, of: final, because: "a test",
+                now: Date(timeIntervalSince1970: 1_800_000_000))
+        }
         XCTAssertEqual(kept.lastPathComponent, "state.json.recovered-1800000000")
         AtomicInstall.removeStaleStaging(
             in: root, now: Date().addingTimeInterval(10 * 86_400), scope: .workspace)
         XCTAssertEqual(try String(contentsOf: kept, encoding: .utf8), "old")
     }
 
-    /// Two Macs on a share can recover the same name within one second.
-    func testASecondRecoveryInTheSameSecondKeepsTheFirst() throws {
+    /// A number that is taken after all moves on: the first recovery is not written over.
+    func testASecondRecoveryUnderTheSameNumberKeepsTheFirst() throws {
         let final = root.appendingPathComponent("state.json")
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         var kept: [URL] = []
         for text in ["first", "second"] {
             let aside = AtomicInstall.stagedURL(for: final)
             try Data(text.utf8).write(to: aside)
-            kept.append(AtomicInstall.recover(aside, of: final, because: "a test", now: now))
+            kept.append(AtomicInstall.$recoveryNumber.withValue({ _ in 5 }) {
+                AtomicInstall.recover(aside, of: final, because: "a test", now: now)
+            })
         }
         XCTAssertEqual(
             try kept.map { try String(contentsOf: $0, encoding: .utf8) }, ["first", "second"])
+    }
+
+    /// Two Macs that recover one file in the same second do not pick one name: a share that cannot
+    /// refuse to replace could write the second over the first.
+    func testTwoMacsRecoveringInOneSecondPickDifferentNames() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var picked: Set<String> = []
+        for mac in ["one", "two"] {
+            let folder = root.appendingPathComponent(mac, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let final = folder.appendingPathComponent("state.json")
+            let aside = AtomicInstall.stagedURL(for: final)
+            try Data("old".utf8).write(to: aside)
+            picked.insert(
+                AtomicInstall.recover(aside, of: final, because: "a test", now: now)
+                    .lastPathComponent)
+            let fd = open(folder.path, O_RDONLY | O_DIRECTORY)
+            defer { close(fd) }
+            let hidden = ".state.json.tmp-\(UUID().uuidString)"
+            try Data("old".utf8).write(to: folder.appendingPathComponent(hidden))
+            picked.insert(AtomicInstall.recover(
+                hidden, of: "state.json", inFolder: fd, because: "a test", now: now))
+        }
+        XCTAssertEqual(picked.count, 4, "\(picked)")
     }
 
     /// Ten recoveries of one name in a window no longer use up the names: the next one is still
