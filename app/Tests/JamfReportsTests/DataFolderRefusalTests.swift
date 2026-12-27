@@ -335,6 +335,33 @@ final class DataFolderRefusalTests: XCTestCase {
             .folderNotListed)
     }
 
+    /// A folder that did not read as typed is neither a refused one nor an unreadable file, on
+    /// Data Sources, in a run record and on Config Doctor.
+    func testAMistypedDataFolderKeepsItsOwnReasonAndRemedy() throws {
+        let folder = try workspace(dataDir: "jamf-cli-data")
+        let config = folder.appendingPathComponent("config.yaml")
+        let text = "jamf_cli:\n  profile: p\n\tdata_dir: mine\n"
+        try text.write(to: config, atomically: true, encoding: .utf8)
+        let path = try XCTUnwrap(MistypedPath.find(["jamf_cli", "data_dir"], in: text))
+
+        XCTAssertThrowsError(try WorkspacePaths.dataDir(for: profile)) { error in
+            XCTAssertEqual(
+                WorkspacePaths.RefusalReason(of: error, workspace: folder), .mistyped(path))
+            XCTAssertEqual(WorkspacePaths.refusal(of: error), path.reason)
+            XCTAssertEqual(WorkspacePaths.dataDirRefusalKind(error), .folderNotUsed)
+            XCTAssertEqual(
+                ConfigLoader.unreadableText(for: error), "jamf_cli.data_dir: \(path.reason)")
+        }
+        XCTAssertEqual(
+            SourcesView.resolutionErrorText(for: profile),
+            "jamf_cli.data_dir is not used on this Mac: \(path.reason). "
+                + "Correct the line, then run the check again.")
+        let rows = ConfigDoctorService.valueRows(
+            profile: profile, config: try ConfigLoader.load(from: config))
+            .filter { $0.title == "jamf_cli.data_dir" }
+        XCTAssertEqual(rows.map { $0.detail.contains(path.reason) }, [true])
+    }
+
     func testEveryReasonShowsTheLoggedWordsThroughTheCatalog() {
         for reason in WorkspacePaths.RefusalReason.allCases {
             XCTAssertEqual(reason.shownText, reason.logText, "\(reason)")

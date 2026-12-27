@@ -1739,7 +1739,7 @@ enum ConfigLoader {
             return "the app does not use a folder this run needs: " + (why == .outsideWorkspace
                 ? "it is outside the workspace and not allowed on this Mac (Config Doctor)"
                 : why.logText)
-        case .invalidProfile, .configReadError, nil:
+        case .invalidProfile, .configReadError, .mistyped, nil:
             return nil
         }
     }

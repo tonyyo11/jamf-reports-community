@@ -90,6 +90,14 @@ enum WorkspacePaths {
     enum RefusalReason: Equatable, CaseIterable, Sendable {
         case reserved, worldReadable, unconfirmed, unconfirmedRecordUnreadable
         case outsideWorkspace, escapes, symlinked, configUnreadable, folderNotListed
+        /// A folder that did not read as typed. Its words are the config check's own, English
+        /// on screen too (`MistypedPath.reason`), so it is not in `allCases`.
+        case mistyped(MistypedPath)
+
+        static let allCases: [RefusalReason] = [
+            .reserved, .worldReadable, .unconfirmed, .unconfirmedRecordUnreadable,
+            .outsideWorkspace, .escapes, .symlinked, .configUnreadable, .folderNotListed
+        ]
 
         /// With the `workspace` it was resolved against, an opt-in this Mac has not confirmed
         /// is named as that.
@@ -100,21 +108,24 @@ enum WorkspacePaths {
             case PathError.worldReadableFolder:
                 self = .worldReadable
             case PathError.disallowedAbsolutePath:
-                let held = workspace.map { SharedConfigPin.pathOverrides(workspace: $0) }
-                if held?.foldersUnlisted == true {
-                    self = .folderNotListed
-                } else if let held, held.absolutePaths {
-                    self = held.recordUnreadable ? .unconfirmedRecordUnreadable : .unconfirmed
-                } else {
-                    self = .outsideWorkspace
-                }
+                self = Self.outsideReason(in: workspace)
             case PathError.resolutionEscaped:
                 self = .escapes
             case PathError.symlinkedSubfolder:
                 self = .symlinked
+            case PathError.mistyped(let path):
+                self = .mistyped(path)
             default:
                 self = .configUnreadable
             }
+        }
+
+        /// Why a folder outside the workspace is not used there.
+        private static func outsideReason(in workspace: URL?) -> RefusalReason {
+            let held = workspace.map { SharedConfigPin.pathOverrides(workspace: $0) }
+            if held?.foldersUnlisted == true { return .folderNotListed }
+            guard let held, held.absolutePaths else { return .outsideWorkspace }
+            return held.recordUnreadable ? .unconfirmedRecordUnreadable : .unconfirmed
         }
 
         /// What to do about it: an opt-in held for confirmation is already set.
@@ -124,6 +135,8 @@ enum WorkspacePaths {
                 L("Until it is confirmed, use a path inside the workspace.")
             case .folderNotListed:
                 L("Give your account permission to read both folders.")
+            case .mistyped:
+                L("Correct the line, then run the check again.")
             default:
                 L("""
                     Use a path inside the workspace, or an absolute path with \
@@ -147,6 +160,7 @@ enum WorkspacePaths {
             case .configUnreadable: "config.yaml could not be read"
             case .folderNotListed:
                 ConfigLoader.unreadableText(for: ConfigLoader.LoadError.folderNotListed)
+            case .mistyped(let path): path.reason
             }
         }
 
@@ -174,6 +188,7 @@ enum WorkspacePaths {
                     the workspace's folder, or the one it is in, cannot be listed; \
                     give your account permission to read both
                     """)
+            case .mistyped(let path): path.reason
             }
         }
     }
@@ -181,11 +196,6 @@ enum WorkspacePaths {
     /// `RefusalReason` in the English a `[warn]` line keeps.
     static func refusal(of error: Error, workspace: URL? = nil) -> String {
         RefusalReason(of: error, workspace: workspace).logText
-    }
-
-    private static func mistyped(_ error: Error) -> MistypedPath? {
-        guard case PathError.mistyped(let path) = error else { return nil }
-        return path
     }
 
     /// Why `jamf_cli.data_dir` is not used, worded through `refusal(of:)`: never the raw error,
