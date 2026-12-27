@@ -177,7 +177,7 @@ final class RunStopTests: XCTestCase {
         _ = lock
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.manualRefreshWait = 5
         store.manualRefreshPoll = 0.05
         let idle = await store.manualCollectMayStart(full: true)
@@ -210,7 +210,7 @@ final class RunStopTests: XCTestCase {
         _ = lock
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.manualRefreshWait = 0.2
         store.manualRefreshPoll = 0.05
         WorkspaceStore.automaticCollectsRunning.withLock { $0 += 1 }

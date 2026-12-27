@@ -33,7 +33,7 @@ final class WorkspaceStorePlatformLensTests: XCTestCase {
 
     private func demoStore() -> WorkspaceStore {
         WorkspaceStore(
-            demoMode: true, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] })
+            demoMode: true, tickerRegistrar: StubTickerRegistrar())
     }
 
     private func devices(_ word: String, _ count: Int) -> [MobileSummary.Device] {
@@ -94,7 +94,7 @@ final class WorkspaceStorePlatformLensTests: XCTestCase {
 
     func testSetDemoModeInAndOutClearsBoth() {
         let store = WorkspaceStore(
-            demoMode: false, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] })
+            demoMode: false, tickerRegistrar: StubTickerRegistrar())
         chooseIPadOS(in: store)
 
         store.setDemoMode(true)
@@ -112,8 +112,7 @@ final class WorkspaceStorePlatformLensTests: XCTestCase {
 
     func testReloadFromDiskFallingBackToDemoClears() {
         let store = WorkspaceStore(
-            demoMode: false, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] },
-            discoverProfiles: { [] })
+            demoMode: false, tickerRegistrar: StubTickerRegistrar(), discoverProfiles: { [] })
         chooseIPadOS(in: store)
         XCTAssertFalse(store.demoMode)
 

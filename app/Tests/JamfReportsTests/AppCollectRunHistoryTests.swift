@@ -26,7 +26,7 @@ final class AppCollectRunHistoryTests: XCTestCase {
         let lock = useTemporaryTickLock()
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.profile = profile
         store.resolveAuthMethod = { _ in nil }
         let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))

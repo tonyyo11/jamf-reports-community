@@ -73,7 +73,7 @@ enum ChecklistScanBaselines {
         "Services/WorkspaceMergePlan.swift": 1,
         "Services/WorkspaceMigration.swift": 1,
         "Services/WorkspaceStore+Refresh.swift": 2,
-        "Services/WorkspaceStore.swift": 2,
+        "Services/WorkspaceStore.swift": 1,
         "Views/AutomationView.swift": 1,
         "Views/BackupsView.swift": 1,
         "Views/SourcesView.swift": 2,

@@ -275,7 +275,7 @@ final class ChangeFilterTests: XCTestCase {
 
     func testACancelledStoreResolveIsNotCached() async {
         let store = WorkspaceStore(
-            demoMode: false, jamfCLIProfileNames: { [] }, discoverProfiles: { [] },
+            demoMode: false, discoverProfiles: { [] },
             jamfCLIInstallation: { nil })
         let filter = ChangeFilter(kind: .joined, currentStamp: stamp(0), baselineStamp: stamp(-1))
         let (rule, policy) = (rule, policy)
@@ -325,7 +325,7 @@ final class ChangeFilterTests: XCTestCase {
 
     func testADemoStoreResolvesWithoutDisk() async {
         let store = WorkspaceStore(
-            demoMode: true, jamfCLIProfileNames: { [] }, discoverProfiles: { [] },
+            demoMode: true, discoverProfiles: { [] },
             jamfCLIInstallation: { nil })
         let filter = ChangeFilter(kind: .osChanged, currentStamp: stamp(0), baselineStamp: stamp(-1))
         let result = await store.resolveChangeFilter(filter, rule: rule, policy: policy)

@@ -110,7 +110,7 @@ final class ConfigLinkedRootAppPathTests: XCTestCase {
         useRoot(root)
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.profile = profile
         try await store.loadConfig()
         store.configState.outputDir = "Edited in the app"

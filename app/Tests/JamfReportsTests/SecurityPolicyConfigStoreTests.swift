@@ -468,7 +468,7 @@ private func withPolicyWorkspacesRoot(_ body: () async throws -> Void) async thr
 @MainActor
 private func policyTestStore(demo: Bool, profile: String? = nil) -> WorkspaceStore {
     let store = WorkspaceStore(
-        demoMode: demo, jamfCLIProfileNames: { [] }, discoverProfiles: { [] },
+        demoMode: demo, discoverProfiles: { [] },
         jamfCLIInstallation: { nil })
     if let profile { store.profile = profile }
     return store
@@ -1039,7 +1039,7 @@ final class SecurityPolicyCardTests: XCTestCase {
     func testTheCardInstantiatesInAndOutOfDemoMode() {
         for demo in [true, false] {
             let workspace = WorkspaceStore(
-                demoMode: demo, jamfCLIProfileNames: { [] }, discoverProfiles: { [] },
+                demoMode: demo, discoverProfiles: { [] },
                 jamfCLIInstallation: { nil })
             _ = SecurityPolicyCard().environment(workspace)
         }

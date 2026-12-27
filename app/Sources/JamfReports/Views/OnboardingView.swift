@@ -1004,8 +1004,8 @@ struct OnboardingView: View {
     }
 
     private func skipAndFinishOnboarding() {
-        // Leave demo mode, through its cleanup, so the newly created real
-        // profile replaces the demo; otherwise reload to pick it up.
+        // Leave demo mode so the newly created real profile replaces the demo;
+        // otherwise reload to pick it up.
         Task {
             await flow.finishSetup(in: workspaceStore)
             openOverview()

@@ -400,6 +400,7 @@ versions in this repository map to git tags.
 - The run log now says when a metric alert, and the background item's output when a missing-backup card, is not sent because this Mac has not confirmed the webhook. The webhook card's "CSV folder: Not written" line now shows with notification detail on minimal too.
 - In a shared workspace with `retention.mode: delete`, each Mac now confirms the limits as well: `snapshot_keep_days`, `snapshot_keep_count` and `include_summaries`. Config Doctor shows them with the mode, and one Confirm accepts all of it. When one of them changes in config.yaml, a Mac archives old snapshots by the limits it accepted instead of deleting them, and its run log says so, until you confirm. A Mac that already confirmed `delete` keeps the limits it finds after the update and asks nothing, if config.yaml still says `delete` then.
 - A backup whose Jamf Pro part is complete and whose Jamf Protect part was skipped, after a `[warn] Jamf Protect not backed up:` line, now logs `[warn] backup written without a Jamf Protect part: <folder>` where it logged `[ok] backup written: <folder>`. A script that matches the old line needs the new one. A workspace without Jamf Protect logs the old line as before.
+- Leaving demo mode no longer deletes anything. Versions before 2.8.1 could create a workspace named meridian-prod while in demo mode. If you have one that holds nothing you use, turn demo mode off, select it, delete any schedule for it in Automation, choose Reveal Workspace in Settings, and move that folder to the Trash.
 
 ### Removed
 

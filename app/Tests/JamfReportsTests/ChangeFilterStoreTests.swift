@@ -66,7 +66,7 @@ final class ChangeFilterStoreTests: XCTestCase {
                 to: folder.appendingPathComponent("computers_\(stamp(day)).json"))
         }
         let store = WorkspaceStore(
-            demoMode: false, jamfCLIProfileNames: { [] }, discoverProfiles: { [] },
+            demoMode: false, discoverProfiles: { [] },
             jamfCLIInstallation: { nil })
         store.profile = profile
         if let gate {

@@ -13,7 +13,7 @@ final class DemoDataEnvironmentTests: XCTestCase {
 
     private func store(_ workspace: String) -> WorkspaceStore {
         let store = WorkspaceStore(
-            demoMode: true, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] })
+            demoMode: true, tickerRegistrar: StubTickerRegistrar())
         store.setProfile(workspace)
         XCTAssertEqual(store.profile, workspace)
         return store

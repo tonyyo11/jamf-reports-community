@@ -174,7 +174,7 @@ final class UndecodableConfigGUITests: XCTestCase {
         try write(broken)
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.profile = profile
         let probes = Lines()
         store.resolveAuthMethod = { probes.add($0); return nil }

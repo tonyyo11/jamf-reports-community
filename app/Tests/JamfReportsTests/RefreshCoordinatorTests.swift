@@ -282,7 +282,7 @@ final class RefreshCoordinatorOutcomeTests: XCTestCase {
     func testARefusedBackgroundRefreshKeepsTheRunningCollectsStatus() async throws {
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.beginCollect(for: "alpha", status: "refreshing Inventory data")
         do {
             _ = try await store.runBackgroundRefresh(profile: "alpha", tier: .refresh)

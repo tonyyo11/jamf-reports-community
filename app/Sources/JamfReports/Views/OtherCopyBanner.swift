@@ -238,7 +238,7 @@ private func noticesPreviewWorkspace() -> WorkspaceStore {
     let connections = URL(fileURLWithPath: NSTemporaryDirectory())
         .appendingPathComponent("jrc-preview-no-connections.json")
     let workspace = WorkspaceStore(
-        demoMode: false, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] },
+        demoMode: false, tickerRegistrar: StubTickerRegistrar(),
         discoverProfiles: { [] }, jamfCLIInstallation: { nil },
         connectionStore: ConnectionStore(url: connections))
     workspace.profiles = DemoData.cliProfiles

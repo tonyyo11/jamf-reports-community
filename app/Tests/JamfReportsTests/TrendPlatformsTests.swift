@@ -255,7 +255,7 @@ final class TrendPlatformsTests: XCTestCase {
             day("2026-10-19", mobile: devices("iPadOS", 4)),
         ]
         let store = WorkspaceStore(
-            demoMode: true, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] })
+            demoMode: true, tickerRegistrar: StubTickerRegistrar())
         store.revalidateLens(
             platforms: TrendPlatforms.lensChoices(TrendPlatforms.ordered(summaries)),
             for: store.profile)

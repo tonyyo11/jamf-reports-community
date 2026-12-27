@@ -2,14 +2,12 @@ import Foundation
 import XCTest
 @testable import JamfReports
 
-/// v2.1.1 review item #12: ProfileService.removeLocalWorkspace had a TOCTOU
-/// window — it called fileExists(atPath:) then removeItem(at:). The fix drops
-/// the guard and catches NSFileNoSuchFileError from removeItem directly,
-/// returning false (not throws) when the path is already gone.
-final class ProfileServiceTOCTOUTests: XCTestCase {
+/// `ProfileService.trashLocalWorkspace`: what it answers for a folder that is or is not there,
+/// and that a name never reaches outside the workspaces root.
+final class ProfileServiceTrashWorkspaceTests: XCTestCase {
     private let fm = FileManager.default
 
-    func test_removeLocalWorkspace_existingDir_removesAndReturnsTrue() throws {
+    func test_trashLocalWorkspace_existingDir_removesAndReturnsTrue() throws {
         let root = try temporaryWorkspaceRoot()
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
@@ -18,12 +16,13 @@ final class ProfileServiceTOCTOUTests: XCTestCase {
         let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
         try fm.createDirectory(at: workspace, withIntermediateDirectories: true)
 
-        let result = try ProfileService.removeLocalWorkspace(profile: profile)
+        let result = try ProfileService.trashLocalWorkspace(
+                profile: profile, trash: { try FileManager.default.removeItem(at: $0) })
         XCTAssertTrue(result)
         XCTAssertFalse(fm.fileExists(atPath: workspace.path))
     }
 
-    func test_removeLocalWorkspace_alreadyRemoved_returnsFalse() throws {
+    func test_trashLocalWorkspace_alreadyRemoved_returnsFalse() throws {
         let root = try temporaryWorkspaceRoot()
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
@@ -31,39 +30,21 @@ final class ProfileServiceTOCTOUTests: XCTestCase {
         // Do not create the workspace directory — it simply doesn't exist.
         let profile = "toctou-absent"
         // Must not throw; must return false to signal "nothing was removed".
-        let result = try ProfileService.removeLocalWorkspace(profile: profile)
+        let result = try ProfileService.trashLocalWorkspace(
+                profile: profile, trash: { try FileManager.default.removeItem(at: $0) })
         XCTAssertFalse(result)
     }
 
-    func test_removeLocalWorkspace_removedBetweenCallsSimulated() throws {
-        // Simulate the TOCTOU race by removing the directory between the point
-        // where a guard check would have passed and the removeItem call.
-        // With the fix (no fileExists guard), the function still returns false
-        // when removeItem throws NSFileNoSuchFileError.
-        let root = try temporaryWorkspaceRoot()
-        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
-        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
-
-        let profile = "toctou-race"
-        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
-        // Create it…
-        try fm.createDirectory(at: workspace, withIntermediateDirectories: true)
-        // …then remove it externally before calling the API.
-        try fm.removeItem(at: workspace)
-
-        // With the fix, this must return false (not throw).
-        let result = try ProfileService.removeLocalWorkspace(profile: profile)
-        XCTAssertFalse(result)
-    }
-
-    func test_removeLocalWorkspace_invalidProfile_throws() {
-        XCTAssertThrowsError(try ProfileService.removeLocalWorkspace(profile: "evil\nname"))
-        XCTAssertThrowsError(try ProfileService.removeLocalWorkspace(profile: ""))
+    func test_trashLocalWorkspace_invalidProfile_throws() {
+        XCTAssertThrowsError(try ProfileService.trashLocalWorkspace(
+                profile: "evil\nname", trash: { try FileManager.default.removeItem(at: $0) }))
+        XCTAssertThrowsError(try ProfileService.trashLocalWorkspace(
+                profile: "", trash: { try FileManager.default.removeItem(at: $0) }))
     }
 
     /// `../<name>` is a valid jamf-cli name from 2.8.3. Its workspace is the folder
     /// `%2E.%2F<name>` inside the root, so removing it never reaches `<name>` beside the root.
-    func test_removeLocalWorkspace_traversalShapedName_staysInsideTheRoot() throws {
+    func test_trashLocalWorkspace_traversalShapedName_staysInsideTheRoot() throws {
         let root = try temporaryWorkspaceRoot()
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
@@ -73,12 +54,14 @@ final class ProfileServiceTOCTOUTests: XCTestCase {
         try fm.createDirectory(at: sibling, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: sibling) }
 
-        XCTAssertFalse(try ProfileService.removeLocalWorkspace(profile: "../\(name)"))
+        XCTAssertFalse(try ProfileService.trashLocalWorkspace(
+                profile: "../\(name)", trash: { try FileManager.default.removeItem(at: $0) }))
         XCTAssertTrue(fm.fileExists(atPath: sibling.path), "the folder beside the root survives")
 
         let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: "../\(name)"))
         try fm.createDirectory(at: workspace, withIntermediateDirectories: true)
-        XCTAssertTrue(try ProfileService.removeLocalWorkspace(profile: "../\(name)"))
+        XCTAssertTrue(try ProfileService.trashLocalWorkspace(
+                profile: "../\(name)", trash: { try FileManager.default.removeItem(at: $0) }))
         XCTAssertTrue(fm.fileExists(atPath: sibling.path))
         XCTAssertFalse(fm.fileExists(atPath: workspace.path))
     }

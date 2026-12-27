@@ -413,9 +413,9 @@ final class ScreenLoadTests: XCTestCase {
 
     func testFleetOverviewIsReadOffMainAndTaggedWithItsProfile() async {
         let live = WorkspaceStore(
-            demoMode: false, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] })
+            demoMode: false, tickerRegistrar: StubTickerRegistrar())
         let demo = WorkspaceStore(
-            demoMode: true, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] })
+            demoMode: true, tickerRegistrar: StubTickerRegistrar())
         live.profile = "alpha"
         demo.profile = "alpha"
         XCTAssertNotEqual(live.fleetOverviewLoadKey, demo.fleetOverviewLoadKey,
