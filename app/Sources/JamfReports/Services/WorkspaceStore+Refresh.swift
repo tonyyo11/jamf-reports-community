@@ -312,22 +312,24 @@ extension WorkspaceStore {
     // MARK: One collect at a time for manual collects
 
     /// The workspace a person asked to refresh, once a run in progress lets it start, or nil.
-    /// The wait can be long, so a workspace switch or a switch to demo mode ends it.
+    /// The wait can be long, so a workspace switch or a switch to demo mode ends it. A run that
+    /// already stopped for a dropped full request is not continued
+    /// (`SplitCollect.continuableStop`), so what it left waits for a later run.
     private func workspaceToRefresh(full: Bool) async -> String? {
         let asked = profile
         let mayStart = await manualCollectMayStart(
             full: full, stillWanted: { self.profile == asked && !self.demoMode })
-        guard !workspaceChanged(since: asked), mayStart else { return nil }
-        return asked
-    }
-
-    /// True, after saying so, when the workspace a collect was asked for is no longer shown.
-    func workspaceChanged(since asked: String) -> Bool {
-        guard profile != asked || demoMode else { return false }
-        toast = Toast(
-            message: L("The workspace changed before this collect could start, so it did not run."),
-            style: .info)
-        return true
+        guard profile == asked, !demoMode else {
+            AppLogger.collect.notice(
+                "Manual collect dropped, workspace changed: \(asked, privacy: .private)")
+            toast = Toast(
+                message: L("""
+                    The workspace changed before this collect could start, so it did not run.
+                    """),
+                style: .info)
+            return nil
+        }
+        return mayStart ? asked : nil
     }
 
     /// True, after posting the toast, when a manual collect must not start: another live

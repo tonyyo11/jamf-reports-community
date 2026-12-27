@@ -28,17 +28,27 @@ final class RefreshAfterWaitTests: XCTestCase {
     }
 
     /// The demo's profile name can be a real workspace's, so the name alone does not tell.
-    /// The other collect never ends here, so only the switch can end the wait.
+    /// The other collect never ends here, so only the switch can end the wait: to another
+    /// workspace, or to demo mode under the same name.
     func testAWorkspaceSwitchEndsTheWait() async throws {
-        for site in Site.allCases {
-            let started = ContinuousClock.now
-            let (collected, toast) = try await run(site, asking: "asked", holding: true) {
-                $0.profile = "other"
-            }
+        addTeardownBlock {
+            AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+        }
+        let switches: [(String, @MainActor (WorkspaceStore) -> Void)] = [
+            ("asked", { $0.profile = "other" }),
+            (DemoData.org.profile, { $0.setDemoMode(true) }),
+        ]
+        for (asked, change) in switches {
+            for site in Site.allCases {
+                let started = ContinuousClock.now
+                let (collected, toast) = try await run(
+                    site, asking: asked, holding: true, change: change)
 
-            XCTAssertLessThan(ContinuousClock.now - started, .seconds(4), site.rawValue)
-            XCTAssertEqual(collected, [], site.rawValue)
-            XCTAssertTrue(toast.contains("workspace changed"), "\(site.rawValue): \(toast)")
+                // Far under the 60 s wait, far over one poll on a loaded machine.
+                XCTAssertLessThan(ContinuousClock.now - started, .seconds(30), site.rawValue)
+                XCTAssertEqual(collected, [], site.rawValue)
+                XCTAssertTrue(toast.contains("workspace changed"), "\(site.rawValue): \(toast)")
+            }
         }
     }
 
@@ -63,6 +73,7 @@ final class RefreshAfterWaitTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(
             atPath: root.appendingPathComponent("asked/config.yaml").path))
         let toast = store.toast?.message ?? ""
+        XCTAssertTrue(toast.contains("Initialized asked"), toast)
         XCTAssertTrue(toast.contains("workspace changed"), toast)
     }
 
@@ -102,7 +113,7 @@ final class RefreshAfterWaitTests: XCTestCase {
             discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.profile = profile
         store.staleHeavyTiers = Array(CollectionTier.allCases)
-        store.manualRefreshWait = 5
+        store.manualRefreshWait = 60
         store.manualRefreshPoll = 0.05
         let collected = Collected()
 

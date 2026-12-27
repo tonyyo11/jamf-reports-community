@@ -93813,6 +93813,46 @@
         }
       }
     },
+    "Initialized %@. The workspace changed, so its data was not collected." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde initialisiert. Der Arbeitsbereich wurde gewechselt, daher wurden seine Daten nicht erfasst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se inicializó %@. El espacio de trabajo cambió, así que no se recopilaron sus datos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a été initialisé. L’espace de travail a changé, ses données n’ont donc pas été collectées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è stato inizializzato. Lo spazio di lavoro è cambiato, quindi i suoi dati non sono stati raccolti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を初期化しました。ワークスペースが変更されたため、データは収集されませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ foi inicializado. O espaço de trabalho mudou, então os dados não foram coletados."
+          }
+        }
+      }
+    },
     "Initializes each workspace, then fetches live jamf-cli data. A few minutes per profile on on-prem servers; faster on cloud." : {
       "localizations" : {
         "de" : {

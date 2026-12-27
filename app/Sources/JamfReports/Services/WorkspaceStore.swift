@@ -1080,7 +1080,14 @@ final class WorkspaceStore {
         globalStatus = nil
         reloadFromDisk()
         // Setup suspends, and the collect it chains takes the workspace then shown.
-        guard !workspaceChanged(since: asked) else { return }
+        guard profile == asked, !demoMode else {
+            toast = Toast(
+                message: L("""
+                    Initialized \(asked). The workspace changed, so its data was not collected.
+                    """),
+                style: .info)
+            return
+        }
         guard bridge.isJamfCLIAvailable else {
             toast = Toast(message: L("Workspace initialized · jamf-cli not installed"), style: .info)
             return

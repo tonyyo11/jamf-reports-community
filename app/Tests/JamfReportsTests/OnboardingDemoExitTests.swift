@@ -65,7 +65,7 @@ final class OnboardingDemoExitTests: XCTestCase {
     }
 
     /// An app that started in demo mode has no workspace to go back to.
-    func testLeavingADemoTheAppStartedInPicksARealWorkspaceOverADemoNamedOne() throws {
+    func testLeavingADemoTheAppStartedInPicksAsALaunchDoes() throws {
         _ = try makeWorkspace("acme", withConfig: true)
         _ = try makeWorkspace(DemoData.org.profile, withConfig: true)
         let store = WorkspaceStore(demoMode: true)
@@ -85,6 +85,7 @@ final class OnboardingDemoExitTests: XCTestCase {
         let store = WorkspaceStore(demoMode: true)
         let flow = OnboardingFlow()
         flow.profileName = "beta"
+        flow.automation.enabled = false
 
         await flow.finishSetup(in: store)
 
@@ -109,10 +110,12 @@ final class OnboardingDemoExitTests: XCTestCase {
     }
 
     func testANewProfileNamedLikeTheDemoKeepsItsWorkspace() async throws {
+        _ = try makeWorkspace("acme", withConfig: true)
         let workspace = try makeWorkspace(DemoData.org.profile, withConfig: true)
         let store = WorkspaceStore(demoMode: true)
         let flow = OnboardingFlow()
         flow.profileName = DemoData.org.profile
+        flow.automation.enabled = false
 
         await flow.finishSetup(in: store)
 
