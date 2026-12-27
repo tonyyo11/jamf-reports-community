@@ -371,6 +371,7 @@ versions in this repository map to git tags.
 - The webhook card for a scheduled or command-line run that ends Partial (exit 7), such as one where a source did not land, now says Status: Partial in a warning colour instead of Success. If something matches on the card's status, expect Partial for these runs.
 - Scheduled backups without a Jamf Pro part, where Jamf Pro is declined on shared storage or its part failed, have ten places of their own. Each was deleted as soon as a newer one had a complete Jamf Protect part, so a workspace that backs up only Jamf Protect kept a single backup. They still take no place from the backups with a Jamf Pro part. One that is older than ten kept backups with a Jamf Pro part goes, unless it still waits for a later backup with a complete Jamf Protect part. No clean-up run deletes a backup that it would have kept before. After you turn Jamf Protect off, up to ten can stay until you delete them.
 - `jamf-reports check` now exits 1 where a backup schedule on this Mac covers a workspace, a Jamf Pro backup is expected, and its `backups` folder is a link, is not a folder or cannot be read. The finding's id is `backups.folder_unusable`.
+- `jamf-reports check` has new finding ids. Three of them are failures and make it exit 1: `environment.no_login`, `environment.other_login` and `backups.folder_unusable`. The upgrade guide lists every new id with its level, under New check finding ids.
 
 ### Removed
 

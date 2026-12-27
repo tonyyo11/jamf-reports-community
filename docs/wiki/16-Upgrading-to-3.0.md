@@ -287,8 +287,8 @@ read", "Jamf Pro backup" and "Changes".
 - `jamf-reports check` has new finding ids. Three are failures, so the command exits `1`:
   `environment.no_login`, `environment.other_login` and `backups.folder_unusable` (a backup
   schedule on this Mac covers the workspace, a Jamf Pro backup is expected, and `backups` is a
-  link, is not a folder or cannot be read). The new warnings and suggestions,
-  `environment.profile_shared_unchecked` among them, leave the exit code alone.
+  link, is not a folder or cannot be read). See
+  [New check finding ids](#new-check-finding-ids) for all of them.
 - A Protect only workspace no longer offers **Remove** or **Disconnect** for its login. Setting up
   a login under a name that jamf-cli already has for a different Jamf service is refused.
 - `html` and `backup` now write a Run History record and post the `notify:` cards, as
@@ -331,6 +331,58 @@ New settings, all optional:
 | `charts.palette` | `standard` | Chart colors: `standard` or `colour_blind_safe`. |
 
 See `config.example.yaml` for each one.
+
+### New check finding ids
+
+These `jamf-reports check` ids are new since 2.12.0. Only `check --json` prints ids, with the level
+as `severity`. The text output prints `fail` findings as `[error]` and `suggest` findings as
+`[info]`. `<n>` stands for a number.
+
+| Finding id | Level | Changes the exit code |
+|---|---|---|
+| `environment.no_login` | `fail` | Yes, exits `1` |
+| `environment.other_login` | `fail` | Yes, exits `1` |
+| `backups.folder_unusable` | `fail` | Yes, exits `1` |
+| `automation.legacy_plist.<n>` | `warn` | No |
+| `automation.legacy_plist.more` | `warn` | No |
+| `backup.pro_on_shared_storage` | `warn` | No |
+| `config.value.charts.palette` | `warn` | No |
+| `config.value.charts.story` | `warn` | No |
+| `config.value.custom_eas[<n>].current_versions.dropped` | `warn` | No |
+| `config.value.custom_eas[<n>].current_versions.notList` | `warn` | No |
+| `config.value.devices.exclude_unmanaged` | `warn` | No |
+| `config.value.jamf_cli.collect_skip.notList` | `warn` | No |
+| `config.value.jamf_cli.collect_skip.optIn` | `warn` | No |
+| `config.value.jamf_cli.data_dir` | `warn` | No |
+| `config.value.output.latest_copy` | `warn` | No |
+| `config.value.platform.compliance_benchmarks.dropped` | `warn` | No |
+| `config.value.platform.compliance_benchmarks.notList` | `warn` | No |
+| `config.value.sheets.only.dropped` | `warn` | No |
+| `config.value.sheets.only.notList` | `warn` | No |
+| `config.value.sheets.order.dropped` | `warn` | No |
+| `config.value.sheets.order.notList` | `warn` | No |
+| `config.value.sheets.skip.dropped` | `warn` | No |
+| `config.value.sheets.skip.notList` | `warn` | No |
+| `config.value.textLists.more` | `warn` | No |
+| `config.value.thresholds.deployment_failure_critical_percent` | `warn` | No |
+| `config.value.thresholds.deployment_failure_critical_percent.number` | `warn` | No |
+| `config.value.thresholds.deployment_failure_warning_percent` | `warn` | No |
+| `config.value.thresholds.deployment_failure_warning_percent.number` | `warn` | No |
+| `config.value.thresholds.deployment_failure_warning_percent.order` | `warn` | No |
+| `ea_results.unread` | `warn` | No |
+| `environment.profile_shared_unchecked` | `warn` | No |
+| `server_health.laps_privilege` | `warn` | No |
+| `server_health.opt_in_unknown` | `warn` | No |
+| `workspace.linked_folder` | `warn` | No |
+| `workspace.linked_root` | `warn` | No |
+| `snapshots.csv_exports` | `warn` on shared storage, else `suggest` | No |
+| `workspace.old_diagnostics` | `warn` on shared storage, else `suggest` | No |
+| `server_health.not_permitted` | `suggest` | No |
+| `shared_config.first_sight_review` | `suggest` | No |
+| `workspace.half_copied_backups` | `suggest` | No |
+
+`snapshots.account_names` and `workspace.csv_inbox` are not new, but can now be `warn` where 2.12.0
+only suggested.
 
 ## Shared workspaces
 
