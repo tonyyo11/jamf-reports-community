@@ -68,11 +68,12 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   who has had scheduled runs set up opens the app, or runs a `jamf-reports` command other than
   `verify`, help and `--version` from the new path,
   the app can register the background item again and then removes the link, unless it sees
-  that another account on the Mac has used the app.
+  that another account on the Mac has used the app, or your `~/Library/LaunchAgents` or the
+  `jamf-reports` command still uses the old name.
   This waits for a later launch while a run is under way, while the background item is switched
   off in Login Items, or when the registration fails. On a Mac with several accounts,
   open the app once in each account after the upgrade. Before an administrator removes the link,
-  check that each account's background item has moved
+  check that each account's background item has moved and that nothing else names the old path
   ([Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro) shows how).
   An account with a workspace folder of its own, or a home outside `/Users`, is not seen, and its
   scheduled runs stop when the link goes until it opens the app.

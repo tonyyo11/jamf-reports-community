@@ -244,6 +244,14 @@ has used the app (its home holds a `Jamf-Reports` folder), where a home folder c
 into, or where a configuration profile sets the workspace folder and there is a second account. An
 account left over from someone who has gone counts too.
 
+It also keeps the link while the account that opens it still uses the old name: a file in its
+`~/Library/LaunchAgents` that names `JamfReports.app` (a schedule file from before 2.8, which Config
+Doctor lists, or a job you wrote), a file there that cannot be read, or a
+`/usr/local/bin/jamf-reports` that still points into `JamfReports.app`. Once none of those is left,
+opening the app removes the link. The app reads only that command link's own text, and does not see
+a job or script kept anywhere else: point a link, job or script of your own at
+`/Applications/Junco.app` before you open 3.0.
+
 Before you remove the link, check each account that had scheduled runs. In that account, quit
 `Junco.app` if it is open, open it again, and then run:
 
@@ -254,7 +262,16 @@ defaults read com.tonyyo.jamfreports tickerRecordPath
 It prints `/Applications/Junco.app` once that account's background item has moved. Anything else,
 an error included, means it has not: the move waits while a run is under way, while the item is
 switched off in Login Items, or when the registration fails, and is tried again the next time the
-app opens. Once every such account prints that path, an administrator may remove the link:
+app opens. Once every such account prints that path, check that nothing else names the old one. In
+each of those accounts the first command prints nothing, and the second does not show
+`JamfReports.app`:
+
+```zsh
+grep -rl 'JamfReports\.app' ~/Library/LaunchAgents
+/usr/bin/readlink /usr/local/bin/jamf-reports
+```
+
+Then an administrator may remove the link:
 
 ```zsh
 app=/Applications/JamfReports.app
