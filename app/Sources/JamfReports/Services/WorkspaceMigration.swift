@@ -48,6 +48,10 @@ enum WorkspaceMigration {
         // SF-5: only stamp the sentinel when every profile reported success.
         // Otherwise leave it unset so the next launch retries.
         if result.allSucceeded {
+            // Written over, a 2.x window's version would be lost to the next launch's check.
+            if RenameUpgrade.anOldWindowRan(defaults) {
+                RenameUpgrade.keepRecord(nil, in: defaults)
+            }
             defaults.set(version, forKey: sentinelKey)
         } else {
             let list = result.rootUnlistable

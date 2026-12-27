@@ -189,6 +189,21 @@ final class WorkspaceMigrationTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: WorkspaceMigration.sentinelKey), "test-v1")
     }
 
+    /// `RenameUpgrade.moveTickerRecord` reads a 2.x window's version. This sweep can run
+    /// first, from the window or the tick, so it forgets the record before writing over it.
+    func test_runIfNeeded_writingOverA2xVersionForgetsTheTickerRecord() {
+        defaults.set("/Applications/Junco.app", forKey: RenameUpgrade.recordPathKey)
+        defaults.set("3.0.0", forKey: WorkspaceMigration.sentinelKey)
+        WorkspaceMigration.runIfNeeded(defaults: defaults, version: "3.0.1")
+        XCTAssertNotNil(
+            defaults.string(forKey: RenameUpgrade.recordPathKey), "every update would reload")
+
+        defaults.set("2.12.0", forKey: WorkspaceMigration.sentinelKey)
+        WorkspaceMigration.runIfNeeded(defaults: defaults, version: "3.0.1")
+        XCTAssertNil(defaults.string(forKey: RenameUpgrade.recordPathKey))
+        XCTAssertEqual(defaults.string(forKey: WorkspaceMigration.sentinelKey), "3.0.1")
+    }
+
     /// A dangling link at config.yaml is still an entry: that workspace is swept like any other.
     func test_run_sweepsAWorkspaceWhoseConfigIsADanglingLink() throws {
         let workspace = tempRoot.appendingPathComponent("Linked-Ws", isDirectory: true)

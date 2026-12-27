@@ -65,7 +65,8 @@ jr_rename_old() {
   else
     jr_log "renamed ${old} to ${new}"
     jr_repoint "$link" "$old" "$new"
-    jr_leave_link "$old" "$new"
+    # Without the link the empty holding folder stays, so a later install tries it again.
+    jr_leave_link "$old" "$new" || return 0
   fi
   /bin/rmdir "$stage" 2>/dev/null
   return 0
@@ -82,8 +83,9 @@ jr_remove_old() {
     return 0
   fi
   jr_repoint "$link" "$old" "$new"
-  # With the old name taken, the runs that still name it have nothing to start: the copy stays.
-  jr_leave_link "$old" "$new" || { jr_log "the old app is kept in ${held}"; return 0; }
+  # No link, no delete. While the old name is free the copy goes back, or the runs that still
+  # name it have nothing to start.
+  jr_leave_link "$old" "$new" || { jr_put_back "$held" "$old" "no link left"; return 0; }
   # Marked for deletion: a delete cut short from here on is finished by the next run.
   local gone=${held:h}/gone
   /bin/mv -h "$held" "$gone" || gone=$held
@@ -137,9 +139,9 @@ jr_unused() {
 }
 
 # jr_finish_earlier <old app> <new app> <command link> <holding folder> <team id>: a run that a
-# restart cut short leaves its holding folder behind. One that still holds our app, with nothing
-# at the old name, gives it back and the run goes on. An empty one, with our app already at the
-# new name, still owes the two links.
+# restart cut short, or one that could not leave its link, leaves its holding folder behind. One
+# that still holds our app, with nothing at the old name, gives it back and the run goes on. An
+# empty one, with our app already at the new name, still owes the two links.
 jr_finish_earlier() {
   local old=$1 new=$2 link=$3 holding=$4 team=$5 stage
   local -a left
@@ -174,7 +176,7 @@ jr_finish_earlier() {
     elif (( ! ${#left} )) && [[ -d $new && ! -L $new ]] && jr_verify_old "$new" "$team"; then
       jr_log "finishing an interrupted run"
       jr_repoint "$link" "$old" "$new"
-      jr_leave_link "$old" "$new"
+      jr_leave_link "$old" "$new" || return 0
     else
       jr_log "an earlier run's holding folder is left: ${stage}"
       continue
