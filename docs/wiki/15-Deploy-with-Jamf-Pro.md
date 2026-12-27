@@ -316,9 +316,8 @@ if [[ -L $app && $(/usr/bin/readlink $app) == Junco.app ]]; then /bin/rm $app; f
 The app does not see an account that keeps its workspaces in a folder of its own choosing (from
 Settings, `JRC_WORKSPACES_ROOT` or a configuration profile scoped to that user alone), that has
 moved or deleted its `Jamf-Reports` folder, or whose home is outside `/Users`. There the link goes,
-and that account's scheduled runs stop until it opens `Junco.app`: the next scheduled start fails,
-and after a restart the background item is not loaded. If the runs still show as overdue after the
-account has opened it, restart the Mac.
+and that account's scheduled runs stop: the next scheduled start fails. Open `Junco.app` in that
+account, then restart the Mac.
 
 A 3.0 package removes a leftover old copy at its next install, unless the old app may be running,
 a copy fails its signature check or no link can be left, so this script is for Macs that get no new

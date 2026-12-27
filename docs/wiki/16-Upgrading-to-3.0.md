@@ -92,8 +92,7 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   check that each account's background item has moved and that nothing else names the old path
   ([Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro) shows how).
   An account with a workspace folder of its own, or a home outside `/Users`, is not seen, and its
-  scheduled runs stop when the link goes until it opens the app. If they still show as overdue
-  after that, restart the Mac.
+  scheduled runs stop when the link goes: open Junco in that account, then restart the Mac.
 - **Permissions.** Workspace folders become readable only by you. So does the default
   `Jamf-Reports` folder. A folder you chose yourself keeps its permissions. A workspace that
   links into shared storage is left alone. Another account, or a job that reads a workspace
@@ -141,30 +140,44 @@ Installing 2.12.0 over 3.0 is not enough. The background item can still start `J
 if nobody opened 3.0, since a restart alone can move it there. Scheduled runs then stay on 3.0,
 and once `Junco.app` is removed none starts, also after another restart. Do all of these steps:
 
-1. In each account that had scheduled runs, write down your own schedules: step 5 removes them.
-2. Install the 2.12.0 package.
-3. Change every script, policy or extension attribute that names a path inside `Junco.app`, those
-   written from item 6 or the two examples under
-   [What can break automation](#what-can-break-automation) included. A program path becomes
-   `/Applications/JamfReports.app/Contents/MacOS/JamfReports`, in full: 2.12.0 has
-   no `Junco`, so changing only the app's name is not enough. Any other path inside `Junco.app`
-   takes `JamfReports.app` in its place. Where a policy also runs on Macs that stay on 3.0, make
-   the change in a copy scoped to the Macs you take back. Then check on a Mac that has done step 2.
-   This prints `ok`; if it prints nothing, stop here:
+1. Stop or re-scope whatever still deploys 3.0 to these Macs, and the old-copy removal policy from
+   [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro),
+   and keep them off these Macs afterwards. A 3.0 package removes or replaces the 2.12.0 app, and
+   the removal policy deletes it while `Junco.app` is there. The `old copy` extension attribute
+   reports these Macs again once 2.12.0 is on them, so a smart group on it would take them back in.
+2. In each account that had scheduled runs, write down your own schedules: step 6 removes them.
+3. Install the 2.12.0 package.
+4. Change what you set up for 3.0:
+   - Every script, policy, extension attribute, launchd job or link of your own that names
+     `Junco.app` or a path inside it, those written from item 6 or the two examples under
+     [What can break automation](#what-can-break-automation) included. A program path becomes
+     `/Applications/JamfReports.app/Contents/MacOS/JamfReports`, in full: 2.12.0
+     has no `Junco`, so changing only the app's name is not enough. Any other path takes
+     `JamfReports.app` in place of `Junco.app`. `grep -rl 'Junco\.app' ~/Library/LaunchAgents`
+     finds an account's own jobs; a changed job takes effect at the restart in step 7. The
+     `jamf-reports` command has its own check below.
+   - Every rule that finds the program by name (item 8), back to `JamfReports`.
+   - Every extension attribute that runs `--version`: 2.12.0 has no such flag and exits 64. Read
+     `CFBundleShortVersionString` from the `Info.plist` of whichever app is there instead; both
+     versions have it.
+
+   Where a policy also runs on Macs that stay on 3.0, make the change in a copy scoped to the Macs
+   you take back. An extension attribute runs on every Mac, so write it to work with both versions.
+   Then check on a Mac that has done step 3. This prints `ok`; if it prints nothing, stop here:
 
    ```zsh
    app=/Applications/JamfReports.app
    [[ -d $app && ! -L $app && -x $app/Contents/MacOS/JamfReports ]] && echo ok
    ```
 
-4. Remove `/Applications/Junco.app`. Until it is gone, a `jamf-reports` command moves scheduled
+5. Remove `/Applications/Junco.app`. Until it is gone, a `jamf-reports` command moves scheduled
    runs to 3.0 again. `verify`, `help` or `--version` as the first word, a mistyped word and a run
    as root do not.
-5. In each of those accounts, open the app, turn off **Manage automation** and remove your own
+6. In each of those accounts, open the app, turn off **Manage automation** and remove your own
    schedules. Quit the app and open it again.
-6. Set the schedules up again in each account, then restart the Mac. Runs do not start before
+7. Set the schedules up again in each account, then restart the Mac. Runs do not start before
    the restart.
-7. In each account, check what the background item starts. The line must name
+8. In each account, check what the background item starts. The line must name
    `Contents/MacOS/JamfReports`, not `Contents/MacOS/Junco`. It shows the registered path, not
    which app starts, so it is a check only once `Junco.app` is removed:
 
@@ -264,8 +277,9 @@ it is on a way back to 2.12.0, once the link is pointed at the app again
 ([Going back to 2.12.0](#going-back-to-2120)).
 
 `jamf-reports help`, `--help`, `-h` and `--version` work as root. `--version` is new in 3.0 (it
-exited 64 before), so a version extension attribute can now use it. `sudo jamf-reports schedules
---help` is refused.
+exited 64 before), so a version extension attribute can use it once every Mac is on 3.0. Until then,
+read `CFBundleShortVersionString` from the `Info.plist` of whichever app is there. `sudo
+jamf-reports schedules --help` is refused.
 
 ### Exit codes
 
