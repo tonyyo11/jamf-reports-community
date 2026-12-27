@@ -54,25 +54,67 @@ extension Workbook {
     enum CSVFolderError: Error, LocalizedError {
         case stagingFolderNotMade(String)
         case folderNotReplaced(String)
+        case folderNotTrashed(String, holding: [String], reason: String)
+        case notInTrash
+        case changedMeanwhile
 
         var errorDescription: String? {
             switch self {
             case .stagingFolderNotMade(let name): return "could not make a staging folder for \(name)"
             case .folderNotReplaced(let name):
-                return "\(name) already exists and holds more than CSV files; move it aside first"
+                return "\(name) already exists and holds files a run did not write, or could not "
+                    + "be read; move it aside first"
+            case .folderNotTrashed(let name, let files, let reason):
+                return "\(name) could not be moved to the Trash (\(reason)); move it aside first. "
+                    + Workbook.onlyItHolds(files)
+            case .notInTrash: return "macOS did not say where it put the folder"
+            case .changedMeanwhile: return "it changed while it was copied"
             }
         }
+    }
+
+    /// Moves a folder to the Trash and returns where it is there. The call needs no window, so a
+    /// scheduled run makes it too.
+    @discardableResult
+    static func moveToTrash(_ url: URL) throws -> URL {
+        var landed: NSURL?
+        try FileManager.default.trashItem(at: url, resultingItemURL: &landed)
+        return try confirmTrashed(url, at: landed as URL?)
+    }
+
+    /// A call that ends well is not taken at its word: the folder has left its place, and the
+    /// system named another where it is not known to be missing. (A Trash this app may not look
+    /// into answers with another error than "no such file".)
+    static func confirmTrashed(_ url: URL, at landed: URL?) throws -> URL {
+        var info = stat()
+        guard lstat(url.path, &info) != 0, let landed,
+              lstat(landed.path, &info) == 0 || errno != ENOENT
+        else { throw CSVFolderError.notInTrash }
+        return landed
+    }
+
+    /// `moveToTrash`, which uses the person's own Trash whatever a test does with the home folder:
+    /// a test puts its own step here, and one that does not finds no Trash.
+    @TaskLocal static var trash: @Sendable (URL) throws -> Void = { url in
+        #if DEBUG
+        if NSClassFromString("XCTestCase") != nil { throw CocoaError(.featureUnsupported) }
+        #endif
+        try moveToTrash(url)
     }
 
     /// Writes one `<tab name>.csv` per tab into `folder`, replacing a folder of that name as a
     /// whole (`AtomicInstall`): the files are staged in a hidden sibling first, so a failure
     /// leaves the old folder and no half-written one, and a link at the folder's name is
-    /// replaced, never written through. Returns how many files were written; a workbook whose
+    /// replaced, never written through. A folder holding a file this run writes no name for goes
+    /// to the Trash first, which `note` gets a log line for, and stays where it is when that fails:
+    /// it is never deleted. Returns how many files were written; a workbook whose
     /// tabs hold no cells writes nothing and leaves `folder` alone. Two tabs whose names differ
     /// only by case or accents get `_2`, `_3`, ... as tab names do, since the volume would
     /// otherwise make them one file.
     @discardableResult
-    func writeCSVFolder(to folder: URL, now: Date = Date()) throws -> Int {
+    func writeCSVFolder(
+        to folder: URL, now: Date = Date(), note: (CLIBridge.LogLine) -> Void = { _ in }
+    ) throws -> Int {
         let fm = FileManager.default
         let parent = folder.deletingLastPathComponent()
         try fm.createDirectory(at: parent, withIntermediateDirectories: true)
@@ -104,15 +146,80 @@ extension Workbook {
               held.st_ino == named.st_ino, held.st_dev == named.st_dev else {
             throw CSVFolderError.stagingFolderNotMade(folder.lastPathComponent)
         }
+        try Self.swapIn(staging, for: folder, note: note)
+        installed = true
+        return written
+    }
 
+    /// Puts `staging` at `folder`'s name, with the old folder in the Trash when it holds more.
+    private static func swapIn(
+        _ staging: URL, for folder: URL, note: (CLIBridge.LogLine) -> Void
+    ) throws {
+        // False for no folder and for a link, which the swap replaces as a link.
+        if Self.holdsOnlyCSVFiles(folder) {
+            let lost = try Self.trashIfLosing(folder, to: staging)
+            if !lost.isEmpty { note(Self.trashedLine(folder.lastPathComponent, holding: lost)) }
+        }
         do {
-            try AtomicInstall.install(
-                staging, at: folder, replacingFolderIf: Self.holdsOnlyCSVFiles)
+            // Asked again at the swap: a file that came in since is not lost with the folder.
+            let kept = try AtomicInstall.install(staging, at: folder) {
+                Self.holdsOnlyCSVFiles($0) && Self.losesNothing($0, to: $1)
+            }
+            if let kept { note(Self.keptLine(folder.lastPathComponent, as: kept)) }
         } catch let error as POSIXError where error.code == .ENOTEMPTY {
             throw CSVFolderError.folderNotReplaced(folder.lastPathComponent)
         }
-        installed = true
-        return written
+    }
+
+    /// Moves `old` to the Trash when `new`, about to take its name, lacks a file it holds, and
+    /// returns those names: none when nothing is lost and `old` is still there to be replaced.
+    /// Throws with `old` as it was when it cannot be listed or moved.
+    static func trashIfLosing(_ old: URL, to new: URL) throws -> [String] {
+        guard let lost = files(in: old, missingFrom: new) else {
+            throw CSVFolderError.folderNotReplaced(old.lastPathComponent)
+        }
+        guard !lost.isEmpty else { return [] }
+        do { try trash(old) } catch {
+            throw CSVFolderError.folderNotTrashed(
+                old.lastPathComponent, holding: lost, reason: error.englishDescription)
+        }
+        return lost
+    }
+
+    /// Whether `new` has a file for everything in `old`, so that removing `old` loses nothing. A
+    /// link has none: it would answer for the files of the folder it points to.
+    static func losesNothing(_ old: URL, to new: URL) -> Bool {
+        AtomicInstall.isRealFolder(new) && files(in: old, missingFrom: new) == []
+    }
+
+    /// The entries of `old` that are not a file `new` has one for, Finder's `.DS_Store` aside.
+    /// The volume is asked, so names that differ only by case are one name only where it says so.
+    /// Nil when `old` cannot be listed.
+    private static func files(in old: URL, missingFrom new: URL) -> [String]? {
+        RunManifest.entries(of: old)?.filter {
+            !FileManager.isRegularFile($0)
+                || !FileManager.isRegularFile(new.appendingPathComponent($0.lastPathComponent))
+        }.map(\.lastPathComponent)
+    }
+
+    static func trashedLine(_ name: String, holding lost: [String]) -> CLIBridge.LogLine {
+        .init(timestamp: Date(), level: .info,
+              text: "[info] moved the earlier \(name) to the Trash. " + onlyItHolds(lost))
+    }
+
+    static func keptLine(_ name: String, as kept: URL) -> CLIBridge.LogLine {
+        .init(timestamp: Date(), level: .warn,
+              text: "[warn] the earlier \(name) got a file while it was being replaced, or could "
+                  + "not be checked or removed, and what is left of it was kept as "
+                  + SecurityPolicyConfigLoader.stripped(kept.lastPathComponent))
+    }
+
+    /// Ends a log line with up to five names. Anyone who can write to the folder chose them, and
+    /// they can name a person: `DiagnosticRedactor` cuts them from shared text by these words.
+    private static func onlyItHolds(_ files: [String]) -> String {
+        let shown = files.prefix(5).map(ConfigSchema.displayText).joined(separator: ", ")
+        return "Files only it holds: " + shown
+            + (files.count > 5 ? " and \(files.count - 5) more" : "")
     }
 
     /// True for a folder an earlier run could have written: only regular `.csv` files (and
@@ -182,8 +289,8 @@ extension ReportEngine {
     /// Writes the CSV folder beside `workbookURL` when the caller asked (`requested`: the
     /// Generate sheet's format, the CLI flag) or `output.csv_folder` is on, from the tabs
     /// `workbook` holds. The workbook is already on disk when this runs, so a failure is one
-    /// `[warn]` line, never an error and never `[partial]` (a retry cannot help), as for the
-    /// companion HTML. Returns the folder written; a caller that asked decides on nil.
+    /// `[warn]` line and never an error, as for the companion HTML. Returns the folder written;
+    /// on nil a caller that asked for it ends its run short, and one that did not keeps its result.
     @discardableResult
     static func writeCSVFolder(
         of workbook: Workbook, besideWorkbook workbookURL: URL, requested: Bool,
@@ -193,7 +300,7 @@ extension ReportEngine {
         let folder = csvFolderURL(besideWorkbook: workbookURL)
         do {
             let count = try ReportWriteFailure.naming(folder) {
-                try workbook.writeCSVFolder(to: folder)
+                try workbook.writeCSVFolder(to: folder) { onLine?($0) }
             }
             guard count > 0 else {
                 onLine?(.init(timestamp: Date(), level: .warn,

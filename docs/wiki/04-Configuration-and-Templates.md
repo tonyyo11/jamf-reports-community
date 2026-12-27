@@ -443,6 +443,24 @@ there and the app cannot write is reported as failed, and
 the run log says so and the exit code does not change. One cause, with `output.timestamp_outputs`
 off, is a folder of that name holding more than CSV files, which the app does not replace: move it
 aside.
+
+A run that reuses a file name (with `output.timestamp_outputs` off, or `--output` naming the same
+file) replaces the earlier CSV folder as a whole. When that folder holds a CSV the new one does not
+have, such as a file of yours or a tab you have since removed, it goes to the Trash and the run log
+names the files. Where it cannot go to the Trash, as on some network volumes, it stays as it is and
+the new folder is not written; every run says so in its log until you move the old one aside or the
+missing tab is back. There, keep the date and time in the names: a tab that has no data one day is
+enough to cause it. A CSV of yours named like one of the workbook's tabs is replaced, so keep your
+own files in another folder.
+
+The same rule holds for a CSV folder of the same name in the archive folder. A CSV folder is copied
+there first and removed from the reports folder last, so on a drive that cannot clone files the
+archive needs room for one more copy of it. Without that room nothing is lost: the CSV folder stays
+in the reports folder, the run log says "Could not archive" and why, and since its workbook has
+been archived the app does not try that folder again, so move it yourself. One that changes while
+it is archived, or cannot be removed, stays too, with a line that says so. If its name has been
+taken meanwhile, it stays as `<name>.recovered-<number>`.
+
 `output.latest_copy: true` (default off; Config › Output) also copies each file a run made
 (the workbook, its CSV folder, the HTML and PDF formats and the inventory CSV) into a `Latest`
 folder inside the reports folder, without the date and time in the name

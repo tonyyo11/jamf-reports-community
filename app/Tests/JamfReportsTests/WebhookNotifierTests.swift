@@ -473,6 +473,23 @@ final class WebhookNotifierTests: XCTestCase {
         XCTAssertEqual(minimal.first { $0.label == "Status" }?.value, "Partial")
     }
 
+    /// Partial for the CSV folder alone: the card says which part is missing, and only then.
+    func testSuccessFactsNameACSVFolderThatWasNotWritten() {
+        // Partial both times: a run can be that for another reason.
+        func facts(_ detail: NotifyConfig.Detail, missing: Bool) -> [WebhookNotifier.Fact] {
+            successFacts(
+                detail: detail, profile: "prod", mode: .jamfCLIOnly, artifact: "report.xlsx",
+                sheetFailures: 0, csvFolderMissing: missing, partial: true)
+        }
+        let full = facts(.full, missing: true)
+        XCTAssertEqual(full.map { $0.label }, ["Profile", "Run", "Status", "CSV folder", "Report"])
+        XCTAssertEqual(full.first { $0.label == "CSV folder" }?.value, "Not written")
+        XCTAssertEqual(
+            facts(.full, missing: false).map { $0.label }, ["Profile", "Run", "Status", "Report"])
+        XCTAssertEqual(
+            facts(.minimal, missing: true).map { $0.label }, ["Profile", "Run", "Status"])
+    }
+
     func testFailureFactsFullRedactsHostnameFromError() {
         // A network errorDescription can embed the Jamf server hostname — the
         // only free-text egress channel. Full mode must scrub it.

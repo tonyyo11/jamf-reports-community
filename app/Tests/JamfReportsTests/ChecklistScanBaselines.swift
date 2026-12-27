@@ -1,7 +1,27 @@
 // Per-file counts of the review-checklist greps that `ChecklistClassScanTests` holds. A count may
 // fall; it may not rise, and a file missing here may not appear. The counts are a snapshot taken
-// 2026-12-17, so a site listed here has not been audited; remove an entry when its last site goes.
+// 2026-12-17, so a site listed here has not been audited, save where the list says so; remove an
+// entry when its last site goes.
 enum ChecklistScanBaselines {
+    /// Class 13, under Engine: removals of a whole entry, each read when the scan was added
+    /// (2026-12-24). None takes a folder another Mac can write to.
+    static let wholeFolderRemovals: [String: Int] = [
+        // a copy of one file; `discard`, for this run's own staging entries
+        "Engine/AtomicInstall.swift": 2,
+        // the staged workbook file
+        "Engine/OOXMLWriter.swift": 1,
+        // the print file
+        "Engine/PDFExporter.swift": 1,
+        // this run's staging folder
+        "Engine/ReportEngine+CSVFolder.swift": 1,
+        // the staged page, twice
+        "Engine/ReportEngine+Dashboard.swift": 2,
+        // this run's staging folder in the archive; the print file
+        "Engine/ReportEngine.swift": 2,
+        // the staged manifest file
+        "Engine/RunManifest.swift": 1,
+    ]
+
     /// Class 5, under Sources/JamfReports: raw reads that skip `BoundedFile`.
     static let rawFileReads: [String: Int] = [
         "App/AcknowledgementsView.swift": 1,

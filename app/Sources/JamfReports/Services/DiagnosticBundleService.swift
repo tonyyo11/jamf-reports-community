@@ -199,6 +199,8 @@ final class DiagnosticRedactor {
         #"((?:output_dir|archive_dir) ")[^\n]*(" is not used)"#,
         // The system's words after the name can name the folder too.
         #"(Could not create archive dir )[^\n]+()"#,
+        // The names of a person's files in a replaced CSV folder (`Workbook.onlyItHolds`).
+        #"(Files only it holds: )[^\n]+()"#,
         #"((?:Disallowed absolute path|World-readable folder|into a sensitive path): )[^\n]+()"#,
         #"(Path ')[^\n]*(' escapes workspace root)"#,
     ].map { mustCompile($0) }
@@ -231,7 +233,8 @@ final class DiagnosticRedactor {
 
     /// The folder warnings whose folder runs to the end of their line, from their opening words.
     private static let lineEndFolders = mustCompile(
-        #"(?:Could not create archive dir |(?:Disallowed absolute path|World-readable folder|"#
+        #"(?:Could not create archive dir |Files only it holds: |"#
+            + #"(?:Disallowed absolute path|World-readable folder|"#
             + #"into a sensitive path): )[^\n]+"#)
 
     /// "(domain code)" of an error, one of which the cut can leave behind it.

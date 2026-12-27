@@ -1,6 +1,6 @@
 import XCTest
 
-/// Review-checklist classes 5 and 20 found by grep, held as tests so a reviewer need not catch
+/// Review-checklist classes 5, 13 and 20 found by grep, held as tests so a reviewer need not catch
 /// them (`docs/superpowers/review-checklist.md`). A count above its baseline fails; fix the new
 /// site, or add it to `ChecklistScanBaselines` with the reason in the PR body. Class 2 is left to
 /// review: 965 of its 1,006 hits carry no comment and the grep cannot tell decoded data from a UI
@@ -15,6 +15,7 @@ final class ChecklistClassScanTests: XCTestCase {
     private static let ownFlagMembership =
         #"BinaryMissing\.(managed|isUnmanaged)\([^)]*managedState|keeps\(managedText"#
     private static let managedOffReading = #"\.reading\(\.managed, *\.off\)"#
+    private static let wholeFolderRemoval = #"\.removeItem\(|AtomicInstall\.discard\("#
     private static let literalFont = #"\.font\(\.system\(size:"#
     private static let literalColorOrRadius = #"Color\(hex:|cornerRadius: *[0-9]"#
 
@@ -77,6 +78,38 @@ final class ChecklistClassScanTests: XCTestCase {
             "membership is FleetScope.keptPredicate, not the Managed-off reading")
     }
 
+    /// Class 13: another Mac can write to the report and archive folders, so what is in a folder at
+    /// the removal is not what was looked at before it. `removeItem` takes both. Three sites had
+    /// that gap in 3.0.
+    func testNoReportFolderIsRemovedWithWhateverItHolds() throws {
+        let found = try counts(Self.wholeFolderRemoval, in: "Engine")
+        XCTAssertFalse(found.isEmpty, "the scan found no removal at all")
+        let baseline = ChecklistScanBaselines.wholeFolderRemovals
+        for (path, count) in found where count > baseline[path, default: 0] {
+            let sites = try removals(in: path).joined(separator: "\n")
+            XCTFail("""
+                \(path) removes a file or folder in \(count) places, \(baseline[path, default: 0]) \
+                of them known:
+                \(sites)
+                Another Mac can write to the report and archive folders, and a removal takes what \
+                came in since the last look. For such a folder: read its names, rename it aside, \
+                compare, then remove only those names with AtomicInstall.removeFolder(_:holding:). \
+                ReportEngine.removeArchived is the example.
+                A single file, or a staging folder this run made, is safe: raise the count in \
+                ChecklistScanBaselines.wholeFolderRemovals with the reason beside it, and give the \
+                reason in the PR body.
+                """)
+        }
+    }
+
+    /// Each removal in the file at `path` as `<path>:<line>  <code>`.
+    private func removals(in path: String) throws -> [String] {
+        try String(contentsOf: Self.sources.appendingPathComponent(path), encoding: .utf8)
+            .components(separatedBy: "\n").enumerated()
+            .filter { try Self.hits(Self.wholeFolderRemoval, in: $0.element) > 0 }
+            .map { "\(path):\($0.offset + 1)  \($0.element.trimmingCharacters(in: .whitespaces))" }
+    }
+
     /// Class 20: fonts, colors and radii come from `Theme`, so one change reaches every screen.
     func testNoLiteralFontColorOrRadiusAppearsInViews() throws {
         assertNoGrowth(
@@ -100,6 +133,8 @@ final class ChecklistClassScanTests: XCTestCase {
             (Self.ownFlagMembership, "BinaryMissing.isUnmanaged(r, managedState: row.managed)"),
             (Self.ownFlagMembership, "rows.filter { scope.keeps(managedText: $0.managed) }"),
             (Self.managedOffReading, "if row.reading(.managed, .off) { skip() }"),
+            (Self.wholeFolderRemoval, "try FileManager.default.removeItem(at: folder)"),
+            (Self.wholeFolderRemoval, "AtomicInstall.discard(old)"),
             (Self.literalFont, "Text(x).font(.system(size: 12, weight: .medium))"),
             (Self.literalColorOrRadius, "Rectangle().fill(Color(hex: 0x111827))"),
             (Self.literalColorOrRadius, "RoundedRectangle(cornerRadius: 8)"),
@@ -114,6 +149,7 @@ final class ChecklistClassScanTests: XCTestCase {
             (Self.rawFileRead, "let d = try BoundedFile.read(url, limit: limit)"),
             (Self.ownFlagMembership, "let kept = FleetScope.partition(rows, keys: keys)"),
             (Self.managedOffReading, "if row.reading(.managed, .on) { count += 1 }"),
+            (Self.wholeFolderRemoval, "try AtomicInstall.removeFolder(url, holding: names)"),
             (Self.literalFont, "Text(x).font(Theme.Fonts.mono(12))"),
             (Self.literalFont, "Text(x).font(.callout)"),
             (Self.literalColorOrRadius, "Rectangle().fill(Theme.Colors.fg)"),

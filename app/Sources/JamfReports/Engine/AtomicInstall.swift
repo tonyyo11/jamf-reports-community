@@ -12,11 +12,14 @@ enum AtomicInstall {
     /// the staged one renamed in, and the old one removed, which leaves a short gap with no
     /// entry at the final name but still never follows a link.
     /// A real folder at `final` is replaced only by a folder, and only when `replacingFolderIf`
-    /// says it is one the caller wrote: the swap hands it to `discard`, which removes it and its
-    /// contents with no Trash. By default no real folder is ever replaced.
+    /// says of the old folder and the new one that nothing is lost: the swap removes the old one
+    /// and its contents with no Trash. By default no real folder is ever replaced. Returns where
+    /// the old folder is when it had to be kept (`discardReplaced`), else nil.
+    @discardableResult
     static func install(
-        _ staged: URL, at final: URL, replacingFolderIf replaceable: (URL) -> Bool = { _ in false }
-    ) throws {
+        _ staged: URL, at final: URL,
+        replacingFolderIf replaceable: (_ old: URL, _ new: URL) -> Bool = { _, _ in false }
+    ) throws -> URL? {
         var lastError: Int32 = EEXIST
         for _ in 0..<2 {
             let exists = isEntry(final)
@@ -24,8 +27,7 @@ enum AtomicInstall {
             if exists { try checkFolderSwap(staged, at: final, replaceable) }
             let flags = UInt32(exists ? RENAME_SWAP : RENAME_EXCL)
             if renamex_np(staged.path, final.path, flags) == 0 {
-                if exists { discard(staged) }
-                return
+                return exists ? discardReplaced(staged, by: final, replaceable) : nil
             }
             lastError = errno
             switch lastError {
@@ -145,20 +147,81 @@ enum AtomicInstall {
     /// A real folder at `final` is swapped out only for a folder, and only one `replaceable`
     /// accepts.
     private static func checkFolderSwap(
-        _ staged: URL, at final: URL, _ replaceable: (URL) -> Bool
+        _ staged: URL, at final: URL, _ replaceable: (URL, URL) -> Bool
     ) throws {
         guard isRealFolder(final) else { return }
         guard isRealFolder(staged) else { throw POSIXError(.EISDIR) }
-        // shortcut: checked, then swapped; a peer adding a file in between loses it.
-        guard replaceable(final) else { throw POSIXError(.ENOTEMPTY) }
+        guard replaceable(final, staged) else { throw POSIXError(.ENOTEMPTY) }
+    }
+
+    /// Removes the entry `final` took the place of, now under a hidden name. A real folder is
+    /// judged once more: with a file that came in after the first look, or one that cannot be
+    /// removed, it is kept as `<name>.recovered-<stamp>`, and that place is returned. A link or a
+    /// file that cannot be removed was to go: it keeps the hidden name, which is returned, so a
+    /// sweep can take it where one runs. `isFolder` is the test seam.
+    static func discardReplaced(
+        _ old: URL, by final: URL, isFolder: (URL) -> Bool = isRealFolder,
+        _ replaceable: (URL, URL) -> Bool
+    ) -> URL? {
+        guard isFolder(old) else {
+            // `unlink` refuses a folder, which this is when a share failed that one look.
+            if unlink(old.path) == 0 { return nil }
+            let failure = posixError()
+            if hasGone(old) { return nil }
+            var info = stat()
+            guard lstat(old.path, &info) == 0, (info.st_mode & S_IFMT) != S_IFDIR else {
+                return recover(old, of: final)
+            }
+            logLeft(old.lastPathComponent, failure)
+            return old
+        }
+        let judged = RunManifest.entries(of: old)?.map(\.lastPathComponent) ?? []
+        guard replaceable(old, final) else { return recover(old, of: final) }
+        do { try removeFolder(old, holding: judged); return nil } catch {
+            return recover(old, of: final)
+        }
+    }
+
+    /// Removes the files `names` from the real folder `url`, then the folder, which stays when
+    /// it holds anything else: a writer that had it open can add a file at any moment. Through
+    /// the folder's descriptor, so a link put in its place cannot send the removal elsewhere. One
+    /// that has gone meanwhile counts as removed. `removeEmpty` is the test seam.
+    static func removeFolder(
+        _ url: URL, holding names: [String], removeEmpty: (String) -> Int32 = { rmdir($0) }
+    ) throws {
+        do {
+            let folder = open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard folder >= 0 else {
+                let failure = posixError()
+                if hasGone(url) { return }
+                throw failure
+            }
+            // Closed before the rmdir: a share can refuse to remove a folder that is open.
+            defer { close(folder) }
+            for name in names + [".DS_Store"] {
+                let removed = unlinkat(folder, name, 0) == 0
+                guard removed || errno == ENOENT else { throw posixError() }
+            }
+        }
+        guard removeEmpty(url.path) != 0 else { return }
+        let failure = posixError()
+        guard hasGone(url) else { throw failure }
+    }
+
+    /// Nothing is at `url` while the folder it was in still answers: an unmounted share has "no
+    /// such file" for everything on it, and a link to a folder there outlives it.
+    static func hasGone(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) != 0 && errno == ENOENT
+            && stat(url.deletingLastPathComponent().path, &info) == 0
     }
 
     private static func installByRename(
-        _ staged: URL, at final: URL, _ replaceable: (URL) -> Bool
-    ) throws {
+        _ staged: URL, at final: URL, _ replaceable: (URL, URL) -> Bool
+    ) throws -> URL? {
         guard isEntry(final) else {
             guard rename(staged.path, final.path) == 0 else { throw posixError() }
-            return
+            return nil
         }
         try checkFolderSwap(staged, at: final, replaceable)
         let aside = stagedURL(for: final, isDirectory: false)
@@ -170,11 +233,12 @@ enum AtomicInstall {
             if rename(aside.path, final.path) != 0 { recover(aside, of: final) }
             throw failure
         }
-        discard(aside)
+        return discardReplaced(aside, by: final, replaceable)
     }
 
-    /// The old entry renamed aside could not go back: give it a name the staging sweep never
-    /// matches, `<name>.recovered-<stamp>`, and log where it is, so it is not removed a day later.
+    /// The old entry renamed aside could not go back, or holds a file that came in late: give it a
+    /// name the staging sweep never matches, `<name>.recovered-<stamp>`, and log where it is, so it
+    /// is not removed a day later.
     /// An earlier recovery of the same second is not written over: the stamp moves on.
     @discardableResult
     static func recover(_ aside: URL, of final: URL, now: Date = Date()) -> URL {
@@ -186,7 +250,7 @@ enum AtomicInstall {
             try installExclusive(aside, at: named($0))
         }.map(named) ?? aside
         AppLogger.collect.error(
-            "AtomicInstall: \(final.lastPathComponent, privacy: .private) could not be put back; the earlier copy is at \(kept.path, privacy: .private)\(kept == aside ? stagingNameNote : "")")
+            "AtomicInstall: \(final.lastPathComponent, privacy: .private) was not put back or removed; the earlier copy is at \(kept.path, privacy: .private)\(kept == aside ? stagingNameNote : "")")
         return kept
     }
 
@@ -358,15 +422,29 @@ enum AtomicInstall {
     }
 
     /// Removes what `url` names: a real folder with its contents, anything else (a link
-    /// included) as the one entry. Never follows a link.
-    static func discard(_ url: URL) {
-        var info = stat()
-        guard lstat(url.path, &info) == 0 else { return }
-        if (info.st_mode & S_IFMT) == S_IFDIR {
-            try? FileManager.default.removeItem(at: url)
-        } else {
-            unlink(url.path)
+    /// included) as the one entry. Never follows a link. False, and logged, when it may still be
+    /// there: under its hidden name nobody would find it.
+    @discardableResult
+    static func discard(_ url: URL) -> Bool {
+        do {
+            var info = stat()
+            guard lstat(url.path, &info) == 0 else { throw posixError() }
+            if (info.st_mode & S_IFMT) == S_IFDIR {
+                try FileManager.default.removeItem(at: url)
+            } else if unlink(url.path) != 0 {
+                throw posixError()
+            }
+            return true
+        } catch {
+            if hasGone(url) { return true }
+            logLeft(url.lastPathComponent, error)
+            return false
         }
+    }
+
+    private static func logLeft(_ name: String, _ error: any Error) {
+        let text = "\(name) could not be removed or checked: \(error.englishDescription)"
+        AppLogger.collect.error("AtomicInstall: \(text, privacy: .private)")
     }
 
     // MARK: - In a folder held open
@@ -425,7 +503,7 @@ enum AtomicInstall {
             try handle.close()
             guard renameat(folder, staged, folder, name) == 0 else { throw posixError() }
         } catch {
-            unlinkat(folder, staged, 0)
+            if unlinkat(folder, staged, 0) != 0, errno != ENOENT { logLeft(staged, posixError()) }
             throw error
         }
     }
@@ -445,12 +523,15 @@ enum AtomicInstall {
     private static let maxFolderNamesSwept = 10_000
 
     /// `discard` for one entry: a folder with the files in it (a staged CSV folder holds no
-    /// folders), anything else as the one entry.
+    /// folders), anything else as the one entry. One that stays is logged.
     static func discard(_ name: String, inFolder folder: Int32) {
         var info = stat()
-        guard fstatat(folder, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { return }
+        guard fstatat(folder, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
+            if errno != ENOENT { logLeft(name, posixError()) }
+            return
+        }
         guard (info.st_mode & S_IFMT) == S_IFDIR else {
-            unlinkat(folder, name, 0)
+            if unlinkat(folder, name, 0) != 0, errno != ENOENT { logLeft(name, posixError()) }
             return
         }
         let sub = openat(folder, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
@@ -460,7 +541,9 @@ enum AtomicInstall {
             }
             close(sub)
         }
-        unlinkat(folder, name, AT_REMOVEDIR)
+        if unlinkat(folder, name, AT_REMOVEDIR) != 0, errno != ENOENT {
+            logLeft(name, posixError())
+        }
     }
 
     private static func posixError() -> POSIXError {
