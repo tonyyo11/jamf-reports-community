@@ -510,7 +510,7 @@ struct SecurityPostureView: View {
     ) -> String {
         let head = cves.prefix(shown).joined(separator: ", ")
         let more = cves.count - shown
-        guard more > 0 else { return head }
+        guard more > 0 else { return isFloor ? L("at least \(head)") : head }
         return isFloor ? L("\(head) and at least \(more) more") : L("\(head) and \(more) more")
     }
 
@@ -1079,9 +1079,14 @@ struct ScoreBreakdownList: View {
 
 #Preview("Security Posture: a list read only in part") {
     exposurePreview(ExploitedExposure(
-        exposed: [.init(
-            version: "26.7", macs: 31, cves: (1...4).map { "CVE-2026-000\($0)" },
-            fixedIn: "26.7.3", countIsFloor: true)],
+        exposed: [
+            .init(
+                version: "26.7", macs: 31, cves: ["CVE-2026-0001"],
+                fixedIn: "26.7.3", countIsFloor: true),
+            .init(
+                version: "15.7.3", macs: 12, cves: (2...5).map { "CVE-2026-000\($0)" },
+                fixedIn: "15.7.5", countIsFloor: true)
+        ],
         judgedMacs: 101, unlistedMacs: 0))
 }
 

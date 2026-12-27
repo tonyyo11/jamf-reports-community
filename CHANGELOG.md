@@ -407,9 +407,10 @@ versions in this repository map to git tags.
 - When a later install removes an old `JamfReports.app` beside Junco and cannot leave its link, the old app now stays where it was, so scheduled runs that use it still start.
 - When the install renames the app to Junco but cannot leave a link at the old name, installing the package again before you restart the Mac now leaves the link and scheduled runs continue, unless something else has taken the old name. If the Mac has already been restarted, open Junco and then restart the Mac.
 - If an older copy of the app was opened and then removed, opening Junco now usually brings scheduled runs back, where it took a restart before. If they still show as overdue, restart the Mac. macOS may show its background activity notice again.
-- Security Posture's Actively Exploited Vulnerabilities card says "at least" before a number of
-  vulnerabilities when the SOFA feed's list for a later release could not be read in full, instead
-  of giving the part it read as the whole number.
+- Security Posture's Actively Exploited Vulnerabilities card says "at least", on its number of
+  vulnerabilities and on a row's list of IDs, when what the SOFA feed says about a later release
+  could not be read in full, instead of giving the part it read as the whole. A Mac for which that
+  leaves nothing to name is counted as not judged, not as up to date.
 - A value with a Turkish dotted or dotless i now matches what you typed in `config.yaml`: the on and
   off words of the security policy, and a yes-or-no custom attribute's true value. Such a value
   could be left unmeasured or counted as a fail, on any Mac.

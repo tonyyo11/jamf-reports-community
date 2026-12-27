@@ -11,8 +11,8 @@ struct SOFAScoreFeed: Sendable, Equatable {
         let date: Date
         /// The feed's `ActivelyExploitedCVEs` for this release; empty when it lists none.
         var exploitedCVEs: [String] = []
-        /// The feed's list was missing or of another type for this release: an empty
-        /// `exploitedCVEs` then says nothing about it.
+        /// The feed's list for this release was missing, of another type or read only in part:
+        /// `exploitedCVEs` then does not hold all of them.
         var exploitedCVEsUnreadable = false
     }
 
@@ -21,6 +21,10 @@ struct SOFAScoreFeed: Sendable, Equatable {
     /// Majors whose `SecurityReleases` list was missing or of another type, so the releases
     /// above are not all of them and `isCurrent` cannot be answered.
     var unreadableMajors: Set<Int> = []
+    /// The newest release of a major the reader had to leave out (no readable version or date,
+    /// or not an object); `[Int.max]` where its version is not known. Apart from
+    /// `unreadableMajors`: the currency factors still judge such a major.
+    var newestLostByMajor: [Int: [Int]] = [:]
     let xprotectVersion: Int?
     let xprotectReleased: Date?
 
@@ -84,15 +88,9 @@ struct SOFAScoreFeed: Sendable, Equatable {
         var byMajor: [Int: [Release]] = [:]
         var unreadable: Set<Int> = []
         for entry in feed.osVersions {
-            let listed = (entry.securityReleases ?? []) + [entry.latest].compactMap { $0 }
-            if entry.securityReleases == nil,
-               let major = listed.lazy.compactMap({
-                   $0.productVersion.flatMap { SOFAFeedService.versionTuple($0).first }
-               }).first {
-                unreadable.insert(major)
-            }
-            for item in listed {
-                guard let version = item.productVersion?.trimmingCharacters(in: .whitespaces),
+            if entry.securityReleases == nil, let major = entry.major { unreadable.insert(major) }
+            for item in entry.listed {
+                guard let version = item.version,
                       let major = SOFAFeedService.versionTuple(version).first,
                       let date = item.releaseDate.flatMap(Self.date(from:))
                 else { continue }
@@ -117,8 +115,37 @@ struct SOFAScoreFeed: Sendable, Equatable {
         }
         let released = feed.xprotectConfig?.releaseDate.flatMap(Self.date(from:))
         return SOFAScoreFeed(
-            releasesByMajor: byMajor, unreadableMajors: unreadable, xprotectVersion: xprotect,
-            xprotectReleased: released)
+            releasesByMajor: byMajor, unreadableMajors: unreadable,
+            newestLostByMajor: newestLost(in: feed.osVersions, given: byMajor),
+            xprotectVersion: xprotect, xprotectReleased: released)
+    }
+
+    /// For each major, the newest release `decode` had to leave out and no other item gave.
+    private static func newestLost(
+        in entries: [Entry], given byMajor: [Int: [Release]]
+    ) -> [Int: [Int]] {
+        var newest: [Int: [Int]] = [:]
+        for entry in entries {
+            // Nil: a release whose version is not known.
+            var dropped: [[Int]?] = entry.listed
+                .filter { $0.version == nil || $0.releaseDate.flatMap(Self.date(from:)) == nil }
+                .map { $0.version.map(SOFAFeedService.versionTuple) }
+            if entry.lostAnItem { dropped.append(nil) }
+            for version in dropped {
+                guard let major = version?.first ?? entry.major else { continue }
+                let tuple = version ?? [Int.max]
+                // Another item, `Latest` mostly, may have given the same release.
+                let given = byMajor[major]?.contains {
+                    let other = SOFAFeedService.versionTuple($0.version)
+                    return SOFAFeedService.compareTuples(other, tuple) == 0
+                }
+                guard given != true else { continue }
+                if newest[major].map({ SOFAFeedService.compareTuples($0, tuple) < 0 }) ?? true {
+                    newest[major] = tuple
+                }
+            }
+        }
+        return newest
     }
 
     /// Whether `version` counts as current with `graceDays`: at least the newest release of
@@ -208,6 +235,18 @@ struct SOFAScoreFeed: Sendable, Equatable {
         let latest: Item?
         /// Nil when the key is missing or not a list: unknown, not "no releases".
         let securityReleases: [Item]?
+        /// A release here was not an object, so it is in neither of the above.
+        let lostAnItem: Bool
+
+        /// `SecurityReleases` and `Latest`, which mostly repeats one of them.
+        var listed: [Item] { (securityReleases ?? []) + [latest].compactMap { $0 } }
+
+        /// The major of the first release here whose version can be read.
+        var major: Int? {
+            listed.lazy.compactMap {
+                $0.version.flatMap { SOFAFeedService.versionTuple($0).first }
+            }.first
+        }
 
         enum CodingKeys: String, CodingKey {
             case latest = "Latest"
@@ -216,9 +255,13 @@ struct SOFAScoreFeed: Sendable, Equatable {
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            latest = try? c.decodeIfPresent(Item.self, forKey: .latest)
-            securityReleases = ((try? c.decodeIfPresent(
-                [Lossy<Item>].self, forKey: .securityReleases)) ?? nil)?.compactMap(\.value)
+            let newest = try? c.decodeIfPresent(Lossy<Item>.self, forKey: .latest)
+            let listed = (try? c.decodeIfPresent(
+                [Lossy<Item>].self, forKey: .securityReleases)) ?? nil
+            latest = newest?.value
+            securityReleases = listed?.compactMap(\.value)
+            lostAnItem = listed?.contains { $0.value == nil } == true
+                || newest.map { $0.value == nil } == true
         }
     }
 
@@ -227,8 +270,15 @@ struct SOFAScoreFeed: Sendable, Equatable {
         let releaseDate: String?
         /// Nil when the key is missing or not a list: unknown, not "none".
         let exploitedCVEs: [String]?
-        /// No list, or an entry in it that is not text: the IDs above are not all of them.
+        /// No list, or an entry in it that is not text or is blank: the IDs above are not all
+        /// of them.
         let exploitedCVEsIncomplete: Bool
+
+        /// Nil when the feed gives no version that can be ordered.
+        var version: String? {
+            let text = productVersion?.trimmingCharacters(in: .whitespaces)
+            return text?.first?.isNumber == true ? text : nil
+        }
 
         enum CodingKeys: String, CodingKey {
             case productVersion = "ProductVersion"
@@ -241,9 +291,11 @@ struct SOFAScoreFeed: Sendable, Equatable {
             // Only text IDs: the feed is trusted on TLS alone and the IDs reach the screen.
             let listed = (try? c.decodeIfPresent(
                 [Lossy<String>].self, forKey: .exploitedCVEs)) ?? nil
-            exploitedCVEs = listed?.compactMap(\.value)
-                .map { ConfigSchema.displayText($0) }.filter { !$0.isEmpty }
-            exploitedCVEsIncomplete = listed?.contains { $0.value == nil } ?? true
+            let ids = listed?.compactMap(\.value)
+                .map { ConfigSchema.displayText($0).trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            exploitedCVEs = ids
+            exploitedCVEsIncomplete = listed.map { $0.count != ids?.count } ?? true
             productVersion = try? c.decodeIfPresent(String.self, forKey: .productVersion)
             releaseDate = try? c.decodeIfPresent(String.self, forKey: .releaseDate)
         }
