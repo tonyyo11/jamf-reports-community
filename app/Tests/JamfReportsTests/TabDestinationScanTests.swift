@@ -8,7 +8,8 @@ import XCTest
 ///
 /// Not seen: a jump in a view that reads tab visibility anywhere, a condition chosen around a
 /// listed call, a sentence worded another way or split inside the matched words, and a jump
-/// through a helper named other than `navigate(to:)` or `open(.tab)`.
+/// through a helper named other than `navigate(to:)` or `open(.tab)`. The sentence walk skips
+/// `CLI/` and `Engine/`: command line, report and run-log text.
 final class TabDestinationScanTests: XCTestCase {
     static let fix = "Resolve the destination through TabVisibility "
         + "(workspace.tabVisibility(hiddenRaw:).isVisible(tab)); hide or replace the offer "
@@ -221,6 +222,9 @@ final class TabDestinationScanTests: XCTestCase {
         XCTAssertEqual(Self.unaskedJumpLines(in: "var remedy: Tab?\nCard(remedy: nil)"), [])
         XCTAssertEqual(Self.doctorSentenceLines(in: #"Text("Review it in Config Doctor.")"#), [1])
         XCTAssertEqual(Self.unaskedDoctorLines(in: "checklist = .build(connected: ok)"), [1])
+        XCTAssertEqual(Self.unaskedDoctorLines(in: "Checklist.build(connected: ok)"), [1])
+        XCTAssertEqual(Self.unaskedDoctorLines(in: "Self.inputs(collecting: ok)"), [1])
+        XCTAssertEqual(Self.doctorSentenceLines(in: #"Text("Confirm on Config Doctor")"#), [1])
         XCTAssertEqual(
             Self.unaskedJumpLines(in: "isVisible(.audit)\npost(name: .navigateToTab)"), [])
     }
