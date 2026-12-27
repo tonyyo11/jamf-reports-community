@@ -88,9 +88,9 @@ enum SnapshotRetentionService {
         guard ProfileService.isValid(profile),
               let workspace = ProfileService.workspaceURL(for: profile) else { return 0 }
         // A retention change another Mac made to a shared config.yaml archives, never deletes.
+        let typed = loadRetentionConfig(workspace: workspace, onLine: onLine)
         let config = SharedConfigPin.effectiveRetention(
-            loadRetentionConfig(workspace: workspace, onLine: onLine),
-            check: SharedConfigPin.check(profile: profile))
+            typed, check: SharedConfigPin.check(profile: profile))
         let pol = policy(from: config)
         guard pol.isActive else { return 0 }
 
@@ -110,6 +110,7 @@ enum SnapshotRetentionService {
         }
         guard let dataDir = sweptFolder(
             for: profile, in: workspace, policy: pol, now: now, onLine: onLine) else { return 0 }
+        noteHeldDelete(typed, policy: pol, now: now, onLine: onLine)
         let archiveRoot = resolvedArchiveRoot(config: config, workspace: workspace, onLine: onLine)
         // The default `_archive` as a symlink would carry archived snapshots to a peer's folder.
         let defaultArchive = workspace.appendingPathComponent("_archive", isDirectory: true)
@@ -227,6 +228,16 @@ enum SnapshotRetentionService {
                     + "config.yaml could not be read, so \(effect): "
                     + ConfigSchema.displayText(reason)))
             })?.retention
+    }
+
+    /// Says that config.yaml asks to delete and this Mac archives (`effectiveRetention`).
+    private static func noteHeldDelete(
+        _ typed: RetentionConfig?, policy: Policy, now: Date,
+        onLine: @Sendable (CLIBridge.LogLine) -> Void
+    ) {
+        guard policy.mode == .archive, typed?.resolvedMode == .delete else { return }
+        onLine(.init(timestamp: now, level: .warn, text: "[warn] retention: archiving instead "
+            + "of deleting until retention.mode is confirmed on this Mac (Config Doctor)"))
     }
 
     // MARK: - Core sweep (testable with explicit dirs)

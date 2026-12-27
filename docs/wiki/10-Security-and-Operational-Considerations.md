@@ -434,8 +434,14 @@ also confirms a key, but only one that save actually changed. A local workspace 
 **`config.yaml` retention settings are honored when synced.** The `retention.mode` setting
 (archive or delete) and `retention.snapshot_keep_days` are read from `config.yaml` at
 collect time, not stored in the app. A shared workspace pins `retention.enabled` and
-`retention.mode` per Mac (above), so a peer's change to `delete` archives on a Mac that has not
-confirmed it; on a local workspace the file is the only authority. `retention.enabled` is
+`retention.mode` per Mac (above), and with `delete` the limits it deletes by:
+`snapshot_keep_days`, `snapshot_keep_count` and `include_summaries`. A peer's change to `delete`,
+or to one of these limits while the mode is `delete`, archives on a Mac that has not confirmed it,
+by the limits that Mac accepted before; one Confirm of `retention.mode` in Config Doctor accepts
+the mode and the limits it shows. While a Mac waits for the Confirm, old snapshots collect in the
+archive folder (`_archive` in the workspace when none is set), and only that Mac's screens and run
+log say so. What was archived meanwhile stays there after the Confirm. On a local workspace the
+file is the only authority. `retention.enabled` is
 **off by default** — raw `jamf-cli-data/` snapshots are kept indefinitely until an admin opts
 in, so this risk only applies to workspaces that have already turned retention on.
 
