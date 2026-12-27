@@ -266,6 +266,14 @@ check "a link that fails: the old app is back" is_app "$old"
 check "a link that fails: nothing is held" holding_is_empty
 check "a link that fails is logged" logged "no link left, moved back to ${old}"
 
+beside
+function /bin/ln { return 1; }
+function /bin/mv { [[ ${argv[-1]} == $old ]] && return 1; command /bin/mv "$@"; }
+run
+unfunction /bin/ln /bin/mv
+check "a move back that fails: the old app is kept" held_app
+check "a move back that fails is logged" logged "no link left, left in"
+
 # A run that starts between the two looks: the second one, at the held app, puts it back.
 beside
 jr_lsof() { [[ ${argv[-1]} == "$root"/holding/* ]] && { print 4242; return 0; }; return 1; }

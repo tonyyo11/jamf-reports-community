@@ -341,6 +341,15 @@ final class RenameUpgradeTests: XCTestCase {
         move(registrar)
         XCTAssertEqual(registrar.registerCalls, 1)
         XCTAssertTrue(linkExists)
+
+        // An old window since then: the link stays and the item is made again, once.
+        defaults.set("2.12.0", forKey: WorkspaceMigration.sentinelKey)
+        move(registrar)
+        move(registrar)
+        XCTAssertEqual(registrar.unregisterCalls, 2)
+        XCTAssertEqual(registrar.registerCalls, 2)
+        XCTAssertNil(defaults.string(forKey: WorkspaceMigration.sentinelKey))
+        XCTAssertTrue(linkExists)
     }
 
     func testACopyBackAtTheOldNameMakesTheMoveDueAgain() throws {
@@ -394,6 +403,29 @@ final class RenameUpgradeTests: XCTestCase {
         }
     }
 
+    /// A workspace sweep in another process ends as the record is read: it forgets the record,
+    /// then writes its own version over the old window's.
+    private final class SweepEndingAtTheRead: InMemoryDefaults {
+        override func object(forKey key: String) -> Any? {
+            let value = super.object(forKey: key)
+            if key == RenameUpgrade.recordPathKey, value != nil {
+                removeObject(forKey: key)
+                set("3.0.0", forKey: WorkspaceMigration.sentinelKey)
+            }
+            return value
+        }
+    }
+
+    func testASweepThatEndsBetweenTheTwoReadsDoesNotLoseTheReload() throws {
+        defaults = try XCTUnwrap(SweepEndingAtTheRead(suiteName: "rename-\(UUID().uuidString)"))
+        openAnOldWindowAfterTheMove()
+        let registrar = StubTickerRegistrar(status: .enabled)
+
+        move(registrar)
+
+        XCTAssertEqual(registrar.registerCalls, 1)
+    }
+
     func testACopyStillAtTheOldNamePutsOffTheReload() throws {
         openAnOldWindowAfterTheMove()
         try makeApp(old)
@@ -404,6 +436,12 @@ final class RenameUpgradeTests: XCTestCase {
         XCTAssertEqual(registrar.unregisterCalls + registrar.registerCalls, 0)
         XCTAssertNil(storedPath)
         XCTAssertEqual(version, "2.12.0")
+
+        try FileManager.default.removeItem(at: old)
+        move(registrar)
+
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertNil(version)
     }
 
     func testARunUnderWayPutsOffTheReload() throws {

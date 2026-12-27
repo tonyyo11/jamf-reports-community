@@ -92,6 +92,9 @@ enum RenameUpgrade {
         defaults: UserDefaults = AppSupport.defaults,
         lock: TickLock = TickLock(url: TickLock.defaultURL)
     ) {
+        // The version first: a sweep in another process forgets the record and then writes over
+        // the old version, so reading in the other order can miss both.
+        let oldWindow = anOldWindowRan(defaults)
         // Forgotten before anything else: no way out of here, a hang included, leaves an old
         // answer. It is written back once this launch knows it holds.
         let recorded = defaults.string(forKey: recordPathKey)
@@ -113,7 +116,7 @@ enum RenameUpgrade {
             ? (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 : nil
         // A copy at the old name takes the record back when it runs: the move is due again.
         let taken = !isLink && attributes != nil
-        let moved = !taken && !anOldWindowRan(defaults) && recorded == running.path
+        let moved = !taken && !oldWindow && recorded == running.path
             && (linkDate == nil || linkDate == defaults.double(forKey: recordLinkKey))
         if moved { keepRecord(running.path, in: defaults) }
         // A copy still at the old name owns the record until it is removed.
