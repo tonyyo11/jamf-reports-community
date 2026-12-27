@@ -62,7 +62,8 @@ enum WorkspacePaths {
             let typed = ((try? configValue(workspace: workspace, section: "output",
                                            key: "output_dir")) ?? nil) as? String ?? ""
             let reason = refusal(of: error, workspace: workspace)
-            let msg = "[warn] output.output_dir \"\(ConfigSchema.displayText(typed))\" is not "
+            let shown = typed.isEmpty ? "" : " \"\(ConfigSchema.displayText(typed))\""
+            let msg = "[warn] output.output_dir\(shown) is not "
                 + "used: \(reason). Writing to \(generatedReportsDirName) in the "
                 + "workspace instead."
             AppLogger.report.warning("\(msg, privacy: .private)")
@@ -109,8 +110,13 @@ enum WorkspacePaths {
         case PathError.symlinkedSubfolder:
             "it is a symbolic link inside the workspace"
         default:
-            "config.yaml could not be read"
+            mistyped(error)?.reason ?? "config.yaml could not be read"
         }
+    }
+
+    private static func mistyped(_ error: Error) -> MistypedPath? {
+        guard case PathError.mistyped(let path) = error else { return nil }
+        return path
     }
 
     /// Why `jamf_cli.data_dir` is not used, worded through `refusal(of:)`: never the raw error,
@@ -131,7 +137,7 @@ enum WorkspacePaths {
     static func dataDirRefusalKind(_ error: Error) -> DataDirRefusal {
         switch error {
         case PathError.disallowedAbsolutePath, PathError.worldReadableFolder,
-             PathError.resolutionEscaped, PathError.symlinkedSubfolder:
+             PathError.resolutionEscaped, PathError.symlinkedSubfolder, PathError.mistyped:
             .folderNotUsed
         default:
             .configUnreadable
@@ -335,6 +341,8 @@ enum WorkspacePaths {
         case worldReadableFolder(URL)
         /// A fixed workspace subfolder (`automation/logs`, `backups`, ...) that is a symlink.
         case symlinkedSubfolder(String)
+        /// A folder typed in config.yaml that did not read as typed.
+        case mistyped(MistypedPath)
 
         var errorDescription: String? {
             switch self {
@@ -344,6 +352,7 @@ enum WorkspacePaths {
             case .disallowedAbsolutePath(let u): "Disallowed absolute path: \(u.path)"
             case .worldReadableFolder(let u): "World-readable folder: \(u.path)"
             case .symlinkedSubfolder(let f): "'\(f)' inside the workspace is a symbolic link"
+            case .mistyped(let path): "\(path.section).\(path.key): \(path.reason)"
             }
         }
     }
@@ -789,17 +798,23 @@ enum WorkspacePaths {
     /// type the decoder would give it (a path is a `String`, the opt-in a `Bool`) and a key set
     /// twice reads as its last value. Nil only when the section/key isn't present.
     private static func configValue(workspace: URL, section: String, key: String) throws -> Any? {
+        let configURL = workspace.appendingPathComponent("config.yaml")
+        let read = Result { try ConfigLoader.readText(at: configURL) }
+        // Before the pin: to it, a folder that did not read is a change to "none", and its safe
+        // value is the default folder.
+        if case .success(let text) = read, let path = MistypedPath.find([section, key], in: text) {
+            throw PathError.mistyped(path)
+        }
         // A pinned key that drifted on a shared workspace reads as its safe value.
         if let safe = SharedConfigPin.safePathValue(
             workspace: workspace, section: section, key: key) {
             return safe
         }
-        let configURL = workspace.appendingPathComponent("config.yaml")
         guard ConfigLoader.isPresent(configURL) else { return nil }
 
         let text: String
         do {
-            text = try ConfigLoader.readText(at: configURL)
+            text = try read.get()
         } catch {
             throw PathError.configReadError(configURL, error)
         }

@@ -66,7 +66,7 @@ final class ConfigReadClassScanTests: XCTestCase {
             2, "One raw value for a Doctor row; the Doctor's parse row reports a file that "
                 + "does not load."),
         "Services/ConfigDoctorService+Values.swift": Site(
-            2, "One raw value for a Doctor row; the Doctor's parse row reports a file that "
+            3, "One raw value for a Doctor row; the Doctor's parse row reports a file that "
                 + "does not load."),
         "Services/ConfigDoctorService.swift": Site(
             4, "Doctor rows for keys and parse notes: none for a file that is not YAML; the "

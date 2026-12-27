@@ -59,7 +59,7 @@ enum RunFailureCause: String, Sendable, CaseIterable {
             self = CLIBridgeError.isDiskFull(failure.underlying) ? .diskFull : .folderRefused
         case let error as WorkspacePaths.PathError:
             switch error {
-            case .configReadError: self = .configUnreadable
+            case .configReadError, .mistyped: self = .configUnreadable
             case .invalidProfile: return nil
             case .resolutionEscaped, .disallowedAbsolutePath, .worldReadableFolder,
                  .symlinkedSubfolder: self = .folderRefused

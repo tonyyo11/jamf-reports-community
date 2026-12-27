@@ -2234,6 +2234,18 @@ struct ReportEngine: Sendable {
     ) -> URL? {
         do {
             return try WorkspacePaths.historicalDir(for: profile)
+        } catch WorkspacePaths.PathError.mistyped(let path) {
+            // A day without a summary cannot be made up for later, so this one key keeps the
+            // default folder.
+            let folder = ProfileService.workspaceURL(for: profile).flatMap {
+                WorkspacePaths.confinedFolderOrWarn(
+                    ["snapshots"], under: $0, onLine: onLine ?? CLIBridge.noOpOnLine)
+            }
+            let msg = "[warn] charts.historical_csv_dir is not used: \(path.reason). Writing the "
+                + "summary to snapshots in the workspace instead."
+            AppLogger.report.warning("\(msg, privacy: .private)")
+            onLine?(.init(timestamp: Date(), level: .warn, text: msg))
+            return folder
         } catch {
             // Fixed wording: the raw error carries config.yaml text a peer can write.
             let why = WorkspacePaths.refusal(

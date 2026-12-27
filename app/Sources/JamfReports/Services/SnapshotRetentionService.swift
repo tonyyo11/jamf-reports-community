@@ -108,7 +108,8 @@ enum SnapshotRetentionService {
             onLine(.init(timestamp: now, level: .warn, text: msg))
             return 0
         }
-        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return 0 }
+        guard let dataDir = sweptFolder(
+            for: profile, in: workspace, policy: pol, now: now, onLine: onLine) else { return 0 }
         let archiveRoot = resolvedArchiveRoot(config: config, workspace: workspace, onLine: onLine)
         // The default `_archive` as a symlink would carry archived snapshots to a peer's folder.
         let defaultArchive = workspace.appendingPathComponent("_archive", isDirectory: true)
@@ -141,6 +142,29 @@ enum SnapshotRetentionService {
                          text: "[info] retention: \(verb) \(result.acted) snapshot file(s) for \(profile)"))
         }
         return result.acted
+    }
+
+    /// The data folder to sweep, or nil with one line that says why nothing is: it, or the
+    /// folder its files would be moved to, is not known.
+    private static func sweptFolder(
+        for profile: String, in workspace: URL, policy: Policy, now: Date,
+        onLine: @Sendable (CLIBridge.LogLine) -> Void
+    ) -> URL? {
+        do {
+            let config = workspace.appendingPathComponent("config.yaml")
+            if policy.mode == .archive, ConfigLoader.isPresent(config),
+               let path = MistypedPath.find(
+                   ["retention", "archive_dir"], in: try ConfigLoader.readText(at: config)) {
+                throw WorkspacePaths.PathError.mistyped(path)
+            }
+            return try WorkspacePaths.dataDir(for: profile)
+        } catch {
+            let msg = "[warn] retention: no snapshots are removed, because "
+                + WorkspacePaths.refusal(of: error, workspace: workspace)
+            AppLogger.collect.warning("\(msg, privacy: .private)")
+            onLine(.init(timestamp: now, level: .warn, text: msg))
+            return nil
+        }
     }
 
     /// Resolved raw-snapshot archive root: `retention.archive_dir` if set and allowed, else

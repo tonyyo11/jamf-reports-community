@@ -534,11 +534,7 @@ final class CLIBridge {
         }
         let configURL = workspace.appendingPathComponent("config.yaml")
         let config = try loadConfig(at: configURL, onLine: onLine)
-        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else {
-            onLine(.init(timestamp: Date(), level: .fail,
-                         text: "[error] could not resolve data_dir for \(profile)"))
-            throw CLIBridgeError.workspaceMissing(profile: profile)
-        }
+        let dataDir = try Self.dataFolder(for: profile, onLine: onLine)
         let engine = ReportEngine(
             config: config, dataDir: dataDir, workspace: try WorkspaceID(validating: profile))
         let defaultURL = try engine.resolveOutputURL(
@@ -609,6 +605,19 @@ await engine.writeHTMLWithWorkbook(
             // Engine-layer failure: no CLIBridgeError case — return 1 (real non-zero exit).
             await tightenOnSuccess(1, profile: profile)
             return 1
+        }
+    }
+
+    /// The workspace's data folder, or one `[error]` line that says why there is none.
+    private static func dataFolder(
+        for profile: String, onLine: @Sendable (LogLine) -> Void
+    ) throws -> URL {
+        do {
+            return try WorkspacePaths.dataDir(for: profile)
+        } catch {
+            onLine(.init(timestamp: Date(), level: .fail,
+                         text: "[error] \(WorkspacePaths.dataDirRefusal(error, profile: profile))"))
+            throw CLIBridgeError.workspaceMissing(profile: profile)
         }
     }
 
@@ -712,11 +721,7 @@ await engine.writeHTMLWithWorkbook(
         }
         let configURL = workspace.appendingPathComponent("config.yaml")
         let config = try loadConfig(at: configURL, onLine: onLine)
-        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else {
-            onLine(.init(timestamp: Date(), level: .fail,
-                         text: "[error] could not resolve data_dir for \(profile)"))
-            throw CLIBridgeError.workspaceMissing(profile: profile)
-        }
+        let dataDir = try Self.dataFolder(for: profile, onLine: onLine)
         let engine = ReportEngine(
             config: config, dataDir: dataDir, workspace: try WorkspaceID(validating: profile))
         // A folder chosen on the Generate sheet takes the School workbook too, as it does the
@@ -1827,11 +1832,7 @@ try await ReportEngine.schoolGenerateReport(
         }
         let configURL = workspace.appendingPathComponent("config.yaml")
         let config = try loadConfig(at: configURL, onLine: onLine)
-        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else {
-            onLine(.init(timestamp: Date(), level: .fail,
-                         text: "[error] could not resolve data_dir for \(profile)"))
-            throw CLIBridgeError.workspaceMissing(profile: profile)
-        }
+        let dataDir = try Self.dataFolder(for: profile, onLine: onLine)
         let outputURL: URL
         if let path = outFile {
             outputURL = URL(fileURLWithPath: path)
@@ -1926,11 +1927,7 @@ try await ReportEngine.generateHTML(
         }
         let configURL = workspace.appendingPathComponent("config.yaml")
         let config = try loadConfig(at: configURL, onLine: onLine)
-        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else {
-            onLine(.init(timestamp: Date(), level: .fail,
-                         text: "[error] could not resolve data_dir for \(profile)"))
-            throw CLIBridgeError.workspaceMissing(profile: profile)
-        }
+        let dataDir = try Self.dataFolder(for: profile, onLine: onLine)
         let outputURL = URL(fileURLWithPath: outFile)
         // Epic #103: refuse sensitive destinations before creating directories —
         // a future non-UI caller (scheduled run, agent) could otherwise create
