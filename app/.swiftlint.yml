@@ -26,3 +26,31 @@ cyclomatic_complexity:
 disabled_rules:
   - multiple_closures_with_trailing_closure  # conflicts with SwiftUI ViewBuilder patterns
   - trailing_closure                         # conflicts with SwiftUI DSL conventions
+
+# Guards for mistakes that came up more than once. The new-violation check fails a change that
+# adds a hit; the hits already in the code stay until 3.0 has shipped. Each sees an `L("…")`
+# literal only as far as the first quote inside an interpolation.
+custom_rules:
+  translated_fragment:
+    name: "Translated fragment inside a translated sentence"
+    regex: '\bL\(\s*(?:"""(?:(?!""")[\s\S])*?|"(?:[^"\\\n]|\\.)*?)\\\((?:[^"\n]*\b)?(?:L|LShown|countPhrase|noun)\('
+    excluded_match_kinds: [comment, doccomment]
+    message: >-
+      Write two whole sentences, each its own L("…"): a translated piece does not keep its
+      grammar inside another sentence.
+
+  loading_card_noun:
+    name: "Loading sentence built from a noun"
+    regex: '\bScreenLoadingCard\(\s*what:'
+    excluded_match_kinds: [comment, doccomment]
+    message: >-
+      ScreenLoadingCard builds "Loading <noun>…" from a fragment. Give the card a whole sentence
+      (add a sentence parameter, L("Loading backups…")) instead of a noun.
+
+  error_in_sentence:
+    name: "Error text inside a translated sentence"
+    regex: '\bL\(\s*(?:"""(?:(?!""")[\s\S])*?|"(?:[^"\\\n]|\\.)*?)\\\((?:error\)|[^"\n]*\b(?:localizedDescription|errorDescription)\b)'
+    excluded_match_kinds: [comment, doccomment]
+    message: >-
+      The error's text is not in the app's language. Translate the sentence alone and append
+      the error outside it: L("Audit failed") + " · " + error.localizedDescription.
