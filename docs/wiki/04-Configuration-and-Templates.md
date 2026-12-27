@@ -441,8 +441,9 @@ the **CSV folder** format alone does end partial then, and names the source. A C
 there and the app cannot write is reported as failed, and
 `generate --csv-folder` that cannot write it exits 7 (partial). With only `output.csv_folder`,
 the run log says so and the exit code does not change. One cause, with `output.timestamp_outputs`
-off, is a folder of that name holding more than CSV files, which the app does not replace: move it
-aside.
+off, is a folder of that name that holds anything besides CSV files, or that cannot be read. The
+app does not replace it, and the log says it holds files a run did not write, or could not be read:
+move it aside.
 
 A run that reuses a file name (with `output.timestamp_outputs` off, or `--output` naming the same
 file) replaces the earlier CSV folder as a whole. When that folder holds a CSV the new one does not

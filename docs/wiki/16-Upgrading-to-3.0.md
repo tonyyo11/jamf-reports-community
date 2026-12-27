@@ -136,9 +136,13 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 6. A script or policy that names `/Applications/JamfReports.app` needs
    `/Applications/Junco.app`. The link at the old name does not last: it goes when an
    administrator who has had scheduled runs set up opens Junco. It stays on a Mac where the app
-   sees that another account has used it, or cannot look into a home folder, until an
-   administrator removes it, which is safe once the background item of every account that had
-   scheduled runs has moved ([how to check](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro)).
+   sees that another account has used it, cannot look into a home folder, or finds a second account
+   where a configuration profile sets the workspace folder. There it stays until an administrator
+   removes it, which is safe once the background item of every account that had scheduled runs has
+   moved ([how to check](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro)).
+   It also stays while the account that opens Junco still uses the old name: the `jamf-reports`
+   command link points into `JamfReports.app`, or a file in its `~/Library/LaunchAgents` names it
+   or cannot be read. Once none of those is left, opening Junco removes the link.
 
 ### The app no longer runs as root
 
@@ -284,10 +288,11 @@ read", "Jamf Pro backup" and "Changes".
 - `jamf-reports check` now tells apart two security agents, or two mSCP baselines, whose long
   names read alike once cut: the later one ends with ` (2)`, as on the screens. A script that
   matches a check line by name sees the new ending.
-- `jamf-reports check` has new finding ids. Three are failures, so the command exits `1`:
-  `environment.no_login`, `environment.other_login` and `backups.folder_unusable` (a backup
+- `jamf-reports check` has new finding ids. Four are failures, so the command exits `1`:
+  `environment.no_login`, `environment.other_login`, `backups.folder_unusable` (a backup
   schedule on this Mac covers the workspace, a Jamf Pro backup is expected, and `backups` is a
-  link, is not a folder or cannot be read). See
+  link, is not a folder or cannot be read) and `shared.folder` (the workspace's folder, or the one it
+  is in, cannot be listed, and shared settings are held for that). See
   [New check finding ids](#new-check-finding-ids) for all of them.
 - A Protect only workspace no longer offers **Remove** or **Disconnect** for its login. Setting up
   a login under a name that jamf-cli already has for a different Jamf service is refused.
@@ -343,6 +348,7 @@ as `severity`. The text output prints `fail` findings as `[error]` and `suggest`
 | `environment.no_login` | `fail` | Yes, exits `1` |
 | `environment.other_login` | `fail` | Yes, exits `1` |
 | `backups.folder_unusable` | `fail` | Yes, exits `1` |
+| `shared.folder` | `fail` | Yes, exits `1` |
 | `automation.legacy_plist.<n>` | `warn` | No |
 | `automation.legacy_plist.more` | `warn` | No |
 | `backup.pro_on_shared_storage` | `warn` | No |
@@ -404,6 +410,12 @@ A workspace is shared when another Mac or a sync provider can reach it.
   you confirm them again in Config Doctor, which replaces the record, shared settings stay at their
   safe values, but which Jamf services the workspace uses still follows the shared `config.yaml`.
   Until then, sources you turned off are collected again and opt-in sources stay off.
+- While this Mac cannot list a workspace's folder or the workspaces folder, shared settings it
+  cannot check use their safe values, and Config Doctor and the banner show **The workspace's folder
+  cannot be listed**. Give your account permission to read both folders. This can hold for a
+  workspace that only you use. See [Security](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations).
+- A failed run's log says `no card about this is sent` when this Mac has not confirmed the webhook
+  in `config.yaml`, or cannot check it.
 - When a shared network folder is not mounted, a scheduled run fails and keeps nothing: no run
   log, no Run History entry and no webhook card. A schedule that collects is tried again the same
   day. A backup, or a report from saved data, waits for its next time.
@@ -464,6 +476,19 @@ complete Protect part. After you turn Protect off, a backup without a Jamf Pro p
 10 newer Jamf Pro backups are kept, unless it still waits for a later backup with a complete
 Protect part. Those still waiting, at most 10, stay until you delete them. If no Jamf Pro backups
 run either, nothing more is removed and up to 10 stay. The ones left can hold credentials.
+That removal is for a backup folder that holds only `protect/`,
+`manifest.json` and files whose names start with a dot. One without a Jamf Pro part that holds
+anything else takes none of those places and is not removed. Once it no longer waits (a later
+backup's Protect part completed, or more than 10 are waiting), each clean-up logs
+`[warn] backup <folder>: manifest says the Jamf Pro part failed or was skipped but the folder holds Jamf Pro files — kept`,
+whatever the extra item is. Take the item out, and the folder is treated like the others, or delete
+the folder.
+A Jamf School
+backup has no Jamf Pro part either, but it is not counted with those: it takes one of the 10
+places a Jamf Pro backup takes. So after a workspace moves from Jamf Pro to Jamf School, each School
+backup can push out the oldest of the 10, and after 10 with a complete Protect part no older
+scheduled Jamf Pro backup is left, nor an older one whose Jamf Pro part failed or was skipped. Move
+any you want to keep out of `backups/`.
 On shared storage it deletes only the ones this Mac made. Backups
 can contain secrets, so protect the folder. With jamf-cli 1.40.0 or later, a Jamf Pro backup also
 holds the action log, with names. A workspace with only Jamf Protect has no backup in this version.
@@ -725,6 +750,12 @@ recounted.
   are new in 3.0, such as a data file that could not be read or was read only in part. Its next
   run that saves the list leaves them out, so the 3.0 Macs lose the warning too, until one of
   their runs finds the same thing again. Upgrade every Mac that shares a workspace together.
+- While this Mac cannot list a workspace's folder or the workspaces folder, a workspace that is not
+  shared, and that this Mac has no record of, uses its default folders too, whatever its
+  `config.yaml` names, and its other held settings use their safe values. Sources you turned off are
+  collected again, for one. See [Security](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations).
+- A run during which that permission is lost ends with the folders it checked at its start. The
+  next one uses the safe values.
 - When a fleet report fails in an unattended run, `fleet-reports.log` keeps only the error's
   domain and code.
 - The HTML report can show the Security Score with no mention when the SOFA feed reads but

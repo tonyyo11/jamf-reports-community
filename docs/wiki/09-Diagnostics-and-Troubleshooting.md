@@ -350,6 +350,12 @@ Jamf Pro commands and refuse it. Add a Jamf Pro profile to a workspace that need
 confirm it: Data Sources shows a pill on the Environment card, and Config Doctor has a row with
 a Confirm button.
 
+**"The workspace's folder cannot be listed".** This Mac cannot list the workspace's folder, or the
+one it is in. Shared settings it cannot check use their safe values, so reports and data go to the
+workspace's own folders and no old snapshots are cleaned up. Give your account permission to read
+both folders. It ends by itself when the folder lists again. `jamf-reports check` reports it as
+`shared.folder`. See [Security](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations).
+
 **A merge shows a Resume banner.** The app quit or a step failed part way through merging two
 workspaces. Data Sources › Environment card › **Resume** continues from where it stopped;
 **Start over** sets the unfinished merge aside. Nothing is deleted either way.

@@ -223,7 +223,19 @@ it still waits for a later backup with a complete Protect part. After you turn P
 backup without a Jamf Pro part is removed once 10 newer Jamf Pro backups are kept, unless it still
 waits for a later backup with a complete Protect part. Those still waiting, at most 10, stay until
 you delete them. If no Jamf Pro backups run either, nothing more is removed and up to 10 stay. The
-ones left can hold credentials. The app never runs
+ones left can hold credentials. That removal is for a backup folder that holds only `protect/`,
+`manifest.json` and files whose names start with a dot. One without a Jamf Pro part that holds
+anything else takes none of those places and is not removed. Once it no longer waits (a later
+backup's Protect part completed, or more than 10 are waiting), each clean-up logs
+`[warn] backup <folder>: manifest says the Jamf Pro part failed or was skipped but the folder holds Jamf Pro files — kept`,
+whatever the extra item is. Take the item out, and the folder is treated like the others, or delete
+the folder. A Jamf School
+backup also holds only Protect, but it is not counted with those: it takes one of the 10
+places a Jamf Pro backup takes. So after a workspace moves from Jamf Pro to Jamf School, each School
+backup can push out the oldest of the 10, and after 10 with a complete Protect part no older
+scheduled Jamf Pro backup is left, nor an older one whose Jamf Pro part failed or was skipped. Move
+any you want to keep out of `backups/`.
+The app never runs
 `jamf-cli protect restore`.
 
 **Config copies.** Before a save or a scaffold drops text from config.yaml,
@@ -344,7 +356,7 @@ Pro part, whoever wrote them) and that the next
 collect can remove account names and purchasing details from snapshots saved before 2.12 again, when
 the folders are local, `jamf_cli.keep_account_names` is absent or `false` and no other workspace
 using the same data folder keeps account names (it cannot be undone), and is offered only for a folder the app does not see as shared, since a pin on one that
-it does see would come back at the next look. Each Mac that reaches the folder does this for itself,
+it does see would come back at the next look. It is also refused while this Mac cannot list the workspace's folder or the workspaces folder. Each Mac that reaches the folder does this for itself,
 and the pin holds that Mac's values; it does not make runs coordinate between Macs (a
 `shared_workspace.enabled: true` already in the file does that as well).
 
@@ -371,6 +383,37 @@ record of the shared settings it accepted. Every shared setting uses its safe va
 Doctor's row titled "This Mac cannot read its record of the shared settings it accepted" says
 "the settings a shared file could redirect stay at their safe values on this Mac". **Needs
 attention** lists it too. No key is confirmed either when the `config.yaml` itself cannot be read (not valid YAML, not UTF-8, over 4 MB, a link, or a `shared_workspace.enabled` that is neither `true`, `false` nor empty): the workspace then counts as shared until the file reads again. The choice of Jamf Pro, Jamf School or Jamf Protect is then the one this Mac pinned, where it holds a pin it can read. While the file does not load, a collect does not run, and a backup of a Jamf Pro server holds its Jamf Pro part back and reads as Partial. When the file could not be read (not valid YAML, not UTF-8, over 4 MB, a link, missing), Config Doctor shows one row that says why and how to repair it (restore a copy of the file, or use Restore default config in Config), with no Confirm button, and the amber strip says "config.yaml could not be read" instead of asking you to confirm. A file whose own text still reads but fails the full check at one key (a `shared_workspace.enabled` that is neither `true`, `false` nor empty, for one) is named at that key and keeps the usual changed-key rows.
+
+**While a folder cannot be listed.** A Mac can be able to open a folder and still not list what is
+in it, for one when a permission is missing. While that is so for the workspaces folder or a
+workspace's folder, shared settings that this Mac cannot check use their safe values. Which ones
+those are depends on the workspace:
+
+- While the workspaces folder cannot be listed, every workspace's report, archive, data and
+  chart-history folders, `output.allow_absolute_paths`, `html.history_file` and
+  `branding.logo_path` use their safe values: reports and data go to the workspace's own folders,
+  and no old snapshots are cleaned up. The other settings of a workspace that this Mac has a record
+  of, or that is marked as shared, are handled as usual. A workspace that this Mac has a record of
+  is not held for its own folder alone.
+- A workspace that this Mac has no record of, and that neither its `config.yaml` nor its location
+  marks as shared, is held when either folder cannot be listed, even if only you use it, since the
+  app cannot tell then. Every shared setting other than the webhook's address and heartbeat uses its
+  safe value, and nothing is recorded. So the workspace's own folders are used; the Jamf Protect,
+  Platform API and Jamf Security Cloud logins that `config.yaml` names are not used; sources you
+  turned off (`jamf_cli.collect_skip`) are collected again and opt-in sources stay off; and account
+  names are not kept in what is collected meanwhile. The choice of Jamf Pro, Jamf School or Jamf
+  Protect follows `config.yaml`. Its webhook cards still go out, with the detail of
+  `notify.detail: minimal`. A failed run's card then holds the workspace, the kind of run and the
+  status, with no error text, and is that day's one card for that failure: the details do not follow
+  once the folder lists again.
+
+Config Doctor and the banner show **The workspace's folder cannot be listed**, and `jamf-reports
+check` reports it as `shared.folder` and exits `1`. Give your account permission to read both
+folders. It ends by itself when the folder lists again, with nothing to confirm for it. A run during
+which the permission is lost ends with the folders it checked at its start, and the next one uses
+the safe values. When a card about a failed run is not sent because this Mac has not confirmed the
+webhook, or cannot check it, the run's log says
+`[warn] no card about this is sent for '<profile>': this Mac has not confirmed the webhook in config.yaml, or cannot check it (Config Doctor)`.
 
 While anything waits for a confirmation, an amber strip above every screen says "Shared config
 needs confirming on this Mac" and its Review button opens Config Doctor, so reports landing in
