@@ -133,8 +133,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 5. A webhook card for a run that ends Partial now says **Status: Partial**. 2.12 said Success
    unless tabs had failed. Change a rule that matches on Success. (A run that stood down for
    another Mac reads Partial in Run History, and its card can still say Success.)
-6. A script or policy that names `/Applications/JamfReports.app` needs
-   `/Applications/Junco.app`. The link at the old name does not last: it goes when an
+6. In a script or policy that names `/Applications/JamfReports.app`, change `JamfReports.app` to
+   `Junco.app`, keep the rest of the path, and check that the new path is there. The
+   link at the old name does not last: it goes when an
    administrator who has had scheduled runs set up opens Junco. It stays on a Mac where the app
    sees that another account has used it, cannot look into a home folder, or finds a second account
    where a configuration profile sets the workspace folder. There it stays until an administrator
@@ -161,7 +162,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
      `snapshots/summaries` in the workspace, and none of them are cleaned up. Days written there do
      not move when you correct the line. The app lists no saved CSV snapshots meanwhile.
 
-   The run log says which line it is, in a `[warn]` or an `[error]`.
+   The run log says which line it is, in a `[warn]` or an `[error]`. Correct that line in
+   `config.yaml` before you save anything on the Config screen. A save there can remove the line, or
+   keep a stray quote as part of the folder name, and the app then no longer reports it.
 
 ### The app no longer runs as root
 
@@ -425,6 +428,10 @@ A workspace is shared when another Mac or a sync provider can reach it.
   webhook or the time-stamp server, what is collected or kept, whether backups go to shared
   storage, and whether the workspace is shared. Column mappings and thresholds apply at once. The
   command line cannot confirm. A logo outside the workspace now waits for a Confirm too.
+- A mistyped folder line in the shared `config.yaml` is refused on every Mac on 3.0 that uses the
+  file. A value the Mac confirmed earlier does not stand in for it. For `jamf_cli.data_dir` that
+  stops the collects and reports of all of them. Each Mac that posts failure cards sends its own,
+  and with `notify.detail: full`, the default, the card names the line.
 - A shared workspace with only Jamf Protect does not run on a Mac until someone confirms its
   Protect login there, in Config Doctor. Every Mac asks for itself. Run History says that it is
   waiting. Leave the schedule as it is. A Mac that had accepted the workspace as Protect only
@@ -471,8 +478,9 @@ read and write the shared location.
 ## Best practices
 
 **After you upgrade.** Run `jamf-reports check --profile <name>` for each workspace, or open Config
-Doctor. Correct each line it says is not used, in `config.yaml`, and run it again. A mistyped folder
-line shows as a warning, so `check` does not exit `1` for it: read what it prints. A folder key
+Doctor. Correct each line it says is not used, in `config.yaml`, before you save anything on the
+Config screen, and run it again. A mistyped folder line shows as a warning, so `check` does not exit
+`1` for it: read what it prints. A folder key
 spelt with other capitals or with a hyphen, or placed under another section, is not found and still
 counts as not set. `html.history_file` and `branding.logo_path` are not checked in this way.
 
