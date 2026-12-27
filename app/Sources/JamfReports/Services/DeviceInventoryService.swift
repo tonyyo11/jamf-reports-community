@@ -165,6 +165,12 @@ enum DeviceInventoryService {
         fileDates["computers"] = complianceSupplies ? nil : computersDate
         fileDates["device-compliance"] = complianceDate
         fileDates["patch-device-failures"] = patchFailuresDate
+        // A list that supplied Macs dates them before one that read and held none.
+        let supplied = [
+            computerRows?.isEmpty == false ? computersDate : nil,
+            complianceRows?.isEmpty == false ? complianceDate : nil,
+            devices.isEmpty ? nil : patchFailuresDate
+        ]
 
         return DeviceInventorySnapshot(
             devices: devices,
@@ -172,9 +178,9 @@ enum DeviceInventoryService {
             sourceFiles: uniqueSources,
             warnings: warnings,
             advisories: Set(folders.filter { kindRead[$0.kind] == true }.map(\.text)),
-            // The file that supplied the Macs: patch titles and an empty list date none.
-            generatedDate: fileDates["computers"] ?? fileDates["device-compliance"]
-                ?? fileDates["patch-device-failures"],
+            // The file that supplied the Macs; with none, a list that read. Never patch titles.
+            generatedDate: supplied.lazy.compactMap { $0 }.first ?? fileDates["computers"]
+                ?? fileDates["device-compliance"] ?? fileDates["patch-device-failures"],
             computersDate: computersDate,
             isDemo: false,
             securityPolicy: policy,

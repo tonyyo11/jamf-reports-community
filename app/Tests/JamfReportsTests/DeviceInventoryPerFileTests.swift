@@ -77,6 +77,39 @@ final class DeviceInventoryPerFileTests: XCTestCase {
             CloudStorage.snapshotTimestamp(of: try XCTUnwrap(files["device-compliance"])))
     }
 
+    /// Patch failures name the only Mac: an empty list beside them supplies none and dates none.
+    func testAnEmptyComputersListDoesNotDateThePatchFailureMacs() throws {
+        try assertPatchFailuresDateTheMac(besideEmpty: ["computers"])
+    }
+
+    func testAnEmptyComplianceListDoesNotDateThePatchFailureMacs() throws {
+        try assertPatchFailuresDateTheMac(besideEmpty: ["device-compliance"])
+    }
+
+    func testTwoEmptyListsDoNotDateThePatchFailureMacs() throws {
+        try assertPatchFailuresDateTheMac(besideEmpty: ["computers", "device-compliance"])
+    }
+
+    private func assertPatchFailuresDateTheMac(besideEmpty kinds: [String]) throws {
+        var files = kinds.map { (kind: $0, stamp: "20260901T090000", json: "[]") }
+        files.append(
+            (kind: "patch-device-failures", stamp: "20260905T090000",
+             json: #"[{"device":"Mac-1","serial":"C02A","policy":"App"}]"#))
+        var patch: URL?
+        for file in files {
+            let folder = dataDir.appendingPathComponent(file.kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appendingPathComponent("\(file.kind)_\(file.stamp).json")
+            try Data(file.json.utf8).write(to: url)
+            patch = url
+        }
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertEqual(snapshot.devices.count, 1)
+        XCTAssertEqual(
+            snapshot.generatedDate,
+            CloudStorage.snapshotTimestamp(of: try XCTUnwrap(patch)))
+    }
+
     /// Every state of the computers and compliance lists, with either newer. The guard for the
     /// merged Mac list: the date the screens judge by is of the file that supplied the Macs.
     func testMacsAreDatedByTheFileThatSuppliedThem() throws {
