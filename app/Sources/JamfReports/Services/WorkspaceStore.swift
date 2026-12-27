@@ -187,8 +187,8 @@ final class WorkspaceStore {
     /// wipe the line a collect still owns.
     private(set) var collectStatus: String? = nil
     /// The line the status bar shows: a screen's own message while it has one, else the
-    /// running collect's, else nil ("Ready").
-    var statusLine: String? { globalStatus ?? collectStatus }
+    /// running collect's, else nil ("Ready"). Neither over sample data: it is a workspace's.
+    var statusLine: String? { demoMode ? nil : globalStatus ?? collectStatus }
     var toast: Toast? = nil {
         didSet {
             guard let toast else {
