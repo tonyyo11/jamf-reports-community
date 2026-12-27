@@ -143,6 +143,25 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
    It also stays while the account that opens Junco still uses the old name: the `jamf-reports`
    command link points into `JamfReports.app`, or a file in its `~/Library/LaunchAgents` names it
    or cannot be read. Once none of those is left, opening Junco removes the link.
+7. A folder line in `config.yaml` that is typed and not read as typed is now refused. 2.12 did not
+   refuse it. For most of these it counted the line as not set and used the default folder. With
+   quotes that do not match, or a number in `retention.archive_dir`, it used a folder named after
+   what it read. Examples of what is refused are a tab or a wrong indentation, a missing colon,
+   quotes that do not match, a number without quotes, the folder on the line below its key, and a
+   second block of the same name further down. A line that is empty or only repeats the default
+   changes nothing. What happens until you correct it depends on the key:
+   - `jamf_cli.data_dir`: nothing is collected, and no workbook, HTML report or inventory CSV is
+     made, so scheduled collects and reports fail. No old snapshots are cleaned up.
+   - `output.output_dir`: reports go to `Generated Reports` in the workspace.
+   - `output.archive_dir`: older reports are not moved to an archive. They stay in the reports
+     folder.
+   - `retention.archive_dir`: with `retention.mode: archive`, no old snapshots are cleaned up. The
+     one-time rewrite of Lost Mode text and account names in saved files is not marked as done.
+   - `charts.historical_csv_dir`: the daily summaries are written to and read from
+     `snapshots/summaries` in the workspace, and none of them are cleaned up. Days written there do
+     not move when you correct the line. The app lists no saved CSV snapshots meanwhile.
+
+   The run log says which line it is, in a `[warn]` or an `[error]`.
 
 ### The app no longer runs as root
 
@@ -450,6 +469,12 @@ compromised Mac or a badly set up repository is outside what it can handle, so l
 read and write the shared location.
 
 ## Best practices
+
+**After you upgrade.** Run `jamf-reports check --profile <name>` for each workspace, or open Config
+Doctor. Correct each line it says is not used, in `config.yaml`, and run it again. A mistyped folder
+line shows as a warning, so `check` does not exit `1` for it: read what it prints. A folder key
+spelt with other capitals or with a hyphen, or placed under another section, is not found and still
+counts as not set. `html.history_file` and `branding.logo_path` are not checked in this way.
 
 **Shared storage.** Give the folder only to people who may see the fleet's data. Upgrade every
 Mac together, run the same app version on each, and use the same jamf-cli profile name. Sync providers and open
