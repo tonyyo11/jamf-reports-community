@@ -145,15 +145,18 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
    another Mac reads Partial in Run History, and its card can still say Success.)
 6. In a script or policy that names `/Applications/JamfReports.app`, change `JamfReports.app` to
    `Junco.app`, keep the rest of the path, and check that the new path is there. The
-   link at the old name does not last: it goes when an
-   administrator who has had scheduled runs set up opens Junco. It stays on a Mac where the app
+   link at the old name does not last: it goes when an administrator who has had scheduled runs
+   set up opens Junco, or runs a `jamf-reports` command other than `verify`, help and
+   `--version` from the new path. From then on a call to the old path fails. It stays on a Mac
+   where the app
    sees that another account has used it, cannot look into a home folder, or finds a second account
    where a configuration profile sets the workspace folder. There it stays until an administrator
    removes it, which is safe once the background item of every account that had scheduled runs has
    moved ([how to check](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro)).
    It also stays while the account that opens Junco still uses the old name: the `jamf-reports`
    command link points into `JamfReports.app`, or a file in its `~/Library/LaunchAgents` names it
-   or cannot be read. Once none of those is left, opening Junco removes the link.
+   or cannot be read. Once none of those is left, opening Junco, or such a command, removes the
+   link.
 7. A folder line in `config.yaml` that is typed and not read as typed is now refused. 2.12 did not
    refuse it. For most of these it counted the line as not set and used the default folder. With
    quotes that do not match, or a number in `retention.archive_dir`, it used a folder named after

@@ -353,8 +353,8 @@ final class CLIInstallerTests: XCTestCase {
         XCTAssertEqual(try target(of: dest), program.resolvingSymlinksInPath().path)
     }
 
-    /// Whose link it is, asked as 2.x asked it and as it is asked now, over every shape of
-    /// target: the one difference is a gone target that bears the new name.
+    /// Whose link it is, over every shape of target, asked by 2.x's program name and by 3.0's:
+    /// the answers differ only for a gone program of the new name.
     func testTheRenameChangesOnlyWhoseAGoneNewNameIs() throws {
         let present = try ["Ours.app": Self.ourIdentifier, "Other.app": "com.example.other"]
             .map { name, identifier in
@@ -362,22 +362,29 @@ final class CLIInstallerTests: XCTestCase {
                     .deletingLastPathComponent().deletingLastPathComponent()
                     .deletingLastPathComponent()
             }
-        let paths = [
+        let inside = [
             "Contents/MacOS/Junco", "Contents/MacOS/JamfReports", "Contents/MacOS/other-tool",
-            "Contents/Resources/JamfReports",
+        ]
+        // A bundle that says who it is settles it; a gone one only by the program's name.
+        let byTheOldName = [
+            "Ours.app": inside, "Other.app": [], "Gone.app": ["Contents/MacOS/JamfReports"],
         ]
         for app in present + [tmp.appendingPathComponent("Gone.app")] {
-            for path in paths {
+            let name = app.lastPathComponent
+            for path in inside + ["Contents/Resources/JamfReports"] {
                 let target = app.appendingPathComponent(path)
-                let before = CLIInstaller.isOurs(
-                    target: target, executableName: "JamfReports",
-                    bundleIdentifier: Self.ourIdentifier)
-                let now = CLIInstaller.isOurs(
-                    target: target, executableName: "Junco",
-                    bundleIdentifier: Self.ourIdentifier)
-                let newlyOurs = app.lastPathComponent == "Gone.app"
-                    && path == "Contents/MacOS/Junco"
-                XCTAssertEqual(now, before || newlyOurs, "\(app.lastPathComponent)/\(path)")
+                let was = try XCTUnwrap(byTheOldName[name]).contains(path)
+                XCTAssertEqual(
+                    CLIInstaller.isOurs(
+                        target: target, executableName: "JamfReports",
+                        bundleIdentifier: Self.ourIdentifier),
+                    was, "\(name)/\(path) by the old name")
+                XCTAssertEqual(
+                    CLIInstaller.isOurs(
+                        target: target, executableName: "Junco",
+                        bundleIdentifier: Self.ourIdentifier),
+                    was || (name == "Gone.app" && path == "Contents/MacOS/Junco"),
+                    "\(name)/\(path) by the new name")
             }
         }
     }

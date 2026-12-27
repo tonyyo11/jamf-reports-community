@@ -204,6 +204,21 @@ final class WorkspaceMigrationTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: WorkspaceMigration.sentinelKey), "3.0.1")
     }
 
+    /// A sweep that fails writes nothing over a 2.x window's version, so the move of the
+    /// background item is still due; the record kept after that move takes the version away.
+    func test_runIfNeeded_aFailedSweepLeavesA2xVersionUntilTheRecordIsKept() throws {
+        let file = tempRoot.appendingPathComponent("not-a-folder")
+        try Data("x".utf8).write(to: file)
+        setenv("JRC_TEST_WORKSPACES_ROOT", file.path, 1)
+        defaults.set("2.12.0", forKey: WorkspaceMigration.sentinelKey)
+
+        WorkspaceMigration.runIfNeeded(defaults: defaults, version: "3.0.1")
+        XCTAssertEqual(defaults.string(forKey: WorkspaceMigration.sentinelKey), "2.12.0")
+
+        RenameUpgrade.keepRecord("/Applications/Junco.app", in: defaults)
+        XCTAssertNil(defaults.string(forKey: WorkspaceMigration.sentinelKey))
+    }
+
     /// A dangling link at config.yaml is still an entry: that workspace is swept like any other.
     func test_run_sweepsAWorkspaceWhoseConfigIsADanglingLink() throws {
         let workspace = tempRoot.appendingPathComponent("Linked-Ws", isDirectory: true)

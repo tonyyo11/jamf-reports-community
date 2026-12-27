@@ -248,18 +248,19 @@ nobody opening it. Without the link they do not start again until each person op
 once: the next scheduled start fails, and after a restart the background item is not loaded.
 Opening the app brings them back, sometimes only after a restart (seen on macOS 26).
 
-The app removes the link when an administrator who has had scheduled runs set up opens it, but
-opening it moves only that account's background item. So it keeps the link where another account
+The app removes the link when an administrator who has had scheduled runs set up opens it, or
+runs a `jamf-reports` command other than `verify`, help and `--version` from the new path. Either
+one moves only that account's background item. So it keeps the link where another account
 has used the app (its home holds a `Jamf-Reports` folder), where a home folder cannot be looked
 into, or where a configuration profile sets the workspace folder and there is a second account. An
 account left over from someone who has gone counts too.
 
-It also keeps the link while the account that opens it still uses the old name: a file in its
+It also keeps the link while that account still uses the old name: a file in its
 `~/Library/LaunchAgents` that names `JamfReports.app` (a schedule file from before 2.8, which Config
 Doctor lists, or a job you wrote), a file there that cannot be read, or a
 `/usr/local/bin/jamf-reports` that still points into `JamfReports.app`. Once none of those is left,
-opening the app removes the link. The app reads only that command link's own text, and does not see
-a job or script kept anywhere else. Before you open 3.0, change `JamfReports.app` to `Junco.app` in a
+opening the app, or such a command, removes the link. The app reads only that command link's own text, and does not see
+a job or script kept anywhere else. Before you open 3.0 or run a command from it, change `JamfReports.app` to `Junco.app` in a
 link, job or script of your own, keep the rest of the path, and check that the new path is there.
 
 Before you remove the link, check each account that had scheduled runs. In that account, quit

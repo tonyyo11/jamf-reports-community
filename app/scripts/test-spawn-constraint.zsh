@@ -97,6 +97,9 @@ cp "$src" "$tickplist"
 layout() { jr_verify_layout "$app" >/dev/null 2>&1; echo $?; }
 macos="${app}/Contents/MacOS"
 expect "layout as built" "0" "$(layout)"
+mv "$macos/Junco" "${work}/Junco.kept"
+expect "layout with no program" "1" "$(layout)"
+mv "${work}/Junco.kept" "$macos/Junco"
 rm "$macos/JamfReports"
 expect "layout with no link" "1" "$(layout)"
 ln -s /bin/echo "$macos/JamfReports"
@@ -125,7 +128,12 @@ expect "layout with the old name in the tick arguments" "1" "$(layout)"
 seal() { jr_verify_seal "$1" >/dev/null 2>&1; echo $?; }
 codesign --force --sign - "$app" >/dev/null 2>&1
 expect "seal as signed" "0" "$(seal "$app")"
+cp -R "$app" "${work}/Plain.app"
+expect "seal of a plain copy" "0" "$(seal "${work}/Plain.app")"
 cp -R -L "$app" "${work}/Deref.app"
+deref="${work}/Deref.app/Contents/MacOS/JamfReports"
+expect "the other copy holds a file for the link" "yes" \
+  "$([ -f "$deref" ] && [ ! -L "$deref" ] && echo yes || echo no)"
 expect "seal of a copy with the link turned into a file" "1" "$(seal "${work}/Deref.app")"
 
 printf '%d passed, %d failed\n' "$passed" "$failed"
