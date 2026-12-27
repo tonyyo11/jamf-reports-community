@@ -85,6 +85,7 @@ is_link_to() { [[ -L $1 && $(readlink "$1") == "$2" ]]; }
 is_app() { [[ -d $1 && ! -L $1 && -f $1/Contents/MacOS/JamfReports ]]; }
 absent() { [[ ! -e $1 && ! -L $1 ]]; }
 holding_is_empty() { [[ -z "$(ls -A "$root/holding")" ]]; }
+holding_is_kept() { [[ -n "$(find "$root/holding" -name 'junco.*' -type d -empty)" ]]; }
 logged() { grep -q -- "$1" "$root/log"; }
 held_app() {
   [[ -n "$(find "$root/holding" -path '*/junco.*/app/Contents/MacOS/JamfReports')" ]]
@@ -678,6 +679,28 @@ take_old_after_rename=0
 check "an old name taken after the rename: the app is renamed" is_app "$new"
 check "an old name taken after the rename: no link is put inside it" absent "$old/Junco.app"
 check "an old name taken after the rename is logged" logged "no link left"
+check "an old name taken after the rename: the holding folder is kept" holding_is_kept
+run
+check "a later install drops the empty holding folder" holding_is_empty
+
+# A link that fails after a rename leaves the empty holding folder, so a later install tries it.
+fresh_root
+make_app "$old"
+function /bin/ln { return 1; }
+run
+unfunction /bin/ln
+check "a rename with no link: the app is at the new name" is_app "$new"
+check "a rename with no link: the old name is free" absent "$old"
+check "a rename with no link: the holding folder is kept" holding_is_kept
+run
+check "a later install makes the link" is_link_to "$old" Junco.app
+check "a later install: nothing is left held" holding_is_empty
+
+renamed_then_restarted
+function /bin/ln { return 1; }
+run
+unfunction /bin/ln
+check "a finished rename with no link: the holding folder is kept" holding_is_kept
 
 fresh_root
 run
