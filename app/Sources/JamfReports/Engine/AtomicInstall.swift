@@ -156,14 +156,14 @@ enum AtomicInstall {
 
     /// Removes the entry `final` took the place of, now under a hidden name. A real folder is
     /// judged once more: with a file that came in after the first look, or one that cannot be
-    /// removed, it is kept as `<name>.recovered-<stamp>`, and that place is returned.
+    /// removed, it is kept as `<name>.recovered-<stamp>`, and that place is returned. A link or a
+    /// file that cannot be removed keeps the hidden name, which is returned.
     static func discardReplaced(
         _ old: URL, by final: URL, _ replaceable: (URL, URL) -> Bool
     ) -> URL? {
         guard isRealFolder(old) else {
             guard isEntry(old) || hasGone(old) else { return recover(old, of: final) }
-            discard(old)
-            return nil
+            return discard(old) ? nil : old
         }
         let judged = RunManifest.entries(of: old)?.map(\.lastPathComponent) ?? []
         guard replaceable(old, final) else { return recover(old, of: final) }
@@ -412,15 +412,29 @@ enum AtomicInstall {
     }
 
     /// Removes what `url` names: a real folder with its contents, anything else (a link
-    /// included) as the one entry. Never follows a link.
-    static func discard(_ url: URL) {
-        var info = stat()
-        guard lstat(url.path, &info) == 0 else { return }
-        if (info.st_mode & S_IFMT) == S_IFDIR {
-            try? FileManager.default.removeItem(at: url)
-        } else {
-            unlink(url.path)
+    /// included) as the one entry. Never follows a link. False, and logged, when it may still be
+    /// there: under its hidden name nobody would find it.
+    @discardableResult
+    static func discard(_ url: URL) -> Bool {
+        do {
+            var info = stat()
+            guard lstat(url.path, &info) == 0 else { throw posixError() }
+            if (info.st_mode & S_IFMT) == S_IFDIR {
+                try FileManager.default.removeItem(at: url)
+            } else if unlink(url.path) != 0 {
+                throw posixError()
+            }
+            return true
+        } catch {
+            if hasGone(url) { return true }
+            logLeft(url.lastPathComponent, error)
+            return false
         }
+    }
+
+    private static func logLeft(_ name: String, _ error: any Error) {
+        let text = "\(name) could not be removed or checked: \(error.localizedDescription)"
+        AppLogger.collect.error("AtomicInstall: \(text, privacy: .private)")
     }
 
     // MARK: - In a folder held open
@@ -479,7 +493,7 @@ enum AtomicInstall {
             try handle.close()
             guard renameat(folder, staged, folder, name) == 0 else { throw posixError() }
         } catch {
-            unlinkat(folder, staged, 0)
+            discard(staged, inFolder: folder)
             throw error
         }
     }
@@ -499,12 +513,15 @@ enum AtomicInstall {
     private static let maxFolderNamesSwept = 10_000
 
     /// `discard` for one entry: a folder with the files in it (a staged CSV folder holds no
-    /// folders), anything else as the one entry.
+    /// folders), anything else as the one entry. One that stays is logged.
     static func discard(_ name: String, inFolder folder: Int32) {
         var info = stat()
-        guard fstatat(folder, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { return }
+        guard fstatat(folder, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
+            if errno != ENOENT { logLeft(name, posixError()) }
+            return
+        }
         guard (info.st_mode & S_IFMT) == S_IFDIR else {
-            unlinkat(folder, name, 0)
+            if unlinkat(folder, name, 0) != 0, errno != ENOENT { logLeft(name, posixError()) }
             return
         }
         let sub = openat(folder, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
@@ -514,7 +531,9 @@ enum AtomicInstall {
             }
             close(sub)
         }
-        unlinkat(folder, name, AT_REMOVEDIR)
+        if unlinkat(folder, name, AT_REMOVEDIR) != 0, errno != ENOENT {
+            logLeft(name, posixError())
+        }
     }
 
     private static func posixError() -> POSIXError {

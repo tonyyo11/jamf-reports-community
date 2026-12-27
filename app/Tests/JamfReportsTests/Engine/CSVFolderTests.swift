@@ -498,6 +498,96 @@ final class CSVFolderTests: XCTestCase {
         }
     }
 
+    /// The copy of a folder that is read only is read only too, and would then stay in the archive
+    /// under its hidden name, where nothing sweeps.
+    func testACopyOfAReadOnlyFolderThatIsNotArchivedDoesNotStay() throws {
+        try withArchive(holding: ["Data.csv"]) { folder, held, _ in
+            chmod(folder.path, 0o500)
+            defer { chmod(folder.path, 0o700) }
+            try XCTSkipIf(
+                FileManager.default.isWritableFile(atPath: folder.path), "stayed writable")
+            let lines = Lines()
+            XCTAssertThrowsError(try ReportEngine.archiveFolder(
+                folder, as: held, onLine: lines.add) {
+                    try FileManager.default.copyItem(at: $0, to: $1)
+                    chmod($0.path, 0o700)
+                    let file = $0.appendingPathComponent("Data.csv")
+                    try "theirs".write(to: file, atomically: true, encoding: .utf8)
+                    chmod($0.path, 0o500)
+                }) {
+                    guard case Workbook.CSVFolderError.changedMeanwhile = $0 else {
+                        return XCTFail("\($0)")
+                    }
+                }
+            XCTAssertEqual(try names(in: held.deletingLastPathComponent()), ["report_csv"])
+            XCTAssertEqual(lines.all, [])
+        }
+    }
+
+    /// A copy with a locked file in it cannot be removed: the log says where it is, without the
+    /// file's name, and the reason the folder was not archived stays the one that is thrown.
+    func testACopyThatCannotBeRemovedFromTheArchiveIsSaid() throws {
+        try withArchive(holding: ["Data.csv"]) { folder, held, _ in
+            let lines = Lines()
+            var copy: URL?
+            defer { if let copy { chflags(copy.appendingPathComponent("Data.csv").path, 0) } }
+            XCTAssertThrowsError(try ReportEngine.archiveFolder(
+                folder, as: held, onLine: lines.add) {
+                    try FileManager.default.copyItem(at: $0, to: $1)
+                    copy = $1
+                    let file = $1.appendingPathComponent("Data.csv").path
+                    XCTAssertEqual(chflags(file, UInt32(UF_IMMUTABLE)), 0)
+                    throw CocoaError(.fileWriteOutOfSpace)
+                }) { XCTAssertEqual(($0 as? CocoaError)?.code, .fileWriteOutOfSpace) }
+            let hidden = try XCTUnwrap(copy).lastPathComponent
+            XCTAssertTrue(AtomicInstall.isEntry(try XCTUnwrap(copy)))
+            XCTAssertEqual(lines.all.count, 1, "\(lines.all)")
+            XCTAssertTrue(lines.all.first?.contains(hidden) == true, "\(lines.all)")
+            XCTAssertTrue(lines.all.first?.hasPrefix("[warn] ") == true, "\(lines.all)")
+            XCTAssertFalse(lines.all.contains { $0.contains("Data.csv") }, "\(lines.all)")
+        }
+    }
+
+    /// Nothing is said of a copy that was never made.
+    func testACopyThatWasNeverMadeIsNotSaidToBeLeft() throws {
+        try withArchive(holding: ["Data.csv"]) { folder, held, _ in
+            let lines = Lines()
+            XCTAssertThrowsError(try ReportEngine.archiveFolder(
+                folder, as: held, onLine: lines.add) { _, _ in
+                    throw CocoaError(.fileWriteOutOfSpace)
+                })
+            XCTAssertEqual(lines.all, [])
+        }
+    }
+
+    /// The archived copy of a read-only folder gets its owner's write permission and no other
+    /// change: a team that shares the archive can still read it, and nobody else.
+    func testTheArchiveKeepsAFoldersModeButForItsOwnersWriting() throws {
+        try withArchive(holding: ["Data.csv"]) { folder, held, _ in
+            chmod(folder.path, 0o550)
+            defer { chmod(folder.path, 0o700) }
+            XCTAssertTrue(archive(folder, to: held))
+            var info = stat()
+            XCTAssertEqual(lstat(held.path, &info), 0)
+            XCTAssertEqual(info.st_mode & 0o7777, 0o750)
+        }
+    }
+
+    /// A file in the folder's place that the swap took out and nothing can remove: its place is
+    /// returned, so the run log names it.
+    func testAReplacedFileThatCannotBeRemovedIsSaid() throws {
+        try withArchive(holding: []) { _, held, _ in
+            let old = AtomicInstall.stagedURL(for: held)
+            try "old".write(to: old, atomically: true, encoding: .utf8)
+            XCTAssertEqual(chflags(old.path, UInt32(UF_IMMUTABLE)), 0)
+            defer { chflags(old.path, 0) }
+            XCTAssertEqual(AtomicInstall.discardReplaced(old, by: held) { _, _ in true }, old)
+            chflags(old.path, 0)
+            XCTAssertNil(AtomicInstall.discardReplaced(old, by: held) { _, _ in true })
+            XCTAssertFalse(AtomicInstall.isEntry(old))
+        }
+    }
+
     /// Another Mac adds a file to the run's folder, or writes one again, while it is copied: the
     /// copy may be of neither state, so nothing changes.
     func testAFolderThatChangesDuringTheCopyIsNotArchived() throws {

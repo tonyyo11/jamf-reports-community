@@ -575,35 +575,63 @@ struct ReportEngine: Sendable {
         remove: (URL, [String]) throws -> Void = { try AtomicInstall.removeFolder($0, holding: $1) }
     ) throws {
         guard AtomicInstall.isRealFolder(folder) else { throw POSIXError(.ENOTDIR) }
-        let name = logName(dest)
         let arriving = AtomicInstall.stagedURL(for: dest, isDirectory: true)
         guard let before = contents(of: folder), !before.isEmpty else { throw POSIXError(.ENOENT) }
+        let warn = { (text: String) in
+            AppLogger.report.warning("\(text, privacy: .private)")
+            onLine?(.init(timestamp: Date(), level: .warn, text: text))
+        }
         do {
             try copy(folder, arriving)
+            letOwnerWrite(arriving)
             // Another Mac can write to the folder, or archive the same run and empty it.
             guard contents(of: folder) == before else {
                 throw Workbook.CSVFolderError.changedMeanwhile
             }
-            if replacing {
-                let lost = AtomicInstall.isRealFolder(dest)
-                    ? try Workbook.trashIfLosing(dest, to: arriving) : []
-                if !lost.isEmpty { onLine?(Workbook.trashedLine(name, holding: lost)) }
-                let kept = try AtomicInstall.install(
-                    arriving, at: dest, replacingFolderIf: Workbook.losesNothing)
-                if let kept { onLine?(Workbook.keptLine(name, as: kept)) }
-            } else {
-                try AtomicInstall.installExclusive(arriving, at: dest)
-            }
+            try installCopy(arriving, at: dest, replacing: replacing, onLine: onLine)
         } catch {
-            AtomicInstall.discard(arriving)
+            // The sweep of staging names never looks in the archive.
+            if !AtomicInstall.discard(arriving) {
+                warn("[warn] A copy of \(logName(dest)) may have been left in the archive folder, "
+                    + "as the hidden folder \(logName(arriving)): it could not be removed or "
+                    + "checked")
+            }
             throw error
         }
-        guard let left = removeArchived(folder, holding: before, copiedTo: dest, remove) else {
-            return
+        if let left = removeArchived(folder, holding: before, copiedTo: dest, remove) {
+            warn("[warn] \(logName(folder)) " + left)
         }
-        let message = "[warn] \(logName(folder)) " + left
-        AppLogger.report.warning("\(message, privacy: .private)")
-        onLine?(.init(timestamp: Date(), level: .warn, text: message))
+    }
+
+    /// Puts the finished copy `arriving` in the place of `dest`, by the rule above.
+    private static func installCopy(
+        _ arriving: URL, at dest: URL, replacing: Bool,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
+    ) throws {
+        guard replacing else { return try AtomicInstall.installExclusive(arriving, at: dest) }
+        let name = logName(dest)
+        let lost = AtomicInstall.isRealFolder(dest)
+            ? try Workbook.trashIfLosing(dest, to: arriving) : []
+        if !lost.isEmpty { onLine?(Workbook.trashedLine(name, holding: lost)) }
+        let kept = try AtomicInstall.install(
+            arriving, at: dest, replacingFolderIf: Workbook.losesNothing)
+        if let kept { onLine?(Workbook.keptLine(name, as: kept)) }
+    }
+
+    /// A copy has the mode of its original. macOS 15 renames no folder its owner may not write
+    /// to, and on any macOS what is in one cannot be removed. Through one descriptor, so nothing
+    /// put in its place is changed. Refused, as a share can, it is logged and the install decides.
+    private static func letOwnerWrite(_ copy: URL) {
+        let folder = open(copy.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        defer { if folder >= 0 { close(folder) } }
+        var info = stat()
+        if folder >= 0, fstat(folder, &info) == 0 {
+            if info.st_mode & S_IWUSR != 0 { return }
+            if fchmod(folder, info.st_mode & 0o7777 | S_IWUSR) == 0 { return }
+        }
+        let why = String(cString: strerror(errno))
+        let text = "\(copy.lastPathComponent) could not be made writable: \(why)"
+        AppLogger.report.warning("\(text, privacy: .private)")
     }
 
     /// Removes a run's CSV folder that the archive has as `dest`; nil once it is gone, else what
