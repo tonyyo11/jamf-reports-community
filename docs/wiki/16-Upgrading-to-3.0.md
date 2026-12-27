@@ -130,6 +130,34 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   Doctor from the banner; it says what to change. For a Protect only workspace, connect Protect
   again in Data Sources under the workspace's own name, which the form fills in.
 
+### Going back to 2.12.0
+
+Installing 2.12.0 over 3.0 is not enough. The background item can still start `Junco.app`, even
+if nobody opened 3.0, since a restart alone can move it there. Scheduled runs then stay on 3.0,
+and once `Junco.app` is removed none starts, also after another restart. Do all of these steps:
+
+1. In each account that had scheduled runs, write down your own schedules: step 3 removes them.
+2. Install the 2.12.0 package, then remove `/Applications/Junco.app`. While it stays, the next
+   `jamf-reports` command moves scheduled runs to 3.0 again.
+3. In each of those accounts, open the app, turn off **Manage automation** and remove your own
+   schedules. Quit the app and open it again.
+4. Set the schedules up again in each account, then restart the Mac. Runs do not start before
+   the restart.
+5. In each account, check what the background item starts. The line must name
+   `Contents/MacOS/JamfReports`, not `Contents/MacOS/Junco`:
+
+   ```zsh
+   launchctl print gui/$(id -u)/com.github.tonyyo11.jamf-reports-community.tick \
+     | grep 'program identifier'
+   ```
+
+A `jamf-reports` command you had installed still points into `Junco.app`, so it fails once that
+is removed. Point it at the app again:
+
+```zsh
+sudo ln -sfn /Applications/JamfReports.app/Contents/MacOS/JamfReports /usr/local/bin/jamf-reports
+```
+
 ## What can break automation
 
 **Do this before you upgrade a fleet:**
